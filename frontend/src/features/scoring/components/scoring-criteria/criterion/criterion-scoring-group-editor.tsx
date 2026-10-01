@@ -22,6 +22,11 @@ import type {
   ScoringMethod,
   TierRule,
 } from '@/features/scoring/types/scoring.types';
+import {
+  appendOtherTierIfNeeded,
+  isOtherOptionValue,
+  OTHER_OPTION_VALUE,
+} from '@/features/scoring/utils/criterion-scoring';
 import { notification } from '@/lib/notification';
 
 const fieldClass =
@@ -226,7 +231,11 @@ export function CriterionScoringGroupEditor({
     if (group.method === 'TIERS') {
       const tiers: TierRule[] =
         field.type === 'select'
-          ? (field.options ?? []).map((opt) => ({ optionValue: opt, score: 1 }))
+          ? appendOtherTierIfNeeded(
+              (field.options ?? []).map((opt) => ({ optionValue: opt, score: 1 })),
+              field,
+              (optionValue) => ({ optionValue, score: 1 }),
+            )
           : [{ min: 0, minInclusive: true, max: undefined, maxInclusive: false, score: 1 }];
 
       onChange({
@@ -275,7 +284,11 @@ export function CriterionScoringGroupEditor({
     if (newMethod === 'TIERS') {
       const tiers: TierRule[] =
         field.type === 'select'
-          ? (field.options ?? []).map((opt) => ({ optionValue: opt, score: 1 }))
+          ? appendOtherTierIfNeeded(
+              (field.options ?? []).map((opt) => ({ optionValue: opt, score: 1 })),
+              field,
+              (optionValue) => ({ optionValue, score: 1 }),
+            )
           : [{ min: 0, minInclusive: true, max: undefined, maxInclusive: false, score: 1 }];
 
       onChange({
@@ -537,6 +550,13 @@ function TiersEditor({
   if (field.type === 'select') {
     const options = field.options ?? [];
 
+    // "Mục khác" (validation.allowOther) không nằm trong options nên cần dòng điểm riêng,
+    // key về optionValue 'Khác' mà engine đã khớp theo prefix (Khác / Khác: ...).
+    // Nếu options đã có sẵn một phương án tên "Khác" thì dùng chung dòng đó.
+    const hasLiteralOtherOption = options.some((opt) => isOtherOptionValue(opt));
+    const showOtherRow = Boolean(field.validation?.allowOther) && !hasLiteralOtherOption;
+    const scoredOptions = showOtherRow ? [...options, OTHER_OPTION_VALUE] : options;
+
     // Ensure all options are present in tiers
     const currentMap = new Map<string, number>();
     tiers.forEach((t) => {
@@ -546,14 +566,14 @@ function TiersEditor({
     });
 
     const updateOptionScore = (opt: string, score: number) => {
-      const nextTiers = options.map((optionValue) => ({
+      const nextTiers = scoredOptions.map((optionValue) => ({
         optionValue,
         score: optionValue === opt ? score : (currentMap.get(optionValue) ?? 0),
       }));
       onChange(nextTiers);
     };
 
-    if (options.length === 0) {
+    if (scoredOptions.length === 0) {
       return (
         <p className="py-2 text-xs text-amber-700 italic">
           Trường lựa chọn này chưa có danh sách phương án. Vui lòng thêm các phương án ở trên trước.
@@ -567,15 +587,19 @@ function TiersEditor({
           Điểm quy đổi cho từng lựa chọn (hỗ trợ cả điểm âm):
         </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {options.map((opt) => {
+          {scoredOptions.map((opt) => {
+            const isOtherRow = showOtherRow && opt === OTHER_OPTION_VALUE;
             const currentScore = currentMap.get(opt) ?? 0;
             return (
               <div
                 key={opt}
                 className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2"
               >
-                <span className="truncate text-xs font-medium text-slate-800" title={opt}>
-                  {opt}
+                <span
+                  className="truncate text-xs font-medium text-slate-800"
+                  title={isOtherRow ? 'Khác (câu trả lời tự do "Mục khác")' : opt}
+                >
+                  {isOtherRow ? 'Mục khác' : opt}
                 </span>
                 <div className="flex w-20 shrink-0 items-center gap-1 sm:w-24">
                   <NumberInput

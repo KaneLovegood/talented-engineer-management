@@ -56,10 +56,14 @@ export class ProgramDeletionService {
   async getDeletionImpact(program: ProgramDocument) {
     const cycles = await this.evaluationCycleModel
       .find({ programId: program._id })
-      .select({ _id: 1, scoringRuleSetVersionId: 1, status: 1 })
+      .select({ _id: 1, applicationEndAt: 1, scoringRuleSetVersionId: 1, status: 1 })
       .lean()
       .exec();
     const cycleIds = cycles.map((cycle) => cycle._id);
+    const effectiveStatus = (cycle: (typeof cycles)[number]) =>
+      cycle.status !== 'ENDED' && cycle.applicationEndAt.getTime() <= Date.now()
+        ? 'ENDED'
+        : cycle.status;
     const enrollmentIds = await this.programEnrollmentModel
       .find({ programId: program._id })
       .distinct('_id')
@@ -75,9 +79,9 @@ export class ProgramDeletionService {
       applicationCount,
       classCount,
       cycleCounts: {
-        draft: cycles.filter((cycle) => cycle.status === 'DRAFT').length,
-        inProgress: cycles.filter((cycle) => cycle.status === 'IN_PROGRESS').length,
-        published: cycles.filter((cycle) => cycle.status === 'PUBLISHED').length,
+        draft: cycles.filter((cycle) => effectiveStatus(cycle) === 'DRAFT').length,
+        inProgress: cycles.filter((cycle) => effectiveStatus(cycle) === 'IN_PROGRESS').length,
+        ended: cycles.filter((cycle) => effectiveStatus(cycle) === 'ENDED').length,
         total: cycles.length,
       },
       enrollmentCount: enrollmentIds.length,

@@ -6,6 +6,7 @@ import React from 'react';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import { CriterionScoringGroupEditor } from '@/features/scoring/components/scoring-criteria/criterion/criterion-scoring-group-editor';
 import type { ScoringGroup, ScoringMethod } from '@/features/scoring/types/scoring.types';
+import { appendOtherTierIfNeeded } from '@/features/scoring/utils/criterion-scoring';
 
 export interface QuestionScoringPanelProps {
   field: AchievementAttributeField;
@@ -43,7 +44,11 @@ export function QuestionScoringPanel({
       method: defaultMethod,
       tiers:
         field.type === 'select' && field.options?.length
-          ? field.options.map((opt) => ({ optionValue: opt, score: 0 }))
+          ? appendOtherTierIfNeeded(
+              field.options.map((opt) => ({ optionValue: opt, score: 0 })),
+              field,
+              (optionValue) => ({ optionValue, score: 0 }),
+            )
           : field.type === 'number'
             ? [{ min: 0, minInclusive: true, score: 0 }]
             : [],

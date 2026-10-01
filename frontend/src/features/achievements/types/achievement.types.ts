@@ -24,6 +24,11 @@ export interface AttributeFieldValidation {
   maxSelect?: number;
   minSelect?: number;
   allowOther?: boolean;
+  /**
+   * Mutually exclusive option pairs for multi-select questions.
+   * Each pair `[a, b]` means `a` and `b` cannot be selected together.
+   */
+  exclusivePairs?: string[][];
 }
 
 export interface AchievementAttributeField {
@@ -126,6 +131,10 @@ export interface ActiveCycle {
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
+  status?: string;
+  intakePaused?: boolean;
+  endedAt?: string | null;
+  endReason?: string | null;
   applicationFormTemplate?: ApplicationFormTemplateConfig | null;
   scoringRuleSet: {
     id: string;
@@ -134,6 +143,33 @@ export interface ActiveCycle {
     title: string;
   };
   criteria: ActiveCycleCriterion[];
+}
+
+/** Mirrors `APPLICATION_STATUSES` in `backend/src/achievements/schemas/application.schema.ts`. */
+export const APPLICATION_STATUSES = [
+  'DRAFT',
+  'AWAITING_SUBMISSION',
+  'SUBMITTED',
+  'PENDING',
+  'UNDER_REVIEW',
+  'NEEDS_SUPPLEMENT',
+  'RESUBMITTED',
+  'SCORED',
+  'APPROVED',
+  'REJECTED',
+  'CANCELLED',
+] as const;
+
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export interface StudentApplicationSelection {
+  criterionCode: string;
+  achievementIds: string[];
+  criterionName?: string;
+  criterionCondition?: string | null;
+  isMandatory?: boolean;
+  score?: number;
+  items?: Array<Record<string, unknown>>;
 }
 
 export interface StudentApplication {
@@ -152,25 +188,26 @@ export interface StudentApplication {
   facultyName?: string;
   totalScore?: number;
   scoreBreakdown?: Array<Record<string, unknown>>;
-  status: string;
+  status: ApplicationStatus;
   result?: string | null;
+  decisionReason?: string | null;
+  /** Evaluation round inside the cycle. 0 means the student never applied. */
+  attemptNumber: number;
+  /** The rejected record this attempt was copied from, when it is a re-application. */
+  sourceApplicationId: string | null;
+  /** Computed by the backend. Never true for a draft or an unsent record. */
+  hasSubmittedSuccessfully: boolean;
+  /** False once the cycle's single re-application has already been used. */
+  canReapply: boolean;
   submittedAt: string | null;
   updatedAt: string | null;
-  selections: Array<{
-    criterionCode: string;
-    achievementIds: string[];
-    criterionName?: string;
-    criterionCondition?: string | null;
-    isMandatory?: boolean;
-    score?: number;
-    items?: any[];
-  }>;
+  selections: StudentApplicationSelection[];
   applicationForm: Record<string, unknown> | null;
   studyPlan?: StudyPlanData | null;
   applicationPdfFileId?: string | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;
-  requiresCriteriaResubmission?: boolean;
+  requiresCriteriaResubmission: boolean;
   reviewerComment?: string | null;
 }
 

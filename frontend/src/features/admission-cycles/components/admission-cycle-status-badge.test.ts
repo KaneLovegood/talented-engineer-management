@@ -6,7 +6,7 @@ describe('getAdmissionCycleStatusOptions', () => {
   it('returns the current status and only valid next transitions', () => {
     expect(getAdmissionCycleStatusOptions('IN_PROGRESS')).toEqual([
       { label: 'Đang diễn ra', value: 'IN_PROGRESS' },
-      { label: 'Đã công bố', value: 'PUBLISHED' },
+      { label: 'Đã kết thúc', value: 'ENDED' },
     ]);
   });
 });

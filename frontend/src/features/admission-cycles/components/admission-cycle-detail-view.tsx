@@ -10,8 +10,11 @@ import {
   Edit,
   ExternalLink,
   LoaderCircle,
+  Menu,
+  Pause,
   Play,
   Search,
+  StopCircle,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -23,24 +26,34 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { getReviewerApplications } from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
   deleteAdmissionCycle,
   updateAdmissionCycle,
+  updateAdmissionCycleIntakePaused,
   updateAdmissionCycleStatus,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
   ADMISSION_CYCLE_STATUS_LABELS,
   AdmissionCycleStatusBadge,
   getAdmissionCycleStatusOptions,
+  IntakePausedBadge,
 } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
   cycleApplicationsQueryOptions,
   cycleCreationOptionsQueryOptions,
+  cycleEndSummaryQueryOptions,
   cycleRosterPreviewQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
@@ -53,7 +66,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import { notification } from '@/lib/notification';
-import { formatDateTime, toLocalDatetimeString } from '@/lib/utils';
+import { cn, formatDateTime, toLocalDatetimeString } from '@/lib/utils';
 
 interface AdmissionCycleDetailViewProps {
   initialEditMode?: boolean;
@@ -113,7 +126,8 @@ export function AdmissionCycleDetailView({
   }, [reviewerAppsQuery.data, cycleApplicationsQuery.data]);
 
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
-  const canFinalizeAndPublish = isMajorHead && hasUpdatePermission;
+  const isCoordinator = user?.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+  const canManageCycle = (isSystemAdmin || isMajorHead || isCoordinator) && hasUpdatePermission;
   const canDeleteCycle =
     isSystemAdmin ||
     (isMajorHead &&
@@ -174,9 +188,31 @@ export function AdmissionCycleDetailView({
   );
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
+  const [isEndModalOpen, setIsEndModalOpen] = useState(false);
 
   const canEditCycle = hasUpdatePermission && cycle?.status === 'DRAFT';
   const statusOptions = getAdmissionCycleStatusOptions(cycle?.status ?? 'DRAFT');
+
+  const endSummaryQuery = useQuery({
+    ...cycleEndSummaryQueryOptions(cycleId),
+    enabled: isEndModalOpen && Boolean(cycleId),
+  });
+
+  const intakePausedMutation = useMutation({
+    mutationFn: (paused: boolean) => updateAdmissionCycleIntakePaused(cycleId, paused),
+    onError: (error: any) => {
+      notification.error(admissionCycleErrorMessage(error));
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success(
+        updated.intakePaused
+          ? 'Đã tạm dừng nhận hồ sơ cho đợt này.'
+          : 'Đã tiếp tục nhận hồ sơ cho đợt này.',
+      );
+    },
+  });
 
   useEffect(() => {
     if (cycle && initialEditMode && !canEditCycle) {
@@ -219,6 +255,7 @@ export function AdmissionCycleDetailView({
       setStatus(updated.status);
       notification.success('Đã cập nhật trạng thái đợt xét duyệt.');
       setStatusTarget(null);
+      setIsEndModalOpen(false);
     },
   });
 
@@ -391,7 +428,10 @@ export function AdmissionCycleDetailView({
                     </select>
                   </div>
                 ) : (
-                  <AdmissionCycleStatusBadge status={cycle.status} />
+                  <div className="flex items-center gap-1.5">
+                    <AdmissionCycleStatusBadge status={cycle.status} />
+                    {cycle.status === 'IN_PROGRESS' && cycle.intakePaused && <IntakePausedBadge />}
+                  </div>
                 )}
                 <span className="rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-xs font-semibold text-slate-700">
                   Năm học: {cycle.academicYear}
@@ -404,79 +444,94 @@ export function AdmissionCycleDetailView({
           </div>
 
           {!isEditing ? (
-            <div key="view-mode-actions" className="flex shrink-0 flex-wrap items-center gap-2">
+            <div key="view-mode-actions" className="flex shrink-0 items-center gap-2">
               <BackButton key="btn-view-back" fallbackUrl="/dashboard/admission-cycles" />
 
-              {canEditCycle && (
-                <Button
-                  key="btn-view-start-edit"
+              <DropdownMenu>
+                <DropdownMenuTrigger
                   type="button"
-                  variant="outline"
-                  onClick={() => setIsEditing(true)}
-                  title="Chỉnh sửa đợt xét duyệt"
-                  aria-label="Chỉnh sửa đợt xét duyệt"
-                  className="hover:text-accent grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
+                  aria-label="Menu thao tác"
+                  title="Menu thao tác"
+                  className="hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 focus-visible:ring-ring grid size-9 cursor-pointer place-items-center rounded-lg border shadow-2xs transition-colors outline-none focus-visible:ring-1"
                 >
-                  <Edit className="size-4" />
-                </Button>
-              )}
+                  <Menu className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="bottom" align="end" className="min-w-[220px]">
+                  {canEditCycle && (
+                    <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                      <Edit className="size-4" aria-hidden="true" />
+                      <span>Chỉnh sửa đợt xét duyệt</span>
+                    </DropdownMenuItem>
+                  )}
 
-              <Button
-                key="btn-view-applications"
-                nativeButton={false}
-                render={<Link href={`/dashboard/admission-cycles/${cycleId}/applications`} />}
-                variant="outline"
-                title={`Danh sách hồ sơ sinh viên (${applications.length})`}
-                aria-label={`Danh sách hồ sơ sinh viên (${applications.length})`}
-                className="hover:text-accent relative grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
-              >
-                <Users className="size-4" />
-                {applications.length > 0 && (
-                  <span className="bg-accent absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold text-white shadow-xs">
-                    {applications.length}
-                  </span>
-                )}
-              </Button>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      router.push(`/dashboard/admission-cycles/${cycleId}/applications`)
+                    }
+                  >
+                    <Users className="size-4" aria-hidden="true" />
+                    <span className="flex-1">Danh sách hồ sơ sinh viên</span>
+                    {applications.length > 0 && (
+                      <span className="bg-accent/10 text-accent rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                        {applications.length}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
 
-              {/* Lifecycle Actions */}
-              {hasUpdatePermission && cycle.status === 'DRAFT' && (
-                <Button
-                  key="btn-action-start"
-                  type="button"
-                  variant="outline"
-                  onClick={() => setStatusTarget('IN_PROGRESS')}
-                  className="h-8.5 border-emerald-300 bg-emerald-50/60 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:h-9 sm:px-3"
-                >
-                  <Play className="mr-1.5 size-3.5" /> Bắt đầu đợt
-                </Button>
-              )}
+                  {((hasUpdatePermission && cycle.status === 'DRAFT') ||
+                    (canManageCycle && cycle.status === 'IN_PROGRESS')) && (
+                    <DropdownMenuSeparator />
+                  )}
 
-              {canFinalizeAndPublish && cycle.status === 'IN_PROGRESS' && (
-                <Button
-                  key="btn-action-publish"
-                  type="button"
-                  variant="outline"
-                  onClick={() => setStatusTarget('PUBLISHED')}
-                  className="h-8.5 border-emerald-300 bg-emerald-50/60 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:h-9 sm:px-3"
-                >
-                  <CheckCircle2 className="mr-1.5 size-3.5" /> Công bố kết quả
-                </Button>
-              )}
+                  {hasUpdatePermission && cycle.status === 'DRAFT' && (
+                    <DropdownMenuItem onClick={() => setStatusTarget('IN_PROGRESS')}>
+                      <Play className="size-4 text-emerald-600" aria-hidden="true" />
+                      <span className="font-medium text-emerald-700">Bắt đầu đợt</span>
+                    </DropdownMenuItem>
+                  )}
 
-              {canDeleteCycle && cycle.status !== 'PUBLISHED' && (
-                <Button
-                  key="btn-action-delete"
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setDeleteAdminReason('');
-                    setIsDeleteModalOpen(true);
-                  }}
-                  className="h-8.5 border-rose-200 bg-rose-50/40 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3"
-                >
-                  <Trash2 className="mr-1.5 size-3.5" /> Xóa
-                </Button>
-              )}
+                  {canManageCycle && cycle.status === 'IN_PROGRESS' && (
+                    <>
+                      <DropdownMenuItem
+                        disabled={intakePausedMutation.isPending}
+                        onClick={() => intakePausedMutation.mutate(!cycle.intakePaused)}
+                      >
+                        {cycle.intakePaused ? (
+                          <>
+                            <Play className="size-4 text-blue-600" aria-hidden="true" />
+                            <span className="font-medium text-blue-700">Tiếp tục nhận hồ sơ</span>
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="size-4 text-amber-600" aria-hidden="true" />
+                            <span className="font-medium text-amber-700">Tạm dừng nhận hồ sơ</span>
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setIsEndModalOpen(true)}>
+                        <StopCircle className="size-4 text-rose-600" aria-hidden="true" />
+                        <span className="font-medium text-rose-700">Kết thúc đợt</span>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+
+                  {canDeleteCycle && cycle.status !== 'ENDED' && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        destructive
+                        onClick={() => {
+                          setDeleteAdminReason('');
+                          setIsDeleteModalOpen(true);
+                        }}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                        <span>Xóa đợt xét tuyển</span>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ) : (
             <div key="edit-mode-actions" className="flex shrink-0 items-center gap-2">
@@ -768,9 +823,6 @@ export function AdmissionCycleDetailView({
                               </p>
                             </div>
                           </div>
-                          <span className="bg-accent rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white">
-                            Đang áp dụng
-                          </span>
                         </div>
 
                         {activeCriteriaVersion?.publicationScope && (
@@ -824,11 +876,12 @@ export function AdmissionCycleDetailView({
                             <div
                               key={version.id}
                               onClick={() => setScoringRuleSetVersionId(version.id)}
-                              className={`group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3 transition-all ${
+                              className={cn(
+                                'group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3 transition-all select-none',
                                 isSelected
-                                  ? 'border-accent bg-accent-soft ring-accent shadow-2xs ring-1'
-                                  : 'hover:border-accent/40 border-slate-200 bg-white hover:bg-slate-50/50'
-                              }`}
+                                  ? 'border-accent bg-surface'
+                                  : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2',
+                              )}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
@@ -836,21 +889,24 @@ export function AdmissionCycleDetailView({
                                     {isSelected ? (
                                       <CheckCircle2 className="text-accent size-4 shrink-0" />
                                     ) : (
-                                      <div className="size-4 shrink-0 rounded-full border border-slate-300" />
+                                      <div className="border-line-strong group-hover:border-accent size-4 shrink-0 rounded-full border transition-colors" />
                                     )}
-                                    <p className="truncate text-xs font-bold text-slate-900 sm:text-sm">
+                                    <p className="text-fg truncate text-xs font-semibold sm:text-sm">
                                       {version.name}
                                     </p>
                                   </div>
-                                  <p className="mt-1 text-[11px] text-slate-500 sm:text-xs">
+                                  <p className="text-fg-muted mt-1 text-[11px] sm:text-xs">
                                     Phiên bản v{version.versionNumber} · {version.criterionCount}{' '}
                                     tiêu chí
                                   </p>
                                 </div>
                                 <span
-                                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                    isSelected ? 'bg-accent text-white' : 'bg-ok-soft text-ok'
-                                  }`}
+                                  className={cn(
+                                    'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
+                                    isSelected
+                                      ? 'bg-accent text-accent-on shadow-2xs'
+                                      : 'bg-ok-soft text-ok',
+                                  )}
                                 >
                                   {isSelected ? 'Đang chọn' : 'Đã công bố'}
                                 </span>
@@ -935,6 +991,27 @@ export function AdmissionCycleDetailView({
                         </div>
                       )}
                     </div>
+
+                    {!isEditing && cycle.status === 'ENDED' && (
+                      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs sm:col-span-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-slate-700">Thời điểm kết thúc:</span>
+                          <span className="font-medium text-slate-900">
+                            {formatDateTime(cycle.endedAt || cycle.applicationEndAt)}
+                          </span>
+                        </div>
+                        {cycle.endReason && (
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-slate-700">Lý do kết thúc:</span>
+                            <span className="font-medium text-slate-900">
+                              {cycle.endReason === 'DEADLINE'
+                                ? 'Hết hạn nhận hồ sơ'
+                                : 'Kết thúc thủ công'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -966,11 +1043,110 @@ export function AdmissionCycleDetailView({
           description={
             pendingEditPayload
               ? `Trạng thái: ${ADMISSION_CYCLE_STATUS_LABELS[cycle.status]} → ${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!]}. Các thay đổi khác của đợt cũng sẽ được lưu cùng lúc.`
-              : `Bạn có chắc chắn muốn chuyển trạng thái đợt xét tuyển sang "${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!] || statusTarget}"? Thao tác này sẽ áp dụng ngay vào hệ thống.`
+              : `Bạn có chắc chắn muốn chuyển trạng thái đợt xét tuyển sang "${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!] || statusTarget}"?`
           }
           confirmText={pendingEditPayload ? 'Lưu thay đổi' : 'Xác nhận chuyển'}
           cancelText="Hủy"
         />
+
+        {/* END CYCLE CONFIRMATION MODAL */}
+        <ConfirmationModal
+          isOpen={isEndModalOpen}
+          onClose={() => setIsEndModalOpen(false)}
+          onConfirm={() => {
+            statusMutation.mutate('ENDED');
+          }}
+          isLoading={statusMutation.isPending || endSummaryQuery.isLoading}
+          confirmDisabled={Boolean(
+            endSummaryQuery.isLoading || (endSummaryQuery.data?.pendingCount ?? 0) > 0,
+          )}
+          title="Xác nhận kết thúc đợt xét duyệt"
+          description={`Bạn có chắc chắn muốn kết thúc đợt "${cycle.name}"? Đợt sau khi kết thúc sẽ KHÔNG THỂ mở lại.`}
+          confirmText="Xác nhận kết thúc đợt"
+          cancelText="Đóng"
+        >
+          <div className="space-y-3 pt-2 text-xs">
+            {endSummaryQuery.isLoading ? (
+              <div className="flex items-center justify-center p-4">
+                <LoaderCircle className="size-5 animate-spin text-slate-500" />
+                <span className="ml-2 text-slate-600">Đang kiểm tra số liệu hồ sơ...</span>
+              </div>
+            ) : endSummaryQuery.data ? (
+              <>
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-slate-200/80 bg-white p-2">
+                    <span className="block text-[11px] text-slate-500">Tổng số hồ sơ</span>
+                    <span className="text-sm font-bold text-slate-900">
+                      {endSummaryQuery.data.totalCount}
+                    </span>
+                  </div>
+                  <div className="rounded-lg border border-slate-200/80 bg-white p-2">
+                    <span className="block text-[11px] text-slate-500">
+                      {cycle.type === 'ADMISSION'
+                        ? 'Đạt tiêu chuẩn'
+                        : cycle.type === 'PROMOTION'
+                          ? 'Duy trì'
+                          : 'Hoàn thành'}
+                    </span>
+                    <span className="text-sm font-bold text-emerald-600">
+                      {cycle.type === 'ADMISSION'
+                        ? endSummaryQuery.data.admittedCount
+                        : cycle.type === 'PROMOTION'
+                          ? endSummaryQuery.data.continuingCount
+                          : endSummaryQuery.data.completedCount}
+                    </span>
+                  </div>
+                  <div className="rounded-lg border border-slate-200/80 bg-white p-2">
+                    <span className="block text-[11px] text-slate-500">Không đạt / Buộc thôi</span>
+                    <span className="text-sm font-bold text-slate-600">
+                      {(endSummaryQuery.data.notAdmittedCount ?? 0) +
+                        (endSummaryQuery.data.removedCount ?? 0)}
+                    </span>
+                  </div>
+                  <div className="col-span-2 rounded-lg border border-slate-200/80 bg-white p-2 sm:col-span-3">
+                    <span className="block text-[11px] text-slate-500">
+                      Chưa kết luận / Đang bổ sung
+                    </span>
+                    <span
+                      className={cn(
+                        'text-sm font-bold',
+                        endSummaryQuery.data.pendingCount > 0 ? 'text-rose-600' : 'text-slate-900',
+                      )}
+                    >
+                      {endSummaryQuery.data.pendingCount}
+                    </span>
+                  </div>
+                </div>
+
+                {endSummaryQuery.data.pendingCount > 0 ? (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-800">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                      <div>
+                        <p className="font-semibold">Không thể kết thúc sớm!</p>
+                        <p className="mt-0.5 leading-relaxed text-rose-700">
+                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa có kết luận cuối hoặc
+                          đang chờ bổ sung. Bạn phải xử lý xong toàn bộ hồ sơ trước khi có thể kết
+                          thúc đợt thủ công.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                      <p className="leading-relaxed">
+                        Toàn bộ hồ sơ đã có kết luận cuối. Khi kết thúc đợt, hệ thống sẽ khóa tất cả
+                        thao tác nộp hồ sơ, bổ sung và duyệt. Đợt này sẽ không thể mở lại.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : null}
+          </div>
+        </ConfirmationModal>
 
         {/* DELETE CYCLE CONFIRMATION MODAL */}
         <ConfirmationModal

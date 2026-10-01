@@ -46,6 +46,34 @@ const normalized = (value: unknown): string =>
     .trim()
     .toLocaleUpperCase('vi');
 
+/**
+ * Giá trị chuẩn của tier "Mục khác" (validation.allowOther).
+ * Engine khớp theo prefix (`KHÁC*`) nên tier này chấm mọi câu trả lời tự do `Khác: ...`.
+ * "Mục khác" không nằm trong `field.options` nên mọi nơi dựng/sync tiers từ options
+ * đều phải gọi `appendOtherTierIfNeeded` để không làm mất dòng điểm này.
+ */
+export const OTHER_OPTION_VALUE = 'Khác';
+
+export const isOtherOptionValue = (value: unknown): boolean =>
+  normalized(value) === normalized(OTHER_OPTION_VALUE);
+
+export function appendOtherTierIfNeeded<T extends { optionValue?: string }>(
+  tiers: T[],
+  field: { options?: string[]; validation?: { allowOther?: boolean } },
+  makeTier: (optionValue: string) => T,
+): T[] {
+  if (!field.validation?.allowOther) {
+    return tiers;
+  }
+  if ((field.options ?? []).some((opt) => isOtherOptionValue(opt))) {
+    return tiers;
+  }
+  if (tiers.some((t) => t.optionValue !== undefined && isOtherOptionValue(t.optionValue))) {
+    return tiers;
+  }
+  return [...tiers, makeTier(OTHER_OPTION_VALUE)];
+}
+
 const inRange = (
   value: number,
   rule: Pick<TierRule, 'max' | 'maxInclusive' | 'min' | 'minInclusive'>,
@@ -112,7 +140,22 @@ export function evaluateGroup(
         }),
       );
       if (matchingTiers.length > 0) {
-        tier = matchingTiers.reduce((best, curr) => (curr.score > best.score ? curr : best));
+        // Multi-select: cộng dồn điểm của mọi phương án được chọn (khớp UI +X đ/option).
+        const summedScore = matchingTiers.reduce((total, curr) => total + curr.score, 0);
+        return {
+          detail: {
+            fieldKey: field.key,
+            recognizedValue: value,
+            matchedTierScores: matchingTiers.map((t) => ({
+              optionValue: t.optionValue,
+              score: t.score,
+            })),
+            score: summedScore,
+          },
+          disqualified: false,
+          matched: true,
+          score: summedScore,
+        };
       }
     } else {
       tier = group.tiers?.find((item) => {
@@ -333,8 +376,32 @@ export function theoreticalMaxScore(
       } else {
         total += cap;
       }
+    } else if (group.method === 'TIERS') {
+      const field = criterion.inputSchema.find(
+        (item) => item.key.toUpperCase() === group.fieldKey.toUpperCase(),
+      );
+      const maxSelect = field?.validation?.maxSelect;
+      const isMulti =
+        field?.type === 'select' && typeof maxSelect === 'number' && (maxSelect > 1 || maxSelect === 0);
+      const scores = (group.tiers ?? []).map((item) => item.score);
+      if (!isMulti) {
+        total += Math.max(0, ...scores);
+      } else if (maxSelect === 0) {
+        total += scores.filter((s) => s > 0).reduce((sum, s) => sum + s, 0);
+      } else {
+        const top = [...scores].sort((a, b) => b - a).slice(0, maxSelect);
+        let acc = 0;
+        for (const s of top) {
+          if (s > 0) {
+            acc += s;
+          } else {
+            break;
+          }
+        }
+        total += acc;
+      }
     } else {
-      const items = group.method === 'TIERS' ? (group.tiers ?? []) : (group.matrix ?? []);
+      const items = group.matrix ?? [];
       total += Math.max(0, ...items.map((item) => item.score));
     }
   }

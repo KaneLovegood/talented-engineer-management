@@ -19,7 +19,10 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
-import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
+import {
+  AdmissionCycleStatusBadge,
+  IntakePausedBadge,
+} from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import { paginatedAdmissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   type AdmissionCycleStatus,
@@ -205,14 +208,10 @@ export function AdmissionCyclesView() {
                 aria-label="Lọc theo trạng thái"
                 className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
-                <option value="ALL">Tất cả đợt hiện hành</option>
-                <option value="OPEN">Đang nhận hồ sơ</option>
-                <option value="SCHEDULED">Đã lên lịch</option>
+                <option value="ALL">Tất cả trạng thái</option>
                 <option value="DRAFT">Bản nháp</option>
-                <option value="CLOSED">Đã kết thúc nhận hồ sơ</option>
-                <option value="UNDER_REVIEW">Đang xét duyệt</option>
-                <option value="RESULT_READY">Đã có kết quả</option>
-                <option value="PUBLISHED">Đã công bố</option>
+                <option value="IN_PROGRESS">Đang diễn ra</option>
+                <option value="ENDED">Đã kết thúc</option>
               </select>
             </div>
           </div>
@@ -314,7 +313,12 @@ export function AdmissionCyclesView() {
 
                         {/* Trạng thái */}
                         <td className="px-4 py-3.5">
-                          <AdmissionCycleStatusBadge status={cycle.status} variant="dot" />
+                          <div className="flex flex-col items-start gap-1">
+                            <AdmissionCycleStatusBadge status={cycle.status} variant="dot" />
+                            {cycle.status === 'IN_PROGRESS' && cycle.intakePaused && (
+                              <IntakePausedBadge />
+                            )}
+                          </div>
                         </td>
 
                         {/* Thao tác */}

@@ -3,6 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import type { ApplicationDecisionEffect } from '../achievements/schemas/application.schema';
 import {
   type ProgramClassDocument,
   ProgramClassEntity,
@@ -113,6 +114,87 @@ export class EnrollmentsRepository {
       query.session(session);
     }
     return query.exec();
+  }
+
+  async reverseDecisionEffect(
+    effect: ApplicationDecisionEffect,
+    applicationCycleId: string,
+    session: ClientSession,
+  ): Promise<void> {
+    const enrollment = await this.findEnrollmentById(effect.enrollmentId, session);
+    if (
+      !enrollment ||
+      enrollment.status !== effect.afterStatus ||
+      enrollment.classId !== effect.classId
+    ) {
+      throw new ConflictException({
+        code: 'DECISION_EFFECT_CHANGED',
+        enrollmentId: effect.enrollmentId,
+      });
+    }
+    const later = await this.progressionModel
+      .exists({
+        enrollmentId: effect.enrollmentId,
+        evaluationCycleId: { $ne: applicationCycleId },
+        effectiveAt: { $gte: effect.appliedAt },
+      })
+      .session(session);
+    if (later) {
+      throw new ConflictException({ code: 'DECISION_HAS_DEPENDENT_PROGRESSION' });
+    }
+    if (effect.beforeStatus === null) {
+      if (enrollment.entryCycleId !== applicationCycleId) {
+        throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+      }
+      await this.enrollmentModel.deleteOne(
+        { _id: effect.enrollmentId, status: 'ACTIVE' },
+        { session },
+      );
+      return;
+    }
+    if (effect.beforeStatus === 'ACTIVE' && effect.afterStatus !== 'ACTIVE') {
+      await this.lockAllocation(enrollment.programId, session);
+      const active = await this.findActiveEnrollment(
+        enrollment.studentId,
+        enrollment.programId,
+        session,
+      );
+      if (active) {
+        throw new ConflictException({ code: 'DECISION_RESTORE_ACTIVE_ENROLLMENT_CONFLICT' });
+      }
+      if (enrollment.classId) {
+        const allocation = await this.findAdmissionClass(enrollment.programId, session);
+        const currentClass = allocation.classes.find((item) => item.classId === enrollment.classId);
+        if (
+          !currentClass ||
+          currentClass.capacity === null ||
+          currentClass.memberCount >= currentClass.capacity
+        ) {
+          throw new ConflictException({
+            code: 'DECISION_RESTORE_CLASS_FULL',
+            classId: enrollment.classId,
+          });
+        }
+      }
+    }
+    const restored = await this.enrollmentModel.updateOne(
+      { _id: effect.enrollmentId, status: effect.afterStatus },
+      { $set: { status: effect.beforeStatus } },
+      { session },
+    );
+    if (restored.matchedCount !== 1) {
+      throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+    }
+    if (effect.progressionDecision) {
+      await this.progressionModel.deleteOne(
+        {
+          decision: effect.progressionDecision,
+          enrollmentId: effect.enrollmentId,
+          evaluationCycleId: applicationCycleId,
+        },
+        { session },
+      );
+    }
   }
 
   completeEnrollment(enrollment: ProgramEnrollmentDocument, session?: ClientSession) {

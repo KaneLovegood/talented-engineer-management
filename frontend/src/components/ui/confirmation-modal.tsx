@@ -30,6 +30,7 @@ export interface ConfirmationModalProps {
   cancelText?: string;
   showCancel?: boolean;
   isLoading?: boolean;
+  confirmDisabled?: boolean;
   closeOnBackdropClick?: boolean;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl';
 }
@@ -108,6 +109,7 @@ export function ConfirmationModal({
   cancelText = 'Hủy',
   showCancel = true,
   isLoading = false,
+  confirmDisabled = false,
   closeOnBackdropClick = false,
   maxWidth = 'md',
 }: ConfirmationModalProps) {
@@ -184,7 +186,7 @@ export function ConfirmationModal({
           {onConfirm ? (
             <Button
               type="button"
-              disabled={isLoading}
+              disabled={isLoading || confirmDisabled}
               onClick={() => void onConfirm()}
               className={`shadow-3xs h-11 w-full rounded-2xl px-6 text-sm font-bold transition-all sm:w-auto ${config.confirmButtonClass}`}
             >

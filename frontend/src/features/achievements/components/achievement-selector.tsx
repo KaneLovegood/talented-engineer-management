@@ -1,5 +1,5 @@
 'use client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+
 import {
   Activity,
   AlertCircle,
@@ -27,17 +27,6 @@ import {
 import React, { useMemo, useState } from 'react';
 
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
-import {
-  createAchievement,
-  createSubmittedAchievement,
-  uploadAchievementAttachment,
-} from '@/features/achievements/api/achievements.api';
-import { AchievementForm } from '@/features/achievements/components/achievement-form';
-import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
-import {
-  achievementQueryKeys,
-  achievementTypesQueryOptions,
-} from '@/features/achievements/hooks/achievements.queries';
 import type {
   AchievementAttributeField,
   ActiveCycleCriterion,
@@ -49,7 +38,8 @@ import {
   isAchievementBelowFloor,
 } from '@/features/achievements/utils/criterion-floor';
 import { apiClient } from '@/features/auth/api/auth.api';
-import { notification, notifyApiError } from '@/lib/notification';
+import { openOfficialCriterionTab } from '@/features/scoring/utils/criterion-preview';
+import { notification } from '@/lib/notification';
 
 export function isAchievementMatchingCriterion(
   _criterionCode: string,
@@ -146,6 +136,7 @@ function CriterionIcon({ code, className }: { code: string; className?: string }
 export function AchievementSelector({
   achievements,
   criterion,
+  cycleId,
   disabled,
   selectedIds,
   onChange,
@@ -154,18 +145,13 @@ export function AchievementSelector({
 }: {
   achievements: StudentAchievement[];
   criterion: ActiveCycleCriterion;
+  cycleId: string;
   disabled: boolean;
   selectedIds: string[];
   onChange: (ids: string[]) => void;
   isExpanded?: boolean;
   onToggleExpand?: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const achievementTypesQuery = useQuery(achievementTypesQueryOptions(true));
-  const achievementTypes = achievementTypesQuery.data ?? [];
-
-  const [isDeclaring, setIsDeclaring] = useState(false);
-  const [declareMode, setDeclareMode] = useState<'MANUAL' | 'AI'>('MANUAL');
   const [viewMode, setViewMode] = useState<'TABLE' | 'GRID'>('TABLE');
   const [previewFile, setPreviewFile] = useState<{
     fileId: string;
@@ -173,6 +159,12 @@ export function AchievementSelector({
     url: string;
   } | null>(null);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
+
+  // Mở tab mới với form nộp minh chứng chính thức (tái dùng form xem trước).
+  // Trang hồ sơ giữ nguyên; gửi xong đóng tab quay lại, tiêu chí tự check.
+  const openDeclarePage = () => {
+    openOfficialCriterionTab({ criterion, cycleId });
+  };
 
   const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
     try {
@@ -213,22 +205,6 @@ export function AchievementSelector({
       setInternalExpanded(!internalExpanded);
     }
   };
-
-  const defaultTypeId = criterion.achievementTypeId ?? '';
-
-  const initialManualInput = useMemo(
-    () =>
-      defaultTypeId
-        ? {
-            achievementTypeId: defaultTypeId,
-            title: '',
-            issuer: '',
-            issuedDate: new Date().toISOString().slice(0, 10),
-            attributes: {},
-          }
-        : undefined,
-    [defaultTypeId],
-  );
 
   const matchingAchievements = useMemo(() => {
     if (disabled) {
@@ -413,76 +389,6 @@ export function AchievementSelector({
                 trường, bạn không cần phải đính kèm minh chứng thủ công.
               </span>
             </div>
-          ) : isDeclaring ? (
-            /* Inline Declaration Panel directly inside the card */
-            <div className="animate-in fade-in zoom-in-[0.99] space-y-3 duration-200">
-              {declareMode === 'MANUAL' ? (
-                <AchievementForm
-                  achievement={null}
-                  achievementTypes={achievementTypes}
-                  criterion={criterion}
-                  directSubmission={true}
-                  initialInput={initialManualInput}
-                  onCancel={() => setIsDeclaring(false)}
-                  onSave={async (input, _id, evidence) => {
-                    try {
-                      let created: StudentAchievement;
-                      if (evidence?.attachmentId) {
-                        created = await createSubmittedAchievement({
-                          ...input,
-                          attachmentId: evidence.attachmentId,
-                        });
-                      } else {
-                        created = await createAchievement(input);
-                      }
-                      await queryClient.invalidateQueries({
-                        queryKey: achievementQueryKeys.mine(),
-                      });
-                      if (created?.id) {
-                        const check = isAchievementBelowFloor(created, criterion);
-                        if (!check.isBelow) {
-                          onChange([...selectedIds, created.id]);
-                          notification.success('Đã khai báo thành tích và tự động chọn vào hồ sơ!');
-                        } else {
-                          notification.warning(
-                            `Đã tạo thành tích nhưng điểm (${check.score ?? 'không đạt'}) dưới điểm sàn tối thiểu (${check.floor}) của tiêu chí "${criterion.name}". Không thể tự động chọn vào hồ sơ.`,
-                          );
-                        }
-                      }
-                      setIsDeclaring(false);
-                    } catch (error) {
-                      notifyApiError(error, {
-                        fallback: 'Không thể tạo thành tích. Vui lòng thử lại.',
-                        id: 'create-achievement-selector-error',
-                      });
-                      throw error;
-                    }
-                  }}
-                  onUploadAttachment={(file, onProgress) =>
-                    uploadAchievementAttachment(file, { onProgress })
-                  }
-                />
-              ) : (
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                  <AiAchievementIntakePanel
-                    achievementTypes={achievementTypes}
-                    onClose={() => setIsDeclaring(false)}
-                    onManualFallback={() => setDeclareMode('MANUAL')}
-                    onAchievementsCreated={async (newAchievements) => {
-                      await queryClient.invalidateQueries({
-                        queryKey: achievementQueryKeys.mine(),
-                      });
-                      if (newAchievements?.length) {
-                        const newIds = newAchievements.map((a) => a.id);
-                        onChange([...selectedIds, ...newIds]);
-                      }
-                      setIsDeclaring(false);
-                      notification.success('Đã nộp thành tích qua AI thành công!');
-                    }}
-                  />
-                </div>
-              )}
-            </div>
           ) : matchingAchievements.length === 0 ? (
             /* Empty State */
             <div className="space-y-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
@@ -509,10 +415,7 @@ export function AchievementSelector({
                 <div className="flex justify-center pt-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setDeclareMode('MANUAL');
-                      setIsDeclaring(true);
-                    }}
+                    onClick={openDeclarePage}
                     className="bg-accent hover:bg-accent-strong inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-2xs transition"
                   >
                     <Plus className="size-3.5" /> Khai báo thành tích ngay
@@ -563,10 +466,7 @@ export function AchievementSelector({
                   {!disabled && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setDeclareMode('MANUAL');
-                        setIsDeclaring(true);
-                      }}
+                      onClick={openDeclarePage}
                       className="border-accent/20 bg-accent/5 text-accent hover:bg-accent/10 hover:text-accent-strong inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition"
                     >
                       <Plus className="size-3.5" /> Khai báo thêm

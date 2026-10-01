@@ -3,14 +3,15 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AchievementsService } from '../achievements/achievements.service';
+import { hasSubmittedSuccessfully } from '../achievements/application-workflow';
 import {
   type AchievementFileDocument,
   AchievementFileEntity,
@@ -35,7 +36,6 @@ import {
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
-import { EnrollmentsService } from '../enrollments/enrollments.service';
 import {
   type EnrollmentProgressionHistoryDocument,
   EnrollmentProgressionHistoryEntity,
@@ -44,7 +44,6 @@ import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
-import { NotificationsService } from '../notifications/notifications.service';
 import { ProgramsService } from '../programs/programs.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
@@ -63,10 +62,9 @@ import {
 } from '../scoring/schemas/scoring-set-version.schema';
 import { canTransition, type CycleStatus, cycleTransitionErrorMessage } from './cycle-status';
 import {
-  approvedResultForCycleType,
   isRosterCycleType,
   type ManagedCycleType,
-  rejectedResultForCycleType,
+  PENDING_SUBMITTED_APPLICATION_STATUSES,
   UNDECIDED_APPLICATION_STATUSES,
 } from './cycle-type';
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from './default-application-template';
@@ -90,8 +88,6 @@ const ROSTER_LOCK_STATUSES: readonly CycleStatus[] = ['IN_PROGRESS'];
 
 @Injectable()
 export class ProgramCyclesService {
-  private readonly logger = new Logger(ProgramCyclesService.name);
-
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(EvaluationCycleEntity.name)
@@ -122,13 +118,63 @@ export class ProgramCyclesService {
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly programsService: ProgramsService,
     private readonly achievementsService: AchievementsService,
-    private readonly enrollmentsService: EnrollmentsService,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     @InjectModel(EnrollmentProgressionHistoryEntity.name)
     private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
-    private readonly notificationsService: NotificationsService,
   ) {}
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async endExpiredCycles(): Promise<void> {
+    await this.cycleModel.updateMany(
+      { status: { $in: ['DRAFT', 'IN_PROGRESS'] }, applicationEndAt: { $lte: new Date() } },
+      [
+        {
+          $set: {
+            status: 'ENDED',
+            endedAt: '$applicationEndAt',
+            endReason: 'DEADLINE',
+            intakePaused: false,
+            rosterLockKey: null,
+          },
+        },
+      ],
+    );
+  }
+
+  async updateIntakePaused(user: AuthUser, cycleId: string, intakePaused: boolean) {
+    const cycle = await this.requireManagedCycle(user, cycleId);
+    const session = await this.connection.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const updated = await this.cycleModel.findOneAndUpdate(
+          {
+            _id: cycleId,
+            status: 'IN_PROGRESS',
+            applicationEndAt: { $gt: new Date() },
+            intakePaused: cycle.intakePaused ?? false,
+          },
+          { $set: { intakePaused } },
+          { returnDocument: 'after', session },
+        );
+        if (!updated) {
+          throw new ConflictException({ code: 'CYCLE_NOT_OPEN' });
+        }
+        await this.createAudit(
+          user,
+          'UPDATE_INTAKE_PAUSED',
+          cycleId,
+          this.mapCycle(cycle),
+          this.mapCycle(updated),
+          null,
+          session,
+        );
+        return this.mapCycle(updated);
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
 
   async getCreationOptions(user: AuthUser, query: CycleCreationOptionsQueryDto = {}) {
     const type = query.type ?? 'ADMISSION';
@@ -252,7 +298,17 @@ export class ProgramCyclesService {
         filter.programId = query.programId;
       }
       if (query.status) {
-        filter.status = query.status;
+        if (query.status === 'ENDED') {
+          filter.$or = [
+            { status: 'ENDED' },
+            { status: { $in: ['DRAFT', 'IN_PROGRESS'] }, applicationEndAt: { $lte: new Date() } },
+          ];
+        } else {
+          filter.status = query.status;
+          if (query.status === 'IN_PROGRESS') {
+            filter.applicationEndAt = { $gt: new Date() };
+          }
+        }
       }
       if (query.type) {
         filter.type = query.type;
@@ -294,7 +350,8 @@ export class ProgramCyclesService {
       if (matchedProgramIds.length > 0) {
         orClauses.push({ programId: { $in: matchedProgramIds } });
       }
-      filter.$or = orClauses;
+      filter.$and = [{ $or: orClauses }, ...(filter.$or ? [{ $or: filter.$or }] : [])];
+      delete filter.$or;
     }
 
     if (query.page) {
@@ -451,7 +508,7 @@ export class ProgramCyclesService {
           'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Hãy dừng đợt và tạo lại với bộ tiêu chí mới.',
       });
     }
-    if (cycle.status === 'PUBLISHED') {
+    if (cycle.status === 'ENDED' || cycle.applicationEndAt.getTime() <= Date.now()) {
       throw new ConflictException('Không thể chỉnh sửa đợt đã công bố.');
     }
     if (dto.programId && dto.programId !== cycle.programId) {
@@ -499,6 +556,9 @@ export class ProgramCyclesService {
         const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
         if (!currentCycle) {
           throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        }
+        if (currentCycle.applicationEndAt.getTime() <= Date.now()) {
+          throw new ConflictException({ code: 'CYCLE_DEADLINE_PASSED' });
         }
         if (dto.programId && dto.programId !== currentCycle.programId) {
           throw new BadRequestException('Không thể đổi chương trình của đợt xét duyệt.');
@@ -568,7 +628,7 @@ export class ProgramCyclesService {
             };
           }
           updated = await this.cycleModel.findOneAndUpdate(
-            { _id: cycleId, status: currentCycle.status },
+            { _id: cycleId, status: currentCycle.status, applicationEndAt: { $gt: new Date() } },
             cycleUpdate,
             { returnDocument: 'after', session },
           );
@@ -650,14 +710,6 @@ export class ProgramCyclesService {
     } finally {
       await session.endSession();
     }
-    if (status === 'PUBLISHED') {
-      this.notificationsService.notifyCycleOpened(updated!._id).catch((error) => {
-        this.logger.error(
-          `Failed to send cycle-opened notifications for cycle ${updated!._id}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      });
-    }
     return this.mapCycle(updated!);
   }
 
@@ -673,27 +725,22 @@ export class ProgramCyclesService {
     if (status === 'IN_PROGRESS') {
       await this.assertProgramHasAssignedStaff(currentCycle.programId, session);
     }
-    if (
-      status === 'PUBLISHED' &&
-      !user.roleCodes.includes('MAJOR_HEAD') &&
-      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
-    ) {
-      throw new ForbiddenException(
-        'Only the Major Head or Administrator can finalize or publish cycle results.',
-      );
+    if (currentCycle.applicationEndAt.getTime() <= Date.now()) {
+      throw new ConflictException({ code: 'CYCLE_DEADLINE_PASSED' });
     }
     if (status === 'IN_PROGRESS' && isRosterCycleType(currentCycle.type)) {
       await this.ensureMandatoryRoster(currentCycle, session);
     }
-    if (status === 'PUBLISHED') {
+    if (status === 'ENDED') {
       await this.finalizeCycleOutcomes(currentCycle, session);
-      await this.publishCycleOutcomes(currentCycle, user, session);
     }
     const updated = await this.cycleModel.findOneAndUpdate(
-      { _id: currentCycle._id, status: currentCycle.status },
+      { _id: currentCycle._id, status: currentCycle.status, applicationEndAt: { $gt: new Date() } },
       {
         $set: {
-          publishedAt: status === 'PUBLISHED' ? new Date() : null,
+          endedAt: status === 'ENDED' ? new Date() : null,
+          endReason: status === 'ENDED' ? 'MANUAL' : null,
+          intakePaused: false,
           rosterLockKey: this.resolveRosterLockKey(currentCycle, status),
           status,
         },
@@ -790,7 +837,8 @@ export class ProgramCyclesService {
           .lean()
           .exec();
         if (
-          currentCycle.status === 'PUBLISHED' ||
+          currentCycle.status === 'ENDED' ||
+          currentCycle.applicationEndAt.getTime() <= Date.now() ||
           applications.length ||
           enrollmentCount ||
           progressionCount
@@ -838,13 +886,16 @@ export class ProgramCyclesService {
       .sort({ createdAt: -1 })
       .lean()
       .exec();
-    return applications.map((application) => ({
+    return this.currentAttemptsOf(applications).map((application) => ({
+      attemptNumber: application.attemptNumber ?? 1,
       decisionReason: application.decisionReason ?? null,
       enrollmentId: application.enrollmentId ?? null,
+      hasSubmittedSuccessfully: hasSubmittedSuccessfully(application),
       id: application._id,
       paperReceivedAt: application.paperReceivedAt?.toISOString() ?? null,
       requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
       result: application.result,
+      sourceApplicationId: application.sourceApplicationId ?? null,
       status: application.status,
       studentId: application.studentId,
       submissionMethod: application.submissionMethod,
@@ -874,16 +925,30 @@ export class ProgramCyclesService {
       await this.requireAttachment(dto.paperFormAttachmentId);
     }
 
-    const existingApplication = await this.applicationModel
-      .findOne({ evaluationCycleId: cycleId, studentId: student.id })
-      .select({ _id: 1 })
-      .lean()
-      .exec();
+    const existingApplication = await this.findCurrentApplication(cycleId, student.id, {
+      lean: true,
+      select: { _id: 1, status: 1, submittedAt: 1 },
+    });
     if (isRosterCycleType(cycle.type) && !existingApplication) {
       throw new NotFoundException({
         code: 'CYCLE_NOT_IN_ROSTER',
-        message: 'Sinh viên không thuộc danh sách xét duyệt của đợt này.',
+        message: 'Sinh viên không thuộc danh sách xét duyện của đợt này.',
       });
+    }
+    if (existingApplication?.status === 'REJECTED') {
+      // A rejected attempt is final. Recording paper onto it would overwrite a
+      // closed decision, so the student must go through re-application first.
+      throw new ConflictException({
+        code: 'APPLICATION_REAPPLY_REQUIRED',
+        message:
+          'Hồ sơ giấy đã được kết luận không đạt. Hãy để sinh viên sử dụng chức năng "Xét tuyển lại" trước khi ghi nhận bản giấy mới.',
+      });
+    }
+    if (
+      existingApplication &&
+      !['DRAFT', 'AWAITING_SUBMISSION', 'NEEDS_SUPPLEMENT'].includes(existingApplication.status)
+    ) {
+      throw new ConflictException({ code: 'APPLICATION_ALREADY_DECIDED' });
     }
 
     const session = await this.connection.startSession();
@@ -891,6 +956,7 @@ export class ProgramCyclesService {
     try {
       await session.withTransaction(async () => {
         applicationId = existingApplication?._id ?? uuidv7();
+        await this.lockPaperIntake(cycleId, hasSubmittedSuccessfully(existingApplication), session);
         const selections = dto.selections ?? [];
         await this.assertPaperSelections(student.id, cycle, selections, session);
         const paperFields = {
@@ -900,17 +966,23 @@ export class ProgramCyclesService {
           recordedByUserId: user.id,
           requiresCriteriaResubmission: false,
           scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-          status: 'SUBMITTED' as const,
+          status:
+            existingApplication?.status === 'NEEDS_SUPPLEMENT'
+              ? ('RESUBMITTED' as const)
+              : ('SUBMITTED' as const),
           studentProfileSnapshot: { ...dto.applicationForm },
           submissionMethod: 'PAPER' as const,
           submittedAt: new Date(),
         };
         if (existingApplication) {
-          await this.applicationModel.updateOne(
-            { _id: applicationId },
+          const updated = await this.applicationModel.updateOne(
+            { _id: applicationId, status: existingApplication.status },
             { $set: paperFields },
             { session },
           );
+          if (updated.matchedCount !== 1) {
+            throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
+          }
           await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
         } else {
           await this.applicationModel.create(
@@ -958,10 +1030,16 @@ export class ProgramCyclesService {
     if (!application) {
       throw new NotFoundException('Không tìm thấy hồ sơ giấy.');
     }
+    if (application.status === 'APPROVED' || application.status === 'REJECTED') {
+      throw new ConflictException({ code: 'APPLICATION_DECISION_ALREADY_FINAL' });
+    }
     if (dto.paperFormAttachmentId) {
       await this.requireAttachment(dto.paperFormAttachmentId);
     }
     const isResubmission = application.requiresCriteriaResubmission === true;
+    // A paper record that was already received is not a new submission, so it must
+    // keep working while intake is paused.
+    const wasReceived = hasSubmittedSuccessfully(application);
     if (isResubmission && (!dto.applicationForm || !dto.selections)) {
       throw new BadRequestException(
         'Hồ sơ giấy cần cập nhật biểu mẫu và tiêu chí trước khi nộp lại.',
@@ -971,6 +1049,7 @@ export class ProgramCyclesService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.lockPaperIntake(cycleId, wasReceived, session);
         if (isResubmission) {
           await this.assertPaperSelections(application.studentId, cycle, dto.selections!, session);
           await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
@@ -981,8 +1060,8 @@ export class ProgramCyclesService {
             session,
           );
         }
-        await this.applicationModel.updateOne(
-          { _id: applicationId },
+        const updated = await this.applicationModel.updateOne(
+          { _id: applicationId, status: application.status },
           {
             $set: {
               paperFormFileId: dto.paperFormAttachmentId ?? application.paperFormFileId,
@@ -1001,6 +1080,9 @@ export class ProgramCyclesService {
           },
           { session },
         );
+        if (updated.matchedCount !== 1) {
+          throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
+        }
         await this.createAudit(
           user,
           'CONFIRM_PAPER_APPLICATION',
@@ -1056,6 +1138,82 @@ export class ProgramCyclesService {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
     return cycle;
+  }
+
+  /**
+   * Paper intake obeys the same pause rule as online intake: only a first handover
+   * is blocked. `hasSubmittedSuccessfully` comes from the record itself, never from
+   * the operation the caller expects to perform.
+   */
+  private async lockPaperIntake(cycleId: string, alreadyReceived: boolean, session: ClientSession) {
+    const blocksPausedIntake = !alreadyReceived;
+    const result = await this.cycleModel.updateOne(
+      {
+        _id: cycleId,
+        status: 'IN_PROGRESS',
+        applicationStartAt: { $lte: new Date() },
+        applicationEndAt: { $gt: new Date() },
+        ...(blocksPausedIntake ? { intakePaused: { $ne: true } } : {}),
+      },
+      { $inc: { reviewRevision: 1 } },
+      { session },
+    );
+    if (result.matchedCount === 1) {
+      return;
+    }
+    if (blocksPausedIntake) {
+      const current = await this.cycleModel
+        .findById(cycleId)
+        .session(session)
+        .select({ intakePaused: 1 })
+        .lean()
+        .exec();
+      if (current?.intakePaused) {
+        throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
+      }
+    }
+    throw new ConflictException({ code: 'CYCLE_NOT_ACCEPTING_APPLICATIONS' });
+  }
+
+  /** The student's current attempt inside a cycle, by highest attempt number. */
+  private async findCurrentApplication(
+    cycleId: string,
+    studentId: string,
+    options?: { lean?: boolean; select?: Record<string, 1>; session?: ClientSession },
+  ) {
+    const query = this.applicationModel
+      .findOne({ evaluationCycleId: cycleId, studentId })
+      .sort({ attemptNumber: -1 });
+    if (options?.select) {
+      query.select(options.select);
+    }
+    if (options?.session) {
+      query.session(options.session);
+    }
+    if (options?.lean) {
+      query.lean();
+    }
+    return query.exec();
+  }
+
+  /**
+   * Keeps one row per student so a rejected attempt plus its re-application is not
+   * reported as two applicants in a cycle overview.
+   */
+  private currentAttemptsOf<T extends { attemptNumber?: number | null; studentId: string }>(
+    applications: T[],
+  ): T[] {
+    const latestByStudent = new Map<string, number>();
+    for (const application of applications) {
+      latestByStudent.set(
+        application.studentId,
+        Math.max(latestByStudent.get(application.studentId) ?? 0, application.attemptNumber ?? 1),
+      );
+    }
+    return applications.filter(
+      (application) =>
+        (application.attemptNumber ?? 1) === latestByStudent.get(application.studentId),
+    );
   }
 
   private async requireCycleInReadScope(user: AuthUser, cycleId: string) {
@@ -1325,7 +1483,7 @@ export class ProgramCyclesService {
     const pending = await this.applicationModel
       .countDocuments({
         evaluationCycleId: cycle._id,
-        status: { $in: UNDECIDED_APPLICATION_STATUSES },
+        status: { $in: PENDING_SUBMITTED_APPLICATION_STATUSES },
       })
       .session(session)
       .exec();
@@ -1334,18 +1492,23 @@ export class ProgramCyclesService {
     }
   }
 
-  /** Counts shown before publishing so reviewers see the impact of the decision. */
-  async getPublicationSummary(user: AuthUser, cycleId: string) {
+  /** Counts shown before a manager ends a cycle. */
+  async getEndSummary(user: AuthUser, cycleId: string) {
     const cycle = await this.requireCycleInReadScope(user, cycleId);
-    const applications = await this.applicationModel
-      .find({ evaluationCycleId: cycleId })
-      .select({ result: 1, status: 1 })
-      .lean()
-      .exec();
+    const applications = this.currentAttemptsOf(
+      await this.applicationModel
+        .find({ evaluationCycleId: cycleId })
+        .select({ attemptNumber: 1, result: 1, status: 1, studentId: 1 })
+        .lean()
+        .exec(),
+    );
     const approved = applications.filter((application) => application.status === 'APPROVED').length;
     const rejected = applications.filter((application) => application.status === 'REJECTED').length;
+    const pendingStatuses = isRosterCycleType(cycle.type)
+      ? UNDECIDED_APPLICATION_STATUSES
+      : PENDING_SUBMITTED_APPLICATION_STATUSES;
     const pending = applications.filter((application) =>
-      UNDECIDED_APPLICATION_STATUSES.includes(application.status),
+      pendingStatuses.includes(application.status),
     ).length;
     return {
       admittedCount: cycle.type === 'ADMISSION' ? approved : 0,
@@ -1357,174 +1520,6 @@ export class ProgramCyclesService {
       totalCount: applications.length,
       type: cycle.type,
     };
-  }
-
-  private async publishCycleOutcomes(
-    cycle: EvaluationCycleDocument,
-    user: AuthUser,
-    session: ClientSession,
-  ) {
-    const program = await this.programModel
-      .findById(cycle.programId)
-      .lean()
-      .session(session)
-      .exec();
-    if (!program) {
-      throw new NotFoundException('Không tìm thấy chương trình của đợt xét duyệt.');
-    }
-    const applications = await this.applicationModel
-      .find({ evaluationCycleId: cycle._id })
-      .select('_id enrollmentId rank result studentId submittedAt')
-      .session(session)
-      .lean()
-      .exec();
-    const publishedAt = new Date();
-
-    if (isRosterCycleType(cycle.type)) {
-      await this.publishRosterOutcomes(cycle, applications, user, publishedAt, session);
-    } else if (cycle.type === 'ADMISSION') {
-      await this.publishAdmissionOutcomes(cycle, applications, user, publishedAt, session);
-    }
-
-    await this.applicationModel.updateMany(
-      { evaluationCycleId: cycle._id },
-      { $set: { publishedAt, status: 'PUBLISHED' } },
-      { session },
-    );
-  }
-
-  private async publishAdmissionOutcomes(
-    cycle: EvaluationCycleDocument,
-    applications: Array<{
-      _id: string;
-      rank?: number | null;
-      result: string;
-      studentId: string;
-      submittedAt?: Date | null;
-    }>,
-    user: AuthUser,
-    publishedAt: Date,
-    session: ClientSession,
-  ) {
-    const ordered = [...applications].sort((left, right) => {
-      const leftHasRank = typeof left.rank === 'number' && left.rank > 0;
-      const rightHasRank = typeof right.rank === 'number' && right.rank > 0;
-      if (leftHasRank !== rightHasRank) {
-        return leftHasRank ? -1 : 1;
-      }
-      if (leftHasRank && left.rank !== right.rank) {
-        return left.rank! - right.rank!;
-      }
-      const leftSubmittedAt = left.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
-      const rightSubmittedAt = right.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
-      if (leftSubmittedAt !== rightSubmittedAt) {
-        return leftSubmittedAt - rightSubmittedAt;
-      }
-      return left._id.localeCompare(right._id);
-    });
-    await this.enrollmentsService.applyAdmissionOutcomes(
-      ordered
-        .filter((application) => application.result === 'ADMITTED')
-        .map((application) => ({
-          cycleId: cycle._id,
-          decidedByUserId: user.id,
-          effectiveAt: publishedAt,
-          programId: cycle.programId,
-          result: 'ADMITTED' as const,
-          studentId: application.studentId,
-          type: 'ADMISSION' as const,
-        })),
-      session,
-    );
-  }
-
-  /**
-   * Applies the decisions of a PROMOTION/COMPLETION cycle to the exact
-   * enrollments captured when the roster was frozen. Nothing changes the class
-   * or the entry cohort; only the enrollment status moves.
-   */
-  private async publishRosterOutcomes(
-    cycle: EvaluationCycleDocument,
-    applications: Array<{
-      _id: string;
-      enrollmentId?: string | null;
-      result: string;
-      studentId: string;
-    }>,
-    user: AuthUser,
-    publishedAt: Date,
-    session: ClientSession,
-  ) {
-    const approvedResult = approvedResultForCycleType(cycle.type);
-    const rejectedResult = rejectedResultForCycleType(cycle.type);
-    const decided = applications.filter(
-      (application) =>
-        application.result === approvedResult || application.result === rejectedResult,
-    );
-    if (!decided.length) {
-      return;
-    }
-    const enrollments = await this.enrollmentModel
-      .find({
-        _id: {
-          $in: decided.flatMap((application) =>
-            application.enrollmentId ? [application.enrollmentId] : [],
-          ),
-        },
-      })
-      .session(session)
-      .lean()
-      .exec();
-    const enrollmentById = new Map(enrollments.map((enrollment) => [enrollment._id, enrollment]));
-    const conflicts = decided.flatMap((application) => {
-      const enrollment = application.enrollmentId
-        ? enrollmentById.get(application.enrollmentId)
-        : undefined;
-      if (!enrollment) {
-        return [
-          {
-            applicationId: application._id,
-            reason: 'ENROLLMENT_NOT_FOUND',
-            studentId: application.studentId,
-          },
-        ];
-      }
-      if (enrollment.status !== 'ACTIVE') {
-        return [
-          {
-            applicationId: application._id,
-            enrollmentStatus: enrollment.status,
-            reason: 'ENROLLMENT_NOT_ACTIVE',
-            studentId: application.studentId,
-          },
-        ];
-      }
-      return [];
-    });
-    if (conflicts.length) {
-      throw new ConflictException({
-        code: 'CYCLE_ENROLLMENT_CONFLICT',
-        conflicts,
-        message:
-          'Một số sinh viên trong danh sách không còn ở trạng thái đang học. Không thể công bố kết quả.',
-      });
-    }
-
-    for (const application of decided) {
-      await this.enrollmentsService.applyRosterOutcome(
-        {
-          cycleId: cycle._id,
-          decidedByUserId: user.id,
-          effectiveAt: publishedAt,
-          enrollmentId: application.enrollmentId!,
-          result:
-            application.result === approvedResult
-              ? (approvedResult as 'PROMOTED' | 'COMPLETED')
-              : 'REMOVED',
-        },
-        session,
-      );
-    }
   }
 
   private async assertPaperSelections(
@@ -1699,22 +1694,39 @@ export class ProgramCyclesService {
       roundNumber: cycle.roundNumber,
       scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
       scoringRuleSetVersionHistory: cycle.scoringRuleSetVersionHistory ?? [],
-      status: cycle.status,
+      status:
+        cycle.status !== 'ENDED' && new Date(cycle.applicationEndAt).getTime() <= Date.now()
+          ? 'ENDED'
+          : cycle.status,
+      intakePaused: cycle.intakePaused ?? false,
+      endedAt: cycle.endedAt
+        ? new Date(cycle.endedAt).toISOString()
+        : cycle.status !== 'ENDED' && new Date(cycle.applicationEndAt).getTime() <= Date.now()
+          ? new Date(cycle.applicationEndAt).toISOString()
+          : null,
+      endReason:
+        cycle.endReason ??
+        (cycle.status !== 'ENDED' && new Date(cycle.applicationEndAt).getTime() <= Date.now()
+          ? 'DEADLINE'
+          : null),
       type: cycle.type,
     };
   }
 
   async updateFormTemplate(user: AuthUser, cycleId: string, template: Record<string, unknown>) {
     const cycle = await this.requireManagedCycle(user, cycleId);
-    if (cycle.status !== 'DRAFT') {
+    if (cycle.status !== 'DRAFT' || cycle.applicationEndAt.getTime() <= Date.now()) {
       throw new ConflictException('Không thể chỉnh sửa mẫu đơn cho đợt đã kết thúc hoặc đã hủy.');
     }
 
-    const updated = await this.cycleModel.findByIdAndUpdate(
-      cycleId,
+    const updated = await this.cycleModel.findOneAndUpdate(
+      { _id: cycleId, status: 'DRAFT', applicationEndAt: { $gt: new Date() } },
       { $set: { applicationFormTemplate: template } },
       { returnDocument: 'after' },
     );
-    return this.mapCycle(updated!);
+    if (!updated) {
+      throw new ConflictException({ code: 'CYCLE_NOT_OPEN' });
+    }
+    return this.mapCycle(updated);
   }
 }

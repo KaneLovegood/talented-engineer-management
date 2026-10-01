@@ -58,6 +58,10 @@ export class AttributeFieldValidationDto {
   @IsOptional()
   @IsBoolean()
   allowOther?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  exclusivePairs?: string[][];
 }
 
 export class AchievementAttributeFieldDto {

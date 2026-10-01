@@ -196,8 +196,8 @@ export function StudentMyClassView() {
                 Chưa có thông tin trúng tuyển chính thức
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Chức năng lớp học KSTN chỉ hiển thị khi bạn đã có kết quả trúng tuyển chính thức
-                (PUBLISHED) từ các đợt xét tuyển.
+                Chức năng lớp học KSTN chỉ hiển thị khi bạn đã có kết quả trúng tuyển chính thức từ
+                các đợt xét tuyển.
               </p>
               <div className="mt-4">
                 <Link href="/dashboard/cycles">
