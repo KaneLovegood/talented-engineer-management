@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, CloudUpload, Copy, GripVertical, HelpCircle, Trash2 } from 'lucide-react';
+import { Check, CloudUpload, Copy, GripVertical, HelpCircle, Plus, Trash2, X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -13,6 +13,8 @@ import type {
   QuestionControl,
   ScoringGroup,
 } from '@/features/scoring/types/scoring.types';
+import { isOtherOptionValue } from '@/features/scoring/utils/criterion-scoring';
+import { normalizeExclusivePairs } from '@/features/scoring/utils/exclusive-options';
 import { notification } from '@/lib/notification';
 
 import { QuestionOptionsEditor } from './question-options-editor';
@@ -76,6 +78,9 @@ export function QuestionCard({
     type: AttributeFieldType;
     control: QuestionControl;
   } | null>(null);
+  const [pendingExclusiveA, setPendingExclusiveA] = useState('');
+  const [pendingExclusiveB, setPendingExclusiveB] = useState('');
+  const [showPairCreator, setShowPairCreator] = useState(false);
 
   const validationSummaryParts = useMemo(() => {
     const v = field.validation;
@@ -199,16 +204,28 @@ export function QuestionCard({
   };
 
   const handleOptionsChange = (newOptions: string[]) => {
+    const prunedPairs = normalizeExclusivePairs(field.validation?.exclusivePairs, newOptions);
+    const currentPairs = field.validation?.exclusivePairs ?? [];
+    const pairsChanged =
+      JSON.stringify(prunedPairs) !== JSON.stringify(normalizeExclusivePairs(currentPairs));
     onUpdateField({
       ...field,
       options: newOptions,
+      validation: pairsChanged
+        ? {
+            ...field.validation,
+            exclusivePairs: prunedPairs.length > 0 ? prunedPairs : undefined,
+          }
+        : field.validation,
     });
 
-    // If scoring group has tiers by optionValue, sync options
+    // If scoring group has tiers by optionValue, sync options.
+    // Tier "Khác" (mục khác) không nằm trong options nên luôn giữ lại.
     if (scoringGroup?.method === 'TIERS' && scoringGroup.tiers) {
       const allowed = new Set(newOptions);
       const cleanedTiers = scoringGroup.tiers.filter(
-        (t) => !t.optionValue || allowed.has(t.optionValue),
+        (t) =>
+          !t.optionValue || allowed.has(t.optionValue) || isOtherOptionValue(t.optionValue),
       );
       onUpdateScoringGroup({
         ...scoringGroup,
@@ -216,6 +233,37 @@ export function QuestionCard({
       });
     }
   };
+
+  const handleAddExclusivePair = (left: string, right: string) => {
+    const next = normalizeExclusivePairs(
+      [...(field.validation?.exclusivePairs ?? []), [left, right]],
+      field.options ?? [],
+    );
+    onUpdateField({
+      ...field,
+      validation: {
+        ...field.validation,
+        exclusivePairs: next,
+      },
+    });
+  };
+
+  const handleRemoveExclusivePair = (left: string, right: string) => {
+    const keyOf = (a: string, b: string) => [a, b].sort().join('|||');
+    const target = keyOf(left, right);
+    const next = normalizeExclusivePairs(field.validation?.exclusivePairs).filter(
+      (pair) => keyOf(pair[0], pair[1]) !== target,
+    );
+    onUpdateField({
+      ...field,
+      validation: {
+        ...field.validation,
+        exclusivePairs: next.length > 0 ? next : undefined,
+      },
+    });
+  };
+
+
 
   return (
     <div
@@ -313,37 +361,215 @@ export function QuestionCard({
                 onChangeOptions={handleOptionsChange}
               />
 
-              {control === 'radio' && (
-                <div className="flex flex-wrap items-center gap-3 pt-3 text-xs text-slate-700">
-                  <span className="font-medium text-slate-800">Số câu được chọn:</span>
-                  <select
-                    value={field.validation?.maxSelect ?? 1}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      onUpdateField({
-                        ...field,
-                        validation: {
-                          ...field.validation,
-                          maxSelect: val === 1 ? undefined : val,
-                        },
-                      });
-                    }}
-                    className="focus:border-accent rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 outline-none"
-                  >
-                    <option value={1}>Chỉ chọn 1 đáp án (Đơn lựa chọn)</option>
-                    <option value={2}>Tối đa 2 đáp án (Mô hình 2/3)</option>
-                    <option value={3}>Tối đa 3 đáp án</option>
-                    <option value={4}>Tối đa 4 đáp án</option>
-                    <option value={5}>Tối đa 5 đáp án</option>
-                    <option value={0}>Không giới hạn (Nhiều lựa chọn)</option>
-                  </select>
-                  {field.validation?.maxSelect && field.validation.maxSelect > 1 && (
-                    <span className="text-[11px] text-amber-600">
-                      * Cho phép chọn tối đa {field.validation.maxSelect} câu trả lời đồng thời.
-                    </span>
-                  )}
-                </div>
-              )}
+              {control === 'radio' &&
+                (() => {
+                  const optionCount = field.options?.length ?? 0;
+                  const maxSelect = field.validation?.maxSelect;
+                  const isUnlimited = maxSelect === 0;
+                  const isOverLimit =
+                    typeof maxSelect === 'number' &&
+                    maxSelect > 1 &&
+                    optionCount > 0 &&
+                    maxSelect > optionCount;
+                  return (
+                    <div className="flex flex-wrap items-center gap-3 pt-3 text-xs text-slate-700">
+                      <span className="font-medium text-slate-800">Số câu được chọn tối đa:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={Math.max(optionCount, 1)}
+                        disabled={isUnlimited}
+                        value={isUnlimited ? '' : (maxSelect ?? 1)}
+                        placeholder={isUnlimited ? '∞' : undefined}
+                        aria-invalid={isOverLimit}
+                        title={
+                          isOverLimit
+                            ? `Số câu được chọn vượt quá số đáp án hiện có (${optionCount})`
+                            : undefined
+                        }
+                        onChange={(e) => {
+                          if (e.target.value === '') {
+                            onUpdateField({
+                              ...field,
+                              validation: { ...field.validation, maxSelect: undefined },
+                            });
+                            return;
+                          }
+                          const val = Math.floor(Number(e.target.value));
+                          if (Number.isNaN(val)) {
+                            return;
+                          }
+                          onUpdateField({
+                            ...field,
+                            validation: {
+                              ...field.validation,
+                              maxSelect: val <= 1 ? undefined : val,
+                            },
+                          });
+                        }}
+                        className={`w-20 rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 outline-none transition focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 ${
+                          isOverLimit
+                            ? 'border-rose-400 hover:border-rose-500 focus:border-rose-500'
+                            : 'border-slate-300 hover:border-slate-400'
+                        }`}
+                      />
+                      <label className="flex cursor-pointer items-center gap-1.5 select-none">
+                        <input
+                          type="checkbox"
+                          checked={isUnlimited}
+                          onChange={(e) =>
+                            onUpdateField({
+                              ...field,
+                              validation: {
+                                ...field.validation,
+                                maxSelect: e.target.checked ? 0 : undefined,
+                              },
+                            })
+                          }
+                          className="accent-accent size-3.5"
+                        />
+                        <span>Không giới hạn</span>
+                      </label>
+                      {isOverLimit ? (
+                        <span className="text-[11px] font-medium text-rose-600">
+                          * Số câu được chọn ({maxSelect}) vượt quá số đáp án hiện có (
+                          {optionCount}). Vui lòng giảm số câu hoặc thêm đáp án trước khi lưu.
+                        </span>
+                      ) : (
+                        typeof maxSelect === 'number' &&
+                        maxSelect > 1 && (
+                          <span className="text-[11px] text-amber-600">
+                            * Cho phép chọn tối đa {maxSelect} câu trả lời đồng thời.
+                          </span>
+                        )
+                      )}
+                    </div>
+                  );
+                })()}
+
+              {control === 'radio' &&
+                (() => {
+                  const options = field.options ?? [];
+                  const multiSelect = field.validation?.maxSelect;
+                  const isMulti = multiSelect !== undefined && (multiSelect === 0 || multiSelect > 1);
+                  if (!isMulti || options.length < 2) {
+                    return null;
+                  }
+                  const pairs = normalizeExclusivePairs(field.validation?.exclusivePairs, options);
+                  const pairExists = (a: string, b: string) => {
+                    const key = [a, b].sort().join('|||');
+                    return pairs.some((p) => [p[0], p[1]].sort().join('|||') === key);
+                  };
+                  const canAddPair =
+                    pendingExclusiveA !== '' &&
+                    pendingExclusiveB !== '' &&
+                    pendingExclusiveA !== pendingExclusiveB &&
+                    !pairExists(pendingExclusiveA, pendingExclusiveB);
+                  return (
+                    <div className="space-y-2 pt-3 text-xs text-slate-700">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium text-slate-800">
+                          Đáp án loại trừ lẫn nhau:
+                        </span>
+                        {!showPairCreator && (
+                          <button
+                            type="button"
+                            onClick={() => setShowPairCreator(true)}
+                            className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
+                          >
+                            <Plus className="size-3" />
+                            <span>Thêm cặp</span>
+                          </button>
+                        )}
+                      </div>
+                      {pairs.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {pairs.map(([a, b]) => (
+                            <span
+                              key={`${a}|||${b}`}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-1.5 pl-2.5 text-[11px] font-medium text-slate-700"
+                            >
+                              <span className="max-w-40 truncate" title={a}>
+                                {a}
+                              </span>
+                              <X className="size-3 shrink-0 text-slate-400" />
+                              <span className="max-w-40 truncate" title={b}>
+                                {b}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveExclusivePair(a, b)}
+                                title={`Xóa cặp loại trừ ${a} × ${b}`}
+                                className="grid size-5 place-items-center rounded-full text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {showPairCreator && (
+                        <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={pendingExclusiveA}
+                              onChange={(e) => setPendingExclusiveA(e.target.value)}
+                              className="focus:border-accent max-w-44 truncate rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 outline-none"
+                            >
+                              <option value="">Chọn đáp án…</option>
+                              {options.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="font-bold text-slate-400">×</span>
+                            <select
+                              value={pendingExclusiveB}
+                              onChange={(e) => setPendingExclusiveB(e.target.value)}
+                              className="focus:border-accent max-w-44 truncate rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 outline-none"
+                            >
+                              <option value="">Chọn đáp án…</option>
+                              {options.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={!canAddPair}
+                              onClick={() => {
+                                handleAddExclusivePair(pendingExclusiveA, pendingExclusiveB);
+                                setPendingExclusiveA('');
+                                setPendingExclusiveB('');
+                                setShowPairCreator(false);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Plus className="size-3.5" />
+                              <span>Thêm</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingExclusiveA('');
+                                setPendingExclusiveB('');
+                                setShowPairCreator(false);
+                              }}
+                              className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition hover:text-slate-900"
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-slate-400">
+                            Sinh viên không thể chọn đồng thời 2 đáp án trong cùng một cặp.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
             </div>
           )}
 
@@ -613,9 +839,10 @@ export function QuestionCard({
             </div>
           )}
 
-          {/* Bottom Action Controls (Google Forms Style) */}
-          <div className="border-line flex items-center justify-end gap-2 border-t pt-4">
-            {field.type !== 'file' && (
+          {/* Bottom Action Controls (Google Forms Style) — hidden for file evidence
+              because "Tệp minh chứng" is a pinned system field that is always required. */}
+          {field.type !== 'file' && (
+            <div className="border-line flex items-center justify-end gap-2 border-t pt-4">
               <button
                 type="button"
                 onClick={onDuplicate}
@@ -624,8 +851,6 @@ export function QuestionCard({
               >
                 <Copy className="size-4" />
               </button>
-            )}
-            {field.type !== 'file' && (
               <button
                 type="button"
                 onClick={onDelete}
@@ -634,32 +859,32 @@ export function QuestionCard({
               >
                 <Trash2 className="size-4" />
               </button>
-            )}
 
-            <div className="mx-1 h-5 w-px bg-slate-200" />
+              <div className="mx-1 h-5 w-px bg-slate-200" />
 
-            <label className="flex cursor-pointer items-center gap-2.5 select-none">
-              <span className="text-xs font-medium text-slate-700">Bắt buộc</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={Boolean(field.required)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onUpdateField({ ...field, required: !field.required });
-                }}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                  field.required ? 'bg-accent' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    field.required ? 'translate-x-4.5' : 'translate-x-0.5'
-                  } mt-0.5`}
-                />
-              </button>
-            </label>
-          </div>
+              <label className="flex cursor-pointer items-center gap-2.5 select-none">
+                <span className="text-xs font-medium text-slate-700">Bắt buộc</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(field.required)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onUpdateField({ ...field, required: !field.required });
+                  }}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                    field.required ? 'bg-accent' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                      field.required ? 'translate-x-4.5' : 'translate-x-0.5'
+                    } mt-0.5`}
+                  />
+                </button>
+              </label>
+            </div>
+          )}
         </div>
       ) : (
         /* Inactive Compact Preview Mode */

@@ -41,6 +41,7 @@ import {
 } from '@/features/achievements/utils/criterion-floor';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import type { CriterionFormLayout } from '@/features/scoring/types/scoring.types';
+import { findExclusiveViolation } from '@/features/scoring/utils/exclusive-options';
 import { notification, notifyApiError } from '@/lib/notification';
 
 interface AchievementFormValues {
@@ -143,6 +144,15 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
           message: `${field.label} phải chọn tối thiểu ${v.minSelect} lựa chọn.`,
         });
       }
+      if (v?.exclusivePairs && v.exclusivePairs.length > 0) {
+        arrSchema = arrSchema.refine(
+          (items) => findExclusiveViolation(items, v.exclusivePairs) === null,
+          {
+            message: `${field.label} có đáp án không được chọn cùng nhau. Vui lòng kiểm tra lại.`,
+          },
+        );
+      }
+
       if (field.required) {
         return arrSchema.refine((items) => items.length > 0, {
           message: `Vui lòng chọn ${field.label.toLowerCase()}.`,

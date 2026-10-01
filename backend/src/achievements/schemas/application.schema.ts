@@ -46,6 +46,18 @@ export class ApplicationEntity {
   @Prop({ default: null, index: true, type: String })
   enrollmentId!: string | null;
 
+  /**
+   * Evaluation round of this application inside one cycle. Re-applying after a
+   * rejection creates a new record with the next number instead of reopening the
+   * rejected one, so the current attempt is always the highest number.
+   */
+  @Prop({ default: 1, index: true, min: 1, required: true, type: Number })
+  attemptNumber!: number;
+
+  /** Application this record was copied from, when it is a re-application. */
+  @Prop({ default: null, type: String })
+  sourceApplicationId!: string | null;
+
   @Prop({
     default: 'DRAFT',
     enum: [...APPLICATION_STATUSES],
@@ -130,4 +142,7 @@ export class ApplicationEntity {
 
 export type ApplicationDocument = HydratedDocument<ApplicationEntity>;
 export const ApplicationSchema = SchemaFactory.createForClass(ApplicationEntity);
-ApplicationSchema.index({ evaluationCycleId: 1, studentId: 1 }, { unique: true });
+ApplicationSchema.index(
+  { evaluationCycleId: 1, studentId: 1, attemptNumber: -1 },
+  { unique: true },
+);

@@ -68,6 +68,14 @@ import type {
   StudentAchievementResponse,
   StudentApplicationResponse,
 } from './achievement.types';
+import {
+  canStartAnotherAttempt,
+  canSubmitApplication,
+  hasSubmittedSuccessfully as hasSubmittedSuccessfullyFor,
+  MAX_APPLICATION_ATTEMPTS_PER_CYCLE,
+  RESUBMITTABLE_APPLICATION_STATUSES,
+  submissionPermissionFilter,
+} from './application-workflow';
 import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
@@ -119,6 +127,20 @@ function decodeFilename(name: string): string {
     return name;
   }
 }
+
+/**
+ * A cycle accepts a submission from a draft, a supplement, or a record already in
+ * review that was asked to change its criteria. A decided record is never
+ * resubmitted through this endpoint; it needs its own re-application flow.
+ */
+/** Statuses that may hold unsent draft data. */
+const DRAFT_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
+  'DRAFT',
+  'AWAITING_SUBMISSION',
+  'NEEDS_SUPPLEMENT',
+];
+
+type SubmissionLockOperation = 'SAVE_DRAFT' | 'SUBMIT' | 'REAPPLY';
 
 const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
@@ -745,7 +767,7 @@ export class AchievementsService implements OnModuleInit {
     this.assertStudent(user);
     const applications = await this.applicationModel
       .find({ studentId: user.id })
-      .sort({ updatedAt: -1 })
+      .sort({ evaluationCycleId: 1, attemptNumber: -1 })
       .exec();
     return Promise.all(applications.map((application) => this.mapApplication(application)));
   }
@@ -753,14 +775,16 @@ export class AchievementsService implements OnModuleInit {
   async getMyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
     const cycle = await this.loadCycleForStudent(user, cycleId, { allowSupplement: true });
-    const application = await this.applicationModel
-      .findOne({ evaluationCycleId: cycle._id, studentId: user.id })
-      .exec();
+    const application = await this.findCurrentApplication(cycle._id, user.id);
     if (!application) {
       return {
         id: null,
         cycleId: cycle._id,
         status: isRosterCycleType(cycle.type) ? 'AWAITING_SUBMISSION' : 'DRAFT',
+        attemptNumber: 0,
+        sourceApplicationId: null,
+        canReapply: false,
+        hasSubmittedSuccessfully: false,
         submittedAt: null,
         updatedAt: null,
         selections: [],
@@ -770,6 +794,29 @@ export class AchievementsService implements OnModuleInit {
         submissionMethod: 'ONLINE',
       };
     }
+    return this.mapApplication(application);
+  }
+
+  /**
+   * Opens one exact record for history, including a rejected attempt that is no
+   * longer current. Ownership is checked against the application id as well as the
+   * student id, so a guessed id cannot reach another student's profile.
+   */
+  async getMyApplicationById(
+    user: AuthUser,
+    applicationId: string,
+  ): Promise<StudentApplicationResponse> {
+    this.assertStudent(user);
+    const application = await this.applicationModel
+      .findOne({ _id: applicationId, studentId: user.id })
+      .exec();
+    if (!application) {
+      throw new NotFoundException('Không tìm thấy hồ sơ xét tuyển.');
+    }
+    await this.loadCycleForStudent(user, application.evaluationCycleId, {
+      allowClosed: true,
+      allowSupplement: true,
+    });
     return this.mapApplication(application);
   }
 
@@ -801,27 +848,20 @@ export class AchievementsService implements OnModuleInit {
     });
     const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
     void profile;
-    const existing = await this.applicationModel
-      .findOne({
-        evaluationCycleId: cycle._id,
-        studentId: user.id,
-      })
-      .exec();
-    if (
-      existing &&
-      existing.status !== 'DRAFT' &&
-      existing.status !== 'AWAITING_SUBMISSION' &&
-      existing.status !== 'NEEDS_SUPPLEMENT' &&
-      existing.status !== 'REJECTED'
-    ) {
+    const existing = await this.findCurrentApplication(cycle._id, user.id);
+    if (existing && !this.isApplicationEditable(existing)) {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
     }
-    const draftStatus: ApplicationStatus =
-      existing?.status === 'NEEDS_SUPPLEMENT'
-        ? 'NEEDS_SUPPLEMENT'
-        : isRosterCycleType(cycle.type)
-          ? 'AWAITING_SUBMISSION'
-          : 'DRAFT';
+    // A record already in review keeps its status while the student corrects it, so a
+    // paused intake cannot downgrade it to a draft and lose the right to submit.
+    const keepsProcessingStatus = RESUBMITTABLE_APPLICATION_STATUSES.includes(
+      existing?.status as ApplicationStatus,
+    );
+    const draftStatus: ApplicationStatus = keepsProcessingStatus
+      ? (existing!.status as ApplicationStatus)
+      : isRosterCycleType(cycle.type)
+        ? 'AWAITING_SUBMISSION'
+        : 'DRAFT';
     if (!existing && isRosterCycleType(cycle.type)) {
       throw new ForbiddenException({
         code: 'CYCLE_NOT_IN_ROSTER',
@@ -836,7 +876,14 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        await this.lockCycleSubmission(cycle._id, true, session);
+        await this.lockCycleSubmission(
+          cycle._id,
+          {
+            hasSubmittedSuccessfully: hasSubmittedSuccessfullyFor(existing),
+            operation: 'SAVE_DRAFT',
+          },
+          session,
+        );
         const currentCycle = await this.evaluationCycleModel
           .findById(cycle._id)
           .session(session)
@@ -912,17 +959,21 @@ export class AchievementsService implements OnModuleInit {
       throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
     }
 
-    const application = await this.applicationModel
-      .findOne({
-        evaluationCycleId: cycle._id,
-        studentId: user.id,
-        status: { $in: ['DRAFT', 'AWAITING_SUBMISSION', 'NEEDS_SUPPLEMENT', 'REJECTED'] },
-      })
-      .exec();
+    const application = await this.findCurrentApplication(cycle._id, user.id);
     if (!application) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
     }
-    if (cycle.intakePaused && application.status !== 'NEEDS_SUPPLEMENT') {
+    if (!canSubmitApplication(application)) {
+      throw new ConflictException({
+        code: 'APPLICATION_NOT_SUBMITTABLE',
+        message:
+          application.status === 'REJECTED'
+            ? 'Hồ sơ không đạt. Vui lòng sử dụng chức năng "Xét tuyển lại" để tạo hồ sơ mới cho đợt này.'
+            : 'Hồ sơ này không còn ở trạng thái có thể nộp.',
+      });
+    }
+    const alreadySubmitted = hasSubmittedSuccessfullyFor(application);
+    if (cycle.intakePaused && !alreadySubmitted) {
       throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
     }
     const formErrors = validateSync(
@@ -962,9 +1013,24 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const lockedApplication = await this.applicationModel
+          .findOne({
+            _id: application._id,
+            evaluationCycleId: cycle._id,
+            studentId: user.id,
+          })
+          .session(session)
+          .exec();
+        if (!lockedApplication || !canSubmitApplication(lockedApplication)) {
+          throw new ConflictException({
+            code: 'APPLICATION_NOT_SUBMITTABLE',
+            message: 'Hồ sơ này không còn ở trạng thái có thể nộp.',
+          });
+        }
+        const lockedAlreadySubmitted = hasSubmittedSuccessfullyFor(lockedApplication);
         await this.lockCycleSubmission(
           cycle._id,
-          application.status === 'NEEDS_SUPPLEMENT',
+          { hasSubmittedSuccessfully: lockedAlreadySubmitted, operation: 'SUBMIT' },
           session,
         );
         const currentCycle = await this.evaluationCycleModel
@@ -981,7 +1047,7 @@ export class AchievementsService implements OnModuleInit {
           });
         }
         const currentLinks = await this.applicationAchievementModel
-          .find({ applicationId: application._id })
+          .find({ applicationId: lockedApplication._id })
           .session(session)
           .lean()
           .exec();
@@ -1021,6 +1087,31 @@ export class AchievementsService implements OnModuleInit {
 
           const snapshot = (link.achievementSnapshot || {}) as any;
           const attrs = (snapshot.attributes || {}) as Record<string, any>;
+
+          if (criterion.code === 'SCIENTIFIC_PUBLICATION') {
+            const authorRoleField = (criterion.inputSchema || []).find(
+              (field) => field.key.trim().toUpperCase() === 'AUTHOR_ROLE',
+            );
+            const selectedAuthorRoles = authorRoleField ? attrs[authorRoleField.key] : undefined;
+            const authorRoles = Array.isArray(selectedAuthorRoles)
+              ? selectedAuthorRoles.map((role) => String(role).trim().toLocaleLowerCase('vi'))
+              : selectedAuthorRoles
+                ? [String(selectedAuthorRoles).trim().toLocaleLowerCase('vi')]
+                : [];
+            if (
+              authorRoles.some((role) => role.includes('đồng tác giả')) &&
+              authorRoles.some((role) => role.includes('tác giả liên hệ'))
+            ) {
+              throw new BadRequestException({
+                code: 'CRITERION_DECLARATION_INVALID',
+                criterionCode: criterion.code,
+                criterionName: criterion.name,
+                fieldKey: authorRoleField?.key ?? 'AUTHOR_ROLE',
+                fieldLabel: authorRoleField?.label ?? 'Vai trò tác giả',
+                message: 'Vai trò Đồng tác giả không được chọn đồng thời với Tác giả liên hệ.',
+              });
+            }
+          }
 
           // 1. Schema check: required fields must be present and non-empty
           for (const field of criterion.inputSchema || []) {
@@ -1067,7 +1158,7 @@ export class AchievementsService implements OnModuleInit {
           }
 
           // 2. Evidence file check for ONLINE submissions
-          if (application.submissionMethod === 'ONLINE') {
+          if (lockedApplication.submissionMethod === 'ONLINE') {
             const linkFiles = await this.achievementFileModel
               .find({ achievementId: link.sourceAchievementId, deletedAt: null })
               .session(session)
@@ -1110,17 +1201,29 @@ export class AchievementsService implements OnModuleInit {
             }
           }
         }
+        // First intake -> SUBMITTED, a supplement -> RESUBMITTED, a criteria
+        // correction while still in review -> SUBMITTED again. submittedAt is only
+        // written here, inside the transaction, so a failed commit leaves no
+        // evidence of a successful submission.
+        const nextStatus: ApplicationStatus =
+          lockedApplication.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED';
         const result = await this.applicationModel.findOneAndUpdate(
-          { _id: application._id, status: application.status },
+          {
+            _id: lockedApplication._id,
+            ...submissionPermissionFilter(lockedApplication),
+            status: lockedApplication.status,
+          },
           {
             $set: {
               paperReceivedAt:
-                application.submissionMethod === 'PAPER' ? null : application.paperReceivedAt,
+                lockedApplication.submissionMethod === 'PAPER'
+                  ? null
+                  : lockedApplication.paperReceivedAt,
               scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
               requiresCriteriaResubmission: false,
-              status: application.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED',
+              status: nextStatus,
               result: 'PENDING',
-              studentProfileSnapshot: application.applicationForm,
+              studentProfileSnapshot: lockedApplication.applicationForm,
               submittedAt: new Date(),
             },
           },
@@ -1176,22 +1279,26 @@ export class AchievementsService implements OnModuleInit {
         message: 'Hồ sơ thuộc danh sách xét duyệt bắt buộc, không thể rút.',
       });
     }
-    const application = await this.applicationModel.findOne({
-      evaluationCycleId: cycleId,
-      status: 'DRAFT',
-      studentId: user.id,
-    });
-    if (!application) {
+    const application = await this.findCurrentApplication(cycleId, user.id);
+    if (!application || application.status !== 'DRAFT') {
       throw new ConflictException('Chỉ có thể rút hồ sơ nháp.');
     }
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const deleted = await this.applicationModel.deleteOne(
+          { _id: application._id, status: 'DRAFT', studentId: user.id },
+          { session },
+        );
+        if (deleted.deletedCount !== 1) {
+          throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
+        }
+        // Only the current draft and its own links go away; a rejected earlier
+        // attempt stays readable and becomes current again.
         await this.applicationAchievementModel.deleteMany(
           { applicationId: application._id },
           { session },
         );
-        await this.applicationModel.deleteOne({ _id: application._id }, { session });
       });
     } finally {
       await session.endSession();
@@ -1199,6 +1306,12 @@ export class AchievementsService implements OnModuleInit {
     return null;
   }
 
+  /**
+   * "Xét tuyển lại" never reopens a rejected record. It copies the editable data
+   * into a new draft with the next attempt number, so the rejected record keeps
+   * its result, review notes, evidence, scores and submission time. One
+   * re-application per cycle is allowed.
+   */
   async reapplyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
     const cycle = await this.loadCycleForStudent(user, cycleId, {
@@ -1211,50 +1324,128 @@ export class AchievementsService implements OnModuleInit {
         message: 'Hồ sơ thuộc danh sách xét duyệt bắt buộc, không thể đăng ký lại.',
       });
     }
-    const application = await this.applicationModel.findOne({
-      evaluationCycleId: cycle._id,
-      studentId: user.id,
-      status: 'REJECTED',
-    });
-    if (!application) {
+    const source = await this.findCurrentApplication(cycle._id, user.id);
+    if (!source || source.status !== 'REJECTED') {
       throw new BadRequestException('Chỉ có thể đăng ký xét tuyển lại cho hồ sơ không đạt.');
     }
+    const sourceAttemptNumber = source.attemptNumber ?? 1;
+    if (!canStartAnotherAttempt(sourceAttemptNumber)) {
+      throw new ConflictException({
+        code: 'APPLICATION_REAPPLY_LIMIT_REACHED',
+        message: `Trong đợt xét tuyển này, bạn chỉ được xét tuyển lại ${
+          MAX_APPLICATION_ATTEMPTS_PER_CYCLE - 1
+        } lần. Hồ sơ hiện tại không thể đăng ký xét tuyển lại thêm.`,
+      });
+    }
+    const nextAttemptNumber = sourceAttemptNumber + 1;
+    const criteria = await this.getCycleCriteria(cycle);
     const session = await this.connection.startSession();
+    let applicationId = '';
     try {
       await session.withTransaction(async () => {
-        await this.lockCycleSubmission(cycle._id, true, session);
-        await this.applicationModel.updateOne(
-          { _id: application._id, status: 'REJECTED' },
-          {
-            $set: {
-              status: 'DRAFT',
-              result: 'PENDING',
-              totalScore: 0,
-              rank: null,
-              scoreBreakdown: [],
-              submittedAt: null,
+        await this.lockCycleSubmission(
+          cycle._id,
+          { hasSubmittedSuccessfully: true, operation: 'REAPPLY' },
+          session,
+        );
+        const lockedSource = await this.applicationModel
+          .findOne({ _id: source._id, status: 'REJECTED' })
+          .session(session)
+          .exec();
+        if (!lockedSource || (lockedSource.attemptNumber ?? 1) !== sourceAttemptNumber) {
+          throw new ConflictException({
+            code: 'APPLICATION_REAPPLY_CONFLICT',
+            message: 'Hồ sơ vừa thay đổi. Vui lòng tải lại trước khi xét tuyển lại.',
+          });
+        }
+        const alreadyCloned = await this.applicationModel
+          .countDocuments({
+            evaluationCycleId: cycle._id,
+            studentId: user.id,
+            attemptNumber: { $gt: sourceAttemptNumber },
+          })
+          .session(session)
+          .exec();
+        if (alreadyCloned > 0) {
+          throw new ConflictException({
+            code: 'APPLICATION_REAPPLY_CONFLICT',
+            message: 'Bạn đã tạo hồ sơ xét tuyển lại cho đợt này.',
+          });
+        }
+
+        applicationId = uuidv7();
+        await this.applicationModel.create(
+          [
+            {
+              _id: applicationId,
+              applicationForm: source.applicationForm ?? null,
+              applicationPdfFileId: null,
+              // Scores, decision, comments and the submitted-at mark of the
+              // rejected record are deliberately not carried over.
+              attemptNumber: nextAttemptNumber,
+              enrollmentId: source.enrollmentId ?? null,
+              evaluationCycleId: cycle._id,
+              paperFormFileId: null,
               paperReceivedAt: null,
-              updatedAt: new Date(),
+              recordedByUserId: null,
+              requiresCriteriaResubmission: false,
+              result: 'PENDING',
+              scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+              sourceApplicationId: source._id,
+              status: 'DRAFT',
+              studentId: user.id,
+              studentProfileSnapshot: {},
+              studyPlan: source.studyPlan ?? null,
+              submissionMethod: source.submissionMethod ?? 'ONLINE',
+              submittedAt: null,
             },
-          },
+          ],
           { session },
         );
-        await this.applicationAchievementModel.updateMany(
-          { applicationId: application._id },
-          {
-            $set: {
-              reviewStatus: 'PENDING',
-              reviewerComment: null,
-            },
-          },
-          { session },
-        );
+
+        const currentCodes = new Set(criteria.map((criterion) => criterion.code));
+        const sourceLinks = await this.applicationAchievementModel
+          .find({ applicationId: source._id })
+          .session(session)
+          .lean()
+          .exec();
+        const clonedLinks = sourceLinks
+          .filter((link) => currentCodes.has(link.criterionCode))
+          .map(({ _id, applicationId: _previousId, ...link }) => ({
+            ...link,
+            _id: uuidv7(),
+            applicationId,
+            reviewStatus: 'PENDING',
+            reviewerComment: null,
+          }));
+        if (clonedLinks.length) {
+          await this.applicationAchievementModel.insertMany(clonedLinks, { session });
+        }
       });
+    } catch (error) {
+      // Two concurrent re-applications race on the unique attempt index; the loser
+      // reports a conflict so the frontend can refresh the current attempt.
+      if (this.isDuplicateKeyError(error)) {
+        throw new ConflictException({
+          code: 'APPLICATION_REAPPLY_CONFLICT',
+          message: 'Bạn đã tạo hồ sơ xét tuyển lại cho đợt này.',
+        });
+      }
+      throw error;
     } finally {
       await session.endSession();
     }
-    const updated = await this.applicationModel.findById(application._id).lean().exec();
-    return this.mapApplication(updated!);
+    const created = await this.applicationModel.findById(applicationId).lean().exec();
+    return this.mapApplication(created!);
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 11000
+    );
   }
 
   async create(user: AuthUser, dto: CreateAchievementDto): Promise<StudentAchievementResponse> {
@@ -2357,11 +2548,9 @@ export class AchievementsService implements OnModuleInit {
       // Promotion/completion rosters are fixed when the cycle opens: only the
       // students on that list may open or submit a profile, and only through the
       // application row created for their own enrollment.
-      const rosterApplication = await this.applicationModel
-        .findOne({ evaluationCycleId: cycle._id, studentId: user.id })
-        .select({ _id: 1, enrollmentId: 1 })
-        .lean()
-        .exec();
+      const rosterApplication = await this.findCurrentApplication(cycle._id, user.id, {
+        select: { _id: 1, enrollmentId: 1 },
+      });
       const enrollment = rosterApplication?.enrollmentId
         ? await this.programEnrollmentModel
             .findOne({ _id: rosterApplication.enrollmentId, studentId: user.id })
@@ -2442,6 +2631,68 @@ export class AchievementsService implements OnModuleInit {
       .lean()
       .exec();
     return criteria;
+  }
+
+  /**
+   * The attempt the student is working on: the highest attempt number inside the
+   * cycle. Deliberately not ordered by updatedAt, because a historical record can
+   * be touched by unrelated work.
+   */
+  private async findCurrentApplication(
+    cycleId: string,
+    studentId: string,
+    options?: { select?: Record<string, 1>; session?: ClientSession },
+  ) {
+    const query = this.applicationModel
+      .findOne({ evaluationCycleId: cycleId, studentId })
+      .sort({ attemptNumber: -1 });
+    if (options?.select) {
+      query.select(options.select);
+    }
+    if (options?.session) {
+      query.session(options.session);
+    }
+    return query.exec();
+  }
+
+  /**
+   * A record can be corrected while it is a draft, while a supplement is awaited,
+   * or while it is in review and the reviewer asked for changed criteria. A
+   * decided record never re-enters editing: it needs its own re-application.
+   */
+  private isApplicationEditable(application: {
+    requiresCriteriaResubmission?: boolean;
+    status: string;
+  }) {
+    if (DRAFT_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)) {
+      return true;
+    }
+    return (
+      RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus) &&
+      application.requiresCriteriaResubmission === true
+    );
+  }
+
+  /**
+   * Keeps only the highest attempt per student so a rejected record plus its
+   * re-application never reads as two applicants. Screens that mean "students in
+   * this cycle" use this; screens that mean "every attempt" list them explicitly.
+   */
+  private currentAttemptsOf<T extends { attemptNumber?: number | null; studentId: string }>(
+    applications: T[],
+  ): T[] {
+    const latestByStudent = new Map<string, number>();
+    for (const application of applications) {
+      const attemptNumber = application.attemptNumber ?? 1;
+      latestByStudent.set(
+        application.studentId,
+        Math.max(latestByStudent.get(application.studentId) ?? 0, attemptNumber),
+      );
+    }
+    return applications.filter(
+      (application) =>
+        (application.attemptNumber ?? 1) === latestByStudent.get(application.studentId),
+    );
   }
 
   private assertCycleAcceptsApplications(
@@ -2776,6 +3027,7 @@ export class AchievementsService implements OnModuleInit {
             ])
           )[0] ?? null)
         : null;
+    const attemptNumber = application.attemptNumber ?? 1;
     return {
       id: application._id,
       enrollment,
@@ -2797,6 +3049,10 @@ export class AchievementsService implements OnModuleInit {
       status: application.status,
       result: application.result ?? null,
       decisionReason: application.decisionReason ?? null,
+      attemptNumber,
+      sourceApplicationId: application.sourceApplicationId ?? null,
+      hasSubmittedSuccessfully: hasSubmittedSuccessfullyFor(application),
+      canReapply: application.status === 'REJECTED' && canStartAnotherAttempt(attemptNumber),
       requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
       submittedAt: application.submittedAt ? new Date(application.submittedAt).toISOString() : null,
       submissionMethod: application.submissionMethod ?? 'ONLINE',
@@ -3432,10 +3688,12 @@ export class AchievementsService implements OnModuleInit {
         .exec();
     }
 
-    const applications = await this.applicationModel
-      .find({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
-      .sort({ submittedAt: -1 })
-      .exec();
+    const applications = this.currentAttemptsOf(
+      await this.applicationModel
+        .find({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
+        .sort({ submittedAt: -1 })
+        .exec(),
+    );
 
     const studentIds = applications.map((a) => a.studentId);
     const students = await this.authUserModel
@@ -4218,25 +4476,43 @@ export class AchievementsService implements OnModuleInit {
     }
   }
 
+  /**
+   * The gate every student write passes through inside its transaction. A paused
+   * intake only blocks a first submission, decided by the submission evidence and
+   * not by the operation the caller believes it is performing.
+   */
   private async lockCycleSubmission(
     cycleId: string,
-    supplement: boolean,
+    lock: { hasSubmittedSuccessfully: boolean; operation: SubmissionLockOperation },
     session: ClientSession,
   ): Promise<void> {
+    const blocksPausedIntake = lock.operation === 'SUBMIT' && !lock.hasSubmittedSuccessfully;
     const result = await this.evaluationCycleModel.updateOne(
       {
         _id: cycleId,
         status: 'IN_PROGRESS',
         applicationStartAt: { $lte: new Date() },
         applicationEndAt: { $gt: new Date() },
-        ...(supplement ? {} : { intakePaused: { $ne: true } }),
+        ...(blocksPausedIntake ? { intakePaused: { $ne: true } } : {}),
       },
       { $inc: { reviewRevision: 1 } },
       { session },
     );
-    if (result.matchedCount !== 1) {
-      throw new ConflictException({ code: 'CYCLE_NOT_ACCEPTING_APPLICATIONS' });
+    if (result.matchedCount === 1) {
+      return;
     }
+    if (blocksPausedIntake) {
+      const current = await this.evaluationCycleModel
+        .findById(cycleId)
+        .session(session)
+        .select({ intakePaused: 1 })
+        .lean()
+        .exec();
+      if (current?.intakePaused) {
+        throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
+      }
+    }
+    throw new ConflictException({ code: 'CYCLE_NOT_ACCEPTING_APPLICATIONS' });
   }
 
   private async createSystemAdminReviewAudit(

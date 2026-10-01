@@ -189,6 +189,22 @@ export class AchievementAttributesValidatorService {
               message: `"${field.label}" phải chọn tối thiểu ${v.minSelect} lựa chọn.`,
             });
           }
+          if (Array.isArray(v?.exclusivePairs) && v.exclusivePairs.length > 0) {
+            const selected = new Set(rawValue.map((item) => String(item)));
+            for (const pair of v.exclusivePairs) {
+              if (!Array.isArray(pair) || pair.length !== 2) {
+                continue;
+              }
+              const [a, b] = pair.map((item) => String(item));
+              if (a !== b && selected.has(a) && selected.has(b)) {
+                throw new BadRequestException({
+                  code: 'EXCLUSIVE_OPTIONS_VIOLATION',
+                  message: `"${field.label}" không cho phép chọn "${a}" cùng với "${b}".`,
+                });
+              }
+            }
+          }
+
           for (const item of rawValue) {
             const itemStr = String(item);
             if (field.options && !field.options.includes(itemStr) && !isOtherAllowed(itemStr)) {

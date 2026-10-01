@@ -41,6 +41,11 @@ export interface AttributeFieldValidation {
   maxSelect?: number;
   minSelect?: number;
   allowOther?: boolean;
+  /**
+   * Mutually exclusive option pairs for multi-select questions.
+   * Each pair `[a, b]` means `a` and `b` cannot be selected together.
+   */
+  exclusivePairs?: string[][];
 }
 
 export interface AchievementAttributeField {
@@ -181,6 +186,14 @@ export interface StudentApplicationResponse {
   status: string;
   result?: string | null;
   decisionReason?: string | null;
+  attemptNumber: number;
+  sourceApplicationId: string | null;
+  /**
+   * Computed by the backend from status plus submittedAt. Never accepted from a
+   * request, and never true for a draft or a saved-but-not-submitted record.
+   */
+  hasSubmittedSuccessfully: boolean;
+  canReapply: boolean;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{

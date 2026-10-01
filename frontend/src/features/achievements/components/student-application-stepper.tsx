@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   ChevronUp,
   Clock,
@@ -17,15 +16,12 @@ import {
   Printer,
   RotateCcw,
   Send,
-  Sparkles,
   User,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
 
-import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
-import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import {
@@ -33,7 +29,6 @@ import {
   saveApplicationDraft,
   submitApplication,
   uploadAchievementAttachment,
-  withdrawApplication,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementSelector } from '@/features/achievements/components/achievement-selector';
 import {
@@ -49,20 +44,134 @@ import {
   admissionCycleQueryOptions,
   applicationFormPrefillQueryOptions,
   myAchievementsQueryOptions,
+  myApplicationByIdQueryOptions,
   myApplicationQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
+import { preferApplicationAchievementSnapshots } from '@/features/achievements/lib/application-achievement-snapshots';
+import { includeHistoricalApplicationCriteria } from '@/features/achievements/lib/historical-application-criteria';
+import { applyEmptyFormDefaults } from '@/features/achievements/lib/student-application-prefill';
+import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
+import {
+  type ApplicationValidationIssue,
+  findBlockingIssueForStep,
+  findFirstBlockingIssue,
+  validateApplicationSteps,
+} from '@/features/achievements/lib/student-application-validation';
+import {
+  canShowRejectedReapplyAction,
+  shouldShowApplicationCriteriaPanel,
+  shouldValidateApplicationStep,
+} from '@/features/achievements/lib/student-application-view-policy';
 import type {
+  ApplicationFormPrefillResponse,
   StudentAchievement,
   StudentApplication,
   StudyPlanData,
 } from '@/features/achievements/types/achievement.types';
-import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
+import {
+  consumePendingCriterionSelections,
+  CRITERION_PENDING_SELECTION_KEY,
+} from '@/features/scoring/utils/criterion-preview';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+
+/**
+ * Fallback values for empty form fields, in the order they are consulted: what
+ * the prefill endpoint resolved, then the student's own profile. Callers only
+ * apply these to fields the student has not filled in.
+ */
+function collectPrefillDefaults(input: {
+  prefill: ApplicationFormPrefillResponse | null;
+  studentProfile: {
+    className?: string | null;
+    dateOfBirth?: string | null;
+    phone?: string | null;
+    placeOfBirth?: string | null;
+    specialization?: string | null;
+  } | null;
+}): Partial<ApplicationFormData> {
+  const { prefill, studentProfile } = input;
+  const defaults: Partial<ApplicationFormData> = {};
+  if (prefill) {
+    for (const [key, field] of Object.entries(prefill)) {
+      if (field?.value !== null && field?.value !== undefined) {
+        (defaults as Record<string, unknown>)[key] = field.value;
+      }
+    }
+  }
+  const fromProfile: Array<[keyof ApplicationFormData, string | null | undefined]> = [
+    ['className', studentProfile?.className],
+    ['phone', studentProfile?.phone],
+    ['dateOfBirth', studentProfile?.dateOfBirth],
+    ['placeOfBirth', studentProfile?.placeOfBirth],
+    ['specialization', studentProfile?.specialization],
+  ];
+  for (const [key, value] of fromProfile) {
+    if (!defaults[key] && value?.trim()) {
+      (defaults as Record<string, unknown>)[key] = value.trim();
+    }
+  }
+  // Khi đợt tuyển gán ngành "Kỹ thuật phần mềm" hoặc sinh viên học lớp DHKTPM thì
+  // theo cơ cấu đào tạo: Ngành là "Công nghệ thông tin", Chuyên ngành là "Kỹ thuật phần mềm".
+  if (
+    (defaults.majorName === 'Kỹ thuật phần mềm' || defaults.className?.includes('KTPM')) &&
+    !defaults.specialization
+  ) {
+    defaults.majorName = 'Công nghệ thông tin';
+    defaults.specialization = 'Kỹ thuật phần mềm';
+  }
+  return defaults;
+}
+
+/**
+ * Rebuilds a displayable achievement from the snapshot frozen into an application
+ * link, so evidence keeps its shape even when the student deleted the original.
+ */
+function achievementFromSnapshot(id: string, item: Record<string, unknown>): StudentAchievement {
+  const snapshot = (item.snapshot ?? {}) as Record<string, unknown>;
+  const files = (snapshot.files ?? []) as Array<Record<string, unknown>>;
+  return {
+    achievementType: {
+      attributesSchema: [],
+      code: '',
+      description: '',
+      id: (snapshot.achievementTypeId as string) ?? '',
+      name: (snapshot.achievementTypeName as string) ?? 'Thành tích',
+    },
+    achievementYear: (snapshot.achievementYear as number | null) ?? null,
+    aiJobId: null,
+    attributes: (snapshot.attributes as Record<string, unknown>) ?? {},
+    attributesSchemaVersion: snapshot.attributesSchemaVersion as number | undefined,
+    createdAt: '',
+    evidence: files.map((file, index) => ({
+      documentType: '',
+      fileId: (file.fileId as string) ?? '',
+      id: `${id}-file-${index}`,
+      mimeType: '',
+      originalName: (file.originalName as string) ?? '',
+      sizeBytes: 0,
+      verificationStatus: 'PENDING',
+    })),
+    id,
+    issuedDate: (snapshot.issuedDate as string) ?? '',
+    issuer: (snapshot.issuer as string) ?? '',
+    level: (snapshot.level as string | null) ?? null,
+    locked: true,
+    numericValue: (snapshot.numericValue as number | null) ?? null,
+    reviewerComment: (item.reviewerComment as string | null) ?? null,
+    sourceFlow: 'MANUAL',
+    status: (item.reviewStatus as StudentAchievement['status']) ?? 'PENDING',
+    textValue: (snapshot.textValue as string | null) ?? null,
+    title: (snapshot.title as string) ?? 'Thành tích',
+    updatedAt: '',
+  };
+}
+
+type ApplicationStep = 1 | 2 | 3 | 4;
 
 interface ApplicationScreenState {
   applicationForm: Partial<ApplicationFormData>;
@@ -70,19 +179,31 @@ interface ApplicationScreenState {
   initialized: boolean;
   message: { error: boolean; text: string } | null;
   selections: Record<string, string[]>;
-  step: number;
+  step: ApplicationStep;
   submissionMethod: 'ONLINE' | 'PAPER';
+}
+
+export interface StudentApplicationStepperProps {
+  achievements: StudentAchievement[];
+  /**
+   * Opens one exact attempt read-only. Without it the screen loads the current
+   * attempt of the cycle, which is the only one that may be edited or submitted.
+   */
+  applicationId?: string;
+  cycleId: string;
+  initialTab?: 'CRITERIA_INFO' | 'APPLY_STEPPER';
+  onApplicationChanged: () => Promise<void>;
 }
 
 type ApplicationScreenAction =
   | { application: StudentApplication; type: 'initialize' }
   | { criterionCode: string; ids: string[]; type: 'select' }
+  | { criterionCode: string; ids: string[]; type: 'merge_select' }
   | { field: keyof ApplicationFormData; type: 'form_field'; value: unknown }
   | { form: Partial<ApplicationFormData>; type: 'form_prefill' }
   | { plan: StudyPlanData; type: 'study_plan' }
   | { message: ApplicationScreenState['message']; type: 'message' }
-  | { method: 'ONLINE' | 'PAPER'; type: 'submission_method' }
-  | { step: number; type: 'step' };
+  | { step: ApplicationStep; type: 'step' };
 
 const initialScreenState: ApplicationScreenState = {
   applicationForm: {},
@@ -107,34 +228,25 @@ function applicationScreenReducer(
   switch (action.type) {
     case 'initialize': {
       const app = action.application;
-      const selectionsMap = Object.fromEntries(
-        app.selections.map((item) => [item.criterionCode, item.achievementIds]),
-      );
-      const isSubmitted = Boolean(
-        app.status &&
-        app.status !== 'DRAFT' &&
-        app.status !== 'AWAITING_SUBMISSION' &&
-        !app.requiresCriteriaResubmission,
-      );
       return {
         ...state,
-        applicationForm:
-          (app.applicationForm as Partial<ApplicationFormData>) || state.applicationForm,
-        studyPlan: (app.studyPlan as StudyPlanData) || state.studyPlan,
+        applicationForm: app.applicationForm ?? state.applicationForm,
         initialized: true,
-        selections: selectionsMap,
-        step: isSubmitted ? 4 : app.requiresCriteriaResubmission ? 2 : state.step,
-        submissionMethod: app.submissionMethod || 'ONLINE',
+        selections: Object.fromEntries(
+          app.selections.map((item) => [item.criterionCode, item.achievementIds]),
+        ),
+        studyPlan: app.studyPlan ?? state.studyPlan,
+        submissionMethod: app.submissionMethod ?? 'ONLINE',
       };
     }
-    case 'form_prefill':
-      return {
-        ...state,
-        applicationForm: {
-          ...action.form,
-          ...state.applicationForm,
-        },
-      };
+    case 'form_prefill': {
+      // Late prefill must never overwrite what the student already typed.
+      const merged = applyEmptyFormDefaults(state.applicationForm, action.form);
+      if (merged === state.applicationForm) {
+        return state;
+      }
+      return { ...state, applicationForm: merged };
+    }
     case 'form_field':
       return {
         ...state,
@@ -155,10 +267,23 @@ function applicationScreenReducer(
           [action.criterionCode]: action.ids,
         },
       };
-    case 'submission_method':
-      return { ...state, submissionMethod: action.method };
+    case 'merge_select': {
+      // Chỉ cộng thêm id mới (từ tab nộp minh chứng), không bao giờ xóa lựa chọn hiện có.
+      const previous = state.selections[action.criterionCode] ?? [];
+      const next = [...previous, ...action.ids.filter((id) => !previous.includes(id))];
+      if (next.length === previous.length) {
+        return state;
+      }
+      return {
+        ...state,
+        selections: {
+          ...state.selections,
+          [action.criterionCode]: next,
+        },
+      };
+    }
     case 'step':
-      return { ...state, step: Math.max(1, Math.min(4, action.step)) };
+      return { ...state, step: Math.max(1, Math.min(4, action.step)) as ApplicationStep };
   }
 }
 
@@ -170,21 +295,20 @@ const STEP_LABELS = [
 ];
 
 export function StudentApplicationStepper({
+  applicationId,
   cycleId,
   achievements,
   initialTab = 'CRITERIA_INFO',
   onApplicationChanged,
-  onClose,
-}: {
-  achievements: StudentAchievement[];
-  cycleId: string;
-  initialTab?: 'CRITERIA_INFO' | 'APPLY_STEPPER';
-  onApplicationChanged: () => Promise<void>;
-  onClose?: () => void;
-}) {
+}: StudentApplicationStepperProps) {
   const queryClient = useQueryClient();
+  const isHistory = Boolean(applicationId);
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId));
-  const applicationQuery = useQuery(myApplicationQueryOptions(cycleId));
+  const currentApplicationQuery = useQuery(myApplicationQueryOptions(cycleId, !isHistory));
+  const historyApplicationQuery = useQuery(
+    myApplicationByIdQueryOptions(applicationId ?? '', isHistory),
+  );
+  const applicationQuery = isHistory ? historyApplicationQuery : currentApplicationQuery;
   const prefillQuery = useQuery(applicationFormPrefillQueryOptions(cycleId));
   const myAchievementsQuery = useQuery(myAchievementsQueryOptions(true));
   const profileQuery = useQuery(myProfileQueryOptions(true));
@@ -198,7 +322,6 @@ export function StudentApplicationStepper({
 
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
-  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({});
   const [showFormErrors, setShowFormErrors] = useState(false);
   const [isSubmittingApplication, setIsSubmittingApplication] = useState(false);
@@ -213,310 +336,82 @@ export function StudentApplicationStepper({
   const application = applicationQuery.data ?? null;
 
   const effectiveAchievements = useMemo(() => {
+    const snapshotItems = (application?.selections ?? []).flatMap(
+      (selection) => selection.items ?? [],
+    );
+    if (isHistory) {
+      return preferApplicationAchievementSnapshots({
+        fromSnapshot: achievementFromSnapshot,
+        items: snapshotItems,
+        rawAchievements,
+      });
+    }
     const list: StudentAchievement[] = [...rawAchievements];
-    if (application?.selections) {
-      for (const sel of application.selections as any[]) {
-        if (sel.items) {
-          for (const item of sel.items) {
-            const id = item.sourceAchievementId || item.id;
-            if (id && !list.some((a) => a.id === id)) {
-              list.push({
-                id,
-                title: item.title || item.snapshot?.title || 'Thành tích',
-                achievementTypeName: item.snapshot?.achievementTypeName || 'Thành tích',
-                category: item.snapshot?.category,
-                numericValue: item.snapshot?.numericValue,
-                textValue: item.snapshot?.textValue,
-                level: item.snapshot?.level,
-                attributes: item.snapshot?.attributes || {},
-                status: item.reviewStatus,
-                reviewerComment: item.reviewerComment,
-                evidenceFiles: item.snapshot?.evidenceFiles || item.snapshot?.files || [],
-                ...item.snapshot,
-              });
-            }
-          }
+    const knownIds = new Set(list.map((achievement) => achievement.id));
+    for (const selection of application?.selections ?? []) {
+      for (const item of selection.items ?? []) {
+        const id = (item.sourceAchievementId as string) ?? (item.id as string);
+        if (!id || knownIds.has(id)) {
+          continue;
         }
+        knownIds.add(id);
+        // A snapshot the student no longer owns is still listed, so a submitted
+        // application never loses its evidence from the reviewer screen.
+        list.push(achievementFromSnapshot(id, item));
       }
     }
     return list;
-  }, [rawAchievements, application?.selections]);
+  }, [application?.selections, isHistory, rawAchievements]);
+  const applicationCriteria = useMemo(
+    () =>
+      cycle
+        ? isHistory
+          ? includeHistoricalApplicationCriteria(cycle.criteria, application?.selections ?? [])
+          : cycle.criteria
+        : [],
+    [application?.selections, cycle, isHistory],
+  );
 
   const prefill = prefillQuery.data ?? null;
   const { applicationForm, message, selections, step, studyPlan, submissionMethod } = screen;
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfPreviewFile, setPdfPreviewFile] = useState<PreviewFile | null>(null);
 
-  const saveDraftMutation = useMutation({
-    mutationFn: (input: {
-      applicationForm?: Record<string, unknown>;
-      studyPlan?: StudyPlanData | Record<string, unknown>;
-      applicationPdfFileId?: string;
-      selections: StudentApplication['selections'];
-      submissionMethod?: 'ONLINE' | 'PAPER';
-    }) => saveApplicationDraft(cycleId, input),
-    onSuccess: (saved) => {
-      queryClient.setQueryData(achievementQueryKeys.application(cycleId), saved);
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
-    },
-  });
-
-  const submitMutation = useMutation({
-    mutationFn: async (input: {
-      applicationForm?: Record<string, unknown>;
-      studyPlan?: StudyPlanData | Record<string, unknown>;
-      applicationPdfFileId?: string;
-      selections: StudentApplication['selections'];
-      submissionMethod?: 'ONLINE' | 'PAPER';
-    }) => {
-      await saveApplicationDraft(cycleId, input);
-      return submitApplication(cycleId);
-    },
-    onSuccess: (submittedApp) => {
-      queryClient.setQueryData(achievementQueryKeys.application(cycleId), submittedApp);
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
-    },
-  });
-
-  const reapplyMutation = useMutation({
-    mutationFn: () => reapplyApplication(cycleId),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(achievementQueryKeys.application(cycleId), updated);
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
-      void onApplicationChanged();
-      notification.success('Hồ sơ đã được mở lại để bạn cập nhật và đăng ký xét tuyển.');
-      setActiveTab('APPLY_STEPPER');
-      dispatch({ application: updated, type: 'initialize' });
-      dispatch({ step: 1, type: 'step' });
-    },
-    onError: (err) => {
-      notification.error(getApiErrorMessage(err, { fallback: 'Không thể xét tuyển lại.' }));
-    },
-  });
-
-  const withdrawMutation = useMutation({
-    mutationFn: () => withdrawApplication(cycleId),
-    onSuccess: () => {
-      queryClient.setQueryData(achievementQueryKeys.application(cycleId), null);
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
-      notification.success('Đã rút hồ sơ nháp thành công.');
-      setIsWithdrawModalOpen(false);
-      onClose?.();
-    },
-    onError: (err) => {
-      notification.error(getApiErrorMessage(err, { fallback: 'Không thể rút hồ sơ nháp.' }));
-    },
-  });
-
-  // Sync application state
-  useEffect(() => {
-    if (application && !screen.initialized) {
-      dispatch({ application, type: 'initialize' });
-      // Keep activeTab as 'CRITERIA_INFO' by default per requirement
-    } else if (!application && applicationQuery.isFetched && !screen.initialized) {
-      dispatch({
-        application: {
-          _id: '',
-          applicationForm: {},
-          cycleId,
-          historicalVersions: [],
-          selections: [],
-          status: 'DRAFT',
-          studentId: '',
-          submissionMethod: 'ONLINE',
-          version: 1,
-        } as unknown as StudentApplication,
-        type: 'initialize',
-      });
-    }
-  }, [application, applicationQuery.isFetched, cycleId, screen.initialized]);
-
-  // Apply prefill once prefill data arrives and if fields are not filled
-  useEffect(() => {
-    if (
-      prefill &&
-      screen.initialized &&
-      (!applicationForm.fullName || !applicationForm.studentCode)
-    ) {
-      const prefilled: Partial<ApplicationFormData> = {};
-      (Object.keys(prefill) as Array<keyof typeof prefill>).forEach((k) => {
-        if (prefill[k]?.value !== null && prefill[k]?.value !== undefined) {
-          (prefilled as any)[k] = prefill[k].value;
-        }
-      });
-
-      if (studentProfile) {
-        if (!prefilled.className && studentProfile.className) {
-          prefilled.className = studentProfile.className;
-        }
-        if (!prefilled.phone && studentProfile.phone) {
-          prefilled.phone = studentProfile.phone;
-        }
-        if (!prefilled.dateOfBirth && studentProfile.dateOfBirth) {
-          prefilled.dateOfBirth = studentProfile.dateOfBirth;
-        }
-        if (!prefilled.placeOfBirth && studentProfile.placeOfBirth) {
-          prefilled.placeOfBirth = studentProfile.placeOfBirth;
-        }
-        if (!prefilled.specialization && studentProfile.specialization) {
-          prefilled.specialization = studentProfile.specialization;
-        }
-      }
-
-      // Nếu ngành đang gán từ đợt tuyển là "Kỹ thuật phần mềm" hoặc sinh viên học lớp DHKTPM,
-      // theo cơ cấu đào tạo thì Ngành của sinh viên là "Công nghệ thông tin", Chuyên ngành là "Kỹ thuật phần mềm"
-      if (
-        (prefilled.majorName === 'Kỹ thuật phần mềm' || prefilled.className?.includes('KTPM')) &&
-        !prefilled.specialization
-      ) {
-        prefilled.majorName = 'Công nghệ thông tin';
-        prefilled.specialization = 'Kỹ thuật phần mềm';
-      }
-
-      dispatch({ form: prefilled, type: 'form_prefill' });
-    }
-  }, [
-    prefill,
-    screen.initialized,
-    applicationForm.fullName,
-    applicationForm.studentCode,
-    studentProfile,
-  ]);
-
-  // Also sync profile fields if they are missing in applicationForm and user hasn't typed them yet
-  useEffect(() => {
-    if (
-      studentProfile &&
-      screen.initialized &&
-      (!application ||
-        application.status === 'DRAFT' ||
-        application.status === 'AWAITING_SUBMISSION')
-    ) {
-      const updates: Partial<ApplicationFormData> = {};
-      if (!applicationForm.className?.trim() && studentProfile.className?.trim()) {
-        updates.className = studentProfile.className.trim();
-      }
-      if (!applicationForm.phone?.trim() && studentProfile.phone?.trim()) {
-        updates.phone = studentProfile.phone.trim();
-      }
-      if (!applicationForm.dateOfBirth?.trim() && studentProfile.dateOfBirth?.trim()) {
-        updates.dateOfBirth = studentProfile.dateOfBirth.trim();
-      }
-      if (!applicationForm.placeOfBirth?.trim() && studentProfile.placeOfBirth?.trim()) {
-        updates.placeOfBirth = studentProfile.placeOfBirth.trim();
-      }
-      if (!applicationForm.specialization?.trim() && studentProfile.specialization?.trim()) {
-        updates.specialization = studentProfile.specialization.trim();
-      }
-      if (Object.keys(updates).length > 0) {
-        dispatch({ form: updates, type: 'form_prefill' });
-      }
-    }
-  }, [
-    studentProfile,
-    screen.initialized,
-    application,
-    applicationForm.className,
-    applicationForm.phone,
-    applicationForm.dateOfBirth,
-    applicationForm.placeOfBirth,
-    applicationForm.specialization,
-  ]);
-
-  // Apply study plan defaults if not filled
-  useEffect(() => {
-    if (cycle && screen.initialized && (!studyPlan.programName || !studyPlan.academicYear)) {
-      const currentProgramName = cycle.programName || cycle.name || '';
-      const currentAcademicYear = cycle.academicYear || '';
-      const currentCohortCode = studentProfile?.cohort || '';
-      const hasExistingItems = studyPlan.items && studyPlan.items.length > 0;
-
-      dispatch({
-        plan: {
-          ...studyPlan,
-          programName: studyPlan.programName || currentProgramName,
-          academicYear: studyPlan.academicYear || currentAcademicYear,
-          cohortCode: studyPlan.cohortCode || currentCohortCode,
-          items: hasExistingItems
-            ? studyPlan.items
-            : [
-                {
-                  id: 'stage-1',
-                  stage: 'Học kỳ 5 (Năm 3)',
-                  goals: '',
-                  expectedOutcome: '',
-                  notes: '',
-                },
-                {
-                  id: 'stage-2',
-                  stage: 'Học kỳ 6 (Năm 3)',
-                  goals: '',
-                  expectedOutcome: '',
-                  notes: '',
-                },
-              ],
-        },
-        type: 'study_plan',
-      });
-    }
-  }, [cycle, screen.initialized, studentProfile, studyPlan]);
-
-  const isEnded = cycle ? cycle.status === 'ENDED' : false;
-  const expired = cycle
-    ? isEnded || Date.now() > new Date(cycle.applicationEndAt).getTime()
-    : false;
-  const isIntakePaused = Boolean(cycle?.intakePaused && cycle?.status === 'IN_PROGRESS');
-  const isSupplementMode = application?.status === 'NEEDS_SUPPLEMENT';
-  const isRejected = application?.status === 'REJECTED' || application?.result === 'NOT_ADMITTED';
-  // A promotion/completion roster row is created for the student up front and
-  // behaves like a draft until they submit it.
-  const isDraft = application?.status === 'DRAFT' || application?.status === 'AWAITING_SUBMISSION';
-  const isUnderReview = application?.status === 'UNDER_REVIEW';
-  const isResubmitted = application?.status === 'RESUBMITTED';
-  const requiresCriteriaResubmission = Boolean(application?.requiresCriteriaResubmission);
-  const submitted = Boolean(
-    application && !isDraft && !isSupplementMode && !isRejected && !requiresCriteriaResubmission,
+  const viewState = useMemo(
+    () =>
+      cycle
+        ? deriveStudentApplicationState({
+            application,
+            cycle,
+            now: Date.now(),
+            profileComplete: isProfileComplete,
+          })
+        : null,
+    [application, cycle, isProfileComplete],
   );
-  const readOnly = expired || (submitted && !requiresCriteriaResubmission) || isRejected;
 
-  useEffect(() => {
-    if (
-      !profileQuery.isLoading &&
-      !isProfileComplete &&
-      !submitted &&
-      !isRejected &&
-      !isSupplementMode &&
-      activeTab === 'APPLY_STEPPER'
-    ) {
-      setActiveTab('CRITERIA_INFO');
-    }
-  }, [
-    profileQuery.isLoading,
-    isProfileComplete,
-    submitted,
-    isRejected,
-    isSupplementMode,
-    activeTab,
-  ]);
+  // Opening a past attempt is read-only no matter what its status allows.
+  const readOnly = viewState ? viewState.readOnly || isHistory : false;
 
-  const mandatoryStudentCriteria = useMemo(() => {
-    if (!cycle) {
-      return [];
-    }
-    return cycle.criteria.filter((c) => c.isMandatory && c.requiresStudentSelection);
-  }, [cycle]);
+  const validation = useMemo(
+    () =>
+      validateApplicationSteps({
+        achievements: effectiveAchievements,
+        applicationForm,
+        criteria: cycle?.criteria ?? [],
+        selections,
+        studyPlan,
+      }),
+    [applicationForm, cycle?.criteria, effectiveAchievements, selections, studyPlan],
+  );
 
-  const missingMandatory = useMemo(() => {
-    return mandatoryStudentCriteria.filter((criterion) => {
-      const ids = selections[criterion.code] ?? [];
-      if (ids.length === 0) {
-        return true;
-      }
-      const selectedAchs = effectiveAchievements.filter((a) => ids.includes(a.id));
-      const validAchs = selectedAchs.filter((a) => !isAchievementBelowFloor(a, criterion).isBelow);
-      return validAchs.length === 0;
-    });
-  }, [mandatoryStudentCriteria, selections, effectiveAchievements]);
+  const mandatoryStudentCriteria = useMemo(
+    () =>
+      cycle
+        ? cycle.criteria.filter((item) => item.isMandatory && item.requiresStudentSelection)
+        : [],
+    [cycle],
+  );
 
   const payloadSelections = useMemo(
     () =>
@@ -526,137 +421,216 @@ export function StudentApplicationStepper({
     [selections],
   );
 
-  const getStep1MissingFields = () => {
-    const missing: string[] = [];
-    if (!applicationForm.fullName?.trim()) {
-      missing.push('Họ và tên');
-    }
-    if (!applicationForm.dateOfBirth?.trim()) {
-      missing.push('Ngày sinh');
-    }
-    if (!applicationForm.studentCode?.trim()) {
-      missing.push('MSSV');
-    }
-    if (!applicationForm.className?.trim()) {
-      missing.push('Lớp');
-    }
-    if (!applicationForm.cohortCode?.trim()) {
-      missing.push('Khóa học');
-    }
-    if (!applicationForm.majorName?.trim()) {
-      missing.push('Ngành');
-    }
-    if (!applicationForm.facultyName?.trim()) {
-      missing.push('Khoa / Viện');
-    }
-    if (!applicationForm.commitmentAccepted) {
-      missing.push('Cam kết tính trung thực');
-    }
-    return missing;
+  const applicationPayload = {
+    applicationForm: applicationForm as Record<string, unknown>,
+    applicationPdfFileId: application?.applicationPdfFileId || undefined,
+    selections: payloadSelections,
+    studyPlan,
+    submissionMethod,
   };
 
-  const isStep1Complete = useMemo(() => {
-    return Boolean(
-      applicationForm.fullName?.trim() &&
-      applicationForm.dateOfBirth?.trim() &&
-      applicationForm.studentCode?.trim() &&
-      applicationForm.className?.trim() &&
-      applicationForm.cohortCode?.trim() &&
-      applicationForm.majorName?.trim() &&
-      applicationForm.facultyName?.trim() &&
-      applicationForm.commitmentAccepted,
-    );
-  }, [applicationForm]);
+  const submitMutation = useMutation({
+    // The draft is saved first on purpose: the submit endpoint only records the
+    // intake moment, it does not carry the form data.
+    mutationFn: async (pdfFileId?: string) => {
+      await saveApplicationDraft(cycleId, {
+        ...applicationPayload,
+        applicationPdfFileId: pdfFileId ?? applicationPayload.applicationPdfFileId,
+      });
+      return submitApplication(cycleId);
+    },
+    onSuccess: (submittedApp) => {
+      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), submittedApp);
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
+    },
+  });
 
-  const isStep2Complete = useMemo(() => {
-    return missingMandatory.length === 0;
-  }, [missingMandatory]);
+  const reapplyMutation = useMutation({
+    mutationFn: () => reapplyApplication(cycleId),
+    onSuccess: async (created) => {
+      // The new draft has a new id; the rejected record stays in the history list.
+      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), created);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() }),
+        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycles() }),
+        onApplicationChanged(),
+      ]);
+      notification.success(
+        'Đã tạo hồ sơ xét tuyển lại. Bạn có thể cập nhật và nộp khi đợt nhận hồ sơ.',
+      );
+      setActiveTab('APPLY_STEPPER');
+      dispatch({ application: created, type: 'initialize' });
+      dispatch({ step: 1, type: 'step' });
+    },
+    onError: (error) => {
+      if (isReapplyConflict(error)) {
+        void queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(cycleId),
+        });
+      }
+      notification.error(getApiErrorMessage(error, { fallback: 'Không thể xét tuyển lại.' }));
+    },
+  });
 
-  const isStep3Complete = useMemo(() => {
-    return Boolean(
-      studyPlan.items &&
-      studyPlan.items.length > 0 &&
-      studyPlan.items.some((item) => item.goals?.trim()),
-    );
-  }, [studyPlan]);
+  const isReapplyConflict = (error: unknown): boolean => {
+    const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+    return code === 'APPLICATION_REAPPLY_CONFLICT' || code === 'APPLICATION_REAPPLY_LIMIT_REACHED';
+  };
+
+  const isIntakePausedError = (error: unknown): boolean =>
+    (error as { response?: { data?: { code?: string } } })?.response?.data?.code ===
+    'CYCLE_INTAKE_PAUSED';
+
+  /** A paused cycle needs a fresh read; the student's typing stays untouched. */
+  const refreshAfterIntakePause = () => {
+    void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycle(cycleId) });
+    void queryClient.invalidateQueries({
+      queryKey: achievementQueryKeys.currentApplication(cycleId),
+    });
+  };
+
+  // Sync application state. Only a successful query may seed the form: a failed
+  // one must not manufacture a fake draft.
+  useEffect(() => {
+    if (screen.initialized || !applicationQuery.isSuccess || !application) {
+      return;
+    }
+    dispatch({ application, type: 'initialize' });
+    dispatch({ step: viewState?.initialStep ?? 1, type: 'step' });
+    // `initialStep` is derived from the status the record was initialized from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [application, applicationQuery.isSuccess, screen.initialized]);
+
+  // Tab nộp minh chứng báo về qua localStorage marker: gộp id mới tạo vào đúng
+  // tiêu chí (cộng thêm, không xóa lựa chọn hiện có) rồi tải lại kho thành tích.
+  useEffect(() => {
+    if (!screen.initialized || isHistory) {
+      return;
+    }
+    const consumeMarkers = () => {
+      const pending = consumePendingCriterionSelections(cycleId);
+      if (pending.length === 0) {
+        return;
+      }
+      for (const item of pending) {
+        dispatch({
+          criterionCode: item.criterionCode,
+          ids: item.achievementIds,
+          type: 'merge_select',
+        });
+      }
+      notification.info('Đã nhận minh chứng mới từ tab khai báo.');
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+    };
+    consumeMarkers();
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === CRITERION_PENDING_SELECTION_KEY) {
+        consumeMarkers();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', consumeMarkers);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', consumeMarkers);
+    };
+  }, [cycleId, isHistory, queryClient, screen.initialized]);
+
+  // Apply prefill once prefill data arrives and if fields are not filled
+  useEffect(() => {
+    if (!screen.initialized || readOnly) {
+      return;
+    }    const defaults = collectPrefillDefaults({ prefill, studentProfile });
+    // Priority: what the student typed > what the saved record holds > prefill >
+    // profile fallback. Only empty fields are filled, so a late prefill or a
+    // profile refetch can never overwrite their input or a submitted record.
+    if (Object.keys(defaults).length > 0) {
+      dispatch({ form: defaults, type: 'form_prefill' });
+    }
+  }, [applicationForm, prefill, readOnly, screen.initialized, studentProfile]);
+
+  // Apply study plan defaults if not filled
+  useEffect(() => {
+    if (!cycle || !screen.initialized || readOnly) {
+      return;
+    }
+    if (studyPlan.programName && studyPlan.academicYear && studyPlan.items.length > 0) {
+      return;
+    }
+    dispatch({
+      plan: {
+        ...studyPlan,
+        academicYear: studyPlan.academicYear || cycle.academicYear || '',
+        cohortCode: studyPlan.cohortCode || studentProfile?.cohort || '',
+        items:
+          studyPlan.items.length > 0
+            ? studyPlan.items
+            : [
+                {
+                  expectedOutcome: '',
+                  goals: '',
+                  id: 'stage-1',
+                  notes: '',
+                  stage: 'Học kỳ 5 (Năm 3)',
+                },
+                {
+                  expectedOutcome: '',
+                  goals: '',
+                  id: 'stage-2',
+                  notes: '',
+                  stage: 'Học kỳ 6 (Năm 3)',
+                },
+              ],
+        programName: studyPlan.programName || cycle.programName || cycle.name || '',
+      },
+      type: 'study_plan',
+    });
+  }, [cycle, readOnly, screen.initialized, studentProfile, studyPlan]);
+
+  const isIntakePaused = Boolean(cycle?.intakePaused && cycle?.status === 'IN_PROGRESS');
+  const missingMandatory = validation.missingMandatoryCriteria;
+
+  // An incomplete personal profile only gates a first submission, never access
+  // to a record that already reached intake.
+  useEffect(() => {
+    if (
+      !profileQuery.isLoading &&
+      viewState?.profileBlocked &&
+      !readOnly &&
+      activeTab === 'APPLY_STEPPER'
+    ) {
+      setActiveTab('CRITERIA_INFO');
+    }
+  }, [activeTab, profileQuery.isLoading, readOnly, viewState?.profileBlocked]);
+
+  /** Sends the student to the step that blocks them and reveals the relevant criterion. */
+  const reportBlockingIssue = (issue: ApplicationValidationIssue) => {
+    dispatch({ message: { error: true, text: issue.message }, type: 'message' });
+    dispatch({ step: issue.step, type: 'step' });
+    if (issue.criterionCode) {
+      setExpandedCriteria((previous) => ({ ...previous, [issue.criterionCode!]: true }));
+    }
+    if (issue.step === 1 || issue.step === 3) {
+      setShowFormErrors(true);
+    }
+    notification.error(issue.message);
+  };
 
   const handleNext = () => {
-    if (step === 1) {
-      const missing = getStep1MissingFields();
-      if (missing.length > 0) {
-        setShowFormErrors(true);
-        notification.error(`Vui lòng hoàn thiện các mục bắt buộc: ${missing.join(', ')}.`);
-        return;
-      }
-      setShowFormErrors(false);
-      dispatch({ step: 2, type: 'step' });
+    if (step === 4) {
       return;
     }
-    if (step === 2) {
-      if (missingMandatory.length > 0) {
-        notification.error(
-          `Vui lòng chọn minh chứng đạt điểm sàn cho các tiêu chí bắt buộc: ${missingMandatory.map((c) => c.name).join(', ')}.`,
-        );
-        return;
-      }
-      if (cycle) {
-        for (const sel of payloadSelections) {
-          const crit = cycle.criteria.find((c) => c.code === sel.criterionCode);
-          if (crit) {
-            const achs = effectiveAchievements.filter((a) => sel.achievementIds.includes(a.id));
-            for (const a of achs) {
-              const check = isAchievementBelowFloor(a, crit);
-              if (check.isBelow) {
-                notification.error(
-                  `Tiêu chí "${crit.name}" có minh chứng "${a.title}" không đạt điểm sàn tối thiểu (${check.floor}). Vui lòng bỏ chọn hoặc thay thế.`,
-                );
-                return;
-              }
-            }
-          }
-        }
-      }
-      dispatch({ step: 3, type: 'step' });
+    // Only the step being left is checked here.
+    const issue = shouldValidateApplicationStep({ readOnly })
+      ? findBlockingIssueForStep(validation, step)
+      : null;
+    if (issue) {
+      reportBlockingIssue(issue);
       return;
     }
-    if (step === 3) {
-      if (!isStep3Complete) {
-        setShowFormErrors(true);
-        notification.error('Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập.');
-        return;
-      }
-      setShowFormErrors(false);
-      dispatch({ step: 4, type: 'step' });
-    }
+    setShowFormErrors(false);
+    dispatch({ step: (step + 1) as ApplicationStep, type: 'step' });
   };
-
-  async function handleSaveDraft() {
-    dispatch({ message: null, type: 'message' });
-    try {
-      await saveDraftMutation.mutateAsync({
-        applicationForm: applicationForm as Record<string, unknown>,
-        studyPlan,
-        applicationPdfFileId: application?.applicationPdfFileId || undefined,
-        selections: payloadSelections,
-        submissionMethod,
-      });
-      dispatch({
-        message: {
-          error: false,
-          text: 'Đã lưu hồ sơ nháp, thông tin đơn xét tuyển và kế hoạch học tập thành công.',
-        },
-        type: 'message',
-      });
-      await onApplicationChanged();
-      notification.success('Đã lưu hồ sơ nháp.');
-    } catch (error) {
-      const errText = getApiErrorMessage(error, {
-        fallback: 'Không thể lưu hồ sơ nháp. Vui lòng thử lại.',
-      });
-      dispatch({ message: { error: true, text: errText }, type: 'message' });
-      notification.error(errText);
-    }
-  }
 
   const handleExportPdf = async () => {
     try {
@@ -677,79 +651,31 @@ export function StudentApplicationStepper({
   };
 
   async function handleSubmit() {
-    if (busy || isSubmittingApplication) {
+    if (busy) {
       return;
     }
 
-    if (expired) {
-      notification.error('Đợt xét tuyển đã kết thúc. Không thể nộp hoặc bổ sung hồ sơ.');
-      return;
-    }
-
-    if (isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission) {
-      notification.error('Đợt xét tuyển đang tạm dừng nhận hồ sơ mới.');
-      return;
-    }
-
-    if (!isStep1Complete) {
-      setShowFormErrors(true);
-      dispatch({
-        message: {
-          error: true,
-          text: 'Vui lòng hoàn thiện tất cả các trường thông tin bắt buộc (*) và xác nhận cam kết trong Đơn xin xét tuyển (Bước 1).',
-        },
-        type: 'message',
-      });
-      dispatch({ step: 1, type: 'step' });
-      notification.error('Vui lòng hoàn thiện tất cả thông tin bắt buộc trong Đơn xin xét tuyển.');
-      return;
-    }
-
-    if (missingMandatory.length) {
-      dispatch({
-        message: {
-          error: true,
-          text: `Còn thiếu tiêu chí bắt buộc hoặc minh chứng chưa đạt điểm sàn: ${missingMandatory.map((item) => item.name).join(', ')}.`,
-        },
-        type: 'message',
-      });
-      dispatch({ step: 2, type: 'step' });
+    if (readOnly) {
       notification.error(
-        `Còn thiếu tiêu chí bắt buộc hoặc minh chứng chưa đạt điểm sàn: ${missingMandatory.map((item) => item.name).join(', ')}.`,
+        cycle?.status === 'IN_PROGRESS'
+          ? 'Hồ sơ này không còn ở trạng thái có thể nộp.'
+          : 'Đợt xét tuyển đã kết thúc. Không thể nộp hoặc bổ sung hồ sơ.',
       );
       return;
     }
 
-    if (cycle) {
-      for (const sel of payloadSelections) {
-        const crit = cycle.criteria.find((c) => c.code === sel.criterionCode);
-        if (crit) {
-          const achs = effectiveAchievements.filter((a) => sel.achievementIds.includes(a.id));
-          for (const a of achs) {
-            const check = isAchievementBelowFloor(a, crit);
-            if (check.isBelow) {
-              const msg = `Tiêu chí "${crit.name}" có minh chứng "${a.title}" không đạt điểm sàn tối thiểu (${check.floor}). Vui lòng kiểm tra lại trước khi nộp.`;
-              dispatch({ message: { error: true, text: msg }, type: 'message' });
-              dispatch({ step: 2, type: 'step' });
-              notification.error(msg);
-              return;
-            }
-          }
-        }
-      }
+    // Only a first submission is blocked by a pause. A supplement or a criteria
+    // correction keeps working because the record already reached intake.
+    if (isIntakeBlocked) {
+      notification.error('Đợt xét tuyển đang tạm dừng nhận hồ sơ mới.');
+      return;
     }
 
-    if (!isStep3Complete) {
-      setShowFormErrors(true);
-      dispatch({
-        message: {
-          error: true,
-          text: 'Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập (Bước 3).',
-        },
-        type: 'message',
-      });
-      dispatch({ step: 3, type: 'step' });
-      notification.error('Vui lòng hoàn thiện Kế hoạch học tập trước khi nộp.');
+    // Everything is re-checked here in step order, so data changed after
+    // navigating away cannot slip through.
+    const issue = findFirstBlockingIssue(validation);
+    if (issue) {
+      reportBlockingIssue(issue);
       return;
     }
 
@@ -765,7 +691,7 @@ export function StudentApplicationStepper({
           [letterEl, planEl],
           `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
         );
-        // Kiểm tra dung lượng PDF <= 9.5MB tránh vượt ngưỡng Multer (10MB)
+        // Keep under the 10MB Multer limit.
         if (pdfFile.size <= 9.5 * 1024 * 1024) {
           const uploaded = await uploadAchievementAttachment(pdfFile);
           generatedPdfFileId = uploaded.id;
@@ -773,18 +699,12 @@ export function StudentApplicationStepper({
           console.warn(`PDF size ${pdfFile.size} exceeds safe limit, skipping auto-upload.`);
         }
       }
-    } catch (pdfErr) {
-      console.warn('Could not auto-generate PDF file on submit:', pdfErr);
+    } catch (pdfError) {
+      console.warn('Could not auto-generate PDF file on submit:', pdfError);
     }
 
     try {
-      await submitMutation.mutateAsync({
-        applicationForm: applicationForm as Record<string, unknown>,
-        studyPlan,
-        applicationPdfFileId: generatedPdfFileId,
-        selections: payloadSelections,
-        submissionMethod,
-      });
+      await submitMutation.mutateAsync(generatedPdfFileId);
       dispatch({ step: 4, type: 'step' });
       dispatch({
         message: {
@@ -798,23 +718,33 @@ export function StudentApplicationStepper({
       });
       await onApplicationChanged();
       notification.success('Đã nộp hồ sơ xét tuyển thành công!');
-    } catch (error: any) {
-      const errResponse = error?.response?.data;
-      const errCode = errResponse?.code;
-      const errText = getApiErrorMessage(error, {
+    } catch (error: unknown) {
+      const response = (error as { response?: { data?: Record<string, unknown> } })?.response?.data;
+      const code = response?.code as string | undefined;
+      const errorText = getApiErrorMessage(error, {
         fallback: 'Không thể nộp hồ sơ. Vui lòng kiểm tra lại.',
       });
-      dispatch({ message: { error: true, text: errText }, type: 'message' });
-      notification.error(errText);
+      dispatch({ message: { error: true, text: errorText }, type: 'message' });
+      notification.error(errorText);
 
-      if (errCode === 'APPLICATION_FORM_INCOMPLETE') {
+      // The cycle may have been paused while the PDF was being generated. Keep
+      // the typed data and re-read the cycle instead of jumping to step 2.
+      if (isIntakePausedError(error)) {
+        refreshAfterIntakePause();
+        return;
+      }
+      if (code === 'APPLICATION_FORM_INCOMPLETE') {
         dispatch({ step: 1, type: 'step' });
         setShowFormErrors(true);
-      } else {
-        dispatch({ step: 2, type: 'step' });
-        if (errResponse?.criterionCode) {
-          setExpandedCriteria((prev) => ({ ...prev, [errResponse.criterionCode]: true }));
-        }
+        return;
+      }
+      if (code === 'CYCLE_CRITERIA_VERSION_CONFLICT' || code === 'APPLICATION_STATUS_CONFLICT') {
+        refreshAfterIntakePause();
+        return;
+      }
+      const criterionCode = response?.criterionCode as string | undefined;
+      if (criterionCode) {
+        setExpandedCriteria((previous) => ({ ...previous, [criterionCode]: true }));
       }
     } finally {
       setIsSubmittingApplication(false);
@@ -822,13 +752,17 @@ export function StudentApplicationStepper({
   }
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
-  const busy =
-    isSubmittingApplication ||
-    saveDraftMutation.isPending ||
-    submitMutation.isPending ||
-    withdrawMutation.isPending;
+  const busy = isSubmittingApplication || submitMutation.isPending || reapplyMutation.isPending;
 
-  if (loading || !cycle) {
+  if (applicationQuery.isError) {
+    return (
+      <div className="border-danger-soft bg-danger-soft text-danger rounded-xl border p-4 text-sm">
+        Không tải được hồ sơ. Vui lòng tải lại trang.
+      </div>
+    );
+  }
+
+  if (loading || !cycle || !viewState) {
     return (
       <div className="space-y-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xs">
@@ -839,6 +773,17 @@ export function StudentApplicationStepper({
   }
 
   const mandatoryCount = cycle.criteria.filter((item) => item.isMandatory).length;
+  const cycleClosed = viewState.cycleClosed;
+  const canReapply = canShowRejectedReapplyAction({
+    canReapply: viewState.canReapply,
+    cycleClosed,
+    isHistory,
+  });
+  const isIntakeBlocked = viewState.isIntakeBlocked;
+  const isRejected = viewState.mode === 'REJECTED';
+  const isSupplementMode = viewState.mode === 'SUPPLEMENT';
+  const requiresCriteriaResubmission = viewState.mode === 'CRITERIA_RESUBMISSION';
+  const submitted = viewState.hasSubmittedSuccessfully;
 
   return (
     <div className="animate-in fade-in space-y-4 duration-150">
@@ -846,195 +791,116 @@ export function StudentApplicationStepper({
         {/* Page Header */}
         <div className="border-b border-slate-200 bg-slate-50/70 p-6 sm:p-7">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              {onClose && (
-                <BackButton
-                  onClick={onClose}
-                  title="Quay lại danh sách hồ sơ"
-                  className="mt-0.5 size-8 shrink-0 rounded-[8px] border border-slate-200 bg-white text-slate-600 shadow-none transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                />
-              )}
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
-                    Đợt {cycle.roundNumber} {cycle.roundNumber > 1 ? '(Bổ sung)' : ''}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      expired
-                        ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                        : requiresCriteriaResubmission
-                          ? 'border border-orange-300 bg-orange-50 text-orange-700'
-                          : isSupplementMode
-                            ? 'border border-orange-300 bg-orange-50 text-orange-700'
-                            : isRejected
-                              ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                              : isResubmitted
-                                ? 'border border-blue-200 bg-blue-50 text-blue-700'
-                                : isUnderReview
-                                  ? 'border border-indigo-200 bg-indigo-50 text-indigo-700'
-                                  : application?.status === 'APPROVED'
-                                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                    : application?.status === 'SCORED'
-                                      ? 'border border-teal-200 bg-teal-50 text-teal-700'
-                                      : submitted
-                                        ? 'border border-blue-200 bg-blue-50 text-blue-700'
-                                        : isDraft
-                                          ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                                          : 'border border-blue-200 bg-blue-50 text-blue-700'
-                    }`}
-                  >
-                    <span
-                      className={`size-1.5 rounded-full ${
-                        expired
-                          ? 'bg-rose-500'
-                          : requiresCriteriaResubmission || isSupplementMode
-                            ? 'animate-pulse bg-orange-500'
-                            : isRejected
-                              ? 'bg-rose-500'
-                              : isResubmitted
-                                ? 'bg-blue-500'
-                                : isUnderReview
-                                  ? 'animate-pulse bg-indigo-500'
-                                  : submitted
-                                    ? 'bg-emerald-500'
-                                    : isDraft
-                                      ? 'bg-amber-500'
-                                      : 'bg-blue-500'
-                      }`}
-                    />
-                    {expired
-                      ? 'Đã kết thúc'
-                      : requiresCriteriaResubmission
-                        ? 'Cần nộp lại tiêu chí'
-                        : isSupplementMode
-                          ? 'Cần bổ sung hồ sơ'
-                          : isRejected
-                            ? 'Hồ sơ không đạt'
-                            : isResubmitted
-                              ? 'Đã nộp lại bổ sung'
-                              : isUnderReview
-                                ? 'Đang xét duyệt'
-                                : submitted
-                                  ? 'Đã nộp hồ sơ'
-                                  : isDraft
-                                    ? 'Đang soạn nháp'
-                                    : 'Đang nhận hồ sơ'}
-                  </span>
-                  {isIntakePaused && <IntakePausedBadge />}
+            <div className="min-w-0">
+              {isIntakePaused && (
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <IntakePausedBadge />
                 </div>
+              )}
 
-                <h2
-                  id="cycle-page-title"
-                  className="mt-3 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900"
-                >
-                  {cycle.name}
-                </h2>
+              <h2
+                id="cycle-page-title"
+                className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900"
+              >
+                {cycle.name}
+              </h2>
 
-                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-                  <Clock className="size-3.5 text-slate-400" />
-                  <span>
-                    Thời gian nhận hồ sơ:{' '}
-                    <strong className="text-slate-700">
-                      {new Intl.DateTimeFormat('vi-VN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(cycle.applicationStartAt))}{' '}
-                      —{' '}
-                      {new Intl.DateTimeFormat('vi-VN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(cycle.applicationEndAt))}
-                    </strong>
-                  </span>
-                </p>
-              </div>
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                <Clock className="size-3.5 text-slate-400" />
+                <span>
+                  Thời gian nhận hồ sơ:{' '}
+                  <strong className="text-slate-700">
+                    {new Intl.DateTimeFormat('vi-VN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }).format(new Date(cycle.applicationStartAt))}{' '}
+                    —{' '}
+                    {new Intl.DateTimeFormat('vi-VN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }).format(new Date(cycle.applicationEndAt))}
+                  </strong>
+                </span>
+              </p>
             </div>
 
             {/* Top-Right Action Area */}
-            <div className="flex shrink-0 items-center gap-3">
-              {profileQuery.isLoading ? (
-                <div className="flex items-center gap-2 text-xs text-slate-400">
-                  <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
-                </div>
-              ) : activeTab === 'CRITERIA_INFO' ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {isRejected ? (
-                    <>
-                      <Button
-                        variant="outline"
-                        onClick={() => setActiveTab('APPLY_STEPPER')}
-                        className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
-                      >
-                        <Eye className="text-accent mr-1.5 size-4" /> Xem kết quả hồ sơ
-                      </Button>
-                      {!expired && (
+            {(profileQuery.isLoading || activeTab === 'CRITERIA_INFO') && (
+              <div className="flex shrink-0 items-center gap-3">
+                {profileQuery.isLoading ? (
+                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                    <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isRejected ? (
+                      <>
                         <Button
-                          disabled={reapplyMutation.isPending}
-                          onClick={() => reapplyMutation.mutate()}
-                          className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
+                          variant="outline"
+                          onClick={() => setActiveTab('APPLY_STEPPER')}
+                          className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
                         >
-                          {reapplyMutation.isPending ? (
-                            <LoaderCircle className="mr-1.5 size-4 animate-spin" />
-                          ) : (
-                            <RotateCcw className="mr-1.5 size-4" />
-                          )}
-                          Xét tuyển lại
+                          <Eye className="text-accent mr-1.5 size-4" /> Xem kết quả hồ sơ
                         </Button>
-                      )}
-                    </>
-                  ) : (
-                    <Button
-                      onClick={() => setActiveTab('APPLY_STEPPER')}
-                      className={`cursor-pointer font-semibold text-white shadow-xs ${
-                        requiresCriteriaResubmission
-                          ? 'bg-orange-600 hover:bg-orange-700'
-                          : isSupplementMode
+                        {canReapply && (
+                          <Button
+                            disabled={reapplyMutation.isPending}
+                            onClick={() => reapplyMutation.mutate()}
+                            className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
+                          >
+                            {reapplyMutation.isPending ? (
+                              <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+                            ) : (
+                              <RotateCcw className="mr-1.5 size-4" />
+                            )}
+                            Xét tuyển lại
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <Button
+                        onClick={() => setActiveTab('APPLY_STEPPER')}
+                        className={`cursor-pointer font-semibold text-white shadow-xs ${
+                          requiresCriteriaResubmission
                             ? 'bg-orange-600 hover:bg-orange-700'
-                            : 'bg-accent hover:bg-accent-strong'
-                      }`}
-                    >
-                      {requiresCriteriaResubmission ? (
-                        <>
-                          <FileText className="mr-2 size-4" /> Cập nhật tiêu chí & Nộp lại
-                        </>
-                      ) : isSupplementMode ? (
-                        <>
-                          <FileText className="mr-2 size-4" /> Bổ sung hồ sơ
-                        </>
-                      ) : submitted ? (
-                        <>
-                          <Send className="mr-2 size-4" /> Xem hồ sơ đã nộp
-                        </>
-                      ) : application ? (
-                        <>
-                          <Send className="mr-2 size-4" /> Tiếp tục nộp hồ sơ
-                        </>
-                      ) : (
-                        <>
-                          <Send className="mr-2 size-4" /> Nộp hồ sơ xét tuyển
-                        </>
-                      )}
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <Button
-                  variant="outline"
-                  onClick={() => setActiveTab('CRITERIA_INFO')}
-                  className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
-                >
-                  <BookOpen className="text-accent mr-2 size-4" />
-                  Xem danh sách tiêu chí
-                </Button>
-              )}
-            </div>
+                            : isSupplementMode
+                              ? 'bg-orange-600 hover:bg-orange-700'
+                              : 'bg-accent hover:bg-accent-strong'
+                        }`}
+                      >
+                        {requiresCriteriaResubmission ? (
+                          <>
+                            <FileText className="mr-2 size-4" /> Cập nhật tiêu chí & Nộp lại
+                          </>
+                        ) : isSupplementMode ? (
+                          <>
+                            <FileText className="mr-2 size-4" /> Bổ sung hồ sơ
+                          </>
+                        ) : submitted ? (
+                          <>
+                            <Send className="mr-2 size-4" /> Xem hồ sơ đã nộp
+                          </>
+                        ) : application?.id ? (
+                          <>
+                            <Send className="mr-2 size-4" /> Tiếp tục nộp hồ sơ
+                          </>
+                        ) : (
+                          <>
+                            <Send className="mr-2 size-4" /> Nộp hồ sơ xét tuyển
+                          </>
+                        )}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
         {/* Page Body */}
         <div className="p-6 sm:p-7">
-          {requiresCriteriaResubmission && !expired && (
+          {requiresCriteriaResubmission && !cycleClosed && (
             <div
               role="alert"
               className="mb-6 rounded-xl border border-orange-300 bg-orange-50 p-4 text-orange-950 shadow-xs"
@@ -1055,51 +921,50 @@ export function StudentApplicationStepper({
             </div>
           )}
 
-          {activeTab === 'CRITERIA_INFO' ||
-          (!isProfileComplete && !submitted && !isRejected && !isSupplementMode) ? (
+          {shouldShowApplicationCriteriaPanel({
+            activeTab,
+            isHistory,
+            profileBlocked: viewState?.profileBlocked === true,
+          }) ? (
             <div className="space-y-6">
-              {!profileQuery.isLoading &&
-                !isProfileComplete &&
-                !submitted &&
-                !isRejected &&
-                !isSupplementMode && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xs"
-                  >
-                    <div className="flex items-start gap-3">
-                      <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
-                      <div className="flex-1 space-y-1.5">
-                        <h4 className="text-sm font-bold text-amber-900">
-                          Cần cập nhật thông tin cá nhân trước khi nộp hồ sơ xét tuyển
-                        </h4>
-                        <p className="text-xs leading-relaxed text-amber-800">
-                          Để nộp hồ sơ xét tuyển vào đợt này, bạn cần cập nhật đầy đủ các thông tin
-                          bắt buộc (
-                          {[
-                            !hasPhone && 'Số điện thoại',
-                            !hasDob && 'Ngày sinh',
-                            !hasClass && 'Lớp sinh hoạt',
-                          ]
-                            .filter(Boolean)
-                            .join(', ')}
-                          ) tại trang Hồ sơ cá nhân. Hiện tại bạn chỉ có thể xem chi tiết thông tin
-                          và danh sách các tiêu chí đánh giá của đợt xét tuyển.
-                        </p>
-                        <div className="pt-1">
-                          <Link href="/dashboard/profile">
-                            <Button
-                              size="sm"
-                              className="cursor-pointer bg-amber-600 font-semibold text-white shadow-xs hover:bg-amber-700"
-                            >
-                              <User className="mr-1.5 size-4" /> Cập nhật thông tin cá nhân ngay
-                            </Button>
-                          </Link>
-                        </div>
+              {!profileQuery.isLoading && viewState?.profileBlocked && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xs"
+                >
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
+                    <div className="flex-1 space-y-1.5">
+                      <h4 className="text-sm font-bold text-amber-900">
+                        Cần cập nhật thông tin cá nhân trước khi nộp hồ sơ xét tuyển
+                      </h4>
+                      <p className="text-xs leading-relaxed text-amber-800">
+                        Để nộp hồ sơ xét tuyển vào đợt này, bạn cần cập nhật đầy đủ các thông tin
+                        bắt buộc (
+                        {[
+                          !hasPhone && 'Số điện thoại',
+                          !hasDob && 'Ngày sinh',
+                          !hasClass && 'Lớp sinh hoạt',
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                        ) tại trang Hồ sơ cá nhân. Hiện tại bạn chỉ có thể xem chi tiết thông tin và
+                        danh sách các tiêu chí đánh giá của đợt xét tuyển.
+                      </p>
+                      <div className="pt-1">
+                        <Link href="/dashboard/profile">
+                          <Button
+                            size="sm"
+                            className="cursor-pointer bg-amber-600 font-semibold text-white shadow-xs hover:bg-amber-700"
+                          >
+                            <User className="mr-1.5 size-4" /> Cập nhật thông tin cá nhân ngay
+                          </Button>
+                        </Link>
                       </div>
                     </div>
                   </div>
-                )}
+                </div>
+              )}
 
               {/* Overview Card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-700">
@@ -1206,7 +1071,7 @@ export function StudentApplicationStepper({
                           disabled={!submitted && stepNum > step && !isCompleted}
                           onClick={() => {
                             if (submitted || stepNum < step) {
-                              dispatch({ step: stepNum, type: 'step' });
+                              dispatch({ step: stepNum as ApplicationStep, type: 'step' });
                             }
                           }}
                           className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
@@ -1245,7 +1110,7 @@ export function StudentApplicationStepper({
                 </ol>
               </nav>
 
-              {expired && (
+              {cycleClosed && (
                 <div
                   role="alert"
                   className="border-danger-soft bg-danger-soft text-danger flex gap-2 rounded-lg border p-3 text-sm"
@@ -1256,7 +1121,7 @@ export function StudentApplicationStepper({
                 </div>
               )}
 
-              {isSupplementMode && !expired && (
+              {isSupplementMode && !cycleClosed && (
                 <div
                   role="alert"
                   className="flex gap-2 rounded-lg border border-orange-300 bg-orange-50 p-3.5 text-sm text-orange-900"
@@ -1292,7 +1157,7 @@ export function StudentApplicationStepper({
                         <strong>Nhận xét từ Hội đồng:</strong> {application.reviewerComment}
                       </div>
                     )}
-                    {!expired && (
+                    {canReapply && (
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
@@ -1344,50 +1209,10 @@ export function StudentApplicationStepper({
               {/* BƯỚC 2: Chọn thành tích */}
               {step === 2 && (
                 <div className="space-y-4">
-                  {/* Step 2 Overview Banner */}
-                  <div className="shadow-3xs flex flex-col justify-between gap-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50/90 to-indigo-50/60 p-4 text-xs text-blue-950 sm:flex-row sm:items-center sm:p-5">
-                    <div className="space-y-1">
-                      <h4 className="text-accent flex items-center gap-2 text-sm font-bold">
-                        <Sparkles className="text-accent size-4" />
-                        {readOnly
-                          ? 'Minh chứng đính kèm theo từng tiêu chí'
-                          : 'Đối chiếu minh chứng theo từng tiêu chí'}
-                      </h4>
-                      <p className="max-w-xl leading-relaxed text-slate-600">
-                        {readOnly
-                          ? 'Dưới đây là các minh chứng đã được đính kèm trong hồ sơ xét tuyển đã nộp. Nhấn vào tiêu chí để xem chi tiết.'
-                          : 'Mỗi tiêu chí bên dưới đã được lọc chính xác theo loại thành tích tương ứng. Nhấn vào tiêu chí để mở rộng xem chi tiết và tích chọn minh chứng phù hợp.'}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <div className="shadow-3xs rounded-xl border border-blue-200/80 bg-white/90 px-3.5 py-2 text-center">
-                        <span className="block text-[10px] font-bold text-slate-500 uppercase">
-                          Bắt buộc
-                        </span>
-                        <span
-                          className={`text-sm font-bold ${missingMandatory.length === 0 ? 'text-emerald-700' : 'text-amber-700'}`}
-                        >
-                          {mandatoryStudentCriteria.length - missingMandatory.length} /{' '}
-                          {mandatoryStudentCriteria.length}
-                        </span>
-                      </div>
-
-                      <div className="shadow-3xs rounded-xl border border-blue-200/80 bg-white/90 px-3.5 py-2 text-center">
-                        <span className="block text-[10px] font-bold text-slate-500 uppercase">
-                          Đã gắn
-                        </span>
-                        <span className="text-accent text-sm font-bold">
-                          {payloadSelections.length} tiêu chí
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Expand / Collapse All Quick Toolbar */}
                   <div className="flex items-center justify-between px-1">
                     <span className="text-xs font-medium text-slate-500">
-                      Danh sách {cycle.criteria.length} tiêu chí xét tuyển:
+                      Danh sách {applicationCriteria.length} tiêu chí xét tuyển:
                     </span>
                     <div className="flex items-center gap-2">
                       <Button
@@ -1396,7 +1221,7 @@ export function StudentApplicationStepper({
                         size="sm"
                         onClick={() => {
                           const all: Record<string, boolean> = {};
-                          cycle.criteria.forEach((c) => {
+                          applicationCriteria.forEach((c) => {
                             all[c.code] = true;
                           });
                           setExpandedCriteria(all);
@@ -1418,10 +1243,11 @@ export function StudentApplicationStepper({
                   </div>
 
                   <div className="grid gap-3">
-                    {cycle.criteria.map((criterion) => (
+                    {applicationCriteria.map((criterion) => (
                       <AchievementSelector
                         key={criterion.code}
                         criterion={criterion}
+                        cycleId={cycleId}
                         achievements={effectiveAchievements}
                         disabled={readOnly || !criterion.requiresStudentSelection}
                         selectedIds={selections[criterion.code] ?? []}
@@ -1585,7 +1411,7 @@ export function StudentApplicationStepper({
                     </div>
                   )}
 
-                  {expired && (
+                  {cycleClosed && (
                     <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
                       <AlertCircle className="mt-0.5 size-4 shrink-0 text-slate-500" />
                       <div>
@@ -1607,7 +1433,9 @@ export function StudentApplicationStepper({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => dispatch({ step: step - 1, type: 'step' })}
+                      onClick={() =>
+                        dispatch({ step: (step - 1) as ApplicationStep, type: 'step' })
+                      }
                       className="border-slate-300"
                     >
                       <ArrowLeft className="mr-1.5 size-4" /> Quay lại
@@ -1626,11 +1454,7 @@ export function StudentApplicationStepper({
                     ) : !readOnly ? (
                       <Button
                         type="button"
-                        disabled={
-                          busy ||
-                          missingMandatory.length > 0 ||
-                          (isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission)
-                        }
+                        disabled={busy || isIntakeBlocked || missingMandatory.length > 0}
                         onClick={() => void handleSubmit()}
                         className="bg-accent hover:bg-accent-strong text-white"
                       >
@@ -1652,18 +1476,6 @@ export function StudentApplicationStepper({
             </div>
           )}
         </div>
-
-        {/* Withdraw Draft Confirmation Modal */}
-        <ConfirmationModal
-          isOpen={isWithdrawModalOpen}
-          onClose={() => setIsWithdrawModalOpen(false)}
-          onConfirm={() => withdrawMutation.mutate()}
-          isLoading={withdrawMutation.isPending}
-          variant="danger"
-          title="Rút hồ sơ nháp?"
-          description="Thao tác này sẽ hủy hồ sơ nháp hiện tại của bạn trong đợt xét tuyển này. Bạn vẫn có thể đăng ký lại sau."
-          confirmText="Xác nhận rút hồ sơ"
-        />
 
         {/* File Preview Modal for PDF */}
         <FilePreviewModal file={pdfPreviewFile} onClose={() => setPdfPreviewFile(null)} />

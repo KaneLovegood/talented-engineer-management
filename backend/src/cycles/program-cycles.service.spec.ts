@@ -52,14 +52,18 @@ function createService(options?: {
   applicationCount?: number;
   applications?: Array<{
     _id: string;
+    attemptNumber?: number;
     enrollmentId?: string | null;
     paperFormFileId?: string | null;
     rank?: number | null;
     result: string;
+    sourceApplicationId?: string | null;
     status?: string;
     studentId: string;
+    submissionMethod?: string;
     submittedAt?: Date | null;
   }>;
+  currentApplication?: Record<string, unknown> | null;
   cycleStatus?: string;
   currentCycleStatus?: string;
   cycleType?: string;
@@ -181,6 +185,7 @@ function createService(options?: {
       ),
     deleteMany: jest.fn().mockResolvedValue({}),
     insertMany: jest.fn().mockResolvedValue([]),
+    findOne: jest.fn().mockReturnValue(query(options?.currentApplication ?? null)),
     find: jest
       .fn()
       .mockImplementation((filter) =>
@@ -202,7 +207,27 @@ function createService(options?: {
     find: jest.fn().mockReturnValue(query(options?.activeEnrollments ?? [])),
   };
   const auditModel = { create: jest.fn().mockResolvedValue([]) };
-  const achievementsService = { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) };
+  const authUserModel = {
+    exists: jest.fn().mockResolvedValue({ _id: 'staff-1' }),
+    findOne: jest.fn().mockReturnValue(
+      query({
+        _id: 'student-1',
+        createdAt: null,
+        email: 'student@example.com',
+        facultyCodes: ['FIT'],
+        institutionalCode: 'sv001',
+        majorCodes: ['SE'],
+        name: 'Student',
+        programIds: [],
+        role: 'STUDENT',
+        status: 'ACTIVE',
+      }),
+    ),
+  };
+  const achievementsService = {
+    loadCycleForStudent: jest.fn().mockResolvedValue(cycle),
+    removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new ProgramCyclesService(
     {
       collection: jest.fn().mockReturnValue({
@@ -228,7 +253,7 @@ function createService(options?: {
       aggregate: jest.fn().mockResolvedValue([]),
       countDocuments: jest.fn().mockReturnValue(query(1)),
     } as never,
-    { exists: jest.fn().mockResolvedValue({ _id: 'staff-1' }) } as never,
+    authUserModel as never,
     auditModel as never,
     { buildScopeFilter: jest.fn() } as never,
     achievementsService as never,
@@ -239,6 +264,7 @@ function createService(options?: {
     testModels: {
       applicationAchievementModel,
       applicationModel,
+      authUserModel,
       achievementsService,
       cycle,
       cycleModel,
@@ -261,6 +287,15 @@ const manager: AuthUser = {
 };
 
 describe('ProgramCyclesService', () => {
+  beforeAll(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    jest.setSystemTime(new Date('2026-09-15T00:00:00.000Z'));
+  });
+
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
   it('suggests an admission quota from the sum of individual class capacities', async () => {
     const options = await createService({
       creationClassCapacities: [{ _id: programId, capacities: [25, 32] }],
@@ -323,6 +358,105 @@ describe('ProgramCyclesService', () => {
       evaluationCycleId: cycleId,
       status: { $ne: 'DRAFT' },
     });
+  });
+
+  it('reports one row per student and exposes the submission evidence', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'rejected-first-attempt',
+          attemptNumber: 1,
+          result: 'NOT_ADMITTED',
+          status: 'REJECTED',
+          studentId: 'student-1',
+          submittedAt: new Date('2026-09-02T00:00:00.000Z'),
+        },
+        {
+          _id: 'current-attempt',
+          attemptNumber: 2,
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-1',
+          sourceApplicationId: 'rejected-first-attempt',
+          submittedAt: new Date('2026-09-09T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    await expect(service.listApplications(manager, cycleId)).resolves.toEqual([
+      expect.objectContaining({
+        attemptNumber: 2,
+        hasSubmittedSuccessfully: true,
+        id: 'current-attempt',
+        sourceApplicationId: 'rejected-first-attempt',
+      }),
+    ]);
+  });
+
+  it('counts students rather than attempts in the cycle end summary', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'rejected-first-attempt',
+          attemptNumber: 1,
+          result: 'NOT_ADMITTED',
+          status: 'REJECTED',
+          studentId: 'student-1',
+        },
+        {
+          _id: 'current-attempt',
+          attemptNumber: 2,
+          result: 'PENDING',
+          status: 'DRAFT',
+          studentId: 'student-1',
+        },
+        {
+          _id: 'approved-student',
+          attemptNumber: 1,
+          result: 'ADMITTED',
+          status: 'APPROVED',
+          studentId: 'student-2',
+        },
+      ],
+    });
+
+    await expect(service.getEndSummary(manager, cycleId)).resolves.toMatchObject({
+      admittedCount: 1,
+      notAdmittedCount: 0,
+      totalCount: 2,
+    });
+  });
+
+  it('blocks a first paper handover while intake is paused but keeps a received one open', async () => {
+    const service = createService();
+    const transactionSession = { endSession: jest.fn() };
+
+    await (service as any).lockPaperIntake(cycleId, false, transactionSession);
+    expect(service.testModels.cycleModel.updateOne).toHaveBeenLastCalledWith(
+      expect.objectContaining({ intakePaused: { $ne: true } }),
+      { $inc: { reviewRevision: 1 } },
+      { session: transactionSession },
+    );
+
+    await (service as any).lockPaperIntake(cycleId, true, transactionSession);
+    expect(service.testModels.cycleModel.updateOne.mock.lastCall[0]).not.toHaveProperty(
+      'intakePaused',
+    );
+  });
+
+  it('refuses to overwrite a rejected attempt when recording a paper application', async () => {
+    const service = createService({
+      currentApplication: { _id: 'rejected-first-attempt', attemptNumber: 1, status: 'REJECTED' },
+    });
+
+    await expect(
+      service.recordPaperApplication(manager, cycleId, {
+        applicationForm: { fullName: 'Student' },
+        selections: [],
+        studentCode: 'sv001',
+      } as never),
+    ).rejects.toMatchObject({ response: { code: 'APPLICATION_REAPPLY_REQUIRED' } });
+    expect(service.testModels.auditModel.create).not.toHaveBeenCalled();
   });
 
   it('allows review to begin while applications are still being received', async () => {

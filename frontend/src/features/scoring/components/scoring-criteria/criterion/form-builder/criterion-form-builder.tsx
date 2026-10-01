@@ -136,9 +136,13 @@ export function CriterionFormBuilder({
     return map;
   }, [scoringGroups]);
 
-  // Update a single field
+  // Update a single field ("Tệp minh chứng" is always required)
   const handleUpdateField = (updatedField: AchievementAttributeField) => {
-    setFields((prev) => prev.map((f) => (f.key === updatedField.key ? updatedField : f)));
+    const normalized =
+      updatedField.type === 'file' && !updatedField.required
+        ? { ...updatedField, required: true }
+        : updatedField;
+    setFields((prev) => prev.map((f) => (f.key === normalized.key ? normalized : f)));
   };
 
   // Update a single block in layout

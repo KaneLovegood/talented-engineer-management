@@ -1189,7 +1189,7 @@ export function ScoringCriteriaManagerList({
         description={
           cloneConfirm ? (
             <>
-              Bộ tiêu chí <strong>&quot;{cloneConfirm.ruleSet.name}&quot;</strong> đã được công bố.
+              <strong>&quot;{cloneConfirm.ruleSet.name}&quot;</strong> đã được công bố và đang được sử dụng.
               Để chỉnh sửa, hệ thống sẽ tạo một <strong>phiên bản mới</strong> dựa trên phiên bản
               này mà không ảnh hưởng tới phiên bản đang áp dụng.
             </>

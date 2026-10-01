@@ -140,7 +140,23 @@ export function evaluateGroup(
         }),
       );
       if (matchingTiers.length > 0) {
-        tier = matchingTiers.reduce((best, curr) => (curr.score > best.score ? curr : best));
+        // Multi-select: cộng dồn điểm của mọi phương án được chọn (khớp UI +X đ/option).
+        // Trước đây chỉ lấy max nên chọn [Tác giả chính +2, Tác giả liên hệ +1] chỉ tính 2đ.
+        const summedScore = matchingTiers.reduce((total, curr) => total + curr.score, 0);
+        return {
+          detail: {
+            fieldKey: field.key,
+            recognizedValue: value,
+            matchedTierScores: matchingTiers.map((t) => ({
+              optionValue: t.optionValue,
+              score: t.score,
+            })),
+            score: summedScore,
+          },
+          disqualified: false,
+          matched: true,
+          score: summedScore,
+        };
       }
     } else {
       tier = group.tiers?.find((item) => {
@@ -378,13 +394,34 @@ export function theoreticalMaxScore(
       } else {
         total += cap;
       }
-    } else {
-      total += Math.max(
-        0,
-        ...(group.method === 'TIERS' ? (group.tiers ?? []) : (group.matrix ?? [])).map(
-          (item) => item.score,
-        ),
+    } else if (group.method === 'TIERS') {
+      const field = criterion.inputSchema.find(
+        (item) => item.key.toUpperCase() === group.fieldKey.toUpperCase(),
       );
+      const maxSelect = field?.validation?.maxSelect;
+      const isMulti =
+        field?.type === 'select' && typeof maxSelect === 'number' && (maxSelect > 1 || maxSelect === 0);
+      const scores = (group.tiers ?? []).map((item) => item.score);
+      if (!isMulti) {
+        total += Math.max(0, ...scores);
+      } else if (maxSelect === 0) {
+        // Không giới hạn số lựa chọn: cộng mọi mức dương.
+        total += scores.filter((s) => s > 0).reduce((sum, s) => sum + s, 0);
+      } else {
+        // Cộng dồn tối đa maxSelect phương án cao điểm nhất (chỉ tính phương án dương).
+        const top = [...scores].sort((a, b) => b - a).slice(0, maxSelect);
+        let acc = 0;
+        for (const s of top) {
+          if (s > 0) {
+            acc += s;
+          } else {
+            break;
+          }
+        }
+        total += acc;
+      }
+    } else {
+      total += Math.max(0, ...(group.matrix ?? []).map((item) => item.score));
     }
   }
   return total;

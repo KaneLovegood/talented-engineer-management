@@ -1,18 +1,22 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CalendarX2, Clock, Eye, GraduationCap } from 'lucide-react';
+import { CalendarX2, Clock, GraduationCap } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import {
   admissionCyclesQueryOptions,
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
-import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
+import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
+import { studentApplicationCurrentHref } from '@/features/achievements/lib/student-application-target';
+import type {
+  StudentAchievement,
+  StudentApplication,
+} from '@/features/achievements/types/achievement.types';
 import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 
@@ -50,7 +54,7 @@ export function AdmissionCycleList({
   const setSelectedCycleId = onSelectCycleId ?? setInternalSelectedCycleId;
 
   const [initialStepperTab, setInitialStepperTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(
-    'CRITERIA_INFO',
+    'APPLY_STEPPER',
   );
 
   useEffect(() => {
@@ -61,10 +65,18 @@ export function AdmissionCycleList({
 
   const cycles = cyclesQuery.data ?? [];
   const applications = applicationsQuery.data ?? [];
-  const appByCycleId = useMemo(
-    () => new Map(applications.map((app) => [app.cycleId, app])),
-    [applications],
-  );
+  // A cycle can hold several attempts. The card always shows the current one,
+  // which is the highest attempt number, never whichever arrived last.
+  const currentApplicationByCycleId = useMemo(() => {
+    const current = new Map<string, StudentApplication>();
+    for (const application of applications) {
+      const known = current.get(application.cycleId);
+      if (!known || application.attemptNumber > known.attemptNumber) {
+        current.set(application.cycleId, application);
+      }
+    }
+    return current;
+  }, [applications]);
 
   const now = Date.now();
 
@@ -80,10 +92,6 @@ export function AdmissionCycleList({
         achievements={achievements}
         initialTab={initialStepperTab}
         onApplicationChanged={onApplicationChanged}
-        onClose={() => {
-          setSelectedCycleId(null);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
       />
     );
   }
@@ -164,44 +172,49 @@ export function AdmissionCycleList({
             <GraduationCap className="text-accent size-5" />
             Đợt xét tuyển ({cycles.length})
           </h2>
-          <p className="text-xs text-slate-500">
-            Các đợt đang mở dành cho bạn: tuyển đầu vào, xét lên lớp và hoàn thành chương trình. Hãy
-            chọn đợt để xem tiêu chí và khai báo hồ sơ.
-          </p>
         </div>
       </div>
 
       <div className="grid gap-4">
         {cycles.map((cycle) => {
-          const app = appByCycleId.get(cycle.id);
-          const isEnded = cycle.status === 'ENDED';
-          const isExpired = isEnded || now > new Date(cycle.applicationEndAt).getTime();
-          const isIntakePaused = Boolean(cycle.intakePaused && cycle.status === 'IN_PROGRESS');
-          const isNeedsSupplement = app?.status === 'NEEDS_SUPPLEMENT';
-          const isRejected = app?.status === 'REJECTED' || app?.result === 'NOT_ADMITTED';
-          // A promotion/completion roster row starts as AWAITING_SUBMISSION and is
-          // still waiting on the student, exactly like an admission draft.
-          const hasDraft = Boolean(
-            app && (app.status === 'DRAFT' || app.status === 'AWAITING_SUBMISSION'),
-          );
-          const isSubmitted = Boolean(app && !hasDraft && !isNeedsSupplement && !isRejected);
-          const isSupplementary = cycle.roundNumber > 1;
+          const app = currentApplicationByCycleId.get(cycle.id) ?? null;
+          const viewState = deriveStudentApplicationState({
+            application: app,
+            cycle,
+            now,
+            profileComplete: isProfileComplete,
+          });
+          const isRejected = viewState.mode === 'REJECTED';
+          const isNeedsSupplement = viewState.mode === 'SUPPLEMENT';
+          const hasDraft = viewState.mode === 'DRAFT';
+          const isSubmitted = viewState.hasSubmittedSuccessfully;
+          const isExpired = viewState.cycleClosed;
+          const isIntakePaused = cycle.intakePaused === true && cycle.status === 'IN_PROGRESS';
+          // Bỏ màn hình trung gian (tab xem tiêu chí): đưa sinh viên thẳng vào
+          // form nộp hồ sơ (APPLY_STEPPER). Chỉ giữ tab tiêu chí khi form không
+          // có gì để làm: đợt đã kết thúc mà chưa từng nộp, hoặc hồ sơ cá nhân
+          // chưa đủ mà cũng chưa có bản nháp nào. Form nộp hồ sơ không còn nút
+          // quay lại tab tiêu chí.
+          const landsDirectlyInForm =
+            isSubmitted ||
+            isRejected ||
+            isNeedsSupplement ||
+            hasDraft ||
+            (isProfileComplete && !isExpired);
+          const entryTab: 'CRITERIA_INFO' | 'APPLY_STEPPER' = landsDirectlyInForm
+            ? 'APPLY_STEPPER'
+            : 'CRITERIA_INFO';
 
           return (
             <article
               key={cycle.id}
               onClick={() => {
-                if (isSubmitted && app) {
-                  const appId = app.id || app.cycleId || cycle.id;
-                  router.push(`/dashboard/applications?id=${appId}&cycleId=${cycle.id}`);
+                if (isSubmitted && app?.id) {
+                  router.push(studentApplicationCurrentHref(cycle.id));
                   return;
                 }
                 setSelectedCycleId(cycle.id);
-                setInitialStepperTab(
-                  isRejected || isSubmitted || isNeedsSupplement
-                    ? 'APPLY_STEPPER'
-                    : 'CRITERIA_INFO',
-                );
+                setInitialStepperTab(entryTab);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="group border-accent/20 hover:border-accent/40 from-surface via-surface to-accent-soft/20 relative cursor-pointer overflow-hidden rounded-2xl border bg-gradient-to-br p-5 shadow-sm transition-all duration-200 hover:shadow-md sm:p-6"
@@ -213,63 +226,11 @@ export function AdmissionCycleList({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="border-accent/30 bg-accent-soft/80 text-accent rounded-md border px-2.5 py-0.5 font-mono text-[11px] font-bold">
-                        {cycle.scoringRuleSet.code}
-                      </span>
-                      <span
-                        className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
-                          isSupplementary
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-blue-100 text-blue-900'
-                        }`}
-                      >
-                        Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
-                      </span>
-                      {isIntakePaused && <IntakePausedBadge />}
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          isExpired
-                            ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                            : isNeedsSupplement
-                              ? 'border border-orange-300 bg-orange-50 text-orange-700'
-                              : isRejected
-                                ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                                : isSubmitted
-                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : hasDraft
-                                    ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                                    : 'border border-blue-200 bg-blue-50 text-blue-700'
-                        }`}
-                      >
-                        <span
-                          className={`size-1.5 rounded-full ${
-                            isExpired
-                              ? 'bg-rose-500'
-                              : isNeedsSupplement
-                                ? 'animate-pulse bg-orange-500'
-                                : isRejected
-                                  ? 'bg-rose-500'
-                                  : isSubmitted
-                                    ? 'bg-emerald-500'
-                                    : hasDraft
-                                      ? 'bg-amber-500'
-                                      : 'animate-pulse bg-blue-500'
-                          }`}
-                        />
-                        {isExpired
-                          ? 'Đã kết thúc'
-                          : isNeedsSupplement
-                            ? 'Cần bổ sung hồ sơ'
-                            : isRejected
-                              ? 'Hồ sơ không đạt'
-                              : isSubmitted
-                                ? 'Đã nộp hồ sơ'
-                                : hasDraft
-                                  ? 'Đang soạn nháp'
-                                  : 'Đang nhận hồ sơ'}
-                      </span>
-                    </div>
+                    {cycle.intakePaused && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <IntakePausedBadge />
+                      </div>
+                    )}
 
                     <h3 className="mt-2 text-lg font-bold text-slate-900">{cycle.name}</h3>
 
@@ -289,51 +250,7 @@ export function AdmissionCycleList({
                     </div>
                   </div>
                 </div>
-
-                <div className="flex shrink-0 items-center justify-end border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0">
-                  <Button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (isSubmitted && app) {
-                        const appId = app.id || app.cycleId || cycle.id;
-                        router.push(`/dashboard/applications?id=${appId}&cycleId=${cycle.id}`);
-                        return;
-                      }
-                      setSelectedCycleId(cycle.id);
-                      setInitialStepperTab(
-                        isRejected || isSubmitted || isNeedsSupplement
-                          ? 'APPLY_STEPPER'
-                          : 'CRITERIA_INFO',
-                      );
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="border-accent/40 text-accent group-hover:border-accent group-hover:bg-accent hover:border-accent hover:bg-accent h-10 cursor-pointer border bg-white font-semibold shadow-2xs transition-all group-hover:text-white hover:text-white"
-                  >
-                    <Eye className="mr-1.5 size-4" />
-                    {isExpired
-                      ? isSubmitted || isRejected
-                        ? 'Xem kết quả hồ sơ'
-                        : 'Xem thông tin đợt xét tuyển'
-                      : isNeedsSupplement
-                        ? 'Bổ sung hồ sơ ngay'
-                        : isRejected
-                          ? 'Xem kết quả hồ sơ'
-                          : isSubmitted
-                            ? 'Xem hồ sơ đã nộp'
-                            : isIntakePaused
-                              ? hasDraft
-                                ? 'Tiếp tục soạn nháp (Tạm dừng nộp)'
-                                : 'Xem thông tin đợt (Tạm dừng nộp)'
-                              : hasDraft
-                                ? isProfileComplete
-                                  ? 'Tiếp tục soạn hồ sơ'
-                                  : 'Xem thông tin đợt xét tuyển'
-                                : isProfileComplete
-                                  ? 'Xem thông tin & Nộp hồ sơ'
-                                  : 'Xem thông tin đợt xét tuyển'}
-                  </Button>
-                </div>
+                <div className="flex shrink-0 items-center justify-end border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0"></div>
               </div>
             </article>
           );

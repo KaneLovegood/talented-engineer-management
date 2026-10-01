@@ -15,6 +15,14 @@ import type {
   CriterionSectionBlock,
   CriterionTextBlock,
 } from '@/features/scoring/types/scoring.types';
+import {
+  isOtherOptionValue,
+  OTHER_OPTION_VALUE,
+} from '@/features/scoring/utils/criterion-scoring';
+import {
+  getExclusiveConflict,
+  normalizeExclusivePairs,
+} from '@/features/scoring/utils/exclusive-options';
 import { notification } from '@/lib/notification';
 
 import { normalizeFormLayout } from './form-layout.adapter';
@@ -291,6 +299,21 @@ export function CriterionFormRenderer({
     return map;
   }, [scoringConfig]);
 
+  const getOptionScore = (fieldKey: string, optionValue: string): number | undefined => {
+    const exact = optionScoresMap.get(`${fieldKey}:::${optionValue}`);
+    if (exact !== undefined) {
+      return exact;
+    }
+    // Tier "Khác" có thể lưu dưới dạng viết hoa/thường khác nhau ở dữ liệu cũ.
+    for (const [key, score] of optionScoresMap) {
+      const separator = `${fieldKey}:::`;
+      if (key.startsWith(separator) && isOtherOptionValue(key.slice(separator.length))) {
+        return score;
+      }
+    }
+    return undefined;
+  };
+
   const hasFileQuestionBlocks = fields.some((f) => f.type === 'file');
   const shouldShowEvidence =
     !hasFileQuestionBlocks && (showEvidenceUpload ?? allowMultipleEvidence !== undefined);
@@ -516,6 +539,10 @@ export function CriterionFormRenderer({
                     );
                     const maxSelect = field.validation?.maxSelect;
                     const allowOther = Boolean(field.validation?.allowOther);
+                    const exclusivePairs = normalizeExclusivePairs(
+                      field.validation?.exclusivePairs,
+                      field.options ?? [],
+                    );
 
                     const selectedList: string[] = Array.isArray(currentValue)
                       ? currentValue
@@ -571,6 +598,17 @@ export function CriterionFormRenderer({
                             selectedList.filter((item) => item !== opt),
                           );
                         } else {
+                          const conflict = getExclusiveConflict(
+                            opt,
+                            selectedList,
+                            exclusivePairs,
+                          );
+                          if (conflict) {
+                            notification.warning(
+                              `Không thể chọn "${opt}" cùng với "${conflict}" đã chọn.`,
+                            );
+                            return;
+                          }
                           if (maxSelect && maxSelect > 0 && selectedList.length >= maxSelect) {
                             notification.warning(
                               `Bạn chỉ được chọn tối đa ${maxSelect} phương án.`,
@@ -641,6 +679,12 @@ export function CriterionFormRenderer({
 
                     return (
                       <div className="space-y-2">
+                        {isMultiSelect && exclusivePairs.length > 0 && (
+                          <p className="text-[11px] text-slate-500">
+                            Không thể chọn đồng thời:{' '}
+                            {exclusivePairs.map((pair) => `${pair[0]} × ${pair[1]}`).join('; ')}
+                          </p>
+                        )}
                         {isMultiSelect && maxSelect && maxSelect > 0 && (
                           <div className="flex items-center justify-between text-xs text-slate-500">
                             <span>Được chọn tối đa {maxSelect} câu trả lời</span>
@@ -738,6 +782,20 @@ export function CriterionFormRenderer({
                               placeholder="Câu trả lời của bạn"
                               className="hover:border-line focus:border-accent flex-1 border-b border-slate-300 bg-transparent px-1 py-0.5 text-sm text-slate-900 transition outline-none placeholder:font-normal placeholder:text-slate-400"
                             />
+                            {(() => {
+                              const otherScore = getOptionScore(field.key, OTHER_OPTION_VALUE);
+                              return otherScore !== undefined ? (
+                                <span
+                                  className={`shrink-0 font-mono text-xs ${
+                                    isOtherSelected
+                                      ? 'text-accent font-semibold'
+                                      : 'text-slate-400'
+                                  }`}
+                                >
+                                  +{otherScore} đ
+                                </span>
+                              ) : null;
+                            })()}
                           </div>
                         )}
                       </div>

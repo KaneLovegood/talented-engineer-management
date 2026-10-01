@@ -59,9 +59,6 @@ export function CyclesView() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-3">
-              {selectedCycleId && (
-                <BackButton onClick={handleBack} title="Quay lại danh sách đợt xét tuyển" />
-              )}
               <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
                 <CalendarRange className="text-accent size-7 shrink-0 sm:size-8" />
                 <span>Đợt xét tuyển</span>
@@ -72,6 +69,11 @@ export function CyclesView() {
               minh chứng.
             </p>
           </div>
+          {selectedCycleId && (
+            <div className="shrink-0">
+              <BackButton onClick={handleBack} title="Quay lại danh sách đợt xét tuyển" />
+            </div>
+          )}
         </div>
 
         <div ref={applicationSection.targetRef} className="flex flex-1 flex-col">
