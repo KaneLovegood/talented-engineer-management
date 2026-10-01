@@ -1,4 +1,7 @@
-import { getMyApplication, saveApplicationDraft } from '@/features/achievements/api/achievements.api';
+import {
+  getMyApplication,
+  saveApplicationDraft,
+} from '@/features/achievements/api/achievements.api';
 
 /**
  * Gộp achievement vừa tạo vào đúng tiêu chí của bản nháp đã có trên server.

@@ -185,7 +185,9 @@ export default function CriterionPreviewPage() {
       return;
     }
     if (!official.achievementTypeId) {
-      notification.error('Tiêu chí chưa gắn loại thành tích, không thể nộp. Vui lòng liên hệ Khoa.');
+      notification.error(
+        'Tiêu chí chưa gắn loại thành tích, không thể nộp. Vui lòng liên hệ Khoa.',
+      );
       return;
     }
 
@@ -207,7 +209,10 @@ export default function CriterionPreviewPage() {
         if (value === undefined || value === null || value === '') {
           continue;
         }
-        if (value instanceof File || (Array.isArray(value) && value.some((v) => v instanceof File))) {
+        if (
+          value instanceof File ||
+          (Array.isArray(value) && value.some((v) => v instanceof File))
+        ) {
           continue;
         }
         attrs[field.key] = value;
@@ -255,9 +260,7 @@ export default function CriterionPreviewPage() {
           setOfficialNote(
             `Minh chứng đã lưu nhưng điểm (${floorCheck.score ?? 'không đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}). Hãy quay lại hồ sơ để kiểm tra.`,
           );
-          notification.warning(
-            `Đã lưu minh chứng nhưng dưới điểm sàn (${floorCheck.floor}).`,
-          );
+          notification.warning(`Đã lưu minh chứng nhưng dưới điểm sàn (${floorCheck.floor}).`);
         }
       }
       setIsSubmitted(true);
