@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, CircleHelp, LogOut, Menu, Settings, User } from 'lucide-react';
+import { ChevronDown, CircleHelp, LogOut, Menu, User } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -115,14 +115,6 @@ export function DashboardHeader({
                 >
                   <User className="text-fg-subtle size-4" />
                   <span>Trang cá nhân</span>
-                </Link>
-                <Link
-                  href="/dashboard/settings"
-                  onClick={() => setIsDropdownOpen(false)}
-                  className="text-fg-muted hover:bg-surface-2 hover:text-accent flex w-full items-center gap-2.5 px-4 py-2 text-sm transition-colors"
-                >
-                  <Settings className="text-fg-subtle size-4" />
-                  <span>Cài đặt</span>
                 </Link>
                 {onLogout ? (
                   <button
