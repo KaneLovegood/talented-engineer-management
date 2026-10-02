@@ -31,6 +31,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { listProgramClasses, updateMyStudentProfile } from '@/features/programs/api/programs.api';
 import {
+  myClassQueryOptions,
   myProfileQueryOptions,
   programCreationOptionsQueryOptions,
   programQueryKeys,
@@ -322,12 +323,9 @@ export function ProfileView() {
   const roleCode = user?.roleCodes?.[0] ?? ('STUDENT' as RoleCode);
   const isStudent = roleCode === 'STUDENT';
 
-  // Student specific queries
+  // Student specific queries (dedicated student endpoints only, no admin APIs)
   const profileQuery = useQuery(myProfileQueryOptions(isStudent));
-  const programsQuery = useQuery({
-    ...programsQueryOptions(),
-    enabled: isStudent,
-  });
+  const studentClassQuery = useQuery(myClassQueryOptions(isStudent));
 
   // For coordinators or staff with program assignments: fetch programs to show program names
   const staffProgramsQuery = useQuery({
@@ -342,19 +340,18 @@ export function ProfileView() {
   });
 
   const studentProfile = profileQuery.data;
-  const programs = programsQuery.data ?? [];
-  const enrolledProgram = programs[0];
+  const enrolledProgram = studentClassQuery.data?.program ?? null;
   const enrolledProgramId = enrolledProgram?.id;
 
   const classesQuery = useQuery({
-    enabled: Boolean(enrolledProgramId),
+    enabled: !isStudent && Boolean(enrolledProgramId),
     queryFn: () =>
       enrolledProgramId ? listProgramClasses(enrolledProgramId) : Promise.resolve([]),
     queryKey: programQueryKeys.classes(enrolledProgramId ?? ''),
   });
 
-  const myClasses = classesQuery.data ?? [];
-  const myClass = myClasses[0];
+  const myClasses = isStudent ? [] : (classesQuery.data ?? []);
+  const myClass = isStudent ? (studentClassQuery.data?.class ?? null) : myClasses[0];
 
   // Assigned programs for staff role (coordinator etc.)
   const allStaffPrograms = staffProgramsQuery.data ?? [];
@@ -481,7 +478,7 @@ export function ProfileView() {
                         {enrolledProgram.code})
                       </p>
                     </div>
-                    <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
+                    <Link href="/dashboard/my-class/members">
                       <Button
                         size="sm"
                         className="bg-accent hover:bg-accent-strong text-xs text-white"

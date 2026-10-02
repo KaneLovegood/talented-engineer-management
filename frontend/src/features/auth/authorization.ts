@@ -19,6 +19,9 @@ export const STAFF_ROLES: readonly RoleCode[] = [
 
 // Keep the most specific paths first. This table protects page navigation only;
 // NestJS guards and service-level scope checks remain authoritative for data.
+// Sidebar, proxy and DashboardRouteBoundary share this single policy so the
+// menu and the actual access check cannot drift apart. Unregistered routes
+// fail closed, including for SYSTEM_ADMINISTRATOR.
 export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   {
     path: '/dashboard/users',
@@ -51,6 +54,14 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
+    path: '/dashboard/my-class/members',
+    roles: ['STUDENT'],
+  },
+  {
+    path: '/dashboard/my-class',
+    roles: ['STUDENT'],
+  },
+  {
     path: '/dashboard/achievements/declare',
     roles: ['STUDENT'],
   },
@@ -73,7 +84,8 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/admission-cycles',
-    roles: ['STUDENT', ...STAFF_ROLES],
+    requiredPermission: 'PROGRAM_CYCLE_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/programs',
@@ -86,6 +98,9 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/profile',
+  },
+  {
+    path: '/dashboard/settings',
   },
 ];
 
@@ -108,18 +123,23 @@ export function canAccessDashboardPath(
 
   const isStudent = roleCodes.includes('STUDENT');
 
-  // Student specific logic: purely independent of RBAC matrix
+  // Student specific logic: purely independent of RBAC matrix.
+  // Students only use dedicated student routes; admin URLs fail closed.
   if (isStudent) {
     const studentAllowedPaths = [
       '/dashboard',
       '/dashboard/profile',
+      '/dashboard/settings',
       '/dashboard/cycles',
-      '/dashboard/admission-cycles',
       '/dashboard/applications',
       '/dashboard/achievements',
       '/dashboard/achievements/declare',
+      '/dashboard/my-class',
+      '/dashboard/my-class/members',
     ];
-    return studentAllowedPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    return studentAllowedPaths.some((p) =>
+      p === '/dashboard' ? pathname === p : pathname === p || pathname.startsWith(`${p}/`),
+    );
   }
 
   const permission = PAGE_PERMISSIONS.find((candidate) => matchesPage(pathname, candidate));

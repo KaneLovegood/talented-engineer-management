@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
+  UsersRound,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -54,6 +55,7 @@ const studentNavigationItems: NavigationItem[] = [
   { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển' },
   { href: '/dashboard/applications', icon: FileUser, label: 'Hồ sơ xét tuyển' },
   { href: '/dashboard/achievements', icon: FileBadge, label: 'Quản lý thành tích cá nhân' },
+  { href: '/dashboard/my-class', icon: UsersRound, label: 'Lớp của tôi' },
 ];
 
 const staffNavigationGroups: NavigationGroup[] = [

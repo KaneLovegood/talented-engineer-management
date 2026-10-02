@@ -8,6 +8,7 @@ import type {
   ListClassStudentsResponse,
   ListProgramsParams,
   MoveEnrollmentInput,
+  MyClassInfo,
   PaginatedProgramsResponse,
   ProgramClass,
   ProgramCreationOptions,
@@ -237,4 +238,25 @@ export async function getMyStudentProfile(): Promise<StudentProfile> {
 
 export async function updateMyStudentProfile(input: UpdateMyProfileInput): Promise<StudentProfile> {
   return (await apiClient.patch<StudentProfile>('/student-profiles/me', input)).data;
+}
+
+// ----------------------------------------------------
+// Student Own Class API (no admin endpoints)
+// ----------------------------------------------------
+
+export async function getMyClass(): Promise<MyClassInfo> {
+  return (await apiClient.get<MyClassInfo>('/student/me/class')).data;
+}
+
+export async function listMyClassMembers(
+  params: ListClassStudentsParams = {},
+): Promise<ListClassStudentsResponse> {
+  const response = await apiClient.get<ListClassStudentsResponse>('/student/me/class/members', {
+    params: {
+      limit: params.limit ?? 20,
+      page: params.page ?? 1,
+      q: params.q?.trim() || undefined,
+    },
+  });
+  return response.data;
 }

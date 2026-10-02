@@ -12,9 +12,11 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateCycleDto } from './dto/create-cycle.dto';
 import { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query.dto';
 import { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
@@ -30,6 +32,7 @@ import { ProgramCyclesService } from './program-cycles.service';
 @ApiTags('Student Profile Reviews')
 @ApiBearerAuth('bearer-auth')
 @Controller('program-cycles')
+@Roles(...ADMIN_ROLE_CODES)
 export class ProgramCyclesController {
   constructor(private readonly cyclesService: ProgramCyclesService) {}
 

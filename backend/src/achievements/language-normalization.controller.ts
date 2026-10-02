@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import {
   LanguageNormalizationService,
   type NormalizationResult,
@@ -75,6 +77,7 @@ export class LanguageNormalizationController {
   // --- MUTATIONS ---
 
   @Post('languages')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_CREATE')
   createLanguage(
     @CurrentUser() user: AuthUser,
@@ -84,12 +87,14 @@ export class LanguageNormalizationController {
   }
 
   @Put('languages/:id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_UPDATE')
   updateLanguage(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateLanguage(user, id, body);
   }
 
   @Delete('languages/:id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_DELETE')
   async deleteLanguage(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteLanguage(user, id);
@@ -97,6 +102,7 @@ export class LanguageNormalizationController {
   }
 
   @Post('certificates')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_CREATE')
   createCertificate(
     @CurrentUser() user: AuthUser,
@@ -114,12 +120,14 @@ export class LanguageNormalizationController {
   }
 
   @Put('certificates/:id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_UPDATE')
   updateCertificate(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateCertificate(user, id, body);
   }
 
   @Delete('certificates/:id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_DELETE')
   async deleteCertificate(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteCertificate(user, id);
@@ -127,18 +135,21 @@ export class LanguageNormalizationController {
   }
 
   @Post('schemes')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_CREATE')
   createScheme(@CurrentUser() user: AuthUser, @Body() body: any) {
     return this.normalizationService.createScheme(user, body);
   }
 
   @Put('schemes/:id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_UPDATE')
   updateScheme(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateScheme(user, id, body);
   }
 
   @Delete('schemes/:id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_DELETE')
   async deleteScheme(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteScheme(user, id);
@@ -146,6 +157,7 @@ export class LanguageNormalizationController {
   }
 
   @Post('rules')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_UPDATE')
   saveRuleSet(@CurrentUser() user: AuthUser, @Body() body: any) {
     return this.normalizationService.saveRuleSet(user, body);

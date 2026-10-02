@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateProgramClassDto } from './dto/create-program-class.dto';
 import { ListClassStudentsQueryDto } from './dto/list-class-students-query.dto';
 import { MoveEnrollmentClassDto } from './dto/move-enrollment-class.dto';
@@ -14,6 +16,7 @@ import { ProgramClassesService } from './program-classes.service';
 @ApiTags('Program Classes')
 @ApiBearerAuth('bearer-auth')
 @Controller('programs/:programId')
+@Roles(...ADMIN_ROLE_CODES)
 export class ProgramClassesController {
   constructor(private readonly programClassesService: ProgramClassesService) {}
 

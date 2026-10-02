@@ -139,6 +139,7 @@ export class ProgramCyclesService {
           },
         },
       ],
+      { updatePipeline: true },
     );
   }
 

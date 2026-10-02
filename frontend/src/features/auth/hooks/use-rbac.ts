@@ -32,9 +32,6 @@ export function useRbac() {
     'ACHIEVEMENT_CREATE',
     'ACHIEVEMENT_UPDATE',
     'ACHIEVEMENT_DELETE',
-    'PROGRAM_READ',
-    'CRITERIA_READ',
-    'PROGRAM_CYCLE_READ',
   ];
 
   const hasPermission = (permissionCode: string): boolean => {

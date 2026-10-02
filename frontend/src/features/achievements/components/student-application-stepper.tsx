@@ -496,6 +496,25 @@ export function StudentApplicationStepper({
       return;
     }
     dispatch({ application, type: 'initialize' });
+    // Gộp marker khai báo mới ngay khi khởi tạo: cache nháp cũ (stale) không
+    // được làm mất minh chứng vừa khai báo ở tab/form khác.
+    if (!isHistory) {
+      const pending = consumePendingCriterionSelections(cycleId);
+      if (pending.length > 0) {
+        for (const item of pending) {
+          dispatch({
+            criterionCode: item.criterionCode,
+            ids: item.achievementIds,
+            type: 'merge_select',
+          });
+        }
+        notification.info('Đã tự động chọn minh chứng vừa khai báo vào hồ sơ.');
+        void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+        void queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(cycleId),
+        });
+      }
+    }
     dispatch({ step: viewState?.initialStep ?? 1, type: 'step' });
     // `initialStep` is derived from the status the record was initialized from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -512,15 +531,27 @@ export function StudentApplicationStepper({
       if (pending.length === 0) {
         return;
       }
+      let mergedAny = false;
       for (const item of pending) {
+        const previous = selections[item.criterionCode] ?? [];
+        const fresh = item.achievementIds.filter((id) => !previous.includes(id));
+        if (fresh.length === 0) {
+          continue;
+        }
+        mergedAny = true;
         dispatch({
           criterionCode: item.criterionCode,
-          ids: item.achievementIds,
+          ids: fresh,
           type: 'merge_select',
         });
       }
-      notification.info('Đã nhận minh chứng mới từ tab khai báo.');
+      if (mergedAny) {
+        notification.info('Đã tự động chọn minh chứng vừa khai báo vào hồ sơ.');
+      }
       void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+      void queryClient.invalidateQueries({
+        queryKey: achievementQueryKeys.currentApplication(cycleId),
+      });
     };
     consumeMarkers();
     const handleStorage = (e: StorageEvent) => {
@@ -534,7 +565,7 @@ export function StudentApplicationStepper({
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('focus', consumeMarkers);
     };
-  }, [cycleId, isHistory, queryClient, screen.initialized]);
+  }, [cycleId, isHistory, queryClient, screen.initialized, selections]);
 
   // Apply prefill once prefill data arrives and if fields are not filled
   useEffect(() => {

@@ -626,6 +626,7 @@ describe('ProgramCyclesService', () => {
           }),
         }),
       ],
+      expect.objectContaining({ updatePipeline: true }),
     );
   });
 

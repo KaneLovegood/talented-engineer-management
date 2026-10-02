@@ -409,6 +409,78 @@ export class ProgramClassesService {
     return this.getMyProfile(user);
   }
 
+  /**
+   * Minimal class DTO for the student's own enrollment only.
+   * Never exposes class capacity totals, admin config, or other programs.
+   */
+  async getMyClass(user: AuthUser) {
+    this.assertStudent(user);
+    const enrollment = await this.repository.findActiveEnrollment(user.id);
+    if (!enrollment) {
+      return { class: null, enrollmentId: null, program: null };
+    }
+    const [program, programClass] = await Promise.all([
+      this.repository.findProgram(enrollment.programId),
+      enrollment.classId ? this.repository.findClass(enrollment.classId) : Promise.resolve(null),
+    ]);
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình của bạn.');
+    }
+    return {
+      class:
+        programClass && programClass.programId === program._id
+          ? { code: programClass.code ?? null, id: programClass._id, name: programClass.name }
+          : null,
+      enrollmentId: enrollment._id,
+      program: {
+        code: (program as { code?: string }).code ?? null,
+        entryCohortCode: (program as { entryCohortCode?: string }).entryCohortCode ?? null,
+        id: program._id,
+        name: (program as { name?: string }).name ?? null,
+      },
+    };
+  }
+
+  /**
+   * Members of the student's own class only. Reuses the same
+   * published-field masking as the staff class roster.
+   */
+  async listMyClassMembers(user: AuthUser, query: { limit?: number; page?: number; q?: string }) {
+    this.assertStudent(user);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const emptyPagination = {
+      hasNextPage: false,
+      hasPreviousPage: false,
+      limit,
+      page,
+      total: 0,
+      totalPages: 1,
+    };
+    const enrollment = await this.repository.findActiveEnrollment(user.id);
+    if (!enrollment?.classId) {
+      return { items: [], pagination: emptyPagination };
+    }
+    const result = await this.repository.listClassEnrollments(
+      enrollment.classId,
+      page,
+      limit,
+      query.q?.trim(),
+    );
+    const totalPages = Math.ceil(result.total / limit) || 1;
+    return {
+      items: result.items.map((item) => this.presentStudent(user, item)),
+      pagination: {
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+        limit,
+        page,
+        total: result.total,
+        totalPages,
+      },
+    };
+  }
+
   private async assertStudentInClass(programId: string, classId: string, studentId: string) {
     const enrollment = await this.repository.findActiveEnrollmentForStudent(programId, studentId);
     if (!enrollment || enrollment.classId !== classId) {
