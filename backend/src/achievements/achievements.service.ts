@@ -3683,6 +3683,24 @@ export class AchievementsService implements OnModuleInit {
       .exec();
     const typeMap = new Map(types.map((type) => [type._id.toString(), type]));
 
+    // Hồ sơ chưa có điểm thủ công/quyết định đã lưu nhưng stored totalScore = 0
+    // (nộp trước khi hệ thống tự lưu điểm lúc nộp) thì tính lại live giống list view,
+    // tránh sidebar hiển thị 0đ trong khi computedBreakdown có điểm.
+    const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
+    const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
+    const storedTotal = Number(app.totalScore?.toString?.() ?? app.totalScore ?? 0);
+    const computedBreakdown: any[] = cycle?.scoringRuleSetVersionId
+      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
+      : [];
+    let displayTotalScore = storedTotal;
+    if (!hasManualScore && !(storedTotal > 0) && computedBreakdown.length > 0) {
+      const liveTotal = computedBreakdown.reduce(
+        (sum, row) => sum + (Number(row?.score) || 0),
+        0,
+      );
+      displayTotalScore = Math.round(liveTotal * 100) / 100;
+    }
+
     return {
       id: app._id,
       studentId: app.studentId,
@@ -3695,11 +3713,9 @@ export class AchievementsService implements OnModuleInit {
       cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
       cycleStatus: cycle?.status ?? null,
       status: app.status,
-      totalScore: Number(app.totalScore.toString()),
+      totalScore: displayTotalScore,
       scoreBreakdown: app.scoreBreakdown ?? [],
-      computedBreakdown: cycle?.scoringRuleSetVersionId
-        ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
-        : [],
+      computedBreakdown,
       rank: app.rank,
       result: app.result,
       decisionReason: app.decisionReason ?? null,

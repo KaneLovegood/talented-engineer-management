@@ -9,11 +9,13 @@ import {
   Clock,
   Edit,
   ExternalLink,
+  Eye,
   FileCheck,
   FileCheck2,
   FileText,
   GraduationCap,
   Lock,
+  MoreVertical,
   PenTool,
   RotateCcw,
   Search,
@@ -30,6 +32,13 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   type ApplicationReviewDecision,
@@ -93,6 +102,9 @@ const statusClassNames: Record<string, string> = {
   SUBMITTED: 'bg-amber-50 text-amber-800 border border-amber-200',
   UNDER_REVIEW: 'bg-blue-50 text-blue-800 border border-blue-200',
 };
+
+// Hồ sơ đã có quyết định duyệt (đạt / không đạt / cần bổ sung) thì qua tab "Đã duyệt".
+const DECIDED_APPLICATION_STATUSES = new Set(['APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT']);
 
 export function AdmissionCycleApplicationsView() {
   const router = useRouter();
@@ -172,6 +184,42 @@ export function AdmissionCycleApplicationsView() {
     },
   });
 
+  const [isBulkAdmitOpen, setIsBulkAdmitOpen] = useState(false);
+  const bulkAdmitMutation = useMutation({
+    mutationFn: async (apps: any[]) => {
+      const settled = await Promise.allSettled(
+        apps.map((app) => updateReviewerApplicationStatus(app.id, 'APPROVED')),
+      );
+      return {
+        failed: settled.filter((r) => r.status === 'rejected').length,
+        total: apps.length,
+      };
+    },
+    onSuccess: ({ failed, total }) => {
+      const succeeded = total - failed;
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
+      });
+      if (failed === 0) {
+        notification.success(`Đã cho ${succeeded} sinh viên đạt vào lớp.`);
+      } else if (succeeded === 0) {
+        notification.error('Không thể cho sinh viên vào lớp. Vui lòng thử lại.');
+      } else {
+        notification.warning(
+          `Đã cho ${succeeded}/${total} sinh viên vào lớp, ${failed} hồ sơ thất bại.`,
+        );
+      }
+      setIsBulkAdmitOpen(false);
+    },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
+    },
+  });
+
   const cycle = cycleQuery.data;
   const program = programsQuery.data?.find((p) => p.id === cycle?.programId);
   const isRosterCycle = cycle ? isRosterCycleType(cycle.type) : false;
@@ -223,42 +271,100 @@ export function AdmissionCycleApplicationsView() {
     }
   }, [tabParam]);
 
+  const appTabParam = searchParams.get('appTab');
+
+  useEffect(() => {
+    if (appTabParam === 'decided') {
+      setActiveCycleTab('APPLICATIONS');
+      setAppListTab('DECIDED');
+    }
+  }, [appTabParam]);
+
   // Filters and search
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatusParam);
   const [methodFilter, setMethodFilter] = useState('ALL');
+  // Tab con trong danh sách hồ sơ: chờ duyệt / đã duyệt + lọc kết quả ở tab đã duyệt.
+  const [appListTab, setAppListTab] = useState<'PENDING' | 'DECIDED'>('PENDING');
+  const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'PASSED' | 'RESUBMIT'>('ALL');
 
-  const filteredApps = useMemo(() => {
-    const filtered = applications.filter((app: any) => {
-      const matchesSearch =
-        !searchQuery.trim() ||
-        app.studentName?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
-        app.studentCode?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
-        app.studentId?.toLowerCase().includes(searchQuery.toLowerCase().trim());
+  // Hồ sơ đã có quyết định thì qua tab "Đã duyệt", còn lại ở "Chờ duyệt".
+  const pendingApplications = useMemo(
+    () => applications.filter((app: any) => !DECIDED_APPLICATION_STATUSES.has(app.status)),
+    [applications],
+  );
+  const decidedApplications = useMemo(
+    () => applications.filter((app: any) => DECIDED_APPLICATION_STATUSES.has(app.status)),
+    [applications],
+  );
 
-      const matchesStatus =
-        statusFilter === 'ALL' ||
-        (statusFilter === 'SUBMITTED' &&
-          (app.status === 'SUBMITTED' || app.status === 'PENDING')) ||
-        app.status === statusFilter;
+  const matchesBaseFilters = (app: any) => {
+    const matchesSearch =
+      !searchQuery.trim() ||
+      app.studentName?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
+      app.studentCode?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
+      app.studentId?.toLowerCase().includes(searchQuery.toLowerCase().trim());
 
-      const matchesMethod = methodFilter === 'ALL' || app.submissionMethod === methodFilter;
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'SUBMITTED' && (app.status === 'SUBMITTED' || app.status === 'PENDING')) ||
+      app.status === statusFilter;
 
-      return matchesSearch && matchesStatus && matchesMethod;
-    });
-    // Hồ sơ đủ điều kiện cho vào lớp lên trước, trạng thái khác xuống cuối.
-    return filtered.sort(
+    const matchesMethod = methodFilter === 'ALL' || app.submissionMethod === methodFilter;
+
+    return matchesSearch && matchesStatus && matchesMethod;
+  };
+
+  // Kết quả ở tab đã duyệt: Đạt = đủ điều kiện vào lớp; Nộp lại = cần nộp lại minh chứng.
+  const matchesOutcome = (app: any) => {
+    if (outcomeFilter === 'PASSED') {
+      return readyForClassIds.has(app.id);
+    }
+    if (outcomeFilter === 'RESUBMIT') {
+      return Boolean(app.requiresCriteriaResubmission) || app.status === 'NEEDS_SUPPLEMENT';
+    }
+    return true;
+  };
+
+  const sortByReadyForClass = (list: any[]) =>
+    [...list].sort(
       (a: any, b: any) => Number(readyForClassIds.has(b.id)) - Number(readyForClassIds.has(a.id)),
     );
-  }, [applications, searchQuery, statusFilter, methodFilter, readyForClassIds]);
+
+  const filteredPendingApps = useMemo(
+    () => sortByReadyForClass(pendingApplications.filter(matchesBaseFilters)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pendingApplications, searchQuery, statusFilter, methodFilter, readyForClassIds],
+  );
+  const filteredDecidedApps = useMemo(
+    () =>
+      sortByReadyForClass(
+        decidedApplications.filter((app: any) => matchesBaseFilters(app) && matchesOutcome(app)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [decidedApplications, searchQuery, statusFilter, methodFilter, outcomeFilter, readyForClassIds],
+  );
+
+  const tabSourceApps = appListTab === 'PENDING' ? pendingApplications : decidedApplications;
+  const visibleApps = appListTab === 'PENDING' ? filteredPendingApps : filteredDecidedApps;
+
+  // Các sinh viên đạt điều kiện để cho vào lớp hàng loạt (ở tab chờ duyệt).
+  const bulkAdmitTargets = useMemo(
+    () => filteredPendingApps.filter((app: any) => readyForClassIds.has(app.id)),
+    [filteredPendingApps, readyForClassIds],
+  );
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) || statusFilter !== 'ALL' || methodFilter !== 'ALL';
+    Boolean(searchQuery.trim()) ||
+    statusFilter !== 'ALL' ||
+    methodFilter !== 'ALL' ||
+    outcomeFilter !== 'ALL';
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setStatusFilter('ALL');
     setMethodFilter('ALL');
+    setOutcomeFilter('ALL');
   };
 
   // Evaluation & Scoring Workspace State
@@ -787,23 +893,51 @@ export function AdmissionCycleApplicationsView() {
         <div className="flex items-center gap-2 border-b border-slate-200">
           <button
             type="button"
-            onClick={() => setActiveCycleTab('APPLICATIONS')}
+            onClick={() => {
+              setActiveCycleTab('APPLICATIONS');
+              setAppListTab('PENDING');
+            }}
             className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-              activeCycleTab === 'APPLICATIONS'
+              activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
                 ? 'border-accent text-accent'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Users className="size-4" />
-            <span>Danh sách hồ sơ xét duyệt</span>
+            <span>Chờ duyệt</span>
             <span
               className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                activeCycleTab === 'APPLICATIONS'
+                activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
                   ? 'bg-accent/10 text-accent'
                   : 'bg-slate-100 text-slate-600'
               }`}
             >
-              {applications.length}
+              {pendingApplications.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCycleTab('APPLICATIONS');
+              setAppListTab('DECIDED');
+            }}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
+              activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <CheckCircle2 className="size-4" />
+            <span>Đã duyệt</span>
+            <span
+              className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
+                  ? 'bg-accent/10 text-accent'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {decidedApplications.length}
             </span>
           </button>
 
@@ -860,7 +994,9 @@ export function AdmissionCycleApplicationsView() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
                 {/* Search Input */}
-                <div className="relative sm:col-span-2 lg:col-span-6">
+                <div
+                  className={`relative sm:col-span-2 ${appListTab === 'DECIDED' ? 'lg:col-span-3' : 'lg:col-span-6'}`}
+                >
                   <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -907,18 +1043,56 @@ export function AdmissionCycleApplicationsView() {
                     <option value="PAPER">Hồ sơ giấy</option>
                   </select>
                 </div>
+
+                {/* Outcome Select (chỉ ở tab Đã duyệt) */}
+                {appListTab === 'DECIDED' && (
+                  <div className="lg:col-span-3">
+                    <select
+                      value={outcomeFilter}
+                      onChange={(e) =>
+                        setOutcomeFilter(e.target.value as 'ALL' | 'PASSED' | 'RESUBMIT')
+                      }
+                      aria-label="Lọc theo kết quả duyệt"
+                      className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                    >
+                      <option value="ALL">Tất cả kết quả</option>
+                      <option value="PASSED">Đạt — đủ điều kiện vào lớp</option>
+                      <option value="RESUBMIT">Cần nộp lại minh chứng</option>
+                    </select>
+                  </div>
+                )}
               </div>
             </section>
+
+            {/* Nút cho tất cả sinh viên đạt vào lớp cùng lúc (tab chờ duyệt) */}
+            {appListTab === 'PENDING' && canApprove && bulkAdmitTargets.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
+                <p className="text-xs text-emerald-900">
+                  Có <strong>{bulkAdmitTargets.length}</strong> sinh viên đạt điều kiện. Cho tất cả
+                  vào lớp cùng lúc thay vì duyệt từng hồ sơ.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsBulkAdmitOpen(true)}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
+                >
+                  <UserPlus className="size-3.5" />
+                  Cho sinh viên đạt vào lớp
+                </button>
+              </div>
+            )}
 
             {/* Applications Table View (Minimalist Design Matching Programs) */}
             {reviewerAppsQuery.isLoading || cycleApplicationsQuery.isLoading ? (
               <TableSkeleton rows={5} label="Đang tải danh sách hồ sơ..." />
-            ) : filteredApps.length === 0 ? (
+            ) : visibleApps.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-xs">
                 <FileText className="mx-auto size-10 text-slate-400" />
                 <p className="mt-3 text-sm font-semibold text-slate-800">
-                  {applications.length === 0
-                    ? 'Chưa có hồ sơ nào trong đợt này'
+                  {tabSourceApps.length === 0
+                    ? appListTab === 'PENDING'
+                      ? 'Chưa có hồ sơ nào chờ duyệt'
+                      : 'Chưa có hồ sơ nào được duyệt'
                     : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -956,7 +1130,7 @@ export function AdmissionCycleApplicationsView() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filteredApps.map((app: any, index: number) => {
+                      {visibleApps.map((app: any, index: number) => {
                         const isPaper = app.submissionMethod === 'PAPER';
                         const isPaperReceived = Boolean(app.paperReceivedAt);
                         const scoreValue =
@@ -1041,85 +1215,95 @@ export function AdmissionCycleApplicationsView() {
                               </div>
                             </td>
 
-                            {/* Thao tác */}
+                            {/* Thao tác: gom thành menu 3 chấm */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <div
-                                className="flex items-center justify-center gap-1"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {isPaper && !isPaperReceived && hasUpdatePermission && (
-                                  <button
+                              <div className="flex justify-center">
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger
                                     type="button"
-                                    onClick={() => {
-                                      setConfirmApp(app);
-                                      setConfirmScanFile(null);
-                                      setConfirmAttachmentId(null);
-                                      setConfirmNote('');
-                                    }}
-                                    title="Xác nhận tiếp nhận đơn giấy"
-                                    aria-label="Xác nhận tiếp nhận đơn giấy"
-                                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-800"
+                                    onClick={(e) => e.stopPropagation()}
+                                    title="Thao tác"
+                                    aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
+                                    className="text-accent hover:bg-accent/5 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors data-[state=open]:bg-slate-100"
                                   >
-                                    <FileCheck className="size-4" />
-                                  </button>
-                                )}
-
-                                {app.requiresCriteriaResubmission && hasUpdatePermission && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setPaperStudentCode(
-                                        app.studentCode && app.studentCode !== '—'
-                                          ? app.studentCode
-                                          : '',
-                                      );
-                                      setIsPaperDialogOpen(true);
-                                    }}
-                                    title="Cập nhật đơn giấy"
-                                    aria-label="Cập nhật đơn giấy"
-                                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-orange-600 transition-colors hover:bg-orange-50 hover:text-orange-800"
-                                  >
-                                    <PenTool className="size-4" />
-                                  </button>
-                                )}
-
-                                {readyForClassIds.has(app.id) &&
-                                  canApprove &&
-                                  app.status !== 'APPROVED' &&
-                                  app.status !== 'REJECTED' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setAdmitApp(app)}
-                                      title="Cho sinh viên vào lớp (phê duyệt đạt)"
-                                      aria-label={`Cho ${app.studentName || ''} vào lớp`}
-                                      className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
+                                    <MoreVertical className="size-4" />
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent side="bottom" align="end" className="w-56">
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        router.push(
+                                          `/dashboard/admission-cycles/${cycleId}/applications/${app.id}`,
+                                        );
+                                      }}
                                     >
-                                      <UserPlus className="size-3.5" />
-                                      <span>Cho vào lớp</span>
-                                    </button>
-                                  )}
+                                      <Eye className="text-accent size-3.5" />
+                                      <span>Xem chi tiết hồ sơ</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      disabled={loadingDocId === app.id}
+                                      onClick={() => void handleOpenLetter(app)}
+                                    >
+                                      <FileText className="text-accent size-3.5" />
+                                      <span>Xem đơn xét tuyển</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      disabled={loadingDocId === app.id}
+                                      onClick={() => void handleOpenPlan(app)}
+                                    >
+                                      <GraduationCap className="size-3.5 text-emerald-600" />
+                                      <span>Xem kế hoạch học tập</span>
+                                    </DropdownMenuItem>
 
-                                <button
-                                  type="button"
-                                  onClick={() => void handleOpenLetter(app)}
-                                  disabled={loadingDocId === app.id}
-                                  title="Xem hồ sơ xét tuyển"
-                                  aria-label={`Xem hồ sơ xét tuyển ${app.studentName || ''}`}
-                                  className="text-accent hover:bg-accent/5 hover:text-accent-strong grid size-8 cursor-pointer place-items-center rounded-lg transition-colors disabled:opacity-50"
-                                >
-                                  <FileText className="size-4" />
-                                </button>
+                                    {readyForClassIds.has(app.id) &&
+                                      canApprove &&
+                                      app.status !== 'APPROVED' &&
+                                      app.status !== 'REJECTED' && (
+                                        <>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem onClick={() => setAdmitApp(app)}>
+                                            <UserPlus className="size-3.5 text-emerald-600" />
+                                            <span>Cho vào lớp</span>
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
 
-                                <button
-                                  type="button"
-                                  onClick={() => void handleOpenPlan(app)}
-                                  disabled={loadingDocId === app.id}
-                                  title="Xem kế hoạch học tập"
-                                  aria-label={`Xem kế hoạch học tập ${app.studentName || ''}`}
-                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-emerald-600 transition-colors hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
-                                >
-                                  <GraduationCap className="size-4" />
-                                </button>
+                                    {isPaper && !isPaperReceived && hasUpdatePermission && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            setConfirmApp(app);
+                                            setConfirmScanFile(null);
+                                            setConfirmAttachmentId(null);
+                                            setConfirmNote('');
+                                          }}
+                                        >
+                                          <FileCheck className="size-3.5 text-amber-600" />
+                                          <span>Xác nhận tiếp nhận đơn giấy</span>
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
+
+                                    {app.requiresCriteriaResubmission && hasUpdatePermission && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            setPaperStudentCode(
+                                              app.studentCode && app.studentCode !== '—'
+                                                ? app.studentCode
+                                                : '',
+                                            );
+                                            setIsPaperDialogOpen(true);
+                                          }}
+                                        >
+                                          <PenTool className="size-3.5 text-orange-600" />
+                                          <span>Cập nhật đơn giấy</span>
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
                               </div>
                             </td>
                           </tr>
@@ -1132,8 +1316,8 @@ export function AdmissionCycleApplicationsView() {
                 {/* Table Bottom Summary */}
                 <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
                   Hiển thị{' '}
-                  <span className="font-semibold text-slate-900">{filteredApps.length}</span> /{' '}
-                  <span className="font-semibold text-slate-900">{applications.length}</span> hồ sơ
+                  <span className="font-semibold text-slate-900">{visibleApps.length}</span> /{' '}
+                  <span className="font-semibold text-slate-900">{tabSourceApps.length}</span> hồ sơ
                 </div>
               </div>
             )}
@@ -1508,6 +1692,18 @@ export function AdmissionCycleApplicationsView() {
           isLoading={admitMutation.isPending}
           title="Cho sinh viên vào lớp"
           description={`Xác nhận phê duyệt đạt và cho sinh viên ${admitApp?.studentName || ''} (MSSV: ${admitApp?.studentCode || ''}) vào lớp tài năng?`}
+          confirmText="Cho vào lớp"
+          cancelText="Hủy"
+        />
+
+        {/* BULK ADMIT TO CLASS CONFIRMATION MODAL */}
+        <ConfirmationModal
+          isOpen={isBulkAdmitOpen}
+          onClose={() => setIsBulkAdmitOpen(false)}
+          onConfirm={() => bulkAdmitMutation.mutate(bulkAdmitTargets)}
+          isLoading={bulkAdmitMutation.isPending}
+          title="Cho sinh viên đạt vào lớp"
+          description={`Xác nhận phê duyệt đạt và cho ${bulkAdmitTargets.length} sinh viên đạt điều kiện vào lớp tài năng? Các hồ sơ này sẽ chuyển qua tab Đã duyệt.`}
           confirmText="Cho vào lớp"
           cancelText="Hủy"
         />

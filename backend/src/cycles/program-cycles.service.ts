@@ -227,6 +227,12 @@ export class ProgramCyclesService {
           id: program._id,
           name: program.name,
           nextRoundNumber: (highestRoundByProgramId.get(program._id) ?? 0) + 1,
+          talentedEngineerYear:
+            typeof program.talentedEngineerYear === 'number' &&
+            Number.isInteger(program.talentedEngineerYear) &&
+            program.talentedEngineerYear >= 1
+              ? program.talentedEngineerYear
+              : 1,
           targetStudentCount,
           scoringRuleSetVersions: await this.findSelectableCriteriaVersions(program, type),
         };

@@ -19,6 +19,7 @@ import type {
 import { isOtherOptionValue, OTHER_OPTION_VALUE } from '@/features/scoring/utils/criterion-scoring';
 import {
   getExclusiveConflict,
+  getHiddenExclusiveOptions,
   normalizeExclusivePairs,
 } from '@/features/scoring/utils/exclusive-options';
 import { notification } from '@/lib/notification';
@@ -602,6 +603,18 @@ export function CriterionFormRenderer({
                         })()
                       : '';
 
+                    const hiddenExclusiveOptions =
+                      isMultiSelect && exclusivePairs.length > 0
+                        ? getHiddenExclusiveOptions(
+                            field.options ?? [],
+                            selectedList,
+                            exclusivePairs,
+                          )
+                        : new Set<string>();
+                    const visibleOptions = (field.options ?? []).filter(
+                      (opt) => !hiddenExclusiveOptions.has(opt),
+                    );
+
                     const handleToggleOption = (opt: string) => {
                       if (mode === 'readonly') {
                         return;
@@ -615,11 +628,9 @@ export function CriterionFormRenderer({
                             selectedList.filter((item) => item !== opt),
                           );
                         } else {
+                          // Cặp loại trừ đã bị ẩn khỏi UI; chặn im lặng để chống bypass.
                           const conflict = getExclusiveConflict(opt, selectedList, exclusivePairs);
                           if (conflict) {
-                            notification.warning(
-                              `Không thể chọn "${opt}" cùng với "${conflict}" đã chọn.`,
-                            );
                             return;
                           }
                           if (maxSelect && maxSelect > 0 && selectedList.length >= maxSelect) {
@@ -694,8 +705,13 @@ export function CriterionFormRenderer({
                       <div className="space-y-2">
                         {isMultiSelect && exclusivePairs.length > 0 && (
                           <p className="text-[11px] text-slate-500">
-                            Không thể chọn đồng thời:{' '}
-                            {exclusivePairs.map((pair) => `${pair[0]} × ${pair[1]}`).join('; ')}
+                            {hiddenExclusiveOptions.size > 0
+                              ? `Một số lựa chọn đang ẩn do xung đột với lựa chọn đã chọn (bỏ chọn để hiện lại): ${[
+                                  ...hiddenExclusiveOptions,
+                                ].join(', ')}`
+                              : `Không thể chọn đồng thời: ${exclusivePairs
+                                  .map((pair) => `${pair[0]} × ${pair[1]}`)
+                                  .join('; ')} — lựa chọn xung đột sẽ tự ẩn`}
                           </p>
                         )}
                         {isMultiSelect && maxSelect && maxSelect > 0 && (
@@ -713,8 +729,8 @@ export function CriterionFormRenderer({
                           </div>
                         )}
 
-                        {field.options && field.options.length > 0 ? (
-                          field.options.map((opt) => {
+                        {visibleOptions.length > 0 ? (
+                          visibleOptions.map((opt) => {
                             const isSelected = isMultiSelect
                               ? selectedList.includes(opt)
                               : String(currentValue) === opt;

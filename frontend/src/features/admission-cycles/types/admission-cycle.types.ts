@@ -70,6 +70,7 @@ export interface CycleCreationOption {
   name: string;
   nextRoundNumber: number;
   scoringRuleSetVersions: CycleCriteriaVersionOption[];
+  talentedEngineerYear?: number | null;
   targetStudentCount?: number | null;
 }
 
