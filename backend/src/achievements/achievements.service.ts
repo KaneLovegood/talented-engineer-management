@@ -1117,24 +1117,15 @@ export class AchievementsService implements OnModuleInit {
           }
 
           // 1. Schema check: required fields must be present and non-empty
+          // File fields are uploaded via a separate endpoint and stored as
+          // achievement-file links, never inside snapshot.attributes. They are
+          // validated by the evidence check in step 2 below, so they must be
+          // skipped here to avoid a misleading CRITERION_DECLARATION_INVALID.
           for (const field of criterion.inputSchema || []) {
+            if (field.type === 'file') {
+              continue;
+            }
             if (field.required) {
-              if (field.type === 'file') {
-                const hasEvidence =
-                  (Array.isArray(snapshot.evidence) && snapshot.evidence.length > 0) ||
-                  Boolean(
-                    await this.achievementFileModel
-                      .exists({
-                        achievementId: link.sourceAchievementId,
-                        deletedAt: null,
-                      })
-                      .session(session),
-                  );
-                if (hasEvidence) {
-                  continue;
-                }
-              }
-
               const valByKey = attrs[field.key];
               const valByMapsTo = field.mapsTo ? attrs[field.mapsTo] : undefined;
               let isSatisfied =
@@ -1226,6 +1217,16 @@ export class AchievementsService implements OnModuleInit {
         // evidence of a successful submission.
         const nextStatus: ApplicationStatus =
           lockedApplication.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED';
+        // Hệ thống chấm ngay khi nộp: tổng điểm tự động được lưu cùng hồ sơ để
+        // danh sách của GV (cột HỆ THỐNG CHẤM) hiển thị đúng mà không cần mở
+        // chi tiết từng hồ sơ. Minh chứng đã qua validation ở trên nên ở đây
+        // chỉ cộng điểm, không chặn nộp khi không khớp quy tắc.
+        const submitAutoTotal = profile.reduce((sum, criterion) => {
+          const matches = currentLinks.filter((link) => link.criterionCode === criterion.code);
+          return (
+            sum + (Number(scoreCriterion(criterion as any, matches as any, policy).score) || 0)
+          );
+        }, 0);
         const result = await this.applicationModel.findOneAndUpdate(
           {
             _id: lockedApplication._id,
@@ -1244,6 +1245,9 @@ export class AchievementsService implements OnModuleInit {
               result: 'PENDING',
               studentProfileSnapshot: lockedApplication.applicationForm,
               submittedAt: new Date(),
+              totalScore: Types.Decimal128.fromString(
+                (Math.round(submitAutoTotal * 100) / 100).toFixed(2),
+              ),
             },
           },
           { returnDocument: 'after', session },
@@ -3527,6 +3531,27 @@ export class AchievementsService implements OnModuleInit {
     const programsCache = new Map<string, any>();
     const facultiesCache = new Map<string, any>();
 
+    // Minh chứng của toàn bộ hồ sơ trong danh sách (1 query duy nhất) để tính
+    // lại tổng điểm tự động cho các hồ sơ nộp trước khi hệ thống lưu điểm lúc
+    // nộp (stored totalScore = 0). Chỉ đọc, không ghi.
+    const linksByApplication = new Map<string, any[]>();
+    if (applications.length > 0) {
+      const allLinks = await this.applicationAchievementModel
+        .find({ applicationId: { $in: applications.map((app) => app._id) } })
+        .lean()
+        .exec();
+      for (const link of allLinks) {
+        const key = String(link.applicationId);
+        const bucket = linksByApplication.get(key);
+        if (bucket) {
+          bucket.push(link);
+        } else {
+          linksByApplication.set(key, [link]);
+        }
+      }
+    }
+    const criteriaByVersion = new Map<string, any[]>();
+
     for (const app of applications) {
       const student = await this.authUserModel.findById(app.studentId).exec();
 
@@ -3559,6 +3584,34 @@ export class AchievementsService implements OnModuleInit {
         }
       }
 
+      // Hồ sơ chưa từng được chấm thủ công (stored total = 0, không có dòng
+      // điểm thủ công) thì tính lại tổng điểm tự động ngay lúc đọc để cột
+      // HỆ THỐNG CHẤM hiển thị đúng. Hồ sơ đã có điểm thủ công/quyết định thì
+      // giữ nguyên điểm đã lưu.
+      let displayTotalScore = Number(app.totalScore.toString());
+      const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
+      const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
+      if (!hasManualScore && !(displayTotalScore > 0) && cycle?.scoringRuleSetVersionId) {
+        const versionKey = String(cycle.scoringRuleSetVersionId);
+        let versionCriteria = criteriaByVersion.get(versionKey);
+        if (!versionCriteria) {
+          versionCriteria = await this.criterionModel
+            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+            .lean()
+            .exec();
+          criteriaByVersion.set(versionKey, versionCriteria);
+        }
+        const appLinks = linksByApplication.get(String(app._id)) ?? [];
+        if (appLinks.length > 0 && versionCriteria.length > 0) {
+          let liveTotal = 0;
+          for (const criterion of versionCriteria) {
+            const matches = appLinks.filter((link) => link.criterionCode === criterion.code);
+            liveTotal += Number(scoreCriterion(criterion as any, matches as any).score) || 0;
+          }
+          displayTotalScore = Math.round(liveTotal * 100) / 100;
+        }
+      }
+
       resultList.push({
         id: app._id,
         studentId: app.studentId,
@@ -3574,7 +3627,7 @@ export class AchievementsService implements OnModuleInit {
         facultyId: faculty?._id ?? program?.facultyId ?? null,
         facultyName: faculty?.name ?? 'Khoa đào tạo',
         status: app.status,
-        totalScore: Number(app.totalScore.toString()),
+        totalScore: displayTotalScore,
         rank: app.rank,
         result: app.result,
         requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,

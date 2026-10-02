@@ -81,6 +81,13 @@ export function CriteriaAppraisalTableView({
     return criteria.find((c) => c.code === selectedCriterionCode) ?? criteria[0];
   }, [criteria, selectedCriterionCode]);
 
+  // Trường file (Tệp minh chứng) không render thành cột riêng vì tệp đã có
+  // cột Minh chứng cứng — tránh duplicate 2 cột minh chứng.
+  const displaySchemaFields = useMemo(
+    () => (activeCriterion?.inputSchema ?? []).filter((field) => (field as any).type !== 'file'),
+    [activeCriterion],
+  );
+
   // Search & Filter state (only status filter)
   const [searchTerm, setSearchTerm] = useState('');
   const [reviewStatusFilter, setReviewStatusFilter] = useState<string>('ALL');
@@ -303,6 +310,11 @@ export function CriteriaAppraisalTableView({
 
     const filtered = rows.filter((row) => {
       const submission = row.criterionSubmissions?.[activeCriterion.code];
+
+      // Sinh viên không nộp tiêu chí này thì ẩn khỏi bảng
+      if (!submission?.hasSubmission) {
+        return false;
+      }
 
       const q = (searchTerm || '').toLowerCase().trim();
       const sName = (row.studentName || '').toLowerCase();
@@ -545,9 +557,9 @@ export function CriteriaAppraisalTableView({
                     Họ và tên
                   </th>
 
-                  {/* Dynamic Criterion Input Schema Columns */}
-                  {activeCriterion.inputSchema.length > 0 ? (
-                    activeCriterion.inputSchema.map((field) => (
+                  {/* Dynamic Criterion Input Schema Columns (trừ trường file) */}
+                  {displaySchemaFields.length > 0 ? (
+                    displaySchemaFields.map((field) => (
                       <th
                         key={field.code || (field as any).key || field.label}
                         scope="col"
@@ -594,10 +606,7 @@ export function CriteriaAppraisalTableView({
                   <tr>
                     <td
                       colSpan={
-                        6 +
-                        (activeCriterion.inputSchema.length > 0
-                          ? activeCriterion.inputSchema.length
-                          : 1)
+                        6 + (displaySchemaFields.length > 0 ? displaySchemaFields.length : 1)
                       }
                       className="p-8 text-center text-slate-400"
                     >
@@ -633,9 +642,9 @@ export function CriteriaAppraisalTableView({
                           )}
                         </td>
 
-                        {/* 4. Dynamic Attribute Columns */}
-                        {activeCriterion.inputSchema.length > 0 ? (
-                          activeCriterion.inputSchema.map((field) => {
+                        {/* 4. Dynamic Attribute Columns (trừ trường file) */}
+                        {displaySchemaFields.length > 0 ? (
+                          displaySchemaFields.map((field) => {
                             const fCode = field.code || (field as any).key || '';
                             const val = submission?.attributes?.[fCode];
                             const displayStr = resolveAttributeValue(val, field, submission);

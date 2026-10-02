@@ -71,6 +71,30 @@ export function KstnApplicationLetterPreview({
     [achievements],
   );
 
+  // Đọc attribute không phân biệt hoa/thường (GPA, gpa, CREDITS_PASSED...)
+  // để luôn lấy đúng giá trị sinh viên đã nộp thay vì tên tiêu chí.
+  const pickAttr = (attrs: Record<string, any>, keys: string[]): any => {
+    for (const key of keys) {
+      const val = attrs[key];
+      if (val !== null && val !== undefined && val !== '') {
+        return val;
+      }
+    }
+    const upperMap = new Map<string, any>();
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== null && v !== undefined && v !== '') {
+        upperMap.set(k.toUpperCase(), v);
+      }
+    }
+    for (const key of keys) {
+      const val = upperMap.get(key.toUpperCase());
+      if (val !== null && val !== undefined && val !== '') {
+        return val;
+      }
+    }
+    return undefined;
+  };
+
   // 1. Kết quả học tập: Chỉ hiển thị số điểm (ví dụ: "GPA: 3.6") hoặc kèm số tín chỉ
   const formatAcademicScore = (item: StudentAchievement): string => {
     const attrs = (item.attributes || {}) as Record<string, any>;
@@ -135,60 +159,48 @@ export function KstnApplicationLetterPreview({
 
   const formatLanguageScore = (item: StudentAchievement): string => {
     const attrs = (item.attributes || {}) as Record<string, any>;
-    const certType = (
-      attrs.CERTIFICATE_TYPE ||
-      attrs.certificateType ||
-      attrs.certificate_type ||
-      attrs.loaiChungChi ||
-      attrs.loai_chung_chi ||
-      ''
-    )
-      .toString()
-      .trim();
-
-    const certScore =
-      attrs.CERTIFICATE_SCORE ??
-      attrs.certificateScore ??
-      attrs.certificate_score ??
-      attrs.diemChungChi ??
-      attrs.diem_chung_chi ??
-      item.numericValue ??
-      item.textValue;
-
-    if (certType) {
-      let scoreDisplay = '';
-      if (certScore !== null && certScore !== undefined && certScore !== '') {
-        if (
-          certType.toUpperCase() === 'IELTS' &&
-          (typeof certScore === 'number' || !isNaN(Number(certScore)))
-        ) {
-          const num = Number(certScore);
-          scoreDisplay = Number.isInteger(num) ? `${num}.0` : `${num}`;
-        } else if (certType.toUpperCase() === 'VSTEP') {
-          scoreDisplay = String(certScore).toLowerCase().includes('bậc')
-            ? String(certScore)
-            : `Bậc ${certScore}`;
-        } else {
-          scoreDisplay = `${certScore}`;
-        }
-      }
-      return scoreDisplay ? `${certType} ${scoreDisplay}` : certType;
+    // Điểm chứng chỉ có thể nằm trong attributes (form tiêu chí) thay vì numericValue.
+    const attrScore = pickAttr(attrs, [
+      'CERTIFICATE_SCORE',
+      'score',
+      'SCORE',
+      'diem',
+      'DIEM',
+      'grade',
+      'GRADE',
+    ]);
+    const certType =
+      pickAttr(attrs, ['CERTIFICATE_TYPE', 'certificateCode', 'CERTIFICATECODE']) ?? '';
+    let cleanTitle = (item.title || '').trim();
+    // Nếu title rỗng hoặc chính là tên tiêu chí chung chung thì dựng từ loại chứng chỉ đã nộp.
+    if (!cleanTitle && certType) {
+      cleanTitle = `${certType}`;
     }
-
-    let cleanTitle = item.title.trim();
+    // Chuẩn hóa tiền tố (TIENG ANH), (tieng anh), (Tiếng Anh)... thành '(Tiếng Anh)' có dấu và viết hoa đẹp
     cleanTitle = cleanTitle
       .replace(/^\(?TIENG ANH\)?\s*[-:]?\s*/i, '(Tiếng Anh) ')
       .replace(/^\(?Tiếng Anh\)?\s*[-:]?\s*/i, '(Tiếng Anh) ');
 
     let scoreStr = '';
-    if (item.numericValue !== null && item.numericValue !== undefined) {
-      if (cleanTitle.toUpperCase().includes('IELTS') && Number.isInteger(item.numericValue)) {
-        scoreStr = `${item.numericValue}.0`;
+    const effectiveNumeric =
+      item.numericValue !== null && item.numericValue !== undefined
+        ? item.numericValue
+        : attrScore !== null &&
+            attrScore !== undefined &&
+            attrScore !== '' &&
+            !isNaN(Number(attrScore))
+          ? Number(attrScore)
+          : null;
+    if (effectiveNumeric !== null) {
+      if (cleanTitle.toUpperCase().includes('IELTS') && Number.isInteger(effectiveNumeric)) {
+        scoreStr = `${effectiveNumeric}.0`;
       } else {
-        scoreStr = `${item.numericValue}`;
+        scoreStr = `${effectiveNumeric}`;
       }
     } else if (item.textValue?.trim()) {
       scoreStr = item.textValue.trim();
+    } else if (typeof attrScore === 'string' && attrScore.trim()) {
+      scoreStr = attrScore.trim();
     } else if (item.level?.trim()) {
       scoreStr = item.level.trim();
     }
@@ -482,8 +494,17 @@ export function KstnApplicationLetterPreview({
 
       const cNameUpper = criterion.name.toUpperCase();
       const cCodeUpper = criterion.code.toUpperCase();
+      const criterionNameNorm = criterion.name.trim().toLowerCase();
+      // Bỏ qua chuỗi rỗng hoặc chuỗi chính là tên tiêu chí (lá đơn phải map
+      // giá trị đã nộp, không phải tên tiêu chí).
+      const pushIfValue = (arr: string[], val: string) => {
+        const norm = (val || '').trim();
+        if (!norm || norm.toLowerCase() === criterionNameNorm) {
+          return;
+        }
+        arr.push(norm);
+      };
 
-      // Kiểm tra nhóm tiêu chí
       // Kiểm tra nhóm tiêu chí
       if (
         cNameUpper.includes('HỌC TẬP') ||
@@ -496,10 +517,7 @@ export function KstnApplicationLetterPreview({
         cCodeUpper.includes('CREDIT')
       ) {
         items.forEach((item) => {
-          const score = formatAcademicScore(item);
-          if (score) {
-            academic.push(score);
-          }
+          pushIfValue(academic, formatAcademicScore(item));
         });
       } else if (
         cNameUpper.includes('NGOẠI NGỮ') ||
@@ -511,10 +529,7 @@ export function KstnApplicationLetterPreview({
         cCodeUpper.includes('FOREIGN')
       ) {
         items.forEach((item) => {
-          const score = formatLanguageScore(item);
-          if (score) {
-            language.push(score);
-          }
+          pushIfValue(language, formatLanguageScore(item));
         });
       } else if (
         (cNameUpper.includes('RÈN LUYỆN') ||
@@ -525,14 +540,19 @@ export function KstnApplicationLetterPreview({
         !cCodeUpper.includes('PROFESSIONAL')
       ) {
         items.forEach((item) => {
-          const score = formatTrainingScore(item);
-          if (score) {
-            training.push(score);
+          const formatted = formatTrainingScore(item);
+          // Chấp nhận điểm rèn luyện từ numericValue, textValue hoặc attributes;
+          // chỉ loại khi chuỗi rỗng hoặc chính là tên tiêu chí.
+          if (formatted.trim()) {
+            pushIfValue(training, formatted);
           } else {
-            other.push({
-              criterionName: criterion.name,
-              text: formatAchievementText(item),
-            });
+            const fallback = formatAchievementText(item).trim();
+            if (fallback && fallback.toLowerCase() !== criterionNameNorm) {
+              other.push({
+                criterionName: criterion.name,
+                text: fallback,
+              });
+            }
           }
         });
       } else if (
@@ -550,17 +570,17 @@ export function KstnApplicationLetterPreview({
         cCodeUpper.includes('PUBLICATION')
       ) {
         items.forEach((item) => {
-          const score = formatResearchScore(item);
-          if (score) {
-            research.push(score);
-          }
+          pushIfValue(research, formatResearchScore(item));
         });
       } else {
         items.forEach((item) => {
-          other.push({
-            criterionName: criterion.name,
-            text: formatAchievementText(item),
-          });
+          const text = formatAchievementText(item).trim();
+          if (text && text.toLowerCase() !== criterionNameNorm) {
+            other.push({
+              criterionName: criterion.name,
+              text,
+            });
+          }
         });
       }
     });
@@ -613,30 +633,39 @@ export function KstnApplicationLetterPreview({
     };
   }, [applicationForm]);
 
-  // Bộ biến động để tự động điền vào các placeholder trong mẫu đơn HTML
+  // Bộ biến động để tự động điền vào các placeholder trong mẫu đơn HTML.
+  // Ưu tiên giá trị minh chứng đã nộp (selections); khi chưa có minh chứng thì
+  // fallback sang giá trị nhập trong form đăng ký (hồ sơ giấy / prefill) thay vì
+  // để trống hoặc hiển thị tên tiêu chí.
   const studentVariables = useMemo(() => {
+    const formAcademic = applicationForm.academicResult?.trim() || '';
+    const formLanguage = applicationForm.languageCertificate?.trim() || '';
+    const formTraining = applicationForm.conductResult?.trim() || '';
+    const formResearch = applicationForm.academicAchievements?.trim() || '';
+
     const academicText =
       categorizedAchievements.academic.length > 0
         ? categorizedAchievements.academic.join('; ')
-        : '';
+        : formAcademic;
 
     const languageText =
       categorizedAchievements.language.length > 0
         ? categorizedAchievements.language.join('; ')
-        : '';
+        : formLanguage;
 
-    // Điểm rèn luyện sinh viên: hiển thị điểm rèn luyện đã format
+    // Điểm rèn luyện sinh viên: hiển thị điểm rèn luyện đã format,
+    // fallback sang giá trị nhập trong form đăng ký khi chưa có minh chứng.
     const trainingText =
       categorizedAchievements.training.length > 0
         ? categorizedAchievements.training.join('; ')
-        : '';
+        : formTraining;
 
     const researchText =
       categorizedAchievements.research.length > 0
         ? categorizedAchievements.research
             .map((item, idx) => (idx === 0 ? item : `<br />&nbsp;&nbsp;&ndash;&nbsp;${item}`))
             .join('')
-        : '';
+        : formResearch;
 
     return {
       fullName: rawStudentData.fullName,
@@ -658,7 +687,16 @@ export function KstnApplicationLetterPreview({
       month: submitDate.month,
       year: submitDate.year,
     };
-  }, [rawStudentData, categorizedAchievements, cycle.name, submitDate]);
+  }, [
+    rawStudentData,
+    categorizedAchievements,
+    cycle.name,
+    submitDate,
+    applicationForm.academicResult,
+    applicationForm.languageCertificate,
+    applicationForm.conductResult,
+    applicationForm.academicAchievements,
+  ]);
 
   const renderBlockHtml = (htmlContent?: string | null) => {
     if (!htmlContent) {
