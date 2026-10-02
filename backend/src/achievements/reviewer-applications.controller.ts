@@ -1,15 +1,18 @@
 import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
 
 @ApiTags('Reviewer Applications')
 @ApiBearerAuth('bearer-auth')
 @Controller('reviewer/applications')
+@Roles(...ADMIN_ROLE_CODES)
 export class ReviewerApplicationsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 

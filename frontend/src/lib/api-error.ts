@@ -347,6 +347,14 @@ function isGenericErrorMessage(message?: string, code?: string): boolean {
   if (/^request failed with status code/i.test(trimmed)) {
     return true;
   }
+  // Chuỗi lỗi hạ tầng thô (driver S3/socket/DNS) không bao giờ được render ra UI.
+  if (
+    /econnrefused|enotfound|etimedout|econnreset|econnaborted|eai_again|socket hang up|connection refused|failed to fetch|timed out/i.test(
+      trimmed,
+    )
+  ) {
+    return true;
+  }
   if (trimmed.startsWith('axioserror:')) {
     return true;
   }
@@ -378,7 +386,9 @@ export function getApiErrorMessage(error: unknown, options: ApiErrorMessageOptio
     return codeMessage;
   }
 
-  if (apiError.message) {
+  // Chuỗi chung chung/infra thô rơi tiếp xuống nhánh theo status để nhận
+  // thông báo tiếng Việt, thay vì trả nguyên văn chuỗi kỹ thuật ra UI.
+  if (apiError.message && !isGenericErrorMessage(apiError.message, apiError.code)) {
     return apiError.message;
   }
 

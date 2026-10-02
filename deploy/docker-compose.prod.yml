@@ -40,6 +40,8 @@ services:
       - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
     volumes:
       - kstn_minio_data:/data
+    ports:
+      - "100.117.244.101:9000:9000"
     networks:
       - kstn-network
 

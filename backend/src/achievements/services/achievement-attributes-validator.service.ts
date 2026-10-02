@@ -106,6 +106,26 @@ export class AchievementAttributesValidatorService {
 
     for (const field of schema) {
       const rawValue = attributes[field.key];
+      if (field.type === 'file') {
+        // Minh chứng là tệp tải lên qua endpoint riêng
+        // (POST /achievements/upload-evidence), không nằm trong JSON attributes.
+        // Bỏ qua kiểm tra bắt buộc ở đây để tránh 400 gây hiểu lầm
+        // (`Vui lòng nhập "Tệp minh chứng".`) khi sinh viên đã chọn tệp
+        // nhưng frontend tách tệp khỏi payload. Thiếu minh chứng được
+        // chặn ở submit() bằng kiểm tra evidenceCount với thông báo riêng.
+        if (rawValue === undefined || rawValue === null || rawValue === '') {
+          continue;
+        }
+        const isFileReference =
+          typeof rawValue === 'string' ||
+          (Array.isArray(rawValue) && rawValue.every((v) => typeof v === 'string'));
+        if (!isFileReference) {
+          throw new BadRequestException(
+            `"${field.label}" phải là định danh hoặc danh sách tệp minh chứng đã tải lên.`,
+          );
+        }
+        continue;
+      }
       if (field.required && (rawValue === undefined || rawValue === null || rawValue === '')) {
         throw new BadRequestException(`Vui lòng nhập "${field.label}".`);
       }

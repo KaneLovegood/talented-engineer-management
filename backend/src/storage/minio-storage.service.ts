@@ -9,7 +9,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
@@ -59,8 +59,10 @@ export class MinioStorageService implements OnModuleInit {
           `MinIO connected successfully! Bucket: "${this.bucket}" at ${this.endpoint}`,
         );
       } catch (error) {
+        // Không có fallback sang local disk ở các thao tác bên dưới, chỉ ghi
+        // log để người vận hành biết MinIO chưa sẵn sàng.
         this.logger.warn(
-          `Could not connect to MinIO at ${this.endpoint}. File operations will fall back to local disk if needed. Error: ${(error as Error).message}`,
+          `Could not connect to MinIO at ${this.endpoint}. File operations will fail until the service is reachable. Error: ${(error as Error).message}`,
         );
       }
     }
@@ -100,18 +102,31 @@ export class MinioStorageService implements OnModuleInit {
       throw new Error('MinIO S3 client is not initialized.');
     }
 
-    await this.ensureBucketExists();
+    try {
+      await this.ensureBucketExists();
 
-    const fileStream = createReadStream(filePath);
-    const command = new PutObjectCommand({
-      Bucket: this.bucket,
-      Key: storageKey,
-      Body: fileStream,
-      ContentType: mimeType,
-    });
+      const fileStream = createReadStream(filePath);
+      const command = new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+        Body: fileStream,
+        ContentType: mimeType,
+      });
 
-    await this.s3Client.send(command);
-    this.logger.log(`Uploaded file to MinIO: key="${storageKey}" bucket="${this.bucket}"`);
+      await this.s3Client.send(command);
+      this.logger.log(`Uploaded file to MinIO: key="${storageKey}" bucket="${this.bucket}"`);
+    } catch (error) {
+      // Giữ chi tiết hạ tầng (endpoint, mã lỗi driver như ECONNREFUSED) trong
+      // log server-side, chỉ trả về client thông báo thân thiện để không rò
+      // chuỗi infra thô ra UI.
+      this.logger.error(
+        `MinIO upload failed (endpoint=${this.endpoint}, bucket="${this.bucket}", key="${storageKey}"): ${(error as Error).message}`,
+        (error as Error).stack,
+      );
+      throw new ServiceUnavailableException(
+        'Dịch vụ lưu trữ tệp đang gián đoạn. Vui lòng thử lại sau ít phút.',
+      );
+    }
   }
 
   async getFileStream(storageKey: string): Promise<Readable> {
@@ -119,17 +134,27 @@ export class MinioStorageService implements OnModuleInit {
       throw new Error('MinIO S3 client is not initialized.');
     }
 
-    const command = new GetObjectCommand({
-      Bucket: this.bucket,
-      Key: storageKey,
-    });
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+      });
 
-    const response = await this.s3Client.send(command);
-    if (!response.Body) {
-      throw new Error(`Empty body returned from MinIO for key: ${storageKey}`);
+      const response = await this.s3Client.send(command);
+      if (!response.Body) {
+        throw new Error(`Empty body returned from MinIO for key: ${storageKey}`);
+      }
+
+      return response.Body as Readable;
+    } catch (error) {
+      this.logger.error(
+        `MinIO download failed (endpoint=${this.endpoint}, bucket="${this.bucket}", key="${storageKey}"): ${(error as Error).message}`,
+        (error as Error).stack,
+      );
+      throw new ServiceUnavailableException(
+        'Dịch vụ lưu trữ tệp đang gián đoạn. Vui lòng thử lại sau ít phút.',
+      );
     }
-
-    return response.Body as Readable;
   }
 
   async deleteFile(storageKey: string): Promise<void> {

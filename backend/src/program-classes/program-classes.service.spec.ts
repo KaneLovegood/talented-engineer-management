@@ -372,4 +372,106 @@ describe('ProgramClassesService', () => {
     expect(result.items[1]).toMatchObject({ phone: '0900000002' });
     expect(result.items[1]).not.toHaveProperty('institutionalEmail');
   });
+
+  it('returns the student own class with a minimal DTO and no admin fields', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        capacity: 40,
+        code: 'SE18A',
+        name: 'Lop SE18A',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+      }),
+      findProgram: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000001',
+        code: 'FIT_SE_K18',
+        entryCohortCode: 'K18',
+        facultyCode: 'FIT',
+        majorCode: 'SE',
+        name: 'Ky su tai nang K18',
+      }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.getMyClass(student);
+
+    expect(result).toMatchObject({
+      class: { code: 'SE18A', id: '01991f90-5f6b-7000-8000-000000000002', name: 'Lop SE18A' },
+      enrollmentId: 'enrollment-1',
+      program: { id: '01991f90-5f6b-7000-8000-000000000001', name: 'Ky su tai nang K18' },
+    });
+    expect(result.class).not.toHaveProperty('capacity');
+    expect(result.program).not.toHaveProperty('facultyCode');
+  });
+
+  it('returns null class and program when the student has no active enrollment', async () => {
+    const repository = { findActiveEnrollment: jest.fn().mockResolvedValue(null) };
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(service.getMyClass(student)).resolves.toMatchObject({
+      class: null,
+      enrollmentId: null,
+      program: null,
+    });
+  });
+
+  it('rejects non-students from the own-class endpoints', async () => {
+    const repository = { findActiveEnrollment: jest.fn() };
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(service.getMyClass(majorHead)).rejects.toMatchObject({ status: 403 });
+    await expect(service.listMyClassMembers(majorHead, {})).rejects.toMatchObject({ status: 403 });
+    expect(repository.findActiveEnrollment).not.toHaveBeenCalled();
+  });
+
+  it('scopes own-class members to the student enrollment class', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      listClassEnrollments: jest.fn().mockResolvedValue({
+        items: [
+          {
+            enrollment: {
+              _id: 'enrollment-2',
+              classId: '01991f90-5f6b-7000-8000-000000000002',
+              programId: '01991f90-5f6b-7000-8000-000000000001',
+              status: 'ACTIVE',
+            },
+            profile: { phone: '0900000002' },
+            user: {
+              _id: '01991f90-5f6b-7000-8000-000000000005',
+              institutionalCode: 'student-2',
+              institutionalEmail: 'student-2@example.edu.vn',
+              name: 'Student Two',
+            },
+          },
+        ],
+        total: 1,
+      }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.listMyClassMembers(student, {});
+
+    expect(repository.listClassEnrollments).toHaveBeenCalledWith(
+      '01991f90-5f6b-7000-8000-000000000002',
+      1,
+      20,
+      undefined,
+    );
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).not.toHaveProperty('institutionalEmail');
+  });
 });

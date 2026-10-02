@@ -490,7 +490,10 @@ export class AchievementsService implements OnModuleInit {
   ): Promise<AchievementAttachmentResponse> {
     this.assertCanUploadAttachment(user);
     try {
-      const mimeType = await this.detectMimeType(uploadedFile.path);
+      const mimeType = await this.detectMimeType(
+        uploadedFile.path,
+        basename(decodeFilename(uploadedFile.originalname)),
+      );
       const checksum = await this.calculateChecksum(uploadedFile.path);
       let file = await this.fileModel
         .findOne({ checksum, uploadedByUserId: user.id })
@@ -1900,7 +1903,10 @@ export class AchievementsService implements OnModuleInit {
 
     try {
       const current = await this.editPolicy.assertAchievementEditable(achievementId, user.id);
-      const mimeType = await this.detectMimeType(uploadedFile.path);
+      const mimeType = await this.detectMimeType(
+        uploadedFile.path,
+        basename(decodeFilename(uploadedFile.originalname)),
+      );
       const checksum = await this.calculateChecksum(uploadedFile.path);
       let file = await this.fileModel
         .findOne({ checksum, uploadedByUserId: user.id })
@@ -3194,7 +3200,7 @@ export class AchievementsService implements OnModuleInit {
     };
   }
 
-  private async detectMimeType(path: string): Promise<string> {
+  private async detectMimeType(path: string, originalName?: string): Promise<string> {
     const handle = await open(path, 'r');
     try {
       const buffer = Buffer.alloc(4100);
@@ -3212,7 +3218,11 @@ export class AchievementsService implements OnModuleInit {
       if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
         return 'image/jpeg';
       }
-      throw new UnsupportedMediaTypeException('Chỉ chấp nhận tệp PDF, PNG hoặc JPEG hợp lệ.');
+      throw new UnsupportedMediaTypeException(
+        originalName
+          ? `Tệp "${originalName}" không hợp lệ: chỉ chấp nhận PDF, PNG hoặc JPEG (mỗi tệp tối đa 10 MB).`
+          : 'Tệp không hợp lệ: chỉ chấp nhận PDF, PNG hoặc JPEG (mỗi tệp tối đa 10 MB).',
+      );
     } finally {
       await handle.close();
     }

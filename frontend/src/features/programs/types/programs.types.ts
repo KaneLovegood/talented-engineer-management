@@ -209,3 +209,14 @@ export interface UpdateMyProfileInput {
   publishedFields?: string[];
   specialization?: string;
 }
+
+export interface MyClassInfo {
+  class: { code: string | null; id: string; name: string | null } | null;
+  enrollmentId: string | null;
+  program: {
+    code: string | null;
+    entryCohortCode: string | null;
+    id: string;
+    name: string | null;
+  } | null;
+}
