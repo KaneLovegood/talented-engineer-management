@@ -103,4 +103,13 @@ describe('dashboard page authorization', () => {
       ]),
     ).toBe(true);
   });
+
+  it('fails closed when staff permissions is null or undefined for protected route', () => {
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/admission-cycles', null),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['SCHOOL_LEADERSHIP'], '/dashboard/admission-cycles', undefined),
+    ).toBe(false);
+  });
 });

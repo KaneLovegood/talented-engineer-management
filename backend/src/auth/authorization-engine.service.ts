@@ -216,10 +216,17 @@ export class AuthorizationEngineService {
 
       if (rolePerms.length > 0) {
         rolePerms.forEach((rp) => userPermissions.add(rp.permissionCode));
+      } else if (roleCode === 'SYSTEM_ADMINISTRATOR') {
+        (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
+          userPermissions.add(p),
+        );
       } else {
-        // Fallback to static base roles config
-        const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
-        staticPerms.forEach((p) => userPermissions.add(p));
+        // Only fallback to static base roles config if the role has not been explicitly configured
+        const roleDoc = await this.roleModel.findOne({ code: roleCode }).lean().exec();
+        if (!roleDoc?.permissionsConfigured) {
+          const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
+          staticPerms.forEach((p) => userPermissions.add(p));
+        }
       }
     }
 

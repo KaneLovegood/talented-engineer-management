@@ -73,6 +73,14 @@ function createSubject() {
   const rolePermissionModel = {
     find: jest.fn().mockResolvedValue([]),
   };
+  const roleModel = {
+    find: jest.fn().mockReturnValue({
+      lean: jest.fn().mockResolvedValue([]),
+    }),
+    findOne: jest.fn().mockReturnValue({
+      lean: jest.fn().mockResolvedValue(null),
+    }),
+  };
   const service = new AuthService(
     configService as unknown as ConfigService,
     jwtService as unknown as JwtService,
@@ -80,6 +88,7 @@ function createSubject() {
     usersRepository as unknown as UsersRepository,
     loginAttemptsService as unknown as LoginAttemptsService,
     rolePermissionModel as any,
+    roleModel as any,
   );
 
   return {
