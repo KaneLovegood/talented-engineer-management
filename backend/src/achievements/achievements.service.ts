@@ -1193,7 +1193,11 @@ export class AchievementsService implements OnModuleInit {
             }
             const fileIds = linkFiles.map((f) => f.fileId);
             const validFiles = await this.fileModel
-              .find({ _id: { $in: fileIds }, deletedAt: null, uploadedBy: user.id })
+              .find({
+                _id: { $in: fileIds },
+                deletedAt: null,
+                $or: [{ uploadedByUserId: user.id }, { uploadedBy: user.id }],
+              })
               .session(session)
               .lean()
               .exec();
