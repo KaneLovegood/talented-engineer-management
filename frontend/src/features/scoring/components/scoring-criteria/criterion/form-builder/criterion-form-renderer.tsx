@@ -237,9 +237,7 @@ function QuestionFileInput({
               <div key={`${fileName}-${idx}`}>
                 <div
                   className={`flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs ${
-                    issue
-                      ? 'border-rose-300 bg-rose-50/70'
-                      : 'border-line bg-slate-50/70'
+                    issue ? 'border-rose-300 bg-rose-50/70' : 'border-line bg-slate-50/70'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -1003,9 +1001,7 @@ export function CriterionFormRenderer({
                   <div key={`${file.name}-${idx}`}>
                     <div
                       className={`flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs ${
-                        issue
-                          ? 'border-rose-300 bg-rose-50/70'
-                          : 'border-slate-200 bg-slate-50/70'
+                        issue ? 'border-rose-300 bg-rose-50/70' : 'border-slate-200 bg-slate-50/70'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
