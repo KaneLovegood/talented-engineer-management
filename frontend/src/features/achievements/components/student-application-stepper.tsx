@@ -228,14 +228,21 @@ function applicationScreenReducer(
   switch (action.type) {
     case 'initialize': {
       const app = action.application;
+      const serverPlan = app.studyPlan;
       return {
         ...state,
         applicationForm: app.applicationForm ?? state.applicationForm,
         initialized: true,
         selections: Object.fromEntries(
-          app.selections.map((item) => [item.criterionCode, item.achievementIds]),
+          (app.selections ?? []).map((item) => [item.criterionCode, item.achievementIds]),
         ),
-        studyPlan: app.studyPlan ?? state.studyPlan,
+        // Nháp từ server có thể thiếu mảng items (studyPlan: {} khi sinh viên
+        // chưa điền bước 3): luôn chuẩn hóa để các chỗ đọc studyPlan.items an toàn.
+        studyPlan: {
+          ...state.studyPlan,
+          ...(serverPlan ?? {}),
+          items: Array.isArray(serverPlan?.items) ? serverPlan.items : [],
+        },
         submissionMethod: app.submissionMethod ?? 'ONLINE',
       };
     }
@@ -256,7 +263,13 @@ function applicationScreenReducer(
         },
       };
     case 'study_plan':
-      return { ...state, studyPlan: action.plan };
+      return {
+        ...state,
+        studyPlan: {
+          ...action.plan,
+          items: Array.isArray(action.plan?.items) ? action.plan.items : [],
+        },
+      };
     case 'message':
       return { ...state, message: action.message };
     case 'select':

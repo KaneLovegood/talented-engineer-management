@@ -58,13 +58,22 @@ export function validateApplicationSteps(input: {
   studyPlan: StudyPlanData;
 }): ApplicationStepValidation {
   const { achievements, applicationForm, criteria, selections, studyPlan } = input;
-  const achievementById = new Map(achievements.map((achievement) => [achievement.id, achievement]));
-  const criterionByCode = new Map(criteria.map((criterion) => [criterion.code, criterion]));
+  // Dữ liệu nháp từ server có thể thiếu mảng (ví dụ studyPlan: {} khi sinh
+  // viên chưa điền bước 3). Chuẩn hóa ở đây để trang hồ sơ không bao giờ crash.
+  const achievementList = Array.isArray(achievements) ? achievements : [];
+  const criteriaList = Array.isArray(criteria) ? criteria : [];
+  const formData = applicationForm ?? {};
+  const selectionMap = selections ?? {};
+  const planItems = Array.isArray(studyPlan?.items) ? studyPlan.items : [];
+  const achievementById = new Map(
+    achievementList.map((achievement) => [achievement.id, achievement]),
+  );
+  const criterionByCode = new Map(criteriaList.map((criterion) => [criterion.code, criterion]));
 
   const belowFloorEvidence: BelowFloorEvidence[] = [];
   const satisfiedMandatory = new Set<string>();
 
-  for (const [criterionCode, achievementIds] of Object.entries(selections)) {
+  for (const [criterionCode, achievementIds] of Object.entries(selectionMap)) {
     const criterion = criterionByCode.get(criterionCode);
     if (!criterion) {
       continue;
@@ -91,15 +100,15 @@ export function validateApplicationSteps(input: {
     }
   }
 
-  const missingMandatoryCriteria = criteria.filter(
+  const missingMandatoryCriteria = criteriaList.filter(
     (criterion) => criterion.isMandatory && !satisfiedMandatory.has(criterion.code),
   );
 
   return {
     belowFloorEvidence,
-    missingFormFields: collectMissingFormFields(applicationForm),
+    missingFormFields: collectMissingFormFields(formData),
     missingMandatoryCriteria,
-    studyPlanComplete: studyPlan.items.some((item) => Boolean(item.goals?.trim())),
+    studyPlanComplete: planItems.some((item) => Boolean(item.goals?.trim())),
   };
 }
 
