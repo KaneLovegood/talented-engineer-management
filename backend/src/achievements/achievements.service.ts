@@ -1119,6 +1119,22 @@ export class AchievementsService implements OnModuleInit {
           // 1. Schema check: required fields must be present and non-empty
           for (const field of criterion.inputSchema || []) {
             if (field.required) {
+              if (field.type === 'file') {
+                const hasEvidence =
+                  (Array.isArray(snapshot.evidence) && snapshot.evidence.length > 0) ||
+                  Boolean(
+                    await this.achievementFileModel
+                      .exists({
+                        achievementId: link.sourceAchievementId,
+                        deletedAt: null,
+                      })
+                      .session(session),
+                  );
+                if (hasEvidence) {
+                  continue;
+                }
+              }
+
               const valByKey = attrs[field.key];
               const valByMapsTo = field.mapsTo ? attrs[field.mapsTo] : undefined;
               let isSatisfied =
@@ -1670,9 +1686,7 @@ export class AchievementsService implements OnModuleInit {
               attributes: attrs,
               attributesSchemaVersion: schemaVersion,
               issuedDate: resolvedIssuedDate,
-              achievementYear:
-                dto.achievementYear ??
-                (resolvedIssuedDate ? new Date(resolvedIssuedDate).getFullYear() : null),
+              achievementYear: dto.achievementYear ?? 1,
               issuer: resolvedIssuer,
               level: resolvedLevel,
               numericValue: resolvedNumeric,
@@ -1771,8 +1785,6 @@ export class AchievementsService implements OnModuleInit {
     }
     if (dto.achievementYear !== undefined) {
       update.achievementYear = dto.achievementYear;
-    } else if (dto.issuedDate !== undefined) {
-      update.achievementYear = new Date(dto.issuedDate).getFullYear();
     }
 
     const shouldResubmit = current.status === 'APPROVED' || current.status === 'REJECTED';
@@ -2398,8 +2410,9 @@ export class AchievementsService implements OnModuleInit {
         issuer: achievement.issuer,
         issuedDate: new Date(achievement.issuedDate).toISOString(),
         achievementYear:
-          achievement.achievementYear ??
-          (achievement.issuedDate ? new Date(achievement.issuedDate).getFullYear() : null),
+          achievement.achievementYear && achievement.achievementYear <= 10
+            ? achievement.achievementYear
+            : 1,
         numericValue: achievement.numericValue ?? null,
         textValue: achievement.textValue ?? null,
         level: achievement.level ?? null,
