@@ -81,6 +81,11 @@ describe('AuthorizationEngineService', () => {
           exec: jest.fn().mockResolvedValue([]),
         }),
       }),
+      findOne: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
+      }),
     };
 
     service = new AuthorizationEngineService(

@@ -172,5 +172,5 @@ export function canAccessDashboardPath(
     return userPermissions.includes(permission.requiredPermission);
   }
 
-  return true;
+  return false;
 }
