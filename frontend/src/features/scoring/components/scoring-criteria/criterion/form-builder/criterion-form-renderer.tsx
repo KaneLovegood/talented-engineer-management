@@ -15,10 +15,7 @@ import type {
   CriterionSectionBlock,
   CriterionTextBlock,
 } from '@/features/scoring/types/scoring.types';
-import {
-  isOtherOptionValue,
-  OTHER_OPTION_VALUE,
-} from '@/features/scoring/utils/criterion-scoring';
+import { isOtherOptionValue, OTHER_OPTION_VALUE } from '@/features/scoring/utils/criterion-scoring';
 import {
   getExclusiveConflict,
   normalizeExclusivePairs,
@@ -598,11 +595,7 @@ export function CriterionFormRenderer({
                             selectedList.filter((item) => item !== opt),
                           );
                         } else {
-                          const conflict = getExclusiveConflict(
-                            opt,
-                            selectedList,
-                            exclusivePairs,
-                          );
+                          const conflict = getExclusiveConflict(opt, selectedList, exclusivePairs);
                           if (conflict) {
                             notification.warning(
                               `Không thể chọn "${opt}" cùng với "${conflict}" đã chọn.`,
@@ -787,9 +780,7 @@ export function CriterionFormRenderer({
                               return otherScore !== undefined ? (
                                 <span
                                   className={`shrink-0 font-mono text-xs ${
-                                    isOtherSelected
-                                      ? 'text-accent font-semibold'
-                                      : 'text-slate-400'
+                                    isOtherSelected ? 'text-accent font-semibold' : 'text-slate-400'
                                   }`}
                                 >
                                   +{otherScore} đ

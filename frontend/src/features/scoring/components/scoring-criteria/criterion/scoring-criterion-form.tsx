@@ -440,8 +440,7 @@ export function ScoringCriterionForm({
       }
       if (field.type === 'select') {
         const effectiveControl =
-          controlByFieldKey.get(field.key) ??
-          (field.type === 'select' ? 'radio' : 'default');
+          controlByFieldKey.get(field.key) ?? (field.type === 'select' ? 'radio' : 'default');
         const maxSelect = field.validation?.maxSelect;
         const optionCount = field.options?.length ?? 0;
         if (

@@ -400,7 +400,9 @@ export function theoreticalMaxScore(
       );
       const maxSelect = field?.validation?.maxSelect;
       const isMulti =
-        field?.type === 'select' && typeof maxSelect === 'number' && (maxSelect > 1 || maxSelect === 0);
+        field?.type === 'select' &&
+        typeof maxSelect === 'number' &&
+        (maxSelect > 1 || maxSelect === 0);
       const scores = (group.tiers ?? []).map((item) => item.score);
       if (!isMulti) {
         total += Math.max(0, ...scores);
