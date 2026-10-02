@@ -764,14 +764,27 @@ export function AchievementForm({
         level = `CEFR: ${targetLvl} (Bậc ${rank})`;
       }
     } else if (typeCode === 'COMPETITION_AWARD') {
+      const awardRank = attrs.AWARD_RANK || attrs.awardRank;
+      const awardLevel = attrs.AWARD_LEVEL || attrs.awardLevel || attrs.competitionScope;
       title =
-        String(attrs.competitionName || '').trim() || activeType?.name || 'Giải thưởng cuộc thi';
-      issuer = String(attrs.competitionScope || '').trim() || 'Ban tổ chức cuộc thi';
-      level = String(attrs.awardRank || '').trim() || undefined;
+        String(attrs.competitionName || '').trim() ||
+        (awardRank
+          ? `${awardRank} - Giải thưởng cuộc thi`
+          : criterion?.name || activeType?.name || 'Giải thưởng cuộc thi');
+      issuer = String(awardLevel || '').trim() || 'Ban tổ chức cuộc thi';
+      level = String(awardRank || '').trim() || undefined;
     } else if (typeCode === 'SCIENTIFIC_PUBLICATION') {
-      title = String(attrs.publicationName || '').trim() || activeType?.name || 'Bài báo khoa học';
-      issuer = String(attrs.publicationScope || '').trim() || 'Hội đồng khoa học';
-      level = String(attrs.authorRole || '').trim() || undefined;
+      const pubRank = attrs.PUBLICATION_RANK || attrs.publicationRank;
+      const role = Array.isArray(attrs.AUTHOR_ROLE)
+        ? attrs.AUTHOR_ROLE.join(', ')
+        : attrs.AUTHOR_ROLE || attrs.authorRole;
+      title =
+        String(attrs.publicationName || attrs.TEN_BAI_BAO || '').trim() ||
+        criterion?.name ||
+        activeType?.name ||
+        'Bài báo khoa học';
+      issuer = 'Hội đồng khoa học';
+      level = String(pubRank || role || '').trim() || undefined;
     } else if (typeCode === 'ACADEMIC_TRANSCRIPT') {
       title = criterion?.name || activeType?.name || 'Bảng điểm học tập';
       issuer = 'Trường Đại học Công nghiệp TP.HCM';
@@ -786,7 +799,7 @@ export function AchievementForm({
     } else if (typeCode === 'CONDUCT_SCORE') {
       title = criterion?.name || activeType?.name || 'Điểm rèn luyện';
       issuer = 'Trường Đại học Công nghiệp TP.HCM';
-      const rawConduct = attrs.conductScore ?? attrs.score;
+      const rawConduct = attrs.CONDUCT_SCORE ?? attrs.conductScore ?? attrs.score;
       if (rawConduct !== undefined && rawConduct !== null && !isNaN(Number(rawConduct))) {
         numericValue = Number(rawConduct);
       }
@@ -794,15 +807,18 @@ export function AchievementForm({
     } else if (typeCode === 'PROFESSIONAL_TRAINING') {
       title = String(attrs.trainingName || '').trim() || activeType?.name || 'Bồi dưỡng chuyên môn';
       issuer = String(attrs.organizer || '').trim() || 'Đơn vị đào tạo';
-      const rawHours = attrs.durationHours;
+      const rawHours = attrs.TRAINING_HOURS ?? attrs.durationHours;
       if (rawHours !== undefined && rawHours !== null && !isNaN(Number(rawHours))) {
         numericValue = Number(rawHours);
       }
-      level = String(attrs.trainingType || '').trim() || undefined;
+      level = String(attrs.TRAINING_TYPE || attrs.trainingType || '').trim() || undefined;
     } else if (typeCode === 'EXTRACURRICULAR_ACTIVITY') {
-      title = String(attrs.activityName || '').trim() || activeType?.name || 'Hoạt động ngoại khóa';
+      title =
+        String(attrs.activityName || attrs.ACTIVITY_TYPE || '').trim() ||
+        activeType?.name ||
+        'Hoạt động ngoại khóa';
       issuer = String(attrs.organization || '').trim() || 'Đơn vị tổ chức';
-      level = String(attrs.role || '').trim() || undefined;
+      level = String(attrs.ACTIVITY_LEVEL || attrs.role || '').trim() || undefined;
     } else {
       // Fallback chung an toàn cho các loại mở rộng tùy biến trong tương lai
       const titleKey = Object.keys(attrs).find(
@@ -836,6 +852,14 @@ export function AchievementForm({
           title = `GPA ${numericValue}${creditsVal ? ` (${creditsVal} tín chỉ)` : ''}`;
         }
       }
+
+      // Xử lý trường hợp số tín chỉ
+      if (attrs.CREDITS_PASSED !== undefined && !isNaN(Number(attrs.CREDITS_PASSED))) {
+        numericValue = Number(attrs.CREDITS_PASSED);
+        if (!title || title === 'Thành tích' || title === activeType?.name) {
+          title = `Tín chỉ: ${attrs.CREDITS_PASSED} TC${attrs.CREDITS_FAILED ? ` (nợ ${attrs.CREDITS_FAILED} TC)` : ''}`;
+        }
+      }
     }
 
     // Fallback extraction for numericValue if still undefined
@@ -859,7 +883,11 @@ export function AchievementForm({
     }
 
     if (!issuer) {
-      issuer = 'Trường Đại học Công nghiệp TP.HCM';
+      if (typeCode === 'ACADEMIC_TRANSCRIPT' || typeCode === 'CONDUCT_SCORE') {
+        issuer = 'Trường Đại học Công nghiệp TP.HCM';
+      } else {
+        issuer = 'Ban tổ chức / Đơn vị cấp';
+      }
     }
 
     // Tìm trường ngày hợp lệ từ attributes (tránh match nhầm tên như competitionName hay publicationName)
@@ -893,9 +921,9 @@ export function AchievementForm({
     }
 
     const achievementYear =
-      isValidDate && issuedDate
-        ? new Date(issuedDate).getFullYear()
-        : (achievement?.achievementYear ?? undefined);
+      achievement?.achievementYear && achievement.achievementYear <= 10
+        ? achievement.achievementYear
+        : 1;
 
     try {
       await onSave(

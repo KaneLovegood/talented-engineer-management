@@ -12,6 +12,7 @@ import {
   Save,
   ShieldCheck,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
@@ -79,8 +80,8 @@ export function StudentMyClassView() {
 
   if (profileQuery.isLoading || myClassQuery.isLoading) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin lớp của bạn..." />
         </div>
       </main>
@@ -108,19 +109,17 @@ export function StudentMyClassView() {
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Title */}
-        <div>
-          <p className="text-accent text-[12px] font-semibold tracking-[0.05em] uppercase">
-            CỔNG SINH VIÊN KSTN
-          </p>
-          <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
-            Lớp học & Hồ sơ của tôi
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Thông tin lớp KSTN chính thức và thiết lập quyền riêng tư hiển thị cho bạn cùng lớp
-          </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
+              <UsersRound className="text-accent size-7 shrink-0 sm:size-8" />
+              <span>Lớp của tôi</span>
+            </h1>
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">Thông tin lớp Kỹ Sư Tài Năng</p>
+          </div>
         </div>
 
         {/* Class Enrollment Status Section */}
