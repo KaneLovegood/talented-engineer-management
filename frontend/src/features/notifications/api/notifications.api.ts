@@ -25,6 +25,10 @@ export function markAllNotificationsRead(): Promise<void> {
 }
 
 export function streamNotifications(onNotification: (notification: NotificationResponse) => void) {
+  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+    return () => {};
+  }
+
   const source = new EventSource('/api/notifications/stream', { withCredentials: true });
 
   source.onmessage = (event) => {
@@ -36,9 +40,11 @@ export function streamNotifications(onNotification: (notification: NotificationR
     }
   };
 
-  source.onerror = (error) => {
-    if (process.env.NODE_ENV !== 'production') {
-      console.error('SSE connection error', error);
+  source.onerror = () => {
+    // Native EventSource auto-reconnects on drop.
+    // Clean up when explicitly closed to avoid noisy terminal logs.
+    if (source.readyState === EventSource.CLOSED) {
+      source.close();
     }
   };
 

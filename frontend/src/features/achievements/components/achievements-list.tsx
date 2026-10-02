@@ -286,7 +286,7 @@ export function AchievementsList(props: ListProps) {
                   Thành tích
                 </th>
                 <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  Năm đạt được
+                  Năm KSTN
                 </th>
                 <th scope="col" className="px-4 py-3 whitespace-nowrap">
                   Ngày nộp
@@ -304,9 +304,6 @@ export function AchievementsList(props: ListProps) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {props.achievements.map((achievement, index) => {
-                const year =
-                  achievement.achievementYear ??
-                  (achievement.issuedDate ? new Date(achievement.issuedDate).getFullYear() : null);
                 const submissionDate = achievement.submittedAt || achievement.createdAt;
                 const formattedSubmissionDate = submissionDate
                   ? new Intl.DateTimeFormat('vi-VN').format(new Date(submissionDate))
@@ -376,9 +373,9 @@ export function AchievementsList(props: ListProps) {
                       </div>
                     </td>
 
-                    {/* Năm đạt được (Chỉ còn 1 dòng) */}
+                    {/* Năm KSTN */}
                     <td className="px-4 py-3.5 align-middle text-xs font-semibold whitespace-nowrap text-slate-800">
-                      {year ? `${year}` : '—'}
+                      {formatKstnYear(achievement.achievementYear)}
                     </td>
 
                     {/* Ngày nộp (Gộp ngày cấp vào đây nếu khác ngày nộp) */}
@@ -467,9 +464,6 @@ export function AchievementsList(props: ListProps) {
         {/* Mobile Card List View (No horizontal scroll) */}
         <div className="divide-y divide-slate-100 md:hidden">
           {props.achievements.map((achievement, index) => {
-            const year =
-              achievement.achievementYear ??
-              (achievement.issuedDate ? new Date(achievement.issuedDate).getFullYear() : null);
             const submissionDate = achievement.submittedAt || achievement.createdAt;
             const formattedSubmissionDate = submissionDate
               ? new Intl.DateTimeFormat('vi-VN').format(new Date(submissionDate))
@@ -577,12 +571,12 @@ export function AchievementsList(props: ListProps) {
                   </div>
                 </div>
 
-                {/* Body: 2 cột Năm đạt được & Ngày nộp */}
+                {/* Body: 2 cột Năm KSTN & Ngày nộp */}
                 <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
                   <div>
-                    <span className="block text-[11px] text-slate-500">Năm đạt được:</span>
+                    <span className="block text-[11px] text-slate-500">Năm KSTN:</span>
                     <span className="font-semibold text-slate-800">
-                      {year ? `Năm ${year}` : '—'}
+                      {formatKstnYear(achievement.achievementYear)}
                     </span>
                   </div>
                   <div>
@@ -696,9 +690,6 @@ function AchievementDetailModal({
 }: DetailModalProps) {
   const statusInfo = statusClasses[achievement.status] || statusClasses.PENDING;
 
-  const year =
-    achievement.achievementYear ??
-    (achievement.issuedDate ? new Date(achievement.issuedDate).getFullYear() : null);
   const formattedSubmissionDate =
     achievement.submittedAt || achievement.createdAt
       ? new Intl.DateTimeFormat('vi-VN').format(
@@ -782,7 +773,7 @@ function AchievementDetailModal({
             </h4>
             <div className="grid gap-3 text-xs sm:grid-cols-2">
               <MetaField label="Loại thành tích" value={achievement.achievementType?.name} />
-              <MetaField label="Năm đạt được" value={year ? `Năm ${year}` : '—'} />
+              <MetaField label="Năm KSTN" value={formatKstnYear(achievement.achievementYear)} />
               <MetaField label="Ngày nộp hồ sơ" value={formattedSubmissionDate} />
               <MetaField label="Ngày cấp chứng chỉ" value={formattedIssuedDate || '—'} />
               {isValidIssuer(achievement.issuer) && (
@@ -943,6 +934,13 @@ function AchievementAttributesList({ achievement }: { achievement: StudentAchiev
       ))}
     </div>
   );
+}
+
+function formatKstnYear(year?: number | null): string {
+  if (year !== null && year !== undefined && year >= 1 && year <= 10) {
+    return `Năm ${year}`;
+  }
+  return 'Năm 1';
 }
 
 function isValidIssuer(issuer?: string | null): boolean {

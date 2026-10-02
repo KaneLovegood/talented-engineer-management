@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -57,6 +57,7 @@ describe('AchievementsService Logic', () => {
     };
     achievementFileModel = {
       countDocuments: jest.fn(),
+      exists: jest.fn().mockReturnValue({ session: jest.fn().mockResolvedValue(true) }),
     };
     programModel = {
       findById: jest.fn(),
