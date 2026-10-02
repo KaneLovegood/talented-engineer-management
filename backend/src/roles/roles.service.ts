@@ -9,7 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
 import { type AuthUser } from '../auth/auth.types';
-import { ROLE_DEFAULT_SCOPES, SYSTEM_PERMISSIONS } from '../auth/rbac.types';
+import { ROLE_BASE_PERMISSIONS, ROLE_DEFAULT_SCOPES, SYSTEM_PERMISSIONS } from '../auth/rbac.types';
 import { AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { PermissionDocument, PermissionEntity } from '../auth/schemas/permission.schema';
 import { RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
@@ -78,50 +78,41 @@ export class RolesService implements OnModuleInit {
       );
     }
 
-    // Auto-grant coordinator permissions to default managerial roles if not already present
-    const managerialRoles = [
-      'MAJOR_HEAD',
-      'FACULTY_ADMINISTRATOR',
-      'FACULTY_LEADERSHIP_REPRESENTATIVE',
-    ];
-    const coordinatorPermissions = [
-      { code: 'COORDINATOR_READ', scope: 'FACULTY' as const },
-      { code: 'COORDINATOR_CREATE', scope: 'FACULTY' as const },
-      { code: 'COORDINATOR_UPDATE', scope: 'FACULTY' as const },
-      { code: 'COORDINATOR_DELETE', scope: 'FACULTY' as const },
-    ];
+    // Seed base permissions for unconfigured system roles
+    for (const [roleCode, perms] of Object.entries(ROLE_BASE_PERMISSIONS)) {
+      if (roleCode === 'SYSTEM_ADMINISTRATOR' || roleCode === 'STUDENT') {
+        continue;
+      }
 
-    for (const roleCode of managerialRoles) {
       const existingRole = await this.roleModel.findOne({ code: roleCode });
-      if (existingRole) {
-        for (const perm of coordinatorPermissions) {
-          if (
-            roleCode === 'FACULTY_LEADERSHIP_REPRESENTATIVE' &&
-            perm.code !== 'COORDINATOR_READ'
-          ) {
-            continue;
-          }
+      if (existingRole && !existingRole.permissionsConfigured) {
+        const defaultScope =
+          (ROLE_DEFAULT_SCOPES[roleCode] === 'PROGRAM' ? 'MAJOR' : ROLE_DEFAULT_SCOPES[roleCode]) ||
+          'ALL';
+
+        for (const permCode of perms) {
+          const scope =
+            roleCode === 'MAJOR_HEAD' && permCode === 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR'
+              ? 'MAJOR'
+              : roleCode === 'KSTN_PROGRAM_COORDINATOR' &&
+                  permCode === 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR'
+                ? 'OWN'
+                : defaultScope;
+
           await this.rolePermissionModel.updateOne(
-            { permissionCode: perm.code, roleCode },
-            { $setOnInsert: { permissionCode: perm.code, roleCode, scope: perm.scope } },
+            { permissionCode: permCode, roleCode },
+            {
+              $setOnInsert: {
+                permissionCode: permCode,
+                roleCode,
+                scope,
+                scopes: [scope],
+              },
+            },
             { upsert: true },
           );
         }
       }
-    }
-
-    for (const roleCode of ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR']) {
-      await this.rolePermissionModel.updateOne(
-        { permissionCode: 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR', roleCode },
-        {
-          $setOnInsert: {
-            permissionCode: 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR',
-            roleCode,
-            scope: roleCode === 'MAJOR_HEAD' ? 'MAJOR' : 'OWN',
-          },
-        },
-        { upsert: true },
-      );
     }
   }
 
@@ -155,11 +146,17 @@ export class RolesService implements OnModuleInit {
       permMap.set(rp.roleCode, (permMap.get(rp.roleCode) || 0) + 1);
     }
 
-    return roles.map((role) => ({
-      ...role,
-      userCount: countMap.get(role.code) || 0,
-      permissionCount: permMap.get(role.code) || 0,
-    }));
+    return roles.map((role) => {
+      let permissionCount = permMap.get(role.code) || 0;
+      if (permissionCount === 0 && !role.permissionsConfigured) {
+        permissionCount = (ROLE_BASE_PERMISSIONS[role.code] ?? []).length;
+      }
+      return {
+        ...role,
+        userCount: countMap.get(role.code) || 0,
+        permissionCount,
+      };
+    });
   }
 
   async getRoleByCode(code: string, user?: AuthUser) {
@@ -175,16 +172,30 @@ export class RolesService implements OnModuleInit {
 
     const permissions = await this.rolePermissionModel.find({ roleCode: role.code }).lean();
 
+    let effectivePermissions = permissions.map((p) => ({
+      permissionCode: p.permissionCode,
+      scope: p.scope,
+      scopes: p.scopes?.length ? p.scopes : [p.scope],
+    }));
+
+    if (effectivePermissions.length === 0 && !role.permissionsConfigured) {
+      const basePerms = ROLE_BASE_PERMISSIONS[role.code] ?? [];
+      const defaultScope =
+        (ROLE_DEFAULT_SCOPES[role.code] === 'PROGRAM' ? 'MAJOR' : ROLE_DEFAULT_SCOPES[role.code]) ||
+        'ALL';
+      effectivePermissions = basePerms.map((p) => ({
+        permissionCode: p,
+        scope: defaultScope as any,
+        scopes: [defaultScope as any],
+      }));
+    }
+
     const userCount = await this.userModel.countDocuments({ role: role.code as any });
 
     return {
       ...role,
       userCount,
-      permissions: permissions.map((p) => ({
-        permissionCode: p.permissionCode,
-        scope: p.scope,
-        scopes: p.scopes?.length ? p.scopes : [p.scope],
-      })),
+      permissions: effectivePermissions,
     };
   }
 
@@ -201,6 +212,7 @@ export class RolesService implements OnModuleInit {
       description: dto.description?.trim() || '',
       scopeType: dto.scopeType || 'ALL',
       isSystem: false,
+      permissionsConfigured: true,
       status: 'ACTIVE',
     });
 
@@ -294,6 +306,7 @@ export class RolesService implements OnModuleInit {
       description: dto.description?.trim() || `Nhân bản từ ${source.name}`,
       scopeType: (source as any).scopeType || 'ALL',
       isSystem: false,
+      permissionsConfigured: true,
       status: 'ACTIVE',
     });
 
@@ -391,6 +404,9 @@ export class RolesService implements OnModuleInit {
       );
     }
 
+    role.permissionsConfigured = true;
+    await role.save();
+
     return this.getRoleByCode(role.code, user);
   }
 
@@ -401,7 +417,23 @@ export class RolesService implements OnModuleInit {
     }
 
     const role = await this.roleModel.findOne({ code: user.role }).lean();
-    const permissions = await this.rolePermissionModel.find({ roleCode: user.role }).lean();
+    let permissions = await this.rolePermissionModel.find({ roleCode: user.role }).lean();
+
+    if (permissions.length === 0 && role && !role.permissionsConfigured) {
+      const basePerms = ROLE_BASE_PERMISSIONS[user.role] ?? [];
+      const defaultScope =
+        (ROLE_DEFAULT_SCOPES[user.role] === 'PROGRAM' ? 'MAJOR' : ROLE_DEFAULT_SCOPES[user.role]) ||
+        'ALL';
+      permissions = basePerms.map(
+        (p) =>
+          ({
+            permissionCode: p,
+            roleCode: user.role,
+            scope: defaultScope as any,
+            scopes: [defaultScope as any],
+          }) as any,
+      );
+    }
 
     const allPerms = await this.permissionModel.find().lean();
     const permDetailMap = new Map(allPerms.map((p) => [p.code, p]));

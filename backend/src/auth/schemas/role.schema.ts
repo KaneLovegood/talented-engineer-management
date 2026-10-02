@@ -20,6 +20,9 @@ export class RoleEntity {
   @Prop({ default: false, type: Boolean })
   isSystem!: boolean;
 
+  @Prop({ default: false, type: Boolean })
+  permissionsConfigured!: boolean;
+
   @Prop({ default: 'ACTIVE', enum: ['ACTIVE', 'INACTIVE'], required: true, type: String })
   status!: 'ACTIVE' | 'INACTIVE';
 

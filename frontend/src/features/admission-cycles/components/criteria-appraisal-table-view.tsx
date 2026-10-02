@@ -81,6 +81,11 @@ export function CriteriaAppraisalTableView({
     return criteria.find((c) => c.code === selectedCriterionCode) ?? criteria[0];
   }, [criteria, selectedCriterionCode]);
 
+  // Filter out file type fields from dynamic attribute columns because evidence files have their own dedicated column
+  const displayFields = useMemo(() => {
+    return (activeCriterion?.inputSchema ?? []).filter((field) => field.type !== 'file');
+  }, [activeCriterion]);
+
   // Search & Filter state (only status filter)
   const [searchTerm, setSearchTerm] = useState('');
   const [reviewStatusFilter, setReviewStatusFilter] = useState<string>('ALL');
@@ -92,6 +97,12 @@ export function CriteriaAppraisalTableView({
     criterion: CriteriaAppraisalCriterion;
     submission: CriterionSubmissionItem;
   } | null>(null);
+
+  const modalDisplayFields = useMemo(() => {
+    return (viewingCriterionModal?.criterion?.inputSchema ?? []).filter(
+      (field) => field.type !== 'file',
+    );
+  }, [viewingCriterionModal]);
 
   // Manual score override state in modal
   const [isManualOverride, setIsManualOverride] = useState(false);
@@ -546,8 +557,8 @@ export function CriteriaAppraisalTableView({
                   </th>
 
                   {/* Dynamic Criterion Input Schema Columns */}
-                  {activeCriterion.inputSchema.length > 0 ? (
-                    activeCriterion.inputSchema.map((field) => (
+                  {displayFields.length > 0 ? (
+                    displayFields.map((field) => (
                       <th
                         key={field.code || (field as any).key || field.label}
                         scope="col"
@@ -557,11 +568,11 @@ export function CriteriaAppraisalTableView({
                         {field.required && <span className="ml-0.5 text-rose-500">*</span>}
                       </th>
                     ))
-                  ) : (
+                  ) : (activeCriterion.inputSchema?.length ?? 0) === 0 ? (
                     <th scope="col" className="min-w-[120px] px-3 py-2.5 font-bold text-slate-700">
                       {cleanColumnLabel(activeCriterion.name)}
                     </th>
-                  )}
+                  ) : null}
 
                   {/* Minh chứng */}
                   <th scope="col" className="min-w-[100px] px-3 py-2.5">
@@ -594,10 +605,12 @@ export function CriteriaAppraisalTableView({
                   <tr>
                     <td
                       colSpan={
-                        6 +
-                        (activeCriterion.inputSchema.length > 0
-                          ? activeCriterion.inputSchema.length
-                          : 1)
+                        7 +
+                        (displayFields.length > 0
+                          ? displayFields.length
+                          : (activeCriterion.inputSchema?.length ?? 0) === 0
+                            ? 1
+                            : 0)
                       }
                       className="p-8 text-center text-slate-400"
                     >
@@ -634,8 +647,8 @@ export function CriteriaAppraisalTableView({
                         </td>
 
                         {/* 4. Dynamic Attribute Columns */}
-                        {activeCriterion.inputSchema.length > 0 ? (
-                          activeCriterion.inputSchema.map((field) => {
+                        {displayFields.length > 0 ? (
+                          displayFields.map((field) => {
                             const fCode = field.code || (field as any).key || '';
                             const val = submission?.attributes?.[fCode];
                             const displayStr = resolveAttributeValue(val, field, submission);
@@ -645,14 +658,14 @@ export function CriteriaAppraisalTableView({
                               </td>
                             );
                           })
-                        ) : (
+                        ) : (activeCriterion.inputSchema?.length ?? 0) === 0 ? (
                           <td className="px-3 py-2.5 font-medium text-slate-800">
                             {submission?.numericValue !== null &&
                             submission?.numericValue !== undefined
                               ? submission.numericValue
                               : submission?.title || (submission?.hasSubmission ? 'Đã nộp' : '—')}
                           </td>
-                        )}
+                        ) : null}
 
                         {/* 5. Minh chứng */}
                         <td className="px-3 py-2.5">
@@ -1046,8 +1059,8 @@ export function CriteriaAppraisalTableView({
                           <FileText className="text-accent size-3" /> Thông tin đã điền
                         </h4>
                         <div className="space-y-2">
-                          {viewingCriterionModal.criterion.inputSchema.length > 0 ? (
-                            viewingCriterionModal.criterion.inputSchema.map((field) => {
+                          {modalDisplayFields.length > 0 ? (
+                            modalDisplayFields.map((field) => {
                               const fCode = field.code || (field as any).key || '';
                               const rawVal = viewingCriterionModal.submission.attributes?.[fCode];
                               const displayVal = resolveAttributeValue(
@@ -1075,7 +1088,7 @@ export function CriteriaAppraisalTableView({
                               <span className="font-mono font-bold text-slate-900">
                                 {viewingCriterionModal.submission.numericValue ??
                                   viewingCriterionModal.submission.title ??
-                                  'Đã nộp'}
+                                  (viewingCriterionModal.submission.hasSubmission ? 'Đã nộp' : '—')}
                               </span>
                             </div>
                           )}
