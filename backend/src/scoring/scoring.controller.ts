@@ -14,9 +14,11 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CloneVersionDto } from './dto/clone-version.dto';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
@@ -47,6 +49,7 @@ const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 @ApiTags('Scoring Rules & Criteria')
 @ApiBearerAuth('bearer-auth')
 @Controller('scoring')
+@Roles(...ADMIN_ROLE_CODES)
 export class ScoringController {
   constructor(private readonly scoringService: ScoringService) {}
 

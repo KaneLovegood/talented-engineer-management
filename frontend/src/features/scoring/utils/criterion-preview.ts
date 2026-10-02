@@ -161,11 +161,19 @@ function readPendingSelections(): PendingCriterionSelection[] {
 /** Tab nộp chính thức gọi sau khi gửi thành công để trang hồ sơ tự check vào. */
 export function pushPendingCriterionSelection(selection: PendingCriterionSelection) {
   try {
-    const kept = readPendingSelections().filter(
+    const all = readPendingSelections();
+    const previousIds =
+      all.find(
+        (item) =>
+          item.cycleId === selection.cycleId && item.criterionCode === selection.criterionCode,
+      )?.achievementIds ?? [];
+    // Gộp dồn id (không ghi đè): 2 tab khai báo cùng lúc vẫn giữ đủ minh chứng.
+    const achievementIds = [...new Set([...previousIds, ...selection.achievementIds])];
+    const kept = all.filter(
       (item) =>
         item.cycleId !== selection.cycleId || item.criterionCode !== selection.criterionCode,
     );
-    kept.push(selection);
+    kept.push({ ...selection, achievementIds, createdAt: Date.now() });
     localStorage.setItem(CRITERION_PENDING_SELECTION_KEY, JSON.stringify(kept));
   } catch {
     // Bỏ qua: trang hồ sơ vẫn đọc được nháp từ server.

@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -13,6 +15,7 @@ import { RolesService } from './roles.service';
 @ApiTags('Roles & Permissions')
 @ApiBearerAuth('bearer-auth')
 @Controller('roles')
+@Roles(...ADMIN_ROLE_CODES)
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 

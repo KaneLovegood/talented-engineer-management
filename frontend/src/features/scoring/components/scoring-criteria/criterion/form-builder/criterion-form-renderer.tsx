@@ -8,6 +8,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import { isFailedCreditsField } from '@/features/achievements/utils/criterion-floor';
+import { validateEvidenceFile } from '@/features/achievements/utils/evidence-file-rules';
 import type {
   CriterionFormLayout,
   CriterionQuestionBlock,
@@ -45,6 +46,11 @@ export interface CriterionFormRendererProps {
   showEvidenceUpload?: boolean;
   evidenceFiles?: File[];
   onEvidenceFilesChange?: (files: File[]) => void;
+  /**
+   * Lỗi máy chủ theo tên tệp (ví dụ tệp vượt qua kiểm tra client nhưng bị
+   * backend từ chối 415). Dòng tệp khớp tên sẽ viền đỏ kèm thông báo.
+   */
+  serverFileErrors?: Record<string, string>;
   // Live scoring & simulation preview props
   fieldScores?: Record<string, number | undefined>;
   scoringConfig?: CriterionScoringConfig | null;
@@ -114,12 +120,14 @@ function QuestionFileInput({
   disabled,
   field,
   onChange,
+  serverFileErrors,
   value,
 }: {
   field: AchievementAttributeField;
   value: any;
   disabled?: boolean;
   onChange: (files: File[]) => void;
+  serverFileErrors?: Record<string, string>;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const files: File[] = useMemo(() => {
@@ -215,29 +223,55 @@ function QuestionFileInput({
             const fileName = typeof file === 'string' ? file : file.name;
             const fileSize =
               typeof file === 'object' && file && 'size' in file ? (file as File).size : undefined;
+            // Tệp đã tải lên trước đó (chuỗi định danh) luôn coi là hợp lệ.
+            // Tệp mới chọn kiểm tra ngay theo đúng cấu hình của câu hỏi.
+            const clientIssue =
+              typeof file === 'string'
+                ? null
+                : validateEvidenceFile(file, {
+                    allowedFileTypes: allowed,
+                    maxSizeMb: maxMb,
+                  });
+            const issue = clientIssue ?? serverFileErrors?.[fileName] ?? null;
             return (
-              <div
-                key={`${fileName}-${idx}`}
-                className="border-line flex items-center justify-between gap-3 rounded-lg border bg-slate-50/70 px-3.5 py-2 text-xs"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <FileText className="size-4 shrink-0 text-slate-400" />
-                  <span className="truncate font-medium text-slate-800">{fileName}</span>
-                  {fileSize !== undefined && (
-                    <span className="shrink-0 text-[11px] text-slate-500">
-                      ({(fileSize / (1024 * 1024)).toFixed(2)} MB)
+              <div key={`${fileName}-${idx}`}>
+                <div
+                  className={`flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs ${
+                    issue
+                      ? 'border-rose-300 bg-rose-50/70'
+                      : 'border-line bg-slate-50/70'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <FileText
+                      className={`size-4 shrink-0 ${issue ? 'text-rose-400' : 'text-slate-400'}`}
+                    />
+                    <span
+                      className={`truncate font-medium ${issue ? 'text-rose-800' : 'text-slate-800'}`}
+                    >
+                      {fileName}
                     </span>
+                    {fileSize !== undefined && (
+                      <span
+                        className={`shrink-0 text-[11px] ${issue ? 'text-rose-500' : 'text-slate-500'}`}
+                      >
+                        ({(fileSize / (1024 * 1024)).toFixed(2)} MB)
+                      </span>
+                    )}
+                  </div>
+                  {!disabled && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemove(idx)}
+                      title="Xóa tệp"
+                      className="rounded p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                    >
+                      <X className="size-3.5" />
+                    </button>
                   )}
                 </div>
-                {!disabled && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemove(idx)}
-                    title="Xóa tệp"
-                    className="rounded p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-                  >
-                    <X className="size-3.5" />
-                  </button>
+                {issue && (
+                  <p className="mt-1 pl-1 text-[11px] font-medium text-rose-600">{issue}</p>
                 )}
               </div>
             );
@@ -254,7 +288,6 @@ export function CriterionFormRenderer({
   criterionName,
   errors,
   evidenceFiles: externalEvidenceFiles,
-  fieldScores,
   fields,
   isMandatory,
   layout,
@@ -264,6 +297,7 @@ export function CriterionFormRenderer({
   onEvidenceFilesChange,
   register: _register,
   scoringConfig,
+  serverFileErrors,
   setValue,
   showEvidenceUpload,
   showHeader = false,
@@ -489,18 +523,6 @@ export function CriterionFormRenderer({
           const helperText = getFieldHelperText(field);
           const isRequired = field.required;
           const control = qBlock.control ?? (field.type === 'select' ? 'radio' : 'default');
-          const fieldScore = fieldScores?.[field.key];
-
-          const renderDimScore = () => {
-            if (fieldScore === undefined) {
-              return null;
-            }
-            return (
-              <span className="shrink-0 font-mono text-xs font-medium text-slate-400 select-none">
-                {fieldScore > 0 ? `+${fieldScore}` : fieldScore} đ
-              </span>
-            );
-          };
 
           return (
             <div
@@ -816,7 +838,6 @@ export function CriterionFormRenderer({
                     ) : (
                       <p className="text-xs text-slate-500 italic">Chưa có nấc thang điểm nào.</p>
                     )}
-                    {renderDimScore()}
                   </div>
                 ) : field.type === 'file' ? (
                   <div className="flex items-start gap-3">
@@ -825,10 +846,10 @@ export function CriterionFormRenderer({
                         field={field}
                         value={currentValue}
                         disabled={mode === 'readonly'}
+                        serverFileErrors={serverFileErrors}
                         onChange={(val) => handleFieldChange(field.key, val)}
                       />
                     </div>
-                    {renderDimScore()}
                   </div>
                 ) : field.type === 'select' ? (
                   <div className="flex items-center gap-3">
@@ -848,7 +869,6 @@ export function CriterionFormRenderer({
                         );
                       })}
                     </select>
-                    {renderDimScore()}
                   </div>
                 ) : field.type === 'textarea' ? (
                   <div className="flex items-start gap-3">
@@ -862,7 +882,6 @@ export function CriterionFormRenderer({
                       maxLength={field.validation?.maxLength}
                       className={`${inputBaseClass} min-h-20 flex-1 resize-y`}
                     />
-                    {renderDimScore()}
                   </div>
                 ) : field.type === 'date' ? (
                   <div className="flex items-center gap-3">
@@ -876,7 +895,6 @@ export function CriterionFormRenderer({
                         className={inputBaseClass}
                       />
                     </div>
-                    {renderDimScore()}
                   </div>
                 ) : (
                   <div className="flex items-center gap-3">
@@ -903,7 +921,6 @@ export function CriterionFormRenderer({
                         error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200' : ''
                       }`}
                     />
-                    {renderDimScore()}
                   </div>
                 )}
               </div>
@@ -976,36 +993,65 @@ export function CriterionFormRenderer({
           {/* Uploaded Files List */}
           {evidenceFiles.length > 0 && (
             <div className="mt-3.5 space-y-2">
-              {evidenceFiles.map((file, idx) => (
-                <div
-                  key={`${file.name}-${idx}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <FileText className="size-4 shrink-0 text-slate-400" />
-                    <span className="truncate font-medium text-slate-800">{file.name}</span>
-                    <span className="shrink-0 text-[11px] text-slate-500">
-                      ({(file.size / (1024 * 1024)).toFixed(2)} MB)
-                    </span>
-                  </div>
+              {evidenceFiles.map((file, idx) => {
+                const clientIssue = validateEvidenceFile(file, {
+                  allowedFileTypes: ['pdf', 'image'],
+                  maxSizeMb: 10,
+                });
+                const issue = clientIssue ?? serverFileErrors?.[file.name] ?? null;
+                return (
+                  <div key={`${file.name}-${idx}`}>
+                    <div
+                      className={`flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs ${
+                        issue
+                          ? 'border-rose-300 bg-rose-50/70'
+                          : 'border-slate-200 bg-slate-50/70'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <FileText
+                          className={`size-4 shrink-0 ${issue ? 'text-rose-400' : 'text-slate-400'}`}
+                        />
+                        <span
+                          className={`truncate font-medium ${issue ? 'text-rose-800' : 'text-slate-800'}`}
+                        >
+                          {file.name}
+                        </span>
+                        <span
+                          className={`shrink-0 text-[11px] ${issue ? 'text-rose-500' : 'text-slate-500'}`}
+                        >
+                          ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                        </span>
+                      </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                      Đã đính kèm
-                    </span>
-                    {mode !== 'readonly' && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFile(idx)}
-                        title="Xóa tệp này"
-                        className="rounded p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-                      >
-                        <X className="size-3.5" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {issue ? (
+                          <span className="rounded bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-700">
+                            Không hợp lệ
+                          </span>
+                        ) : (
+                          <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                            Đã đính kèm
+                          </span>
+                        )}
+                        {mode !== 'readonly' && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFile(idx)}
+                            title="Xóa tệp này"
+                            className="rounded p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {issue && (
+                      <p className="mt-1 pl-1 text-[11px] font-medium text-rose-600">{issue}</p>
                     )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

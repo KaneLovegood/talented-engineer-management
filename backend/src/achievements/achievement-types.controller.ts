@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import type { AchievementTypeResponse } from './achievement.types';
 import { AchievementsService } from './achievements.service';
 import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
@@ -31,6 +33,7 @@ export class AchievementTypesController {
   }
 
   @Post()
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_CREATE')
   create(
     @CurrentUser() user: AuthUser,
@@ -40,6 +43,7 @@ export class AchievementTypesController {
   }
 
   @Put(':id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_UPDATE')
   update(
     @CurrentUser() user: AuthUser,
@@ -50,6 +54,7 @@ export class AchievementTypesController {
   }
 
   @Delete(':id')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_DELETE')
   delete(
     @CurrentUser() user: AuthUser,
@@ -59,6 +64,7 @@ export class AchievementTypesController {
   }
 
   @Post(':id/publish')
+  @Roles(...ADMIN_ROLE_CODES)
   @RequirePermission('ACHIEVEMENT_UPDATE')
   publish(
     @CurrentUser() user: AuthUser,

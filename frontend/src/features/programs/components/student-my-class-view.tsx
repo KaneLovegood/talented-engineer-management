@@ -20,17 +20,13 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { listProgramClasses, updateMyStudentProfile } from '@/features/programs/api/programs.api';
+import { updateMyStudentProfile } from '@/features/programs/api/programs.api';
 import {
+  myClassQueryOptions,
   myProfileQueryOptions,
   programQueryKeys,
-  programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
-import type {
-  ProgramClass,
-  ProgramSummary,
-  UpdateMyProfileInput,
-} from '@/features/programs/types/programs.types';
+import type { UpdateMyProfileInput } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -40,23 +36,11 @@ export function StudentMyClassView() {
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
 
   const profileQuery = useQuery(myProfileQueryOptions(isStudent));
-  const programsQuery = useQuery({
-    ...programsQueryOptions(),
-    enabled: isStudent,
-  });
+  const myClassQuery = useQuery(myClassQueryOptions(isStudent));
 
   const profile = profileQuery.data;
-  const programs = programsQuery.data ?? [];
-  const enrolledProgram: ProgramSummary | undefined = programs[0];
-
-  const classesQuery = useQuery({
-    enabled: Boolean(enrolledProgram?.id),
-    queryFn: () => listProgramClasses(enrolledProgram!.id),
-    queryKey: programQueryKeys.classes(enrolledProgram?.id ?? ''),
-  });
-
-  const myClasses = classesQuery.data ?? [];
-  const myClass: ProgramClass | undefined = myClasses[0];
+  const enrolledProgram = myClassQuery.data?.program ?? null;
+  const myClass = myClassQuery.data?.class ?? null;
 
   // Form states for profile editing & publish options
   const [phone, setPhone] = useState('');
@@ -93,7 +77,7 @@ export function StudentMyClassView() {
     return <AccessDeniedView />;
   }
 
-  if (profileQuery.isLoading || programsQuery.isLoading) {
+  if (profileQuery.isLoading || myClassQuery.isLoading) {
     return (
       <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 lg:pb-10 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
@@ -165,13 +149,12 @@ export function StudentMyClassView() {
                   </p>
                 </div>
 
-                <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
+                <Link href="/dashboard/my-class/members">
                   <Button
                     type="button"
                     className="bg-accent hover:bg-accent-strong shrink-0 text-xs text-white"
                   >
-                    <ExternalLink className="mr-1.5 size-3.5" /> Danh sách bạn cùng lớp (
-                    {myClass.memberCount} SV)
+                    <ExternalLink className="mr-1.5 size-3.5" /> Danh sách bạn cùng lớp
                   </Button>
                 </Link>
               </div>

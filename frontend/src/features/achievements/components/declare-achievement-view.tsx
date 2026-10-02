@@ -31,6 +31,7 @@ import type {
 } from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { pushPendingCriterionSelection } from '@/features/scoring/utils/criterion-preview';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -97,6 +98,14 @@ export function DeclareAchievementView() {
     if (!declareCycleId) {
       return;
     }
+    // Ghi marker trước để trang hồ sơ tự check ngay cả khi nháp server chưa
+    // kịp đồng bộ (cache cũ) hoặc sinh viên chưa có hồ sơ nháp nào.
+    pushPendingCriterionSelection({
+      achievementIds: ids,
+      createdAt: Date.now(),
+      criterionCode,
+      cycleId: declareCycleId,
+    });
     const result = await appendAchievementsToDraftSelections(declareCycleId, criterionCode, ids);
     if (result === 'appended') {
       await Promise.all([

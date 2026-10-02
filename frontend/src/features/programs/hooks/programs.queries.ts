@@ -2,12 +2,14 @@ import { queryOptions } from '@tanstack/react-query';
 
 import {
   getArchivedPrograms,
+  getMyClass,
   getMyStudentProfile,
   getPaginatedPrograms,
   getProgram,
   getProgramCreationOptions,
   getPrograms,
   listClassStudents,
+  listMyClassMembers,
   listProgramClasses,
 } from '@/features/programs/api/programs.api';
 import type {
@@ -25,6 +27,11 @@ export const programQueryKeys = {
   creationOptions: () => ['programs', 'creation-options'] as const,
   detail: (programId: string) => ['programs', 'detail', programId] as const,
   list: (archived = false) => ['programs', 'list', archived] as const,
+  myClass: () => ['programs', 'student-me', 'class'] as const,
+  myClassMembers: (params?: ListClassStudentsParams) =>
+    params !== undefined
+      ? (['programs', 'student-me', 'class', 'members', params] as const)
+      : (['programs', 'student-me', 'class', 'members'] as const),
   myProfile: () => ['programs', 'student-profiles', 'me'] as const,
 };
 
@@ -77,4 +84,18 @@ export const myProfileQueryOptions = (enabled = true) =>
     enabled,
     queryFn: getMyStudentProfile,
     queryKey: programQueryKeys.myProfile(),
+  });
+
+export const myClassQueryOptions = (enabled = true) =>
+  queryOptions({
+    enabled,
+    queryFn: getMyClass,
+    queryKey: programQueryKeys.myClass(),
+  });
+
+export const myClassMembersQueryOptions = (params?: ListClassStudentsParams, enabled = true) =>
+  queryOptions({
+    enabled,
+    queryFn: () => listMyClassMembers(params),
+    queryKey: programQueryKeys.myClassMembers(params),
   });

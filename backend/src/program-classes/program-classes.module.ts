@@ -13,10 +13,11 @@ import { ProgramClassesController } from './program-classes.controller';
 import { ProgramClassesRepository } from './program-classes.repository';
 import { ProgramClassesService } from './program-classes.service';
 import { ProgramClassEntity, ProgramClassSchema } from './schemas/program-class.schema';
+import { StudentClassController } from './student-class.controller';
 import { StudentProfilesController } from './student-profiles.controller';
 
 @Module({
-  controllers: [ProgramClassesController, StudentProfilesController],
+  controllers: [ProgramClassesController, StudentClassController, StudentProfilesController],
   imports: [
     MongooseModule.forFeature([
       { name: AuthUserEntity.name, schema: AuthUserSchema },

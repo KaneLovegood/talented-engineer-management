@@ -41,4 +41,66 @@ describe('dashboard page authorization', () => {
       canAccessDashboardPath(['SYSTEM_ADMINISTRATOR'], '/dashboard/unregistered', ['USER_READ']),
     ).toBe(false);
   });
+
+  it('allows every valid student route and nothing else', () => {
+    const validStudentPaths = [
+      '/dashboard',
+      '/dashboard/cycles',
+      '/dashboard/cycles/abc',
+      '/dashboard/applications',
+      '/dashboard/achievements',
+      '/dashboard/achievements/declare',
+      '/dashboard/my-class',
+      '/dashboard/my-class/members',
+      '/dashboard/profile',
+      '/dashboard/settings',
+    ];
+    for (const path of validStudentPaths) {
+      expect(canAccessDashboardPath(['STUDENT'], path, [])).toBe(true);
+    }
+  });
+
+  it('returns 404-style denial for students on every admin route and child', () => {
+    const adminPaths = [
+      '/dashboard/admission-cycles',
+      '/dashboard/admission-cycles/new',
+      '/dashboard/admission-cycles/abc',
+      '/dashboard/admission-cycles/abc/applications',
+      '/dashboard/programs',
+      '/dashboard/programs/new',
+      '/dashboard/programs/abc',
+      '/dashboard/programs/abc/classes/def',
+      '/dashboard/scoring',
+      '/dashboard/scoring/abc',
+      '/dashboard/users',
+      '/dashboard/permissions',
+      '/dashboard/roles',
+      '/dashboard/coordinators',
+      '/dashboard/reviewer-assignments',
+    ];
+    for (const path of adminPaths) {
+      expect(canAccessDashboardPath(['STUDENT'], path, [])).toBe(false);
+    }
+  });
+
+  it('fails closed for lookalike prefixes and unknown routes', () => {
+    expect(canAccessDashboardPath(['STUDENT'], '/dashboard/programs-extra', [])).toBe(false);
+    expect(
+      canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/programs-extra', ['PROGRAM_READ']),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['SYSTEM_ADMINISTRATOR'], '/dashboard/unknown', ['PROGRAM_READ']),
+    ).toBe(false);
+  });
+
+  it('requires staff to hold the matching permission once loaded', () => {
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/admission-cycles', []),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/admission-cycles', [
+        'PROGRAM_CYCLE_READ',
+      ]),
+    ).toBe(true);
+  });
 });
