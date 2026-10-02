@@ -67,6 +67,11 @@ export function getMissingRequiredFields(
     if (!field.required) {
       return false;
     }
+    // Câu hỏi loại file không lưu trong attributes (tệp đi đường upload
+    // riêng vào achievement.evidence), nên có tệp đính kèm là đủ.
+    if (field.type === 'file' && achievement.evidence && achievement.evidence.length > 0) {
+      return false;
+    }
     const valByKey = attrs[field.key];
     if (valByKey !== undefined && valByKey !== null && valByKey !== '') {
       return false;

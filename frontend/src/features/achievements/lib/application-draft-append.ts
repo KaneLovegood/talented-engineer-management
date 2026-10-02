@@ -32,13 +32,16 @@ export async function appendAchievementsToDraftSelections(
   const previous = merged.get(criterionCode) ?? [];
   merged.set(criterionCode, [...previous, ...ids.filter((id) => !previous.includes(id))]);
   await saveApplicationDraft(cycleId, {
-    applicationForm: (app.applicationForm as Record<string, unknown>) ?? {},
+    // Bỏ qua (undefined) thay vì gửi {} để backend giữ nguyên giá trị đã có:
+    // gửi {} sẽ ghi đè studyPlan/applicationForm thành object rỗng không có
+    // items, khiến trang hồ sơ crash khi đọc studyPlan.items.
+    applicationForm: (app.applicationForm as Record<string, unknown> | null) ?? undefined,
     applicationPdfFileId: app.applicationPdfFileId ?? undefined,
     selections: [...merged].map(([code, achievementIds]) => ({
       achievementIds,
       criterionCode: code,
     })),
-    studyPlan: app.studyPlan ?? {},
+    studyPlan: app.studyPlan ?? undefined,
     submissionMethod: app.submissionMethod ?? 'ONLINE',
   });
   return 'appended';
