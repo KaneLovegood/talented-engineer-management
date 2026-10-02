@@ -188,6 +188,37 @@ describe('validateApplicationSteps', () => {
       }).studyPlanComplete,
     ).toBe(false);
   });
+
+  it('tolerates a draft studyPlan without an items array instead of crashing', () => {
+    const result = validate({ studyPlan: {} as StudyPlanData });
+    expect(result.studyPlanComplete).toBe(false);
+    expect(result.missingMandatoryCriteria).toEqual([]);
+  });
+
+  it('tolerates missing collections from the server instead of crashing', () => {
+    const result = validate({
+      achievements: undefined as unknown as StudentAchievement[],
+      applicationForm: undefined as unknown as Record<string, unknown>,
+      criteria: undefined as unknown as ActiveCycleCriterion[],
+      selections: undefined as unknown as Record<string, string[]>,
+      studyPlan: undefined as unknown as StudyPlanData,
+    });
+    expect(result).toEqual({
+      belowFloorEvidence: [],
+      missingFormFields: [
+        'Họ và tên',
+        'Ngày sinh',
+        'MSSV',
+        'Lớp',
+        'Khóa học',
+        'Ngành',
+        'Khoa / Viện',
+        'Cam kết tính trung thực',
+      ],
+      missingMandatoryCriteria: [],
+      studyPlanComplete: false,
+    });
+  });
 });
 
 describe('findFirstBlockingIssue', () => {
