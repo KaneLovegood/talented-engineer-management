@@ -1184,7 +1184,11 @@ export class AchievementsService implements OnModuleInit {
             }
             const fileIds = linkFiles.map((f) => f.fileId);
             const validFiles = await this.fileModel
-              .find({ _id: { $in: fileIds }, deletedAt: null, uploadedBy: user.id })
+              .find({
+                _id: { $in: fileIds },
+                deletedAt: null,
+                $or: [{ uploadedByUserId: user.id }, { uploadedBy: user.id }],
+              })
               .session(session)
               .lean()
               .exec();
@@ -3694,10 +3698,7 @@ export class AchievementsService implements OnModuleInit {
       : [];
     let displayTotalScore = storedTotal;
     if (!hasManualScore && !(storedTotal > 0) && computedBreakdown.length > 0) {
-      const liveTotal = computedBreakdown.reduce(
-        (sum, row) => sum + (Number(row?.score) || 0),
-        0,
-      );
+      const liveTotal = computedBreakdown.reduce((sum, row) => sum + (Number(row?.score) || 0), 0);
       displayTotalScore = Math.round(liveTotal * 100) / 100;
     }
 

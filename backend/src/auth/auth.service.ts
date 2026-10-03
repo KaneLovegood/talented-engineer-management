@@ -21,6 +21,7 @@ import { LoginAttemptsService } from './login-attempts.service';
 import { ROLE_BASE_PERMISSIONS } from './rbac.types';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
+import { RoleDocument, RoleEntity } from './schemas/role.schema';
 import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
 
 const ACCESS_COOKIE = 'access_token';
@@ -46,6 +47,8 @@ export class AuthService {
     private readonly loginAttemptsService: LoginAttemptsService,
     @InjectModel(RolePermissionEntity.name)
     private readonly rolePermissionModel: Model<RolePermissionDocument>,
+    @InjectModel(RoleEntity.name)
+    private readonly roleModel: Model<RoleDocument>,
   ) {}
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
@@ -249,14 +252,31 @@ export class AuthService {
     const assignments = await this.rolePermissionModel.find({
       roleCode: { $in: roleCodes },
     });
-    if (assignments.length > 0) {
-      assignments.forEach((a) => permissions.add(a.permissionCode));
-      return Array.from(permissions);
+    assignments.forEach((a) => permissions.add(a.permissionCode));
+
+    // For any non-system-admin role that had 0 assignments in DB,
+    // only fall back to ROLE_BASE_PERMISSIONS if the role has NOT been explicitly configured.
+    const rolesWithAssignments = new Set(assignments.map((a) => a.roleCode));
+    const unassignedRoles = roleCodes.filter(
+      (r) => !rolesWithAssignments.has(r) && r !== 'SYSTEM_ADMINISTRATOR',
+    );
+
+    if (unassignedRoles.length > 0) {
+      const unconfiguredRoles = await this.roleModel
+        .find({
+          code: { $in: unassignedRoles },
+          permissionsConfigured: { $ne: true },
+        })
+        .lean();
+      const unconfiguredSet = new Set(unconfiguredRoles.map((r) => r.code));
+      for (const r of unassignedRoles) {
+        if (unconfiguredSet.has(r)) {
+          const perms = ROLE_BASE_PERMISSIONS[r] ?? [];
+          perms.forEach((p) => permissions.add(p));
+        }
+      }
     }
-    for (const r of roleCodes) {
-      const perms = ROLE_BASE_PERMISSIONS[r] ?? [];
-      perms.forEach((p) => permissions.add(p));
-    }
+
     return Array.from(permissions);
   }
 

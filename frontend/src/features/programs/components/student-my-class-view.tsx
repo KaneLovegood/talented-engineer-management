@@ -1,111 +1,36 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Calendar,
-  ExternalLink,
-  GraduationCap,
-  Info,
-  Lock,
-  Mail,
-  Phone,
-  Save,
-  ShieldCheck,
-  Users,
-  UsersRound,
-} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ExternalLink, GraduationCap, Info, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { updateMyStudentProfile } from '@/features/programs/api/programs.api';
-import {
-  myClassQueryOptions,
-  myProfileQueryOptions,
-  programQueryKeys,
-} from '@/features/programs/hooks/programs.queries';
-import type { UpdateMyProfileInput } from '@/features/programs/types/programs.types';
-import { getApiErrorMessage } from '@/lib/api-error';
-import { notification } from '@/lib/notification';
+import { myClassQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 export function StudentMyClassView() {
   const { user } = useRbac();
-  const queryClient = useQueryClient();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
 
-  const profileQuery = useQuery(myProfileQueryOptions(isStudent));
   const myClassQuery = useQuery(myClassQueryOptions(isStudent));
 
-  const profile = profileQuery.data;
   const enrolledProgram = myClassQuery.data?.program ?? null;
   const myClass = myClassQuery.data?.class ?? null;
-
-  // Form states for profile editing & publish options
-  const [phone, setPhone] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
-  const [publishEmail, setPublishEmail] = useState(false);
-  const [publishPhone, setPublishPhone] = useState(false);
-  const [publishDob, setPublishDob] = useState(false);
-
-  useEffect(() => {
-    if (profile) {
-      setPhone(profile.phone ?? '');
-      setDateOfBirth(profile.dateOfBirth ?? '');
-      const published = new Set(profile.publishedFields ?? []);
-      setPublishEmail(published.has('institutionalEmail'));
-      setPublishPhone(published.has('phone'));
-      setPublishDob(published.has('dateOfBirth'));
-    }
-  }, [profile]);
-
-  const updateProfileMutation = useMutation({
-    mutationFn: (input: UpdateMyProfileInput) => updateMyStudentProfile(input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.myProfile() });
-      notification.success('Đã lưu thông tin và cấu hình quyền riêng tư thành công.');
-    },
-    onError: (error) => {
-      notification.error(
-        getApiErrorMessage(error, { fallback: 'Không thể cập nhật thông tin hồ sơ.' }),
-      );
-    },
-  });
 
   if (!isStudent) {
     return <AccessDeniedView />;
   }
 
-  if (profileQuery.isLoading || myClassQuery.isLoading) {
+  if (myClassQuery.isLoading) {
     return (
       <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={2} label="Đang tải thông tin lớp của bạn..." />
+          <CardGridSkeleton count={1} label="Đang tải thông tin lớp của bạn..." />
         </div>
       </main>
     );
-  }
-
-  function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    const publishedFields: string[] = [];
-    if (publishEmail) {
-      publishedFields.push('institutionalEmail');
-    }
-    if (publishPhone) {
-      publishedFields.push('phone');
-    }
-    if (publishDob) {
-      publishedFields.push('dateOfBirth');
-    }
-
-    updateProfileMutation.mutate({
-      dateOfBirth: dateOfBirth ? dateOfBirth : undefined,
-      phone: phone.trim() || undefined,
-      publishedFields,
-    });
   }
 
   return (
@@ -190,142 +115,6 @@ export function StudentMyClassView() {
               </div>
             </div>
           )}
-        </div>
-
-        {/* Personal Profile & Privacy Settings */}
-        <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-          <div className="border-b border-slate-100 pb-3">
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <ShieldCheck className="text-accent size-5" />
-              Hồ sơ sinh viên & Cài đặt quyền riêng tư
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Bạn cùng lớp luôn thấy Họ tên và Mã sinh viên. Bạn có thể chủ động chọn những trường
-              thông tin muốn công khai cho bạn cùng lớp.
-            </p>
-          </div>
-
-          <form onSubmit={handleSaveProfile} className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              {/* Readonly Identifiers */}
-              <div>
-                <label className="block flex items-center gap-1 text-xs font-semibold text-slate-700">
-                  <Lock className="size-3 text-slate-400" /> MÃ SINH VIÊN (MSSV)
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={profile?.studentCode ?? user?.institutionalCode ?? ''}
-                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-bold text-slate-700"
-                />
-              </div>
-
-              <div>
-                <label className="block flex items-center gap-1 text-xs font-semibold text-slate-700">
-                  <Lock className="size-3 text-slate-400" /> HỌ VÀ TÊN
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={profile?.name ?? user?.name ?? ''}
-                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700"
-                />
-              </div>
-            </div>
-
-            {/* Configurable Publish Fields */}
-            <div className="space-y-4 pt-2">
-              {/* Institutional Email */}
-              <div className="space-y-2 rounded-xl border border-slate-200 p-4">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <Mail className="text-accent size-4" /> EMAIL SINH VIÊN
-                    </label>
-                    <p className="mt-0.5 text-xs font-medium text-slate-900">
-                      {profile?.institutionalEmail ?? user?.email ?? '—'}
-                    </p>
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none">
-                    <input
-                      type="checkbox"
-                      checked={publishEmail}
-                      onChange={(e) => setPublishEmail(e.target.checked)}
-                      className="text-accent focus:ring-accent size-4 rounded border-slate-300"
-                    />
-                    Công khai cho bạn cùng lớp
-                  </label>
-                </div>
-              </div>
-
-              {/* Phone Number */}
-              <div className="space-y-2 rounded-xl border border-slate-200 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="max-w-sm flex-1">
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <Phone className="text-accent size-4" /> SỐ ĐIỆN THOẠI
-                    </label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="VD: 0912345678"
-                      className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
-                    />
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-2 self-end text-xs font-medium text-slate-700 select-none sm:self-center">
-                    <input
-                      type="checkbox"
-                      checked={publishPhone}
-                      onChange={(e) => setPublishPhone(e.target.checked)}
-                      className="text-accent focus:ring-accent size-4 rounded border-slate-300"
-                    />
-                    Công khai cho bạn cùng lớp
-                  </label>
-                </div>
-              </div>
-
-              {/* Date of Birth */}
-              <div className="space-y-2 rounded-xl border border-slate-200 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="max-w-sm flex-1">
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <Calendar className="text-accent size-4" /> NGÀY SINH
-                    </label>
-                    <input
-                      type="date"
-                      value={dateOfBirth}
-                      onChange={(e) => setDateOfBirth(e.target.value)}
-                      className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
-                    />
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-2 self-end text-xs font-medium text-slate-700 select-none sm:self-center">
-                    <input
-                      type="checkbox"
-                      checked={publishDob}
-                      onChange={(e) => setPublishDob(e.target.checked)}
-                      className="text-accent focus:ring-accent size-4 rounded border-slate-300"
-                    />
-                    Công khai cho bạn cùng lớp
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-3">
-              <Button
-                type="submit"
-                disabled={updateProfileMutation.isPending}
-                className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs text-white"
-              >
-                <Save className="mr-1.5 size-4" />
-                {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
-              </Button>
-            </div>
-          </form>
         </div>
       </div>
     </main>

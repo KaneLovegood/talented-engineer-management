@@ -272,6 +272,8 @@ export function AdmissionCycleApplicationsView() {
   }, [tabParam]);
 
   const appTabParam = searchParams.get('appTab');
+  // Tab con trong danh sách hồ sơ: chờ duyệt / đã duyệt + lọc kết quả ở tab đã duyệt.
+  const [appListTab, setAppListTab] = useState<'PENDING' | 'DECIDED'>('PENDING');
 
   useEffect(() => {
     if (appTabParam === 'decided') {
@@ -284,8 +286,6 @@ export function AdmissionCycleApplicationsView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatusParam);
   const [methodFilter, setMethodFilter] = useState('ALL');
-  // Tab con trong danh sách hồ sơ: chờ duyệt / đã duyệt + lọc kết quả ở tab đã duyệt.
-  const [appListTab, setAppListTab] = useState<'PENDING' | 'DECIDED'>('PENDING');
   const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'PASSED' | 'RESUBMIT'>('ALL');
 
   // Hồ sơ đã có quyết định thì qua tab "Đã duyệt", còn lại ở "Chờ duyệt".

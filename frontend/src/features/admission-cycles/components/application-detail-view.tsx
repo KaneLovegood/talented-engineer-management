@@ -31,15 +31,15 @@ import {
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
+import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { openEvidenceReviewTab } from '@/features/scoring/utils/evidence-review-tab';
-import { notification } from '@/lib/notification';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
 const statusDisplayNames: Record<string, string> = {
@@ -284,7 +284,7 @@ export function ApplicationDetailView() {
                 </span>
               </div>
 
-              <div className="min-h-0 flex-1 no-scrollbar space-y-3 overflow-y-auto p-4">
+              <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
                 {submittedCriteria.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
                     Sinh viên chưa nộp tiêu chí nào.
@@ -431,7 +431,7 @@ export function ApplicationDetailView() {
                 <X className="size-4" />
               </button>
             </div>
-            <div className="flex-1 no-scrollbar overflow-y-auto bg-slate-100 p-4 sm:p-6">
+            <div className="no-scrollbar flex-1 overflow-y-auto bg-slate-100 p-4 sm:p-6">
               <div className="mx-auto max-w-[850px] rounded-xl bg-white p-6 shadow-md sm:p-8">
                 <KstnApplicationLetterPreview
                   achievements={letterAchievements as any}
@@ -480,7 +480,7 @@ export function ApplicationDetailView() {
                 <X className="size-4" />
               </button>
             </div>
-            <div className="flex-1 no-scrollbar overflow-y-auto bg-slate-100 p-4 sm:p-6">
+            <div className="no-scrollbar flex-1 overflow-y-auto bg-slate-100 p-4 sm:p-6">
               <div className="mx-auto max-w-[850px] rounded-xl bg-white p-6 shadow-md sm:p-8">
                 <StudyPlanDocument
                   defaultAcademicYear={cycle?.academicYear}
