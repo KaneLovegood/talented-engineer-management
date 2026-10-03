@@ -21,7 +21,7 @@ export function DashboardPageShell({ children }: DashboardPageShellProps) {
             <DashboardHeader
               roleCodes={user.roleCodes}
               userName={user.name}
-              avatarUrl={(user as Record<string, any>).avatarUrl}
+              avatarUrl={user.avatarUrl}
               isLoggingOut={isLoggingOut}
               onLogout={logout}
             />

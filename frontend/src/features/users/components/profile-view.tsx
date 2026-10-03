@@ -5,10 +5,10 @@ import {
   Briefcase,
   Building2,
   Calendar,
-  CheckCircle2,
   ExternalLink,
   GraduationCap,
   Info,
+  KeyRound,
   Layers,
   Mail,
   MapPin,
@@ -20,7 +20,6 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 
@@ -41,6 +40,8 @@ import type {
   StudentProfile,
   UpdateMyProfileInput,
 } from '@/features/programs/types/programs.types';
+import { ChangePasswordDialog } from '@/features/users/components/change-password-dialog';
+import { ProfileAvatar } from '@/features/users/components/profile-avatar';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { cn } from '@/lib/utils';
@@ -363,6 +364,7 @@ export function ProfileView() {
   const majorMap = new Map((creationOptions?.majors ?? []).map((m) => [m.code, m]));
 
   const [isHighlighted, setIsHighlighted] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -414,19 +416,7 @@ export function ProfileView() {
         <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
-              <div className="relative">
-                <Image
-                  src="/default-avatar.svg"
-                  alt={user.name}
-                  width={80}
-                  height={80}
-                  priority
-                  className="size-20 rounded-full border-2 border-slate-100 object-cover shadow-xs"
-                />
-                <span className="absolute right-0 bottom-0 grid size-5 place-items-center rounded-full bg-emerald-500 ring-2 ring-white">
-                  <CheckCircle2 className="size-3.5 text-white" />
-                </span>
-              </div>
+              <ProfileAvatar user={user} />
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-xl font-bold text-slate-900">{user.name}</h2>
@@ -448,6 +438,19 @@ export function ProfileView() {
                   </span>
                 </div>
               </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsChangePasswordOpen(true)}
+                className="gap-2 border-slate-200 text-xs font-semibold text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50"
+              >
+                <KeyRound className="size-3.5 text-slate-500" />
+                Đổi mật khẩu
+              </Button>
             </div>
           </div>
         </div>
@@ -765,6 +768,11 @@ export function ProfileView() {
           </div>
         )}
       </div>
+
+      <ChangePasswordDialog
+        isOpen={isChangePasswordOpen}
+        onClose={() => setIsChangePasswordOpen(false)}
+      />
     </main>
   );
 }

@@ -95,6 +95,10 @@ export class AuthSessionsRepository {
     await this.authSessionModel.deleteOne({ sessionId: id }).exec();
   }
 
+  async revokeAllForUser(userId: string): Promise<void> {
+    await this.authSessionModel.deleteMany({ userId }).exec();
+  }
+
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
   }

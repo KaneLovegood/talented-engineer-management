@@ -5,9 +5,13 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { StorageModule } from '../storage/storage.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthorizationEngineService } from './authorization-engine.service';
+import { ForgotPasswordController } from './forgot-password.controller';
+import { ForgotPasswordService } from './forgot-password.service';
+import { ForgotPasswordStore } from './forgot-password.store';
 import { AccessTokenGuard } from './guards/access-token.guard';
 import { LoginAttemptsService } from './login-attempts.service';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
@@ -28,6 +32,7 @@ import { StudentRegistrationStore } from './student-registration.store';
 
 @Module({
   imports: [
+    StorageModule,
     JwtModule.register({}),
     MongooseModule.forFeature([
       { name: AuthSessionEntity.name, schema: AuthSessionSchema },
@@ -42,12 +47,14 @@ import { StudentRegistrationStore } from './student-registration.store';
       { name: FacultyEntity.name, schema: FacultySchema },
     ]),
   ],
-  controllers: [AuthController, StudentRegistrationController],
+  controllers: [AuthController, StudentRegistrationController, ForgotPasswordController],
   providers: [
     AccessTokenGuard,
     AuthService,
     AuthorizationEngineService,
     AuthSessionsRepository,
+    ForgotPasswordService,
+    ForgotPasswordStore,
     LoginAttemptsService,
     StudentRegistrationService,
     StudentRegistrationStore,
