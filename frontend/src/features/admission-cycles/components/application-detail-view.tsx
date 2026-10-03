@@ -51,8 +51,8 @@ import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { apiClient } from '@/features/auth/api/auth.api';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import { InlineThreadBox } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/inline-thread-box';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -283,12 +283,14 @@ export function ApplicationDetailView() {
   // lại khi người dùng tự bấm vào dropdown.
   const prevItem =
     selectedIndex > 0
-      ? [...orderedCriteria].slice(0, selectedIndex).reverse().find((c: any) => isActionableItem(c)) ?? null
+      ? ([...orderedCriteria]
+          .slice(0, selectedIndex)
+          .reverse()
+          .find((c: any) => isActionableItem(c)) ?? null)
       : null;
   const nextItem =
-    orderedCriteria.find(
-      (c: any, idx: number) => idx > selectedIndex && isActionableItem(c),
-    ) ?? null;
+    orderedCriteria.find((c: any, idx: number) => idx > selectedIndex && isActionableItem(c)) ??
+    null;
 
   const selectedCriterion = selectedItem?.criterion ?? null;
   const selectedAch = selectedItem?.matchedAch ?? null;
@@ -368,9 +370,7 @@ export function ApplicationDetailView() {
   const hasResubmissionRequest = submittedCriteria.some(
     (c: any) => c.reviewStatus === 'NEEDS_SUPPLEMENT',
   );
-  const hasRejectedCriterion = submittedCriteria.some(
-    (c: any) => c.reviewStatus === 'REJECTED',
-  );
+  const hasRejectedCriterion = submittedCriteria.some((c: any) => c.reviewStatus === 'REJECTED');
   // Trạng thái tổng hợp theo tiến độ duyệt từng tiêu chí (hiển thị ở header).
   const progressPill = hasRejectedCriterion
     ? { label: 'Từ chối', className: 'border-rose-200 bg-rose-50 text-rose-700' }
@@ -380,9 +380,7 @@ export function ApplicationDetailView() {
         ? { label: 'Hợp lệ', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' }
         : null;
   const canFinishReview =
-    allSubmittedApproved ||
-    hasResubmissionRequest ||
-    (hasCommentDrafts && allDecidedOrDraft);
+    allSubmittedApproved || hasResubmissionRequest || (hasCommentDrafts && allDecidedOrDraft);
   const needsSupplementFinish = hasResubmissionRequest || hasCommentDrafts;
 
   const [showFinishModal, setShowFinishModal] = useState(false);
@@ -718,7 +716,6 @@ export function ApplicationDetailView() {
     }));
   };
 
-
   const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
     try {
       setIsLoadingFileId(file.fileId);
@@ -857,10 +854,14 @@ export function ApplicationDetailView() {
                   : 'Trạng thái hồ sơ'
               }
               className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                progressPill ? progressPill.className : 'border-amber-200 bg-amber-50 text-amber-800'
+                progressPill
+                  ? progressPill.className
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
               }`}
             >
-              {progressPill ? progressPill.label : statusDisplayNames[detail.status] || detail.status}
+              {progressPill
+                ? progressPill.label
+                : statusDisplayNames[detail.status] || detail.status}
             </span>
             <Button
               type="button"
@@ -928,7 +929,11 @@ export function ApplicationDetailView() {
                     type="button"
                     disabled={!prevItem}
                     onClick={() => prevItem && setSelectedCode(prevItem.criterion.code)}
-                    title={prevItem ? `Tiêu chí chưa xong trước đó: ${prevItem.criterion.name}` : 'Không còn tiêu chí chưa xong phía trước'}
+                    title={
+                      prevItem
+                        ? `Tiêu chí chưa xong trước đó: ${prevItem.criterion.name}`
+                        : 'Không còn tiêu chí chưa xong phía trước'
+                    }
                     aria-label="Xem tiêu chí chưa xong trước đó"
                     className="text-accent hover:border-accent/40 hover:bg-accent/5 grid size-9 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -938,7 +943,11 @@ export function ApplicationDetailView() {
                     type="button"
                     disabled={!nextItem}
                     onClick={() => nextItem && setSelectedCode(nextItem.criterion.code)}
-                    title={nextItem ? `Tiêu chí chưa xong kế tiếp: ${nextItem.criterion.name}` : 'Không còn tiêu chí chưa xong kế tiếp'}
+                    title={
+                      nextItem
+                        ? `Tiêu chí chưa xong kế tiếp: ${nextItem.criterion.name}`
+                        : 'Không còn tiêu chí chưa xong kế tiếp'
+                    }
                     aria-label="Xem tiêu chí chưa xong kế tiếp"
                     className="text-accent hover:border-accent/40 hover:bg-accent/5 grid size-9 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -953,21 +962,26 @@ export function ApplicationDetailView() {
                     id="criterion-viewer-select"
                     value={selectedCode ?? ''}
                     onChange={(e) => setSelectedCode(e.target.value || null)}
-                    className="h-10 w-auto min-w-64 max-w-[min(560px,100%)] cursor-pointer text-xs font-semibold"
+                    className="h-10 w-auto max-w-[min(560px,100%)] min-w-64 cursor-pointer text-xs font-semibold"
                   >
                     <option value="">Hãy chọn tiêu chí để xem...</option>
                     {orderedCriteria
                       .filter((item: any) => item.hasSubmission)
                       .map((item: any) => {
-                      const done = isDoneItem(item);
-                      const statusText = item.hasSubmission
-                        ? reviewStatusNames[item.reviewStatus] || item.reviewStatus
-                        : 'Chưa khai báo';
-                      return (
-                        <option key={item.criterion.id || item.criterion.code} value={item.criterion.code}>
-                          {done ? '✓ ' : ''}{item.criterion.name}{item.criterion.isMandatory ? ' (Bắt buộc)' : ''} — {statusText}
-                        </option>
-                      );
+                        const done = isDoneItem(item);
+                        const statusText = item.hasSubmission
+                          ? reviewStatusNames[item.reviewStatus] || item.reviewStatus
+                          : 'Chưa khai báo';
+                        return (
+                          <option
+                            key={item.criterion.id || item.criterion.code}
+                            value={item.criterion.code}
+                          >
+                            {done ? '✓ ' : ''}
+                            {item.criterion.name}
+                            {item.criterion.isMandatory ? ' (Bắt buộc)' : ''} — {statusText}
+                          </option>
+                        );
                       })}
                   </Select>
                 </div>
@@ -991,7 +1005,9 @@ export function ApplicationDetailView() {
                     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-bold text-slate-900">{selectedCriterion.name}</h3>
+                          <h3 className="text-sm font-bold text-slate-900">
+                            {selectedCriterion.name}
+                          </h3>
                           {selectedCriterion.isMandatory ? (
                             <span className="rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold tracking-wide text-rose-700 uppercase">
                               Bắt buộc
@@ -1037,8 +1053,8 @@ export function ApplicationDetailView() {
                         <div className="mt-3 flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-800">
                           <Pencil className="size-3.5 shrink-0" />
                           <span>
-                            Chế độ bình luận — trỏ bút vào trường hoặc tệp cần góp ý rồi bấm để
-                            ghim bình luận
+                            Chế độ bình luận — trỏ bút vào trường hoặc tệp cần góp ý rồi bấm để ghim
+                            bình luận
                             {currentThreads.length > 0 ? ` (${currentThreads.length} nháp)` : ''}.
                           </span>
                         </div>
@@ -1095,7 +1111,8 @@ export function ApplicationDetailView() {
                           <div className="mt-2 grid gap-2 sm:grid-cols-2">
                             {evidenceFiles.map((file: any) => {
                               const fileId = file.fileId || file.id;
-                              const fileName = file.originalName || file.name || 'Minh chứng đính kèm';
+                              const fileName =
+                                file.originalName || file.name || 'Minh chứng đính kèm';
                               if (!fileId) {
                                 return null;
                               }
@@ -1119,13 +1136,16 @@ export function ApplicationDetailView() {
                                       commentMode &&
                                       !isFileComposerOpen &&
                                       fileThreadList.length === 0
-                                        ? ' hover:border-blue-400 hover:ring-1 hover:ring-blue-200'
+                                        ? 'hover:border-blue-400 hover:ring-1 hover:ring-blue-200'
                                         : ''
                                     }`}
                                   >
                                     <div className="flex min-w-0 items-center gap-2">
                                       <FileText className="text-accent size-4 shrink-0" />
-                                      <span className="truncate font-medium text-slate-800" title={fileName}>
+                                      <span
+                                        className="truncate font-medium text-slate-800"
+                                        title={fileName}
+                                      >
                                         {fileName}
                                       </span>
                                     </div>
@@ -1172,7 +1192,10 @@ export function ApplicationDetailView() {
                                         disabled={isLoadingFileId === fileId}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          void handlePreviewFile({ fileId, originalName: fileName });
+                                          void handlePreviewFile({
+                                            fileId,
+                                            originalName: fileName,
+                                          });
                                         }}
                                         className="text-accent hover:border-accent-line hover:bg-accent-soft grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white transition-colors disabled:opacity-50"
                                         title="Xem trực tiếp tệp"
@@ -1188,7 +1211,10 @@ export function ApplicationDetailView() {
                                         type="button"
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          void handleDownloadFile({ fileId, originalName: fileName });
+                                          void handleDownloadFile({
+                                            fileId,
+                                            originalName: fileName,
+                                          });
                                         }}
                                         className="grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                                         title="Tải về"
@@ -1230,12 +1256,10 @@ export function ApplicationDetailView() {
                       Dùng nút cây bút ở giữa cạnh phải màn hình để chấm điểm, duyệt đạt/từ chối
                       hoặc ghim bình luận vào từng trường cần bổ sung.
                     </p>
-
                   </div>
                 )}
               </div>
             </section>
-
           </div>
         </div>
       </div>
@@ -1317,8 +1341,8 @@ export function ApplicationDetailView() {
                 {commentMode ? (
                   <>
                     <p className="text-[11px] leading-relaxed text-slate-500">
-                      Trỏ bút vào trường hoặc tệp cần góp ý rồi bấm để ghim bình luận ngay bên
-                      dưới. Bình luận được lưu nháp trên form — nhấn Xong để gửi cho sinh viên.
+                      Trỏ bút vào trường hoặc tệp cần góp ý rồi bấm để ghim bình luận ngay bên dưới.
+                      Bình luận được lưu nháp trên form — nhấn Xong để gửi cho sinh viên.
                     </p>
 
                     {selectedAch?.reviewerComment && currentThreads.length === 0 && (
@@ -1335,7 +1359,10 @@ export function ApplicationDetailView() {
                     {currentThreads.length > 0 && (
                       <div className="space-y-2">
                         {currentThreads.map((t, i) => (
-                          <div key={`${t.fieldKey}-${t.at}`} className="rounded-xl border border-slate-200 p-2.5">
+                          <div
+                            key={`${t.fieldKey}-${t.at}`}
+                            className="rounded-xl border border-slate-200 p-2.5"
+                          >
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate text-[11px] font-bold text-amber-700">
                                 {t.fieldLabel}
@@ -1360,8 +1387,8 @@ export function ApplicationDetailView() {
 
                     {currentThreads.length === 0 && (
                       <p className="rounded-xl border border-dashed border-slate-300 px-3 py-2.5 text-center text-[11px] text-slate-400">
-                        Chưa có bình luận nào — trỏ bút vào trường hoặc tệp cần góp ý trong biểu
-                        mẫu rồi bấm để ghim.
+                        Chưa có bình luận nào — trỏ bút vào trường hoặc tệp cần góp ý trong biểu mẫu
+                        rồi bấm để ghim.
                       </p>
                     )}
 
@@ -1531,41 +1558,41 @@ export function ApplicationDetailView() {
                         </div>
                       </>
                     ) : (
-                    <div className="grid gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={decisionBusy !== null}
-                        onClick={() => handleMenuDecision('APPROVED')}
-                        className="cursor-pointer bg-emerald-600/90 text-xs font-semibold text-white hover:bg-emerald-700"
-                      >
-                        <CheckCircle2 className="mr-1.5 size-3.5" /> Chấm đạt
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={decisionBusy !== null}
-                        onClick={() => {
-                          setCommentMode(true);
-                          setReviewPanelOpen(false);
-                        }}
-                        className="w-full cursor-pointer border-amber-300 text-xs font-semibold text-amber-700 hover:bg-amber-50"
-                      >
-                        <MessageSquarePlus className="mr-1.5 size-3.5" />
-                        Bình luận từng trường
-                        {currentThreads.length > 0 ? ` (${currentThreads.length})` : ''}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={decisionBusy !== null}
-                        onClick={() => handleMenuDecision('REJECTED')}
-                        className="cursor-pointer border-rose-300 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                      >
-                        Từ chối
-                      </Button>
+                      <div className="grid gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={decisionBusy !== null}
+                          onClick={() => handleMenuDecision('APPROVED')}
+                          className="cursor-pointer bg-emerald-600/90 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          <CheckCircle2 className="mr-1.5 size-3.5" /> Chấm đạt
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={decisionBusy !== null}
+                          onClick={() => {
+                            setCommentMode(true);
+                            setReviewPanelOpen(false);
+                          }}
+                          className="w-full cursor-pointer border-amber-300 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+                        >
+                          <MessageSquarePlus className="mr-1.5 size-3.5" />
+                          Bình luận từng trường
+                          {currentThreads.length > 0 ? ` (${currentThreads.length})` : ''}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={decisionBusy !== null}
+                          onClick={() => handleMenuDecision('REJECTED')}
+                          className="cursor-pointer border-rose-300 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        >
+                          Từ chối
+                        </Button>
                       </div>
                     )}
                   </>

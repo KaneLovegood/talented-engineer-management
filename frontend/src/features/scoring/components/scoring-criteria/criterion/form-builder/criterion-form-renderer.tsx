@@ -590,7 +590,7 @@ export function CriterionFormRenderer({
                     : annotateCount > 0
                       ? 'border-amber-300 ring-1 ring-amber-200'
                       : 'border-line'
-              }${isHoverTarget ? ' hover:border-blue-400 hover:ring-1 hover:ring-blue-200' : ''}`}
+              }${isHoverTarget ? 'hover:border-blue-400 hover:ring-1 hover:ring-blue-200' : ''}`}
             >
               {/* Question Label */}
               <div className="mb-3 flex items-start justify-between gap-2">

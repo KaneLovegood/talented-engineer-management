@@ -352,10 +352,7 @@ export function AdmissionCycleApplicationsView() {
   // Cho vào lớp là bước riêng sau duyệt đạt: sinh viên đạt (mọi tiêu chí đã
   // nộp đều Hợp lệ + đủ tiêu chí bắt buộc), hồ sơ đã duyệt đạt và chưa vào lớp.
   const canAdmitApp = (app: any) =>
-    readyForClassIds.has(app.id) &&
-    canApprove &&
-    app.status === 'APPROVED' &&
-    !app.enrolled;
+    readyForClassIds.has(app.id) && canApprove && app.status === 'APPROVED' && !app.enrolled;
 
   // Các sinh viên đạt điều kiện để cho vào lớp hàng loạt (theo tab + bộ lọc
   // đang hiển thị, áp dụng cho cả tab chờ duyệt lẫn tab đã duyệt).
