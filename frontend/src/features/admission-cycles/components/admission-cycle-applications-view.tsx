@@ -42,6 +42,7 @@ import {
 import { CardGridSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   type ApplicationReviewDecision,
+  enrollReviewerApplication,
   getCycleCriteriaAppraisal,
   getReviewerApplicationDetails,
   getReviewerApplications,
@@ -167,7 +168,7 @@ export function AdmissionCycleApplicationsView() {
 
   const [admitApp, setAdmitApp] = useState<any | null>(null);
   const admitMutation = useMutation({
-    mutationFn: (app: any) => updateReviewerApplicationStatus(app.id, 'APPROVED'),
+    mutationFn: (app: any) => enrollReviewerApplication(app.id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
       void queryClient.invalidateQueries({
@@ -176,7 +177,7 @@ export function AdmissionCycleApplicationsView() {
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
       });
-      notification.success('Đã cho sinh viên vào lớp (phê duyệt đạt).');
+      notification.success('Đã cho sinh viên vào lớp.');
       setAdmitApp(null);
     },
     onError: (err) => {
@@ -188,7 +189,7 @@ export function AdmissionCycleApplicationsView() {
   const bulkAdmitMutation = useMutation({
     mutationFn: async (apps: any[]) => {
       const settled = await Promise.allSettled(
-        apps.map((app) => updateReviewerApplicationStatus(app.id, 'APPROVED')),
+        apps.map((app) => enrollReviewerApplication(app.id)),
       );
       return {
         failed: settled.filter((r) => r.status === 'rejected').length,
@@ -348,10 +349,20 @@ export function AdmissionCycleApplicationsView() {
   const tabSourceApps = appListTab === 'PENDING' ? pendingApplications : decidedApplications;
   const visibleApps = appListTab === 'PENDING' ? filteredPendingApps : filteredDecidedApps;
 
-  // Các sinh viên đạt điều kiện để cho vào lớp hàng loạt (ở tab chờ duyệt).
+  // Cho vào lớp là bước riêng sau duyệt đạt: sinh viên đạt (mọi tiêu chí đã
+  // nộp đều Hợp lệ + đủ tiêu chí bắt buộc), hồ sơ đã duyệt đạt và chưa vào lớp.
+  const canAdmitApp = (app: any) =>
+    readyForClassIds.has(app.id) &&
+    canApprove &&
+    app.status === 'APPROVED' &&
+    !app.enrolled;
+
+  // Các sinh viên đạt điều kiện để cho vào lớp hàng loạt (theo tab + bộ lọc
+  // đang hiển thị, áp dụng cho cả tab chờ duyệt lẫn tab đã duyệt).
   const bulkAdmitTargets = useMemo(
-    () => filteredPendingApps.filter((app: any) => readyForClassIds.has(app.id)),
-    [filteredPendingApps, readyForClassIds],
+    () => visibleApps.filter((app: any) => canAdmitApp(app)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visibleApps, readyForClassIds, canApprove],
   );
 
   const isFilterActive =
@@ -1064,12 +1075,12 @@ export function AdmissionCycleApplicationsView() {
               </div>
             </section>
 
-            {/* Nút cho tất cả sinh viên đạt vào lớp cùng lúc (tab chờ duyệt) */}
-            {appListTab === 'PENDING' && canApprove && bulkAdmitTargets.length > 0 && (
+            {/* Nút cho nhanh toàn bộ sinh viên đạt vào lớp (cả 2 tab) */}
+            {canApprove && bulkAdmitTargets.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
                 <p className="text-xs text-emerald-900">
-                  Có <strong>{bulkAdmitTargets.length}</strong> sinh viên đạt điều kiện. Cho tất cả
-                  vào lớp cùng lúc thay vì duyệt từng hồ sơ.
+                  Có <strong>{bulkAdmitTargets.length}</strong> sinh viên đã duyệt đạt nhưng chưa
+                  vào lớp trong danh sách đang hiển thị. Cho tất cả vào lớp cùng lúc.
                 </p>
                 <button
                   type="button"
@@ -1199,14 +1210,20 @@ export function AdmissionCycleApplicationsView() {
                             {/* Trạng thái hồ sơ */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
                               <div className="inline-flex flex-col items-center gap-1">
-                                <span
-                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                    statusClassNames[app.status] ||
-                                    'border border-slate-200 bg-slate-100 text-slate-600'
-                                  }`}
-                                >
-                                  {statusDisplayNames[app.status] || app.status}
-                                </span>
+                                {app.enrolled ? (
+                                  <span className="inline-block rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                    Đã vào lớp
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                      statusClassNames[app.status] ||
+                                      'border border-slate-200 bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {statusDisplayNames[app.status] || app.status}
+                                  </span>
+                                )}
                                 {app.requiresCriteriaResubmission && (
                                   <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
                                     Cần nộp lại tiêu chí
@@ -1254,18 +1271,15 @@ export function AdmissionCycleApplicationsView() {
                                       <span>Xem kế hoạch học tập</span>
                                     </DropdownMenuItem>
 
-                                    {readyForClassIds.has(app.id) &&
-                                      canApprove &&
-                                      app.status !== 'APPROVED' &&
-                                      app.status !== 'REJECTED' && (
-                                        <>
-                                          <DropdownMenuSeparator />
-                                          <DropdownMenuItem onClick={() => setAdmitApp(app)}>
-                                            <UserPlus className="size-3.5 text-emerald-600" />
-                                            <span>Cho vào lớp</span>
-                                          </DropdownMenuItem>
-                                        </>
-                                      )}
+                                    {canAdmitApp(app) && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onClick={() => setAdmitApp(app)}>
+                                          <UserPlus className="size-3.5 text-emerald-600" />
+                                          <span>Cho vào lớp</span>
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
 
                                     {isPaper && !isPaperReceived && hasUpdatePermission && (
                                       <>
@@ -1691,7 +1705,7 @@ export function AdmissionCycleApplicationsView() {
           onConfirm={() => admitApp && admitMutation.mutate(admitApp)}
           isLoading={admitMutation.isPending}
           title="Cho sinh viên vào lớp"
-          description={`Xác nhận phê duyệt đạt và cho sinh viên ${admitApp?.studentName || ''} (MSSV: ${admitApp?.studentCode || ''}) vào lớp tài năng?`}
+          description={`Xác nhận cho sinh viên ${admitApp?.studentName || ''} (MSSV: ${admitApp?.studentCode || ''}) vào lớp tài năng? Sinh viên sẽ được gán nhãn đã vào lớp.`}
           confirmText="Cho vào lớp"
           cancelText="Hủy"
         />
@@ -1702,8 +1716,8 @@ export function AdmissionCycleApplicationsView() {
           onClose={() => setIsBulkAdmitOpen(false)}
           onConfirm={() => bulkAdmitMutation.mutate(bulkAdmitTargets)}
           isLoading={bulkAdmitMutation.isPending}
-          title="Cho sinh viên đạt vào lớp"
-          description={`Xác nhận phê duyệt đạt và cho ${bulkAdmitTargets.length} sinh viên đạt điều kiện vào lớp tài năng? Các hồ sơ này sẽ chuyển qua tab Đã duyệt.`}
+          title="Cho sinh viên vào lớp"
+          description={`Xác nhận cho ${bulkAdmitTargets.length} sinh viên đã duyệt đạt vào lớp tài năng?`}
           confirmText="Cho vào lớp"
           cancelText="Hủy"
         />

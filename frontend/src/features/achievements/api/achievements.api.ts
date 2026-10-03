@@ -311,6 +311,10 @@ export async function reviewApplicationAchievement(
 
 export type ApplicationReviewDecision = 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT' | 'PENDING';
 
+export async function enrollReviewerApplication(id: string): Promise<any> {
+  return (await apiClient.post<any>(`/reviewer/applications/${id}/enroll`)).data;
+}
+
 export async function updateReviewerApplicationStatus(
   id: string,
   status: ApplicationReviewDecision,

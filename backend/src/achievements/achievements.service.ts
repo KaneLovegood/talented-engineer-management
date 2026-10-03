@@ -3556,6 +3556,45 @@ export class AchievementsService implements OnModuleInit {
     }
     const criteriaByVersion = new Map<string, any[]>();
 
+    // Sinh viên nào đã vào lớp (enrollment ACTIVE) — gom theo chương trình để
+    // gắn nhãn "Đã vào lớp" mà không cần N+1 query.
+    const enrolledKeys = new Set<string>();
+    if (applications.length > 0) {
+      const listedCycles = await this.evaluationCycleModel
+        .find({
+          _id: { $in: [...new Set(applications.map((app) => app.evaluationCycleId))] },
+        })
+        .select({ programId: 1 })
+        .lean()
+        .exec();
+      const programByCycle = new Map<string, string>(
+        listedCycles.map((item: any) => [String(item._id), String(item.programId)]),
+      );
+      const studentIdsByProgram = new Map<string, Set<string>>();
+      for (const app of applications) {
+        const programId = programByCycle.get(String(app.evaluationCycleId));
+        if (!programId || !app.studentId) {
+          continue;
+        }
+        let bucket = studentIdsByProgram.get(programId);
+        if (!bucket) {
+          bucket = new Set<string>();
+          studentIdsByProgram.set(programId, bucket);
+        }
+        bucket.add(String(app.studentId));
+      }
+      for (const [programId, studentIds] of studentIdsByProgram) {
+        const actives = await this.programEnrollmentModel
+          .find({ programId, status: 'ACTIVE', studentId: { $in: [...studentIds] } })
+          .select({ programId: 1, studentId: 1 })
+          .lean()
+          .exec();
+        for (const enrollment of actives) {
+          enrolledKeys.add(`${String(enrollment.programId)}:::${String(enrollment.studentId)}`);
+        }
+      }
+    }
+
     for (const app of applications) {
       const student = await this.authUserModel.findById(app.studentId).exec();
 
@@ -3616,8 +3655,10 @@ export class AchievementsService implements OnModuleInit {
         }
       }
 
+      const resolvedProgramId = String(program?._id ?? cycle?.programId ?? '');
       resultList.push({
         id: app._id,
+        enrolled: enrolledKeys.has(`${resolvedProgramId}:::${String(app.studentId)}`),
         studentId: app.studentId,
         studentName: student?.name ?? 'Sinh viên',
         studentCode: student?.institutionalCode ?? 'N/A',
@@ -4075,7 +4116,10 @@ export class AchievementsService implements OnModuleInit {
     if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
     }
-    this.assertReviewCanProceed(app, cycle);
+    // Cho phép giảng viên chấm lại tiêu chí trên hồ sơ đã chốt (đồng bộ với
+    // updateApplicationStatus vốn đã cho đổi trạng thái hồ sơ đã chốt). Mỗi lần
+    // chấm lại vẫn ghi audit APPLICATION_ACHIEVEMENT_REVIEWED.
+    this.assertReviewCanProceed(app, cycle, true);
 
     const matchedAchs = await this.applicationAchievementModel
       .find({
@@ -4096,7 +4140,7 @@ export class AchievementsService implements OnModuleInit {
         if (!currentApp) {
           throw new NotFoundException('Không tìm thấy hồ sơ.');
         }
-        this.assertReviewCanProceed(currentApp, cycle);
+        this.assertReviewCanProceed(currentApp, cycle, true);
         await this.applicationAchievementModel.updateMany(
           {
             applicationId: id,
@@ -4364,7 +4408,90 @@ export class AchievementsService implements OnModuleInit {
         });
     }
 
+    if (decisionChanged && dto.status === 'NEEDS_SUPPLEMENT') {
+      try {
+        const supplementAchievements = await this.applicationAchievementModel
+          .find({ applicationId: id, reviewStatus: 'NEEDS_SUPPLEMENT' })
+          .select({ criterionCode: 1, reviewerComment: 1 })
+          .lean()
+          .exec();
+        const nameByCode = new Map<string, string>();
+        const ruleSetVersionId = (cycle as { scoringRuleSetVersionId?: string } | null)
+          ?.scoringRuleSetVersionId;
+        if (ruleSetVersionId && supplementAchievements.length > 0) {
+          const criteria = await this.criterionModel
+            .find({
+              code: {
+                $in: [...new Set(supplementAchievements.map((item) => item.criterionCode))],
+              },
+              scoringRuleSetVersionId: ruleSetVersionId,
+            })
+            .select({ code: 1, name: 1 })
+            .lean()
+            .exec();
+          for (const criterion of criteria) {
+            nameByCode.set(criterion.code, criterion.name);
+          }
+        }
+        await this.notificationsService.notifyApplicationNeedsSupplement(
+          id,
+          supplementAchievements.map((item) => ({
+            comment: item.reviewerComment ?? null,
+            criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
+          })),
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send supplement notification for application ${id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+
     return this.getApplicationDetails(user, id);
+  }
+
+  /**
+   * Cho sinh viên đã duyệt đạt vào lớp (ghi danh + phân lớp). Duyệt đạt không
+   * tự ghi danh nữa nên bước này chạy riêng theo nút "Cho vào lớp".
+   */
+  async enrollApplication(user: AuthUser, id: string): Promise<any> {
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
+      throw new ForbiddenException('Bạn không có quyền cho sinh viên này vào lớp.');
+    }
+    this.assertReviewCanProceed(app, cycle, true);
+
+    if (app.status !== 'APPROVED' || approvedResultForCycleType(cycle.type) !== 'ADMITTED') {
+      throw new ConflictException({ code: 'APPLICATION_NOT_APPROVED_FOR_ENROLLMENT' });
+    }
+
+    const outcome = await this.enrollmentsService.applyAdmissionOutcomes([
+      {
+        cycleId: cycle._id,
+        decidedByUserId: user.id,
+        effectiveAt: new Date(),
+        programId: cycle.programId,
+        result: 'ADMITTED',
+        studentId: app.studentId,
+        type: 'ADMISSION',
+      },
+    ]);
+
+    await this.createSystemAdminReviewAudit(user, {
+      action: 'APPLICATION_ENROLLED',
+      afterState: { enrolled: true },
+      beforeState: {},
+      entityId: id,
+      entityType: 'APPLICATION',
+    });
+
+    return { applicationId: id, enrolled: true, outcome };
   }
 
   private async applyDecisionEffect(
@@ -4384,44 +4511,9 @@ export class AchievementsService implements OnModuleInit {
     }
     const appliedAt = new Date();
     if (result === 'ADMITTED') {
-      const existing = await this.enrollmentsService.findActiveEnrollment(
-        application.studentId,
-        cycle.programId,
-        session,
-      );
-      if (existing) {
-        throw new ConflictException({ code: 'STUDENT_ALREADY_ENROLLED' });
-      }
-      await this.enrollmentsService.applyAdmissionOutcomes(
-        [
-          {
-            cycleId: cycle._id,
-            decidedByUserId,
-            effectiveAt: appliedAt,
-            programId: cycle.programId,
-            result: 'ADMITTED',
-            studentId: application.studentId,
-            type: 'ADMISSION',
-          },
-        ],
-        session,
-      );
-      const created = await this.enrollmentsService.findActiveEnrollment(
-        application.studentId,
-        cycle.programId,
-        session,
-      );
-      if (!created || created.entryCycleId !== cycle._id) {
-        throw new ConflictException({ code: 'ADMISSION_ENROLLMENT_NOT_CREATED' });
-      }
-      return {
-        enrollmentId: created._id,
-        classId: created.classId,
-        beforeStatus: null,
-        afterStatus: 'ACTIVE',
-        progressionDecision: null,
-        appliedAt,
-      };
+      // Duyệt đạt KHÔNG tự cho sinh viên vào lớp nữa: giảng viên bấm nút
+      // "Cho vào lớp" (POST /reviewer/applications/:id/enroll) để ghi danh riêng.
+      return null;
     }
     if (!application.enrollmentId) {
       throw new ConflictException({ code: 'ENROLLMENT_NOT_FOUND' });

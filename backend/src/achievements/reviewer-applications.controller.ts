@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
@@ -77,5 +77,11 @@ export class ReviewerApplicationsController {
     @Body() dto: UpdateApplicationDecisionDto,
   ): Promise<any> {
     return this.achievementsService.updateApplicationStatus(user, id, dto);
+  }
+
+  @Post(':id/enroll')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  enroll(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
+    return this.achievementsService.enrollApplication(user, id);
   }
 }
