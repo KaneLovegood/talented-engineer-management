@@ -6,20 +6,19 @@ import {
   ArrowLeft,
   Award,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
-  Download,
   Edit,
+  ExternalLink,
+  Eye,
   FileCheck,
   FileCheck2,
   FileText,
   GraduationCap,
   Lock,
+  MoreVertical,
   PenTool,
   RotateCcw,
   Search,
-  Sparkles,
   UploadCloud,
   UserPlus,
   Users,
@@ -33,22 +32,26 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   type ApplicationReviewDecision,
-  getAchievementTypes,
+  enrollReviewerApplication,
+  getCycleCriteriaAppraisal,
   getReviewerApplicationDetails,
   getReviewerApplications,
-  reviewApplicationAchievement,
   updateReviewerApplicationStatus,
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
-import type {
-  AchievementType,
-  StudyPlanData,
-} from '@/features/achievements/types/achievement.types';
+import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
 import {
   admissionCycleErrorMessage,
   confirmPaperApplication,
@@ -65,10 +68,12 @@ import {
   type CycleApplicationSummary,
   isRosterCycleType,
 } from '@/features/admission-cycles/types/admission-cycle.types';
-import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
-import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
+import {
+  EVIDENCE_REVIEW_RESULT_KEY,
+  openEvidenceReviewTab,
+} from '@/features/scoring/utils/evidence-review-tab';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
@@ -99,190 +104,8 @@ const statusClassNames: Record<string, string> = {
   UNDER_REVIEW: 'bg-blue-50 text-blue-800 border border-blue-200',
 };
 
-const standardFieldLabels: Record<string, string> = {
-  ACCUMULATED_CREDITS: 'Số tín chỉ tích lũy',
-  AWARD_LEVEL: 'Cấp độ giải thưởng',
-  AWARD_RANK: 'Hạng / Giải thưởng',
-  CERTIFICATECODE: 'Số hiệu / Mã chứng chỉ',
-  CERTIFICATE_CODE: 'Số hiệu / Mã chứng chỉ',
-  CREDITS: 'Số tín chỉ',
-  CUMULATIVE_GPA_4: 'Điểm GPA tích lũy hệ 4',
-  DATE_OF_ISSUE: 'Ngày cấp chứng chỉ',
-  EXPIRYDATE: 'Ngày hết hạn',
-  EXPIRY_DATE: 'Ngày hết hạn',
-  GPA: 'Điểm trung bình tích lũy (GPA)',
-  JOURNAL_NAME: 'Tên tạp chí / Hội nghị',
-  ORGANIZER: 'Đơn vị tổ chức',
-  OUTSTANDING_CREDITS: 'Số tín chỉ nợ / chưa đạt',
-  PROJECT_NAME: 'Tên dự án',
-  RESEARCH_TOPIC: 'Tên đề tài nghiên cứu',
-  ROLE: 'Vai trò tham gia',
-  SCORE_AVG_4: 'Điểm trung bình hệ 4 (GPA)',
-  SEMESTER_ACADEMIC_PERFORMANCE: 'Xếp loại học lực',
-  TOTAL_CREDITS: 'Tổng số tín chỉ',
-  TRAINING_HOURS: 'Số giờ bồi dưỡng',
-  VOLUNTEER_HOURS: 'Số giờ hoạt động tình nguyện',
-};
-
-function getFieldLabel(key: string, typeDefinitions?: AchievementType[]): string {
-  const upper = key.trim().toUpperCase();
-  if (typeDefinitions) {
-    for (const t of typeDefinitions) {
-      const field = t.attributesSchema?.find((f) => f.key.toUpperCase() === upper);
-      if (field?.label) {
-        return field.label;
-      }
-      if (t.schemas) {
-        for (const s of t.schemas) {
-          const sf = s.fields?.find((f) => f.key.toUpperCase() === upper);
-          if (sf?.label) {
-            return sf.label;
-          }
-        }
-      }
-    }
-  }
-  if (standardFieldLabels[upper]) {
-    return standardFieldLabels[upper];
-  }
-  return key
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-interface DisplayAttribute {
-  key: string;
-  label: string;
-  value: string;
-}
-
-function getCleanStudentAttributes(
-  snap: any,
-  criterion?: any,
-  typeDefinitions?: AchievementType[],
-): DisplayAttribute[] {
-  if (!snap) {
-    return [];
-  }
-
-  const rawAttrs: Record<string, unknown> =
-    typeof snap.attributes === 'object' &&
-    snap.attributes !== null &&
-    !Array.isArray(snap.attributes)
-      ? snap.attributes
-      : {};
-
-  const schemaFields: Array<{
-    code?: string;
-    key?: string;
-    label: string;
-    type?: string;
-    options?: Array<{ label: string; value: string }>;
-  }> = [];
-
-  if (Array.isArray(criterion?.inputSchema)) {
-    for (const f of criterion.inputSchema) {
-      schemaFields.push(f);
-    }
-  }
-
-  if (typeDefinitions && snap.achievementTypeId) {
-    const typeDef = typeDefinitions.find(
-      (t) => t.id === snap.achievementTypeId || (t as any)._id === snap.achievementTypeId,
-    );
-    if (typeDef?.attributesSchema) {
-      for (const f of typeDef.attributesSchema) {
-        schemaFields.push(f as any);
-      }
-    }
-    if (typeDef?.schemas) {
-      for (const s of typeDef.schemas) {
-        if (s.fields) {
-          for (const f of s.fields) {
-            schemaFields.push(f as any);
-          }
-        }
-      }
-    }
-  }
-
-  const results: DisplayAttribute[] = [];
-  const processedKeys = new Set<string>();
-
-  for (const field of schemaFields) {
-    const fieldKey = (field.code || field.key || '').trim();
-    if (!fieldKey || processedKeys.has(fieldKey.toLowerCase())) {
-      continue;
-    }
-
-    const attrKey = Object.keys(rawAttrs).find((k) => k.toLowerCase() === fieldKey.toLowerCase());
-    const rawVal = attrKey ? rawAttrs[attrKey] : undefined;
-
-    if (rawVal === undefined || rawVal === null || rawVal === '') {
-      continue;
-    }
-    processedKeys.add(fieldKey.toLowerCase());
-
-    let displayVal = String(rawVal);
-    if (field.options && Array.isArray(field.options)) {
-      const matchedOpt = field.options.find(
-        (opt) => String(opt.value).toLowerCase() === String(rawVal).toLowerCase(),
-      );
-      if (matchedOpt?.label) {
-        displayVal = matchedOpt.label;
-      }
-    } else if (typeof rawVal === 'number') {
-      displayVal = Number.isInteger(rawVal) ? rawVal.toString() : rawVal.toFixed(2);
-    }
-
-    results.push({
-      key: fieldKey,
-      label: field.label || getFieldLabel(fieldKey, typeDefinitions),
-      value: displayVal,
-    });
-  }
-
-  const systemKeys = new Set([
-    'id',
-    '_id',
-    'title',
-    'name',
-    'category',
-    'issuer',
-    'issueddate',
-    'expirydate',
-    'numericvalue',
-    'textvalue',
-    'status',
-    'achievementtypeid',
-    'achievementtypename',
-    'attributesschemaversion',
-    'criterioninputschema',
-    'evidencefiles',
-    'files',
-    'attributes',
-    'createdat',
-    'updatedat',
-  ]);
-
-  for (const [k, v] of Object.entries(rawAttrs)) {
-    if (processedKeys.has(k.toLowerCase()) || systemKeys.has(k.toLowerCase())) {
-      continue;
-    }
-    if (v === undefined || v === null || v === '' || typeof v === 'object') {
-      continue;
-    }
-
-    results.push({
-      key: k,
-      label: getFieldLabel(k, typeDefinitions),
-      value: String(v),
-    });
-  }
-
-  return results;
-}
+// Hồ sơ đã có quyết định duyệt (đạt / không đạt / cần bổ sung) thì qua tab "Đã duyệt".
+const DECIDED_APPLICATION_STATUSES = new Set(['APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT']);
 
 export function AdmissionCycleApplicationsView() {
   const router = useRouter();
@@ -306,9 +129,96 @@ export function AdmissionCycleApplicationsView() {
     queryKey: ['reviewer', 'applications', cycleId],
   });
   const programsQuery = useQuery(programsQueryOptions());
-  const { data: achievementTypes = [] } = useQuery({
-    queryFn: getAchievementTypes,
-    queryKey: ['achievement-types'],
+  // Dữ liệu thẩm định theo tiêu chí (chung cache với tab thẩm định) để biết
+  // hồ sơ nào đã duyệt hết và hợp lệ hết.
+  const criteriaAppraisalQuery = useQuery({
+    enabled: hasReadPermission && Boolean(cycleId),
+    queryFn: () => getCycleCriteriaAppraisal(cycleId),
+    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
+  });
+
+  // Hồ sơ đủ điều kiện cho vào lớp: đã nộp ít nhất 1 tiêu chí, mọi tiêu chí
+  // đã nộp đều Hợp lệ (APPROVED), và mọi tiêu chí bắt buộc đều đã nộp.
+  const readyForClassIds = useMemo(() => {
+    const ready = new Set<string>();
+    const appraisal = criteriaAppraisalQuery.data;
+    if (!appraisal) {
+      return ready;
+    }
+    const mandatoryCodes = new Set(
+      (appraisal.criteria ?? []).filter((c) => c.isMandatory).map((c) => c.code),
+    );
+    for (const row of appraisal.rows ?? []) {
+      const entries = Object.entries(row.criterionSubmissions ?? {});
+      const submitted = entries.filter(([, s]) => s?.hasSubmission);
+      if (submitted.length === 0) {
+        continue;
+      }
+      if (!submitted.every(([, s]) => s?.reviewStatus === 'APPROVED')) {
+        continue;
+      }
+      const submittedCodes = new Set(submitted.map(([code]) => code));
+      if ([...mandatoryCodes].some((code) => !submittedCodes.has(code))) {
+        continue;
+      }
+      ready.add(row.applicationId);
+    }
+    return ready;
+  }, [criteriaAppraisalQuery.data]);
+
+  const [admitApp, setAdmitApp] = useState<any | null>(null);
+  const admitMutation = useMutation({
+    mutationFn: (app: any) => enrollReviewerApplication(app.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
+      });
+      notification.success('Đã cho sinh viên vào lớp.');
+      setAdmitApp(null);
+    },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
+    },
+  });
+
+  const [isBulkAdmitOpen, setIsBulkAdmitOpen] = useState(false);
+  const bulkAdmitMutation = useMutation({
+    mutationFn: async (apps: any[]) => {
+      const settled = await Promise.allSettled(
+        apps.map((app) => enrollReviewerApplication(app.id)),
+      );
+      return {
+        failed: settled.filter((r) => r.status === 'rejected').length,
+        total: apps.length,
+      };
+    },
+    onSuccess: ({ failed, total }) => {
+      const succeeded = total - failed;
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
+      });
+      if (failed === 0) {
+        notification.success(`Đã cho ${succeeded} sinh viên đạt vào lớp.`);
+      } else if (succeeded === 0) {
+        notification.error('Không thể cho sinh viên vào lớp. Vui lòng thử lại.');
+      } else {
+        notification.warning(
+          `Đã cho ${succeeded}/${total} sinh viên vào lớp, ${failed} hồ sơ thất bại.`,
+        );
+      }
+      setIsBulkAdmitOpen(false);
+    },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
+    },
   });
 
   const cycle = cycleQuery.data;
@@ -362,47 +272,114 @@ export function AdmissionCycleApplicationsView() {
     }
   }, [tabParam]);
 
+  const appTabParam = searchParams.get('appTab');
+  // Tab con trong danh sách hồ sơ: chờ duyệt / đã duyệt + lọc kết quả ở tab đã duyệt.
+  const [appListTab, setAppListTab] = useState<'PENDING' | 'DECIDED'>('PENDING');
+
+  useEffect(() => {
+    if (appTabParam === 'decided') {
+      setActiveCycleTab('APPLICATIONS');
+      setAppListTab('DECIDED');
+    }
+  }, [appTabParam]);
+
   // Filters and search
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatusParam);
   const [methodFilter, setMethodFilter] = useState('ALL');
+  const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'PASSED' | 'RESUBMIT'>('ALL');
 
-  const filteredApps = useMemo(() => {
-    return applications.filter((app: any) => {
-      const matchesSearch =
-        !searchQuery.trim() ||
-        app.studentName?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
-        app.studentCode?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
-        app.studentId?.toLowerCase().includes(searchQuery.toLowerCase().trim());
+  // Hồ sơ đã có quyết định thì qua tab "Đã duyệt", còn lại ở "Chờ duyệt".
+  const pendingApplications = useMemo(
+    () => applications.filter((app: any) => !DECIDED_APPLICATION_STATUSES.has(app.status)),
+    [applications],
+  );
+  const decidedApplications = useMemo(
+    () => applications.filter((app: any) => DECIDED_APPLICATION_STATUSES.has(app.status)),
+    [applications],
+  );
 
-      const matchesStatus =
-        statusFilter === 'ALL' ||
-        (statusFilter === 'SUBMITTED' &&
-          (app.status === 'SUBMITTED' || app.status === 'PENDING')) ||
-        app.status === statusFilter;
+  const matchesBaseFilters = (app: any) => {
+    const matchesSearch =
+      !searchQuery.trim() ||
+      app.studentName?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
+      app.studentCode?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
+      app.studentId?.toLowerCase().includes(searchQuery.toLowerCase().trim());
 
-      const matchesMethod = methodFilter === 'ALL' || app.submissionMethod === methodFilter;
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'SUBMITTED' && (app.status === 'SUBMITTED' || app.status === 'PENDING')) ||
+      app.status === statusFilter;
 
-      return matchesSearch && matchesStatus && matchesMethod;
-    });
-  }, [applications, searchQuery, statusFilter, methodFilter]);
+    const matchesMethod = methodFilter === 'ALL' || app.submissionMethod === methodFilter;
+
+    return matchesSearch && matchesStatus && matchesMethod;
+  };
+
+  // Kết quả ở tab đã duyệt: Đạt = đủ điều kiện vào lớp; Nộp lại = cần nộp lại minh chứng.
+  const matchesOutcome = (app: any) => {
+    if (outcomeFilter === 'PASSED') {
+      return readyForClassIds.has(app.id);
+    }
+    if (outcomeFilter === 'RESUBMIT') {
+      return Boolean(app.requiresCriteriaResubmission) || app.status === 'NEEDS_SUPPLEMENT';
+    }
+    return true;
+  };
+
+  const sortByReadyForClass = (list: any[]) =>
+    [...list].sort(
+      (a: any, b: any) => Number(readyForClassIds.has(b.id)) - Number(readyForClassIds.has(a.id)),
+    );
+
+  const filteredPendingApps = useMemo(
+    () => sortByReadyForClass(pendingApplications.filter(matchesBaseFilters)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pendingApplications, searchQuery, statusFilter, methodFilter, readyForClassIds],
+  );
+  const filteredDecidedApps = useMemo(
+    () =>
+      sortByReadyForClass(
+        decidedApplications.filter((app: any) => matchesBaseFilters(app) && matchesOutcome(app)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [decidedApplications, searchQuery, statusFilter, methodFilter, outcomeFilter, readyForClassIds],
+  );
+
+  const tabSourceApps = appListTab === 'PENDING' ? pendingApplications : decidedApplications;
+  const visibleApps = appListTab === 'PENDING' ? filteredPendingApps : filteredDecidedApps;
+
+  // Cho vào lớp là bước riêng sau duyệt đạt: sinh viên đạt (mọi tiêu chí đã
+  // nộp đều Hợp lệ + đủ tiêu chí bắt buộc), hồ sơ đã duyệt đạt và chưa vào lớp.
+  const canAdmitApp = (app: any) =>
+    readyForClassIds.has(app.id) &&
+    canApprove &&
+    app.status === 'APPROVED' &&
+    !app.enrolled;
+
+  // Các sinh viên đạt điều kiện để cho vào lớp hàng loạt (theo tab + bộ lọc
+  // đang hiển thị, áp dụng cho cả tab chờ duyệt lẫn tab đã duyệt).
+  const bulkAdmitTargets = useMemo(
+    () => visibleApps.filter((app: any) => canAdmitApp(app)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visibleApps, readyForClassIds, canApprove],
+  );
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) || statusFilter !== 'ALL' || methodFilter !== 'ALL';
+    Boolean(searchQuery.trim()) ||
+    statusFilter !== 'ALL' ||
+    methodFilter !== 'ALL' ||
+    outcomeFilter !== 'ALL';
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setStatusFilter('ALL');
     setMethodFilter('ALL');
+    setOutcomeFilter('ALL');
   };
 
   // Evaluation & Scoring Workspace State
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
-  const [previewFile, setPreviewFile] = useState<{
-    fileId: string;
-    originalName: string;
-    url: string;
-  } | null>(null);
 
   // Separate Modal states for Xem đơn xét tuyển and Xem kế hoạch học tập
   const [viewingLetterApp, setViewingLetterApp] = useState<{
@@ -410,6 +387,9 @@ export function AdmissionCycleApplicationsView() {
     studentCode: string;
     applicationForm: any;
     submittedAt?: string | null;
+    achievements: any[];
+    selections: Record<string, string[]>;
+    criteria: any[];
   } | null>(null);
 
   const [viewingPlanApp, setViewingPlanApp] = useState<{
@@ -422,26 +402,60 @@ export function AdmissionCycleApplicationsView() {
   const [loadingDocId, setLoadingDocId] = useState<string | null>(null);
 
   const handleOpenLetter = async (app: any) => {
-    if (app.applicationForm) {
-      setViewingLetterApp({
-        studentName: app.studentName,
-        studentCode: app.studentCode,
-        applicationForm: app.applicationForm,
-        submittedAt: app.submittedAt,
-      });
-      return;
-    }
+    // Luôn tải chi tiết để lá đơn map đúng giá trị minh chứng đã nộp
+    // (không chỉ applicationForm và càng không phải tên tiêu chí).
     setLoadingDocId(app.id);
     try {
       const details = await getReviewerApplicationDetails(app.id);
+      const detailAchievements: any[] = details.achievements ?? app.achievements ?? [];
+      const mapped = detailAchievements.map((ach: any) => {
+        const snap = ach.snapshot || {};
+        return {
+          ...snap,
+          id: ach.id,
+          title: snap.title || ach.achievementTypeName || 'Thành tích',
+          numericValue: snap.numericValue ?? null,
+          textValue: snap.textValue ?? null,
+          level: snap.level ?? null,
+          issuer: snap.issuer ?? '',
+          attributes: snap.attributes || {},
+          achievementType: snap.achievementType || {
+            code: snap.achievementTypeCode || '',
+          },
+        };
+      });
+      const selMap: Record<string, string[]> = {};
+      for (const ach of detailAchievements) {
+        if (ach.criterionCode) {
+          if (!selMap[ach.criterionCode]) {
+            selMap[ach.criterionCode] = [];
+          }
+          selMap[ach.criterionCode].push(ach.id);
+        }
+      }
       setViewingLetterApp({
         studentName: details.studentName || app.studentName,
         studentCode: details.studentCode || app.studentCode,
-        applicationForm: details.applicationForm || {},
+        applicationForm: details.applicationForm || app.applicationForm || {},
         submittedAt: details.submittedAt || app.submittedAt,
+        achievements: mapped,
+        selections: selMap,
+        criteria: details.criteria || [],
       });
     } catch {
-      notification.error('Không thể tải thông tin đơn xét tuyển.');
+      if (app.applicationForm) {
+        setViewingLetterApp({
+          studentName: app.studentName,
+          studentCode: app.studentCode,
+          applicationForm: app.applicationForm,
+          submittedAt: app.submittedAt,
+          achievements: [],
+          selections: {},
+          criteria: [],
+        });
+      } else {
+        notification.error('Không thể tải thông tin đơn xét tuyển.');
+      }
     } finally {
       setLoadingDocId(null);
     }
@@ -473,47 +487,6 @@ export function AdmissionCycleApplicationsView() {
     }
   };
 
-  const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
-    try {
-      const response = await apiClient.get<Blob>(`/achievement-evidence/${file.fileId}/download`, {
-        responseType: 'blob',
-      });
-      const url = URL.createObjectURL(response.data);
-      setPreviewFile({
-        fileId: file.fileId,
-        originalName: file.originalName,
-        url,
-      });
-    } catch {
-      notification.error('Không thể tải tệp minh chứng để xem trước. Vui lòng thử lại.');
-    }
-  };
-
-  const handleDownloadFile = async (file: { fileId: string; originalName: string }) => {
-    try {
-      const response = await apiClient.get<Blob>(`/achievement-evidence/${file.fileId}/download`, {
-        responseType: 'blob',
-      });
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.originalName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      notification.error('Không thể tải tệp minh chứng xuống. Vui lòng thử lại.');
-    }
-  };
-
-  const closePreview = () => {
-    if (previewFile?.url) {
-      URL.revokeObjectURL(previewFile.url);
-    }
-    setPreviewFile(null);
-  };
-
   const {
     data: detail = null,
     isPending: isPendingDetail,
@@ -535,25 +508,16 @@ export function AdmissionCycleApplicationsView() {
   const isCycleLocked = cycleStatus ? cycleStatus !== 'IN_PROGRESS' || isExpired : isExpired;
   const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
-  const [localComments, setLocalComments] = useState<Record<string, string>>({});
   const [localReviewStatuses, setLocalReviewStatuses] = useState<Record<string, string>>({});
   const [appStatus, setAppStatus] = useState<string>('');
   const [decisionReason, setDecisionReason] = useState<string>('');
   const [autoScoring, setAutoScoring] = useState<Record<string, boolean>>({});
   const [manualScores, setManualScores] = useState<Record<string, number>>({});
-  const [collapsedCards, setCollapsedCards] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setIsAdjusting(false);
     setDecisionReason('');
   }, [selectedAppId]);
-
-  const toggleCardCollapse = (code: string) => {
-    setCollapsedCards((prev) => ({
-      ...prev,
-      [code]: !prev[code],
-    }));
-  };
 
   useEffect(() => {
     if (detail) {
@@ -567,13 +531,10 @@ export function AdmissionCycleApplicationsView() {
         setAppStatus('');
       }
 
-      const comments: Record<string, string> = {};
       const statuses: Record<string, string> = {};
       detail.achievements?.forEach((ach: any) => {
-        comments[ach.sourceAchievementId] = ach.reviewerComment ?? '';
         statuses[ach.sourceAchievementId] = ach.reviewStatus ?? 'PENDING';
       });
-      setLocalComments(comments);
       setLocalReviewStatuses(statuses);
       setDecisionReason(detail.decisionReason ?? '');
 
@@ -591,18 +552,35 @@ export function AdmissionCycleApplicationsView() {
         }
       });
 
-      const initialCollapsed: Record<string, boolean> = {};
-      detail.criteria?.forEach((crit: any) => {
-        const hasAch = detail.achievements?.some((a: any) => a.criterionCode === crit.code);
-        if (!hasAch) {
-          initialCollapsed[crit.code] = true;
-        }
-      });
-      setCollapsedCards(initialCollapsed);
       setAutoScoring(autoMap);
       setManualScores(scoreMap);
     }
   }, [detail]);
+
+  // Tab thẩm định minh chứng (mở ở tab trình duyệt mới) ghi kết quả vào
+  // localStorage; tab này tải lại chi tiết khi quay lại hoặc nhận sự kiện để
+  // trạng thái từng tiêu chí trong danh sách đổi theo ngay.
+  useEffect(() => {
+    if (!selectedAppId) {
+      return;
+    }
+    const refreshDetail = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'application-detail', selectedAppId],
+      });
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === EVIDENCE_REVIEW_RESULT_KEY) {
+        refreshDetail();
+      }
+    };
+    window.addEventListener('focus', refreshDetail);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('focus', refreshDetail);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [queryClient, selectedAppId]);
 
   const scoringDetails = useMemo(() => {
     if (!detail?.criteria) {
@@ -692,30 +670,23 @@ export function AdmissionCycleApplicationsView() {
     });
   }, [mandatoryCriteria, detail?.achievements, localReviewStatuses]);
 
-  // Mutations
-  const reviewAchievementMutation = useMutation({
-    mutationFn: ({
-      achId,
-      appId,
-      comment,
-      status,
-    }: {
-      achId: string;
-      appId: string;
-      comment?: string;
-      status: string;
-    }) => reviewApplicationAchievement(appId, achId, status, comment),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['reviewer', 'application-detail', selectedAppId],
-      });
-      notification.success('Đã cập nhật trạng thái thẩm định minh chứng.');
-    },
-    onError: (err) => {
-      notification.error(admissionCycleErrorMessage(err));
-    },
-  });
+  // Hồ sơ tóm tắt của dòng đang duyệt (fallback khi detail thiếu trường).
+  const selectedAppSummary = useMemo(
+    () => applications.find((a: any) => a.id === selectedAppId) ?? null,
+    [applications, selectedAppId],
+  );
 
+  // Workspace chỉ liệt kê tiêu chí sinh viên đã nộp (nộp gì có đó).
+  // Tiêu chí bắt buộc còn thiếu vẫn giữ lại để GV thấy lý do chặn phê duyệt.
+  const visibleReviewCriteria = useMemo(() => {
+    if (!detail?.criteria) {
+      return [];
+    }
+    const submittedCodes = new Set((detail.achievements ?? []).map((a: any) => a.criterionCode));
+    return detail.criteria.filter((crit: any) => submittedCodes.has(crit.code) || crit.isMandatory);
+  }, [detail?.achievements, detail?.criteria]);
+
+  // Mutations
   const updateAppStatusMutation = useMutation({
     mutationFn: ({
       appId,
@@ -933,23 +904,51 @@ export function AdmissionCycleApplicationsView() {
         <div className="flex items-center gap-2 border-b border-slate-200">
           <button
             type="button"
-            onClick={() => setActiveCycleTab('APPLICATIONS')}
+            onClick={() => {
+              setActiveCycleTab('APPLICATIONS');
+              setAppListTab('PENDING');
+            }}
             className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-              activeCycleTab === 'APPLICATIONS'
+              activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
                 ? 'border-accent text-accent'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Users className="size-4" />
-            <span>Danh sách hồ sơ xét duyệt</span>
+            <span>Chờ duyệt</span>
             <span
               className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                activeCycleTab === 'APPLICATIONS'
+                activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
                   ? 'bg-accent/10 text-accent'
                   : 'bg-slate-100 text-slate-600'
               }`}
             >
-              {applications.length}
+              {pendingApplications.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCycleTab('APPLICATIONS');
+              setAppListTab('DECIDED');
+            }}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
+              activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <CheckCircle2 className="size-4" />
+            <span>Đã duyệt</span>
+            <span
+              className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
+                  ? 'bg-accent/10 text-accent'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {decidedApplications.length}
             </span>
           </button>
 
@@ -1006,7 +1005,9 @@ export function AdmissionCycleApplicationsView() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
                 {/* Search Input */}
-                <div className="relative sm:col-span-2 lg:col-span-6">
+                <div
+                  className={`relative sm:col-span-2 ${appListTab === 'DECIDED' ? 'lg:col-span-3' : 'lg:col-span-6'}`}
+                >
                   <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -1053,18 +1054,56 @@ export function AdmissionCycleApplicationsView() {
                     <option value="PAPER">Hồ sơ giấy</option>
                   </select>
                 </div>
+
+                {/* Outcome Select (chỉ ở tab Đã duyệt) */}
+                {appListTab === 'DECIDED' && (
+                  <div className="lg:col-span-3">
+                    <select
+                      value={outcomeFilter}
+                      onChange={(e) =>
+                        setOutcomeFilter(e.target.value as 'ALL' | 'PASSED' | 'RESUBMIT')
+                      }
+                      aria-label="Lọc theo kết quả duyệt"
+                      className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                    >
+                      <option value="ALL">Tất cả kết quả</option>
+                      <option value="PASSED">Đạt — đủ điều kiện vào lớp</option>
+                      <option value="RESUBMIT">Cần nộp lại minh chứng</option>
+                    </select>
+                  </div>
+                )}
               </div>
             </section>
+
+            {/* Nút cho nhanh toàn bộ sinh viên đạt vào lớp (cả 2 tab) */}
+            {canApprove && bulkAdmitTargets.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
+                <p className="text-xs text-emerald-900">
+                  Có <strong>{bulkAdmitTargets.length}</strong> sinh viên đã duyệt đạt nhưng chưa
+                  vào lớp trong danh sách đang hiển thị. Cho tất cả vào lớp cùng lúc.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsBulkAdmitOpen(true)}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
+                >
+                  <UserPlus className="size-3.5" />
+                  Cho sinh viên đạt vào lớp
+                </button>
+              </div>
+            )}
 
             {/* Applications Table View (Minimalist Design Matching Programs) */}
             {reviewerAppsQuery.isLoading || cycleApplicationsQuery.isLoading ? (
               <TableSkeleton rows={5} label="Đang tải danh sách hồ sơ..." />
-            ) : filteredApps.length === 0 ? (
+            ) : visibleApps.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-xs">
                 <FileText className="mx-auto size-10 text-slate-400" />
                 <p className="mt-3 text-sm font-semibold text-slate-800">
-                  {applications.length === 0
-                    ? 'Chưa có hồ sơ nào trong đợt này'
+                  {tabSourceApps.length === 0
+                    ? appListTab === 'PENDING'
+                      ? 'Chưa có hồ sơ nào chờ duyệt'
+                      : 'Chưa có hồ sơ nào được duyệt'
                     : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -1102,7 +1141,7 @@ export function AdmissionCycleApplicationsView() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filteredApps.map((app: any, index: number) => {
+                      {visibleApps.map((app: any, index: number) => {
                         const isPaper = app.submissionMethod === 'PAPER';
                         const isPaperReceived = Boolean(app.paperReceivedAt);
                         const scoreValue =
@@ -1171,14 +1210,20 @@ export function AdmissionCycleApplicationsView() {
                             {/* Trạng thái hồ sơ */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
                               <div className="inline-flex flex-col items-center gap-1">
-                                <span
-                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                    statusClassNames[app.status] ||
-                                    'border border-slate-200 bg-slate-100 text-slate-600'
-                                  }`}
-                                >
-                                  {statusDisplayNames[app.status] || app.status}
-                                </span>
+                                {app.enrolled ? (
+                                  <span className="inline-block rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                    Đã vào lớp
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                      statusClassNames[app.status] ||
+                                      'border border-slate-200 bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {statusDisplayNames[app.status] || app.status}
+                                  </span>
+                                )}
                                 {app.requiresCriteriaResubmission && (
                                   <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
                                     Cần nộp lại tiêu chí
@@ -1187,73 +1232,92 @@ export function AdmissionCycleApplicationsView() {
                               </div>
                             </td>
 
-                            {/* Thao tác */}
+                            {/* Thao tác: gom thành menu 3 chấm */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <div
-                                className="flex items-center justify-center gap-1"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {isPaper && !isPaperReceived && hasUpdatePermission && (
-                                  <button
+                              <div className="flex justify-center">
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger
                                     type="button"
-                                    onClick={() => {
-                                      setConfirmApp(app);
-                                      setConfirmScanFile(null);
-                                      setConfirmAttachmentId(null);
-                                      setConfirmNote('');
-                                    }}
-                                    title="Xác nhận tiếp nhận đơn giấy"
-                                    aria-label="Xác nhận tiếp nhận đơn giấy"
-                                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-800"
+                                    onClick={(e) => e.stopPropagation()}
+                                    title="Thao tác"
+                                    aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
+                                    className="text-accent hover:bg-accent/5 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors data-[state=open]:bg-slate-100"
                                   >
-                                    <FileCheck className="size-4" />
-                                  </button>
-                                )}
+                                    <MoreVertical className="size-4" />
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent side="bottom" align="end" className="w-56">
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        router.push(
+                                          `/dashboard/admission-cycles/${cycleId}/applications/${app.id}`,
+                                        );
+                                      }}
+                                    >
+                                      <Eye className="text-accent size-3.5" />
+                                      <span>Xem chi tiết hồ sơ</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      disabled={loadingDocId === app.id}
+                                      onClick={() => void handleOpenLetter(app)}
+                                    >
+                                      <FileText className="text-accent size-3.5" />
+                                      <span>Xem đơn xét tuyển</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      disabled={loadingDocId === app.id}
+                                      onClick={() => void handleOpenPlan(app)}
+                                    >
+                                      <GraduationCap className="size-3.5 text-emerald-600" />
+                                      <span>Xem kế hoạch học tập</span>
+                                    </DropdownMenuItem>
 
-                                {app.requiresCriteriaResubmission && hasUpdatePermission && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setPaperStudentCode(
-                                        app.studentCode && app.studentCode !== '—'
-                                          ? app.studentCode
-                                          : '',
-                                      );
-                                      setIsPaperDialogOpen(true);
-                                    }}
-                                    title="Cập nhật đơn giấy"
-                                    aria-label="Cập nhật đơn giấy"
-                                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-orange-600 transition-colors hover:bg-orange-50 hover:text-orange-800"
-                                  >
-                                    <PenTool className="size-4" />
-                                  </button>
-                                )}
+                                    {canAdmitApp(app) && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onClick={() => setAdmitApp(app)}>
+                                          <UserPlus className="size-3.5 text-emerald-600" />
+                                          <span>Cho vào lớp</span>
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
 
-                                {/* Xem Hồ sơ xét tuyển (A4 riêng) */}
-                                <button
-                                  type="button"
-                                  onClick={() => void handleOpenLetter(app)}
-                                  disabled={loadingDocId === app.id}
-                                  title="Xem Hồ sơ xét tuyển (xem riêng)"
-                                  aria-label={`Xem hồ sơ xét tuyển ${app.studentName || ''}`}
-                                  className="text-accent hover:border-accent/40 hover:bg-accent/5 inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold transition-colors disabled:opacity-50"
-                                >
-                                  <FileText className="size-3.5" />
-                                  <span>Xem hồ sơ</span>
-                                </button>
+                                    {isPaper && !isPaperReceived && hasUpdatePermission && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            setConfirmApp(app);
+                                            setConfirmScanFile(null);
+                                            setConfirmAttachmentId(null);
+                                            setConfirmNote('');
+                                          }}
+                                        >
+                                          <FileCheck className="size-3.5 text-amber-600" />
+                                          <span>Xác nhận tiếp nhận đơn giấy</span>
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
 
-                                {/* Xem Kế hoạch học tập (A4 riêng) */}
-                                <button
-                                  type="button"
-                                  onClick={() => void handleOpenPlan(app)}
-                                  disabled={loadingDocId === app.id}
-                                  title="Xem Kế hoạch học tập (xem riêng)"
-                                  aria-label={`Xem kế hoạch học tập ${app.studentName || ''}`}
-                                  className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:opacity-50"
-                                >
-                                  <GraduationCap className="size-3.5 text-emerald-600" />
-                                  <span>Xem kế hoạch học tập</span>
-                                </button>
+                                    {app.requiresCriteriaResubmission && hasUpdatePermission && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            setPaperStudentCode(
+                                              app.studentCode && app.studentCode !== '—'
+                                                ? app.studentCode
+                                                : '',
+                                            );
+                                            setIsPaperDialogOpen(true);
+                                          }}
+                                        >
+                                          <PenTool className="size-3.5 text-orange-600" />
+                                          <span>Cập nhật đơn giấy</span>
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
                               </div>
                             </td>
                           </tr>
@@ -1266,8 +1330,8 @@ export function AdmissionCycleApplicationsView() {
                 {/* Table Bottom Summary */}
                 <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
                   Hiển thị{' '}
-                  <span className="font-semibold text-slate-900">{filteredApps.length}</span> /{' '}
-                  <span className="font-semibold text-slate-900">{applications.length}</span> hồ sơ
+                  <span className="font-semibold text-slate-900">{visibleApps.length}</span> /{' '}
+                  <span className="font-semibold text-slate-900">{tabSourceApps.length}</span> hồ sơ
                 </div>
               </div>
             )}
@@ -1281,41 +1345,18 @@ export function AdmissionCycleApplicationsView() {
         {/* FULL EVALUATION & SCORING WORKSPACE OVERLAY */}
         {selectedAppId && (
           <div className="animate-in fade-in bg-bg fixed inset-0 z-50 flex flex-col text-slate-900 duration-150 select-none">
-            {/* Top Workspace Header */}
-            <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs">
+            {/* Top Workspace Header: chỉ thông tin sinh viên */}
+            <header className="flex h-16 shrink-0 items-center border-b border-slate-200 bg-white px-6 shadow-2xs">
               <div className="flex min-w-0 items-center gap-4">
                 <BackButton onClick={() => setSelectedAppId(null)} title="Quay lại danh sách" />
                 <div className="h-6 w-px bg-slate-200" />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    {detail && (
-                      <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                          isReadOnly ? 'bg-slate-100 text-slate-700' : 'bg-accent-soft text-accent'
-                        }`}
-                      >
-                        {!isReadOnly
-                          ? 'THẨM ĐỊNH HỒ SƠ'
-                          : isCycleLocked && cycleStatus === 'DRAFT'
-                            ? 'ĐỢT CHƯA MỞ (CHỈ XEM)'
-                            : isCycleLocked && (cycleStatus === 'ENDED' || isExpired)
-                              ? 'ĐỢT ĐÃ KẾT THÚC (CHỈ XEM)'
-                              : isEvaluated
-                                ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)'
-                                : !canApprove
-                                  ? 'CHẾ ĐỘ XEM'
-                                  : 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'}
-                      </span>
-                    )}
-                    <span className="truncate text-xs font-bold text-slate-800">
-                      {detail
-                        ? `${detail.studentName} · MSSV: ${detail.studentCode} · Đợt xét tuyển: ${detail.cycleName}`
-                        : isPendingDetail
-                          ? 'Đang tải hồ sơ...'
-                          : 'Lỗi tải hồ sơ'}
-                    </span>
-                  </div>
-                </div>
+                <span className="truncate text-base font-bold text-slate-900 sm:text-lg">
+                  {detail
+                    ? `${detail.studentName} · MSSV: ${detail.studentCode}`
+                    : isPendingDetail
+                      ? 'Đang tải hồ sơ...'
+                      : 'Lỗi tải hồ sơ'}
+                </span>
               </div>
             </header>
 
@@ -1366,516 +1407,181 @@ export function AdmissionCycleApplicationsView() {
                 </div>
               </div>
             ) : (
-              <div className="grid flex-1 grid-cols-1 overflow-hidden xl:grid-cols-[minmax(0,1fr)_380px]">
-                {/* LEFT COLUMN: Criteria and Achievements Review */}
-                <div className="scrollbar-thin space-y-6 overflow-y-auto p-6">
-                  {/* Criteria Cards Section */}
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold tracking-wider text-slate-900 uppercase">
-                          Danh sách tiêu chí & Minh chứng ({detail?.criteria?.length || 0})
-                        </h3>
-                        {mandatoryCriteria.length > 0 && (
-                          <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                            {mandatoryCriteria.length} tiêu chí bắt buộc
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xs text-slate-500">
-                        Thẩm định minh chứng đính kèm và kiểm tra điểm số theo từng tiêu chí
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-4 xl:overflow-hidden">
+                {/* Criteria header */}
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wider text-slate-900 uppercase">
+                      Danh sách tiêu chí & Minh chứng ({visibleReviewCriteria.length}/
+                      {detail?.criteria?.length || 0})
+                    </h3>
+                    {mandatoryCriteria.length > 0 && (
+                      <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                        {mandatoryCriteria.length} tiêu chí bắt buộc
                       </span>
-                    </div>
+                    )}
+                  </div>
+                </div>
 
-                    {detail?.criteria?.map((crit: any) => {
+                {visibleReviewCriteria.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                    <p className="text-xs text-slate-500">
+                      Hồ sơ chưa có tiêu chí nào để thẩm định.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="min-h-0 flex-1 scrollbar-thin space-y-3 overflow-y-auto py-0.5 pr-1">
+                    {visibleReviewCriteria.map((crit: any) => {
                       const item = scoringDetails.items.find(
                         (i: any) => i.criterion.code === crit.code,
                       );
                       const matchedAch = item?.matchedAch;
-                      const isCollapsed = collapsedCards[crit.code] ?? false;
                       const currentStatus =
                         (matchedAch && localReviewStatuses[matchedAch.sourceAchievementId]) ||
                         matchedAch?.reviewStatus ||
                         'PENDING';
-                      const isSupplementRequested = currentStatus === 'NEEDS_SUPPLEMENT';
-                      const snap = matchedAch?.snapshot || {};
+                      const submittedTitle =
+                        matchedAch?.snapshot?.title || matchedAch?.achievementTypeName || '';
 
                       return (
                         <div
                           key={crit.id || crit.code}
-                          className={`overflow-hidden rounded-2xl border bg-white shadow-2xs transition-colors ${
+                          className={`flex flex-wrap items-center gap-3 rounded-2xl border bg-white p-4 shadow-2xs transition-colors ${
                             crit.isMandatory
                               ? 'border-slate-300 ring-1 ring-rose-100'
                               : 'border-slate-200'
                           }`}
                         >
-                          {/* Criterion Card Header */}
-                          <div
-                            onClick={() => toggleCardCollapse(crit.code)}
-                            className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-slate-50/80"
+                          <span
+                            className={`rounded-lg p-2 ${
+                              crit.isMandatory
+                                ? 'bg-rose-50 text-rose-700'
+                                : 'bg-accent-soft text-accent'
+                            }`}
                           >
-                            <div className="flex items-center gap-3">
-                              <span
-                                className={`rounded-lg p-2 ${
-                                  crit.isMandatory
-                                    ? 'bg-rose-50 text-rose-700'
-                                    : 'bg-accent-soft text-accent'
-                                }`}
-                              >
-                                <FileCheck2 className="size-4" />
-                              </span>
-                              <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <h4 className="text-sm font-bold text-slate-900">{crit.name}</h4>
-                                  {crit.isMandatory ? (
-                                    <span className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold tracking-wide text-rose-700 uppercase">
-                                      <span className="size-1.5 animate-pulse rounded-full bg-rose-600" />
-                                      Bắt buộc
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-                                      Tùy chọn
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="text-[11px] font-semibold text-slate-500">
-                                  Điểm tối đa: {crit.maxScore}đ
-                                </span>
-                              </div>
-                            </div>
+                            <FileCheck2 className="size-4" />
+                          </span>
 
-                            <div className="flex items-center gap-3 sm:gap-4">
-                              {/* Evaluation Status Badge */}
-                              {matchedAch ? (
-                                <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-                                    currentStatus === 'APPROVED'
-                                      ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                      : currentStatus === 'NEEDS_SUPPLEMENT'
-                                        ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                                        : currentStatus === 'REJECTED'
-                                          ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                                          : 'border border-blue-200 bg-blue-50 text-blue-700'
-                                  }`}
-                                >
-                                  {currentStatus === 'APPROVED'
-                                    ? 'Đã duyệt đạt'
-                                    : currentStatus === 'NEEDS_SUPPLEMENT'
-                                      ? 'Cần bổ sung'
-                                      : currentStatus === 'REJECTED'
-                                        ? 'Không đạt'
-                                        : 'Chờ thẩm định'}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="text-sm font-bold text-slate-900">{crit.name}</h4>
+                              {crit.isMandatory ? (
+                                <span className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold tracking-wide text-rose-700 uppercase">
+                                  <span className="size-1.5 animate-pulse rounded-full bg-rose-600" />
+                                  Bắt buộc
                                 </span>
                               ) : (
-                                <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${
-                                    crit.isMandatory
-                                      ? 'border border-rose-200 bg-rose-50 font-bold text-rose-700'
-                                      : 'border border-slate-200 bg-slate-100 text-slate-500'
-                                  }`}
-                                >
-                                  {crit.isMandatory ? 'Chưa khai báo (Bắt buộc)' : 'Chưa khai báo'}
+                                <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                                  Tùy chọn
                                 </span>
                               )}
-
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-xs text-slate-500">Điểm:</span>
-                                {matchedAch || autoScoring[crit.code] === false ? (
-                                  <span className="text-accent font-mono text-sm font-bold">
-                                    {item?.activeScore.toFixed(2)}đ
-                                  </span>
-                                ) : (
-                                  <span className="font-mono text-xs text-slate-400 italic">
-                                    Chưa khai báo
-                                  </span>
-                                )}
-                              </div>
-                              <button type="button" className="text-slate-400 hover:text-slate-600">
-                                {isCollapsed ? (
-                                  <ChevronDown className="size-4" />
-                                ) : (
-                                  <ChevronUp className="size-4" />
-                                )}
-                              </button>
                             </div>
+                            <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                              Điểm tối đa: {crit.maxScore}đ
+                              {submittedTitle ? ` · Đã nộp: ${submittedTitle}` : ''}
+                            </p>
                           </div>
 
-                          {/* Criterion Body */}
-                          {!isCollapsed && (
-                            <div className="space-y-4 border-t border-slate-100 p-5">
-                              {/* Scoring Controls for this Criterion */}
-                              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
-                                <div className="flex items-center gap-2">
-                                  <Sparkles className="text-accent size-4" />
-                                  <span className="font-semibold text-slate-700">
-                                    Chế độ chấm điểm:
-                                  </span>
-                                  <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5">
-                                    <input
-                                      type="radio"
-                                      name={`scoring-mode-${crit.code}`}
-                                      checked={autoScoring[crit.code] !== false}
-                                      onChange={() =>
-                                        setAutoScoring((prev) => ({ ...prev, [crit.code]: true }))
-                                      }
-                                      disabled={isReadOnly}
-                                      className="text-accent"
-                                    />
-                                    <span className="text-slate-700">Tự động</span>
-                                  </label>
-                                  <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5">
-                                    <input
-                                      type="radio"
-                                      name={`scoring-mode-${crit.code}`}
-                                      checked={autoScoring[crit.code] === false}
-                                      onChange={() =>
-                                        setAutoScoring((prev) => ({ ...prev, [crit.code]: false }))
-                                      }
-                                      disabled={isReadOnly}
-                                      className="text-accent"
-                                    />
-                                    <span className="text-slate-700">Thủ công</span>
-                                  </label>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                  {autoScoring[crit.code] === false ? (
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-slate-600">Nhập điểm:</span>
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={crit.maxScore}
-                                        step={0.1}
-                                        disabled={isReadOnly}
-                                        value={
-                                          manualScores[crit.code] !== undefined
-                                            ? manualScores[crit.code]
-                                            : item?.activeScore || 0
-                                        }
-                                        onChange={(e) => {
-                                          const val = Math.min(
-                                            crit.maxScore,
-                                            Math.max(0, Number(e.target.value) || 0),
-                                          );
-                                          setManualScores((prev) => ({
-                                            ...prev,
-                                            [crit.code]: val,
-                                          }));
-                                        }}
-                                        className="text-accent focus:border-accent h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 font-mono text-xs font-bold focus:outline-none"
-                                      />
-                                      <span className="text-slate-500">/ {crit.maxScore}đ</span>
-                                    </div>
-                                  ) : (
-                                    <div className="text-accent flex items-center gap-1 font-mono text-xs font-bold">
-                                      <span>Điểm hệ thống:</span>
-                                      {matchedAch ? (
-                                        <span>{item?.autoScore.toFixed(2)}đ</span>
-                                      ) : (
-                                        <span className="font-normal text-slate-400 italic">
-                                          Chưa khai báo
-                                        </span>
-                                      )}
-                                      <span className="font-normal text-slate-500">
-                                        / {crit.maxScore}đ
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-
-                              {/* Achievement details if present */}
-                              {matchedAch ? (
-                                <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
-                                  <div className="flex items-start justify-between gap-3">
-                                    <div>
-                                      <h5 className="text-xs font-bold text-slate-900">
-                                        {snap.title || snap.name || 'Minh chứng đã nộp'}
-                                      </h5>
-                                      {snap.category && (
-                                        <p className="mt-0.5 text-[11px] text-slate-500">
-                                          Danh mục: {snap.category}
-                                        </p>
-                                      )}
-                                    </div>
-                                    <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                                      {previewEvidenceStatusCopy(currentStatus)}
-                                    </span>
-                                  </div>
-
-                                  {/* Clean Student Attributes */}
-                                  <div className="grid gap-2 text-xs sm:grid-cols-2">
-                                    {getCleanStudentAttributes(snap, crit, achievementTypes).map(
-                                      (attr) => (
-                                        <div
-                                          key={attr.key}
-                                          className="flex items-center justify-between"
-                                        >
-                                          <span className="text-slate-500">{attr.label}:</span>
-                                          <span className="font-semibold text-slate-800">
-                                            {attr.value}
-                                          </span>
-                                        </div>
-                                      ),
-                                    )}
-                                  </div>
-
-                                  {/* Evidence Files */}
-                                  {(matchedAch.files?.length > 0 ||
-                                    snap.evidenceFiles?.length > 0) && (
-                                    <div className="mt-3 border-t border-slate-200/70 pt-3">
-                                      <span className="block text-[11px] font-bold text-slate-700">
-                                        Tệp minh chứng đính kèm:
-                                      </span>
-                                      <div className="mt-2 flex flex-wrap gap-2">
-                                        {(matchedAch.files || snap.evidenceFiles || []).map(
-                                          (file: any) => (
-                                            <div
-                                              key={file.fileId || file.id}
-                                              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
-                                            >
-                                              <FileText className="text-accent size-3.5" />
-                                              <span className="max-w-[180px] truncate text-[11px] font-medium text-slate-700">
-                                                {file.originalName || file.name || 'Tệp đính kèm'}
-                                              </span>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  handlePreviewFile({
-                                                    fileId: file.fileId || file.id,
-                                                    originalName:
-                                                      file.originalName ||
-                                                      file.name ||
-                                                      'minh-chung',
-                                                  })
-                                                }
-                                                className="text-accent cursor-pointer hover:underline"
-                                              >
-                                                Xem
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  handleDownloadFile({
-                                                    fileId: file.fileId || file.id,
-                                                    originalName:
-                                                      file.originalName ||
-                                                      file.name ||
-                                                      'minh-chung',
-                                                  })
-                                                }
-                                                className="cursor-pointer text-slate-500 hover:text-slate-800"
-                                              >
-                                                <Download className="size-3" />
-                                              </button>
-                                            </div>
-                                          ),
-                                        )}
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {/* Review Status Selector & Comments */}
-                                  {!isReadOnly && (
-                                    <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
-                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <label className="text-xs font-bold text-slate-800">
-                                          Thẩm định minh chứng này:
-                                        </label>
-                                        <div className="flex items-center gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setLocalReviewStatuses((prev) => ({
-                                                ...prev,
-                                                [matchedAch.sourceAchievementId]: 'APPROVED',
-                                              }));
-                                              reviewAchievementMutation.mutate({
-                                                achId: matchedAch.sourceAchievementId,
-                                                appId: detail.id,
-                                                comment:
-                                                  localComments[matchedAch.sourceAchievementId],
-                                                status: 'APPROVED',
-                                              });
-                                            }}
-                                            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                                              currentStatus === 'APPROVED'
-                                                ? 'bg-emerald-600 text-white'
-                                                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700'
-                                            }`}
-                                          >
-                                            Hợp lệ (Đạt)
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setLocalReviewStatuses((prev) => ({
-                                                ...prev,
-                                                [matchedAch.sourceAchievementId]:
-                                                  'NEEDS_SUPPLEMENT',
-                                              }));
-                                              reviewAchievementMutation.mutate({
-                                                achId: matchedAch.sourceAchievementId,
-                                                appId: detail.id,
-                                                comment:
-                                                  localComments[matchedAch.sourceAchievementId],
-                                                status: 'NEEDS_SUPPLEMENT',
-                                              });
-                                            }}
-                                            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                                              isSupplementRequested
-                                                ? 'bg-amber-500 text-white'
-                                                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50 hover:text-amber-700'
-                                            }`}
-                                          >
-                                            Cần bổ sung
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setLocalReviewStatuses((prev) => ({
-                                                ...prev,
-                                                [matchedAch.sourceAchievementId]: 'REJECTED',
-                                              }));
-                                              reviewAchievementMutation.mutate({
-                                                achId: matchedAch.sourceAchievementId,
-                                                appId: detail.id,
-                                                comment:
-                                                  localComments[matchedAch.sourceAchievementId],
-                                                status: 'REJECTED',
-                                              });
-                                            }}
-                                            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                                              currentStatus === 'REJECTED'
-                                                ? 'bg-rose-600 text-white'
-                                                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-rose-50 hover:text-rose-700'
-                                            }`}
-                                          >
-                                            Không hợp lệ
-                                          </button>
-                                        </div>
-                                      </div>
-
-                                      <div>
-                                        <input
-                                          type="text"
-                                          value={
-                                            localComments[matchedAch.sourceAchievementId] ?? ''
-                                          }
-                                          onChange={(e) =>
-                                            setLocalComments((prev) => ({
-                                              ...prev,
-                                              [matchedAch.sourceAchievementId]: e.target.value,
-                                            }))
-                                          }
-                                          onBlur={() => {
-                                            if (
-                                              localComments[matchedAch.sourceAchievementId] !==
-                                              matchedAch.reviewerComment
-                                            ) {
-                                              reviewAchievementMutation.mutate({
-                                                achId: matchedAch.sourceAchievementId,
-                                                appId: detail.id,
-                                                comment:
-                                                  localComments[matchedAch.sourceAchievementId],
-                                                status: currentStatus,
-                                              });
-                                            }
-                                          }}
-                                          placeholder="Nhập ghi chú phản hồi cho sinh viên..."
-                                          className="focus:border-accent h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none"
-                                        />
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-4 text-center">
-                                  <p className="text-xs text-slate-500">
-                                    Sinh viên chưa khai báo minh chứng cho tiêu chí này.
-                                  </p>
-                                </div>
-                              )}
-                            </div>
+                          {matchedAch ? (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                currentStatus === 'APPROVED'
+                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : currentStatus === 'NEEDS_SUPPLEMENT'
+                                    ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                                    : currentStatus === 'REJECTED'
+                                      ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                                      : 'border border-blue-200 bg-blue-50 text-blue-700'
+                              }`}
+                            >
+                              {currentStatus === 'APPROVED'
+                                ? 'Đã duyệt đạt'
+                                : currentStatus === 'NEEDS_SUPPLEMENT'
+                                  ? 'Cần bổ sung'
+                                  : currentStatus === 'REJECTED'
+                                    ? 'Không đạt'
+                                    : 'Chờ thẩm định'}
+                            </span>
+                          ) : (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                                crit.isMandatory
+                                  ? 'border border-rose-200 bg-rose-50 font-bold text-rose-700'
+                                  : 'border border-slate-200 bg-slate-100 text-slate-500'
+                              }`}
+                            >
+                              {crit.isMandatory ? 'Chưa khai báo (Bắt buộc)' : 'Chưa khai báo'}
+                            </span>
                           )}
+
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs text-slate-500">Điểm:</span>
+                            {matchedAch ? (
+                              <span className="text-accent font-mono text-sm font-bold">
+                                {item?.activeScore.toFixed(2)}đ
+                              </span>
+                            ) : (
+                              <span className="font-mono text-xs text-slate-400 italic">—</span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={!matchedAch}
+                            onClick={() =>
+                              openEvidenceReviewTab({
+                                appId: detail.id,
+                                sourceAchievementId: matchedAch.sourceAchievementId,
+                                criterionCode: crit.code,
+                                studentName: detail.studentName,
+                                studentCode: detail.studentCode,
+                                cycleName: detail.cycleName,
+                              })
+                            }
+                            title={
+                              matchedAch
+                                ? 'Mở biểu mẫu đã nộp trong tab mới để thẩm định'
+                                : 'Chưa có minh chứng để xem'
+                            }
+                            className="text-accent hover:border-accent/40 hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <ExternalLink className="size-3.5" />
+                            <span>Duyệt</span>
+                          </button>
                         </div>
                       );
                     })}
+
+                    <p className="px-1 text-[11px] leading-relaxed text-slate-500">
+                      Bấm <strong className="text-slate-700">Xem form</strong> để mở biểu mẫu sinh
+                      viên đã nộp trong tab mới và chốt
+                      <strong className="text-slate-700"> Hợp lệ / Yêu cầu nộp lại</strong>. Quay
+                      lại tab này, trạng thái từng tiêu chí sẽ tự cập nhật; cuối cùng bấm duyệt ở
+                      cuối màn hình để hoàn tất.
+                    </p>
                   </div>
-                </div>
+                )}
 
-                {/* RIGHT COLUMN: Candidate Phụ lục 1 Summary & Final Decision */}
-                <div className="flex scrollbar-thin flex-col justify-between border-t border-slate-200 bg-white p-6 xl:border-t-0 xl:border-l">
-                  <div className="space-y-5">
-                    {/* Student Snapshot Summary */}
+                {/* DECISION BAR: điểm hệ thống + quyết định + lý do + nút lưu chung một nhịp h-10 */}
+                <div className="shrink-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+                  <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[auto_minmax(220px,250px)_minmax(0,1fr)_auto]">
+                    {/* Total Score Summary (compact) */}
                     <div>
-                      <h4 className="text-xs font-bold tracking-wider text-slate-900 uppercase">
-                        Thông tin ứng viên (Phụ lục 1)
-                      </h4>
-                      <div className="mt-3 space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Họ và tên:</span>
-                          <span className="font-bold text-slate-900">{detail.studentName}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">MSSV:</span>
-                          <span className="font-mono font-bold text-slate-900">
-                            {detail.studentCode}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Ngành:</span>
-                          <span className="font-medium text-slate-800">
-                            {detail.majorName || '—'}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Lớp khóa:</span>
-                          <span className="font-medium text-slate-800">
-                            {detail.className || '—'}
-                          </span>
-                        </div>
-                        {detail.applicationForm?.gpa !== undefined && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Điểm GPA:</span>
-                            <span className="text-accent font-mono font-bold">
-                              {detail.applicationForm.gpa}
-                            </span>
-                          </div>
-                        )}
-                        {detail.applicationForm?.conductScore !== undefined && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Điểm rèn luyện:</span>
-                            <span className="font-mono font-bold text-slate-900">
-                              {detail.applicationForm.conductScore}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Total Score Summary */}
-                    <div className="bg-accent-soft rounded-xl border border-blue-200 p-4 text-center">
-                      <span className="text-accent text-xs font-bold tracking-wider uppercase">
+                      <span className="block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                         Hệ thống chấm
                       </span>
-                      <div className="text-accent mt-1 font-mono text-3xl font-extrabold">
-                        {scoringDetails.totalScore.toFixed(2)}đ
+                      <div className="bg-accent-soft mt-1.5 flex h-10 items-center gap-2 rounded-lg border border-blue-200 px-3 whitespace-nowrap">
+                        <span className="text-accent font-mono text-lg font-extrabold">
+                          {scoringDetails.totalScore.toFixed(2)}đ
+                        </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        {scoringDetails.items.filter((i: any) => !i.isAuto).length > 0
-                          ? 'Đã áp dụng điều chỉnh điểm thủ công'
-                          : 'Tính điểm hoàn toàn tự động'}
-                      </p>
                     </div>
 
-                    {/* Decision Selector */}
                     {!isReadOnly ? (
-                      <div className="space-y-4">
+                      <>
                         <div>
-                          <label className="block text-xs font-bold text-slate-800">
-                            QUYẾT ĐỊNH PHÊ DUYỆT <span className="text-rose-600">*</span>
+                          <label className="block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                            Quyết định phê duyệt <span className="text-rose-600">*</span>
                           </label>
                           <select
                             value={appStatus}
@@ -1890,15 +1596,15 @@ export function AdmissionCycleApplicationsView() {
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700">
-                            LÝ DO / GHI CHÚ QUYẾT ĐỊNH
+                          <label className="block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                            Lý do / ghi chú quyết định
                           </label>
-                          <textarea
+                          <input
+                            type="text"
                             value={decisionReason}
                             onChange={(e) => setDecisionReason(e.target.value)}
-                            rows={3}
                             placeholder="Nhập lý do phê duyệt hoặc yêu cầu sinh viên bổ sung..."
-                            className="focus:border-accent mt-1.5 w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 focus:outline-none"
+                            className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:outline-none"
                           />
                         </div>
 
@@ -1911,16 +1617,16 @@ export function AdmissionCycleApplicationsView() {
                             (appStatus === 'APPROVED' &&
                               (hasUnreviewedMandatory || hasFailedMandatory))
                           }
-                          className="bg-accent hover:bg-accent-strong h-10 w-full cursor-pointer text-xs font-semibold text-white shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
+                          className="bg-accent hover:bg-accent-strong h-10 w-full cursor-pointer text-xs font-semibold text-nowrap text-white shadow-2xs disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                         >
                           <CheckCircle2 className="mr-1.5 size-4" />
                           {updateAppStatusMutation.isPending
                             ? 'Đang lưu...'
                             : 'Lưu quyết định phê duyệt'}
                         </Button>
-                      </div>
+                      </>
                     ) : (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:col-span-2 xl:col-span-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2 font-semibold text-slate-700">
                             <Lock className="size-4 text-slate-500" />
@@ -1992,75 +1698,29 @@ export function AdmissionCycleApplicationsView() {
           </div>
         )}
 
-        {/* FILE PREVIEW LIGHTBOX */}
-        {previewFile && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="animate-in fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
-            onClick={closePreview}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="animate-in zoom-in-95 flex max-h-[100vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <FileText className="text-accent size-4 shrink-0" />
-                  <span className="truncate text-xs font-bold text-slate-800">
-                    {previewFile.originalName}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <a
-                    href={previewFile.url}
-                    download={previewFile.originalName}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Download className="size-3.5" /> Tải về
-                  </a>
-                  <button
-                    type="button"
-                    onClick={closePreview}
-                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-              </div>
+        {/* ADMIT TO CLASS CONFIRMATION MODAL */}
+        <ConfirmationModal
+          isOpen={Boolean(admitApp)}
+          onClose={() => setAdmitApp(null)}
+          onConfirm={() => admitApp && admitMutation.mutate(admitApp)}
+          isLoading={admitMutation.isPending}
+          title="Cho sinh viên vào lớp"
+          description={`Xác nhận cho sinh viên ${admitApp?.studentName || ''} (MSSV: ${admitApp?.studentCode || ''}) vào lớp tài năng? Sinh viên sẽ được gán nhãn đã vào lớp.`}
+          confirmText="Cho vào lớp"
+          cancelText="Hủy"
+        />
 
-              <div className="flex min-h-[400px] flex-1 items-center justify-center overflow-auto bg-slate-100 p-4">
-                {previewFile.originalName.toLowerCase().endsWith('.pdf') ? (
-                  <iframe
-                    src={previewFile.url}
-                    title={previewFile.originalName}
-                    className="h-[600px] w-full rounded-xl border border-slate-200 bg-white"
-                  />
-                ) : /\.(jpe?g|png|webp|gif|svg)$/i.test(previewFile.originalName) ? (
-                  <img
-                    src={previewFile.url}
-                    alt={previewFile.originalName}
-                    className="max-h-[70vh] rounded-xl object-contain shadow-2xs"
-                  />
-                ) : (
-                  <div className="p-8 text-center">
-                    <FileText className="mx-auto size-12 text-slate-400" />
-                    <p className="mt-2 text-sm font-semibold text-slate-700">
-                      Định dạng tệp này không hỗ trợ xem trước trực tiếp.
-                    </p>
-                    <a
-                      href={previewFile.url}
-                      download={previewFile.originalName}
-                      className="bg-accent hover:bg-accent-strong mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white"
-                    >
-                      <Download className="size-4" /> Tải về để xem
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        {/* BULK ADMIT TO CLASS CONFIRMATION MODAL */}
+        <ConfirmationModal
+          isOpen={isBulkAdmitOpen}
+          onClose={() => setIsBulkAdmitOpen(false)}
+          onConfirm={() => bulkAdmitMutation.mutate(bulkAdmitTargets)}
+          isLoading={bulkAdmitMutation.isPending}
+          title="Cho sinh viên vào lớp"
+          description={`Xác nhận cho ${bulkAdmitTargets.length} sinh viên đã duyệt đạt vào lớp tài năng?`}
+          confirmText="Cho vào lớp"
+          cancelText="Hủy"
+        />
 
         {/* PAPER APPLICATION CREATION DIALOG */}
         <PaperApplicationDialog
@@ -2145,17 +1805,19 @@ export function AdmissionCycleApplicationsView() {
               <div className="flex-1 scrollbar-thin overflow-y-auto bg-slate-100 p-4 sm:p-6">
                 <div className="mx-auto max-w-[850px] rounded-xl bg-white p-6 shadow-md sm:p-8">
                   <KstnApplicationLetterPreview
-                    achievements={[]}
+                    achievements={(viewingLetterApp.achievements as any) || []}
                     applicationForm={viewingLetterApp.applicationForm as any}
                     cycle={
                       {
                         ...cycle,
-                        criteria: (cycle as any)?.criteria?.length
-                          ? (cycle as any).criteria
-                          : detail?.criteria || [],
+                        criteria: viewingLetterApp.criteria?.length
+                          ? viewingLetterApp.criteria
+                          : (cycle as any)?.criteria?.length
+                            ? (cycle as any).criteria
+                            : detail?.criteria || [],
                       } as any
                     }
-                    selections={{}}
+                    selections={viewingLetterApp.selections || {}}
                     submittedAt={viewingLetterApp.submittedAt}
                     readOnly
                   />

@@ -58,6 +58,34 @@ function getDefaultAcademicYear(): string {
   return `${year}-${year + 1}`;
 }
 
+const ELIGIBLE_UNIVERSITY_YEAR_OPTIONS = [1, 2, 3, 4, 5, 6];
+
+function clampEligibleYear(value: unknown): number {
+  const parsed = typeof value === 'string' ? Number(value) : (value as number);
+  if (Number.isInteger(parsed) && (parsed as number) >= 1 && (parsed as number) <= 6) {
+    return parsed as number;
+  }
+  return 1;
+}
+
+function getSmartEligibleYear(program?: CycleCreationOption | null): number {
+  return clampEligibleYear(program?.talentedEngineerYear ?? 1);
+}
+
+function buildAutoCycleName(
+  program: CycleCreationOption,
+  cycleType: AdmissionCycleType,
+  academicYearValue: string,
+  roundNumber: number,
+  eligibleYear: number,
+): string {
+  const base = `${REVIEW_CYCLE_TYPE_LABELS[cycleType]} ${program.name} - Năm học ${academicYearValue} (Đợt ${roundNumber})`;
+  if (isRosterCycleType(cycleType)) {
+    return base;
+  }
+  return `${REVIEW_CYCLE_TYPE_LABELS[cycleType]} ${program.name} - Năm ${eligibleYear} - Năm học ${academicYearValue} (Đợt ${roundNumber})`;
+}
+
 export function AdmissionCycleCreateView() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -84,6 +112,8 @@ export function AdmissionCycleCreateView() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [quota, setQuota] = useState<string>('');
+  const [eligibleUniversityYear, setEligibleUniversityYear] = useState<number>(1);
+  const [isEligibleYearTouched, setIsEligibleYearTouched] = useState(false);
   const [allowPaperSubmission, setAllowPaperSubmission] = useState(true);
   const [criteriaSearch, setCriteriaSearch] = useState('');
   const [inspectingVersion, setInspectingVersion] = useState<CycleCriteriaVersionOption | null>(
@@ -146,9 +176,21 @@ export function AdmissionCycleCreateView() {
   }, [availableVersions, scoringRuleSetVersionId]);
 
   useEffect(() => {
+    if (selectedProgram && !isEligibleYearTouched) {
+      setEligibleUniversityYear(getSmartEligibleYear(selectedProgram));
+    }
+  }, [selectedProgram, isEligibleYearTouched]);
+
+  useEffect(() => {
     if (selectedProgram && !name) {
       setName(
-        `${REVIEW_CYCLE_TYPE_LABELS[type]} ${selectedProgram.name} - Năm học ${academicYear} (Đợt ${nextRoundNumber})`,
+        buildAutoCycleName(
+          selectedProgram,
+          type,
+          academicYear,
+          nextRoundNumber,
+          getSmartEligibleYear(selectedProgram),
+        ),
       );
     }
   }, [selectedProgram, academicYear, name, nextRoundNumber, type]);
@@ -220,7 +262,24 @@ export function AdmissionCycleCreateView() {
       if (configuredQuota) {
         setQuota(String(configuredQuota));
       }
+      setIsEligibleYearTouched(false);
+      setEligibleUniversityYear(getSmartEligibleYear(prog));
     }
+  }
+
+  function handleEligibleYearChange(nextYear: number) {
+    setEligibleUniversityYear(clampEligibleYear(nextYear));
+    setIsEligibleYearTouched(true);
+    setName((prev) => {
+      if (!prev || !selectedProgram) {
+        return prev;
+      }
+      const yearPattern = / - Năm \d+(?= - Năm học )/;
+      if (yearPattern.test(prev)) {
+        return prev.replace(yearPattern, ` - Năm ${clampEligibleYear(nextYear)}`);
+      }
+      return prev;
+    });
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -268,7 +327,7 @@ export function AdmissionCycleCreateView() {
       ...(isRosterCycle
         ? {}
         : {
-            eligibleUniversityYear: 1,
+            eligibleUniversityYear: clampEligibleYear(eligibleUniversityYear),
             quota: quota ? Number(quota) : undefined,
           }),
     };
@@ -439,6 +498,35 @@ export function AdmissionCycleCreateView() {
                         </div>
                       )}
                     </div>
+
+                    {/* Đối tượng năm đại học (chỉ đợt tuyển đầu vào) */}
+                    {!isRosterCycle && (
+                      <div>
+                        <label
+                          className="block text-xs font-semibold text-slate-700"
+                          htmlFor="cycle-eligible-year"
+                        >
+                          NĂM ĐẠI HỌC ĐƯỢC XÉT TUYỂN <span className="text-rose-600">*</span>
+                        </label>
+                        <select
+                          id="cycle-eligible-year"
+                          value={String(eligibleUniversityYear)}
+                          onChange={(e) => handleEligibleYearChange(Number(e.target.value))}
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
+                        >
+                          {ELIGIBLE_UNIVERSITY_YEAR_OPTIONS.map((yearOption) => (
+                            <option key={yearOption} value={String(yearOption)}>
+                              Năm {yearOption}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          {selectedProgram?.talentedEngineerYear
+                            ? `Tự động gợi ý Năm ${getSmartEligibleYear(selectedProgram)} theo Năm KSTN hiện tại của chương trình (Năm ${selectedProgram.talentedEngineerYear}). Bạn có thể đổi lại Năm 1, Năm 2, Năm 3 tùy đợt.`
+                            : 'Chọn Năm 1, Năm 2, Năm 3 (hoặc năm cao hơn) phù hợp với đối tượng của đợt này.'}
+                        </p>
+                      </div>
+                    )}
 
                     {/* Mô tả / ghi chú */}
                     <div>

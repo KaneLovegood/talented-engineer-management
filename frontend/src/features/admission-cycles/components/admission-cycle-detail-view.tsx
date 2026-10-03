@@ -145,6 +145,7 @@ export function AdmissionCycleDetailView({
   const [scoringRuleSetVersionId, setScoringRuleSetVersionId] = useState('');
   const [replacementReason, setReplacementReason] = useState('');
   const [criteriaSearch, setCriteriaSearch] = useState('');
+  const [eligibleUniversityYear, setEligibleUniversityYear] = useState('');
   const [status, setStatus] = useState<AdmissionCycleStatus>('DRAFT');
 
   const [startDate, setStartDate] = useState('');
@@ -157,6 +158,13 @@ export function AdmissionCycleDetailView({
       setName(cycle.name);
       setDescription(cycle.description ?? '');
       setQuota(cycle.quota !== null && cycle.quota !== undefined ? String(cycle.quota) : '');
+      setEligibleUniversityYear(
+        cycle.eligibleUniversityYear !== null &&
+          cycle.eligibleUniversityYear !== undefined &&
+          Number.isInteger(cycle.eligibleUniversityYear)
+          ? String(cycle.eligibleUniversityYear)
+          : '',
+      );
       setAllowPaperSubmission(cycle.allowPaperSubmission ?? true);
       setScoringRuleSetVersionId(cycle.scoringRuleSetVersionId ?? '');
       setReplacementReason('');
@@ -287,6 +295,13 @@ export function AdmissionCycleDetailView({
       setName(cycle.name);
       setDescription(cycle.description ?? '');
       setQuota(cycle.quota !== null && cycle.quota !== undefined ? String(cycle.quota) : '');
+      setEligibleUniversityYear(
+        cycle.eligibleUniversityYear !== null &&
+          cycle.eligibleUniversityYear !== undefined &&
+          Number.isInteger(cycle.eligibleUniversityYear)
+          ? String(cycle.eligibleUniversityYear)
+          : '',
+      );
       setAllowPaperSubmission(cycle.allowPaperSubmission ?? true);
       setScoringRuleSetVersionId(cycle.scoringRuleSetVersionId ?? '');
       setReplacementReason('');
@@ -334,6 +349,9 @@ export function AdmissionCycleDetailView({
       applicationEndAt: new Date(endDate).toISOString(),
       applicationStartAt: new Date(startDate).toISOString(),
       description: description.trim() || undefined,
+      ...(cycle && !isRosterCycleType(cycle.type) && eligibleUniversityYear
+        ? { eligibleUniversityYear: Number(eligibleUniversityYear) }
+        : {}),
       name: name.trim(),
       quota: quota ? Number(quota) : undefined,
       reviewEndAt: new Date(endDate).toISOString(),
@@ -439,6 +457,13 @@ export function AdmissionCycleDetailView({
                 <span className="rounded-md border border-blue-200 bg-blue-50/80 px-2 py-0.5 text-xs font-semibold text-blue-800">
                   Đợt {cycle.roundNumber}
                 </span>
+                {!isRosterCycle &&
+                  cycle.eligibleUniversityYear !== null &&
+                  cycle.eligibleUniversityYear !== undefined && (
+                    <span className="rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                      Năm {cycle.eligibleUniversityYear}
+                    </span>
+                  )}
               </div>
             </div>
           </div>
@@ -676,6 +701,44 @@ export function AdmissionCycleDetailView({
                         </div>
                       )}
                     </div>
+
+                    {!isRosterCycle && (
+                      <div>
+                        <label
+                          className="block text-xs font-semibold text-slate-700 uppercase"
+                          htmlFor="cycle-eligible-year"
+                        >
+                          NĂM ĐẠI HỌC ĐƯỢC XÉT TUYỂN
+                        </label>
+                        {isEditing ? (
+                          <>
+                            <select
+                              id="cycle-eligible-year"
+                              value={eligibleUniversityYear}
+                              onChange={(e) => setEligibleUniversityYear(e.target.value)}
+                              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none"
+                            >
+                              <option value="">-- Chọn Năm 1, Năm 2, Năm 3... --</option>
+                              {[1, 2, 3, 4, 5, 6].map((yearOption) => (
+                                <option key={yearOption} value={String(yearOption)}>
+                                  Năm {yearOption}
+                                </option>
+                              ))}
+                            </select>
+                            <p className="mt-1 text-[11px] text-slate-500">
+                              Áp dụng cho đợt tuyển đầu vào: Năm 1, Năm 2, Năm 3 (hoặc năm cao hơn).
+                            </p>
+                          </>
+                        ) : (
+                          <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
+                            {cycle.eligibleUniversityYear !== null &&
+                            cycle.eligibleUniversityYear !== undefined
+                              ? `Năm ${cycle.eligibleUniversityYear}`
+                              : 'Chưa cấu hình'}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Mô tả / ghi chú */}
                     <div>

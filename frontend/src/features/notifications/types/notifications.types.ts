@@ -13,7 +13,11 @@ export interface NotificationData {
 
 export interface NotificationResponse {
   id: string;
-  type: 'CYCLE_OPENED' | 'APPLICATION_SUBMITTED' | 'APPLICATION_APPROVED';
+  type:
+    | 'CYCLE_OPENED'
+    | 'APPLICATION_SUBMITTED'
+    | 'APPLICATION_APPROVED'
+    | 'APPLICATION_NEEDS_SUPPLEMENT';
   title: string;
   message: string;
   data: NotificationData;
