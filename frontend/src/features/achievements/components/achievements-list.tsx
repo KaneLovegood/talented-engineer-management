@@ -696,9 +696,39 @@ function AchievementDetailModal({
           new Date(achievement.submittedAt || achievement.createdAt),
         )
       : '—';
-  const formattedIssuedDate = achievement.issuedDate
-    ? new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))
-    : null;
+
+  const schemaFields =
+    achievement.achievementType?.attributesSchema ??
+    achievement.achievementType?.schemas?.[0]?.fields ??
+    [];
+  const fieldOrderMap = new Map<string, number>();
+  schemaFields.forEach((field, index) => {
+    fieldOrderMap.set(field.key.toUpperCase(), index);
+  });
+
+  const rawAttributes = Object.entries(achievement.attributes || {}).filter(([, val]) => {
+    if (
+      val === null ||
+      val === undefined ||
+      String(val).trim() === '' ||
+      String(val).trim() === '—'
+    ) {
+      return false;
+    }
+    const strVal = String(val).trim().toLowerCase();
+    return (
+      strVal !== 'chưa cập nhật' &&
+      strVal !== 'chua cap nhat' &&
+      strVal !== 'null' &&
+      strVal !== 'undefined'
+    );
+  });
+
+  const sortedAttributes = [...rawAttributes].sort(([keyA], [keyB]) => {
+    const orderA = fieldOrderMap.get(keyA.toUpperCase()) ?? 999;
+    const orderB = fieldOrderMap.get(keyB.toUpperCase()) ?? 999;
+    return orderA - orderB;
+  });
 
   return (
     <div
@@ -774,32 +804,16 @@ function AchievementDetailModal({
             <div className="grid gap-3 text-xs sm:grid-cols-2">
               <MetaField label="Loại thành tích" value={achievement.achievementType?.name} />
               <MetaField label="Năm KSTN" value={formatKstnYear(achievement.achievementYear)} />
-              <MetaField label="Ngày nộp hồ sơ" value={formattedSubmissionDate} />
-              <MetaField label="Ngày cấp chứng chỉ" value={formattedIssuedDate || '—'} />
-              {isValidIssuer(achievement.issuer) && (
-                <MetaField label="Đơn vị / Cơ quan cấp" value={achievement.issuer} />
-              )}
-              {achievement.level && (
-                <MetaField label="Cấp độ / Xếp loại" value={achievement.level} />
-              )}
-              {achievement.numericValue !== null && achievement.numericValue !== undefined && (
-                <MetaField label="Điểm / Giá trị số" value={String(achievement.numericValue)} />
-              )}
-              {achievement.textValue && (
-                <MetaField label="Xếp hạng / Danh hiệu" value={achievement.textValue} />
-              )}
+              <MetaField label="Ngày nộp thành tích" value={formattedSubmissionDate} />
+              {sortedAttributes.map(([key, value]) => (
+                <MetaField
+                  key={key}
+                  label={getFieldLabel(key, achievement.achievementType)}
+                  value={formatAttributeValue(value)}
+                />
+              ))}
             </div>
           </div>
-
-          {/* Detailed Attributes */}
-          {achievement.attributes && Object.keys(achievement.attributes).length > 0 && (
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-              <h4 className="mb-3 text-xs font-bold tracking-wider text-slate-500 uppercase">
-                Các thuộc tính chi tiết
-              </h4>
-              <AchievementAttributesList achievement={achievement} />
-            </div>
-          )}
 
           {/* Evidence Files List */}
           <div className="rounded-xl border border-slate-200 p-4">
@@ -900,40 +914,23 @@ function MetaField({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
-function AchievementAttributesList({ achievement }: { achievement: StudentAchievement }) {
-  const attributes = Object.entries(achievement.attributes || {}).filter(([key, val]) => {
-    if (
-      val === null ||
-      val === undefined ||
-      String(val).trim() === '' ||
-      String(val).trim() === '—'
-    ) {
-      return false;
-    }
-    const strVal = String(val).trim().toLowerCase();
-    return (
-      strVal !== 'chưa cập nhật' &&
-      strVal !== 'chua cap nhat' &&
-      strVal !== 'null' &&
-      strVal !== 'undefined'
-    );
-  });
-
-  if (attributes.length === 0) {
-    return <p className="text-xs text-slate-400 italic">Không có thuộc tính phụ.</p>;
+function formatAttributeValue(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '';
   }
-
-  return (
-    <div className="grid gap-2.5 text-xs sm:grid-cols-2">
-      {attributes.map(([key, value]) => (
-        <MetaField
-          key={key}
-          label={getFieldLabel(key, achievement.achievementType)}
-          value={Array.isArray(value) ? value.join(', ') : String(value)}
-        />
-      ))}
-    </div>
-  );
+  if (typeof value === 'boolean') {
+    return value ? 'Có' : 'Không';
+  }
+  if (Array.isArray(value)) {
+    return value.map(formatAttributeValue).join(', ');
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value.trim())) {
+    const d = new Date(value.trim());
+    if (!isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat('vi-VN').format(d);
+    }
+  }
+  return String(value);
 }
 
 function formatKstnYear(year?: number | null): string {
