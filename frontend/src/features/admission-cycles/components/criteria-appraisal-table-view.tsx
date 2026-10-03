@@ -81,7 +81,7 @@ export function CriteriaAppraisalTableView({
     return criteria.find((c) => c.code === selectedCriterionCode) ?? criteria[0];
   }, [criteria, selectedCriterionCode]);
 
-  // Filter out file type fields from dynamic attribute columns because evidence files have their own dedicated column
+  // Evidence files have their own column, so omit file fields from dynamic columns.
   const displayFields = useMemo(() => {
     return (activeCriterion?.inputSchema ?? []).filter((field) => field.type !== 'file');
   }, [activeCriterion]);
@@ -314,6 +314,11 @@ export function CriteriaAppraisalTableView({
 
     const filtered = rows.filter((row) => {
       const submission = row.criterionSubmissions?.[activeCriterion.code];
+
+      // Sinh viên không nộp tiêu chí này thì ẩn khỏi bảng
+      if (!submission?.hasSubmission) {
+        return false;
+      }
 
       const q = (searchTerm || '').toLowerCase().trim();
       const sName = (row.studentName || '').toLowerCase();

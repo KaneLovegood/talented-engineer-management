@@ -725,10 +725,6 @@ function ApplicationsContent() {
               >
                 Danh sách hồ sơ ứng tuyển
               </h1>
-              <p className="text-fg-muted mt-1 text-xs sm:text-sm">
-                Theo dõi, thẩm định minh chứng và chấm điểm hồ sơ sinh viên đăng ký chương trình Kỹ
-                sư Tài năng.
-              </p>
             </div>
           </div>
 

@@ -294,6 +294,54 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
+  async notifyApplicationNeedsSupplement(
+    applicationId: string,
+    items: Array<{ criterionName: string; comment?: string | null }>,
+  ): Promise<void> {
+    const app = await this.applicationModel.findById(applicationId).lean().exec();
+    if (!app) {
+      return;
+    }
+
+    const studentUser = await this.findStudentUserByStudentId(app.studentId);
+    if (!studentUser) {
+      return;
+    }
+
+    const cycle = await this.cycleModel.findById(app.evaluationCycleId).lean().exec();
+    const programName = cycle ? await this.getProgramName(cycle.programId) : undefined;
+
+    const detailLines = items.map((item) =>
+      item.comment ? `- ${item.criterionName}: ${item.comment}` : `- ${item.criterionName}`,
+    );
+    const message = [
+      `Hồ sơ của bạn cần bổ sung minh chứng cho ${items.length} tiêu chí:`,
+      ...detailLines,
+      'Vui lòng mở hồ sơ để xem bình luận của giảng viên và nộp lại.',
+    ].join('\n');
+
+    try {
+      await this.createNotification({
+        channel: 'BOTH',
+        data: {
+          applicationId: app._id,
+          cycleId: app.evaluationCycleId,
+          programName,
+          supplementItems: items.map((item) => item.criterionName),
+        },
+        message,
+        recipientUserId: studentUser._id.toString(),
+        title: 'Hồ sơ cần bổ sung minh chứng',
+        type: 'APPLICATION_NEEDS_SUPPLEMENT',
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to send supplement notification to student ${studentUser._id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
   // ─── Targeting helpers ─────────────────────────────────────────────
 
   private async findStudentUserIdsByMajorFaculty(

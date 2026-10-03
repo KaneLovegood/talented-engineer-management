@@ -36,7 +36,6 @@ import {
   ApplicationFormFields,
 } from '@/features/achievements/components/application-form-fields';
 import { CriterionScoringRulesView } from '@/features/achievements/components/criterion-scoring-rules-view';
-import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import { StudyPlanForm } from '@/features/achievements/components/study-plan-form';
 import {
@@ -336,6 +335,8 @@ export function StudentApplicationStepper({
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({});
+  // Trạng thái mở/rút gọn riêng cho mục xem lại ở bước 4 (mặc định gọn).
+  const [reviewExpanded, setReviewExpanded] = useState<Record<string, boolean>>({});
   const [showFormErrors, setShowFormErrors] = useState(false);
   const [isSubmittingApplication, setIsSubmittingApplication] = useState(false);
 
@@ -425,6 +426,18 @@ export function StudentApplicationStepper({
         : [],
     [cycle],
   );
+
+  // Bước 4 chỉ hiện tiêu chí đã khai báo để gọn. Tiêu chí bắt buộc còn thiếu
+  // vẫn được giữ lại để sinh viên thấy lý do nút Nộp bị khóa.
+  const reviewCriteria = useMemo(() => {
+    const missingCodes = new Set(
+      (validation.missingMandatoryCriteria ?? []).map((item) => item.code),
+    );
+    return (cycle?.criteria ?? []).filter(
+      (criterion) =>
+        (selections[criterion.code]?.length ?? 0) > 0 || missingCodes.has(criterion.code),
+    );
+  }, [cycle?.criteria, selections, validation.missingMandatoryCriteria]);
 
   const payloadSelections = useMemo(
     () =>
@@ -648,6 +661,11 @@ export function StudentApplicationStepper({
     }
   }, [activeTab, profileQuery.isLoading, readOnly, viewState?.profileBlocked]);
 
+  /** Đưa người dùng về đầu trang mỗi khi chuyển bước để không bị kẹt ở cuối trang. */
+  const scrollToStepperTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   /** Sends the student to the step that blocks them and reveals the relevant criterion. */
   const reportBlockingIssue = (issue: ApplicationValidationIssue) => {
     dispatch({ message: { error: true, text: issue.message }, type: 'message' });
@@ -659,6 +677,7 @@ export function StudentApplicationStepper({
       setShowFormErrors(true);
     }
     notification.error(issue.message);
+    scrollToStepperTop();
   };
 
   const handleNext = () => {
@@ -675,19 +694,21 @@ export function StudentApplicationStepper({
     }
     setShowFormErrors(false);
     dispatch({ step: (step + 1) as ApplicationStep, type: 'step' });
+    scrollToStepperTop();
   };
 
   const handleExportPdf = async () => {
     try {
       setIsExportingPdf(true);
-      const letterEl = document.getElementById('kstn-application-letter');
+      // Tạm thời loại Đơn xin xét tuyển (Phụ lục 1) khỏi luồng nộp hồ sơ:
+      // bước cuối chỉ xem trước và xuất Kế hoạch học tập.
       const planEl = document.getElementById('kstn-study-plan-document');
       const { download } = await exportApplicationAndStudyPlanPdf(
-        [letterEl, planEl],
-        `Don_xet_tuyen_va_Lo_trinh_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+        [planEl],
+        `Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
       );
       download();
-      notification.success('Đã xuất và tải xuống file PDF hồ sơ.');
+      notification.success('Đã xuất và tải xuống file PDF kế hoạch học tập.');
     } catch (err) {
       notification.error('Không thể xuất file PDF. Vui lòng thử lại hoặc dùng nút In hồ sơ.');
     } finally {
@@ -729,12 +750,13 @@ export function StudentApplicationStepper({
 
     let generatedPdfFileId = application?.applicationPdfFileId || undefined;
     try {
-      const letterEl = document.getElementById('kstn-application-letter');
+      // Đơn xin xét tuyển tạm thời không còn trong luồng nộp: snapshot PDF
+      // đính kèm hồ sơ chỉ gồm Kế hoạch học tập.
       const planEl = document.getElementById('kstn-study-plan-document');
-      if (letterEl && planEl) {
+      if (planEl) {
         const { file: pdfFile } = await exportApplicationAndStudyPlanPdf(
-          [letterEl, planEl],
-          `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+          [planEl],
+          `Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
         );
         // Keep under the 10MB Multer limit.
         if (pdfFile.size <= 9.5 * 1024 * 1024) {
@@ -756,13 +778,14 @@ export function StudentApplicationStepper({
           error: false,
           text:
             submissionMethod === 'PAPER'
-              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in đơn kèm kế hoạch học tập và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
+              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in kế hoạch học tập và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
               : 'Đã nộp hồ sơ xét tuyển và kế hoạch học tập trực tuyến thành công.',
         },
         type: 'message',
       });
       await onApplicationChanged();
       notification.success('Đã nộp hồ sơ xét tuyển thành công!');
+      scrollToStepperTop();
     } catch (error: unknown) {
       const response = (error as { response?: { data?: Record<string, unknown> } })?.response?.data;
       const code = response?.code as string | undefined;
@@ -1117,6 +1140,7 @@ export function StudentApplicationStepper({
                           onClick={() => {
                             if (submitted || stepNum < step) {
                               dispatch({ step: stepNum as ApplicationStep, type: 'step' });
+                              scrollToStepperTop();
                             }
                           }}
                           className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
@@ -1330,14 +1354,85 @@ export function StudentApplicationStepper({
               {/* BƯỚC 4: Kiểm tra và nộp */}
               {step === 4 && (
                 <div className="space-y-6">
+                  {/* Xem lại tiêu chí & thành tích đã khai báo (chỉ đọc, gọn trong khung cuộn) */}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900">
+                          Tiêu chí & thành tích đã khai báo ({reviewCriteria.length})
+                        </h4>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          Xem lại các minh chứng đã chọn cho từng tiêu chí trước khi nộp hồ sơ cho
+                          giảng viên duyệt. Muốn thay đổi, bấm Quay lại bước Chọn thành tích.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const all: Record<string, boolean> = {};
+                            reviewCriteria.forEach((c) => {
+                              all[c.code] = true;
+                            });
+                            setReviewExpanded(all);
+                          }}
+                          className="h-7 border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          Mở rộng tất cả
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setReviewExpanded({})}
+                          className="h-7 border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          Thu gọn tất cả
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-[420px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+                      {reviewCriteria.length === 0 ? (
+                        <p className="p-4 text-center text-xs text-slate-500">
+                          Chưa khai báo tiêu chí nào. Vui lòng quay lại bước Chọn thành tích để chọn
+                          minh chứng.
+                        </p>
+                      ) : (
+                        <div className="grid gap-3">
+                          {reviewCriteria.map((criterion) => (
+                            <AchievementSelector
+                              key={criterion.code}
+                              criterion={criterion}
+                              cycleId={cycleId}
+                              achievements={effectiveAchievements}
+                              disabled
+                              selectedIds={selections[criterion.code] ?? []}
+                              isExpanded={Boolean(reviewExpanded[criterion.code])}
+                              onToggleExpand={() =>
+                                setReviewExpanded((prev) => ({
+                                  ...prev,
+                                  [criterion.code]: !prev[criterion.code],
+                                }))
+                              }
+                              onChange={() => undefined}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {/* PDF Download / Print Toolbar */}
                   <div className="shadow-3xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
                     <div>
                       <h4 className="text-xs font-bold text-slate-900">
-                        Xem trước Hồ sơ xét tuyển & Kế hoạch học tập
+                        Xem trước Kế hoạch học tập
                       </h4>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        Hồ sơ gồm Đơn xin xét tuyển (Phụ lục 1) và Bản Kế hoạch học tập đính kèm.
+                        Kiểm tra lại Bản Kế hoạch học tập trước khi nộp hồ sơ cho giảng viên duyệt.
                       </p>
                     </div>
 
@@ -1390,19 +1485,9 @@ export function StudentApplicationStepper({
                     </div>
                   </div>
 
-                  {/* Combined printable document container */}
+                  {/* Printable document container (tạm thời chỉ gồm Kế hoạch học tập) */}
                   <div id="kstn-combined-application-document" className="space-y-8">
-                    {/* 1. Official KSTN Application Letter Preview (Phụ lục 1) */}
-                    <KstnApplicationLetterPreview
-                      cycle={cycle}
-                      applicationForm={applicationForm}
-                      selections={selections}
-                      achievements={effectiveAchievements}
-                      submittedAt={application?.submittedAt}
-                      readOnly={readOnly}
-                    />
-
-                    {/* 2. Official Study Plan Document (Phụ lục đính kèm) */}
+                    {/* Official Study Plan Document (Phụ lục đính kèm) */}
                     <StudyPlanDocument
                       studyPlan={studyPlan}
                       studentName={applicationForm.fullName || studentProfile?.name || ''}
@@ -1478,9 +1563,10 @@ export function StudentApplicationStepper({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() =>
-                        dispatch({ step: (step - 1) as ApplicationStep, type: 'step' })
-                      }
+                      onClick={() => {
+                        dispatch({ step: (step - 1) as ApplicationStep, type: 'step' });
+                        scrollToStepperTop();
+                      }}
                       className="border-slate-300"
                     >
                       <ArrowLeft className="mr-1.5 size-4" /> Quay lại

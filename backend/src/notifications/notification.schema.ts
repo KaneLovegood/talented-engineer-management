@@ -6,6 +6,7 @@ export const NOTIFICATION_TYPES = [
   'CYCLE_OPENED',
   'APPLICATION_SUBMITTED',
   'APPLICATION_APPROVED',
+  'APPLICATION_NEEDS_SUPPLEMENT',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
