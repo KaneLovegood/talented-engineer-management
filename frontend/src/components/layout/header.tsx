@@ -30,6 +30,10 @@ export function DashboardHeader({
   const avatarSrc = imageError || !avatarUrl ? '/default-avatar.svg' : avatarUrl;
 
   useEffect(() => {
+    setImageError(false);
+  }, [avatarUrl]);
+
+  useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsDropdownOpen(false);

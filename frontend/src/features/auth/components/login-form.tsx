@@ -132,6 +132,14 @@ export function LoginForm() {
               {errors.password.message}
             </p>
           ) : null}
+          <div className="mt-2 flex justify-end">
+            <Link
+              href="/forgot-password"
+              className="text-accent-strong hover:text-accent text-[13px] font-medium transition-colors hover:underline"
+            >
+              Quên mật khẩu?
+            </Link>
+          </div>
         </div>
       </div>
 

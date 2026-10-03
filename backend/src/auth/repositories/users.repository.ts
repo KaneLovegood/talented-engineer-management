@@ -17,6 +17,11 @@ export class UsersRepository {
     return user ? this.toRecord(user) : null;
   }
 
+  async findByIdWithPassword(id: string): Promise<AuthUserRecord | null> {
+    const user = await this.authUserModel.findById(id).select('+passwordHash').exec();
+    return user ? this.toRecord(user) : null;
+  }
+
   async findByIdentifier(identifier: string): Promise<AuthUserRecord | null> {
     const normalizedIdentifier = identifier.trim().toLowerCase();
     const user = await this.authUserModel
@@ -88,6 +93,8 @@ export class UsersRepository {
   async updateUser(
     id: string,
     data: {
+      avatarStorageKey?: string;
+      avatarUrl?: string;
       facultyCodes?: string[];
       institutionalEmail?: string;
       majorCodes?: string[];
@@ -122,6 +129,12 @@ export class UsersRepository {
     }
     if (data.passwordHash !== undefined) {
       updateFields.passwordHash = data.passwordHash;
+    }
+    if (data.avatarUrl !== undefined) {
+      updateFields.avatarUrl = data.avatarUrl;
+    }
+    if (data.avatarStorageKey !== undefined) {
+      updateFields.avatarStorageKey = data.avatarStorageKey;
     }
 
     const user = await this.authUserModel
@@ -159,6 +172,8 @@ export class UsersRepository {
 
   private toRecord(user: AuthUserDocument): AuthUserRecord {
     return {
+      avatarStorageKey: user.avatarStorageKey,
+      avatarUrl: user.avatarUrl,
       createdAt: user.createdAt?.toISOString() ?? new Date().toISOString(),
       email: user.institutionalEmail,
       facultyCodes: user.facultyCodes ?? [],

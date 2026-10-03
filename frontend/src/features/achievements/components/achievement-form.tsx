@@ -787,7 +787,6 @@ export function AchievementForm({
       level = String(pubRank || role || '').trim() || undefined;
     } else if (typeCode === 'ACADEMIC_TRANSCRIPT') {
       title = criterion?.name || activeType?.name || 'Bảng điểm học tập';
-      issuer = 'Trường Đại học Công nghiệp TP.HCM';
       const rawGpa =
         attrs.GPA ?? attrs.gpa ?? attrs.SCORE_AVG_4 ?? attrs.gradePointAverage ?? attrs.score;
       if (rawGpa !== undefined && rawGpa !== null && !isNaN(Number(rawGpa))) {
@@ -798,7 +797,6 @@ export function AchievementForm({
         undefined;
     } else if (typeCode === 'CONDUCT_SCORE') {
       title = criterion?.name || activeType?.name || 'Điểm rèn luyện';
-      issuer = 'Trường Đại học Công nghiệp TP.HCM';
       const rawConduct = attrs.CONDUCT_SCORE ?? attrs.conductScore ?? attrs.score;
       if (rawConduct !== undefined && rawConduct !== null && !isNaN(Number(rawConduct))) {
         numericValue = Number(rawConduct);
@@ -883,10 +881,11 @@ export function AchievementForm({
     }
 
     if (!issuer) {
-      if (typeCode === 'ACADEMIC_TRANSCRIPT' || typeCode === 'CONDUCT_SCORE') {
-        issuer = 'Trường Đại học Công nghiệp TP.HCM';
-      } else {
-        issuer = 'Ban tổ chức / Đơn vị cấp';
+      const issuerKey = Object.keys(attrs).find((k) =>
+        /issuer|organization|organizer|donvi|noicap/i.test(k),
+      );
+      if (issuerKey && attrs[issuerKey]) {
+        issuer = String(attrs[issuerKey]).trim();
       }
     }
 
@@ -909,7 +908,7 @@ export function AchievementForm({
       (isValidDate ? rawDateVal.slice(0, 10) : '') ||
       achievement?.issuedDate?.slice(0, 10) ||
       initialInput?.issuedDate ||
-      new Date().toISOString().slice(0, 10);
+      undefined;
 
     // Filter attributes to only include valid fields defined in the active schema
     const allowedKeys = new Set(activeSchema.map((f) => f.key));
@@ -931,8 +930,12 @@ export function AchievementForm({
           achievementTypeId:
             values.achievementTypeId || criterion?.achievementTypeId || selectedInitialType,
           title,
-          issuer,
-          issuedDate,
+          issuer: issuer?.trim() || 'Chưa cập nhật',
+          issuedDate:
+            issuedDate ||
+            achievement?.issuedDate?.slice(0, 10) ||
+            initialInput?.issuedDate ||
+            new Date().toISOString().slice(0, 10),
           achievementYear,
           numericValue,
           textValue: isLanguageCertificate ? languageRawValue : undefined,
