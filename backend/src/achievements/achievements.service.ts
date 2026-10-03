@@ -1117,24 +1117,15 @@ export class AchievementsService implements OnModuleInit {
           }
 
           // 1. Schema check: required fields must be present and non-empty
+          // File fields are uploaded via a separate endpoint and stored as
+          // achievement-file links, never inside snapshot.attributes. They are
+          // validated by the evidence check in step 2 below, so they must be
+          // skipped here to avoid a misleading CRITERION_DECLARATION_INVALID.
           for (const field of criterion.inputSchema || []) {
+            if (field.type === 'file') {
+              continue;
+            }
             if (field.required) {
-              if (field.type === 'file') {
-                const hasEvidence =
-                  (Array.isArray(snapshot.evidence) && snapshot.evidence.length > 0) ||
-                  Boolean(
-                    await this.achievementFileModel
-                      .exists({
-                        achievementId: link.sourceAchievementId,
-                        deletedAt: null,
-                      })
-                      .session(session),
-                  );
-                if (hasEvidence) {
-                  continue;
-                }
-              }
-
               const valByKey = attrs[field.key];
               const valByMapsTo = field.mapsTo ? attrs[field.mapsTo] : undefined;
               let isSatisfied =
@@ -1230,6 +1221,16 @@ export class AchievementsService implements OnModuleInit {
         // evidence of a successful submission.
         const nextStatus: ApplicationStatus =
           lockedApplication.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED';
+        // Hệ thống chấm ngay khi nộp: tổng điểm tự động được lưu cùng hồ sơ để
+        // danh sách của GV (cột HỆ THỐNG CHẤM) hiển thị đúng mà không cần mở
+        // chi tiết từng hồ sơ. Minh chứng đã qua validation ở trên nên ở đây
+        // chỉ cộng điểm, không chặn nộp khi không khớp quy tắc.
+        const submitAutoTotal = profile.reduce((sum, criterion) => {
+          const matches = currentLinks.filter((link) => link.criterionCode === criterion.code);
+          return (
+            sum + (Number(scoreCriterion(criterion as any, matches as any, policy).score) || 0)
+          );
+        }, 0);
         const result = await this.applicationModel.findOneAndUpdate(
           {
             _id: lockedApplication._id,
@@ -1248,6 +1249,9 @@ export class AchievementsService implements OnModuleInit {
               result: 'PENDING',
               studentProfileSnapshot: lockedApplication.applicationForm,
               submittedAt: new Date(),
+              totalScore: Types.Decimal128.fromString(
+                (Math.round(submitAutoTotal * 100) / 100).toFixed(2),
+              ),
             },
           },
           { returnDocument: 'after', session },
@@ -3531,6 +3535,66 @@ export class AchievementsService implements OnModuleInit {
     const programsCache = new Map<string, any>();
     const facultiesCache = new Map<string, any>();
 
+    // Minh chứng của toàn bộ hồ sơ trong danh sách (1 query duy nhất) để tính
+    // lại tổng điểm tự động cho các hồ sơ nộp trước khi hệ thống lưu điểm lúc
+    // nộp (stored totalScore = 0). Chỉ đọc, không ghi.
+    const linksByApplication = new Map<string, any[]>();
+    if (applications.length > 0) {
+      const allLinks = await this.applicationAchievementModel
+        .find({ applicationId: { $in: applications.map((app) => app._id) } })
+        .lean()
+        .exec();
+      for (const link of allLinks) {
+        const key = String(link.applicationId);
+        const bucket = linksByApplication.get(key);
+        if (bucket) {
+          bucket.push(link);
+        } else {
+          linksByApplication.set(key, [link]);
+        }
+      }
+    }
+    const criteriaByVersion = new Map<string, any[]>();
+
+    // Sinh viên nào đã vào lớp (enrollment ACTIVE) — gom theo chương trình để
+    // gắn nhãn "Đã vào lớp" mà không cần N+1 query.
+    const enrolledKeys = new Set<string>();
+    if (applications.length > 0) {
+      const listedCycles = await this.evaluationCycleModel
+        .find({
+          _id: { $in: [...new Set(applications.map((app) => app.evaluationCycleId))] },
+        })
+        .select({ programId: 1 })
+        .lean()
+        .exec();
+      const programByCycle = new Map<string, string>(
+        listedCycles.map((item: any) => [String(item._id), String(item.programId)]),
+      );
+      const studentIdsByProgram = new Map<string, Set<string>>();
+      for (const app of applications) {
+        const programId = programByCycle.get(String(app.evaluationCycleId));
+        if (!programId || !app.studentId) {
+          continue;
+        }
+        let bucket = studentIdsByProgram.get(programId);
+        if (!bucket) {
+          bucket = new Set<string>();
+          studentIdsByProgram.set(programId, bucket);
+        }
+        bucket.add(String(app.studentId));
+      }
+      for (const [programId, studentIds] of studentIdsByProgram) {
+        const actives = await this.programEnrollmentModel
+          .find({ programId, status: 'ACTIVE', studentId: { $in: [...studentIds] } })
+          .select({ programId: 1, studentId: 1 })
+          .lean()
+          .exec();
+        for (const enrollment of actives) {
+          enrolledKeys.add(`${String(enrollment.programId)}:::${String(enrollment.studentId)}`);
+        }
+      }
+    }
+
     for (const app of applications) {
       const student = await this.authUserModel.findById(app.studentId).exec();
 
@@ -3563,8 +3627,38 @@ export class AchievementsService implements OnModuleInit {
         }
       }
 
+      // Hồ sơ chưa từng được chấm thủ công (stored total = 0, không có dòng
+      // điểm thủ công) thì tính lại tổng điểm tự động ngay lúc đọc để cột
+      // HỆ THỐNG CHẤM hiển thị đúng. Hồ sơ đã có điểm thủ công/quyết định thì
+      // giữ nguyên điểm đã lưu.
+      let displayTotalScore = Number(app.totalScore.toString());
+      const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
+      const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
+      if (!hasManualScore && !(displayTotalScore > 0) && cycle?.scoringRuleSetVersionId) {
+        const versionKey = String(cycle.scoringRuleSetVersionId);
+        let versionCriteria = criteriaByVersion.get(versionKey);
+        if (!versionCriteria) {
+          versionCriteria = await this.criterionModel
+            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+            .lean()
+            .exec();
+          criteriaByVersion.set(versionKey, versionCriteria);
+        }
+        const appLinks = linksByApplication.get(String(app._id)) ?? [];
+        if (appLinks.length > 0 && versionCriteria.length > 0) {
+          let liveTotal = 0;
+          for (const criterion of versionCriteria) {
+            const matches = appLinks.filter((link) => link.criterionCode === criterion.code);
+            liveTotal += Number(scoreCriterion(criterion as any, matches as any).score) || 0;
+          }
+          displayTotalScore = Math.round(liveTotal * 100) / 100;
+        }
+      }
+
+      const resolvedProgramId = String(program?._id ?? cycle?.programId ?? '');
       resultList.push({
         id: app._id,
+        enrolled: enrolledKeys.has(`${resolvedProgramId}:::${String(app.studentId)}`),
         studentId: app.studentId,
         studentName: student?.name ?? 'Sinh viên',
         studentCode: student?.institutionalCode ?? 'N/A',
@@ -3578,7 +3672,7 @@ export class AchievementsService implements OnModuleInit {
         facultyId: faculty?._id ?? program?.facultyId ?? null,
         facultyName: faculty?.name ?? 'Khoa đào tạo',
         status: app.status,
-        totalScore: Number(app.totalScore.toString()),
+        totalScore: displayTotalScore,
         rank: app.rank,
         result: app.result,
         requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
@@ -3634,6 +3728,21 @@ export class AchievementsService implements OnModuleInit {
       .exec();
     const typeMap = new Map(types.map((type) => [type._id.toString(), type]));
 
+    // Hồ sơ chưa có điểm thủ công/quyết định đã lưu nhưng stored totalScore = 0
+    // (nộp trước khi hệ thống tự lưu điểm lúc nộp) thì tính lại live giống list view,
+    // tránh sidebar hiển thị 0đ trong khi computedBreakdown có điểm.
+    const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
+    const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
+    const storedTotal = Number(app.totalScore?.toString?.() ?? app.totalScore ?? 0);
+    const computedBreakdown: any[] = cycle?.scoringRuleSetVersionId
+      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
+      : [];
+    let displayTotalScore = storedTotal;
+    if (!hasManualScore && !(storedTotal > 0) && computedBreakdown.length > 0) {
+      const liveTotal = computedBreakdown.reduce((sum, row) => sum + (Number(row?.score) || 0), 0);
+      displayTotalScore = Math.round(liveTotal * 100) / 100;
+    }
+
     return {
       id: app._id,
       studentId: app.studentId,
@@ -3646,11 +3755,9 @@ export class AchievementsService implements OnModuleInit {
       cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
       cycleStatus: cycle?.status ?? null,
       status: app.status,
-      totalScore: Number(app.totalScore.toString()),
+      totalScore: displayTotalScore,
       scoreBreakdown: app.scoreBreakdown ?? [],
-      computedBreakdown: cycle?.scoringRuleSetVersionId
-        ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
-        : [],
+      computedBreakdown,
       rank: app.rank,
       result: app.result,
       decisionReason: app.decisionReason ?? null,
@@ -4009,7 +4116,10 @@ export class AchievementsService implements OnModuleInit {
     if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
     }
-    this.assertReviewCanProceed(app, cycle);
+    // Cho phép giảng viên chấm lại tiêu chí trên hồ sơ đã chốt (đồng bộ với
+    // updateApplicationStatus vốn đã cho đổi trạng thái hồ sơ đã chốt). Mỗi lần
+    // chấm lại vẫn ghi audit APPLICATION_ACHIEVEMENT_REVIEWED.
+    this.assertReviewCanProceed(app, cycle, true);
 
     const matchedAchs = await this.applicationAchievementModel
       .find({
@@ -4030,7 +4140,7 @@ export class AchievementsService implements OnModuleInit {
         if (!currentApp) {
           throw new NotFoundException('Không tìm thấy hồ sơ.');
         }
-        this.assertReviewCanProceed(currentApp, cycle);
+        this.assertReviewCanProceed(currentApp, cycle, true);
         await this.applicationAchievementModel.updateMany(
           {
             applicationId: id,
@@ -4298,7 +4408,90 @@ export class AchievementsService implements OnModuleInit {
         });
     }
 
+    if (decisionChanged && dto.status === 'NEEDS_SUPPLEMENT') {
+      try {
+        const supplementAchievements = await this.applicationAchievementModel
+          .find({ applicationId: id, reviewStatus: 'NEEDS_SUPPLEMENT' })
+          .select({ criterionCode: 1, reviewerComment: 1 })
+          .lean()
+          .exec();
+        const nameByCode = new Map<string, string>();
+        const ruleSetVersionId = (cycle as { scoringRuleSetVersionId?: string } | null)
+          ?.scoringRuleSetVersionId;
+        if (ruleSetVersionId && supplementAchievements.length > 0) {
+          const criteria = await this.criterionModel
+            .find({
+              code: {
+                $in: [...new Set(supplementAchievements.map((item) => item.criterionCode))],
+              },
+              scoringRuleSetVersionId: ruleSetVersionId,
+            })
+            .select({ code: 1, name: 1 })
+            .lean()
+            .exec();
+          for (const criterion of criteria) {
+            nameByCode.set(criterion.code, criterion.name);
+          }
+        }
+        await this.notificationsService.notifyApplicationNeedsSupplement(
+          id,
+          supplementAchievements.map((item) => ({
+            comment: item.reviewerComment ?? null,
+            criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
+          })),
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send supplement notification for application ${id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+
     return this.getApplicationDetails(user, id);
+  }
+
+  /**
+   * Cho sinh viên đã duyệt đạt vào lớp (ghi danh + phân lớp). Duyệt đạt không
+   * tự ghi danh nữa nên bước này chạy riêng theo nút "Cho vào lớp".
+   */
+  async enrollApplication(user: AuthUser, id: string): Promise<any> {
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
+      throw new ForbiddenException('Bạn không có quyền cho sinh viên này vào lớp.');
+    }
+    this.assertReviewCanProceed(app, cycle, true);
+
+    if (app.status !== 'APPROVED' || approvedResultForCycleType(cycle.type) !== 'ADMITTED') {
+      throw new ConflictException({ code: 'APPLICATION_NOT_APPROVED_FOR_ENROLLMENT' });
+    }
+
+    const outcome = await this.enrollmentsService.applyAdmissionOutcomes([
+      {
+        cycleId: cycle._id,
+        decidedByUserId: user.id,
+        effectiveAt: new Date(),
+        programId: cycle.programId,
+        result: 'ADMITTED',
+        studentId: app.studentId,
+        type: 'ADMISSION',
+      },
+    ]);
+
+    await this.createSystemAdminReviewAudit(user, {
+      action: 'APPLICATION_ENROLLED',
+      afterState: { enrolled: true },
+      beforeState: {},
+      entityId: id,
+      entityType: 'APPLICATION',
+    });
+
+    return { applicationId: id, enrolled: true, outcome };
   }
 
   private async applyDecisionEffect(
@@ -4318,44 +4511,9 @@ export class AchievementsService implements OnModuleInit {
     }
     const appliedAt = new Date();
     if (result === 'ADMITTED') {
-      const existing = await this.enrollmentsService.findActiveEnrollment(
-        application.studentId,
-        cycle.programId,
-        session,
-      );
-      if (existing) {
-        throw new ConflictException({ code: 'STUDENT_ALREADY_ENROLLED' });
-      }
-      await this.enrollmentsService.applyAdmissionOutcomes(
-        [
-          {
-            cycleId: cycle._id,
-            decidedByUserId,
-            effectiveAt: appliedAt,
-            programId: cycle.programId,
-            result: 'ADMITTED',
-            studentId: application.studentId,
-            type: 'ADMISSION',
-          },
-        ],
-        session,
-      );
-      const created = await this.enrollmentsService.findActiveEnrollment(
-        application.studentId,
-        cycle.programId,
-        session,
-      );
-      if (!created || created.entryCycleId !== cycle._id) {
-        throw new ConflictException({ code: 'ADMISSION_ENROLLMENT_NOT_CREATED' });
-      }
-      return {
-        enrollmentId: created._id,
-        classId: created.classId,
-        beforeStatus: null,
-        afterStatus: 'ACTIVE',
-        progressionDecision: null,
-        appliedAt,
-      };
+      // Duyệt đạt KHÔNG tự cho sinh viên vào lớp nữa: giảng viên bấm nút
+      // "Cho vào lớp" (POST /reviewer/applications/:id/enroll) để ghi danh riêng.
+      return null;
     }
     if (!application.enrollmentId) {
       throw new ConflictException({ code: 'ENROLLMENT_NOT_FOUND' });

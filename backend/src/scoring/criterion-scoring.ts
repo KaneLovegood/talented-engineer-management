@@ -336,7 +336,9 @@ export function scoreCriterion(
         new Date(right.achievement.createdAt ?? 0).getTime(),
   )[0];
   const rawScore = best?.raw ?? 0;
-  const weight = asNumber(criterion.weight);
+  // Tiêu chí legacy thiếu weight thì mặc định 1 (khớp mọi đường tạo tiêu chí),
+  // tránh asNumber(undefined) = 0 làm triệt tiêu toàn bộ điểm.
+  const weight = asNumber(criterion.weight ?? 1);
   return {
     criterionId: criterion._id,
     criterionCode: criterion.code,

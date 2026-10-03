@@ -772,7 +772,7 @@ export function AchievementSelector({
                           <span className="sr-only">Chọn</span>
                         </th>
                         <th scope="col" className="min-w-[200px] px-3 py-2.5">
-                          Tên thành tích & Phân loại
+                          Tên thành tích
                         </th>
                         {dataFields.length > 0 ? (
                           dataFields.map((field) => (

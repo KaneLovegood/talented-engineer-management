@@ -106,7 +106,11 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {} as never,
-      { notifyApplicationSubmitted: jest.fn(), notifyApplicationApproved: jest.fn() } as never,
+      {
+        notifyApplicationNeedsSupplement: jest.fn(),
+        notifyApplicationSubmitted: jest.fn(),
+        notifyApplicationApproved: jest.fn(),
+      } as never,
       {
         reverseDecisionEffect: jest.fn(),
         findActiveEnrollment: jest.fn(),
@@ -983,14 +987,10 @@ describe('AchievementsService Logic', () => {
     const cycle = { _id: 'cycle-1', programId: 'program-1', type: 'ADMISSION' };
     const application = { _id: 'application-1', studentId: 'student-1', enrollmentId: null };
 
-    it('assigns an admitted student to a class in the decision transaction', async () => {
+    it('does not enroll on approval: admitting is a separate explicit step', async () => {
       const enrollments = {
-        findActiveEnrollment: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({
-          _id: 'enrollment-1',
-          classId: 'class-1',
-          entryCycleId: 'cycle-1',
-        }),
-        applyAdmissionOutcomes: jest.fn().mockResolvedValue([]),
+        findActiveEnrollment: jest.fn(),
+        applyAdmissionOutcomes: jest.fn(),
       };
       (service as any).enrollmentsService = enrollments;
       const effect = await (service as any).applyDecisionEffect(
@@ -1000,19 +1000,11 @@ describe('AchievementsService Logic', () => {
         'reviewer-1',
         session,
       );
-      expect(enrollments.applyAdmissionOutcomes).toHaveBeenCalledWith(
-        [expect.objectContaining({ studentId: 'student-1', programId: 'program-1' })],
-        session,
-      );
-      expect(effect).toMatchObject({
-        enrollmentId: 'enrollment-1',
-        classId: 'class-1',
-        beforeStatus: null,
-        afterStatus: 'ACTIVE',
-      });
+      expect(enrollments.applyAdmissionOutcomes).not.toHaveBeenCalled();
+      expect(effect).toBeNull();
     });
 
-    it('does not save an approval when class capacity is exhausted', async () => {
+    it('saves an approval without attempting enrollment (capacity is checked at enroll time)', async () => {
       const current = {
         _id: 'application-1',
         evaluationCycleId: 'cycle-1',
@@ -1037,20 +1029,88 @@ describe('AchievementsService Logic', () => {
           scoringRuleSetVersionId: null,
         }),
       });
-      (service as any).enrollmentsService = {
+      const enrollments = {
         findActiveEnrollment: jest.fn().mockResolvedValue(null),
-        applyAdmissionOutcomes: jest
-          .fn()
-          .mockRejectedValue({ response: { code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED' } }),
+        applyAdmissionOutcomes: jest.fn(),
       };
+      (service as any).enrollmentsService = enrollments;
+      (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      (service as any).notificationsService = {
+        notifyApplicationApproved: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationNeedsSupplement: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationSubmitted: jest.fn().mockResolvedValue(undefined),
+      };
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+      await service.updateApplicationStatus(
+        { id: 'admin-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+        'application-1',
+        { status: 'APPROVED' },
+      );
+      expect(enrollments.applyAdmissionOutcomes).not.toHaveBeenCalled();
+      expect(current.save).toHaveBeenCalled();
+    });
+
+    it('enrolls an approved application through the explicit enroll step', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'application-1',
+          evaluationCycleId: 'cycle-1',
+          result: 'ADMITTED',
+          status: 'APPROVED',
+          studentId: 'student-1',
+        }),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-1',
+          programId: 'program-1',
+          type: 'ADMISSION',
+          status: 'IN_PROGRESS',
+          applicationEndAt: new Date(Date.now() + 86400000),
+        }),
+      });
+      const enrollments = { applyAdmissionOutcomes: jest.fn().mockResolvedValue([]) };
+      (service as any).enrollmentsService = enrollments;
+      (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      const result = await service.enrollApplication(
+        { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+        'application-1',
+      );
+      expect(enrollments.applyAdmissionOutcomes).toHaveBeenCalledWith([
+        expect.objectContaining({ studentId: 'student-1', programId: 'program-1' }),
+      ]);
+      expect(result).toMatchObject({ applicationId: 'application-1', enrolled: true });
+    });
+
+    it('refuses to enroll an application that is not approved', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'application-1',
+          evaluationCycleId: 'cycle-1',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-1',
+        }),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-1',
+          programId: 'program-1',
+          type: 'ADMISSION',
+          status: 'IN_PROGRESS',
+          applicationEndAt: new Date(Date.now() + 86400000),
+        }),
+      });
+      (service as any).enrollmentsService = { applyAdmissionOutcomes: jest.fn() };
       await expect(
-        service.updateApplicationStatus(
-          { id: 'admin-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+        service.enrollApplication(
+          { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
           'application-1',
-          { status: 'APPROVED' },
         ),
-      ).rejects.toMatchObject({ response: { code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED' } });
-      expect(current.save).not.toHaveBeenCalled();
+      ).rejects.toMatchObject({
+        response: { code: 'APPLICATION_NOT_APPROVED_FOR_ENROLLMENT' },
+      });
+      expect((service as any).enrollmentsService.applyAdmissionOutcomes).not.toHaveBeenCalled();
     });
 
     it('rechecks mandatory evidence after acquiring the cycle write lock', async () => {

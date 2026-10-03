@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, Paperclip, X } from 'lucide-react';
+import { Eye, FileText, Paperclip, X } from 'lucide-react';
 import React, { useId, useMemo, useRef, useState } from 'react';
 import type { FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form';
 
@@ -19,16 +19,46 @@ import type {
 import { isOtherOptionValue, OTHER_OPTION_VALUE } from '@/features/scoring/utils/criterion-scoring';
 import {
   getExclusiveConflict,
+  getHiddenExclusiveOptions,
   normalizeExclusivePairs,
 } from '@/features/scoring/utils/exclusive-options';
 import { notification } from '@/lib/notification';
 
 import { normalizeFormLayout } from './form-layout.adapter';
+import { InlineThreadBox } from './inline-thread-box';
 
 export interface CriterionFormRendererProps {
+  /**
+   * FieldKey đang mở khung soạn bình luận (highlight riêng).
+   */
+  activeFieldKey?: string;
+  /**
+   * Số bình luận nháp theo fieldKey, dùng để highlight + badge kiểu Google Docs.
+   */
+  annotatedFieldKeys?: Record<string, number>;
+  /** FieldKey đang mở khung soạn bình luận inline ngay dưới trường. */
+  composerFieldKey?: string | null;
+  /** Nội dung khung soạn inline. */
+  composerText?: string;
+  onComposerCancel?: () => void;
+  onComposerSave?: () => void;
+  onComposerTextChange?: (value: string) => void;
+  /** Xóa bình luận inline của 1 trường (index trong danh sách của trường đó). */
+  onDeleteThread?: (fieldKey: string, indexInField: number) => void;
+  /** Bình luận inline theo fieldKey (hiển thị ngay dưới trường). */
+  threadsByField?: Record<string, string[]>;
+  /**
+   * Bật chế độ ghim bình luận: mỗi câu hỏi hiện nút bình luận.
+   */
+  annotationMode?: boolean;
   fields: AchievementAttributeField[];
+  /**
+   * Ẩn các câu hỏi tải tệp khi xem readonly (minh chứng đã có khu vực xem riêng).
+   */
+  hideFileQuestions?: boolean;
   layout?: CriterionFormLayout | null;
   mode?: 'submission' | 'preview' | 'readonly';
+  onAnnotateField?: (field: { key: string; label: string }) => void;
   values?: Record<string, any>;
   onChange?: (key: string, value: any) => void;
   register?: UseFormRegister<any>;
@@ -281,17 +311,28 @@ function QuestionFileInput({
 }
 
 export function CriterionFormRenderer({
+  activeFieldKey,
+  annotatedFieldKeys,
+  annotationMode,
   allowMultipleEvidence,
+  composerFieldKey,
+  composerText,
   criterionDescription,
   criterionName,
   errors,
   evidenceFiles: externalEvidenceFiles,
   fields,
+  hideFileQuestions,
   isMandatory,
   layout,
   maxScore: _maxScore,
   mode = 'preview',
+  onAnnotateField,
   onChange,
+  onComposerCancel,
+  onComposerSave,
+  onComposerTextChange,
+  onDeleteThread,
   onEvidenceFilesChange,
   register: _register,
   scoringConfig,
@@ -299,6 +340,7 @@ export function CriterionFormRenderer({
   setValue,
   showEvidenceUpload,
   showHeader = false,
+  threadsByField,
   values: externalValues,
   watch,
   weight,
@@ -521,28 +563,66 @@ export function CriterionFormRenderer({
           const helperText = getFieldHelperText(field);
           const isRequired = field.required;
           const control = qBlock.control ?? (field.type === 'select' ? 'radio' : 'default');
+          const annotateCount = annotatedFieldKeys?.[field.key] ?? 0;
+          const fieldThreads = threadsByField?.[field.key] ?? [];
+          const isComposerOpen = composerFieldKey === field.key;
+          // Trỏ bút tới field nào thì field đó viền xanh (chưa có bình luận).
+          const isHoverTarget =
+            annotationMode && !error && activeFieldKey !== field.key && annotateCount === 0;
+
+          if (field.type === 'file' && hideFileQuestions) {
+            return null;
+          }
 
           return (
             <div
               key={qBlock.id}
+              onClick={
+                annotationMode
+                  ? () => onAnnotateField?.({ key: field.key, label: field.label })
+                  : undefined
+              }
               className={`rounded-xl border bg-white p-5 shadow-2xs transition-colors sm:p-6 ${
-                error ? 'border-rose-400 ring-1 ring-rose-400/20' : 'border-line'
-              }`}
+                error
+                  ? 'border-rose-400 ring-1 ring-rose-400/20'
+                  : activeFieldKey === field.key
+                    ? 'border-amber-400 ring-2 ring-amber-300'
+                    : annotateCount > 0
+                      ? 'border-amber-300 ring-1 ring-amber-200'
+                      : 'border-line'
+              }${isHoverTarget ? 'hover:border-blue-400 hover:ring-1 hover:ring-blue-200' : ''}`}
             >
               {/* Question Label */}
-              <div className="mb-3">
-                <label className="block text-sm font-semibold text-slate-900">
-                  {field.label}
-                  {isRequired && (
-                    <span className="ml-1 text-rose-500" title="Trường bắt buộc nhập">
-                      *
-                    </span>
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <label className="block text-sm font-semibold text-slate-900">
+                    {field.label}
+                    {isRequired && (
+                      <span className="ml-1 text-rose-500" title="Trường bắt buộc nhập">
+                        *
+                      </span>
+                    )}
+                  </label>
+                  {qBlock.description && (
+                    <p className="mt-0.5 text-xs whitespace-pre-line text-slate-500">
+                      {qBlock.description}
+                    </p>
                   )}
-                </label>
-                {qBlock.description && (
-                  <p className="mt-0.5 text-xs whitespace-pre-line text-slate-500">
-                    {qBlock.description}
-                  </p>
+                </div>
+                {/* Ngoài chế độ bình luận: field đang giữ bình luận hiện nút xem lại */}
+                {!annotationMode && annotateCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onAnnotateField?.({ key: field.key, label: field.label })}
+                    title={`Xem ${annotateCount} bình luận về trường "${field.label}"`}
+                    aria-label={`Xem ${annotateCount} bình luận về trường ${field.label}`}
+                    className="relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-amber-300 bg-amber-50 text-amber-700 transition-colors hover:bg-amber-100"
+                  >
+                    <Eye className="size-4" />
+                    <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+                      {annotateCount}
+                    </span>
+                  </button>
                 )}
               </div>
 
@@ -602,6 +682,18 @@ export function CriterionFormRenderer({
                         })()
                       : '';
 
+                    const hiddenExclusiveOptions =
+                      isMultiSelect && exclusivePairs.length > 0
+                        ? getHiddenExclusiveOptions(
+                            field.options ?? [],
+                            selectedList,
+                            exclusivePairs,
+                          )
+                        : new Set<string>();
+                    const visibleOptions = (field.options ?? []).filter(
+                      (opt) => !hiddenExclusiveOptions.has(opt),
+                    );
+
                     const handleToggleOption = (opt: string) => {
                       if (mode === 'readonly') {
                         return;
@@ -615,11 +707,9 @@ export function CriterionFormRenderer({
                             selectedList.filter((item) => item !== opt),
                           );
                         } else {
+                          // Cặp loại trừ đã bị ẩn khỏi UI; chặn im lặng để chống bypass.
                           const conflict = getExclusiveConflict(opt, selectedList, exclusivePairs);
                           if (conflict) {
-                            notification.warning(
-                              `Không thể chọn "${opt}" cùng với "${conflict}" đã chọn.`,
-                            );
                             return;
                           }
                           if (maxSelect && maxSelect > 0 && selectedList.length >= maxSelect) {
@@ -694,8 +784,13 @@ export function CriterionFormRenderer({
                       <div className="space-y-2">
                         {isMultiSelect && exclusivePairs.length > 0 && (
                           <p className="text-[11px] text-slate-500">
-                            Không thể chọn đồng thời:{' '}
-                            {exclusivePairs.map((pair) => `${pair[0]} × ${pair[1]}`).join('; ')}
+                            {hiddenExclusiveOptions.size > 0
+                              ? `Một số lựa chọn đang ẩn do xung đột với lựa chọn đã chọn (bỏ chọn để hiện lại): ${[
+                                  ...hiddenExclusiveOptions,
+                                ].join(', ')}`
+                              : `Không thể chọn đồng thời: ${exclusivePairs
+                                  .map((pair) => `${pair[0]} × ${pair[1]}`)
+                                  .join('; ')} — lựa chọn xung đột sẽ tự ẩn`}
                           </p>
                         )}
                         {isMultiSelect && maxSelect && maxSelect > 0 && (
@@ -713,8 +808,8 @@ export function CriterionFormRenderer({
                           </div>
                         )}
 
-                        {field.options && field.options.length > 0 ? (
-                          field.options.map((opt) => {
+                        {visibleOptions.length > 0 ? (
+                          visibleOptions.map((opt) => {
                             const isSelected = isMultiSelect
                               ? selectedList.includes(opt)
                               : String(currentValue) === opt;
@@ -929,6 +1024,21 @@ export function CriterionFormRenderer({
               ) : helperText ? (
                 <p className="mt-1.5 text-[11px] text-slate-500">{helperText}</p>
               ) : null}
+
+              {/* Bình luận inline kiểu Google Docs */}
+              {annotationMode && (
+                <InlineThreadBox
+                  threads={fieldThreads}
+                  composerOpen={isComposerOpen}
+                  composerText={composerText ?? ''}
+                  composerPlaceholder={`Bình luận về "${field.label}"...`}
+                  composerLabel={`Bình luận về trường ${field.label}`}
+                  onComposerTextChange={(v) => onComposerTextChange?.(v)}
+                  onComposerSave={() => onComposerSave?.()}
+                  onComposerCancel={() => onComposerCancel?.()}
+                  onDeleteThread={(i) => onDeleteThread?.(field.key, i)}
+                />
+              )}
             </div>
           );
         })

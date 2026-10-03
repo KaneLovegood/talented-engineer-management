@@ -95,3 +95,31 @@ export function getExclusiveConflict(
   }
   return null;
 }
+
+/**
+ * Options that must be hidden because they conflict with the current
+ * selection. An unselected option is hidden when pairing it with any
+ * selected option would violate an exclusive pair. Deselecting the
+ * conflicting option makes the hidden choice visible again.
+ */
+export function getHiddenExclusiveOptions(
+  options: readonly string[],
+  selected: readonly string[],
+  rawPairs: unknown,
+): Set<string> {
+  const pairs = normalizeExclusivePairs(rawPairs, options);
+  const hidden = new Set<string>();
+  if (pairs.length === 0 || selected.length === 0) {
+    return hidden;
+  }
+  const selectedSet = new Set(selected);
+  for (const [a, b] of pairs) {
+    if (selectedSet.has(a) && !selectedSet.has(b)) {
+      hidden.add(b);
+    }
+    if (selectedSet.has(b) && !selectedSet.has(a)) {
+      hidden.add(a);
+    }
+  }
+  return hidden;
+}
