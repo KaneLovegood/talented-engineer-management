@@ -479,12 +479,6 @@ export function ApplicationDetailView() {
     });
   };
 
-  // Màn hình panel: menu 3 lựa chọn, xác nhận đạt (kèm sửa điểm), xác nhận từ chối.
-  const [panelView, setPanelView] = useState<'menu' | 'accept' | 'reject'>('menu');
-  const [acceptScore, setAcceptScore] = useState(0);
-  // Quyết định đang chờ xác nhận xóa bình luận nháp (còn threads mà bấm đạt/từ chối).
-  const [pendingDecision, setPendingDecision] = useState<'APPROVED' | 'REJECTED' | null>(null);
-
   const handlePanelBack = () => {
     setPanelView('menu');
     setPendingDecision(null);
