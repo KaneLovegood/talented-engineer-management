@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { CalendarX2, Clock, GraduationCap } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
@@ -12,7 +12,6 @@ import {
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
-import { studentApplicationCurrentHref } from '@/features/achievements/lib/student-application-target';
 import type {
   StudentAchievement,
   StudentApplication,
@@ -33,7 +32,6 @@ export function AdmissionCycleList({
   selectedCycleId: externalSelectedCycleId,
   onSelectCycleId,
 }: AdmissionCycleListProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const cycleIdParam = searchParams.get('cycleId');
 
@@ -209,10 +207,6 @@ export function AdmissionCycleList({
             <article
               key={cycle.id}
               onClick={() => {
-                if (isSubmitted && app?.id) {
-                  router.push(studentApplicationCurrentHref(cycle.id));
-                  return;
-                }
                 setSelectedCycleId(cycle.id);
                 setInitialStepperTab(entryTab);
                 window.scrollTo({ top: 0, behavior: 'smooth' });

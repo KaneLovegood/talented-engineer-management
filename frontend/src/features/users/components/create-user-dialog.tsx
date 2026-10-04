@@ -2,9 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, UserPlus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -37,9 +38,8 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
   const [name, setName] = useState('');
   const [institutionalEmail, setInstitutionalEmail] = useState('');
   const [role, setRole] = useState<RoleCode>('STUDENT');
-  const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
-  const [selectedMajors, setSelectedMajors] = useState<string[]>([]);
-  const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
+  const [selectedFaculty, setSelectedFaculty] = useState<string>('');
+  const [selectedMajor, setSelectedMajor] = useState<string>('');
   const [status, setStatus] = useState<UserStatus>('ACTIVE');
 
   const createMutation = useMutation({
@@ -56,14 +56,53 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     },
   });
 
+  const facultyOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      options?.faculties.map((f) => ({
+        value: f.code,
+        label: f.name,
+        sublabel: f.code,
+      })) ?? [],
+    [options?.faculties],
+  );
+
+  const majorOptions = useMemo<SearchableSelectOption[]>(() => {
+    const list = options?.majors ?? [];
+    const filtered = selectedFaculty ? list.filter((m) => m.facultyCode === selectedFaculty) : list;
+    return filtered.map((m) => ({
+      value: m.code,
+      label: m.name,
+      sublabel: m.code,
+    }));
+  }, [options?.majors, selectedFaculty]);
+
+  const handleFacultyChange = (newFaculty: string) => {
+    setSelectedFaculty(newFaculty);
+    if (newFaculty && selectedMajor) {
+      const currentMajor = options?.majors.find((m) => m.code === selectedMajor);
+      if (currentMajor && currentMajor.facultyCode !== newFaculty) {
+        setSelectedMajor('');
+      }
+    }
+  };
+
+  const handleMajorChange = (newMajor: string) => {
+    setSelectedMajor(newMajor);
+    if (newMajor) {
+      const currentMajor = options?.majors.find((m) => m.code === newMajor);
+      if (currentMajor && !selectedFaculty) {
+        setSelectedFaculty(currentMajor.facultyCode);
+      }
+    }
+  };
+
   const handleClose = () => {
     setInstitutionalCode('');
     setName('');
     setInstitutionalEmail('');
     setRole('STUDENT');
-    setSelectedFaculties([]);
-    setSelectedMajors([]);
-    setSelectedPrograms([]);
+    setSelectedFaculty('');
+    setSelectedMajor('');
     setStatus('ACTIVE');
     onClose();
   };
@@ -76,12 +115,12 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     }
 
     createMutation.mutate({
-      facultyCodes: selectedFaculties,
+      facultyCodes: selectedFaculty ? [selectedFaculty] : [],
       institutionalCode: institutionalCode.trim(),
       institutionalEmail: institutionalEmail.trim(),
-      majorCodes: selectedMajors,
+      majorCodes: selectedMajor ? [selectedMajor] : [],
       name: name.trim(),
-      programIds: selectedPrograms,
+      programIds: [],
       role,
       status,
     });
@@ -200,81 +239,37 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
           {/* Faculties & Majors Selection */}
           <div className="border-line bg-bg rounded-xl border p-4">
             <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
-              Phạm vi Khoa / Ngành / Chương trình áp dụng
+              Phạm vi Khoa / Ngành áp dụng
             </h3>
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Faculties */}
               <div>
-                <label className="text-fg-muted block text-xs font-semibold">Khoa / Viện</label>
-                <div className="border-line-strong mt-1 max-h-32 overflow-y-auto rounded-lg border bg-white p-2 text-xs">
-                  {options?.faculties.map((f) => (
-                    <label key={f.code} className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        checked={selectedFaculties.includes(f.code)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedFaculties([...selectedFaculties, f.code]);
-                          } else {
-                            setSelectedFaculties(selectedFaculties.filter((c) => c !== f.code));
-                          }
-                        }}
-                        className="border-line-strong text-accent focus:ring-accent rounded"
-                      />
-                      <span className="truncate">{f.name}</span>
-                    </label>
-                  ))}
-                </div>
+                <label className="text-fg-muted mb-1 block text-xs font-semibold">
+                  Khoa / Viện
+                </label>
+                <SearchableSelect
+                  options={facultyOptions}
+                  value={selectedFaculty}
+                  onChange={handleFacultyChange}
+                  placeholder="Chọn khoa / viện"
+                  searchPlaceholder="Tìm kiếm khoa / viện..."
+                  clearable
+                />
               </div>
 
               {/* Majors */}
               <div>
-                <label className="text-fg-muted block text-xs font-semibold">Ngành đào tạo</label>
-                <div className="border-line-strong mt-1 max-h-32 overflow-y-auto rounded-lg border bg-white p-2 text-xs">
-                  {options?.majors.map((m) => (
-                    <label key={m.code} className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        checked={selectedMajors.includes(m.code)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedMajors([...selectedMajors, m.code]);
-                          } else {
-                            setSelectedMajors(selectedMajors.filter((c) => c !== m.code));
-                          }
-                        }}
-                        className="border-line-strong text-accent focus:ring-accent rounded"
-                      />
-                      <span className="truncate">{m.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Programs */}
-              <div>
-                <label className="text-fg-muted block text-xs font-semibold">
-                  Chương trình KSTN
+                <label className="text-fg-muted mb-1 block text-xs font-semibold">
+                  Ngành đào tạo
                 </label>
-                <div className="border-line-strong mt-1 max-h-32 overflow-y-auto rounded-lg border bg-white p-2 text-xs">
-                  {options?.programs.map((p) => (
-                    <label key={p.code} className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        checked={selectedPrograms.includes(p.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedPrograms([...selectedPrograms, p.id]);
-                          } else {
-                            setSelectedPrograms(selectedPrograms.filter((id) => id !== p.id));
-                          }
-                        }}
-                        className="border-line-strong text-accent focus:ring-accent rounded"
-                      />
-                      <span className="truncate">{p.name}</span>
-                    </label>
-                  ))}
-                </div>
+                <SearchableSelect
+                  options={majorOptions}
+                  value={selectedMajor}
+                  onChange={handleMajorChange}
+                  placeholder="Chọn ngành đào tạo"
+                  searchPlaceholder="Tìm kiếm ngành đào tạo..."
+                  clearable
+                />
               </div>
             </div>
           </div>

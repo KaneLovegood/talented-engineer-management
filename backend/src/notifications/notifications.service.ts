@@ -420,9 +420,9 @@ export class NotificationsService implements OnModuleInit {
           programName: input.programName,
           reason: input.adminReason,
         },
-        message: `Bạn đã được đưa ra khỏi lớp ${classLabel} thuộc chương trình ${input.programName}.${reasonText}`,
+        message: `Bạn đã bị người phụ trách loại khỏi lớp ${input.className}`,
         recipientUserId: studentUser._id.toString(),
-        title: 'Thông báo rút khỏi lớp học',
+        title: 'Thông báo loại khỏi lớp',
         type: 'STUDENT_REMOVED_FROM_CLASS',
       });
     } catch (error) {
