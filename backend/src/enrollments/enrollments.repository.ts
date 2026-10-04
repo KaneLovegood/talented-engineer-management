@@ -215,6 +215,54 @@ export class EnrollmentsRepository {
     return query.exec();
   }
 
+  /**
+   * Xếp lại lớp cho enrollment ACTIVE đang chưa có lớp (từng bị Bỏ khỏi lớp).
+   * Ngược với moveEnrollment (có lớp -> null), đây là null -> có lớp, có kiểm
+   * tra sức chứa dưới allocation lock để 2 reviewer bấm cùng lúc không vượt trần.
+   */
+  async assignClassToUnassigned(enrollmentId: string, programId: string, session: ClientSession) {
+    await this.lockAllocation(programId, session);
+    const enrollment = await this.enrollmentModel
+      .findOne({ _id: enrollmentId, programId, status: 'ACTIVE' })
+      .session(session)
+      .exec();
+    if (!enrollment) {
+      throw new ConflictException({ code: 'ENROLLMENT_NOT_ACTIVE' });
+    }
+    if (enrollment.classId) {
+      return enrollment;
+    }
+    const allocation = await this.findAdmissionClass(programId, session);
+    if (
+      allocation.classes.length === 0 ||
+      allocation.classes.some(
+        (item) => !Number.isInteger(item.capacity) || item.capacity === null || item.capacity < 1,
+      )
+    ) {
+      throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_CONFIGURED' });
+    }
+    const target = allocation.classes.find((item) => item.memberCount < item.capacity!);
+    if (!target) {
+      const availableSeats = 0;
+      throw new ConflictException({
+        availableSeats,
+        code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+        requiredSeats: 1,
+      });
+    }
+    const updated = await this.enrollmentModel
+      .findOneAndUpdate(
+        { _id: enrollmentId, programId, status: 'ACTIVE', classId: null },
+        { $set: { classId: target.classId } },
+        { returnDocument: 'after', session },
+      )
+      .exec();
+    if (!updated) {
+      throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+    }
+    return updated;
+  }
+
   /** Marks an enrollment as removed from the program without touching its class or cohort. */
   removeEnrollment(enrollmentId: string, session?: ClientSession) {
     return this.enrollmentModel

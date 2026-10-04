@@ -14,10 +14,26 @@ export class MailerService {
   private readonly logger = new Logger(MailerService.name);
   private readonly smtpUrl: string | undefined;
   private readonly smtpFrom: string;
+  private transporter: nodemailer.Transporter | null = null;
 
   constructor(configService: ConfigService) {
     this.smtpUrl = configService.get<string>('SMTP_URL');
     this.smtpFrom = configService.getOrThrow<string>('SMTP_FROM');
+  }
+
+  private getTransporter(): nodemailer.Transporter {
+    if (!this.smtpUrl) {
+      throw new ServiceUnavailableException('Dịch vụ gửi email chưa được cấu hình.');
+    }
+    // Reuse 1 transporter + connection pool thay vì handshake TLS mỗi mail.
+    if (!this.transporter) {
+      this.transporter = nodemailer.createTransport(this.smtpUrl, {
+        maxConnections: 5,
+        maxMessages: 100,
+        pool: true,
+      });
+    }
+    return this.transporter;
   }
 
   async sendMail(options: SendMailOptions): Promise<void> {
@@ -27,7 +43,7 @@ export class MailerService {
     }
 
     try {
-      await nodemailer.createTransport(this.smtpUrl).sendMail({
+      await this.getTransporter().sendMail({
         from: this.smtpFrom,
         ...options,
       });
