@@ -251,7 +251,6 @@ export function AdmissionCycleApplicationsView() {
 
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const initialStatusParam = searchParams.get('status') || 'ALL';
 
   const [activeCycleTab, setActiveCycleTab] = useState<'APPLICATIONS' | 'CRITERIA_APPRAISAL'>(
     () => {
@@ -266,30 +265,93 @@ export function AdmissionCycleApplicationsView() {
   }, [tabParam]);
 
   const appTabParam = searchParams.get('appTab');
-  // Tab con trong danh sách hồ sơ: chờ duyệt / đã duyệt + lọc kết quả ở tab đã duyệt.
-  const [appListTab, setAppListTab] = useState<'PENDING' | 'DECIDED'>('PENDING');
+  // Tab con trong danh sách hồ sơ: chờ duyệt + 4 tab đã duyệt
+  // (hợp lệ / cần bổ sung / từ chối / đã vào lớp).
+  type AppListTab = 'PENDING' | 'VALID' | 'SUPPLEMENT' | 'REJECTED' | 'ENROLLED';
+  const [appListTab, setAppListTab] = useState<AppListTab>('PENDING');
 
   useEffect(() => {
-    if (appTabParam === 'decided') {
+    const tabByParam: Record<string, AppListTab> = {
+      decided: 'VALID',
+      enrolled: 'ENROLLED',
+      pending: 'PENDING',
+      rejected: 'REJECTED',
+      supplement: 'SUPPLEMENT',
+      valid: 'VALID',
+    };
+    if (appTabParam && tabByParam[appTabParam]) {
       setActiveCycleTab('APPLICATIONS');
-      setAppListTab('DECIDED');
+      setAppListTab(tabByParam[appTabParam]);
     }
   }, [appTabParam]);
 
-  // Filters and search
+  // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState(initialStatusParam);
   const [methodFilter, setMethodFilter] = useState('ALL');
-  const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'PASSED' | 'RESUBMIT'>('ALL');
 
-  // Hồ sơ đã có quyết định thì qua tab "Đã duyệt", còn lại ở "Chờ duyệt".
+  // Hồ sơ chưa có quyết định ở "Chờ duyệt", còn lại chia vào 4 tab đã duyệt.
+  // Tab Hợp lệ (option 2) chỉ chứa APPROVED đủ điều kiện vào lớp; hồ sơ APPROVED
+  // nhưng chưa đủ điều kiện (thiếu/không đạt tiêu chí) được đẩy sang Cần bổ sung
+  // để giảng viên xử lý, không rớt khỏi mọi tab.
+  // Thứ tự ưu tiên: cần bổ sung > từ chối > đã vào lớp > hợp lệ để mỗi hồ sơ chỉ ở 1 tab.
   const pendingApplications = useMemo(
     () => applications.filter((app: any) => !DECIDED_APPLICATION_STATUSES.has(app.status)),
     [applications],
   );
-  const decidedApplications = useMemo(
-    () => applications.filter((app: any) => DECIDED_APPLICATION_STATUSES.has(app.status)),
-    [applications],
+  // readyForClassIds rỗng lúc chưa tải xong thẩm định thì chưa áp điều kiện đủ
+  // vào lớp, tránh đẩy nhầm toàn bộ APPROVED sang Cần bổ sung khi đang load.
+  const isAppraisalLoaded = Boolean(criteriaAppraisalQuery.data);
+  const isApprovedButNotReady = (app: any) =>
+    isAppraisalLoaded &&
+    app.status === 'APPROVED' &&
+    !app.enrolled &&
+    !readyForClassIds.has(app.id);
+  const isSupplementApp = (app: any) =>
+    app.status === 'NEEDS_SUPPLEMENT' ||
+    Boolean(app.requiresCriteriaResubmission) ||
+    isApprovedButNotReady(app);
+  const supplementApplications = useMemo(
+    () =>
+      applications.filter(
+        (app: any) => DECIDED_APPLICATION_STATUSES.has(app.status) && isSupplementApp(app),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [applications, readyForClassIds, criteriaAppraisalQuery.data],
+  );
+  const rejectedApplications = useMemo(
+    () =>
+      applications.filter(
+        (app: any) =>
+          DECIDED_APPLICATION_STATUSES.has(app.status) &&
+          !isSupplementApp(app) &&
+          app.status === 'REJECTED',
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [applications, readyForClassIds, criteriaAppraisalQuery.data],
+  );
+  const enrolledApplications = useMemo(
+    () =>
+      applications.filter(
+        (app: any) =>
+          DECIDED_APPLICATION_STATUSES.has(app.status) &&
+          !isSupplementApp(app) &&
+          app.status !== 'REJECTED' &&
+          Boolean(app.enrolled),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [applications, readyForClassIds, criteriaAppraisalQuery.data],
+  );
+  const validApplications = useMemo(
+    () =>
+      applications.filter(
+        (app: any) =>
+          app.status === 'APPROVED' &&
+          !app.enrolled &&
+          !isSupplementApp(app) &&
+          (!isAppraisalLoaded || readyForClassIds.has(app.id)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [applications, readyForClassIds, criteriaAppraisalQuery.data],
   );
 
   const matchesBaseFilters = (app: any) => {
@@ -299,25 +361,9 @@ export function AdmissionCycleApplicationsView() {
       app.studentCode?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
       app.studentId?.toLowerCase().includes(searchQuery.toLowerCase().trim());
 
-    const matchesStatus =
-      statusFilter === 'ALL' ||
-      (statusFilter === 'SUBMITTED' && (app.status === 'SUBMITTED' || app.status === 'PENDING')) ||
-      app.status === statusFilter;
-
     const matchesMethod = methodFilter === 'ALL' || app.submissionMethod === methodFilter;
 
-    return matchesSearch && matchesStatus && matchesMethod;
-  };
-
-  // Kết quả ở tab đã duyệt: Đạt = đủ điều kiện vào lớp; Nộp lại = cần nộp lại minh chứng.
-  const matchesOutcome = (app: any) => {
-    if (outcomeFilter === 'PASSED') {
-      return readyForClassIds.has(app.id);
-    }
-    if (outcomeFilter === 'RESUBMIT') {
-      return Boolean(app.requiresCriteriaResubmission) || app.status === 'NEEDS_SUPPLEMENT';
-    }
-    return true;
+    return matchesSearch && matchesMethod;
   };
 
   const sortByReadyForClass = (list: any[]) =>
@@ -325,22 +371,21 @@ export function AdmissionCycleApplicationsView() {
       (a: any, b: any) => Number(readyForClassIds.has(b.id)) - Number(readyForClassIds.has(a.id)),
     );
 
-  const filteredPendingApps = useMemo(
-    () => sortByReadyForClass(pendingApplications.filter(matchesBaseFilters)),
+  const tabSourceApps =
+    appListTab === 'PENDING'
+      ? pendingApplications
+      : appListTab === 'VALID'
+        ? validApplications
+        : appListTab === 'SUPPLEMENT'
+          ? supplementApplications
+          : appListTab === 'REJECTED'
+            ? rejectedApplications
+            : enrolledApplications;
+  const visibleApps = useMemo(
+    () => sortByReadyForClass(tabSourceApps.filter(matchesBaseFilters)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pendingApplications, searchQuery, statusFilter, methodFilter, readyForClassIds],
+    [tabSourceApps, searchQuery, methodFilter, readyForClassIds],
   );
-  const filteredDecidedApps = useMemo(
-    () =>
-      sortByReadyForClass(
-        decidedApplications.filter((app: any) => matchesBaseFilters(app) && matchesOutcome(app)),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [decidedApplications, searchQuery, statusFilter, methodFilter, outcomeFilter, readyForClassIds],
-  );
-
-  const tabSourceApps = appListTab === 'PENDING' ? pendingApplications : decidedApplications;
-  const visibleApps = appListTab === 'PENDING' ? filteredPendingApps : filteredDecidedApps;
 
   // Cho vào lớp là bước riêng sau duyệt đạt: sinh viên đạt (mọi tiêu chí đã
   // nộp đều Hợp lệ + đủ tiêu chí bắt buộc), hồ sơ đã duyệt đạt và chưa vào lớp.
@@ -355,17 +400,11 @@ export function AdmissionCycleApplicationsView() {
     [visibleApps, readyForClassIds, canApprove],
   );
 
-  const isFilterActive =
-    Boolean(searchQuery.trim()) ||
-    statusFilter !== 'ALL' ||
-    methodFilter !== 'ALL' ||
-    outcomeFilter !== 'ALL';
+  const isFilterActive = Boolean(searchQuery.trim()) || methodFilter !== 'ALL';
 
   const handleResetFilters = () => {
     setSearchQuery('');
-    setStatusFilter('ALL');
     setMethodFilter('ALL');
-    setOutcomeFilter('ALL');
   };
 
   // Evaluation & Scoring Workspace State
@@ -891,56 +930,58 @@ export function AdmissionCycleApplicationsView() {
         </div>
 
         {/* Tab Selection */}
-        <div className="flex items-center gap-2 border-b border-slate-200">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveCycleTab('APPLICATIONS');
-              setAppListTab('PENDING');
-            }}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-              activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
-                ? 'border-accent text-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Users className="size-4" />
-            <span>Chờ duyệt</span>
-            <span
-              className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
-                  ? 'bg-accent/10 text-accent'
-                  : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {pendingApplications.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveCycleTab('APPLICATIONS');
-              setAppListTab('DECIDED');
-            }}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-              activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
-                ? 'border-accent text-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <CheckCircle2 className="size-4" />
-            <span>Đã duyệt</span>
-            <span
-              className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
-                  ? 'bg-accent/10 text-accent'
-                  : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {decidedApplications.length}
-            </span>
-          </button>
+        <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200">
+          {(
+            [
+              {
+                key: 'PENDING',
+                label: 'Chờ duyệt',
+                Icon: Users,
+                count: pendingApplications.length,
+              },
+              { key: 'VALID', label: 'Hợp lệ', Icon: FileCheck, count: validApplications.length },
+              {
+                key: 'SUPPLEMENT',
+                label: 'Cần bổ sung',
+                Icon: AlertCircle,
+                count: supplementApplications.length,
+              },
+              { key: 'REJECTED', label: 'Bị từ chối', Icon: X, count: rejectedApplications.length },
+              {
+                key: 'ENROLLED',
+                label: 'Đã vào lớp',
+                Icon: GraduationCap,
+                count: enrolledApplications.length,
+              },
+            ] as const
+          ).map(({ key, label, Icon, count }) => {
+            const isActive = activeCycleTab === 'APPLICATIONS' && appListTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setActiveCycleTab('APPLICATIONS');
+                  setAppListTab(key);
+                }}
+                className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
+                  isActive
+                    ? 'border-accent text-accent'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Icon className="size-4" />
+                <span>{label}</span>
+                <span
+                  className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    isActive ? 'bg-accent/10 text-accent' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
 
           <button
             type="button"
@@ -982,9 +1023,7 @@ export function AdmissionCycleApplicationsView() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
                 {/* Search Input */}
-                <div
-                  className={`relative sm:col-span-2 ${appListTab === 'DECIDED' ? 'lg:col-span-3' : 'lg:col-span-6'}`}
-                >
+                <div className="relative sm:col-span-2 lg:col-span-6">
                   <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -999,27 +1038,8 @@ export function AdmissionCycleApplicationsView() {
                   />
                 </div>
 
-                {/* Status Select */}
-                <div className="lg:col-span-3">
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    aria-label="Lọc theo trạng thái"
-                    className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-                  >
-                    <option value="ALL">Tất cả trạng thái</option>
-                    <option value="AWAITING_SUBMISSION">Chưa nộp</option>
-                    <option value="SUBMITTED">Đang chờ duyệt</option>
-                    <option value="UNDER_REVIEW">Đang thẩm định</option>
-                    <option value="SCORED">Đã chấm điểm</option>
-                    <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
-                    <option value="APPROVED">Đã duyệt đạt</option>
-                    <option value="REJECTED">Không đạt</option>
-                  </select>
-                </div>
-
                 {/* Method Select */}
-                <div className="lg:col-span-3">
+                <div className="lg:col-span-6">
                   <select
                     value={methodFilter}
                     onChange={(e) => setMethodFilter(e.target.value)}
@@ -1031,24 +1051,6 @@ export function AdmissionCycleApplicationsView() {
                     <option value="PAPER">Hồ sơ giấy</option>
                   </select>
                 </div>
-
-                {/* Outcome Select (chỉ ở tab Đã duyệt) */}
-                {appListTab === 'DECIDED' && (
-                  <div className="lg:col-span-3">
-                    <select
-                      value={outcomeFilter}
-                      onChange={(e) =>
-                        setOutcomeFilter(e.target.value as 'ALL' | 'PASSED' | 'RESUBMIT')
-                      }
-                      aria-label="Lọc theo kết quả duyệt"
-                      className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-                    >
-                      <option value="ALL">Tất cả kết quả</option>
-                      <option value="PASSED">Đạt — đủ điều kiện vào lớp</option>
-                      <option value="RESUBMIT">Cần nộp lại minh chứng</option>
-                    </select>
-                  </div>
-                )}
               </div>
             </section>
 
@@ -1080,7 +1082,13 @@ export function AdmissionCycleApplicationsView() {
                   {tabSourceApps.length === 0
                     ? appListTab === 'PENDING'
                       ? 'Chưa có hồ sơ nào chờ duyệt'
-                      : 'Chưa có hồ sơ nào được duyệt'
+                      : appListTab === 'VALID'
+                        ? 'Chưa có hồ sơ hợp lệ'
+                        : appListTab === 'SUPPLEMENT'
+                          ? 'Không có hồ sơ nào cần bổ sung'
+                          : appListTab === 'REJECTED'
+                            ? 'Chưa có hồ sơ nào bị từ chối'
+                            : 'Chưa có sinh viên nào vào lớp'
                     : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
