@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Sparkles,
   User,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
@@ -28,9 +27,8 @@ import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
-import { listProgramClasses, updateMyStudentProfile } from '@/features/programs/api/programs.api';
+import { updateMyStudentProfile } from '@/features/programs/api/programs.api';
 import {
-  myClassQueryOptions,
   myProfileQueryOptions,
   programCreationOptionsQueryOptions,
   programQueryKeys,
@@ -328,7 +326,6 @@ export function ProfileView() {
 
   // Student specific queries (dedicated student endpoints only, no admin APIs)
   const profileQuery = useQuery(myProfileQueryOptions(isStudent));
-  const studentClassQuery = useQuery(myClassQueryOptions(isStudent));
 
   // For coordinators or staff with program assignments: fetch programs to show program names
   const staffProgramsQuery = useQuery({
@@ -343,18 +340,6 @@ export function ProfileView() {
   });
 
   const studentProfile = profileQuery.data;
-  const enrolledProgram = studentClassQuery.data?.program ?? null;
-  const enrolledProgramId = enrolledProgram?.id;
-
-  const classesQuery = useQuery({
-    enabled: !isStudent && Boolean(enrolledProgramId),
-    queryFn: () =>
-      enrolledProgramId ? listProgramClasses(enrolledProgramId) : Promise.resolve([]),
-    queryKey: programQueryKeys.classes(enrolledProgramId ?? ''),
-  });
-
-  const myClasses = isStudent ? [] : (classesQuery.data ?? []);
-  const myClass = isStudent ? (studentClassQuery.data?.class ?? null) : myClasses[0];
 
   // Assigned programs for staff role (coordinator etc.)
   const allStaffPrograms = staffProgramsQuery.data ?? [];
@@ -461,46 +446,6 @@ export function ProfileView() {
         {isStudent ? (
           /* ===== STUDENT LAYOUT ===== */
           <div className="space-y-6">
-            {/* Class info */}
-            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
-                <Users className="text-accent size-5" />
-                Lớp sinh hoạt Kỹ sư tài năng của bạn
-              </h3>
-
-              {myClass && enrolledProgram ? (
-                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
-                          {myClass.code}
-                        </span>
-                        <span className="text-sm font-bold text-slate-900">{myClass.name}</span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Chương trình: <strong>{enrolledProgram.name}</strong> (
-                        {enrolledProgram.code})
-                      </p>
-                    </div>
-                    <Link href="/dashboard/my-class/members">
-                      <Button
-                        size="sm"
-                        className="bg-accent hover:bg-accent-strong text-xs text-white"
-                      >
-                        <ExternalLink className="mr-1.5 size-3" /> Xem danh sách lớp
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                  <GraduationCap className="mx-auto mb-1 size-7 text-slate-400" />
-                  Bạn chưa được phân lớp sinh hoạt Kỹ sư tài năng.
-                </div>
-              )}
-            </div>
-
             {/* Editable: contact & privacy */}
             <div
               id="contact-info"

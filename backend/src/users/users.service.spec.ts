@@ -40,6 +40,13 @@ function createService(programCount: number) {
   const authSessionsRepository = {
     revokeAllForUser: jest.fn().mockResolvedValue(undefined),
   };
+  const tokenBlacklistService = {
+    blacklistToken: jest.fn().mockResolvedValue(undefined),
+    blacklistUser: jest.fn().mockResolvedValue(undefined),
+    isTokenBlacklisted: jest.fn().mockResolvedValue(false),
+    isUserBlacklisted: jest.fn().mockResolvedValue(false),
+    unblacklistUser: jest.fn().mockResolvedValue(undefined),
+  };
   const mailerService = {
     sendMail: jest.fn().mockResolvedValue(undefined),
   };
@@ -65,6 +72,7 @@ function createService(programCount: number) {
     programsService as never,
     scoringService as never,
     authSessionsRepository as never,
+    tokenBlacklistService as never,
     mailerService as never,
     notificationsService as never,
   );
@@ -75,6 +83,7 @@ function createService(programCount: number) {
     mailerService,
     notificationsService,
     service,
+    tokenBlacklistService,
     usersRepository,
   };
 }
@@ -236,6 +245,89 @@ describe('UsersService Program assignments', () => {
       expect.objectContaining({
         recipientUserId: 'target-user-1',
         type: 'PASSWORD_RESET',
+      }),
+    );
+  });
+
+  it('locks user account, revokes sessions, blacklists user in Redis, and sends lock email', async () => {
+    const {
+      authSessionsRepository,
+      mailerService,
+      service,
+      tokenBlacklistService,
+      usersRepository,
+    } = createService(1);
+    usersRepository.findById.mockResolvedValue({
+      email: 'student88@example.edu.vn',
+      facultyCodes: ['FIT'],
+      id: 'target-user-1',
+      institutionalCode: 'student-88',
+      institutionalEmail: 'student88@example.edu.vn',
+      majorCodes: ['SE'],
+      name: 'Student 88',
+      role: 'STUDENT',
+      status: 'ACTIVE',
+    });
+    usersRepository.updateUser.mockResolvedValue({
+      email: 'student88@example.edu.vn',
+      facultyCodes: ['FIT'],
+      id: 'target-user-1',
+      institutionalCode: 'student-88',
+      majorCodes: ['SE'],
+      name: 'Student 88',
+      role: 'STUDENT',
+      status: 'DISABLED',
+    });
+
+    const result = await service.updateUser(systemAdministrator, 'target-user-1', {
+      status: 'DISABLED',
+    });
+
+    expect(result.status).toBe('DISABLED');
+    expect(authSessionsRepository.revokeAllForUser).toHaveBeenCalledWith('target-user-1');
+    expect(tokenBlacklistService.blacklistUser).toHaveBeenCalledWith('target-user-1');
+    expect(mailerService.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: expect.stringContaining('Thông báo khóa tài khoản'),
+        to: 'student88@example.edu.vn',
+      }),
+    );
+  });
+
+  it('unlocks user account, unblacklists user in Redis, and sends unlock email', async () => {
+    const { mailerService, service, tokenBlacklistService, usersRepository } = createService(1);
+    usersRepository.findById.mockResolvedValue({
+      email: 'student88@example.edu.vn',
+      facultyCodes: ['FIT'],
+      id: 'target-user-1',
+      institutionalCode: 'student-88',
+      institutionalEmail: 'student88@example.edu.vn',
+      majorCodes: ['SE'],
+      name: 'Student 88',
+      role: 'STUDENT',
+      status: 'DISABLED',
+    });
+    usersRepository.updateUser.mockResolvedValue({
+      email: 'student88@example.edu.vn',
+      facultyCodes: ['FIT'],
+      id: 'target-user-1',
+      institutionalCode: 'student-88',
+      majorCodes: ['SE'],
+      name: 'Student 88',
+      role: 'STUDENT',
+      status: 'ACTIVE',
+    });
+
+    const result = await service.updateUser(systemAdministrator, 'target-user-1', {
+      status: 'ACTIVE',
+    });
+
+    expect(result.status).toBe('ACTIVE');
+    expect(tokenBlacklistService.unblacklistUser).toHaveBeenCalledWith('target-user-1');
+    expect(mailerService.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: expect.stringContaining('Thông báo mở khóa tài khoản'),
+        to: 'student88@example.edu.vn',
       }),
     );
   });

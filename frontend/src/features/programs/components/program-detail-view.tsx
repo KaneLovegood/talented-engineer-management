@@ -184,7 +184,7 @@ export function ProgramDetailView() {
   // Dialog states for Add / Edit / Delete class
   const [isAddClassModalOpen, setIsAddClassModalOpen] = useState(false);
   const [newClassCode, setNewClassCode] = useState('');
-  const [newClassCapacity, setNewClassCapacity] = useState('30');
+  const [newClassCapacity, setNewClassCapacity] = useState('20');
   const [classToEdit, setClassToEdit] = useState<ProgramClass | null>(null);
   const [classToDelete, setClassToDelete] = useState<ProgramClass | null>(null);
 
@@ -445,7 +445,7 @@ export function ProgramDetailView() {
       notification.success('Đã tạo lớp KSTN mới thành công.');
       setIsAddClassModalOpen(false);
       setNewClassCode('');
-      setNewClassCapacity('30');
+      setNewClassCapacity('20');
     },
     onError: (error) => {
       notification.error(getApiErrorMessage(error, { fallback: 'Không thể tạo lớp mới.' }));
@@ -545,7 +545,7 @@ export function ProgramDetailView() {
     }
     const nextCode = deriveNextClassCode(program, classes);
     setNewClassCode(nextCode);
-    setNewClassCapacity('30');
+    setNewClassCapacity('20');
     setIsAddClassModalOpen(true);
   }
 
@@ -1571,7 +1571,7 @@ export function ProgramDetailView() {
                     required
                     value={newClassCapacity}
                     onChange={(e) => setNewClassCapacity(e.target.value)}
-                    placeholder="Ví dụ: 30"
+                    placeholder="Ví dụ: 20"
                     className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none"
                   />
                 </div>

@@ -12,7 +12,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -29,7 +28,6 @@ import { CriteriaDetailModal } from '@/features/admission-cycles/components/crit
 import {
   admissionCycleQueryKeys,
   cycleCreationOptionsQueryOptions,
-  cycleRosterPreviewQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   type AdmissionCycleType,
@@ -58,8 +56,6 @@ function getDefaultAcademicYear(): string {
   return `${year}-${year + 1}`;
 }
 
-const ELIGIBLE_UNIVERSITY_YEAR_OPTIONS = [1, 2, 3, 4, 5, 6];
-
 function clampEligibleYear(value: unknown): number {
   const parsed = typeof value === 'string' ? Number(value) : (value as number);
   if (Number.isInteger(parsed) && (parsed as number) >= 1 && (parsed as number) <= 6) {
@@ -75,15 +71,26 @@ function getSmartEligibleYear(program?: CycleCreationOption | null): number {
 function buildAutoCycleName(
   program: CycleCreationOption,
   cycleType: AdmissionCycleType,
-  academicYearValue: string,
-  roundNumber: number,
   eligibleYear: number,
 ): string {
-  const base = `${REVIEW_CYCLE_TYPE_LABELS[cycleType]} ${program.name} - Năm học ${academicYearValue} (Đợt ${roundNumber})`;
-  if (isRosterCycleType(cycleType)) {
-    return base;
+  if (cycleType === 'ADMISSION') {
+    if (eligibleYear === 1) {
+      return `Xét tuyển đầu vào Năm 1 - ${program.name}`;
+    }
+    return `Xét tuyển bổ sung Năm ${eligibleYear} - ${program.name}`;
   }
-  return `${REVIEW_CYCLE_TYPE_LABELS[cycleType]} ${program.name} - Năm ${eligibleYear} - Năm học ${academicYearValue} (Đợt ${roundNumber})`;
+
+  if (cycleType === 'PROMOTION') {
+    const currentYear = clampEligibleYear(program.talentedEngineerYear ?? 1);
+    const nextYear = currentYear + 1;
+    return `Xét lên lớp Năm ${currentYear} lên Năm ${nextYear} - ${program.name}`;
+  }
+
+  if (cycleType === 'COMPLETION') {
+    return `Xét hoàn thành chương trình - ${program.name}`;
+  }
+
+  return `${REVIEW_CYCLE_TYPE_LABELS[cycleType]} - ${program.name}`;
 }
 
 export function AdmissionCycleCreateView() {
@@ -110,10 +117,9 @@ export function AdmissionCycleCreateView() {
   const [programId, setProgramId] = useState(paramProgramId);
   const [scoringRuleSetVersionId, setScoringRuleSetVersionId] = useState('');
   const [name, setName] = useState('');
+  const [isNameCustomized, setIsNameCustomized] = useState(false);
   const [description, setDescription] = useState('');
   const [quota, setQuota] = useState<string>('');
-  const [eligibleUniversityYear, setEligibleUniversityYear] = useState<number>(1);
-  const [isEligibleYearTouched, setIsEligibleYearTouched] = useState(false);
   const [allowPaperSubmission, setAllowPaperSubmission] = useState(true);
   const [criteriaSearch, setCriteriaSearch] = useState('');
   const [inspectingVersion, setInspectingVersion] = useState<CycleCriteriaVersionOption | null>(
@@ -152,14 +158,6 @@ export function AdmissionCycleCreateView() {
     );
   }, [availableVersions, criteriaSearch]);
 
-  const rosterQuery = useQuery(
-    cycleRosterPreviewQueryOptions(
-      programId,
-      hasCreatePermission && isRosterCycle && Boolean(programId),
-    ),
-  );
-  const rosterEntries = rosterQuery.data ?? [];
-
   useEffect(() => {
     if (paramProgramId && !programId) {
       setProgramId(paramProgramId);
@@ -176,24 +174,10 @@ export function AdmissionCycleCreateView() {
   }, [availableVersions, scoringRuleSetVersionId]);
 
   useEffect(() => {
-    if (selectedProgram && !isEligibleYearTouched) {
-      setEligibleUniversityYear(getSmartEligibleYear(selectedProgram));
+    if (selectedProgram && !name && !isNameCustomized) {
+      setName(buildAutoCycleName(selectedProgram, type, getSmartEligibleYear(selectedProgram)));
     }
-  }, [selectedProgram, isEligibleYearTouched]);
-
-  useEffect(() => {
-    if (selectedProgram && !name) {
-      setName(
-        buildAutoCycleName(
-          selectedProgram,
-          type,
-          academicYear,
-          nextRoundNumber,
-          getSmartEligibleYear(selectedProgram),
-        ),
-      );
-    }
-  }, [selectedProgram, academicYear, name, nextRoundNumber, type]);
+  }, [selectedProgram, name, type, isNameCustomized]);
 
   useEffect(() => {
     if (selectedProgram && !quota) {
@@ -247,6 +231,7 @@ export function AdmissionCycleCreateView() {
     setType(nextType);
     setScoringRuleSetVersionId('');
     setName('');
+    setIsNameCustomized(false);
     setCriteriaSearch('');
     setErrorMessage(null);
   }
@@ -255,6 +240,7 @@ export function AdmissionCycleCreateView() {
     setProgramId(nextProgramId);
     setScoringRuleSetVersionId('');
     setName('');
+    setIsNameCustomized(false);
     setCriteriaSearch('');
     const prog = options.find((opt) => opt.id === nextProgramId);
     if (prog) {
@@ -262,24 +248,7 @@ export function AdmissionCycleCreateView() {
       if (configuredQuota) {
         setQuota(String(configuredQuota));
       }
-      setIsEligibleYearTouched(false);
-      setEligibleUniversityYear(getSmartEligibleYear(prog));
     }
-  }
-
-  function handleEligibleYearChange(nextYear: number) {
-    setEligibleUniversityYear(clampEligibleYear(nextYear));
-    setIsEligibleYearTouched(true);
-    setName((prev) => {
-      if (!prev || !selectedProgram) {
-        return prev;
-      }
-      const yearPattern = / - Năm \d+(?= - Năm học )/;
-      if (yearPattern.test(prev)) {
-        return prev.replace(yearPattern, ` - Năm ${clampEligibleYear(nextYear)}`);
-      }
-      return prev;
-    });
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -327,7 +296,7 @@ export function AdmissionCycleCreateView() {
       ...(isRosterCycle
         ? {}
         : {
-            eligibleUniversityYear: clampEligibleYear(eligibleUniversityYear),
+            eligibleUniversityYear: getSmartEligibleYear(selectedProgram),
             quota: quota ? Number(quota) : undefined,
           }),
     };
@@ -374,11 +343,7 @@ export function AdmissionCycleCreateView() {
             {/* Left Column: Thông tin đợt (7 cols) */}
             <div className="flex h-full flex-col lg:col-span-7">
               {/* Card: Thông tin cơ bản */}
-              <div
-                className={`flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 ${
-                  isRosterCycle && selectedProgram ? '' : 'h-full'
-                }`}
-              >
+              <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div>
                   <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                     Thông tin cơ bản
@@ -456,7 +421,10 @@ export function AdmissionCycleCreateView() {
                           id="cycle-name"
                           type="text"
                           value={name}
-                          onChange={(e) => setName(e.target.value)}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            setIsNameCustomized(true);
+                          }}
                           placeholder="Tự sinh khi chọn chương trình"
                           className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
                         />
@@ -476,7 +444,7 @@ export function AdmissionCycleCreateView() {
                             min={1}
                             value={quota}
                             onChange={(e) => setQuota(e.target.value)}
-                            placeholder="VD: 30"
+                            placeholder="VD: 20"
                             className={`mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 outline-none ${
                               isQuotaBelowProgram
                                 ? 'border-amber-400 focus:border-amber-500'
@@ -498,36 +466,6 @@ export function AdmissionCycleCreateView() {
                         </div>
                       )}
                     </div>
-
-                    {/* Đối tượng năm đại học (chỉ đợt tuyển đầu vào) */}
-                    {!isRosterCycle && (
-                      <div>
-                        <label
-                          className="block text-xs font-semibold text-slate-700"
-                          htmlFor="cycle-eligible-year"
-                        >
-                          NĂM ĐẠI HỌC ĐƯỢC XÉT TUYỂN <span className="text-rose-600">*</span>
-                        </label>
-                        <select
-                          id="cycle-eligible-year"
-                          value={String(eligibleUniversityYear)}
-                          onChange={(e) => handleEligibleYearChange(Number(e.target.value))}
-                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
-                        >
-                          {ELIGIBLE_UNIVERSITY_YEAR_OPTIONS.map((yearOption) => (
-                            <option key={yearOption} value={String(yearOption)}>
-                              Năm {yearOption}
-                            </option>
-                          ))}
-                        </select>
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          {selectedProgram?.talentedEngineerYear
-                            ? `Tự động gợi ý Năm ${getSmartEligibleYear(selectedProgram)} theo Năm KSTN hiện tại của chương trình (Năm ${selectedProgram.talentedEngineerYear}). Bạn có thể đổi lại Năm 1, Năm 2, Năm 3 tùy đợt.`
-                            : 'Chọn Năm 1, Năm 2, Năm 3 (hoặc năm cao hơn) phù hợp với đối tượng của đợt này.'}
-                        </p>
-                      </div>
-                    )}
-
                     {/* Mô tả / ghi chú */}
                     <div>
                       <label
@@ -566,44 +504,6 @@ export function AdmissionCycleCreateView() {
                         nhận.
                       </label>
                     </div>
-
-                    {/* Roster Preview (chỉ khi là đợt Roster) */}
-                    {isRosterCycle && selectedProgram && (
-                      <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 text-xs sm:text-sm">
-                        <div className="text-accent flex items-center gap-2 font-bold">
-                          <Users className="size-4" />
-                          Danh sách sinh viên được xét duyệt
-                          {!rosterQuery.isPending && ` (${rosterEntries.length})`}
-                        </div>
-                        {rosterQuery.isPending ? (
-                          <p className="mt-1.5 text-slate-600">Đang tải danh sách sinh viên...</p>
-                        ) : rosterQuery.isError ? (
-                          <p className="mt-1.5 text-rose-700">
-                            Không tải được danh sách sinh viên.
-                          </p>
-                        ) : rosterEntries.length === 0 ? (
-                          <p className="mt-1.5 text-amber-800">
-                            Chương trình chưa có sinh viên đang học.
-                          </p>
-                        ) : (
-                          <ul className="mt-2.5 max-h-32 space-y-1.5 overflow-y-auto pr-1">
-                            {rosterEntries.map((entry) => (
-                              <li
-                                key={entry.enrollmentId}
-                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700"
-                              >
-                                <span className="truncate font-medium">
-                                  {entry.studentName ?? entry.studentId}
-                                </span>
-                                <span className="shrink-0 font-mono text-[11px] text-slate-500">
-                                  {entry.studentCode ?? '—'}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
@@ -732,16 +632,6 @@ export function AdmissionCycleCreateView() {
                                     tiêu chí
                                   </p>
                                 </div>
-                                <span
-                                  className={cn(
-                                    'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
-                                    isSelected
-                                      ? 'bg-accent text-accent-on shadow-2xs'
-                                      : 'border-line bg-surface-2 text-fg-muted border',
-                                  )}
-                                >
-                                  {isSelected ? 'Đang chọn' : 'Chưa chọn'}
-                                </span>
                               </div>
 
                               <div className="border-line mt-2.5 flex items-center justify-between border-t pt-2">

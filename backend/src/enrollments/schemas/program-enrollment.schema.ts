@@ -12,6 +12,9 @@ export class ProgramEnrollmentEntity {
   @Prop({ default: null, index: true, type: String })
   classId!: string | null;
 
+  @Prop({ default: null, index: true, type: String })
+  lastClassId!: string | null;
+
   @Prop({ index: true, required: true, type: String })
   entryCycleId!: string;
 

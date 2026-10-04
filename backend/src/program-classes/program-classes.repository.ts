@@ -1,8 +1,16 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import {
+  type ApplicationDocument,
+  ApplicationEntity,
+} from '../achievements/schemas/application.schema';
+import {
+  type ApplicationAchievementDocument,
+  ApplicationAchievementEntity,
+} from '../achievements/schemas/application-achievement.schema';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
@@ -30,6 +38,12 @@ export class ProgramClassesRepository {
     private readonly auditModel: Model<AuditLogDocument>,
     @InjectConnection()
     private readonly connection: Connection,
+    @Optional()
+    @InjectModel(ApplicationEntity.name)
+    private readonly applicationModel?: Model<ApplicationDocument>,
+    @Optional()
+    @InjectModel(ApplicationAchievementEntity.name)
+    private readonly applicationAchievementModel?: Model<ApplicationAchievementDocument>,
   ) {}
 
   private async withAllocation<T>(programId: string, work: (session: ClientSession) => Promise<T>) {
@@ -97,10 +111,17 @@ export class ProgramClassesRepository {
           });
         }
       }
+      const updateData: Record<string, unknown> = { classId };
+      if (classId === null) {
+        updateData.status = 'REMOVED';
+        if (expectedClassId) {
+          updateData.lastClassId = expectedClassId;
+        }
+      }
       return this.enrollmentModel
         .findOneAndUpdate(
           { _id: enrollmentId, programId, classId: expectedClassId, status: 'ACTIVE' },
-          { $set: { classId } },
+          { $set: updateData },
           { returnDocument: 'after', session },
         )
         .exec();
@@ -184,6 +205,41 @@ export class ProgramClassesRepository {
 
   findActiveEnrollment(studentId: string) {
     return this.enrollmentModel.findOne({ status: 'ACTIVE', studentId }).lean().exec();
+  }
+
+  findLatestRemovedEnrollment(studentId: string) {
+    return this.enrollmentModel
+      .findOne({ status: 'REMOVED', studentId })
+      .sort({ updatedAt: -1 })
+      .lean()
+      .exec();
+  }
+
+  async detachStudentApplicationFromCycle(
+    studentId: string,
+    cycleId?: string | null,
+    enrollmentId?: string,
+  ) {
+    if (!this.applicationModel || !this.applicationAchievementModel) {
+      return;
+    }
+    const conditions: Array<Record<string, unknown>> = [];
+    if (cycleId && studentId) {
+      conditions.push({ evaluationCycleId: cycleId, studentId });
+    }
+    if (enrollmentId) {
+      conditions.push({ enrollmentId });
+    }
+    if (conditions.length === 0) {
+      return;
+    }
+    const filter = conditions.length === 1 ? conditions[0] : { $or: conditions };
+    const applications = await this.applicationModel.find(filter).select('_id').lean().exec();
+    const appIds = applications.map((a) => a._id);
+    if (appIds.length > 0) {
+      await this.applicationAchievementModel.deleteMany({ applicationId: { $in: appIds } }).exec();
+      await this.applicationModel.deleteMany({ _id: { $in: appIds } }).exec();
+    }
   }
 
   updateStudent(

@@ -7,6 +7,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -34,6 +35,7 @@ import { AuthSessionsRepository } from './repositories/auth-sessions.repository'
 import { UsersRepository } from './repositories/users.repository';
 import { RoleDocument, RoleEntity } from './schemas/role.schema';
 import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
+import { TokenBlacklistService } from './token-blacklist.service';
 
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
@@ -61,6 +63,8 @@ export class AuthService {
     @InjectModel(RoleEntity.name)
     private readonly roleModel: Model<RoleDocument>,
     private readonly minioStorageService: MinioStorageService,
+    @Optional()
+    private readonly tokenBlacklistService?: TokenBlacklistService,
   ) {}
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
@@ -71,7 +75,13 @@ export class AuthService {
       record?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );
 
-    if (record?.status !== 'ACTIVE' || !passwordMatches) {
+    if (record?.status === 'DISABLED') {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.',
+      );
+    }
+
+    if (!record || !passwordMatches || record.status !== 'ACTIVE') {
       this.loginAttemptsService.recordFailure(dto.identifier);
       throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
     }
@@ -80,6 +90,11 @@ export class AuthService {
     const permissions = await this.resolvePermissions([userRole]);
     const user = this.sanitizeUser(record, permissions);
     this.loginAttemptsService.clear(dto.identifier);
+
+    if (this.tokenBlacklistService) {
+      await this.tokenBlacklistService.unblacklistUser(record.id);
+    }
+
     await this.createSession(user, response);
     return { user };
   }
@@ -118,6 +133,18 @@ export class AuthService {
 
   async authenticateAccessToken(accessToken: string): Promise<AuthUser> {
     const payload = await this.verifyToken(accessToken, 'access');
+
+    if (this.tokenBlacklistService) {
+      if (await this.tokenBlacklistService.isUserBlacklisted(payload.sub)) {
+        throw new UnauthorizedException(
+          'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.',
+        );
+      }
+      if (await this.tokenBlacklistService.isTokenBlacklisted(accessToken)) {
+        throw new UnauthorizedException('Phiên đăng nhập đã bị thu hồi.');
+      }
+    }
+
     if (!(await this.authSessionsRepository.isActive(payload.sessionId, payload.sub))) {
       throw new UnauthorizedException('Access token không còn hợp lệ hoặc đã hết hạn.');
     }
@@ -125,7 +152,15 @@ export class AuthService {
     return this.loadTokenDatabaseUser(payload);
   }
 
-  async logout(refreshToken: string | undefined, response: Response): Promise<null> {
+  async logout(
+    refreshToken: string | undefined,
+    response: Response,
+    accessToken?: string,
+  ): Promise<null> {
+    if (accessToken && this.tokenBlacklistService) {
+      await this.tokenBlacklistService.blacklistToken(accessToken);
+    }
+
     if (refreshToken) {
       try {
         const payload = await this.verifyToken(refreshToken, 'refresh');
@@ -445,10 +480,13 @@ export class AuthService {
   private async loadTokenDatabaseUser(payload: JwtPayload): Promise<AuthUser> {
     const record = await this.usersRepository.findActiveByIdAndRole(payload.sub, payload.role);
 
-    if (!record) {
+    if (!record || record.status === 'DISABLED') {
       await this.authSessionsRepository.revoke(payload.sessionId);
+      if (this.tokenBlacklistService) {
+        await this.tokenBlacklistService.blacklistUser(payload.sub);
+      }
       throw new UnauthorizedException(
-        'Danh tính hoặc vai trò trong token không còn khớp với cơ sở dữ liệu.',
+        'Tài khoản của bạn đã bị khóa hoặc không còn hoạt động trên hệ thống.',
       );
     }
 
@@ -464,7 +502,6 @@ export class AuthService {
   }
 
   private baseCookieOptions(): CookieOptions {
-    const isProduction = this.configService.getOrThrow<string>('NODE_ENV') === 'production';
     const frontendUrl =
       typeof this.configService.get === 'function'
         ? (this.configService.get<string>('FRONTEND_URL') ?? '')
