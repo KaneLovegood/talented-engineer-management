@@ -78,4 +78,10 @@ export class UsersController {
   updateUser(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.updateUser(user, id, dto);
   }
+
+  @Post(':id/reset-password')
+  @RequirePermission('USER_UPDATE')
+  resetUserPassword(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.usersService.resetUserPassword(user, id);
+  }
 }

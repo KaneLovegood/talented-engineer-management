@@ -243,7 +243,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                     <option value="">-- Chọn ngành --</option>
                     {options.majors.map((m) => (
                       <option key={m.code} value={m.code}>
-                        {m.name} ({m.code})
+                        {m.name}
                       </option>
                     ))}
                   </select>

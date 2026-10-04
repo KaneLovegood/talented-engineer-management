@@ -42,6 +42,10 @@ export async function updateUser(id: string, input: UpdateUserInput): Promise<Us
   return (await apiClient.put<User>(`/users/${id}`, input)).data;
 }
 
+export async function resetUserPassword(id: string): Promise<{ message: string }> {
+  return (await apiClient.post<{ message: string }>(`/users/${id}/reset-password`)).data;
+}
+
 export async function listCoordinators(): Promise<CoordinatorDelegation[]> {
   return (await apiClient.get<CoordinatorDelegation[]>('/users/coordinators')).data;
 }

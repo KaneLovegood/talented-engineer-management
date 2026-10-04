@@ -78,7 +78,13 @@ export function NotificationBell() {
     }
     setIsOpen(false);
 
-    if (notif.data?.cycleId) {
+    if (
+      notif.data?.classId ||
+      notif.type === 'STUDENT_ADDED_TO_CLASS' ||
+      notif.type === 'STUDENT_REMOVED_FROM_CLASS'
+    ) {
+      router.push('/dashboard/my-class');
+    } else if (notif.data?.cycleId) {
       router.push(`/dashboard/admission-cycles/${notif.data.cycleId}`);
     } else if (notif.data?.applicationId) {
       router.push('/dashboard/applications');

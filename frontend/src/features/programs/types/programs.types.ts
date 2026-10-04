@@ -123,12 +123,17 @@ export interface UpdateProgramClassInput {
 export interface ClassStudent {
   avatarUrl?: string | null;
   classId: string | null;
+  className?: string | null;
+  cohort?: string | null;
   dateOfBirth?: string | null;
   enrollmentId: string;
   id: string;
   institutionalEmail?: string;
   name: string;
   phone?: string | null;
+  placeOfBirth?: string | null;
+  publishedFields?: string[];
+  specialization?: string | null;
   studentCode: string;
 }
 

@@ -793,11 +793,8 @@ export function AchievementSelector({
                             Thông tin chi tiết
                           </th>
                         )}
-                        <th scope="col" className="min-w-[160px] px-3 py-2.5">
+                        <th scope="col" className="min-w-[160px] px-3 py-2.5 text-right">
                           Tệp minh chứng
-                        </th>
-                        <th scope="col" className="min-w-[110px] px-3 py-2.5 text-right">
-                          Trạng thái
                         </th>
                       </tr>
                     </thead>
@@ -1011,42 +1008,13 @@ export function AchievementSelector({
                                   <span className="text-slate-400 italic">Không có tệp</span>
                                 )}
                               </td>
-
-                              {/* Status */}
-                              <td className="px-3 py-3 text-right align-top">
-                                {achievement.status === 'APPROVED' && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                    <Check className="size-3" /> Đã duyệt
-                                  </span>
-                                )}
-                                {achievement.status === 'PENDING' && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                                    Chờ duyệt
-                                  </span>
-                                )}
-                                {achievement.status === 'REJECTED' && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                                    Từ chối
-                                  </span>
-                                )}
-                                {achievement.status === 'NEEDS_SUPPLEMENT' && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">
-                                    Bổ sung
-                                  </span>
-                                )}
-                                {achievement.status === 'DRAFT' && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                                    Bản nháp
-                                  </span>
-                                )}
-                              </td>
                             </tr>
 
                             {/* Missing required fields alert sub-row */}
                             {selected && missingRequiredFields.length > 0 && (
                               <tr className="bg-amber-50/70">
                                 <td
-                                  colSpan={dataFields.length > 0 ? 4 + dataFields.length : 5}
+                                  colSpan={dataFields.length > 0 ? 3 + dataFields.length : 4}
                                   className="px-4 py-2"
                                 >
                                   <div className="flex items-start gap-2 text-xs text-amber-900">
@@ -1143,11 +1111,6 @@ export function AchievementSelector({
                                 </span>
                               )}
                             </div>
-                            {achievement.status === 'APPROVED' && (
-                              <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                                <Check className="size-2.5" /> Đã duyệt
-                              </span>
-                            )}
                           </div>
 
                           {/* Criterion attributes or details */}

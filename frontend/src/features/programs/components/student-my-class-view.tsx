@@ -58,15 +58,7 @@ export function StudentMyClassView() {
             <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800">
-                      {myClass.code}
-                    </span>
-                    <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">
-                      Đã xếp lớp chính thức
-                    </span>
-                  </div>
-                  <h3 className="mt-2 text-lg font-bold text-slate-900">{myClass.name}</h3>
+                  <h3 className="text-lg font-bold text-slate-900">{myClass.name}</h3>
                   <p className="mt-1 text-xs text-slate-600">
                     Chương trình: <strong>{enrolledProgram.name}</strong> • Khóa{' '}
                     <strong>{enrolledProgram.entryCohortCode}</strong>
@@ -78,7 +70,7 @@ export function StudentMyClassView() {
                     type="button"
                     className="bg-accent hover:bg-accent-strong shrink-0 text-xs text-white"
                   >
-                    <ExternalLink className="mr-1.5 size-3.5" /> Danh sách bạn cùng lớp
+                    <ExternalLink className="mr-1.5 size-3.5" /> Xem lớp
                   </Button>
                 </Link>
               </div>

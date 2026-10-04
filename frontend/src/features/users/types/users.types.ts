@@ -43,7 +43,7 @@ export interface CreateUserInput {
   institutionalEmail: string;
   majorCodes?: string[];
   name: string;
-  password: string;
+  password?: string;
   programIds?: string[];
   role: RoleCode;
   status?: UserStatus;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Search, Users, UsersRound } from 'lucide-react';
+import { Calendar, Mail, MapPin, Phone, Search, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -9,12 +9,24 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { StudentAvatar } from '@/features/programs/components/student-avatar';
 import {
   myClassMembersQueryOptions,
   myClassQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
 
 const PAGE_SIZE = 20;
+
+function formatDate(iso?: string | null) {
+  if (!iso) {
+    return null;
+  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    return null;
+  }
+  return d.toLocaleDateString('vi-VN');
+}
 
 export function StudentMyClassMembersView() {
   const { user } = useRbac();
@@ -101,36 +113,88 @@ export function StudentMyClassMembersView() {
               Bạn chưa được xếp vào lớp học cụ thể
             </p>
           </div>
-        ) : items.length === 0 ? (
+        ) : null}
+
+        {myClass && items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
             <Users className="mx-auto size-8 text-slate-400" />
             <p className="mt-2 text-sm font-semibold text-slate-700">Không tìm thấy thành viên</p>
           </div>
-        ) : (
+        ) : null}
+
+        {myClass && items.length > 0 ? (
           <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
             <ul className="divide-y divide-slate-100">
-              {items.map((member) => (
-                <li key={member.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                  <div className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
-                    {member.name?.charAt(0) ?? '?'}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">{member.name}</p>
-                    <p className="font-mono text-[11px] text-slate-500">{member.studentCode}</p>
-                  </div>
-                  {member.institutionalEmail ? (
-                    <p className="hidden max-w-52 truncate text-xs text-slate-500 sm:block">
-                      {member.institutionalEmail}
-                    </p>
-                  ) : null}
-                  {member.phone ? (
-                    <p className="hidden text-xs text-slate-500 md:block">{member.phone}</p>
-                  ) : null}
-                </li>
-              ))}
+              {items.map((member) => {
+                const isCurrentUser = member.id === user?.id;
+                const formattedDob = formatDate(member.dateOfBirth);
+
+                return (
+                  <li
+                    key={member.id}
+                    className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <StudentAvatar name={member.name} avatarUrl={member.avatarUrl} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {member.name}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
+                          <span className="font-mono">{member.studentCode}</span>
+                          {member.className ? (
+                            <span>
+                              • Lớp HP:{' '}
+                              <strong className="font-medium text-slate-700">
+                                {member.className}
+                              </strong>
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 sm:justify-end">
+                      {member.institutionalEmail ? (
+                        <span
+                          className="flex items-center gap-1.5 text-slate-600"
+                          title="Email trường"
+                        >
+                          <Mail className="size-3.5 shrink-0 text-slate-400" />
+                          <span className="max-w-56 truncate">{member.institutionalEmail}</span>
+                        </span>
+                      ) : null}
+                      {member.phone ? (
+                        <span
+                          className="flex items-center gap-1.5 text-slate-600"
+                          title="Số điện thoại"
+                        >
+                          <Phone className="size-3.5 shrink-0 text-slate-400" />
+                          <span>{member.phone}</span>
+                        </span>
+                      ) : null}
+                      {formattedDob ? (
+                        <span
+                          className="flex items-center gap-1.5 text-slate-600"
+                          title="Ngày sinh"
+                        >
+                          <Calendar className="size-3.5 shrink-0 text-slate-400" />
+                          <span>{formattedDob}</span>
+                        </span>
+                      ) : null}
+                      {member.placeOfBirth ? (
+                        <span className="flex items-center gap-1.5 text-slate-600" title="Nơi sinh">
+                          <MapPin className="size-3.5 shrink-0 text-slate-400" />
+                          <span className="max-w-36 truncate">{member.placeOfBirth}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
-        )}
+        ) : null}
 
         {pagination && pagination.totalPages > 1 ? (
           <div className="flex items-center justify-between text-xs text-slate-500">

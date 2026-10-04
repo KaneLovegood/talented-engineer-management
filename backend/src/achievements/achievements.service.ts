@@ -1006,13 +1006,6 @@ export class AchievementsService implements OnModuleInit {
       });
     }
 
-    const sourceIds = [...new Set(links.map((link) => link.sourceAchievementId))];
-    const draftAchievements = await this.studentAchievementModel
-      .find({ _id: { $in: sourceIds }, studentId: user.id, status: 'DRAFT' })
-      .select({ _id: 1 })
-      .lean()
-      .exec();
-    const draftIds = draftAchievements.map((item) => item._id);
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
@@ -1261,25 +1254,6 @@ export class AchievementsService implements OnModuleInit {
             code: 'APPLICATION_ALREADY_SUBMITTED',
             message: 'Hồ sơ đã được nộp hoặc không còn quyền chỉnh sửa.',
           });
-        }
-        await this.studentAchievementModel.updateMany(
-          { _id: { $in: draftIds }, studentId: user.id, status: 'DRAFT' },
-          { $set: { status: 'PENDING' } },
-          { session },
-        );
-        if (draftIds.length) {
-          await this.achievementHistoryModel.insertMany(
-            draftIds.map((achievementId) => ({
-              _id: uuidv7(),
-              achievementId,
-              actorId: user.id,
-              action: 'SUBMIT',
-              previousStatus: 'DRAFT',
-              newStatus: 'PENDING',
-              reason: `Nộp cùng hồ sơ ${application._id}.`,
-            })),
-            { session },
-          );
         }
       });
     } finally {
@@ -1795,15 +1769,6 @@ export class AchievementsService implements OnModuleInit {
       update.achievementYear = dto.achievementYear;
     }
 
-    const shouldResubmit = current.status === 'APPROVED' || current.status === 'REJECTED';
-    const nextStatus = shouldResubmit ? 'PENDING' : current.status;
-    if (shouldResubmit) {
-      update.status = 'PENDING';
-      update.submittedAt = new Date();
-      update.reviewerId = null;
-      update.reviewerComment = null;
-    }
-
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
@@ -1815,13 +1780,8 @@ export class AchievementsService implements OnModuleInit {
               actorId: user.id,
               action: 'UPDATE',
               previousStatus: current.status,
-              newStatus: nextStatus,
-              reason:
-                current.status === 'APPROVED'
-                  ? 'Sinh viên cập nhật thành tích đã duyệt - chuyển trạng thái chờ duyệt lại.'
-                  : current.status === 'REJECTED'
-                    ? 'Sinh viên cập nhật thành tích bị từ chối - chuyển trạng thái chờ duyệt lại.'
-                    : null,
+              newStatus: current.status,
+              reason: 'Sinh viên cập nhật thông tin thành tích.',
             },
           ],
           { session },
@@ -2068,34 +2028,6 @@ export class AchievementsService implements OnModuleInit {
               { session },
             );
           }
-
-          if (current.status === 'APPROVED') {
-            await this.studentAchievementModel.updateOne(
-              { _id: achievementId },
-              {
-                $set: {
-                  status: 'PENDING',
-                  submittedAt: new Date(),
-                  reviewerId: null,
-                  reviewerComment: null,
-                },
-              },
-              { session },
-            );
-            await this.achievementHistoryModel.create(
-              [
-                {
-                  achievementId,
-                  actorId: user.id,
-                  action: 'UPDATE',
-                  previousStatus: 'APPROVED',
-                  newStatus: 'PENDING',
-                  reason: 'Thêm tệp minh chứng sau khi đã duyệt - chuyển trạng thái chờ duyệt lại.',
-                },
-              ],
-              { session },
-            );
-          }
         });
       } finally {
         await session.endSession();
@@ -2116,29 +2048,6 @@ export class AchievementsService implements OnModuleInit {
     const current = await this.editPolicy.assertAchievementEditable(link.achievementId, user.id);
     link.deletedAt = new Date();
     await link.save();
-    if (current.status === 'APPROVED') {
-      await this.studentAchievementModel.updateOne(
-        { _id: link.achievementId },
-        {
-          $set: {
-            status: 'PENDING',
-            submittedAt: new Date(),
-            reviewerId: null,
-            reviewerComment: null,
-          },
-        },
-      );
-      await this.achievementHistoryModel.create([
-        {
-          achievementId: link.achievementId,
-          actorId: user.id,
-          action: 'UPDATE',
-          previousStatus: 'APPROVED',
-          newStatus: 'PENDING',
-          reason: 'Xóa tệp minh chứng sau khi đã duyệt - chuyển trạng thái chờ duyệt lại.',
-        },
-      ]);
-    }
     await this.removeUnreferencedFile(fileId);
     return null;
   }
@@ -2281,23 +2190,6 @@ export class AchievementsService implements OnModuleInit {
       throw new BadRequestException('Loại thành tích không tồn tại.');
     }
     return type;
-  }
-
-  private async requireOwnedEditable(
-    studentId: string,
-    id: string,
-  ): Promise<StudentAchievementDocument> {
-    const achievement = await this.studentAchievementModel.findOne({ _id: id, studentId }).exec();
-    if (!achievement) {
-      throw new NotFoundException('Không tìm thấy thành tích.');
-    }
-    if ((await this.applicationAchievementModel.countDocuments({ sourceAchievementId: id })) > 0) {
-      throw new ConflictException('Thành tích đang được sử dụng trong hồ sơ nên đã bị khóa.');
-    }
-    if (achievement.status !== 'DRAFT' && achievement.status !== 'NEEDS_SUPPLEMENT') {
-      throw new ConflictException('Chỉ có thể chỉnh sửa bản nháp hoặc hồ sơ cần bổ sung.');
-    }
-    return achievement;
   }
 
   private validateAttributes(
@@ -2778,7 +2670,6 @@ export class AchievementsService implements OnModuleInit {
     const ownedCount = await this.studentAchievementModel.countDocuments({
       _id: { $in: achievementIds },
       studentId,
-      status: { $in: ['DRAFT', 'PENDING', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
     });
     if (ownedCount !== achievementIds.length) {
       throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');
@@ -4154,22 +4045,6 @@ export class AchievementsService implements OnModuleInit {
           },
           { session },
         );
-
-        const targetSourceId = matchedAchs[0]?.sourceAchievementId || achievementId;
-        const studentAch = await this.studentAchievementModel
-          .findById(targetSourceId)
-          .session(session)
-          .exec();
-        if (studentAch) {
-          studentAch.status =
-            dto.status === 'NEEDS_SUPPLEMENT'
-              ? 'NEEDS_SUPPLEMENT'
-              : dto.status === 'APPROVED'
-                ? 'APPROVED'
-                : 'DRAFT';
-          studentAch.reviewerComment = dto.comment || null;
-          await studentAch.save({ session });
-        }
 
         for (const ach of matchedAchs) {
           await this.createSystemAdminReviewAudit(

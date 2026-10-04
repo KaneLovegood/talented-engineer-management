@@ -138,7 +138,7 @@ export function DeclareAchievementView() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-      notification.success('Đã nộp thành tích để xét duyệt.');
+      notification.success('Đã lưu thành tích thành công.');
       router.push(returnHref);
     },
   });
