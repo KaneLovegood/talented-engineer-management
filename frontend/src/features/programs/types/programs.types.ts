@@ -224,4 +224,8 @@ export interface MyClassInfo {
     id: string;
     name: string | null;
   } | null;
+  removedInfo?: {
+    className: string;
+    programName: string;
+  } | null;
 }

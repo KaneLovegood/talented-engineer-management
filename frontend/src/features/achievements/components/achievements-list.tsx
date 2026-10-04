@@ -31,6 +31,7 @@ import type {
   AchievementType,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import { cleanAchievementTitle } from '@/features/achievements/utils/clean-achievement-title';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notifyApiError } from '@/lib/notification';
@@ -288,9 +289,12 @@ export function AchievementsList(props: ListProps) {
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-semibold text-slate-900">
-                            {achievement.title && achievement.title !== 'Thành tích'
-                              ? achievement.title
-                              : achievement.achievementType?.name || achievement.title}
+                            {cleanAchievementTitle(
+                              achievement.title && achievement.title !== 'Thành tích'
+                                ? achievement.title
+                                : achievement.achievementType?.name || achievement.title,
+                              achievement.numericValue,
+                            )}
                           </span>
                           {achievement.sourceFlow === 'AI_ASSISTED' && (
                             <span className="inline-flex shrink-0 items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
@@ -332,47 +336,49 @@ export function AchievementsList(props: ListProps) {
                     </td>
 
                     {/* Thao tác: Overflow Menu ⋮ */}
-                    <td className="px-3 py-3.5 text-right align-middle">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          type="button"
-                          onClick={(e) => e.stopPropagation()}
-                          className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-900"
-                          title="Thao tác"
-                        >
-                          <MoreVertical className="size-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent side="bottom" align="end" className="w-44">
-                          {canUpdateAchievement && (
-                            <DropdownMenuItem
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                props.onEdit(achievement);
-                              }}
-                            >
-                              <Pencil className="mr-2 size-3.5 text-blue-600" />
-                              <span>Chỉnh sửa</span>
-                            </DropdownMenuItem>
-                          )}
-                          {canDeleteAchievement && (
-                            <>
-                              {canUpdateAchievement && <DropdownMenuSeparator />}
+                    <td className="px-4 py-3.5 text-right align-middle">
+                      <div className="flex justify-end">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            type="button"
+                            onClick={(e) => e.stopPropagation()}
+                            className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-900"
+                            title="Thao tác"
+                          >
+                            <MoreVertical className="size-4" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent side="bottom" align="end" className="w-44">
+                            {canUpdateAchievement && (
                               <DropdownMenuItem
-                                destructive
                                 disabled={isBusy}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setDeletingAchievement(achievement);
+                                  props.onEdit(achievement);
                                 }}
                               >
-                                <Trash2 className="mr-2 size-3.5 text-rose-600" />
-                                <span>Xóa thành tích</span>
+                                <Pencil className="mr-2 size-3.5 text-blue-600" />
+                                <span>Chỉnh sửa</span>
                               </DropdownMenuItem>
-                            </>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                            )}
+                            {canDeleteAchievement && (
+                              <>
+                                {canUpdateAchievement && <DropdownMenuSeparator />}
+                                <DropdownMenuItem
+                                  destructive
+                                  disabled={isBusy}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDeletingAchievement(achievement);
+                                  }}
+                                >
+                                  <Trash2 className="mr-2 size-3.5 text-rose-600" />
+                                  <span>Xóa thành tích</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -405,9 +411,12 @@ export function AchievementsList(props: ListProps) {
                         {index + 1}
                       </span>
                       <span className="text-sm font-bold text-slate-900">
-                        {achievement.title && achievement.title !== 'Thành tích'
-                          ? achievement.title
-                          : achievement.achievementType?.name || achievement.title}
+                        {cleanAchievementTitle(
+                          achievement.title && achievement.title !== 'Thành tích'
+                            ? achievement.title
+                            : achievement.achievementType?.name || achievement.title,
+                          achievement.numericValue,
+                        )}
                       </span>
                       {achievement.sourceFlow === 'AI_ASSISTED' && (
                         <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
@@ -638,7 +647,7 @@ function AchievementDetailModal({
               )}
             </div>
             <h3 className="mt-1.5 font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900">
-              {achievement.title}
+              {cleanAchievementTitle(achievement.title, achievement.numericValue)}
             </h3>
           </div>
           <button

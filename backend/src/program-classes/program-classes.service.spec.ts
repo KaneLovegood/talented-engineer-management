@@ -477,6 +477,31 @@ describe('ProgramClassesService', () => {
     });
   });
 
+  it('returns removedInfo when the student was removed from a class', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue(null),
+      findClass: jest.fn().mockResolvedValue({ _id: 'class-1', name: 'Lớp KSTN K18' }),
+      findLatestRemovedEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        lastClassId: 'class-1',
+        programId: 'program-1',
+        status: 'REMOVED',
+      }),
+      findProgram: jest.fn().mockResolvedValue({ _id: 'program-1', name: 'Kỹ sư tài năng' }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(service.getMyClass(student)).resolves.toMatchObject({
+      class: null,
+      enrollmentId: 'enrollment-1',
+      program: { id: 'program-1', name: 'Kỹ sư tài năng' },
+      removedInfo: {
+        className: 'Lớp KSTN K18',
+        programName: 'Kỹ sư tài năng',
+      },
+    });
+  });
+
   it('rejects non-students from the own-class endpoints', async () => {
     const repository = { findActiveEnrollment: jest.fn() };
     const service = new ProgramClassesService(repository as never);

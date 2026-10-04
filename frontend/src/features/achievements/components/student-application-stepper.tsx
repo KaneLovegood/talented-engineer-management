@@ -6,7 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
+  Calendar,
   ChevronUp,
   Clock,
   Download,
@@ -852,6 +852,8 @@ export function StudentApplicationStepper({
   const isSupplementMode = viewState.mode === 'SUPPLEMENT';
   const requiresCriteriaResubmission = viewState.mode === 'CRITERIA_RESUBMISSION';
   const submitted = viewState.hasSubmittedSuccessfully;
+  const isViewingSubmitted = submitted && !isSupplementMode && !requiresCriteriaResubmission;
+  const submissionDate = application?.submittedAt || application?.updatedAt;
 
   return (
     <div className="animate-in fade-in space-y-4 duration-150">
@@ -873,23 +875,40 @@ export function StudentApplicationStepper({
                 {cycle.name}
               </h2>
 
-              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-                <Clock className="size-3.5 text-slate-400" />
-                <span>
-                  Thời gian nhận hồ sơ:{' '}
-                  <strong className="text-slate-700">
-                    {new Intl.DateTimeFormat('vi-VN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(cycle.applicationStartAt))}{' '}
-                    —{' '}
-                    {new Intl.DateTimeFormat('vi-VN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(cycle.applicationEndAt))}
-                  </strong>
-                </span>
-              </p>
+              {isViewingSubmitted ? (
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                  <Calendar className="size-3.5 text-slate-400" />
+                  <span>
+                    Ngày nộp:{' '}
+                    <strong className="text-slate-700">
+                      {submissionDate
+                        ? new Intl.DateTimeFormat('vi-VN', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          }).format(new Date(submissionDate))
+                        : '—'}
+                    </strong>
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                  <Clock className="size-3.5 text-slate-400" />
+                  <span>
+                    Thời gian nhận hồ sơ:{' '}
+                    <strong className="text-slate-700">
+                      {new Intl.DateTimeFormat('vi-VN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(cycle.applicationStartAt))}{' '}
+                      —{' '}
+                      {new Intl.DateTimeFormat('vi-VN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(cycle.applicationEndAt))}
+                    </strong>
+                  </span>
+                </p>
+              )}
             </div>
 
             {/* Top-Right Action Area */}
@@ -1126,58 +1145,60 @@ export function StudentApplicationStepper({
             /* Application Stepper Form (3 Steps) */
             <div className="space-y-6">
               {/* 4-Step Progress Navigation Header */}
-              <nav aria-label="Tiến trình nộp hồ sơ" className="border-b border-slate-200 pb-4">
-                <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {STEP_LABELS.map((label, idx) => {
-                    const stepNum = idx + 1;
-                    const isActive = step === stepNum;
-                    const isCompleted = step > stepNum || submitted;
-                    return (
-                      <li key={label} className="min-w-0">
-                        <button
-                          type="button"
-                          disabled={!submitted && stepNum > step && !isCompleted}
-                          onClick={() => {
-                            if (submitted || stepNum < step) {
-                              dispatch({ step: stepNum as ApplicationStep, type: 'step' });
-                              scrollToStepperTop();
-                            }
-                          }}
-                          className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
-                            isActive
-                              ? 'shadow-3xs border-accent bg-accent-soft text-accent ring-accent/30 ring-1'
-                              : isCompleted
-                                ? 'cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                                : 'cursor-not-allowed border-slate-100 bg-slate-50/50 text-slate-400'
-                          }`}
-                        >
-                          <span
-                            className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
+              {!isViewingSubmitted && (
+                <nav aria-label="Tiến trình nộp hồ sơ" className="border-b border-slate-200 pb-4">
+                  <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {STEP_LABELS.map((label, idx) => {
+                      const stepNum = idx + 1;
+                      const isActive = step === stepNum;
+                      const isCompleted = step > stepNum || submitted;
+                      return (
+                        <li key={label} className="min-w-0">
+                          <button
+                            type="button"
+                            disabled={!submitted && stepNum > step && !isCompleted}
+                            onClick={() => {
+                              if (submitted || stepNum < step) {
+                                dispatch({ step: stepNum as ApplicationStep, type: 'step' });
+                                scrollToStepperTop();
+                              }
+                            }}
+                            className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
                               isActive
-                                ? 'bg-accent text-white'
+                                ? 'shadow-3xs border-accent bg-accent-soft text-accent ring-accent/30 ring-1'
                                 : isCompleted
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-slate-200 text-slate-500'
+                                  ? 'cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                                  : 'cursor-not-allowed border-slate-100 bg-slate-50/50 text-slate-400'
                             }`}
                           >
-                            {isCompleted && !isActive ? '✓' : stepNum}
-                          </span>
-                          <div className="min-w-0">
-                            <span className="block truncate text-[11px] font-bold">{label}</span>
-                            <span className="block text-[9px] text-slate-400 uppercase">
-                              {isActive
-                                ? 'Đang thực hiện'
-                                : isCompleted
-                                  ? 'Hoàn thành'
-                                  : `Bước ${stepNum}`}
+                            <span
+                              className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                                isActive
+                                  ? 'bg-accent text-white'
+                                  : isCompleted
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-slate-200 text-slate-500'
+                              }`}
+                            >
+                              {isCompleted && !isActive ? '✓' : stepNum}
                             </span>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </nav>
+                            <div className="min-w-0">
+                              <span className="block truncate text-[11px] font-bold">{label}</span>
+                              <span className="block text-[9px] text-slate-400 uppercase">
+                                {isActive
+                                  ? 'Đang thực hiện'
+                                  : isCompleted
+                                    ? 'Hoàn thành'
+                                    : `Bước ${stepNum}`}
+                              </span>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </nav>
+              )}
 
               {cycleClosed && (
                 <div
@@ -1263,7 +1284,7 @@ export function StudentApplicationStepper({
               )}
 
               {/* BƯỚC 1: Đơn xin xét tuyển */}
-              {step === 1 && (
+              {!isViewingSubmitted && step === 1 && (
                 <ApplicationFormFields
                   formData={applicationForm}
                   onChange={(field, val) => {
@@ -1276,7 +1297,7 @@ export function StudentApplicationStepper({
               )}
 
               {/* BƯỚC 2: Chọn thành tích */}
-              {step === 2 && (
+              {!isViewingSubmitted && step === 2 && (
                 <div className="space-y-4">
                   {/* Expand / Collapse All Quick Toolbar */}
                   <div className="flex items-center justify-between px-1">
@@ -1337,7 +1358,7 @@ export function StudentApplicationStepper({
               )}
 
               {/* BƯỚC 3: Kế hoạch học tập */}
-              {step === 3 && (
+              {!isViewingSubmitted && step === 3 && (
                 <StudyPlanForm
                   data={studyPlan}
                   onChange={(plan) => dispatch({ plan, type: 'study_plan' })}
@@ -1352,7 +1373,7 @@ export function StudentApplicationStepper({
               )}
 
               {/* BƯỚC 4: Kiểm tra và nộp */}
-              {step === 4 && (
+              {(isViewingSubmitted || step === 4) && (
                 <div className="space-y-6">
                   {/* Xem lại tiêu chí & thành tích đã khai báo (chỉ đọc, gọn trong khung cuộn) */}
                   <div className="space-y-3">
@@ -1499,31 +1520,38 @@ export function StudentApplicationStepper({
                     />
                   </div>
 
-                  {/* If submitted */}
+                  {/* Trạng thái hồ sơ */}
                   {submitted && (
-                    <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-                      <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
-                      <div>
-                        <p className="text-sm font-bold">Hồ sơ đã được nộp thành công!</p>
-                        <p className="mt-1">
-                          Hình thức nộp:{' '}
-                          <strong>
-                            {application?.submissionMethod === 'PAPER'
-                              ? 'Hồ sơ giấy tại Khoa'
-                              : 'Trực tuyến'}
-                          </strong>
-                        </p>
-                        {application?.submissionMethod === 'PAPER' && (
-                          <p className="mt-1">
-                            Trạng thái tiếp nhận bản giấy:{' '}
-                            <strong>
-                              {application.paperReceivedAt
-                                ? `Đã tiếp nhận ngày ${new Date(application.paperReceivedAt).toLocaleDateString('vi-VN')}`
-                                : 'Đang chờ tiếp nhận tại Văn phòng Khoa'}
-                            </strong>
-                          </p>
-                        )}
+                    <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs font-semibold text-slate-500">
+                          Trạng thái hồ sơ:
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${viewState.statusPresentation.badgeClassName}`}
+                        >
+                          <span
+                            className={`size-1.5 rounded-full ${viewState.statusPresentation.dotClassName}`}
+                          />
+                          {viewState.statusPresentation.label}
+                        </span>
                       </div>
+                      {application?.submissionMethod === 'PAPER' && (
+                        <div className="text-xs text-slate-500">
+                          Hình thức nộp:{' '}
+                          <strong className="text-slate-700">Hồ sơ giấy tại Khoa</strong>
+                          {application.paperReceivedAt && (
+                            <>
+                              {' ('}
+                              <strong className="text-slate-700">
+                                Đã tiếp nhận ngày{' '}
+                                {new Date(application.paperReceivedAt).toLocaleDateString('vi-VN')}
+                              </strong>
+                              {')'}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1557,7 +1585,7 @@ export function StudentApplicationStepper({
               )}
 
               {/* Stepper Footer Controls */}
-              {(!readOnly || step < 4) && (
+              {!isViewingSubmitted && (!readOnly || step < 4) && (
                 <footer className="border-line flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
                   {!readOnly && step > 1 && (
                     <Button

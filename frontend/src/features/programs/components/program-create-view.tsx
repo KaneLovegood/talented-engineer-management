@@ -89,7 +89,7 @@ export function ProgramCreateView() {
   const [description, setDescription] = useState('');
   const [majorCode, setMajorCode] = useState('');
   const [entryCohortNumber, setEntryCohortNumber] = useState('21');
-  const [classCount, setClassCount] = useState<number>(2);
+  const [classCount, setClassCount] = useState<number>(1);
   const [customClasses, setCustomClasses] = useState<Array<{ code: string; capacity: string }>>([]);
   const [isClassCodesCustomized, setIsClassCodesCustomized] = useState(false);
   const [assignedCoordinatorIds, setAssignedCoordinatorIds] = useState<string[]>([]);
@@ -97,7 +97,7 @@ export function ProgramCreateView() {
   const [isConfirmSaveModalOpen, setIsConfirmSaveModalOpen] = useState(false);
   const [editingClassIndex, setEditingClassIndex] = useState<number | null>(null);
   const [tempClassCode, setTempClassCode] = useState('');
-  const [tempClassCapacity, setTempClassCapacity] = useState('30');
+  const [tempClassCapacity, setTempClassCapacity] = useState('20');
   const [error, setError] = useState<string | null>(null);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -215,7 +215,7 @@ export function ProgramCreateView() {
           isClassCodesCustomized && customClass?.code
             ? customClass.code
             : generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
-        capacity: customClass?.capacity ?? '30',
+        capacity: customClass?.capacity ?? '20',
       };
     });
   }, [
@@ -237,7 +237,7 @@ export function ProgramCreateView() {
     setCustomClasses(
       Array.from({ length: classCount }, (_, i) => ({
         code: generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
-        capacity: effectiveClasses[i]?.capacity ?? '30',
+        capacity: effectiveClasses[i]?.capacity ?? '20',
       })),
     );
     setError(null);
@@ -266,7 +266,7 @@ export function ProgramCreateView() {
             effectiveCohortNumber,
             effectiveClasses.length,
           ),
-          capacity: '30',
+          capacity: '20',
         },
       ]);
     }
@@ -288,7 +288,7 @@ export function ProgramCreateView() {
   const handleOpenEditClass = (index: number) => {
     setEditingClassIndex(index);
     setTempClassCode(effectiveClasses[index]?.code || '');
-    setTempClassCapacity(effectiveClasses[index]?.capacity || '30');
+    setTempClassCapacity(effectiveClasses[index]?.capacity || '20');
   };
 
   const handleSaveEditClass = () => {
@@ -1282,7 +1282,7 @@ export function ProgramCreateView() {
                     step="1"
                     value={tempClassCapacity}
                     onChange={(e) => setTempClassCapacity(e.target.value)}
-                    placeholder="30"
+                    placeholder="20"
                     className="text-xs sm:text-sm"
                   />
                 </FormField>
