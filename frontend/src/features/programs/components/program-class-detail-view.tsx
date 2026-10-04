@@ -27,6 +27,7 @@ import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { moveEnrollmentClass, updateClassStudent } from '@/features/programs/api/programs.api';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
+import { StudentAvatar } from '@/features/programs/components/student-avatar';
 import {
   classStudentsQueryOptions,
   programClassesQueryOptions,
@@ -348,15 +349,6 @@ export function ProgramClassDetailView() {
                 <tbody className="divide-y divide-slate-100">
                   {students.map((st, idx) => {
                     const stt = ((pagination?.page ?? 1) - 1) * (pagination?.limit ?? 20) + idx + 1;
-                    const initials = st.name
-                      ? st.name
-                          .split(' ')
-                          .filter(Boolean)
-                          .map((n) => n[0])
-                          .slice(-2)
-                          .join('')
-                          .toUpperCase()
-                      : 'SV';
 
                     return (
                       <tr key={st.id} className="bg-surface">
@@ -366,9 +358,7 @@ export function ProgramClassDetailView() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <span className="bg-accent-soft text-accent grid size-7 place-items-center rounded-full text-[11px] font-bold">
-                              {initials}
-                            </span>
+                            <StudentAvatar avatarUrl={st.avatarUrl} name={st.name} size="sm" />
                             <span className="font-semibold text-slate-900">{st.name}</span>
                           </div>
                         </td>
@@ -521,15 +511,11 @@ export function ProgramClassDetailView() {
               </div>
 
               <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <div className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full text-sm font-bold">
-                  {selectedStudentForView.name
-                    ?.split(' ')
-                    .filter(Boolean)
-                    .map((n) => n[0])
-                    .slice(-2)
-                    .join('')
-                    .toUpperCase() || 'SV'}
-                </div>
+                <StudentAvatar
+                  avatarUrl={selectedStudentForView.avatarUrl}
+                  name={selectedStudentForView.name}
+                  size="lg"
+                />
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">
                     {selectedStudentForView.name}

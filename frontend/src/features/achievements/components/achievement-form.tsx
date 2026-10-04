@@ -230,14 +230,33 @@ export function AchievementForm({
     onProgress: (percentage: number) => void,
   ) => Promise<AchievementAttachment>;
 }) {
+  const allAvailableTypes = useMemo(() => {
+    const list = [...achievementTypes];
+    if (
+      achievement?.achievementType &&
+      !list.some((t) => t.id === achievement.achievementType.id)
+    ) {
+      list.unshift(achievement.achievementType);
+    }
+    return list;
+  }, [achievement?.achievementType, achievementTypes]);
+
   const selectedInitialType =
-    criterion?.achievementTypeId ??
     achievement?.achievementType?.id ??
+    criterion?.achievementTypeId ??
     initialInput?.achievementTypeId ??
-    (criterion ? '' : (achievementTypes[0]?.id ?? ''));
+    (criterion ? '' : (allAvailableTypes[0]?.id ?? ''));
 
   const [uploadedAttachment, setUploadedAttachment] = useState<AchievementAttachment | null>(
-    initialAttachment,
+    initialAttachment ??
+      (achievement?.evidence?.[0]
+        ? {
+            id: achievement.evidence[0].id,
+            originalName: achievement.evidence[0].originalName,
+            mimeType: achievement.evidence[0].mimeType,
+            sizeBytes: achievement.evidence[0].sizeBytes,
+          }
+        : null),
   );
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -259,15 +278,34 @@ export function AchievementForm({
       if (criterion?.inputSchema && criterion.inputSchema.length > 0) {
         fields = criterion.inputSchema;
       } else {
-        const type = achievementTypes.find((item) => item.id === typeId);
+        const type =
+          allAvailableTypes.find((item) => item.id === typeId) ??
+          (achievement?.achievementType?.id === typeId ? achievement.achievementType : null) ??
+          achievement?.achievementType ??
+          null;
+
         fields = type?.attributesSchema ?? [];
         const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
-        if (version && type?.schemas) {
+        if (version && type?.schemas && type.schemas.length > 0) {
           const matched = type.schemas.find((s) => s.version === version);
-          if (matched) {
+          if (matched && matched.fields?.length) {
             fields = matched.fields;
           }
         }
+      }
+
+      // Fallback: If fields is still empty but achievement has attributes, synthesize fields from attributes
+      if (
+        fields.length === 0 &&
+        achievement?.attributes &&
+        Object.keys(achievement.attributes).length > 0
+      ) {
+        fields = Object.entries(achievement.attributes).map(([key, val]) => ({
+          key,
+          label: key,
+          type: typeof val === 'number' ? 'number' : 'text',
+          required: false,
+        }));
       }
 
       // Enforce floor score rule (điểm sàn) and failed credits rule on matching fields
@@ -325,7 +363,7 @@ export function AchievementForm({
 
       return fields;
     },
-    [achievement?.attributesSchemaVersion, achievementTypes, criterion],
+    [achievement, allAvailableTypes, criterion],
   );
 
   const dynamicResolver: Resolver<AchievementFormValues> = useCallback(
@@ -418,6 +456,30 @@ export function AchievementForm({
     [criterion, getFieldsForType, selectedInitialType],
   );
 
+  const initialAttributes = useMemo(() => {
+    const rawAttrs = (achievement?.attributes ?? initialInput?.attributes ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const merged: Record<string, unknown> = { ...rawAttrs };
+
+    // Also bridge case-insensitive or snake_case/camelCase aliases across schema fields
+    const currentFields = getFieldsForType(selectedInitialType);
+    for (const f of currentFields) {
+      if (merged[f.key] === undefined) {
+        const found = Object.entries(rawAttrs).find(
+          ([k]) =>
+            k.toLowerCase() === f.key.toLowerCase() ||
+            k.replace(/_/g, '').toLowerCase() === f.key.replace(/_/g, '').toLowerCase(),
+        );
+        if (found && found[1] !== undefined) {
+          merged[f.key] = found[1];
+        }
+      }
+    }
+    return merged;
+  }, [achievement?.attributes, initialInput?.attributes, getFieldsForType, selectedInitialType]);
+
   const {
     formState: { errors, isSubmitting, isValid },
     handleSubmit,
@@ -430,12 +492,19 @@ export function AchievementForm({
     resolver: dynamicResolver,
     defaultValues: {
       achievementTypeId: selectedInitialType,
-      attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
+      attributes: initialAttributes,
     },
   });
 
   const selectedTypeId = watch('achievementTypeId');
-  const activeType = achievementTypes.find((type) => type.id === selectedTypeId);
+  const activeType = useMemo(
+    () =>
+      allAvailableTypes.find((type) => type.id === selectedTypeId) ??
+      (achievement?.achievementType?.id === selectedTypeId ? achievement.achievementType : null) ??
+      achievement?.achievementType ??
+      null,
+    [allAvailableTypes, selectedTypeId, achievement?.achievementType],
+  );
 
   const prevTypeIdRef = useRef(selectedTypeId);
   useEffect(() => {
@@ -612,9 +681,19 @@ export function AchievementForm({
       initializedEntityKeyRef.current = currentEntityKey;
       reset({
         achievementTypeId: selectedInitialType,
-        attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
+        attributes: initialAttributes,
       });
-      setUploadedAttachment(initialAttachment);
+      setUploadedAttachment(
+        initialAttachment ??
+          (achievement?.evidence?.[0]
+            ? {
+                id: achievement.evidence[0].id,
+                originalName: achievement.evidence[0].originalName,
+                mimeType: achievement.evidence[0].mimeType,
+                sizeBytes: achievement.evidence[0].sizeBytes,
+              }
+            : null),
+      );
       setSelectedFile(null);
       setUploadProgress(0);
       if (!achievement) {
@@ -627,7 +706,7 @@ export function AchievementForm({
     achievement,
     currentEntityKey,
     initialAttachment,
-    initialInput?.attributes,
+    initialAttributes,
     reset,
     selectedInitialType,
   ]);
@@ -787,7 +866,6 @@ export function AchievementForm({
       level = String(pubRank || role || '').trim() || undefined;
     } else if (typeCode === 'ACADEMIC_TRANSCRIPT') {
       title = criterion?.name || activeType?.name || 'Bảng điểm học tập';
-      issuer = 'Trường Đại học Công nghiệp TP.HCM';
       const rawGpa =
         attrs.GPA ?? attrs.gpa ?? attrs.SCORE_AVG_4 ?? attrs.gradePointAverage ?? attrs.score;
       if (rawGpa !== undefined && rawGpa !== null && !isNaN(Number(rawGpa))) {
@@ -798,7 +876,6 @@ export function AchievementForm({
         undefined;
     } else if (typeCode === 'CONDUCT_SCORE') {
       title = criterion?.name || activeType?.name || 'Điểm rèn luyện';
-      issuer = 'Trường Đại học Công nghiệp TP.HCM';
       const rawConduct = attrs.CONDUCT_SCORE ?? attrs.conductScore ?? attrs.score;
       if (rawConduct !== undefined && rawConduct !== null && !isNaN(Number(rawConduct))) {
         numericValue = Number(rawConduct);
@@ -875,18 +952,20 @@ export function AchievementForm({
 
     // Enhance title if empty or generic "Thành tích"
     if (!title || title === 'Thành tích' || title === activeType?.name) {
-      if (criterion?.name) {
-        title = numericValue !== undefined ? `${criterion.name} (${numericValue})` : criterion.name;
-      } else if (numericValue !== undefined) {
-        title = `Thành tích (${numericValue})`;
+      const baseName = criterion?.name || activeType?.name || 'Thành tích';
+      if (numericValue !== undefined) {
+        title = `${baseName} (${numericValue})`;
+      } else {
+        title = baseName;
       }
     }
 
     if (!issuer) {
-      if (typeCode === 'ACADEMIC_TRANSCRIPT' || typeCode === 'CONDUCT_SCORE') {
-        issuer = 'Trường Đại học Công nghiệp TP.HCM';
-      } else {
-        issuer = 'Ban tổ chức / Đơn vị cấp';
+      const issuerKey = Object.keys(attrs).find((k) =>
+        /issuer|organization|organizer|donvi|noicap/i.test(k),
+      );
+      if (issuerKey && attrs[issuerKey]) {
+        issuer = String(attrs[issuerKey]).trim();
       }
     }
 
@@ -909,7 +988,7 @@ export function AchievementForm({
       (isValidDate ? rawDateVal.slice(0, 10) : '') ||
       achievement?.issuedDate?.slice(0, 10) ||
       initialInput?.issuedDate ||
-      new Date().toISOString().slice(0, 10);
+      undefined;
 
     // Filter attributes to only include valid fields defined in the active schema
     const allowedKeys = new Set(activeSchema.map((f) => f.key));
@@ -929,10 +1008,17 @@ export function AchievementForm({
       await onSave(
         {
           achievementTypeId:
-            values.achievementTypeId || criterion?.achievementTypeId || selectedInitialType,
+            values.achievementTypeId ||
+            achievement?.achievementType?.id ||
+            criterion?.achievementTypeId ||
+            selectedInitialType,
           title,
-          issuer,
-          issuedDate,
+          issuer: issuer?.trim() || 'Chưa cập nhật',
+          issuedDate:
+            issuedDate ||
+            achievement?.issuedDate?.slice(0, 10) ||
+            initialInput?.issuedDate ||
+            new Date().toISOString().slice(0, 10),
           achievementYear,
           numericValue,
           textValue: isLanguageCertificate ? languageRawValue : undefined,
@@ -999,13 +1085,22 @@ export function AchievementForm({
         {/* Achievement Type selector */}
         <label className="sm:col-span-2">
           <span className={labelClassName}>LOẠI THÀNH TÍCH *</span>
-          {criterion ? (
-            <div className="flex h-10 w-full items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700">
-              {activeType?.name || criterion.name || 'Loại theo tiêu chí'}
+          {criterion || achievement ? (
+            <div className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700">
+              <input type="hidden" {...register('achievementTypeId')} value={selectedInitialType} />
+              <span>
+                {activeType?.name ||
+                  achievement?.achievementType?.name ||
+                  criterion?.name ||
+                  'Loại thành tích'}
+              </span>
+              <span className="rounded bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                {achievement ? 'Cố định' : 'Theo tiêu chí'}
+              </span>
             </div>
           ) : (
             <select {...register('achievementTypeId')} className={inputClassName}>
-              {achievementTypes.map((type) => (
+              {allAvailableTypes.map((type) => (
                 <option key={type.id} value={type.id}>
                   {type.name}
                 </option>

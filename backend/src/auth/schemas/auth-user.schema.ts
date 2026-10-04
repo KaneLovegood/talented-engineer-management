@@ -32,6 +32,12 @@ export class AuthUserEntity {
   @Prop({ type: String, default: 'ACTIVE', enum: ['ACTIVE', 'DISABLED'], required: true })
   status!: 'ACTIVE' | 'DISABLED';
 
+  @Prop({ type: String, trim: true })
+  avatarUrl?: string;
+
+  @Prop({ type: String, trim: true })
+  avatarStorageKey?: string;
+
   createdAt!: Date;
 }
 

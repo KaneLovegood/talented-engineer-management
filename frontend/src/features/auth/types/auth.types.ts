@@ -12,6 +12,7 @@ export const ROLE_CODES = [
 export type RoleCode = (typeof ROLE_CODES)[number];
 
 export interface AuthUser {
+  avatarUrl?: string | null;
   createdAt: string | null;
   email: string;
   facultyCodes: string[];

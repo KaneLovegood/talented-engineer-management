@@ -1,17 +1,22 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { Readable } from 'node:stream';
+
+import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
-import { compare } from 'bcrypt';
+import { compare, hash } from 'bcrypt';
 import type { Response } from 'express';
 
 import { ConcurrentRefreshException } from './auth.errors';
 import { AuthService } from './auth.service';
-import type { AuthUserRecord, JwtPayload } from './auth.types';
+import type { AuthUserRecord, JwtPayload, UploadedAvatarFile } from './auth.types';
 import type { LoginAttemptsService } from './login-attempts.service';
 import type { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import type { UsersRepository } from './repositories/users.repository';
 
-jest.mock('bcrypt', () => ({ compare: jest.fn() }));
+jest.mock('bcrypt', () => ({
+  compare: jest.fn(),
+  hash: jest.fn().mockResolvedValue('new-hashed-password'),
+}));
 
 const databaseUser: AuthUserRecord = {
   createdAt: '2026-08-09T00:00:00.000Z',
@@ -63,7 +68,10 @@ function createSubject() {
   };
   const usersRepository = {
     findActiveByIdAndRole: jest.fn().mockResolvedValue(databaseUser),
+    findById: jest.fn().mockResolvedValue(databaseUser),
+    findByIdWithPassword: jest.fn().mockResolvedValue(databaseUser),
     findByIdentifier: jest.fn().mockResolvedValue(databaseUser),
+    updateUser: jest.fn().mockResolvedValue(databaseUser),
   };
   const loginAttemptsService = {
     assertAllowed: jest.fn(),
@@ -81,6 +89,12 @@ function createSubject() {
       lean: jest.fn().mockResolvedValue(null),
     }),
   };
+  const minioStorageService = {
+    deleteFile: jest.fn().mockResolvedValue(undefined),
+    getFileStream: jest.fn().mockResolvedValue(Readable.from(Buffer.from('fake-image-bytes'))),
+    isEnabled: jest.fn().mockReturnValue(true),
+    uploadFile: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new AuthService(
     configService as unknown as ConfigService,
     jwtService as unknown as JwtService,
@@ -89,11 +103,13 @@ function createSubject() {
     loginAttemptsService as unknown as LoginAttemptsService,
     rolePermissionModel as any,
     roleModel as any,
+    minioStorageService as any,
   );
 
   return {
     authSessionsRepository,
     jwtService,
+    minioStorageService,
     service,
     usersRepository,
   };
@@ -170,5 +186,151 @@ describe('AuthService role-bound tokens', () => {
       ConcurrentRefreshException,
     );
     expect(authSessionsRepository.revoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService changePassword', () => {
+  it('rejects if confirmPassword does not match newPassword', async () => {
+    const { service } = createSubject();
+
+    await expect(
+      service.changePassword('database-user-id', {
+        confirmPassword: 'mismatch-password',
+        currentPassword: 'old-password',
+        newPassword: 'new-password-123',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects if newPassword is the same as currentPassword', async () => {
+    const { service } = createSubject();
+
+    await expect(
+      service.changePassword('database-user-id', {
+        confirmPassword: 'same-password-123',
+        currentPassword: 'same-password-123',
+        newPassword: 'same-password-123',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects if user is not found in database', async () => {
+    const { service, usersRepository } = createSubject();
+    usersRepository.findByIdWithPassword.mockResolvedValue(null);
+
+    await expect(
+      service.changePassword('non-existent-id', {
+        confirmPassword: 'new-password-123',
+        currentPassword: 'old-password-123',
+        newPassword: 'new-password-123',
+      }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('rejects if current password does not match database password hash', async () => {
+    const { service } = createSubject();
+    jest.mocked(compare).mockResolvedValueOnce(false as never);
+
+    await expect(
+      service.changePassword('database-user-id', {
+        confirmPassword: 'new-password-123',
+        currentPassword: 'wrong-password',
+        newPassword: 'new-password-123',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('successfully updates user password hash when current password is valid', async () => {
+    const { service, usersRepository } = createSubject();
+    jest.mocked(compare).mockResolvedValueOnce(true as never);
+
+    const result = await service.changePassword('database-user-id', {
+      confirmPassword: 'new-password-123',
+      currentPassword: 'correct-password',
+      newPassword: 'new-password-123',
+    });
+
+    expect(result).toEqual({
+      message: 'Đổi mật khẩu thành công.',
+      success: true,
+    });
+    expect(hash).toHaveBeenCalledWith('new-password-123', 12);
+    expect(usersRepository.updateUser).toHaveBeenCalledWith('database-user-id', {
+      passwordHash: 'new-hashed-password',
+    });
+  });
+});
+
+describe('AuthService avatar management', () => {
+  const fakeFile: UploadedAvatarFile = {
+    mimetype: 'image/png',
+    originalname: 'avatar.png',
+    path: 'tmp/fake-avatar.png',
+    size: 1024,
+  };
+
+  it('rejects avatar upload if file is missing', async () => {
+    const { service } = createSubject();
+
+    await expect(service.uploadAvatar('database-user-id', undefined as any)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rejects avatar upload if file type is unsupported', async () => {
+    const { service } = createSubject();
+    const invalidFile = { ...fakeFile, mimetype: 'application/pdf' } as any;
+
+    await expect(service.uploadAvatar('database-user-id', invalidFile)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rejects avatar upload if user not found', async () => {
+    const { service, usersRepository } = createSubject();
+    usersRepository.findById.mockResolvedValue(null);
+
+    await expect(service.uploadAvatar('non-existent-user', fakeFile)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('successfully uploads avatar to MinIO and updates user record', async () => {
+    const { minioStorageService, service, usersRepository } = createSubject();
+
+    const result = await service.uploadAvatar('database-user-id', fakeFile);
+
+    expect(result.success).toBe(true);
+    expect(result.avatarUrl).toContain('/api/auth/avatar/database-user-id');
+    expect(minioStorageService.uploadFile).toHaveBeenCalled();
+    expect(usersRepository.updateUser).toHaveBeenCalledWith(
+      'database-user-id',
+      expect.objectContaining({
+        avatarStorageKey: expect.stringContaining('avatars/database-user-id-'),
+        avatarUrl: expect.stringContaining('/api/auth/avatar/database-user-id'),
+      }),
+    );
+  });
+
+  it('rejects getAvatarStream if user has no avatar', async () => {
+    const { service, usersRepository } = createSubject();
+    usersRepository.findById.mockResolvedValue({ ...databaseUser, avatarStorageKey: undefined });
+
+    await expect(service.getAvatarStream('database-user-id')).rejects.toThrow(NotFoundException);
+  });
+
+  it('returns stream for user with avatar', async () => {
+    const { minioStorageService, service, usersRepository } = createSubject();
+    usersRepository.findById.mockResolvedValue({
+      ...databaseUser,
+      avatarStorageKey: 'avatars/database-user-id-12345.png',
+    });
+
+    const result = await service.getAvatarStream('database-user-id');
+
+    expect(result.mimeType).toBe('image/png');
+    expect(minioStorageService.getFileStream).toHaveBeenCalledWith(
+      'avatars/database-user-id-12345.png',
+    );
   });
 });

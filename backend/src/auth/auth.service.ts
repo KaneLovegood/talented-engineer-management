@@ -1,13 +1,22 @@
 import { randomUUID } from 'node:crypto';
+import { createReadStream, existsSync, promises as fsPromises } from 'node:fs';
+import { extname, join } from 'node:path';
+import type { Readable } from 'node:stream';
 
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
-import { compare } from 'bcrypt';
+import { compare, hash } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
 import type { Model } from 'mongoose';
 
+import { MinioStorageService } from '../storage/minio-storage.service';
 import { ConcurrentRefreshException } from './auth.errors';
 import {
   type AuthUser,
@@ -15,7 +24,9 @@ import {
   isRoleCode,
   type JwtPayload,
   type RoleCode,
+  type UploadedAvatarFile,
 } from './auth.types';
+import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { LoginDto } from './dto/login.dto';
 import { LoginAttemptsService } from './login-attempts.service';
 import { ROLE_BASE_PERMISSIONS } from './rbac.types';
@@ -49,6 +60,7 @@ export class AuthService {
     private readonly rolePermissionModel: Model<RolePermissionDocument>,
     @InjectModel(RoleEntity.name)
     private readonly roleModel: Model<RoleDocument>,
+    private readonly minioStorageService: MinioStorageService,
   ) {}
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
@@ -138,6 +150,124 @@ export class AuthService {
       path: '/',
     });
     return null;
+  }
+
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+  ): Promise<{ message: string; success: boolean }> {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException('Mật khẩu xác nhận không khớp.');
+    }
+
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException('Mật khẩu mới không được trùng với mật khẩu hiện tại.');
+    }
+
+    const user = await this.usersRepository.findByIdWithPassword(userId);
+    if (!user?.passwordHash) {
+      throw new NotFoundException('Không tìm thấy thông tin tài khoản người dùng.');
+    }
+
+    const passwordMatches = await this.passwordMatches(dto.currentPassword, user.passwordHash);
+    if (!passwordMatches) {
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+    }
+
+    const passwordHash = await hash(dto.newPassword, 12);
+    await this.usersRepository.updateUser(userId, { passwordHash });
+
+    return {
+      message: 'Đổi mật khẩu thành công.',
+      success: true,
+    };
+  }
+
+  async uploadAvatar(
+    userId: string,
+    file: UploadedAvatarFile,
+  ): Promise<{ avatarUrl: string; message: string; success: boolean }> {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn hình ảnh đại diện.');
+    }
+
+    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowedMimeTypes.includes(file.mimetype)) {
+      throw new BadRequestException(
+        'Định dạng hình ảnh không hợp lệ. Vui lòng chọn tệp JPG, PNG, WEBP hoặc GIF.',
+      );
+    }
+
+    const user = await this.usersRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    const extension = extname(file.originalname).toLowerCase() || '.jpg';
+    const storageKey = `avatars/${userId}-${Date.now()}${extension}`;
+
+    if (this.minioStorageService.isEnabled()) {
+      await this.minioStorageService.uploadFile(storageKey, file.path, file.mimetype);
+      if (user.avatarStorageKey) {
+        await this.minioStorageService.deleteFile(user.avatarStorageKey);
+      }
+      try {
+        await fsPromises.unlink(file.path);
+      } catch {
+        // Ignore unlink failure
+      }
+    } else {
+      const localDir = join(process.cwd(), 'uploads', 'avatars');
+      await fsPromises.mkdir(localDir, { recursive: true });
+      const destPath = join(localDir, `${userId}-${Date.now()}${extension}`);
+      await fsPromises.rename(file.path, destPath);
+    }
+
+    const avatarUrl = `/api/auth/avatar/${userId}?t=${Date.now()}`;
+    await this.usersRepository.updateUser(userId, {
+      avatarStorageKey: storageKey,
+      avatarUrl,
+    });
+
+    return {
+      avatarUrl,
+      message: 'Cập nhật ảnh đại diện thành công.',
+      success: true,
+    };
+  }
+
+  async getAvatarStream(userId: string): Promise<{ mimeType: string; stream: Readable }> {
+    const user = await this.usersRepository.findById(userId);
+    if (!user?.avatarStorageKey) {
+      throw new NotFoundException('Người dùng chưa có ảnh đại diện.');
+    }
+
+    const ext = extname(user.avatarStorageKey).toLowerCase();
+    const mimeMap: Record<string, string> = {
+      '.gif': 'image/gif',
+      '.jpeg': 'image/jpeg',
+      '.jpg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+    };
+    const mimeType = mimeMap[ext] ?? 'image/jpeg';
+
+    if (this.minioStorageService.isEnabled()) {
+      const stream = await this.minioStorageService.getFileStream(user.avatarStorageKey);
+      return { mimeType, stream };
+    }
+
+    const localPath = join(
+      process.cwd(),
+      'uploads',
+      'avatars',
+      user.avatarStorageKey.replace(/^avatars\//, ''),
+    );
+    if (!existsSync(localPath)) {
+      throw new NotFoundException('Không tìm thấy tệp ảnh đại diện.');
+    }
+
+    return { mimeType, stream: createReadStream(localPath) };
   }
 
   private async createSession(user: AuthUser, response: Response): Promise<void> {
@@ -231,6 +361,7 @@ export class AuthService {
 
   private sanitizeUser(record: AuthUserRecord, permissions: string[] = []): AuthUser {
     return {
+      avatarUrl: record.avatarUrl ?? null,
       createdAt: record.createdAt ?? null,
       email: record.email.trim().toLowerCase(),
       facultyCodes: record.facultyCodes ?? [],

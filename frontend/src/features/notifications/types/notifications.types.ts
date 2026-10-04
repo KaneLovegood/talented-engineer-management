@@ -1,6 +1,10 @@
 export interface NotificationData {
   cycleId?: string;
   applicationId?: string;
+  classId?: string;
+  className?: string;
+  classCode?: string;
+  reason?: string;
   score?: number;
   result?: string;
   facultyCode?: string;
@@ -17,7 +21,10 @@ export interface NotificationResponse {
     | 'CYCLE_OPENED'
     | 'APPLICATION_SUBMITTED'
     | 'APPLICATION_APPROVED'
-    | 'APPLICATION_NEEDS_SUPPLEMENT';
+    | 'APPLICATION_NEEDS_SUPPLEMENT'
+    | 'PASSWORD_RESET'
+    | 'STUDENT_ADDED_TO_CLASS'
+    | 'STUDENT_REMOVED_FROM_CLASS';
   title: string;
   message: string;
   data: NotificationData;

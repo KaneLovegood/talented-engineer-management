@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity,
   Award,
   Calendar,
   ChevronDown,
@@ -43,15 +42,6 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
-const statusDisplayNames: Record<string, string> = {
-  ALL: 'Tất cả',
-  PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
-  REJECTED: 'Bị từ chối',
-  NEEDS_SUPPLEMENT: 'Cần bổ sung',
-  DRAFT: 'Bản nháp',
-};
-
 export function AchievementsView() {
   const { user, canRead, canCreate, canUpdate, canDelete } = useRbac();
   const queryClient = useQueryClient();
@@ -73,17 +63,13 @@ export function AchievementsView() {
   const achievementTypes = achievementTypesQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
-  const [statusFilter, setStatusFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [issuedFrom, setIssuedFrom] = useState('');
   const [issuedTo, setIssuedTo] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const evidenceSaver = useSaveAchievement();
 
-  const activeFiltersCount =
-    (statusFilter !== 'ALL' ? 1 : 0) +
-    (typeFilter !== 'ALL' ? 1 : 0) +
-    (issuedFrom || issuedTo ? 1 : 0);
+  const activeFiltersCount = (typeFilter !== 'ALL' ? 1 : 0) + (issuedFrom || issuedTo ? 1 : 0);
 
   const updateMutation = useMutation({
     mutationFn: ({ id, input }: { id: string; input: AchievementInput }) =>
@@ -128,18 +114,30 @@ export function AchievementsView() {
       })
     : null;
   const busyId = deleteMutation.isPending ? (deleteMutation.variables ?? null) : null;
+  const allAchievementTypes = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    for (const t of achievementTypes) {
+      map.set(t.id, { id: t.id, name: t.name });
+    }
+    for (const a of achievements) {
+      if (a.achievementType && !map.has(a.achievementType.id)) {
+        map.set(a.achievementType.id, { id: a.achievementType.id, name: a.achievementType.name });
+      }
+    }
+    return Array.from(map.values());
+  }, [achievementTypes, achievements]);
+
   const filteredAchievements = useMemo(
     () =>
       achievements.filter((achievement) => {
         const issuedDate = achievement.issuedDate.slice(0, 10);
         return (
-          (statusFilter === 'ALL' || achievement.status === statusFilter) &&
           (typeFilter === 'ALL' || achievement.achievementType.id === typeFilter) &&
           (!issuedFrom || issuedDate >= issuedFrom) &&
           (!issuedTo || issuedDate <= issuedTo)
         );
       }),
-    [achievements, issuedFrom, issuedTo, statusFilter, typeFilter],
+    [achievements, issuedFrom, issuedTo, typeFilter],
   );
 
   async function save(input: AchievementInput, id?: string) {
@@ -203,8 +201,7 @@ export function AchievementsView() {
               <span>Quản lý thành tích cá nhân</span>
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Xem, chỉnh sửa, xóa và theo dõi trạng thái phê duyệt của các thành tích học thuật bạn
-              đã gửi lên.
+              Xem, chỉnh sửa, xóa và quản lý các thành tích học thuật của bạn.
             </p>
           </div>
           {canCreateAchievement ? (
@@ -298,27 +295,11 @@ export function AchievementsView() {
           {activeFiltersCount > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-slate-500">Đang lọc theo:</span>
-              {statusFilter !== 'ALL' && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
-                  <span>Trạng thái:</span>
-                  <strong className="font-semibold text-blue-900">
-                    {statusDisplayNames[statusFilter] || statusFilter}
-                  </strong>
-                  <button
-                    type="button"
-                    onClick={() => setStatusFilter('ALL')}
-                    className="ml-0.5 grid size-3.5 place-items-center rounded-full text-blue-600 hover:bg-blue-200"
-                    title="Bỏ lọc trạng thái"
-                  >
-                    <X className="size-2.5" />
-                  </button>
-                </span>
-              )}
               {typeFilter !== 'ALL' && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
                   <span>Loại:</span>
                   <strong className="font-semibold text-blue-900">
-                    {achievementTypes.find((t) => t.id === typeFilter)?.name || typeFilter}
+                    {allAchievementTypes.find((t) => t.id === typeFilter)?.name || typeFilter}
                   </strong>
                   <button
                     type="button"
@@ -353,7 +334,6 @@ export function AchievementsView() {
               <button
                 type="button"
                 onClick={() => {
-                  setStatusFilter('ALL');
                   setTypeFilter('ALL');
                   setIssuedFrom('');
                   setIssuedTo('');
@@ -368,31 +348,8 @@ export function AchievementsView() {
           {/* Collapsible Modern Filter Panel */}
           {isFilterOpen && (
             <div className="animate-in fade-in mb-4 rounded-[14px] border border-[#E4E8EF] bg-white p-3.5 shadow-xs duration-150 sm:p-4">
-              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {/* 1. Trạng thái */}
-                <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <Activity className="size-3.5 text-slate-400" />
-                    <span>Trạng thái</span>
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={statusFilter}
-                      onChange={(event) => setStatusFilter(event.target.value)}
-                      className="h-10 w-full cursor-pointer appearance-none rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
-                    >
-                      <option value="ALL">Tất cả trạng thái</option>
-                      <option value="PENDING">Chờ duyệt</option>
-                      <option value="APPROVED">Đã duyệt</option>
-                      <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
-                      <option value="REJECTED">Bị từ chối</option>
-                      <option value="DRAFT">Bản nháp</option>
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-                  </div>
-                </div>
-
-                {/* 2. Loại thành tích */}
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+                {/* 1. Loại thành tích */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <Award className="size-3.5 text-slate-400" />
@@ -405,7 +362,7 @@ export function AchievementsView() {
                       className="h-10 w-full cursor-pointer appearance-none truncate rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                     >
                       <option value="ALL">Tất cả loại thành tích</option>
-                      {achievementTypes.map((type) => (
+                      {allAchievementTypes.map((type) => (
                         <option key={type.id} value={type.id}>
                           {type.name}
                         </option>
@@ -415,7 +372,7 @@ export function AchievementsView() {
                   </div>
                 </div>
 
-                {/* 3. Từ ngày */}
+                {/* 2. Từ ngày */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <Calendar className="size-3.5 text-slate-400" />
@@ -429,7 +386,7 @@ export function AchievementsView() {
                   />
                 </div>
 
-                {/* 4. Đến ngày */}
+                {/* 3. Đến ngày */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <Calendar className="size-3.5 text-slate-400" />
@@ -457,7 +414,6 @@ export function AchievementsView() {
                     variant="ghost"
                     size="sm"
                     onClick={() => {
-                      setStatusFilter('ALL');
                       setTypeFilter('ALL');
                       setIssuedFrom('');
                       setIssuedTo('');

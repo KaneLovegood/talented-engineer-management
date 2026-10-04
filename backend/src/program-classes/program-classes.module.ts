@@ -8,6 +8,7 @@ import {
   ProgramEnrollmentEntity,
   ProgramEnrollmentSchema,
 } from '../enrollments/schemas/program-enrollment.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { ProgramClassesController } from './program-classes.controller';
 import { ProgramClassesRepository } from './program-classes.repository';
@@ -19,6 +20,7 @@ import { StudentProfilesController } from './student-profiles.controller';
 @Module({
   controllers: [ProgramClassesController, StudentClassController, StudentProfilesController],
   imports: [
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },

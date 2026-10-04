@@ -16,6 +16,8 @@ export function isRoleCode(value: unknown): value is RoleCode {
 }
 
 export interface AuthUserRecord {
+  avatarStorageKey?: string;
+  avatarUrl?: string;
   createdAt?: string;
   email: string;
   facultyCodes?: string[];
@@ -30,6 +32,7 @@ export interface AuthUserRecord {
 }
 
 export interface AuthUser {
+  avatarUrl?: string | null;
   createdAt: string | null;
   email: string;
   facultyCodes: string[];
@@ -48,4 +51,11 @@ export interface JwtPayload {
   sessionId: string;
   sub: string;
   tokenType: 'access' | 'refresh';
+}
+
+export interface UploadedAvatarFile {
+  mimetype: string;
+  originalname: string;
+  path: string;
+  size: number;
 }

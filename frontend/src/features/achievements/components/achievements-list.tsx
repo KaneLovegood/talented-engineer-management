@@ -1,10 +1,7 @@
 'use client';
 
 import {
-  AlertCircle,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
   Download,
   Eye,
   FileCheck2,
@@ -15,7 +12,6 @@ import {
   Pencil,
   Trash2,
   X,
-  XCircle,
 } from 'lucide-react';
 import React, { useState } from 'react';
 
@@ -32,44 +28,12 @@ import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import type { PendingEvidenceUpload } from '@/features/achievements/hooks/use-save-achievement';
 import type {
   AchievementEvidence,
-  AchievementStatus,
   AchievementType,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notifyApiError } from '@/lib/notification';
-
-const statusLabels: Record<AchievementStatus, string> = {
-  DRAFT: 'Bản nháp',
-  PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
-  REJECTED: 'Bị từ chối',
-  NEEDS_SUPPLEMENT: 'Cần bổ sung',
-};
-
-const statusClasses: Record<AchievementStatus, { badge: string; icon: React.ReactNode }> = {
-  DRAFT: {
-    badge: 'border-slate-200 bg-slate-100 text-slate-700',
-    icon: <Clock className="size-3 text-slate-500" />,
-  },
-  PENDING: {
-    badge: 'border-amber-200 bg-amber-50 text-amber-800',
-    icon: <Clock className="size-3 text-amber-600" />,
-  },
-  APPROVED: {
-    badge: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    icon: <CheckCircle2 className="size-3 text-emerald-600" />,
-  },
-  REJECTED: {
-    badge: 'border-rose-200 bg-rose-50 text-rose-800',
-    icon: <XCircle className="size-3 text-rose-600" />,
-  },
-  NEEDS_SUPPLEMENT: {
-    badge: 'border-blue-200 bg-blue-50 text-blue-800',
-    icon: <AlertCircle className="size-3 text-blue-600" />,
-  },
-};
 
 function AchievementFileChips({
   evidence,
@@ -294,9 +258,6 @@ export function AchievementsList(props: ListProps) {
                 <th scope="col" className="w-[260px] min-w-[250px] px-4 py-3 whitespace-nowrap">
                   Tệp minh chứng
                 </th>
-                <th scope="col" className="px-4 py-3 text-center whitespace-nowrap">
-                  Trạng thái
-                </th>
                 <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">
                   Thao tác
                 </th>
@@ -308,17 +269,8 @@ export function AchievementsList(props: ListProps) {
                 const formattedSubmissionDate = submissionDate
                   ? new Intl.DateTimeFormat('vi-VN').format(new Date(submissionDate))
                   : '—';
-                const formattedIssuedDate = achievement.issuedDate
-                  ? new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))
-                  : null;
 
-                const statusInfo = statusClasses[achievement.status] || statusClasses.PENDING;
                 const isBusy = props.busyId === achievement.id;
-
-                const isTitleSameAsType =
-                  achievement.achievementType?.name &&
-                  achievement.title.trim().toLowerCase() ===
-                    achievement.achievementType.name.trim().toLowerCase();
 
                 return (
                   <tr
@@ -347,21 +299,6 @@ export function AchievementsList(props: ListProps) {
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Tag Loại minh chứng - chỉ hiện khi không trùng chữ với tên thành tích */}
-                          {achievement.achievementType?.name && !isTitleSameAsType && (
-                            <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100/70 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                              {achievement.achievementType.name}
-                            </span>
-                          )}
-
-                          {isValidIssuer(achievement.issuer) && (
-                            <span className="text-xs text-slate-500">
-                              Cấp bởi: {achievement.issuer.trim()}
-                            </span>
-                          )}
-                        </div>
-
                         {achievement.reviewerComment && (
                           <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-amber-800">
                             <AlertTriangle className="size-3 shrink-0 text-amber-600" />
@@ -378,14 +315,9 @@ export function AchievementsList(props: ListProps) {
                       {formatKstnYear(achievement.achievementYear)}
                     </td>
 
-                    {/* Ngày nộp (Gộp ngày cấp vào đây nếu khác ngày nộp) */}
+                    {/* Ngày nộp */}
                     <td className="px-4 py-3.5 align-middle text-xs whitespace-nowrap">
                       <span className="font-medium text-slate-700">{formattedSubmissionDate}</span>
-                      {formattedIssuedDate && formattedIssuedDate !== formattedSubmissionDate && (
-                        <span className="block text-[11px] text-slate-400">
-                          Cấp ngày: {formattedIssuedDate}
-                        </span>
-                      )}
                     </td>
 
                     {/* Tệp minh chứng: Dùng FileChip */}
@@ -397,18 +329,6 @@ export function AchievementsList(props: ListProps) {
                         loadingPreviewId={loadingPreviewId}
                         onViewAll={() => setSelectedForDetail(achievement)}
                       />
-                    </td>
-
-                    {/* Trạng thái duyệt: StatusBadge */}
-                    <td className="px-4 py-3.5 text-center align-middle whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap ${statusInfo.badge}`}
-                      >
-                        {statusInfo.icon}
-                        <span className="whitespace-nowrap">
-                          {statusLabels[achievement.status] || achievement.status}
-                        </span>
-                      </span>
                     </td>
 
                     {/* Thao tác: Overflow Menu ⋮ */}
@@ -468,17 +388,8 @@ export function AchievementsList(props: ListProps) {
             const formattedSubmissionDate = submissionDate
               ? new Intl.DateTimeFormat('vi-VN').format(new Date(submissionDate))
               : '—';
-            const formattedIssuedDate = achievement.issuedDate
-              ? new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))
-              : null;
 
-            const statusInfo = statusClasses[achievement.status] || statusClasses.PENDING;
             const isBusy = props.busyId === achievement.id;
-
-            const isTitleSameAsType =
-              achievement.achievementType?.name &&
-              achievement.title.trim().toLowerCase() ===
-                achievement.achievementType.name.trim().toLowerCase();
 
             return (
               <div
@@ -504,30 +415,9 @@ export function AchievementsList(props: ListProps) {
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {achievement.achievementType?.name && !isTitleSameAsType && (
-                        <span className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                          {achievement.achievementType.name}
-                        </span>
-                      )}
-                      {isValidIssuer(achievement.issuer) && (
-                        <span className="text-[11px] text-slate-500">
-                          Cấp bởi: {achievement.issuer.trim()}
-                        </span>
-                      )}
-                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${statusInfo.badge}`}
-                    >
-                      {statusInfo.icon}
-                      <span className="whitespace-nowrap">
-                        {statusLabels[achievement.status] || achievement.status}
-                      </span>
-                    </span>
-
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         type="button"
@@ -582,11 +472,6 @@ export function AchievementsList(props: ListProps) {
                   <div>
                     <span className="block text-[11px] text-slate-500">Ngày nộp:</span>
                     <span className="font-semibold text-slate-800">{formattedSubmissionDate}</span>
-                    {formattedIssuedDate && formattedIssuedDate !== formattedSubmissionDate && (
-                      <span className="block text-[10px] text-slate-400">
-                        Cấp: {formattedIssuedDate}
-                      </span>
-                    )}
                   </div>
                 </div>
 
@@ -688,17 +573,45 @@ function AchievementDetailModal({
   onEdit,
   onPreview,
 }: DetailModalProps) {
-  const statusInfo = statusClasses[achievement.status] || statusClasses.PENDING;
-
   const formattedSubmissionDate =
     achievement.submittedAt || achievement.createdAt
       ? new Intl.DateTimeFormat('vi-VN').format(
           new Date(achievement.submittedAt || achievement.createdAt),
         )
       : '—';
-  const formattedIssuedDate = achievement.issuedDate
-    ? new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))
-    : null;
+
+  const schemaFields =
+    achievement.achievementType?.attributesSchema ??
+    achievement.achievementType?.schemas?.[0]?.fields ??
+    [];
+  const fieldOrderMap = new Map<string, number>();
+  schemaFields.forEach((field, index) => {
+    fieldOrderMap.set(field.key.toUpperCase(), index);
+  });
+
+  const rawAttributes = Object.entries(achievement.attributes || {}).filter(([, val]) => {
+    if (
+      val === null ||
+      val === undefined ||
+      String(val).trim() === '' ||
+      String(val).trim() === '—'
+    ) {
+      return false;
+    }
+    const strVal = String(val).trim().toLowerCase();
+    return (
+      strVal !== 'chưa cập nhật' &&
+      strVal !== 'chua cap nhat' &&
+      strVal !== 'null' &&
+      strVal !== 'undefined'
+    );
+  });
+
+  const sortedAttributes = [...rawAttributes].sort(([keyA], [keyB]) => {
+    const orderA = fieldOrderMap.get(keyA.toUpperCase()) ?? 999;
+    const orderB = fieldOrderMap.get(keyB.toUpperCase()) ?? 999;
+    return orderA - orderB;
+  });
 
   return (
     <div
@@ -717,12 +630,6 @@ function AchievementDetailModal({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-accent text-[11px] font-bold tracking-wider uppercase">
                 {achievement.achievementType?.name}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusInfo.badge}`}
-              >
-                {statusInfo.icon}
-                <span>{statusLabels[achievement.status]}</span>
               </span>
               {achievement.sourceFlow === 'AI_ASSISTED' && (
                 <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
@@ -745,27 +652,6 @@ function AchievementDetailModal({
 
         {/* Body Content */}
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          {/* Reviewer Comment Banner */}
-          {achievement.reviewerComment && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-              <strong className="block font-semibold text-amber-800">
-                Ý kiến từ Ban xét duyệt:
-              </strong>
-              <p className="mt-1">{achievement.reviewerComment}</p>
-            </div>
-          )}
-
-          {/* Approved status notice */}
-          {achievement.status === 'APPROVED' && (
-            <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-blue-600" />
-              <span>
-                Thành tích này đã được phê duyệt. Nếu bạn thực hiện chỉnh sửa hoặc thay đổi tệp minh
-                chứng, trạng thái sẽ chuyển về <strong>Chờ duyệt</strong> để được xem xét lại.
-              </span>
-            </div>
-          )}
-
           {/* Metadata Grid */}
           <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
             <h4 className="mb-3 text-xs font-bold tracking-wider text-slate-500 uppercase">
@@ -774,32 +660,16 @@ function AchievementDetailModal({
             <div className="grid gap-3 text-xs sm:grid-cols-2">
               <MetaField label="Loại thành tích" value={achievement.achievementType?.name} />
               <MetaField label="Năm KSTN" value={formatKstnYear(achievement.achievementYear)} />
-              <MetaField label="Ngày nộp hồ sơ" value={formattedSubmissionDate} />
-              <MetaField label="Ngày cấp chứng chỉ" value={formattedIssuedDate || '—'} />
-              {isValidIssuer(achievement.issuer) && (
-                <MetaField label="Đơn vị / Cơ quan cấp" value={achievement.issuer} />
-              )}
-              {achievement.level && (
-                <MetaField label="Cấp độ / Xếp loại" value={achievement.level} />
-              )}
-              {achievement.numericValue !== null && achievement.numericValue !== undefined && (
-                <MetaField label="Điểm / Giá trị số" value={String(achievement.numericValue)} />
-              )}
-              {achievement.textValue && (
-                <MetaField label="Xếp hạng / Danh hiệu" value={achievement.textValue} />
-              )}
+              <MetaField label="Ngày nộp thành tích" value={formattedSubmissionDate} />
+              {sortedAttributes.map(([key, value]) => (
+                <MetaField
+                  key={key}
+                  label={getFieldLabel(key, achievement.achievementType)}
+                  value={formatAttributeValue(value)}
+                />
+              ))}
             </div>
           </div>
-
-          {/* Detailed Attributes */}
-          {achievement.attributes && Object.keys(achievement.attributes).length > 0 && (
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-              <h4 className="mb-3 text-xs font-bold tracking-wider text-slate-500 uppercase">
-                Các thuộc tính chi tiết
-              </h4>
-              <AchievementAttributesList achievement={achievement} />
-            </div>
-          )}
 
           {/* Evidence Files List */}
           <div className="rounded-xl border border-slate-200 p-4">
@@ -900,40 +770,23 @@ function MetaField({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
-function AchievementAttributesList({ achievement }: { achievement: StudentAchievement }) {
-  const attributes = Object.entries(achievement.attributes || {}).filter(([key, val]) => {
-    if (
-      val === null ||
-      val === undefined ||
-      String(val).trim() === '' ||
-      String(val).trim() === '—'
-    ) {
-      return false;
-    }
-    const strVal = String(val).trim().toLowerCase();
-    return (
-      strVal !== 'chưa cập nhật' &&
-      strVal !== 'chua cap nhat' &&
-      strVal !== 'null' &&
-      strVal !== 'undefined'
-    );
-  });
-
-  if (attributes.length === 0) {
-    return <p className="text-xs text-slate-400 italic">Không có thuộc tính phụ.</p>;
+function formatAttributeValue(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '';
   }
-
-  return (
-    <div className="grid gap-2.5 text-xs sm:grid-cols-2">
-      {attributes.map(([key, value]) => (
-        <MetaField
-          key={key}
-          label={getFieldLabel(key, achievement.achievementType)}
-          value={Array.isArray(value) ? value.join(', ') : String(value)}
-        />
-      ))}
-    </div>
-  );
+  if (typeof value === 'boolean') {
+    return value ? 'Có' : 'Không';
+  }
+  if (Array.isArray(value)) {
+    return value.map(formatAttributeValue).join(', ');
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value.trim())) {
+    const d = new Date(value.trim());
+    if (!isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat('vi-VN').format(d);
+    }
+  }
+  return String(value);
 }
 
 function formatKstnYear(year?: number | null): string {
@@ -941,25 +794,6 @@ function formatKstnYear(year?: number | null): string {
     return `Năm ${year}`;
   }
   return 'Năm 1';
-}
-
-function isValidIssuer(issuer?: string | null): boolean {
-  if (!issuer) {
-    return false;
-  }
-  const trimmed = issuer.trim();
-  if (!trimmed) {
-    return false;
-  }
-  const lower = trimmed.toLowerCase();
-  return (
-    lower !== 'chưa cập nhật' &&
-    lower !== 'chua cap nhat' &&
-    lower !== '—' &&
-    lower !== '-' &&
-    lower !== 'null' &&
-    lower !== 'undefined'
-  );
 }
 
 const standardFieldLabels: Record<string, string> = {

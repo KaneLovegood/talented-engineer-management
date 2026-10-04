@@ -37,17 +37,46 @@ function createService(programCount: number) {
       }),
     }),
   };
+  const authSessionsRepository = {
+    revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+  };
+  const mailerService = {
+    sendMail: jest.fn().mockResolvedValue(undefined),
+  };
+  const notificationsService = {
+    createNotification: jest.fn().mockResolvedValue(undefined),
+  };
+  const session = {
+    endSession: jest.fn().mockResolvedValue(undefined),
+    withTransaction: jest.fn().mockImplementation((cb: () => Promise<unknown>) => cb()),
+  };
+  const connection = {
+    startSession: jest.fn().mockResolvedValue(session),
+  };
+  const auditModel = {
+    create: jest.fn().mockResolvedValue([{}]),
+  };
   const service = new UsersService(
-    {} as never,
+    connection as never,
     {} as never,
     rolePermissionModel as never,
-    {} as never,
+    auditModel as never,
     usersRepository as never,
     programsService as never,
     scoringService as never,
+    authSessionsRepository as never,
+    mailerService as never,
+    notificationsService as never,
   );
 
-  return { countActiveProgramsByIds, service, usersRepository };
+  return {
+    authSessionsRepository,
+    countActiveProgramsByIds,
+    mailerService,
+    notificationsService,
+    service,
+    usersRepository,
+  };
 }
 
 describe('UsersService Program assignments', () => {
@@ -123,5 +152,91 @@ describe('UsersService Program assignments', () => {
     ).rejects.toBeInstanceOf(ValidationDomainError);
     expect(countActiveProgramsByIds).toHaveBeenCalledWith([programId], ['SE']);
     expect(usersRepository.createUser).not.toHaveBeenCalled();
+  });
+
+  it('auto-generates password and sends welcome email when creating user without password', async () => {
+    const { mailerService, service, usersRepository } = createService(1);
+    usersRepository.findByIdentifier.mockResolvedValue(null);
+    usersRepository.createUser.mockResolvedValue({
+      createdAt: new Date(),
+      email: 'student99@example.edu.vn',
+      facultyCodes: [],
+      id: 'new-user-1',
+      institutionalCode: 'student-99',
+      institutionalEmail: 'student99@example.edu.vn',
+      majorCodes: [],
+      name: 'Student 99',
+      programIds: [],
+      role: 'STUDENT',
+      status: 'ACTIVE',
+    });
+
+    const result = await service.createUser(systemAdministrator, {
+      institutionalCode: 'student-99',
+      institutionalEmail: 'student99@example.edu.vn',
+      name: 'Student 99',
+      role: 'STUDENT',
+    });
+
+    expect(result.id).toBe('new-user-1');
+    expect(usersRepository.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        institutionalCode: 'student-99',
+        institutionalEmail: 'student99@example.edu.vn',
+        passwordHash: expect.any(String),
+      }),
+    );
+    expect(mailerService.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: expect.stringContaining('KSTN IUH'),
+        to: 'student99@example.edu.vn',
+      }),
+    );
+  });
+
+  it('resets user password, updates repository, revokes sessions and sends email & notification', async () => {
+    const {
+      authSessionsRepository,
+      mailerService,
+      notificationsService,
+      service,
+      usersRepository,
+    } = createService(1);
+    usersRepository.findById.mockResolvedValue({
+      email: 'student88@example.edu.vn',
+      facultyCodes: ['FIT'],
+      id: 'target-user-1',
+      institutionalCode: 'student-88',
+      institutionalEmail: 'student88@example.edu.vn',
+      majorCodes: ['SE'],
+      name: 'Student 88',
+      role: 'STUDENT',
+    });
+    usersRepository.updateUser.mockResolvedValue({
+      id: 'target-user-1',
+    });
+
+    const result = await service.resetUserPassword(systemAdministrator, 'target-user-1');
+
+    expect(result.message).toContain('Mật khẩu mới đã được cấp');
+    expect(usersRepository.updateUser).toHaveBeenCalledWith(
+      'target-user-1',
+      expect.objectContaining({
+        passwordHash: expect.any(String),
+      }),
+    );
+    expect(authSessionsRepository.revokeAllForUser).toHaveBeenCalledWith('target-user-1');
+    expect(mailerService.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: expect.stringContaining('Cấp lại mật khẩu'),
+        to: 'student88@example.edu.vn',
+      }),
+    );
+    expect(notificationsService.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientUserId: 'target-user-1',
+        type: 'PASSWORD_RESET',
+      }),
+    );
   });
 });

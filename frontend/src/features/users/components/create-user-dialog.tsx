@@ -36,7 +36,6 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
   const [institutionalCode, setInstitutionalCode] = useState('');
   const [name, setName] = useState('');
   const [institutionalEmail, setInstitutionalEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [role, setRole] = useState<RoleCode>('STUDENT');
   const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
   const [selectedMajors, setSelectedMajors] = useState<string[]>([]);
@@ -46,7 +45,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
   const createMutation = useMutation({
     mutationFn: createUser,
     onSuccess: () => {
-      notification.success('Tạo tài khoản người dùng thành công.');
+      notification.success(
+        'Tạo tài khoản người dùng thành công. Thông tin mật khẩu đã được gửi về email.',
+      );
       void queryClient.invalidateQueries({ queryKey: usersQueryKeys.all });
       handleClose();
     },
@@ -59,7 +60,6 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     setInstitutionalCode('');
     setName('');
     setInstitutionalEmail('');
-    setPassword('');
     setRole('STUDENT');
     setSelectedFaculties([]);
     setSelectedMajors([]);
@@ -70,7 +70,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!institutionalCode.trim() || !name.trim() || !institutionalEmail.trim() || !password) {
+    if (!institutionalCode.trim() || !name.trim() || !institutionalEmail.trim()) {
       notification.error('Vui lòng điền đầy đủ các thông tin bắt buộc.');
       return;
     }
@@ -81,7 +81,6 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
       institutionalEmail: institutionalEmail.trim(),
       majorCodes: selectedMajors,
       name: name.trim(),
-      password,
       programIds: selectedPrograms,
       role,
       status,
@@ -147,35 +146,22 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="text-fg-muted block text-xs font-semibold">
-                Email trường (@iuh.edu.vn) <span className="text-danger">*</span>
-              </label>
-              <input
-                type="email"
-                required
-                placeholder="VD: user@iuh.edu.vn"
-                value={institutionalEmail}
-                onChange={(e) => setInstitutionalEmail(e.target.value)}
-                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
-              />
-            </div>
-
-            <div>
-              <label className="text-fg-muted block text-xs font-semibold">
-                Mật khẩu khởi tạo <span className="text-danger">*</span>
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                placeholder="Tối thiểu 6 ký tự"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
-              />
-            </div>
+          <div>
+            <label className="text-fg-muted block text-xs font-semibold">
+              Email trường (@iuh.edu.vn) <span className="text-danger">*</span>
+            </label>
+            <input
+              type="email"
+              required
+              placeholder="VD: user@iuh.edu.vn"
+              value={institutionalEmail}
+              onChange={(e) => setInstitutionalEmail(e.target.value)}
+              className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Mật khẩu khởi tạo sẽ được hệ thống tạo tự động và gửi về email này sau khi tạo tài
+              khoản.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -190,7 +176,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
               >
                 {ROLE_CODES.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>
-                    {ROLE_LABELS[roleCode]} ({roleCode})
+                    {ROLE_LABELS[roleCode]}
                   </option>
                 ))}
               </select>
@@ -205,13 +191,13 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                 onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'DISABLED')}
                 className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
               >
-                <option value="ACTIVE">Hoạt động (ACTIVE)</option>
-                <option value="DISABLED">Vô hiệu hóa (DISABLED)</option>
+                <option value="ACTIVE">Hoạt động</option>
+                <option value="DISABLED">Khóa tài khoản</option>
               </select>
             </div>
           </div>
 
-          {/* Facultes & Majors Selection */}
+          {/* Faculties & Majors Selection */}
           <div className="border-line bg-bg rounded-xl border p-4">
             <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
               Phạm vi Khoa / Ngành / Chương trình áp dụng
@@ -235,9 +221,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                         }}
                         className="border-line-strong text-accent focus:ring-accent rounded"
                       />
-                      <span className="truncate">
-                        {f.name} ({f.code})
-                      </span>
+                      <span className="truncate">{f.name}</span>
                     </label>
                   ))}
                 </div>
@@ -261,9 +245,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                         }}
                         className="border-line-strong text-accent focus:ring-accent rounded"
                       />
-                      <span className="truncate">
-                        {m.name} ({m.code})
-                      </span>
+                      <span className="truncate">{m.name}</span>
                     </label>
                   ))}
                 </div>
@@ -289,9 +271,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                         }}
                         className="border-line-strong text-accent focus:ring-accent rounded"
                       />
-                      <span className="truncate">
-                        {p.name} ({p.code})
-                      </span>
+                      <span className="truncate">{p.name}</span>
                     </label>
                   ))}
                 </div>

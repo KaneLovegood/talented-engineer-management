@@ -167,7 +167,7 @@ export class ProgramClassesRepository {
   findStudent(studentId: string) {
     return this.userModel
       .findById(studentId)
-      .select('institutionalCode institutionalEmail name')
+      .select('+avatarStorageKey avatarUrl institutionalCode institutionalEmail name')
       .lean()
       .exec();
   }
@@ -277,14 +277,16 @@ export class ProgramClassesRepository {
       .exec();
     const users = await this.userModel
       .find({ _id: { $in: enrollments.map((item) => item.studentId) } })
-      .select('institutionalCode institutionalEmail name')
+      .select('+avatarStorageKey avatarUrl institutionalCode institutionalEmail name')
       .lean()
       .exec();
     const usersById = new Map(users.map((item) => [item._id.toString(), item]));
     const visibleEnrollments = enrollments.filter((item) => usersById.has(item.studentId));
     const profiles = await this.studentModel
       .find({ accountId: { $in: visibleEnrollments.map((item) => item.studentId) } })
-      .select('+avatarStorageKey dateOfBirth phone placeOfBirth publishedFields accountId')
+      .select(
+        '+avatarStorageKey className cohort dateOfBirth phone placeOfBirth publishedFields specialization accountId',
+      )
       .lean()
       .exec();
     return {
