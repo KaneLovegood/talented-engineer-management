@@ -31,6 +31,8 @@ export interface ProgramClassRecord {
 export interface EnrollmentRecord {
   _id: string;
   classId: string | null;
+  entryCycleId?: string;
+  lastClassId?: string | null;
   programId: string;
   status: string;
   studentId?: string;
@@ -75,7 +77,13 @@ interface ProgramClassesRepositoryPort {
     capacity: number,
   ): Promise<ProgramClassRecord>;
   deleteClass(classId: string, programId: string): Promise<ProgramClassRecord | null>;
+  detachStudentApplicationFromCycle?(
+    studentId: string,
+    cycleId?: string | null,
+    enrollmentId?: string,
+  ): Promise<void>;
   findActiveEnrollment(studentId: string): Promise<EnrollmentRecord | null>;
+  findLatestRemovedEnrollment?(studentId: string): Promise<EnrollmentRecord | null>;
   findActiveEnrollmentForStudent(
     programId: string,
     studentId: string,
@@ -322,6 +330,19 @@ export class ProgramClassesService {
     if (!updated) {
       throw new ConflictException('Lớp của sinh viên đã thay đổi, vui lòng tải lại.');
     }
+    if (input.classId === null && enrollment.studentId) {
+      try {
+        await this.repository.detachStudentApplicationFromCycle?.(
+          enrollment.studentId,
+          enrollment.entryCycleId,
+          enrollmentId,
+        );
+      } catch (err) {
+        this.logger.warn(
+          `Failed to detach student application from cycle: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
     await this.audit(
       user,
       'MOVE_PROGRAM_ENROLLMENT_CLASS',
@@ -466,6 +487,31 @@ export class ProgramClassesService {
     this.assertStudent(user);
     const enrollment = await this.repository.findActiveEnrollment(user.id);
     if (!enrollment) {
+      const removedEnrollment = await this.repository.findLatestRemovedEnrollment?.(user.id);
+      if (removedEnrollment) {
+        const [program, lastClass] = await Promise.all([
+          this.repository.findProgram(removedEnrollment.programId),
+          removedEnrollment.lastClassId
+            ? this.repository.findClass(removedEnrollment.lastClassId)
+            : Promise.resolve(null),
+        ]);
+        if (program) {
+          return {
+            class: null,
+            enrollmentId: removedEnrollment._id,
+            program: {
+              code: (program as { code?: string }).code ?? null,
+              entryCohortCode: (program as { entryCohortCode?: string }).entryCohortCode ?? null,
+              id: program._id,
+              name: (program as { name?: string }).name ?? null,
+            },
+            removedInfo: {
+              className: lastClass?.name || 'Lớp học',
+              programName: (program as { name?: string }).name || 'Kỹ Sư Tài Năng',
+            },
+          };
+        }
+      }
       return { class: null, enrollmentId: null, program: null };
     }
     const [program, programClass] = await Promise.all([

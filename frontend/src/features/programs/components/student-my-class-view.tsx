@@ -75,6 +75,31 @@ export function StudentMyClassView() {
                 </Link>
               </div>
             </div>
+          ) : myClassQuery.data?.removedInfo ? (
+            <div className="flex flex-col gap-4 rounded-xl border border-rose-200 bg-rose-50/70 p-5 text-xs text-rose-900 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <Info className="mt-0.5 size-5 shrink-0 text-rose-600" />
+                <div>
+                  <p className="text-sm font-bold text-rose-900">
+                    Bạn đã bị người phụ trách loại khỏi lớp{' '}
+                    {myClassQuery.data.removedInfo.className}
+                  </p>
+                  <p className="mt-1 text-rose-700">
+                    Bạn hiện không còn trong danh sách lớp học Kỹ Sư Tài Năng thuộc chương trình{' '}
+                    {myClassQuery.data.removedInfo.programName}. Bạn có thể theo dõi và đăng ký lại
+                    các đợt xét tuyển đang mở.
+                  </p>
+                </div>
+              </div>
+              <Link href="/dashboard/cycles">
+                <Button
+                  variant="outline"
+                  className="shrink-0 border-rose-300 text-xs text-rose-800 hover:bg-rose-100"
+                >
+                  Xem các đợt xét tuyển
+                </Button>
+              </Link>
+            </div>
           ) : enrolledProgram ? (
             <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
               <Info className="mt-0.5 size-5 shrink-0 text-amber-700" />

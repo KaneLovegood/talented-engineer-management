@@ -791,7 +791,7 @@ export function ProgramClassDetailView() {
           title="Bỏ sinh viên khỏi lớp"
           description={
             studentToRemove
-              ? `Bạn có chắc chắn muốn bỏ sinh viên "${studentToRemove.name}" (${studentToRemove.studentCode}) khỏi lớp này? Sinh viên vẫn giữ trạng thái trúng tuyển chương trình và chuyển về danh sách chưa xếp lớp.`
+              ? `Bạn có chắc chắn muốn bỏ sinh viên "${studentToRemove.name}" (${studentToRemove.studentCode}) khỏi lớp này? Sinh viên sẽ được rút khỏi lớp và có thể nộp lại hồ sơ xét tuyển.`
               : ''
           }
           confirmText="Xác nhận bỏ khỏi lớp"

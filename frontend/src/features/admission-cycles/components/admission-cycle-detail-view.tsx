@@ -971,16 +971,6 @@ export function AdmissionCycleDetailView({
                                     tiêu chí
                                   </p>
                                 </div>
-                                <span
-                                  className={cn(
-                                    'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
-                                    isSelected
-                                      ? 'bg-accent text-accent-on shadow-2xs'
-                                      : 'bg-ok-soft text-ok',
-                                  )}
-                                >
-                                  {isSelected ? 'Đang chọn' : 'Đã công bố'}
-                                </span>
                               </div>
                             </div>
                           );

@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, FileCheck2, FileUp, Globe, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { FileCheck2, FileUp, Globe, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -953,11 +953,7 @@ export function AchievementForm({
     // Enhance title if empty or generic "Thành tích"
     if (!title || title === 'Thành tích' || title === activeType?.name) {
       const baseName = criterion?.name || activeType?.name || 'Thành tích';
-      if (numericValue !== undefined) {
-        title = `${baseName} (${numericValue})`;
-      } else {
-        title = baseName;
-      }
+      title = baseName;
     }
 
     if (!issuer) {
@@ -1067,19 +1063,6 @@ export function AchievementForm({
           <X aria-hidden="true" className="size-4.5" />
         </button>
       </div>
-
-      {achievement?.status === 'APPROVED' && (
-        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-          <div>
-            <strong className="font-semibold text-amber-800">Lưu ý khi cập nhật:</strong>
-            <p className="mt-0.5 text-amber-700">
-              Thành tích này đã được phê duyệt trước đó. Khi bạn lưu các thay đổi mới, hệ thống sẽ
-              tự động chuyển trạng thái về <strong>Chờ duyệt</strong> để Hội đồng thẩm định lại.
-            </p>
-          </div>
-        </div>
-      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         {/* Achievement Type selector */}

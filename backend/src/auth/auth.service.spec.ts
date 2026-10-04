@@ -95,6 +95,13 @@ function createSubject() {
     isEnabled: jest.fn().mockReturnValue(true),
     uploadFile: jest.fn().mockResolvedValue(undefined),
   };
+  const tokenBlacklistService = {
+    blacklistToken: jest.fn().mockResolvedValue(undefined),
+    blacklistUser: jest.fn().mockResolvedValue(undefined),
+    isTokenBlacklisted: jest.fn().mockResolvedValue(false),
+    isUserBlacklisted: jest.fn().mockResolvedValue(false),
+    unblacklistUser: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new AuthService(
     configService as unknown as ConfigService,
     jwtService as unknown as JwtService,
@@ -104,6 +111,7 @@ function createSubject() {
     rolePermissionModel as any,
     roleModel as any,
     minioStorageService as any,
+    tokenBlacklistService as any,
   );
 
   return {
@@ -111,6 +119,7 @@ function createSubject() {
     jwtService,
     minioStorageService,
     service,
+    tokenBlacklistService,
     usersRepository,
   };
 }
@@ -331,6 +340,51 @@ describe('AuthService avatar management', () => {
     expect(result.mimeType).toBe('image/png');
     expect(minioStorageService.getFileStream).toHaveBeenCalledWith(
       'avatars/database-user-id-12345.png',
+    );
+  });
+});
+
+describe('AuthService account lock & token blacklist', () => {
+  it('rejects login when account is DISABLED with appropriate message', async () => {
+    const { service, usersRepository } = createSubject();
+    usersRepository.findByIdentifier.mockResolvedValue({
+      ...databaseUser,
+      status: 'DISABLED',
+    });
+
+    const response = { clearCookie: jest.fn(), cookie: jest.fn() } as unknown as Response;
+
+    await expect(
+      service.login(
+        {
+          identifier: 'student@iuh.edu.vn',
+          password: 'Password@123',
+        },
+        response,
+      ),
+    ).rejects.toThrow(
+      new UnauthorizedException('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.'),
+    );
+  });
+
+  it('rejects authenticateAccessToken when user is blacklisted in Redis', async () => {
+    const { jwtService, service, tokenBlacklistService } = createSubject();
+    jwtService.verifyAsync.mockResolvedValue(tokenPayload());
+    tokenBlacklistService.isUserBlacklisted.mockResolvedValue(true);
+
+    await expect(service.authenticateAccessToken('valid-access-token')).rejects.toThrow(
+      new UnauthorizedException('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.'),
+    );
+  });
+
+  it('rejects authenticateAccessToken when token is blacklisted in Redis', async () => {
+    const { jwtService, service, tokenBlacklistService } = createSubject();
+    jwtService.verifyAsync.mockResolvedValue(tokenPayload());
+    tokenBlacklistService.isUserBlacklisted.mockResolvedValue(false);
+    tokenBlacklistService.isTokenBlacklisted.mockResolvedValue(true);
+
+    await expect(service.authenticateAccessToken('revoked-access-token')).rejects.toThrow(
+      new UnauthorizedException('Phiên đăng nhập đã bị thu hồi.'),
     );
   });
 });

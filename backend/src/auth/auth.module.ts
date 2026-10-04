@@ -29,6 +29,7 @@ import {
 import { StudentRegistrationController } from './student-registration.controller';
 import { StudentRegistrationService } from './student-registration.service';
 import { StudentRegistrationStore } from './student-registration.store';
+import { TokenBlacklistService } from './token-blacklist.service';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { StudentRegistrationStore } from './student-registration.store';
     LoginAttemptsService,
     StudentRegistrationService,
     StudentRegistrationStore,
+    TokenBlacklistService,
     UsersRepository,
   ],
   exports: [
@@ -66,6 +68,7 @@ import { StudentRegistrationStore } from './student-registration.store';
     AuthorizationEngineService,
     UsersRepository,
     AuthSessionsRepository,
+    TokenBlacklistService,
   ],
 })
 export class AuthModule {}

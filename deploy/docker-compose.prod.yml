@@ -24,6 +24,8 @@ services:
     command: [ "redis-server", "--appendonly", "yes" ]
     volumes:
       - kstn_redis_data:/data
+    ports:
+      - "100.117.244.101:6379:6379"
     networks:
       - kstn-network
 
@@ -42,6 +44,7 @@ services:
       - kstn_minio_data:/data
     ports:
       - "100.117.244.101:9000:9000"
+      - "100.117.244.101:9001:9001"
     networks:
       - kstn-network
 

@@ -21,6 +21,8 @@ export interface SearchableSelectProps {
   error?: boolean | string;
   className?: string;
   id?: string;
+  clearable?: boolean;
+  align?: 'left' | 'right';
 }
 
 function removeVietnameseTones(str: string): string {
@@ -45,6 +47,8 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
       error = false,
       className = '',
       id,
+      clearable = false,
+      align = 'left',
     },
     ref,
   ) => {
@@ -94,12 +98,25 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
     }, [isOpen]);
 
     const handleSelect = (optionValue: string) => {
-      onChange(optionValue);
+      if (clearable && optionValue === value) {
+        onChange('');
+      } else {
+        onChange(optionValue);
+      }
       setIsOpen(false);
     };
 
+    let stateClassName =
+      'border-line text-fg focus:border-accent focus:ring-accent/25 hover:border-slate-400/80 focus:ring-1';
+    if (disabled) {
+      stateClassName = 'border-line bg-surface-2 text-fg-subtle cursor-not-allowed';
+    } else if (error) {
+      stateClassName =
+        'border-danger text-fg hover:border-danger focus:border-danger focus:ring-danger/25 focus:ring-1';
+    }
+
     return (
-      <div ref={containerRef} className={`relative w-full ${className}`}>
+      <div ref={containerRef} className={`relative w-full ${isOpen ? 'z-30' : ''} ${className}`}>
         {/* Hidden native input for form validation if required */}
         {required ? (
           <input
@@ -117,13 +134,7 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
           type="button"
           disabled={disabled}
           onClick={() => setIsOpen((prev) => !prev)}
-          className={`bg-surface flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-sm transition-colors focus:outline-none ${
-            disabled
-              ? 'border-line bg-surface-2 text-fg-subtle cursor-not-allowed'
-              : error
-                ? 'border-danger text-fg hover:border-danger focus:border-danger focus:ring-danger/25 focus:ring-1'
-                : 'border-line text-fg focus:border-accent focus:ring-accent/25 hover:border-slate-400/80 focus:ring-1'
-          }`}
+          className={`bg-surface flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-sm transition-colors focus:outline-none ${stateClassName}`}
         >
           <span className="truncate">
             {selectedOption ? (
@@ -137,15 +148,41 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
               <span className="text-fg-subtle">{placeholder}</span>
             )}
           </span>
-          <ChevronDown
-            className={`text-fg-subtle ml-2 size-4 shrink-0 transition-transform ${
-              isOpen ? 'text-accent rotate-180' : ''
-            }`}
-          />
+          <div className="ml-2 flex shrink-0 items-center gap-1">
+            {clearable && value && !disabled ? (
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange('');
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                    onChange('');
+                  }
+                }}
+                className="text-fg-subtle hover:text-fg cursor-pointer rounded p-0.5 transition-colors"
+                title="Xóa lựa chọn"
+              >
+                <X className="size-3.5" />
+              </span>
+            ) : null}
+            <ChevronDown
+              className={`text-fg-subtle size-4 shrink-0 transition-transform ${
+                isOpen ? 'text-accent rotate-180' : ''
+              }`}
+            />
+          </div>
         </button>
 
         {isOpen && !disabled ? (
-          <div className="animate-in fade-in-50 slide-in-from-top-1 border-line bg-surface absolute z-50 mt-1 max-h-64 w-full min-w-[240px] overflow-hidden rounded-lg border shadow-lg ring-1 ring-black/5">
+          <div
+            className={`animate-in fade-in-50 slide-in-from-top-1 border-line bg-surface absolute z-50 mt-1 max-h-64 w-full min-w-[240px] overflow-hidden rounded-lg border shadow-lg ring-1 ring-black/5 ${
+              align === 'right' ? 'right-0' : 'left-0'
+            }`}
+          >
             {/* Search Header */}
             <div className="border-line bg-surface-2 flex items-center border-b px-3 py-2">
               <Search className="text-fg-subtle mr-2 size-4 shrink-0" />
