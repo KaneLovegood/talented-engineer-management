@@ -29,9 +29,10 @@ export class CreateUserDto {
   @IsIn(ROLE_CODES)
   role!: RoleCode;
 
+  @IsOptional()
   @IsString()
   @MinLength(6)
-  password!: string;
+  password?: string;
 
   @IsOptional()
   @IsArray()

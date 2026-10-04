@@ -1,4 +1,6 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+
+import { forwardRef, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { hash } from 'bcrypt';
 import { type ClientSession, type Connection, type Model } from 'mongoose';
@@ -6,6 +8,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { type AuthUser, type AuthUserRecord } from '../auth/auth.types';
 import { BCRYPT_COST } from '../auth/demo-users.data';
+import { AuthSessionsRepository } from '../auth/repositories/auth-sessions.repository';
 import { UsersRepository } from '../auth/repositories/users.repository';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import {
@@ -21,6 +24,8 @@ import {
 } from '../common/errors/domain.error';
 import { ErrorCode } from '../common/errors/error-code';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
+import { MailerService } from '../notifications/mailer.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProgramsService } from '../programs/programs.service';
 import { ScoringService } from '../scoring/scoring.service';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
@@ -61,6 +66,8 @@ export interface CoordinatorDelegationResponse extends UserResponse {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(AuthUserEntity.name)
@@ -74,7 +81,103 @@ export class UsersService {
     private readonly programsService: ProgramsService,
     @Inject(forwardRef(() => ScoringService))
     private readonly scoringService: ScoringService,
+    @Optional()
+    private readonly authSessionsRepository?: AuthSessionsRepository,
+    @Optional()
+    private readonly mailerService?: MailerService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
+
+  private generateRandomPassword(): string {
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    const specialChars = '!@#$%&*';
+    const bytes = randomBytes(6);
+    let rand = '';
+    for (let i = 0; i < 4; i++) {
+      rand += chars[bytes[i] % chars.length];
+    }
+    const special = specialChars[bytes[4] % specialChars.length];
+    const num = (10 + (bytes[5] % 90)).toString();
+    return `Kstn@${rand}${special}${num}`;
+  }
+
+  private escapeHtml(str?: string): string {
+    return (str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  private async sendUserWelcomeEmail(
+    to: string,
+    name: string,
+    institutionalCode: string,
+    password: string,
+  ): Promise<void> {
+    if (!to || !this.mailerService) {
+      return;
+    }
+    try {
+      await this.mailerService.sendMail({
+        to,
+        subject: 'Thông tin tài khoản hệ thống KSTN IUH',
+        text: `Xin chào ${name},\n\nTài khoản của bạn đã được tạo thành công trên Hệ thống KSTN IUH.\n- Mã định danh: ${institutionalCode}\n- Email: ${to}\n- Mật khẩu khởi tạo: ${password}\n\nVui lòng đăng nhập và đổi mật khẩu trong lần đầu tiên sử dụng.`,
+        html: `
+<div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+  <h2 style="color: #1a428a; margin-top: 0;">Thông tin tài khoản KSTN IUH</h2>
+  <p>Xin chào <strong>${this.escapeHtml(name)}</strong>,</p>
+  <p>Tài khoản của bạn đã được tạo thành công trên <strong>Hệ thống Quản lý Kỹ sư Tài năng (KSTN) - Trường Đại học Công nghiệp TP.HCM</strong>.</p>
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 20px 0;">
+    <p style="margin: 4px 0;"><strong>Mã định danh:</strong> ${this.escapeHtml(institutionalCode)}</p>
+    <p style="margin: 4px 0;"><strong>Email đăng nhập:</strong> ${this.escapeHtml(to)}</p>
+    <p style="margin: 4px 0;"><strong>Mật khẩu khởi tạo:</strong> <code style="font-size: 16px; font-weight: bold; color: #1a428a; background: #e0e7ff; padding: 2px 8px; border-radius: 4px;">${this.escapeHtml(password)}</code></p>
+  </div>
+  <p style="color: #e11d48; font-size: 13px; font-weight: 600;">* Vui lòng đăng nhập và đổi lại mật khẩu trong lần đầu tiên sử dụng.</p>
+  <p style="color: #64748b; font-size: 13px; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">Nếu bạn có thắc mắc, vui lòng liên hệ với Ban quản trị KSTN để được trợ giúp.</p>
+</div>`,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not send welcome email to ${to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  private async sendPasswordResetEmail(
+    to: string,
+    name: string,
+    newPassword: string,
+  ): Promise<void> {
+    if (!to || !this.mailerService) {
+      return;
+    }
+    try {
+      await this.mailerService.sendMail({
+        to,
+        subject: 'Cấp lại mật khẩu - KSTN IUH',
+        text: `Xin chào ${name},\n\nMật khẩu tài khoản KSTN của bạn vừa được cấp lại bởi Quản trị viên.\n- Email: ${to}\n- Mật khẩu mới: ${newPassword}\n\nVui lòng đăng nhập và đổi mật khẩu ngay để đảm bảo an toàn.`,
+        html: `
+<div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+  <h2 style="color: #1a428a; margin-top: 0;">Cấp lại mật khẩu KSTN IUH</h2>
+  <p>Xin chào <strong>${this.escapeHtml(name)}</strong>,</p>
+  <p>Mật khẩu tài khoản của bạn trên <strong>Hệ thống Quản lý Kỹ sư Tài năng (KSTN) - Trường Đại học Công nghiệp TP.HCM</strong> vừa được cấp lại bởi Quản trị viên.</p>
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 20px 0;">
+    <p style="margin: 4px 0;"><strong>Tài khoản:</strong> ${this.escapeHtml(to)}</p>
+    <p style="margin: 4px 0;"><strong>Mật khẩu mới:</strong> <code style="font-size: 16px; font-weight: bold; color: #1a428a; background: #e0e7ff; padding: 2px 8px; border-radius: 4px;">${this.escapeHtml(newPassword)}</code></p>
+  </div>
+  <p style="color: #e11d48; font-size: 13px; font-weight: 600;">* Vui lòng đăng nhập và đổi lại mật khẩu ngay để đảm bảo an toàn thông tin.</p>
+  <p style="color: #64748b; font-size: 13px; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">Nếu bạn không yêu cầu hành động này, vui lòng liên hệ ngay với Ban quản trị KSTN.</p>
+</div>`,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not send password reset email to ${to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   private async hasAllScope(user: AuthUser, permissionCode: string): Promise<boolean> {
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
@@ -264,7 +367,8 @@ export class UsersService {
       );
     }
 
-    const passwordHash = await hash(dto.password, BCRYPT_COST);
+    const plainPassword = dto.password?.trim() || this.generateRandomPassword();
+    const passwordHash = await hash(plainPassword, BCRYPT_COST);
 
     const record = await this.usersRepository.createUser({
       facultyCodes: dto.facultyCodes?.map((c) => c.trim().toUpperCase()),
@@ -297,6 +401,13 @@ export class UsersService {
     } finally {
       await session.endSession();
     }
+
+    await this.sendUserWelcomeEmail(
+      record.email,
+      record.name,
+      record.institutionalCode,
+      plainPassword,
+    );
 
     return this.sanitizeUser(record);
   }
@@ -405,6 +516,84 @@ export class UsersService {
     }
 
     return this.sanitizeUser(updated);
+  }
+
+  async resetUserPassword(user: AuthUser, id: string): Promise<{ message: string }> {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+
+    const existing = await this.usersRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundDomainError(
+        ErrorCode.USER_NOT_FOUND,
+        'Không tìm thấy tài khoản người dùng.',
+      );
+    }
+    if (!isSystemAdmin) {
+      if (existing.role === 'SYSTEM_ADMINISTRATOR') {
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
+          'Chỉ Quản trị viên hệ thống mới có thể cấp lại mật khẩu cho tài khoản quản trị viên hệ thống.',
+        );
+      }
+      const isSelf = existing.id === user.id;
+      const inMajor = existing.majorCodes?.some((code) => user.majorCodes.includes(code));
+      const inFaculty = existing.facultyCodes?.some((code) => user.facultyCodes.includes(code));
+      if (!isSelf && !inMajor && !inFaculty) {
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
+          'Tài khoản này không thuộc phạm vi quản lý của bạn.',
+        );
+      }
+    }
+
+    const newPassword = this.generateRandomPassword();
+    const passwordHash = await hash(newPassword, BCRYPT_COST);
+
+    await this.usersRepository.updateUser(id, { passwordHash });
+
+    if (this.authSessionsRepository) {
+      await this.authSessionsRepository.revokeAllForUser(id);
+    }
+
+    await this.sendPasswordResetEmail(existing.email, existing.name, newPassword);
+
+    if (this.notificationsService) {
+      try {
+        await this.notificationsService.createNotification({
+          channel: 'IN_APP',
+          message:
+            'Quản trị viên đã cấp lại mật khẩu cho tài khoản của bạn. Mật khẩu mới đã được gửi về email trường của bạn.',
+          recipientUserId: existing.id,
+          title: 'Mật khẩu của bạn đã được cấp lại',
+          type: 'PASSWORD_RESET',
+        });
+      } catch (err) {
+        this.logger.warn(
+          `Could not create in-app notification: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.createAudit(
+          user,
+          'RESET_PASSWORD',
+          'AuthUser',
+          existing.id,
+          {
+            institutionalCode: existing.institutionalCode,
+            name: existing.name,
+          },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return { message: 'Mật khẩu mới đã được cấp và gửi về email người dùng.' };
   }
 
   listCoordinatorsForMajorHead(

@@ -3,14 +3,18 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProgramClassesRepository } from './program-classes.repository';
 
 interface ProgramRecord {
   _id: string;
+  name?: string;
   facultyCode: string;
   majorCode: string;
   archivedAt?: Date | null;
@@ -34,12 +38,15 @@ export interface EnrollmentRecord {
 
 interface StudentRecord {
   _id: string;
+  avatarStorageKey?: string;
+  avatarUrl?: string;
   institutionalCode: string;
   institutionalEmail: string;
   name: string;
 }
 
 interface ProfileRecord {
+  avatarStorageKey?: string;
   className?: string;
   cohort?: string;
   dateOfBirth?: Date;
@@ -119,9 +126,13 @@ interface ProgramClassesRepositoryPort {
 
 @Injectable()
 export class ProgramClassesService {
+  private readonly logger = new Logger(ProgramClassesService.name);
+
   constructor(
     @Inject(ProgramClassesRepository)
     private readonly repository: ProgramClassesRepositoryPort,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listClasses(user: AuthUser, programId: string) {
@@ -286,7 +297,8 @@ export class ProgramClassesService {
     if (!enrollment || enrollment.programId !== programId || enrollment.status !== 'ACTIVE') {
       throw new NotFoundException('Không tìm thấy sinh viên trúng tuyển đang hoạt động.');
     }
-    if (input.classId && input.classId !== enrollment.classId) {
+    const previousClassId = enrollment.classId;
+    if (input.classId && input.classId !== previousClassId) {
       const programClass = await this.getClass(programId, input.classId);
       const capacity = programClass.capacity;
       if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < 1) {
@@ -319,6 +331,43 @@ export class ProgramClassesService {
       updated,
       input.adminReason,
     );
+
+    if (this.notificationsService && enrollment.studentId && input.classId !== previousClassId) {
+      const studentId = enrollment.studentId;
+      const programTitle = program.name || 'KSTN';
+      try {
+        if (input.classId) {
+          const newClass = await this.getClass(programId, input.classId);
+          await this.notificationsService.notifyStudentAddedToClass({
+            adminReason: input.adminReason,
+            classCode: newClass.code ?? null,
+            classId: newClass._id,
+            className: newClass.name || 'Lớp học',
+            programId: program._id,
+            programName: programTitle,
+            studentId,
+          });
+        } else if (previousClassId) {
+          const prevClass = await this.repository.findClass(previousClassId);
+          if (prevClass) {
+            await this.notificationsService.notifyStudentRemovedFromClass({
+              adminReason: input.adminReason,
+              classCode: prevClass.code ?? null,
+              classId: prevClass._id,
+              className: prevClass.name || 'Lớp học',
+              programId: program._id,
+              programName: programTitle,
+              studentId,
+            });
+          }
+        }
+      } catch (err) {
+        this.logger.warn(
+          `Failed to send class change notification: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+
     return updated;
   }
 
@@ -469,7 +518,9 @@ export class ProgramClassesService {
     );
     const totalPages = Math.ceil(result.total / limit) || 1;
     return {
-      items: result.items.map((item) => this.presentStudent(user, item)),
+      items: result.items.map((item) =>
+        this.presentStudent(user, item, { enforcePrivacyForSelf: true }),
+      ),
       pagination: {
         hasNextPage: page < totalPages,
         hasPreviousPage: page > 1,
@@ -562,14 +613,21 @@ export class ProgramClassesService {
   private presentStudent(
     viewer: AuthUser,
     item: { enrollment: EnrollmentRecord; profile: ProfileRecord | null; user: StudentRecord },
+    options: { enforcePrivacyForSelf?: boolean } = {},
   ) {
     const profile = item.profile;
     const self = String(viewer.id) === String(item.user._id);
     const staff = !viewer.roleCodes.includes('STUDENT');
+    const allowPrivate = staff || (self && !options.enforcePrivacyForSelf);
     const published = new Set(profile?.publishedFields ?? []);
+    const avatarUrl =
+      item.user.avatarUrl ??
+      (item.user.avatarStorageKey || item.profile?.avatarStorageKey
+        ? `/api/auth/avatar/${item.user._id}`
+        : null);
     return {
       classId: item.enrollment.classId,
-      avatarUrl: null,
+      avatarUrl,
       enrollmentId: item.enrollment._id,
       id: item.user._id,
       name: item.user.name,
@@ -578,14 +636,14 @@ export class ProgramClassesService {
       cohort: profile?.cohort ?? null,
       publishedFields: profile?.publishedFields ?? [],
       specialization: profile?.specialization ?? null,
-      ...(staff || self || published.has('institutionalEmail')
+      ...(allowPrivate || published.has('institutionalEmail')
         ? { institutionalEmail: item.user.institutionalEmail }
         : {}),
-      ...(staff || self || published.has('phone') ? { phone: profile?.phone ?? null } : {}),
-      ...(staff || self || published.has('dateOfBirth')
+      ...(allowPrivate || published.has('phone') ? { phone: profile?.phone ?? null } : {}),
+      ...(allowPrivate || published.has('dateOfBirth')
         ? { dateOfBirth: profile?.dateOfBirth?.toISOString().slice(0, 10) ?? null }
         : {}),
-      ...(staff || self || published.has('placeOfBirth')
+      ...(allowPrivate || published.has('placeOfBirth')
         ? { placeOfBirth: profile?.placeOfBirth ?? null }
         : {}),
     };

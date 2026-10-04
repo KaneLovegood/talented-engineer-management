@@ -60,6 +60,12 @@ import { StudentRegistrationStore } from './student-registration.store';
     StudentRegistrationStore,
     UsersRepository,
   ],
-  exports: [AccessTokenGuard, AuthService, AuthorizationEngineService, UsersRepository],
+  exports: [
+    AccessTokenGuard,
+    AuthService,
+    AuthorizationEngineService,
+    UsersRepository,
+    AuthSessionsRepository,
+  ],
 })
 export class AuthModule {}

@@ -6,7 +6,6 @@ import {
   CalendarPlus,
   Edit,
   Eye,
-  PenTool,
   Plus,
   RotateCcw,
   Search,
@@ -331,14 +330,6 @@ export function AdmissionCyclesView() {
                               className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                             >
                               <Users className="size-4" />
-                            </Link>
-                            <Link
-                              href={`/dashboard/admission-cycles/${cycle.id}/applications?tab=canvas`}
-                              title="Mẫu đơn xét duyệt"
-                              aria-label={`Mẫu đơn xét duyệt đợt ${cycle.name}`}
-                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                            >
-                              <PenTool className="size-4" />
                             </Link>
                             {canEditCycle && (
                               <Link

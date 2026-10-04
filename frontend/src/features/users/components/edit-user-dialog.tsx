@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Edit,
+  KeyRound,
   LoaderCircle,
   Lock,
   ShieldAlert,
@@ -16,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
-import { updateUser } from '../api/users.api';
+import { resetUserPassword, updateUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
 import type { User, UserStatus } from '../types/users.types';
 
@@ -56,13 +57,13 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
 
   const [name, setName] = useState(user?.name ?? '');
   const [institutionalEmail, setInstitutionalEmail] = useState(user?.email ?? '');
-  const [password, setPassword] = useState('');
   const [role, setRole] = useState<RoleCode>(user?.role ?? 'STUDENT');
   const [selectedFaculties, setSelectedFaculties] = useState<string[]>(user?.facultyCodes ?? []);
   const [selectedMajors, setSelectedMajors] = useState<string[]>(user?.majorCodes ?? []);
   const [selectedPrograms, setSelectedPrograms] = useState<string[]>(user?.programIds ?? []);
   const [status, setStatus] = useState<UserStatus>(user?.status ?? 'ACTIVE');
   const [showDisableConfirm, setShowDisableConfirm] = useState(false);
+  const [showResetPasswordConfirm, setShowResetPasswordConfirm] = useState(false);
 
   const updateMutation = useMutation({
     mutationFn: (input: Parameters<typeof updateUser>[1]) => {
@@ -78,6 +79,26 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
     },
     onError: (error) => {
       notifyApiError(error, { fallback: 'Không thể cập nhật tài khoản.' });
+    },
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: () => {
+      if (!user) {
+        throw new Error('No user selected');
+      }
+      return resetUserPassword(user.id);
+    },
+    onSuccess: (data) => {
+      notification.success(
+        data.message ||
+          'Đã cấp lại mật khẩu thành công. Thông tin mật khẩu mới đã được gửi về email của người dùng.',
+      );
+      void queryClient.invalidateQueries({ queryKey: usersQueryKeys.all });
+      setShowResetPasswordConfirm(false);
+    },
+    onError: (error) => {
+      notifyApiError(error, { fallback: 'Không thể cấp lại mật khẩu.' });
     },
   });
 
@@ -100,10 +121,6 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
       role,
       status,
     };
-
-    if (password.trim()) {
-      payload.password = password.trim();
-    }
 
     updateMutation.mutate(payload);
   };
@@ -170,22 +187,8 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
             </div>
           </div>
 
-          {/* Password & System Role */}
+          {/* Role & Reset Password */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                Mật khẩu mới (Để trống nếu không đổi)
-              </label>
-              <input
-                type="password"
-                minLength={6}
-                placeholder="Nhập để đổi mật khẩu mới"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 h-10 w-full rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] px-3 text-sm text-slate-800 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-700">
                 Vai trò hệ thống <span className="text-rose-500">*</span>
@@ -197,14 +200,67 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
               >
                 {ORDERED_ROLES.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>
-                    {ROLE_LABELS[roleCode]} ({roleCode})
+                    {ROLE_LABELS[roleCode]}
                   </option>
                 ))}
               </select>
             </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Mật khẩu tài khoản
+              </label>
+              {!showResetPasswordConfirm ? (
+                <div className="mt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowResetPasswordConfirm(true)}
+                    className="h-10 w-full gap-2 rounded-[9px] border-amber-300 bg-amber-50/70 text-xs font-semibold text-amber-800 hover:bg-amber-100 hover:text-amber-900"
+                  >
+                    <KeyRound className="size-4 text-amber-600" />
+                    <span>Cấp lại mật khẩu</span>
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-1 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                  <p className="font-semibold text-amber-950">Xác nhận cấp lại mật khẩu?</p>
+                  <p className="mt-0.5 text-[11px] text-amber-800">
+                    Mật khẩu mới sẽ được tạo ngẫu nhiên và gửi trực tiếp về email người dùng.
+                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={resetPasswordMutation.isPending}
+                      onClick={() => resetPasswordMutation.mutate()}
+                      className="h-7 rounded-md bg-amber-600 px-2.5 text-xs font-semibold text-white hover:bg-amber-700"
+                    >
+                      {resetPasswordMutation.isPending ? (
+                        <>
+                          <LoaderCircle className="mr-1 size-3 animate-spin" />
+                          Đang cấp...
+                        </>
+                      ) : (
+                        'Xác nhận cấp'
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowResetPasswordConfirm(false)}
+                      className="h-7 rounded-md border-amber-300 text-xs text-amber-800 hover:bg-amber-100"
+                    >
+                      Hủy
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Status & Deactivation Toggle Section */}
+          {/* Status Section */}
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -218,50 +274,19 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                       <span className="size-1.5 rounded-full bg-rose-500" />
-                      Đã vô hiệu hóa / Khóa
+                      Đã khóa
                     </span>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
                   {status === 'ACTIVE'
                     ? 'Tài khoản đang có hiệu lực và được phép đăng nhập vào hệ thống.'
-                    : 'Tài khoản đang bị khóa và không thể đăng nhập cho đến khi được kích hoạt lại.'}
+                    : 'Tài khoản đang bị khóa và không thể đăng nhập cho đến khi được mở khóa lại.'}
                 </p>
               </div>
 
-              {/* Toggle switch */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={status === 'ACTIVE'}
-                onClick={() => {
-                  if (status === 'ACTIVE') {
-                    setShowDisableConfirm(true);
-                  } else {
-                    setStatus('ACTIVE');
-                    setShowDisableConfirm(false);
-                  }
-                }}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  status === 'ACTIVE' ? 'bg-emerald-600' : 'bg-slate-300'
-                }`}
-                title={
-                  status === 'ACTIVE'
-                    ? 'Gạt để vô hiệu hóa tài khoản'
-                    : 'Gạt để kích hoạt tài khoản'
-                }
-              >
-                <span
-                  className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    status === 'ACTIVE' ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Quick Action Button & Confirmation */}
-            {status === 'ACTIVE' && !showDisableConfirm && (
-              <div className="pt-1">
+              {/* Action Button */}
+              {status === 'ACTIVE' && !showDisableConfirm && (
                 <Button
                   type="button"
                   variant="outline"
@@ -270,16 +295,16 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                   className="h-8 gap-1.5 rounded-lg border-rose-200 text-xs font-medium text-rose-600 hover:border-rose-300 hover:bg-rose-50"
                 >
                   <Lock className="size-3.5" />
-                  <span>Vô hiệu hóa / Khóa tài khoản</span>
+                  <span>Khóa tài khoản</span>
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
 
             {showDisableConfirm && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                 <div className="flex items-center gap-1.5 font-bold text-rose-900">
                   <AlertTriangle className="size-4 text-rose-600" />
-                  <span>Xác nhận vô hiệu hóa tài khoản?</span>
+                  <span>Xác nhận khóa tài khoản?</span>
                 </div>
                 <p className="mt-1 text-rose-700">
                   Người dùng này sẽ bị khóa phiên làm việc và không thể đăng nhập vào hệ thống. Bạn
@@ -295,7 +320,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                     }}
                     className="h-7 rounded-md bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700"
                   >
-                    Xác nhận vô hiệu hóa
+                    Xác nhận khóa
                   </Button>
                   <Button
                     type="button"
@@ -314,7 +339,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
               <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/80 p-2.5 text-xs text-amber-800">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="size-4 shrink-0 text-amber-600" />
-                  <span>Tài khoản hiện đang bị vô hiệu hóa.</span>
+                  <span>Tài khoản hiện đang bị khóa.</span>
                 </div>
                 <Button
                   type="button"
@@ -322,7 +347,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                   onClick={() => setStatus('ACTIVE')}
                   className="h-7 rounded-md bg-emerald-600 px-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
                 >
-                  <CheckCircle2 className="mr-1 size-3.5" /> Kích hoạt lại
+                  <CheckCircle2 className="mr-1 size-3.5" /> Mở khóa tài khoản
                 </Button>
               </div>
             )}
@@ -352,9 +377,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                         }}
                         className="text-accent focus:ring-accent rounded border-slate-300"
                       />
-                      <span className="truncate">
-                        {f.name} ({f.code})
-                      </span>
+                      <span className="truncate">{f.name}</span>
                     </label>
                   ))}
                 </div>
@@ -378,9 +401,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                         }}
                         className="text-accent focus:ring-accent rounded border-slate-300"
                       />
-                      <span className="truncate">
-                        {m.name} ({m.code})
-                      </span>
+                      <span className="truncate">{m.name}</span>
                     </label>
                   ))}
                 </div>
@@ -406,9 +427,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                         }}
                         className="text-accent focus:ring-accent rounded border-slate-300"
                       />
-                      <span className="truncate">
-                        {p.name} ({p.code})
-                      </span>
+                      <span className="truncate">{p.name}</span>
                     </label>
                   ))}
                 </div>

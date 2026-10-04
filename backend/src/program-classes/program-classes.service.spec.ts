@@ -18,6 +18,7 @@ class InMemoryProgramClassesRepository {
       classId: null as string | null,
       programId: '01991f90-5f6b-7000-8000-000000000001',
       status: 'ACTIVE',
+      studentId: '01991f90-5f6b-7000-8000-000000000004',
     },
   ];
   readonly programs = [
@@ -124,6 +125,7 @@ describe('ProgramClassesService', () => {
       classId: '01991f90-5f6b-7000-8000-000000000002',
       programId: '01991f90-5f6b-7000-8000-000000000001',
       status: 'ACTIVE',
+      studentId: '01991f90-5f6b-7000-8000-000000000005',
     });
     const service = new ProgramClassesService(repository as never);
 
@@ -159,6 +161,59 @@ describe('ProgramClassesService', () => {
         { classId: null, expectedClassId: '01991f90-5f6b-7000-8000-000000000002' },
       ),
     ).resolves.toMatchObject({ classId: null });
+  });
+
+  it('notifies student when assigned to a class', async () => {
+    const repository = new InMemoryProgramClassesRepository();
+    const notificationsService = {
+      notifyStudentAddedToClass: jest.fn().mockResolvedValue(undefined),
+      notifyStudentRemovedFromClass: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new ProgramClassesService(repository as never, notificationsService as never);
+
+    await service.moveEnrollment(
+      majorHead,
+      '01991f90-5f6b-7000-8000-000000000001',
+      '01991f90-5f6b-7000-8000-000000000003',
+      {
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        expectedClassId: null,
+      },
+    );
+
+    expect(notificationsService.notifyStudentAddedToClass).toHaveBeenCalledWith(
+      expect.objectContaining({
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        studentId: '01991f90-5f6b-7000-8000-000000000004',
+      }),
+    );
+  });
+
+  it('notifies student when removed from a class', async () => {
+    const repository = new InMemoryProgramClassesRepository();
+    repository.enrollments[0].classId = '01991f90-5f6b-7000-8000-000000000002';
+    const notificationsService = {
+      notifyStudentAddedToClass: jest.fn().mockResolvedValue(undefined),
+      notifyStudentRemovedFromClass: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new ProgramClassesService(repository as never, notificationsService as never);
+
+    await service.moveEnrollment(
+      majorHead,
+      '01991f90-5f6b-7000-8000-000000000001',
+      '01991f90-5f6b-7000-8000-000000000003',
+      {
+        classId: null,
+        expectedClassId: '01991f90-5f6b-7000-8000-000000000002',
+      },
+    );
+
+    expect(notificationsService.notifyStudentRemovedFromClass).toHaveBeenCalledWith(
+      expect.objectContaining({
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        studentId: '01991f90-5f6b-7000-8000-000000000004',
+      }),
+    );
   });
 
   it('keeps the expected-class conflict when a move is stale', async () => {
@@ -473,5 +528,131 @@ describe('ProgramClassesService', () => {
     );
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).not.toHaveProperty('institutionalEmail');
+    expect(result.items[0]).not.toHaveProperty('phone');
+  });
+
+  it('enforces privacy for the student viewer themselves in listMyClassMembers', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      listClassEnrollments: jest.fn().mockResolvedValue({
+        items: [
+          {
+            enrollment: {
+              _id: 'enrollment-1',
+              classId: '01991f90-5f6b-7000-8000-000000000002',
+              programId: '01991f90-5f6b-7000-8000-000000000001',
+              status: 'ACTIVE',
+            },
+            profile: {
+              className: 'DHKTPM18BTT',
+              phone: '0889323138',
+              publishedFields: ['institutionalEmail'],
+            },
+            user: {
+              _id: student.id,
+              institutionalCode: '22684551',
+              institutionalEmail: '22684551.hao@student.iuh.edu.vn',
+              name: 'Student Self',
+            },
+          },
+        ],
+        total: 1,
+      }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.listMyClassMembers(student, {});
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toHaveProperty('institutionalEmail', '22684551.hao@student.iuh.edu.vn');
+    expect(result.items[0]).toHaveProperty('className', 'DHKTPM18BTT');
+    expect(result.items[0]).not.toHaveProperty('phone');
+  });
+
+  it('includes phone when student published it in listMyClassMembers', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      listClassEnrollments: jest.fn().mockResolvedValue({
+        items: [
+          {
+            enrollment: {
+              _id: 'enrollment-1',
+              classId: '01991f90-5f6b-7000-8000-000000000002',
+              programId: '01991f90-5f6b-7000-8000-000000000001',
+              status: 'ACTIVE',
+            },
+            profile: {
+              className: 'DHKTPM18BTT',
+              phone: '0889323138',
+              publishedFields: ['institutionalEmail', 'phone'],
+            },
+            user: {
+              _id: student.id,
+              institutionalCode: '22684551',
+              institutionalEmail: '22684551.hao@student.iuh.edu.vn',
+              name: 'Student Self',
+            },
+          },
+        ],
+        total: 1,
+      }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.listMyClassMembers(student, {});
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toHaveProperty('phone', '0889323138');
+  });
+
+  it('returns avatarUrl when student has an avatar in listMyClassMembers', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      listClassEnrollments: jest.fn().mockResolvedValue({
+        items: [
+          {
+            enrollment: {
+              _id: 'enrollment-1',
+              classId: '01991f90-5f6b-7000-8000-000000000002',
+              programId: '01991f90-5f6b-7000-8000-000000000001',
+              status: 'ACTIVE',
+            },
+            profile: null,
+            user: {
+              _id: student.id,
+              avatarUrl: '/api/auth/avatar/student-id-1',
+              institutionalCode: '22684551',
+              institutionalEmail: '22684551.hao@student.iuh.edu.vn',
+              name: 'Student Self',
+            },
+          },
+        ],
+        total: 1,
+      }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.listMyClassMembers(student, {});
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toHaveProperty('avatarUrl', '/api/auth/avatar/student-id-1');
   });
 });

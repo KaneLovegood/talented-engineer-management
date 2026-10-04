@@ -1551,7 +1551,6 @@ export class ProgramCyclesService {
     const owned = await this.studentAchievementModel.countDocuments({
       _id: { $in: achievementIds },
       studentId,
-      status: { $in: ['DRAFT', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
     });
     if (owned !== achievementIds.length) {
       throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');

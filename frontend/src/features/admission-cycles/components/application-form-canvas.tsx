@@ -130,6 +130,7 @@ function RichEditableBlock({
 
 export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
   const queryClient = useQueryClient();
+  const isDraft = cycle.status === 'DRAFT';
 
   // Khởi tạo danh sách blocks từ template hiện tại hoặc template mặc định đã chuẩn hóa
   const [blocks, setBlocks] = useState<CanvasDocumentBlock[]>(() => {
@@ -1077,6 +1078,13 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
       <aside className="w-full shrink-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:sticky lg:top-20 lg:w-[350px]">
         {/* Header Action Tools */}
         <div className="border-b border-slate-100 pb-3">
+          {!isDraft && (
+            <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-800">
+              <span className="font-semibold">Chế độ chỉ xem:</span> Đợt xét tuyển không ở trạng
+              thái Bản nháp. Chỉ có thể chỉnh sửa mẫu đơn khi đợt ở trạng thái Bản nháp (DRAFT).
+            </div>
+          )}
+
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="bg-accent/10 text-accent flex size-7 items-center justify-center rounded-lg">
@@ -1093,9 +1101,13 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               variant="outline"
               size="sm"
               onClick={handleResetToDefault}
-              disabled={saveMutation.isPending}
-              className="h-7 cursor-pointer px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-              title="Khôi phục mẫu chuẩn Phụ lục 1"
+              disabled={saveMutation.isPending || !isDraft}
+              className="h-7 cursor-pointer px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title={
+                !isDraft
+                  ? 'Chỉ có thể khôi phục mẫu đơn khi đợt ở trạng thái Bản nháp (DRAFT)'
+                  : 'Khôi phục mẫu chuẩn Phụ lục 1'
+              }
             >
               <RotateCcw className="mr-1 size-3" /> Bố cục mẫu
             </Button>
@@ -1106,8 +1118,13 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               type="button"
               size="sm"
               onClick={() => saveMutation.mutate(blocks)}
-              disabled={saveMutation.isPending}
-              className="bg-accent hover:bg-accent-strong h-9 w-full cursor-pointer text-xs font-bold text-white shadow-xs"
+              disabled={saveMutation.isPending || !isDraft}
+              className="bg-accent hover:bg-accent-strong h-9 w-full cursor-pointer text-xs font-bold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
+              title={
+                !isDraft
+                  ? 'Chỉ có thể lưu mẫu đơn khi đợt ở trạng thái Bản nháp (DRAFT)'
+                  : undefined
+              }
             >
               <Save className="mr-1.5 size-4" />
               {saveMutation.isPending ? 'Đang lưu bố cục...' : 'Lưu bố cục mới'}
