@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   Menu,
   Pause,
+  PenTool,
   Play,
   Search,
   StopCircle,
@@ -501,6 +502,13 @@ export function AdmissionCycleDetailView({
                         {applications.length}
                       </span>
                     )}
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    onClick={() => router.push(`/dashboard/admission-cycles/${cycleId}/template`)}
+                  >
+                    <PenTool className="size-4" aria-hidden="true" />
+                    <span>Thiết kế mẫu đơn xét tuyển (Canvas)</span>
                   </DropdownMenuItem>
 
                   {((hasUpdatePermission && cycle.status === 'DRAFT') ||

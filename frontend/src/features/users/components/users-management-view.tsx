@@ -278,7 +278,7 @@ export function UsersManagementView() {
                       : [{ code: 'FIT', name: 'Công nghệ thông tin' }]
                     ).map((f) => (
                       <option key={f.code} value={f.code}>
-                        {f.name.startsWith('Khoa') ? f.name : `Khoa ${f.name}`} ({f.code})
+                        {f.name.startsWith('Khoa') ? f.name : `Khoa ${f.name}`}
                       </option>
                     ))
                   )}
@@ -324,7 +324,7 @@ export function UsersManagementView() {
                   ) : (
                     availableMajors.map((m) => (
                       <option key={m.code} value={m.code}>
-                        {m.name} ({m.code})
+                        {m.name}
                       </option>
                     ))
                   )}
@@ -348,7 +348,7 @@ export function UsersManagementView() {
                   className="h-10 w-full cursor-pointer appearance-none rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-9 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
                 >
                   <option value="ACTIVE">Hoạt động</option>
-                  <option value="DISABLED">Vô hiệu hóa</option>
+                  <option value="DISABLED">Đã khóa</option>
                 </select>
                 <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
               </div>
@@ -465,7 +465,7 @@ export function UsersManagementView() {
                             ) : (
                               <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-slate-600">
                                 <span className="size-1.5 shrink-0 rounded-full bg-slate-400" />
-                                Vô hiệu hóa
+                                Đã khóa
                               </span>
                             )}
                           </td>

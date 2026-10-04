@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Award,
+  Calculator,
   Check,
   Clock,
   Download,
@@ -13,9 +14,11 @@ import {
   Filter,
   HelpCircle,
   Loader2,
+  PenLine,
   RotateCcw,
   RotateCw,
   Search,
+  Sparkles,
   X,
   ZoomIn,
   ZoomOut,
@@ -36,6 +39,7 @@ import {
 } from '@/features/achievements/api/achievements.api';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { notification } from '@/lib/notification';
+import { cn } from '@/lib/utils';
 
 interface CriteriaAppraisalTableViewProps {
   cycleId: string;
@@ -1059,9 +1063,9 @@ export function CriteriaAppraisalTableView({
                   <div className="flex w-full shrink-0 flex-col bg-white md:w-[420px]">
                     <div className="flex-1 scrollbar-thin space-y-4 overflow-y-auto p-5 text-xs">
                       {/* 1. THÔNG TIN ĐÃ ĐIỀN */}
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                        <h4 className="mb-2 flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-slate-600 uppercase">
-                          <FileText className="text-accent size-3" /> Thông tin đã điền
+                      <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+                        <h4 className="mb-2.5 flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                          <FileText className="text-accent size-3.5" /> Thông tin đã điền
                         </h4>
                         <div className="space-y-2">
                           {modalDisplayFields.length > 0 ? (
@@ -1076,7 +1080,7 @@ export function CriteriaAppraisalTableView({
                               return (
                                 <div
                                   key={fCode}
-                                  className="flex items-center justify-between border-b border-slate-200/60 pb-1.5"
+                                  className="flex items-center justify-between border-b border-slate-100 pb-1.5 last:border-b-0 last:pb-0"
                                 >
                                   <span className="font-medium text-slate-500">
                                     {cleanColumnLabel(field.label)}:
@@ -1088,7 +1092,7 @@ export function CriteriaAppraisalTableView({
                               );
                             })
                           ) : (
-                            <div className="flex items-center justify-between border-b border-slate-200/60 pb-1.5">
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 last:border-b-0 last:pb-0">
                               <span className="font-medium text-slate-500">Giá trị:</span>
                               <span className="font-mono font-bold text-slate-900">
                                 {viewingCriterionModal.submission.numericValue ??
@@ -1101,141 +1105,237 @@ export function CriteriaAppraisalTableView({
                       </div>
 
                       {/* 2. ĐIỂM TIÊU CHÍ */}
-                      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div
+                        className={cn(
+                          'space-y-3.5 rounded-xl border p-4 shadow-2xs transition-all',
+                          isManualOverride
+                            ? 'border-amber-200/90 bg-amber-50/20'
+                            : 'border-slate-200/90 bg-white',
+                        )}
+                      >
+                        {/* Header: Title + Mode Badge */}
                         <div className="flex items-center justify-between">
-                          <div>
-                            <span className="text-[10px] font-bold tracking-wider text-slate-600 uppercase">
+                          <div className="flex items-center gap-1.5">
+                            <span className="bg-accent/10 text-accent flex size-5.5 items-center justify-center rounded-md">
+                              <Calculator className="size-3.5" />
+                            </span>
+                            <span className="text-[11px] font-bold tracking-wider text-slate-700 uppercase">
                               Điểm tiêu chí
                             </span>
-                            <div className="mt-1 flex items-baseline gap-1.5">
-                              <span className="font-mono text-xl font-bold text-slate-900">
-                                {(
-                                  Number(
-                                    viewingCriterionModal.submission.activeScore ??
-                                      viewingCriterionModal.submission.autoScore,
-                                  ) || 0
-                                ).toFixed(2)}
-                                đ
-                              </span>
-                              <span className="text-xs font-medium text-slate-400">
-                                / {viewingCriterionModal.criterion.maxScore}đ
-                              </span>
-                              {viewingCriterionModal.submission.isAutoScored === false ? (
-                                <span className="ml-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                                  Tự chấm
-                                </span>
-                              ) : (
-                                <span className="ml-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                                  Điểm hệ thống
-                                </span>
-                              )}
-                            </div>
                           </div>
 
-                          {/* Checkbox: Tôi sẽ tự chấm */}
-                          {canApprove && (
-                            <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors select-none hover:bg-slate-50">
-                              <input
-                                type="checkbox"
-                                checked={isManualOverride}
-                                onChange={(e) => {
-                                  const checked = e.target.checked;
-                                  setIsManualOverride(checked);
-                                  if (!checked) {
-                                    setModalCustomScore(viewingCriterionModal.submission.autoScore);
-                                  }
-                                }}
-                                className="accent-accent size-3.5 rounded"
-                              />
-                              <span>Tôi sẽ tự chấm</span>
-                            </label>
+                          {isManualOverride ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              <PenLine className="size-2.5 text-amber-600" />
+                              Tự chấm thủ công
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
+                              <Sparkles className="size-2.5 text-blue-600" />
+                              Điểm hệ thống
+                            </span>
                           )}
                         </div>
 
-                        {/* Self-Scoring Input Box (Hiển thị khi chọn "Tôi sẽ tự chấm") */}
-                        {isManualOverride && canApprove && (
-                          <div className="space-y-2 border-t border-slate-200/80 pt-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-medium text-slate-600">
-                                Điểm tự chấm:
+                        {/* Segmented Switch: Tự động vs Chấm thủ công (Chỉ hiển thị cho người có quyền thẩm định) */}
+                        {canApprove && (
+                          <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-[11px] font-semibold">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isManualOverride) {
+                                  if (viewingCriterionModal.submission.isAutoScored === false) {
+                                    updateScoreMutation.mutate({
+                                      applicationId: viewingCriterionModal.row.applicationId,
+                                      criterionCode: viewingCriterionModal.criterion.code,
+                                      score: viewingCriterionModal.submission.autoScore,
+                                      isAutoScored: true,
+                                    });
+                                  }
+                                  setIsManualOverride(false);
+                                  setModalCustomScore(viewingCriterionModal.submission.autoScore);
+                                }
+                              }}
+                              className={cn(
+                                'flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 transition-all select-none',
+                                !isManualOverride
+                                  ? 'bg-white font-bold text-blue-900 shadow-2xs'
+                                  : 'text-slate-500 hover:text-slate-900',
+                              )}
+                            >
+                              <Sparkles className="size-3 text-blue-600" />
+                              <span>Hệ thống tự động</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsManualOverride(true);
+                              }}
+                              className={cn(
+                                'flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 transition-all select-none',
+                                isManualOverride
+                                  ? 'bg-white font-bold text-amber-900 shadow-2xs'
+                                  : 'text-slate-500 hover:text-slate-900',
+                              )}
+                            >
+                              <PenLine className="size-3 text-amber-600" />
+                              <span>Chấm thủ công</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Mode View: Automatic Readout vs Manual Input */}
+                        {!isManualOverride ? (
+                          <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 px-4 py-3">
+                            <div>
+                              <span className="text-[11px] font-medium text-slate-500">
+                                Điểm áp dụng:
                               </span>
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={viewingCriterionModal.criterion.maxScore}
-                                  step={0.1}
-                                  value={modalCustomScore}
-                                  onChange={(e) => {
-                                    const val = Math.min(
-                                      viewingCriterionModal.criterion.maxScore,
-                                      Math.max(0, Number(e.target.value) || 0),
-                                    );
-                                    setModalCustomScore(val);
-                                  }}
-                                  className="focus:border-accent h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 font-mono text-xs font-bold text-slate-900 focus:outline-none"
-                                />
-                                <span className="text-xs font-medium text-slate-400">
+                              <div className="mt-0.5 flex items-baseline gap-1">
+                                <span className="font-mono text-2xl font-black tracking-tight text-slate-900">
+                                  {(
+                                    Number(
+                                      viewingCriterionModal.submission.activeScore ??
+                                        viewingCriterionModal.submission.autoScore,
+                                    ) || 0
+                                  ).toFixed(2)}
+                                </span>
+                                <span className="font-mono text-xs font-semibold text-slate-400">
                                   / {viewingCriterionModal.criterion.maxScore}đ
                                 </span>
                               </div>
                             </div>
 
-                            <div className="flex items-center justify-end gap-1.5 pt-1">
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => {
-                                  updateScoreMutation.mutate({
-                                    applicationId: viewingCriterionModal.row.applicationId,
-                                    criterionCode: viewingCriterionModal.criterion.code,
-                                    score: modalCustomScore,
-                                    isAutoScored: false,
-                                  });
-                                }}
-                                disabled={updateScoreMutation.isPending}
-                                className="h-7 px-3 text-xs font-semibold"
-                              >
-                                <Check className="mr-1 size-3" />
-                                Lưu điểm
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  updateScoreMutation.mutate({
-                                    applicationId: viewingCriterionModal.row.applicationId,
-                                    criterionCode: viewingCriterionModal.criterion.code,
-                                    score: viewingCriterionModal.submission.autoScore,
-                                    isAutoScored: true,
-                                  });
-                                  setIsManualOverride(false);
-                                  setModalCustomScore(viewingCriterionModal.submission.autoScore);
-                                }}
-                                disabled={updateScoreMutation.isPending}
-                                className="h-7 text-xs text-slate-600"
-                              >
-                                <RotateCcw className="mr-1 size-3 text-slate-400" />
-                                Khôi phục
-                              </Button>
+                            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                              <Check className="size-3 text-emerald-600" /> Tự động tính hợp lệ
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="space-y-3 rounded-xl border border-amber-200/80 bg-white p-3.5 shadow-2xs">
+                            <div className="flex items-center justify-between">
+                              <label className="text-[11px] font-bold text-slate-700">
+                                Nhập điểm tự chấm:
+                              </label>
+                              <span className="text-[11px] text-slate-400">
+                                Tối đa:{' '}
+                                <span className="font-mono font-bold text-slate-700">
+                                  {viewingCriterionModal.criterion.maxScore}đ
+                                </span>
+                              </span>
                             </div>
+
+                            <div className="relative">
+                              <input
+                                type="number"
+                                min={0}
+                                max={viewingCriterionModal.criterion.maxScore}
+                                step={0.1}
+                                value={modalCustomScore}
+                                onChange={(e) => {
+                                  const val = Math.min(
+                                    viewingCriterionModal.criterion.maxScore,
+                                    Math.max(0, Number(e.target.value) || 0),
+                                  );
+                                  setModalCustomScore(val);
+                                }}
+                                className="focus:border-accent focus:ring-accent/15 h-10 w-full rounded-lg border border-slate-300 bg-slate-50/50 pr-14 pl-3 font-mono text-base font-bold text-slate-900 shadow-2xs transition-colors focus:bg-white focus:ring-2 focus:outline-none"
+                                placeholder="0.0"
+                              />
+                              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs font-bold text-slate-400">
+                                / {viewingCriterionModal.criterion.maxScore}đ
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between text-[11px] text-slate-500">
+                              <span>
+                                Điểm gốc hệ thống:{' '}
+                                <span className="font-mono font-semibold text-slate-700">
+                                  {(
+                                    Number(viewingCriterionModal.submission.autoScore) || 0
+                                  ).toFixed(2)}
+                                  đ
+                                </span>
+                              </span>
+                              {modalCustomScore !== viewingCriterionModal.submission.autoScore && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setModalCustomScore(viewingCriterionModal.submission.autoScore)
+                                  }
+                                  className="text-accent cursor-pointer font-medium hover:underline"
+                                >
+                                  Lấy lại điểm gốc
+                                </button>
+                              )}
+                            </div>
+
+                            {canApprove && (
+                              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                                {viewingCriterionModal.submission.isAutoScored === false && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      updateScoreMutation.mutate({
+                                        applicationId: viewingCriterionModal.row.applicationId,
+                                        criterionCode: viewingCriterionModal.criterion.code,
+                                        score: viewingCriterionModal.submission.autoScore,
+                                        isAutoScored: true,
+                                      });
+                                      setIsManualOverride(false);
+                                      setModalCustomScore(
+                                        viewingCriterionModal.submission.autoScore,
+                                      );
+                                    }}
+                                    disabled={updateScoreMutation.isPending}
+                                    className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                                  >
+                                    <RotateCcw className="mr-1.5 size-3 text-slate-400" />
+                                    Khôi phục tự động
+                                  </Button>
+                                )}
+
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => {
+                                    updateScoreMutation.mutate({
+                                      applicationId: viewingCriterionModal.row.applicationId,
+                                      criterionCode: viewingCriterionModal.criterion.code,
+                                      score: modalCustomScore,
+                                      isAutoScored: false,
+                                    });
+                                  }}
+                                  disabled={updateScoreMutation.isPending}
+                                  className="h-8 cursor-pointer bg-[#002b6b] px-4 text-xs font-bold text-white shadow-2xs hover:bg-[#1a428a]"
+                                >
+                                  {updateScoreMutation.isPending ? (
+                                    <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                                  ) : (
+                                    <Check className="mr-1.5 size-3.5" />
+                                  )}
+                                  Lưu điểm tự chấm
+                                </Button>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
 
                       {/* 3. THẨM ĐỊNH KẾT QUẢ TIÊU CHÍ (Đạt / Cần bổ sung / Không đạt & Nhận xét) */}
                       {viewingCriterionModal.submission.achievementId && (
-                        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                        <div className="space-y-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
                           <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-bold tracking-wider text-slate-600 uppercase">
+                            <span className="text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                               Kết quả thẩm định
                             </span>
                             <select
                               value={modalReviewStatus}
                               disabled={!canApprove || reviewAchievementMutation.isPending}
                               onChange={(e) => setModalReviewStatus(e.target.value)}
-                              className="focus:border-accent h-7.5 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800 focus:outline-none"
+                              className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 shadow-2xs focus:outline-none"
                             >
                               <option value="PENDING">Chờ thẩm định</option>
                               <option value="APPROVED">Hợp lệ (Đạt)</option>
@@ -1254,7 +1354,7 @@ export function CriteriaAppraisalTableView({
                               value={modalReviewComment}
                               onChange={(e) => setModalReviewComment(e.target.value)}
                               placeholder="Nhập lý do hoặc yêu cầu bổ sung nếu có..."
-                              className="focus:border-accent w-full resize-none rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
+                              className="focus:border-accent w-full resize-none rounded-lg border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none"
                             />
                           </div>
 
@@ -1273,9 +1373,13 @@ export function CriteriaAppraisalTableView({
                                   });
                                 }}
                                 disabled={reviewAchievementMutation.isPending}
-                                className="h-7 text-xs font-semibold text-slate-700"
+                                className="h-8 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
                               >
-                                <Check className="mr-1 size-3 text-emerald-600" />
+                                {reviewAchievementMutation.isPending ? (
+                                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="mr-1.5 size-3.5 text-emerald-600" />
+                                )}
                                 Lưu kết quả thẩm định
                               </Button>
                             </div>

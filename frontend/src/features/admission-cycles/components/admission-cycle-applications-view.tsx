@@ -56,7 +56,6 @@ import {
   admissionCycleErrorMessage,
   confirmPaperApplication,
 } from '@/features/admission-cycles/api/admission-cycles.api';
-import { ApplicationFormCanvas } from '@/features/admission-cycles/components/application-form-canvas';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { PaperApplicationDialog } from '@/features/admission-cycles/components/paper-application-dialog';
 import {
@@ -254,20 +253,14 @@ export function AdmissionCycleApplicationsView() {
   const tabParam = searchParams.get('tab');
   const initialStatusParam = searchParams.get('status') || 'ALL';
 
-  const [activeCycleTab, setActiveCycleTab] = useState<
-    'APPLICATIONS' | 'CRITERIA_APPRAISAL' | 'FORM_CANVAS'
-  >(() => {
-    return tabParam === 'template' || tabParam === 'canvas'
-      ? 'FORM_CANVAS'
-      : tabParam === 'criteria'
-        ? 'CRITERIA_APPRAISAL'
-        : 'APPLICATIONS';
-  });
+  const [activeCycleTab, setActiveCycleTab] = useState<'APPLICATIONS' | 'CRITERIA_APPRAISAL'>(
+    () => {
+      return tabParam === 'criteria' ? 'CRITERIA_APPRAISAL' : 'APPLICATIONS';
+    },
+  );
 
   useEffect(() => {
-    if (tabParam === 'template' || tabParam === 'canvas') {
-      setActiveCycleTab('FORM_CANVAS');
-    } else if (tabParam === 'criteria') {
+    if (tabParam === 'criteria') {
       setActiveCycleTab('CRITERIA_APPRAISAL');
     }
   }, [tabParam]);
@@ -964,19 +957,6 @@ export function AdmissionCycleApplicationsView() {
               Bảng điểm
             </span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveCycleTab('FORM_CANVAS')}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-              activeCycleTab === 'FORM_CANVAS'
-                ? 'border-accent text-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <PenTool className="size-4" />
-            <span>Mẫu đơn xét tuyển (Canvas)</span>
-          </button>
         </div>
 
         {activeCycleTab === 'APPLICATIONS' ? (
@@ -1333,10 +1313,8 @@ export function AdmissionCycleApplicationsView() {
               </div>
             )}
           </div>
-        ) : activeCycleTab === 'CRITERIA_APPRAISAL' ? (
-          <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
         ) : (
-          <ApplicationFormCanvas cycle={cycle} />
+          <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
         )}
 
         {/* FULL EVALUATION & SCORING WORKSPACE OVERLAY */}

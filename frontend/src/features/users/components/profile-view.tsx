@@ -100,6 +100,8 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
     mutationFn: (input: UpdateMyProfileInput) => updateMyStudentProfile(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.myProfile() });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.myClassMembers() });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.myClass() });
       notification.success('Đã lưu thông tin hồ sơ và cài đặt quyền riêng tư thành công.');
     },
     onError: (error) => {
@@ -529,7 +531,9 @@ export function ProfileView() {
 
               <StudentContactInfoForm
                 key={
-                  studentProfile ? `${studentProfile.phone}-${studentProfile.className}` : 'empty'
+                  studentProfile
+                    ? `${studentProfile.id}-${studentProfile.phone}-${studentProfile.className}-${studentProfile.publishedFields?.join(',')}`
+                    : 'empty'
                 }
                 initialProfile={studentProfile}
               />
