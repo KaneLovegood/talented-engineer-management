@@ -1,41 +1,120 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Archive, Eye, GraduationCap, Plus, RotateCcw, Search } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  CalendarPlus,
+  Edit,
+  Eye,
+  FileText,
+  GraduationCap,
+  LoaderCircle,
+  MoreVertical,
+  PauseCircle,
+  PlayCircle,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { updateProgramStatus } from '@/features/programs/api/programs.api';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 import {
   paginatedProgramsQueryOptions,
   programCreationOptionsQueryOptions,
+  programQueryKeys,
 } from '@/features/programs/hooks/programs.queries';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { notification } from '@/lib/notification';
 
-const programFilterStatuses = ['ALL', 'DRAFT', 'ACTIVE', 'INACTIVE'] as const;
+// Quy ước mã khóa: entryYear = ENTRY_COHORT_YEAR_BASE + N với mã K<N>
+// (đồng bộ với parseEntryCohortCode ở backend).
+const ENTRY_COHORT_YEAR_BASE = 2004;
+
+const programTabs = [
+  { icon: FileText, key: 'draft', label: 'Bản nháp', status: 'DRAFT' },
+  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động', status: 'ACTIVE' },
+  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động', status: 'INACTIVE' },
+] as const;
+
+type ProgramTabKey = (typeof programTabs)[number]['key'];
+
+const emptyStateTitles: Record<ProgramTabKey, string> = {
+  active: 'Chưa có chương trình đang hoạt động nào',
+  draft: 'Chưa có chương trình bản nháp nào',
+  inactive: 'Chưa có chương trình ngừng hoạt động nào',
+};
+
+const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE'> = {
+  active: 'ACTIVE',
+  draft: 'DRAFT',
+  inactive: 'INACTIVE',
+};
 
 export function ProgramsView() {
-  const { user, isSystemAdmin, canCreate, canRead } = useRbac();
+  const { user, isSystemAdmin, canCreate, canRead, canUpdate, canDelete } = useRbac();
   const isSystemAdministrator = isSystemAdmin;
   const userDefaultFacultyCode = user?.facultyCodes?.[0] ?? 'FIT';
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
-  const [{ archived, cohort, faculty, q: query, status, year }, setFilters] = useQueryStates({
-    archived: parseAsStringLiteral(['current', 'archived']).withDefault('current'),
+  const canEditProgram = (program: ProgramSummary) =>
+    canUpdate('PROGRAM', { facultyCode: program.facultyCode, majorCode: program.majorCode });
+  const canDeleteProgram = (program: ProgramSummary) =>
+    canDelete('PROGRAM', { facultyCode: program.facultyCode, majorCode: program.majorCode });
+  const canCreateCycle = (program: ProgramSummary) =>
+    canCreate('PROGRAM_CYCLE', {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+    }) || canCreate('PROGRAM', { facultyCode: program.facultyCode, majorCode: program.majorCode });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) =>
+      updateProgramStatus(id, status),
+    onError: (error) => {
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể cập nhật trạng thái chương trình.' }),
+      );
+    },
+    onSuccess: (_, variables) => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success(
+        variables.status === 'ACTIVE'
+          ? 'Đã kích hoạt chương trình thành công.'
+          : 'Đã tạm dừng chương trình thành công.',
+      );
+    },
+  });
+
+  const [{ cohort, faculty, q: query, tab, year }, setFilters] = useQueryStates({
     cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
-    status: parseAsStringLiteral(programFilterStatuses).withDefault('ALL'),
+    tab: parseAsStringLiteral(['draft', 'active', 'inactive'] as const).withDefault('active'),
     year: parseAsString.withDefault('ALL'),
   });
+
+  const activeStatusFilter = programTabStatuses[tab];
 
   const effectiveFacultyFilter = isSystemAdministrator ? faculty : userDefaultFacultyCode;
 
@@ -49,13 +128,12 @@ export function ProgramsView() {
 
   const programsQuery = useQuery(
     paginatedProgramsQueryOptions({
-      archived: archived === 'archived',
       cohort: cohort !== 'ALL' ? cohort : undefined,
       facultyCode: effectiveFacultyFilter !== 'ALL' ? effectiveFacultyFilter : undefined,
       limit: ITEMS_PER_PAGE,
       page,
       q: query.trim() || undefined,
-      status: status !== 'ALL' ? status : undefined,
+      status: activeStatusFilter,
       year: year !== 'ALL' ? year : undefined,
     }),
   );
@@ -91,7 +169,10 @@ export function ProgramsView() {
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
     for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-      set.add(`K${y}`);
+      const cohortNumber = y - ENTRY_COHORT_YEAR_BASE;
+      if (cohortNumber > 0) {
+        set.add(`K${cohortNumber}`);
+      }
     }
     for (const p of programs) {
       if (p.entryCohortCode) {
@@ -120,7 +201,7 @@ export function ProgramsView() {
 
   useEffect(() => {
     setPage(1);
-  }, [cohort, effectiveFacultyFilter, query, status, year, archived]);
+  }, [cohort, effectiveFacultyFilter, query, year, tab]);
 
   useEffect(() => {
     if (page > totalPages && totalPages > 0) {
@@ -130,7 +211,6 @@ export function ProgramsView() {
 
   const isFilterActive =
     Boolean(query.trim()) ||
-    status !== 'ALL' ||
     (isSystemAdministrator && faculty !== 'ALL') ||
     cohort !== 'ALL' ||
     year !== 'ALL';
@@ -141,7 +221,6 @@ export function ProgramsView() {
       cohort: 'ALL',
       faculty: 'ALL',
       q: null,
-      status: 'ALL',
       year: 'ALL',
     });
   };
@@ -153,34 +232,6 @@ export function ProgramsView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Top Navigation Tabs */}
-        <div className="border-line-strong flex border-b" aria-label="Danh sách chương trình">
-          <button
-            type="button"
-            onClick={() => void setFilters({ archived: 'current' })}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition ${
-              archived === 'current'
-                ? 'border-accent text-accent font-semibold'
-                : 'text-fg-subtle hover:text-fg border-transparent'
-            }`}
-          >
-            <GraduationCap className="size-4" />
-            Hiện tại
-          </button>
-          <button
-            type="button"
-            onClick={() => void setFilters({ archived: 'archived' })}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition ${
-              archived === 'archived'
-                ? 'border-accent text-accent font-semibold'
-                : 'text-fg-subtle hover:text-fg border-transparent'
-            }`}
-          >
-            <Archive className="size-4" />
-            Lưu trữ
-          </button>
-        </div>
-
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -206,6 +257,38 @@ export function ProgramsView() {
           )}
         </div>
 
+        {/* Top Navigation Tabs by program status */}
+        <div
+          className="border-line-strong flex overflow-x-auto border-b"
+          aria-label="Danh sách chương trình"
+          role="tablist"
+        >
+          {programTabs.map((programTab) => {
+            const Icon = programTab.icon;
+            const isSelected = tab === programTab.key;
+            return (
+              <button
+                key={programTab.key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setPage(1);
+                  void setFilters({ tab: programTab.key });
+                }}
+                className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium whitespace-nowrap transition ${
+                  isSelected
+                    ? 'border-accent text-accent font-semibold'
+                    : 'text-fg-subtle hover:text-fg border-transparent'
+                }`}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {programTab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -227,7 +310,7 @@ export function ProgramsView() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-4">
+            <div className="relative sm:col-span-2 lg:col-span-6">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -309,25 +392,6 @@ export function ProgramsView() {
                     {y}
                   </option>
                 ))}
-              </select>
-            </div>
-
-            {/* Status Select */}
-            <div className="lg:col-span-2">
-              <select
-                value={status}
-                onChange={(event) =>
-                  void setFilters({
-                    status: event.target.value as (typeof programFilterStatuses)[number],
-                  })
-                }
-                aria-label="Lọc theo trạng thái"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-              >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="ACTIVE">Đang hoạt động</option>
-                <option value="DRAFT">Bản nháp</option>
-                <option value="INACTIVE">Ngừng hoạt động</option>
               </select>
             </div>
           </div>
@@ -445,9 +509,9 @@ export function ProgramsView() {
                           <ProgramStatusBadge status={program.status} variant="dot" />
                         </td>
 
-                        {/* Actions (Chỉ nút xem chi tiết) */}
+                        {/* Actions (Xem nhanh + menu 3 chấm) */}
                         <td className="px-4 py-3.5 text-right">
-                          <div className="flex items-center justify-end">
+                          <div className="flex items-center justify-end gap-1">
                             <Link
                               href={`/dashboard/programs/${program.id}`}
                               title="Xem chi tiết chương trình"
@@ -456,6 +520,132 @@ export function ProgramsView() {
                             >
                               <Eye className="size-4" />
                             </Link>
+                            {(canEditProgram(program) ||
+                              canCreateCycle(program) ||
+                              canDeleteProgram(program)) && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  type="button"
+                                  onClick={(e) => e.stopPropagation()}
+                                  title="Thao tác khác"
+                                  aria-label={`Thao tác khác với chương trình ${program.name}`}
+                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[state=open]:bg-slate-100"
+                                >
+                                  <MoreVertical className="size-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent side="bottom" align="end" className="w-56">
+                                  <DropdownMenuItem
+                                    onClick={() => router.push(`/dashboard/programs/${program.id}`)}
+                                  >
+                                    <Eye className="size-4 text-slate-500" aria-hidden="true" />
+                                    <span>Xem chi tiết</span>
+                                  </DropdownMenuItem>
+                                  {canEditProgram(program) && (
+                                    <DropdownMenuItem
+                                      title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
+                                      onClick={() =>
+                                        router.push(`/dashboard/programs/${program.id}?edit=1`)
+                                      }
+                                    >
+                                      <Edit className="size-4 text-slate-500" aria-hidden="true" />
+                                      <span>Chỉnh sửa chương trình</span>
+                                    </DropdownMenuItem>
+                                  )}
+                                  {canEditProgram(program) && (
+                                    <DropdownMenuItem
+                                      disabled={statusMutation.isPending}
+                                      title={
+                                        isActive
+                                          ? 'Tạm dừng chương trình — Ngừng tiếp nhận sinh viên và tạo đợt xét duyệt mới'
+                                          : 'Kích hoạt lại chương trình — Cho phép mở các đợt xét duyệt và tiếp nhận sinh viên mới'
+                                      }
+                                      onClick={() =>
+                                        statusMutation.mutate({
+                                          id: program.id,
+                                          status: isActive ? 'INACTIVE' : 'ACTIVE',
+                                        })
+                                      }
+                                    >
+                                      {statusMutation.isPending ? (
+                                        <>
+                                          <LoaderCircle
+                                            className="size-4 animate-spin text-slate-400"
+                                            aria-hidden="true"
+                                          />
+                                          <span>Đang cập nhật...</span>
+                                        </>
+                                      ) : isActive ? (
+                                        <>
+                                          <PauseCircle
+                                            className="size-4 text-amber-600"
+                                            aria-hidden="true"
+                                          />
+                                          <span>Tạm dừng chương trình</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <PlayCircle
+                                            className="size-4 text-emerald-600"
+                                            aria-hidden="true"
+                                          />
+                                          <span>Kích hoạt chương trình</span>
+                                        </>
+                                      )}
+                                    </DropdownMenuItem>
+                                  )}
+                                  {canCreateCycle(program) && (
+                                    <DropdownMenuItem
+                                      disabled={!isActive}
+                                      title={
+                                        isActive
+                                          ? 'Tạo đợt xét tuyển hoặc đánh giá mới cho chương trình này'
+                                          : 'Chỉ chương trình đang hoạt động mới được tạo đợt xét duyệt'
+                                      }
+                                      onClick={() =>
+                                        router.push(
+                                          `/dashboard/admission-cycles/new?programId=${program.id}`,
+                                        )
+                                      }
+                                    >
+                                      <CalendarPlus
+                                        className="text-primary size-4"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Thêm đợt xét duyệt</span>
+                                    </DropdownMenuItem>
+                                  )}
+                                  {canDeleteProgram(program) && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem
+                                        destructive
+                                        disabled={isActive}
+                                        title={
+                                          isActive
+                                            ? 'Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.'
+                                            : 'Xóa vĩnh viễn chương trình và toàn bộ dữ liệu liên quan'
+                                        }
+                                        onClick={() => {
+                                          if (isActive) {
+                                            notification.warning(
+                                              'Hãy ngừng hoạt động chương trình trước khi xóa.',
+                                            );
+                                            return;
+                                          }
+                                          router.push(`/dashboard/programs/${program.id}?delete=1`);
+                                        }}
+                                      >
+                                        <Trash2
+                                          className="size-4 shrink-0 text-rose-600"
+                                          aria-hidden="true"
+                                        />
+                                        <span>Xóa chương trình</span>
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -484,10 +674,10 @@ export function ProgramsView() {
               <GraduationCap aria-hidden="true" className="size-6" />
             </span>
             <h2 className="font-heading mt-4 text-lg font-semibold text-slate-900">
-              {programs.length ? 'Không có chương trình phù hợp' : 'Chưa có chương trình nào'}
+              {isFilterActive ? 'Không có chương trình phù hợp' : emptyStateTitles[tab]}
             </h2>
             <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
-              {programs.length
+              {isFilterActive
                 ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
                 : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
             </p>

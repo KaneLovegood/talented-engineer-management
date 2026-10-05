@@ -47,13 +47,13 @@ export class EnrollmentsRepository {
     // ponytail: serialize allocation per Program; use per-class reservations if contention grows.
     const program = await this.programModel
       .findOneAndUpdate(
-        { _id: programId, archivedAt: null },
+        { _id: programId },
         { $inc: { allocationRevision: 1 } },
         { session, returnDocument: 'after' },
       )
       .exec();
     if (!program) {
-      throw new ConflictException('Chương trình không tồn tại hoặc đã được lưu trữ.');
+      throw new ConflictException('Chương trình không tồn tại.');
     }
   }
 

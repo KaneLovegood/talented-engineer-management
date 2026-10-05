@@ -211,8 +211,6 @@ export function SystemTemplatesLibraryView({
 
   return (
     <Page>
-      {topNav}
-
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
@@ -237,6 +235,8 @@ export function SystemTemplatesLibraryView({
           </Button>
         )}
       </div>
+
+      {topNav}
 
       {/* Filter Card */}
       <section className="mt-6 rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">

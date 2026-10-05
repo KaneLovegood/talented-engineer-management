@@ -215,13 +215,11 @@ async function check() {
     });
     assert.equal(detail.enrollment.class, null);
     assert.equal(detail.enrollment.classId, 'target');
-    await programs.updateOne(
-      { _id: 'program' },
-      { $set: { status: 'INACTIVE', archivedAt: new Date() } },
-    );
-    await assert.rejects(classRepository.createClass('program', 'NEW', 'New', 30), { status: 409 });
+    await programs.updateOne({ _id: 'program' }, { $set: { status: 'INACTIVE' } });
+    await classRepository.createClass('program', 'NEW', 'New', 30);
+    assert.equal(await classes.countDocuments({ code: 'NEW' }), 1);
     console.log(
-      'Passed: draft cohort persistence, uniqueness, status audit, 100-student batch, idempotency, overflow rollback, last-seat concurrency, deleted class history, archived Program guard.',
+      'Passed: draft cohort persistence, uniqueness, status audit, 100-student batch, idempotency, overflow rollback, last-seat concurrency, deleted class history.',
     );
   } finally {
     try {
