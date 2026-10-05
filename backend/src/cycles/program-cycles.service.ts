@@ -282,12 +282,12 @@ export class ProgramCyclesService {
     if (this.canManageCycles(user)) {
       const programs = await this.programModel
         .find(this.programsService.buildScopeFilter(user))
-        .select({ _id: 1 })
+        .select({ _id: 1, entryCohortCode: 1 })
         .lean()
         .exec();
-      filter.programId = { $in: programs.map((program) => program._id) };
+      let allowedProgramIds = programs.map((program) => program._id);
       if (query.programId) {
-        if (!programs.some((program) => program._id === query.programId)) {
+        if (!allowedProgramIds.includes(query.programId)) {
           return query.page
             ? {
                 items: [],
@@ -302,8 +302,18 @@ export class ProgramCyclesService {
               }
             : [];
         }
-        filter.programId = query.programId;
+        allowedProgramIds = [query.programId];
       }
+      if (query.cohort && query.cohort !== 'ALL') {
+        const normalizedCohort = query.cohort.trim().toUpperCase();
+        const cohortProgramIds = new Set(
+          programs
+            .filter((program) => (program.entryCohortCode ?? '').toUpperCase() === normalizedCohort)
+            .map((program) => program._id),
+        );
+        allowedProgramIds = allowedProgramIds.filter((id) => cohortProgramIds.has(id));
+      }
+      filter.programId = { $in: allowedProgramIds };
       if (query.status) {
         if (query.status === 'ENDED') {
           filter.$or = [
@@ -1111,7 +1121,7 @@ export class ProgramCyclesService {
     if (!program || !this.canManageProgram(user, program)) {
       throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
     }
-    if (program.status !== 'ACTIVE' || program.archivedAt) {
+    if (program.status !== 'ACTIVE') {
       throw new ConflictException('Chương trình phải ở trạng thái hoạt động để mở đợt xét tuyển.');
     }
     return program;

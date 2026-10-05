@@ -98,7 +98,6 @@ export class ProgramsService {
         classCapacitiesByProgramId.get(program._id.toString()) ?? []
       ).reduce<number>((total, capacity) => total + (capacity ?? 0), 0);
       return {
-        archivedAt: program.archivedAt?.toISOString() ?? null,
         code: program.code,
         createdAt: program.createdAt.toISOString(),
         description: program.description,
@@ -117,44 +116,39 @@ export class ProgramsService {
     });
   }
 
-  async listPrograms(user: AuthUser, query: ListProgramsQueryDto | boolean = {}) {
-    const isLegacyBoolean = typeof query === 'boolean';
-    const archived = isLegacyBoolean ? query : query.archived === 'true';
+  async listPrograms(user: AuthUser, query: ListProgramsQueryDto = {}) {
     const filter: Record<string, unknown> = {
       ...this.buildScopeFilter(user),
-      archivedAt: archived ? { $ne: null } : null,
     };
 
-    if (!isLegacyBoolean) {
-      if (query.facultyCode && query.facultyCode !== 'ALL') {
-        filter.facultyCode = query.facultyCode;
-      }
-      if (query.status && query.status !== 'ALL') {
-        filter.status = query.status;
-      }
-      if (query.cohort && query.cohort !== 'ALL') {
-        const cohort = query.cohort.trim().toUpperCase();
-        filter.entryCohortCode = { $regex: new RegExp(`^${cohort}$`, 'i') };
-      }
-      if (query.year && query.year !== 'ALL') {
-        const yr = Number(query.year);
-        if (!Number.isNaN(yr)) {
-          filter.entryYear = yr;
-        }
-      }
-      if (query.q?.trim()) {
-        const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-        filter.$or = [
-          { name: qRegex },
-          { code: qRegex },
-          { majorCode: qRegex },
-          { facultyCode: qRegex },
-          { entryCohortCode: qRegex },
-        ];
+    if (query.facultyCode && query.facultyCode !== 'ALL') {
+      filter.facultyCode = query.facultyCode;
+    }
+    if (query.status && query.status !== 'ALL') {
+      filter.status = query.status;
+    }
+    if (query.cohort && query.cohort !== 'ALL') {
+      const cohort = query.cohort.trim().toUpperCase();
+      filter.entryCohortCode = { $regex: new RegExp(`^${cohort}$`, 'i') };
+    }
+    if (query.year && query.year !== 'ALL') {
+      const yr = Number(query.year);
+      if (!Number.isNaN(yr)) {
+        filter.entryYear = yr;
       }
     }
+    if (query.q?.trim()) {
+      const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [
+        { name: qRegex },
+        { code: qRegex },
+        { majorCode: qRegex },
+        { facultyCode: qRegex },
+        { entryCohortCode: qRegex },
+      ];
+    }
 
-    const isPaginated = !isLegacyBoolean && query.page !== undefined;
+    const isPaginated = query.page !== undefined;
     if (isPaginated) {
       const page = Math.max(1, query.page ?? 1);
       const limit = Math.max(1, query.limit ?? 20);
@@ -262,10 +256,6 @@ export class ProgramsService {
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
     }
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi thay đổi trạng thái.');
-    }
-
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
@@ -298,10 +288,6 @@ export class ProgramsService {
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
     }
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
-    }
-
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
@@ -484,9 +470,6 @@ export class ProgramsService {
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
     }
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi xóa.');
-    }
     if (program.status === 'ACTIVE') {
       throw new ConflictException('Hãy ngừng hoạt động chương trình trước khi xóa.');
     }
@@ -524,33 +507,6 @@ export class ProgramsService {
     );
     await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
     return { message: 'Đã xóa chương trình thành công.' };
-  }
-
-  async setArchived(id: string, user: AuthUser, archived: boolean) {
-    const program = await this.programsRepository.findProgramById(id);
-    if (
-      !program ||
-      !(
-        user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-        (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode))
-      )
-    ) {
-      throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
-    }
-    if (program.status !== 'INACTIVE') {
-      throw new ConflictException(
-        'Chỉ có thể lưu trữ hoặc khôi phục chương trình đã ngừng hoạt động.',
-      );
-    }
-    const updated = await this.programsRepository.setArchivedAt(
-      id,
-      archived ? new Date() : null,
-      user,
-    );
-    if (!updated) {
-      throw new ConflictException('Trạng thái lưu trữ đã thay đổi. Vui lòng tải lại danh sách.');
-    }
-    return { archivedAt: updated.archivedAt?.toISOString() ?? null, id, status: updated.status };
   }
 
   buildScopeFilter(user: AuthUser): ProgramScopeFilter {

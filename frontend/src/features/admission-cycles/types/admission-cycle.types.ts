@@ -129,6 +129,7 @@ export interface PaginatedAdmissionCyclesResponse {
 }
 
 export interface ListAdmissionCyclesParams {
+  cohort?: string;
   limit?: number;
   page?: number;
   programId?: string;

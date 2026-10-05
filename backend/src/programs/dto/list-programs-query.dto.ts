@@ -3,10 +3,6 @@ import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class ListProgramsQueryDto {
   @IsOptional()
-  @IsString()
-  archived?: string;
-
-  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)

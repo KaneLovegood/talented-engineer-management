@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -311,6 +311,32 @@ export function ProgramDetailView() {
     initFormStates();
     setIsEditing(false);
   };
+
+  // Deep-link intents from the programs list row menu (?edit=1 / ?delete=1).
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    if (program && searchParams.get('edit') === '1' && canEditProgram && !isEditing) {
+      handleStartEdit();
+      router.replace(`/dashboard/programs/${program.id}`, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program, canEditProgram, searchParams]);
+  useEffect(() => {
+    if (
+      program &&
+      searchParams.get('delete') === '1' &&
+      canDeleteProgram &&
+      program.status !== 'ACTIVE' &&
+      !isDeleteModalOpen
+    ) {
+      setDeletePassword('');
+      setDeleteAdminReason('');
+      setDeleteError(null);
+      setIsDeleteModalOpen(true);
+      router.replace(`/dashboard/programs/${program.id}`, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program, canDeleteProgram, searchParams]);
 
   const handleFacultyChange = (newFaculty: string) => {
     setSelectedFacultyCode(newFaculty);
@@ -697,7 +723,7 @@ export function ProgramDetailView() {
     program.majorName;
 
   return (
-    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">

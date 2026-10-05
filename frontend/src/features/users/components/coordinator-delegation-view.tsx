@@ -2,12 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   BookOpen,
   CheckSquare,
   Edit2,
-  Filter,
-  LoaderCircle,
   Mail,
   RotateCcw,
   Search,
@@ -15,7 +12,6 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -23,6 +19,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { UserAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -98,387 +95,292 @@ export function CoordinatorDelegationView() {
     return <AccessDeniedView />;
   }
 
-  return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="space-y-5">
-          {/* Header */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-                <UserCheck className="size-5" />
-              </div>
-              <div>
-                <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                  Quản lý Người phụ trách
-                </h1>
-              </div>
-            </div>
+  const isLoading = coordinatorsQuery.isPending;
 
-            {/* Create / Add Coordinator Button */}
-            {canCreateCoordinator && (
+  return (
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
+              <UserCheck className="size-5" />
+            </div>
+            <div>
+              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
+                Quản lý Người phụ trách
+              </h1>
+            </div>
+          </div>
+
+          {canCreateCoordinator && (
+            <Button
+              type="button"
+              onClick={() => setIsAddOpen(true)}
+              title="Thêm người phụ trách"
+              aria-label="Thêm người phụ trách"
+              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
+            >
+              <UserPlus className="size-5" />
+            </Button>
+          )}
+        </div>
+
+        {/* Filter Card */}
+        <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              Bộ lọc tìm kiếm
+            </span>
+            {hasActiveFilters && (
               <Button
-                onClick={() => setIsAddOpen(true)}
-                title="Thêm người phụ trách"
-                aria-label="Thêm người phụ trách"
-                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-md transition-colors"
+                type="button"
+                variant="ghost"
+                onClick={resetFilters}
+                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
               >
-                <UserPlus className="size-5" />
+                <RotateCcw className="size-3" />
+                Xóa bộ lọc
               </Button>
             )}
           </div>
 
-          {/* Search & Filter Bar */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              {/* Search Input */}
-              <div className="relative flex-1">
-                <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Tìm kiếm người phụ trách theo tên, mã định danh hoặc email..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:bg-white focus:ring-1"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
-              </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Search Input */}
+            <div className="relative sm:col-span-2 lg:col-span-8">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm kiếm người phụ trách theo tên, mã định danh hoặc email..."
+                aria-label="Tìm kiếm người phụ trách"
+                className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
+              />
+            </div>
 
-              {/* Status Filter & Reset */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="mr-1 flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                  <Filter className="size-3.5" />
-                  <span>Bộ lọc:</span>
-                </div>
-
-                <div className="relative">
-                  <select
-                    value={selectedStatus}
-                    onChange={(e) => setSelectedStatus(e.target.value)}
-                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-1"
-                  >
-                    <option value="ALL">Tất cả trạng thái</option>
-                    <option value="ACTIVE">Hoạt động (Xanh)</option>
-                    <option value="BUSY">Đang bận (Đỏ)</option>
-                    <option value="DISABLED">Ngưng hoạt động (Xám)</option>
-                  </select>
-                </div>
-
-                {hasActiveFilters && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={resetFilters}
-                    className="h-10 gap-1.5 rounded-xl px-3 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    <RotateCcw className="size-3.5" />
-                    <span>Đặt lại</span>
-                  </Button>
-                )}
-              </div>
+            {/* Status Select */}
+            <div className="lg:col-span-4">
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                aria-label="Lọc theo trạng thái"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="ACTIVE">Hoạt động (Xanh)</option>
+                <option value="BUSY">Đang bận (Đỏ)</option>
+                <option value="DISABLED">Ngưng hoạt động (Xám)</option>
+              </select>
             </div>
           </div>
+        </section>
 
-          {/* Coordinator List / Table */}
-          {coordinatorsQuery.isLoading && <TableSkeleton rows={6} />}
-          {!coordinatorsQuery.isLoading && filteredCoordinators.length === 0 && (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-12 text-center">
-              <div className="text-accent grid size-12 place-items-center rounded-2xl bg-blue-50">
-                <Users className="text-accent size-6" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-slate-900">
-                {coordinators.length > 0
-                  ? 'Không tìm thấy người phụ trách nào'
-                  : 'Chưa có người phụ trách nào'}
-              </h3>
-              <p className="mt-1 max-w-sm text-xs text-slate-500">
-                {coordinators.length > 0
-                  ? 'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm để xem các kết quả khác.'
-                  : 'Hiện tại chưa có người phụ trách nào được phân công trong ngành/khoa của bạn.'}
-              </p>
-              {hasActiveFilters && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={resetFilters}
-                  className="mt-4 rounded-xl text-xs font-semibold"
-                >
-                  Xóa bộ lọc
-                </Button>
-              )}
-              {!hasActiveFilters && canCreateCoordinator && (
-                <Button
-                  onClick={() => setIsAddOpen(true)}
-                  className="bg-accent hover:bg-accent-strong mt-4 gap-2 rounded-xl text-xs font-semibold text-white shadow-md"
-                >
-                  <UserPlus className="size-4" />
-                  <span>Phân công người phụ trách ngay</span>
-                </Button>
-              )}
-            </div>
-          )}
-          {!coordinatorsQuery.isLoading && filteredCoordinators.length > 0 && (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-              {/* Desktop Table */}
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-left text-sm text-slate-600">
-                  <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                    <tr>
-                      <th className="px-6 py-4">Mã định danh</th>
-                      <th className="px-6 py-4">Người phụ trách</th>
-                      <th className="px-6 py-4">Ngành trực thuộc</th>
-                      <th className="px-6 py-4">Chương trình phụ trách</th>
-                      <th className="px-6 py-4">Bộ tiêu chí ủy quyền</th>
-                      {(canUpdateCoordinator || canDeleteCoordinator) && (
-                        <th className="px-6 py-4 text-right">Thao tác</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-normal">
-                    {filteredCoordinators.map((coordinator) => (
-                      <tr key={coordinator.id} className="bg-surface">
-                        {/* Institutional Code */}
-                        <td className="px-6 py-4 align-middle">
-                          <span className="text-accent inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold">
-                            {coordinator.institutionalCode}
-                          </span>
-                        </td>
+        {/* Data Table View */}
+        {isLoading && <TableSkeleton rows={6} label="Đang tải danh sách người phụ trách..." />}
 
-                        {/* Coordinator with Avatar */}
-                        <td className="px-6 py-4 align-middle">
-                          <div className="flex items-center gap-3">
-                            <UserAvatar
-                              name={coordinator.name}
-                              status={coordinator.status}
-                              size="md"
-                              showStatus={true}
-                            />
-                            <div>
-                              <div className="font-semibold text-slate-900">{coordinator.name}</div>
-                              <div className="flex items-center gap-1 text-xs text-slate-500">
-                                <Mail className="size-3 shrink-0 text-slate-400" />
-                                <span>{coordinator.email}</span>
-                              </div>
+        {!isLoading && filteredCoordinators.length > 0 && (
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                  <tr>
+                    <th scope="col" className="px-4 py-3">
+                      Mã định danh
+                    </th>
+                    <th scope="col" className="min-w-[220px] px-4 py-3">
+                      Người phụ trách
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Ngành trực thuộc
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Chương trình phụ trách
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Bộ tiêu chí ủy quyền
+                    </th>
+                    {(canUpdateCoordinator || canDeleteCoordinator) && (
+                      <th scope="col" className="w-36 px-4 py-3 text-right">
+                        Thao tác
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredCoordinators.map((coordinator) => (
+                    <tr key={coordinator.id} className="bg-surface">
+                      {/* Institutional Code */}
+                      <td className="px-4 py-3.5">
+                        <span className="font-mono text-xs font-semibold text-slate-900">
+                          {coordinator.institutionalCode}
+                        </span>
+                      </td>
+
+                      {/* Coordinator with Avatar */}
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <UserAvatar
+                            name={coordinator.name}
+                            status={coordinator.status}
+                            size="md"
+                            showStatus={true}
+                          />
+                          <div>
+                            <div className="font-semibold text-slate-900">{coordinator.name}</div>
+                            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
+                              <Mail className="size-3 shrink-0 text-slate-400" />
+                              <span>{coordinator.email}</span>
                             </div>
-                          </div>
-                        </td>
-
-                        {/* Major Codes */}
-                        <td className="px-6 py-4 align-middle">
-                          <div className="flex flex-wrap gap-1">
-                            {coordinator.majorCodes?.length ? (
-                              coordinator.majorCodes.map((m) => (
-                                <Badge
-                                  key={m}
-                                  variant="secondary"
-                                  className="border border-slate-200 bg-slate-100 text-slate-700"
-                                >
-                                  Ngành {m}
-                                </Badge>
-                              ))
-                            ) : (
-                              <span className="text-xs text-slate-400 italic">Chưa gán ngành</span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Assigned Programs */}
-                        <td className="px-6 py-4 align-middle">
-                          <div className="flex max-w-xs flex-wrap gap-1.5">
-                            {coordinator.assignedPrograms.length ? (
-                              coordinator.assignedPrograms.map((p) => (
-                                <span
-                                  key={p.code}
-                                  className="inline-flex items-center gap-1 rounded-md border border-purple-200/60 bg-purple-50 px-2 py-1 text-xs font-medium text-purple-700"
-                                >
-                                  <BookOpen className="size-3 shrink-0 text-purple-500" />
-                                  <span>{p.name}</span>
-                                  <span className="font-mono text-[10px] text-purple-600">
-                                    ({p.code})
-                                  </span>
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-xs text-slate-400 italic">
-                                Chưa phân công chương trình
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Delegated Criteria Sets */}
-                        <td className="px-6 py-4 align-middle">
-                          <div className="flex max-w-xs flex-wrap gap-1.5">
-                            {coordinator.delegatedRuleSets.length ? (
-                              coordinator.delegatedRuleSets.map((rs) => (
-                                <span
-                                  key={rs.id}
-                                  className="text-accent inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-2 py-1 text-xs font-medium"
-                                >
-                                  <CheckSquare className="text-accent size-3 shrink-0" />
-                                  <span>{rs.name}</span>
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-xs text-slate-400 italic">
-                                Chưa ủy quyền tiêu chí riêng
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Actions (Update & Delete) */}
-                        {(canUpdateCoordinator || canDeleteCoordinator) && (
-                          <td className="px-6 py-4 text-right align-middle">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {canUpdateCoordinator && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setAssigningCoordinator(coordinator)}
-                                  title="Chỉnh sửa phân công chương trình & tiêu chí"
-                                  className="hover:text-accent size-8 rounded-lg p-0 text-slate-600 transition-colors hover:bg-slate-100"
-                                >
-                                  <Edit2 className="size-4" />
-                                </Button>
-                              )}
-                              {canDeleteCoordinator && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setRevokingCoordinator(coordinator)}
-                                  title="Hủy phân công người phụ trách"
-                                  className="size-8 rounded-lg p-0 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                                >
-                                  <Trash2 className="size-4" />
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile View (Card List) */}
-              <div className="divide-y divide-slate-100 md:hidden">
-                {filteredCoordinators.map((coordinator) => (
-                  <div key={coordinator.id} className="space-y-3 p-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <UserAvatar
-                          name={coordinator.name}
-                          status={coordinator.status}
-                          size="md"
-                          showStatus={true}
-                        />
-                        <div>
-                          <div className="font-semibold text-slate-900">{coordinator.name}</div>
-                          <div className="flex items-center gap-1 text-xs text-slate-500">
-                            <Mail className="size-3 shrink-0 text-slate-400" />
-                            <span>{coordinator.email}</span>
-                          </div>
-                          <div className="mt-1 flex items-center gap-1.5">
-                            <span className="text-accent inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold">
-                              {coordinator.institutionalCode}
-                            </span>
-                            {coordinator.majorCodes?.map((m) => (
-                              <Badge key={m} variant="secondary" className="text-[10px]">
-                                Ngành {m}
-                              </Badge>
-                            ))}
                           </div>
                         </div>
-                      </div>
+                      </td>
 
-                      <div className="flex items-center gap-1">
-                        {canUpdateCoordinator && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setAssigningCoordinator(coordinator)}
-                            title="Chỉnh sửa phân công"
-                            className="hover:text-accent size-8 rounded-lg p-0 text-slate-600 hover:bg-slate-100"
-                          >
-                            <Edit2 className="size-4" />
-                          </Button>
-                        )}
-                        {canDeleteCoordinator && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setRevokingCoordinator(coordinator)}
-                            title="Hủy phân công"
-                            className="size-8 rounded-lg p-0 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
+                      {/* Major Codes */}
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-wrap gap-1">
+                          {coordinator.majorCodes?.length ? (
+                            coordinator.majorCodes.map((m) => (
+                              <Badge
+                                key={m}
+                                variant="secondary"
+                                className="border border-slate-200 bg-slate-100 text-slate-700"
+                              >
+                                Ngành {m}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-xs text-slate-400 italic">Chưa gán ngành</span>
+                          )}
+                        </div>
+                      </td>
 
-                    {/* Programs & Criteria */}
-                    <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-xs">
-                      <div>
-                        <span className="flex items-center gap-1 font-medium text-slate-700">
-                          <BookOpen className="size-3 text-purple-600" />
-                          Chương trình phụ trách:
-                        </span>
-                        <div className="mt-1 flex flex-wrap gap-1">
+                      {/* Assigned Programs */}
+                      <td className="px-4 py-3.5">
+                        <div className="flex max-w-xs flex-wrap gap-1.5">
                           {coordinator.assignedPrograms.length ? (
                             coordinator.assignedPrograms.map((p) => (
                               <span
                                 key={p.code}
-                                className="rounded-md border border-purple-200 bg-purple-100/70 px-1.5 py-0.5 text-[11px] font-medium text-purple-900"
+                                className="inline-flex items-center gap-1 rounded-md border border-purple-200/60 bg-purple-50 px-2 py-1 text-xs font-medium text-purple-700"
                               >
-                                {p.name} ({p.code})
+                                <BookOpen className="size-3 shrink-0 text-purple-500" />
+                                <span>{p.name}</span>
+                                <span className="font-mono text-[10px] text-purple-600">
+                                  ({p.code})
+                                </span>
                               </span>
                             ))
                           ) : (
-                            <span className="text-[11px] text-slate-400 italic">
-                              Chưa phân công
+                            <span className="text-xs text-slate-400 italic">
+                              Chưa phân công chương trình
                             </span>
                           )}
                         </div>
-                      </div>
+                      </td>
 
-                      <div className="border-t border-slate-200/60 pt-1">
-                        <span className="flex items-center gap-1 font-medium text-slate-700">
-                          <CheckSquare className="text-accent size-3" />
-                          Bộ tiêu chí ủy quyền:
-                        </span>
-                        <div className="mt-1 flex flex-wrap gap-1">
+                      {/* Delegated Criteria Sets */}
+                      <td className="px-4 py-3.5">
+                        <div className="flex max-w-xs flex-wrap gap-1.5">
                           {coordinator.delegatedRuleSets.length ? (
                             coordinator.delegatedRuleSets.map((rs) => (
                               <span
                                 key={rs.id}
-                                className="text-accent rounded-md border border-blue-200 bg-blue-100/70 px-1.5 py-0.5 text-[11px] font-medium"
+                                className="text-accent inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-2 py-1 text-xs font-medium"
                               >
-                                {rs.name}
+                                <CheckSquare className="text-accent size-3 shrink-0" />
+                                <span>{rs.name}</span>
                               </span>
                             ))
                           ) : (
-                            <span className="text-[11px] text-slate-400 italic">Chưa có</span>
+                            <span className="text-xs text-slate-400 italic">
+                              Chưa ủy quyền tiêu chí riêng
+                            </span>
                           )}
                         </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                      </td>
+
+                      {/* Actions (Update & Delete) */}
+                      {(canUpdateCoordinator || canDeleteCoordinator) && (
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {canUpdateCoordinator && (
+                              <button
+                                type="button"
+                                onClick={() => setAssigningCoordinator(coordinator)}
+                                title="Chỉnh sửa phân công chương trình & tiêu chí"
+                                aria-label={`Chỉnh sửa phân công của ${coordinator.name}`}
+                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+                              >
+                                <Edit2 className="size-4" />
+                              </button>
+                            )}
+                            {canDeleteCoordinator && (
+                              <button
+                                type="button"
+                                onClick={() => setRevokingCoordinator(coordinator)}
+                                title="Hủy phân công người phụ trách"
+                                aria-label={`Hủy phân công của ${coordinator.name}`}
+                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-rose-600"
+                              >
+                                <Trash2 className="size-4" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!isLoading && filteredCoordinators.length === 0 && (
+          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
+            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
+              <Users aria-hidden="true" className="size-6" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-slate-900">
+              {coordinators.length > 0
+                ? 'Không tìm thấy người phụ trách phù hợp'
+                : 'Chưa có người phụ trách nào'}
+            </h2>
+            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
+              {coordinators.length > 0
+                ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
+                : 'Hiện tại chưa có người phụ trách nào được phân công trong ngành/khoa của bạn.'}
+            </p>
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={resetFilters}
+                className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="size-3.5" />
+                Xóa bộ lọc
+              </Button>
+            ) : (
+              canCreateCoordinator && (
+                <div className="mt-4">
+                  <Button
+                    type="button"
+                    onClick={() => setIsAddOpen(true)}
+                    className="bg-accent hover:bg-accent-strong h-9 gap-1.5 text-xs font-semibold text-white"
+                  >
+                    <UserPlus className="size-4" /> Phân công người phụ trách ngay
+                  </Button>
+                </div>
+              )
+            )}
+          </section>
+        )}
       </div>
 
       {/* Add / Appoint Coordinator Dialog */}
@@ -492,59 +394,31 @@ export function CoordinatorDelegationView() {
       />
 
       {/* Revoke / Delete Confirmation Modal */}
-      {revokingCoordinator && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
-          <div className="relative my-8 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <div className="grid size-10 place-items-center rounded-xl bg-red-100 text-red-600">
-                <AlertTriangle className="size-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Xác nhận hủy phân công</h3>
-                <p className="text-xs text-slate-500">Thu hồi quyền quản lý người phụ trách</p>
-              </div>
-            </div>
-
-            <p className="mt-4 text-xs leading-relaxed text-slate-600">
+      <ConfirmationModal
+        isOpen={Boolean(revokingCoordinator)}
+        onClose={() => setRevokingCoordinator(null)}
+        variant="destructive"
+        title="Xác nhận hủy phân công"
+        description={
+          revokingCoordinator ? (
+            <>
               Bạn có chắc chắn muốn hủy phân công người phụ trách{' '}
-              <span className="font-semibold text-slate-900">{revokingCoordinator.name}</span> (
-              {revokingCoordinator.institutionalCode})? Tất cả các chương trình và bộ tiêu chí đã ủy
-              quyền cho người này sẽ được thu hồi.
-            </p>
-
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setRevokingCoordinator(null)}
-                className="rounded-xl text-xs font-semibold text-slate-600"
-              >
-                Không, giữ lại
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={revokeMutation.isPending}
-                onClick={() => revokeMutation.mutate(revokingCoordinator.id)}
-                className="gap-1.5 rounded-xl bg-red-600 text-xs font-semibold text-white shadow-md hover:bg-red-700"
-              >
-                {revokeMutation.isPending ? (
-                  <>
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                    Đang xử lý...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="size-3.5" />
-                    Xác nhận hủy phân công
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <strong>{revokingCoordinator.name}</strong> ({revokingCoordinator.institutionalCode})?
+              Tất cả các chương trình và bộ tiêu chí đã ủy quyền cho người này sẽ được thu hồi.
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmText="Xác nhận hủy phân công"
+        cancelText="Không, giữ lại"
+        isLoading={revokeMutation.isPending}
+        onConfirm={() => {
+          if (revokingCoordinator) {
+            revokeMutation.mutate(revokingCoordinator.id);
+          }
+        }}
+      />
     </main>
   );
 }

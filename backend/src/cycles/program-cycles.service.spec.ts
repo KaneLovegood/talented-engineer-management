@@ -887,6 +887,35 @@ describe('ProgramCyclesService', () => {
     ).rejects.toMatchObject({ response: { code: 'CYCLE_STATUS_CONFLICT' } });
   });
 
+  it('filters cycles by entry cohort code', async () => {
+    const service = createService({
+      creationPrograms: [
+        {
+          _id: 'program-k18',
+          entryCohortCode: 'K18',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Software Engineering K18',
+        },
+        {
+          _id: 'program-k20',
+          entryCohortCode: 'K20',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Software Engineering K20',
+        },
+      ],
+    });
+    const result = await service.listCycles(manager, { cohort: 'k20', limit: 20, page: 1 });
+    expect(result).toHaveProperty('items');
+    const cycleModel = (
+      service as unknown as { testModels: { cycleModel: { countDocuments: jest.Mock } } }
+    ).testModels.cycleModel;
+    expect(cycleModel.countDocuments).toHaveBeenCalledWith(
+      expect.objectContaining({ programId: { $in: ['program-k20'] } }),
+    );
+  });
+
   it('returns paginated response when page is provided', async () => {
     const service = createService({
       creationPrograms: [

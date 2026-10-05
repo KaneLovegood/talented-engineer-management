@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import {
   AlertTriangle,
-  Archive,
   BookOpenCheck,
   CheckCircle2,
   ClipboardList,
@@ -19,7 +18,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
@@ -36,8 +35,6 @@ import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   activateVersion,
-  archiveRuleSet,
-  archiveVersion,
   cloneVersion,
   deactivateVersion,
   deleteRuleSet,
@@ -201,7 +198,7 @@ export function ScoringCriteriaManagerList({
   onCreateSystemTemplate,
   onManageSystemTemplate: _onManageSystemTemplate,
   topNav,
-  isArchivedTab = false,
+  statusTab = 'PUBLISHED',
 }: {
   canCreate: boolean;
   canDeactivate: boolean;
@@ -213,18 +210,18 @@ export function ScoringCriteriaManagerList({
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate?: (templateId: string) => void;
   topNav?: React.ReactNode;
-  isArchivedTab?: boolean;
+  statusTab?: RuleSetCardStatus;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCohort, setSelectedCohort] = useState('ALL');
   const [selectedKind, setSelectedKind] = useState<
-    'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'UNCLASSIFIED'
+    'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION'
   >('ALL');
-  const [selectedScope, setSelectedScope] = useState<'ALL' | 'SCHOOL_WIDE' | 'PROGRAM'>('ALL');
-  const [selectedStatus, setSelectedStatus] = useState<'ALL' | 'PUBLISHED' | 'DRAFT' | 'INACTIVE'>(
-    'ALL',
-  );
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusTab]);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     ruleSet: ScoringRuleSet;
     nextStatus: RuleSetCardStatus;
@@ -239,10 +236,6 @@ export function ScoringCriteriaManagerList({
   const [deleteBlocked, setDeleteBlocked] = useState<{
     ruleSet: ScoringRuleSet;
     blockers: ScoringRuleSetBlockers;
-  } | null>(null);
-  const [archiveConfirm, setArchiveConfirm] = useState<{
-    ruleSet: ScoringRuleSet;
-    version?: NonNullable<ScoringRuleSet['latestVersion']>;
   } | null>(null);
   const [cloneConfirm, setCloneConfirm] = useState<{
     ruleSet: ScoringRuleSet;
@@ -281,7 +274,7 @@ export function ScoringCriteriaManagerList({
     return Number.isSafeInteger(cohort) && cohort >= 0 ? cohort : undefined;
   }, [selectedCohort]);
 
-  const activeLifecycle: RuleSetLifecycle = isArchivedTab ? 'ARCHIVED' : 'ACTIVE';
+  const activeLifecycle: RuleSetLifecycle = 'ACTIVE';
 
   const ruleSetsQuery = useQuery(
     ruleSetsQueryOptions({
@@ -291,7 +284,6 @@ export function ScoringCriteriaManagerList({
       limit: 20,
       q: searchQuery.trim() || undefined,
       templateKind: selectedKind !== 'ALL' ? selectedKind : undefined,
-      publicationScope: selectedScope !== 'ALL' ? selectedScope : undefined,
     }),
   );
   const rawRuleSets = ruleSetsQuery.data?.items ?? [];
@@ -319,25 +311,13 @@ export function ScoringCriteriaManagerList({
 
   const visibleRuleSets = useMemo(() => {
     return rawRuleSets.filter((item) => {
-      if (selectedStatus !== 'ALL') {
-        const cardStatus = getRuleSetCardStatus(item);
-        if (cardStatus !== selectedStatus) {
-          return false;
-        }
+      const cardStatus = getRuleSetCardStatus(item);
+      if (cardStatus !== statusTab) {
+        return false;
       }
 
       if (selectedKind !== 'ALL') {
-        if (selectedKind === 'UNCLASSIFIED') {
-          if (item.templateKind) {
-            return false;
-          }
-        } else if (item.templateKind !== selectedKind) {
-          return false;
-        }
-      }
-
-      if (selectedScope !== 'ALL') {
-        if (item.publicationScope !== selectedScope) {
+        if (item.templateKind !== selectedKind) {
           return false;
         }
       }
@@ -367,21 +347,15 @@ export function ScoringCriteriaManagerList({
 
       return matchName || matchProgram || matchDesc || matchDept || matchMajor || matchAuthor;
     });
-  }, [rawRuleSets, selectedStatus, selectedKind, selectedScope, selectedCohort, searchQuery]);
+  }, [rawRuleSets, statusTab, selectedKind, selectedCohort, searchQuery]);
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) ||
-    selectedCohort !== 'ALL' ||
-    selectedKind !== 'ALL' ||
-    selectedScope !== 'ALL' ||
-    selectedStatus !== 'ALL';
+    Boolean(searchQuery.trim()) || selectedCohort !== 'ALL' || selectedKind !== 'ALL';
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setSelectedCohort('ALL');
     setSelectedKind('ALL');
-    setSelectedScope('ALL');
-    setSelectedStatus('ALL');
     setPage(1);
   };
 
@@ -398,33 +372,6 @@ export function ScoringCriteriaManagerList({
 
   const deactivateVersionMutation = useMutation({ mutationFn: deactivateVersion });
   const activateVersionMutation = useMutation({ mutationFn: activateVersion });
-
-  const archiveRuleSetMutation = useMutation({
-    mutationFn: archiveRuleSet,
-    onSuccess: (archivedRuleSet) => {
-      updateCachedRuleSets((items) => items.filter((item) => item.id !== archivedRuleSet.id));
-      void queryClient.invalidateQueries({
-        queryKey: scoringQueryKeys.ruleSetsRoot(),
-      });
-      setArchiveConfirm(null);
-      notification.success('Đã lưu trữ bộ tiêu chí.');
-    },
-  });
-
-  const archiveVersionMutation = useMutation({
-    mutationFn: archiveVersion,
-    onSuccess: (archivedVersion) => {
-      updateCachedRuleSets((items) =>
-        items.filter((item) => item.latestVersion?.id !== archivedVersion.id),
-      );
-      void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() });
-      void queryClient.invalidateQueries({
-        queryKey: scoringQueryKeys.versions(archivedVersion.ruleSetId),
-      });
-      setArchiveConfirm(null);
-      notification.success(`Đã lưu trữ phiên bản ${archivedVersion.versionNumber}.`);
-    },
-  });
 
   const publishMutation = useMutation({
     mutationFn: publishVersion,
@@ -559,30 +506,8 @@ export function ScoringCriteriaManagerList({
     }
   }
 
-  async function handleConfirmArchive() {
-    if (!archiveConfirm) {
-      return;
-    }
-    try {
-      if (archiveConfirm.version) {
-        await archiveVersionMutation.mutateAsync(archiveConfirm.version.id);
-      } else {
-        await archiveRuleSetMutation.mutateAsync(archiveConfirm.ruleSet.id);
-      }
-    } catch (cause) {
-      notifyApiError(cause, {
-        fallback: archiveConfirm.version
-          ? 'Không thể lưu trữ phiên bản này.'
-          : 'Không thể lưu trữ bộ tiêu chí.',
-        id: 'archive-rule-set-error',
-      });
-    }
-  }
-
   return (
     <Page>
-      {topNav}
-
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
@@ -591,12 +516,12 @@ export function ScoringCriteriaManagerList({
           </div>
           <div>
             <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-              {isArchivedTab ? 'Bộ tiêu chí lưu trữ' : 'Tiêu chí đánh giá'}
+              Tiêu chí đánh giá
             </h1>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          {canCreate && !isArchivedTab ? (
+          {canCreate ? (
             canManageSystemTemplates ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -634,6 +559,8 @@ export function ScoringCriteriaManagerList({
         </div>
       </div>
 
+      {topNav}
+
       {/* Filter Card */}
       <section className="mt-6 rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
         <div className="mb-3 flex items-center justify-between">
@@ -655,9 +582,7 @@ export function ScoringCriteriaManagerList({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
           {/* Search Input */}
-          <div
-            className={`relative sm:col-span-2 ${isArchivedTab ? 'lg:col-span-6' : 'lg:col-span-4'}`}
-          >
+          <div className="relative sm:col-span-2 lg:col-span-8">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -710,46 +635,8 @@ export function ScoringCriteriaManagerList({
               <option value="ADMISSION">Tuyển đầu vào</option>
               <option value="PROMOTION">Xét lên lớp</option>
               <option value="COMPLETION">Hoàn thành chương trình</option>
-              <option value="UNCLASSIFIED">Chưa phân loại</option>
             </select>
           </div>
-
-          {/* Scope Select */}
-          <div className="lg:col-span-2">
-            <select
-              value={selectedScope}
-              onChange={(e) => {
-                setSelectedScope(e.target.value as typeof selectedScope);
-                setPage(1);
-              }}
-              aria-label="Lọc theo phạm vi"
-              className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-            >
-              <option value="ALL">Tất cả phạm vi</option>
-              <option value="SCHOOL_WIDE">Toàn trường</option>
-              <option value="PROGRAM">Cấp Khoa</option>
-            </select>
-          </div>
-
-          {/* Status Select */}
-          {!isArchivedTab && (
-            <div className="lg:col-span-2">
-              <select
-                value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value as typeof selectedStatus);
-                  setPage(1);
-                }}
-                aria-label="Lọc theo trạng thái"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-              >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="PUBLISHED">Đang hoạt động</option>
-                <option value="DRAFT">Bản nháp</option>
-                <option value="INACTIVE">Dừng hoạt động</option>
-              </select>
-            </div>
-          )}
         </div>
       </section>
 
@@ -823,7 +710,6 @@ export function ScoringCriteriaManagerList({
                     status === 'PUBLISHED' && !isVersionEditableInPlace(latestVersion ?? null);
                   const isStatusChangePending =
                     deactivateVersionMutation.isPending || activateVersionMutation.isPending;
-                  const isArchived = activeLifecycle === 'ARCHIVED';
 
                   return (
                     <tr
@@ -884,17 +770,15 @@ export function ScoringCriteriaManagerList({
                         <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700">
                           <span
                             className={`size-1.5 rounded-full ${
-                              isArchived
-                                ? 'bg-slate-400'
-                                : status === 'PUBLISHED'
-                                  ? 'animate-pulse bg-emerald-500'
-                                  : status === 'DRAFT'
-                                    ? 'bg-amber-500'
-                                    : 'bg-rose-500'
+                              status === 'PUBLISHED'
+                                ? 'animate-pulse bg-emerald-500'
+                                : status === 'DRAFT'
+                                  ? 'bg-amber-500'
+                                  : 'bg-rose-500'
                             }`}
                             aria-hidden="true"
                           />
-                          {isArchived ? 'Đã lưu trữ' : ruleSetStatusLabel(status)}
+                          {ruleSetStatusLabel(status)}
                         </span>
                       </td>
 
@@ -917,7 +801,7 @@ export function ScoringCriteriaManagerList({
                                 Xem chi tiết
                               </DropdownMenuItem>
 
-                              {!isArchived && ruleSet.isManageable !== false && canManage ? (
+                              {ruleSet.isManageable !== false && canManage ? (
                                 <DropdownMenuItem
                                   onClick={() => {
                                     if (needsNewVersionToEdit) {
@@ -932,7 +816,7 @@ export function ScoringCriteriaManagerList({
                                 </DropdownMenuItem>
                               ) : null}
 
-                              {canDeactivate && !isArchived ? (
+                              {canDeactivate ? (
                                 <>
                                   <DropdownMenuSeparator />
                                   {status === 'PUBLISHED' ? (
@@ -967,25 +851,6 @@ export function ScoringCriteriaManagerList({
                                     </DropdownMenuItem>
                                   )}
                                 </>
-                              ) : null}
-
-                              {ruleSet.isManageable !== false ? (
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    setArchiveConfirm({
-                                      ruleSet,
-                                      version:
-                                        latestVersion?.status === 'DRAFT'
-                                          ? latestVersion
-                                          : undefined,
-                                    })
-                                  }
-                                >
-                                  <Archive className="text-fg-muted size-4" aria-hidden="true" />
-                                  {latestVersion?.status === 'DRAFT'
-                                    ? 'Lưu trữ phiên bản'
-                                    : 'Lưu trữ bộ tiêu chí'}
-                                </DropdownMenuItem>
                               ) : null}
 
                               {latestVersion && ruleSet.isManageable !== false && canDelete ? (
@@ -1055,7 +920,7 @@ export function ScoringCriteriaManagerList({
                 <RotateCcw className="size-3.5" />
                 Xóa bộ lọc
               </Button>
-            ) : canCreate && !isArchivedTab ? (
+            ) : canCreate ? (
               <Button
                 type="button"
                 onClick={() => onCreate()}
@@ -1091,11 +956,7 @@ export function ScoringCriteriaManagerList({
         onClose={() => setDeleteConfirm(null)}
         variant="danger"
         title="Xác nhận xóa vĩnh viễn"
-        description={
-          deleteConfirm?.ruleSet.archivedAt
-            ? 'Xóa vĩnh viễn bộ tiêu chí đã lưu trữ nếu chưa được gắn cho chương trình hay đợt xét tuyển nào. Toàn bộ phiên bản, tiêu chí và quy tắc đi kèm sẽ bị xóa và không thể hoàn tác.'
-            : 'Xóa vĩnh viễn bộ tiêu chí nếu chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác.'
-        }
+        description="Xóa vĩnh viễn bộ tiêu chí nếu chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác."
         confirmText="Xóa vĩnh viễn"
         isLoading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
@@ -1117,24 +978,11 @@ export function ScoringCriteriaManagerList({
         onClose={() => setDeleteBlocked(null)}
         variant="warning"
         title="Không thể xóa vĩnh viễn"
-        description={
-          deleteBlocked?.ruleSet.archivedAt
-            ? 'Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên phải tiếp tục được lưu trữ.'
-            : 'Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử.'
-        }
+        description="Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn."
         cancelText="Quay lại"
-        confirmText={deleteBlocked?.ruleSet.archivedAt ? 'Đóng' : 'Lưu trữ bộ tiêu chí'}
+        confirmText="Đóng"
         onConfirm={() => {
-          if (!deleteBlocked) {
-            return;
-          }
-          if (deleteBlocked.ruleSet.archivedAt) {
-            setDeleteBlocked(null);
-            return;
-          }
-          const target = deleteBlocked.ruleSet;
           setDeleteBlocked(null);
-          setArchiveConfirm({ ruleSet: target });
         }}
       >
         {deleteBlocked ? (
@@ -1163,23 +1011,6 @@ export function ScoringCriteriaManagerList({
           </div>
         ) : null}
       </ConfirmationModal>
-
-      <ConfirmationModal
-        isOpen={Boolean(archiveConfirm)}
-        onClose={() => setArchiveConfirm(null)}
-        variant="archive"
-        title={
-          archiveConfirm?.version ? 'Xác nhận lưu trữ phiên bản' : 'Xác nhận lưu trữ bộ tiêu chí'
-        }
-        description={
-          archiveConfirm?.version
-            ? `Lưu trữ phiên bản ${archiveConfirm.version.versionNumber}? Các phiên bản khác của bộ tiêu chí vẫn được giữ nguyên.`
-            : 'Lưu trữ bộ tiêu chí này? Bộ sẽ không thể được dùng cho cấu hình mới, nhưng dữ liệu và lịch sử liên quan vẫn được giữ nguyên.'
-        }
-        confirmText="Lưu trữ"
-        isLoading={archiveRuleSetMutation.isPending || archiveVersionMutation.isPending}
-        onConfirm={handleConfirmArchive}
-      />
 
       <ConfirmationModal
         isOpen={Boolean(cloneConfirm)}

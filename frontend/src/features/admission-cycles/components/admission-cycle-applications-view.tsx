@@ -15,6 +15,7 @@ import {
   FileText,
   GraduationCap,
   Lock,
+  Menu,
   MoreVertical,
   PenTool,
   RotateCcw,
@@ -912,20 +913,38 @@ export function AdmissionCycleApplicationsView() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <BackButton fallbackUrl={`/dashboard/admission-cycles/${cycleId}`} />
+            <BackButton fallbackUrl="/dashboard/admission-cycles" />
 
-            {cycle.allowPaperSubmission && hasUpdatePermission && (
-              <Button
+            <DropdownMenu>
+              <DropdownMenuTrigger
                 type="button"
-                onClick={() => {
-                  setPaperStudentCode('');
-                  setIsPaperDialogOpen(true);
-                }}
-                className="bg-accent hover:bg-accent-strong h-9 px-3.5 text-xs font-semibold text-white shadow-2xs sm:text-sm"
+                aria-label="Menu thao tác"
+                title="Menu thao tác"
+                className="hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 focus-visible:ring-ring grid size-9 cursor-pointer place-items-center rounded-lg border shadow-2xs transition-colors outline-none focus-visible:ring-1"
               >
-                <UserPlus className="mr-1.5 size-4" /> Tiếp nhận hồ sơ giấy
-              </Button>
-            )}
+                <Menu className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="bottom" align="end" className="min-w-[220px]">
+                <DropdownMenuItem
+                  onClick={() => router.push(`/dashboard/admission-cycles/${cycleId}`)}
+                >
+                  <Eye className="size-4" aria-hidden="true" />
+                  <span>Chi tiết đợt</span>
+                </DropdownMenuItem>
+
+                {cycle.allowPaperSubmission && hasUpdatePermission && (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setPaperStudentCode('');
+                      setIsPaperDialogOpen(true);
+                    }}
+                  >
+                    <UserPlus className="size-4" aria-hidden="true" />
+                    <span>Tiếp nhận hồ sơ giấy</span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
