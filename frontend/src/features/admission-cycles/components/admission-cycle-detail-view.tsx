@@ -179,16 +179,21 @@ export function AdmissionCycleDetailView({
     return availableScoringVersions.find((v) => v.id === cycle?.scoringRuleSetVersionId);
   }, [availableScoringVersions, cycle?.scoringRuleSetVersionId]);
 
+  const selectableScoringVersions = useMemo(
+    () => availableScoringVersions.filter((v) => v.selectable !== false),
+    [availableScoringVersions],
+  );
+
   const filteredVersions = useMemo(() => {
     if (!criteriaSearch.trim()) {
-      return availableScoringVersions;
+      return selectableScoringVersions;
     }
     const query = criteriaSearch.toLowerCase();
-    return availableScoringVersions.filter(
+    return selectableScoringVersions.filter(
       (v) =>
         v.name.toLowerCase().includes(query) || `v${v.versionNumber}`.toLowerCase().includes(query),
     );
-  }, [availableScoringVersions, criteriaSearch]);
+  }, [selectableScoringVersions, criteriaSearch]);
 
   // Lifecycle & Delete Dialogs
   const [statusTarget, setStatusTarget] = useState<AdmissionCycleStatus | null>(null);
@@ -927,7 +932,7 @@ export function AdmissionCycleDetailView({
                   ) : (
                     /* Edit Mode in DRAFT: Can pick different published version */
                     <div className="space-y-2.5">
-                      {availableScoringVersions.length > 2 && (
+                      {selectableScoringVersions.length > 2 && (
                         <div className="relative">
                           <Search className="absolute top-2.5 left-2.5 size-4 text-slate-400" />
                           <input

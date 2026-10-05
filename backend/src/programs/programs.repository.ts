@@ -88,7 +88,7 @@ export class ProgramsRepository {
       await session.withTransaction(async () => {
         updated = await this.programModel
           .findOneAndUpdate(
-            { _id: id, archivedAt: null, status: expectedStatus },
+            { _id: id, status: expectedStatus },
             { $set: { status } },
             { returnDocument: 'after', session },
           )
@@ -116,38 +116,6 @@ export class ProgramsRepository {
     return updated;
   }
 
-  async setArchivedAt(id: string, archivedAt: Date | null, user: AuthUser) {
-    const session = await this.connection.startSession();
-    let updated: ProgramDocument | null = null;
-    try {
-      await session.withTransaction(async () => {
-        updated = await this.programModel.findOneAndUpdate(
-          { _id: id, status: 'INACTIVE', archivedAt: archivedAt ? null : { $ne: null } },
-          { $set: { archivedAt } },
-          { returnDocument: 'after', session },
-        );
-        if (updated) {
-          await this.auditModel.create(
-            [
-              {
-                action: archivedAt ? 'ARCHIVE_PROGRAM' : 'RESTORE_PROGRAM',
-                actorRole: user.roleCodes[0],
-                actorUserId: user.id,
-                afterState: { archivedAt },
-                entityId: id,
-                entityType: 'PROGRAM',
-              },
-            ],
-            { session },
-          );
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
-    return updated as ProgramDocument | null;
-  }
-
   async updateProgramDetails(
     id: string,
     input: UpdateProgramDetailsInput,
@@ -172,7 +140,6 @@ export class ProgramsRepository {
           }
         }
         if (
-          before.archivedAt ||
           (before.status === 'ACTIVE' &&
             ['code', 'entryCohortCode', 'facultyCode', 'majorCode'].some(
               (field) =>
@@ -250,7 +217,7 @@ export class ProgramsRepository {
     try {
       await session.withTransaction(async () => {
         updated = await this.programModel.findOneAndUpdate(
-          { _id: id, archivedAt: null },
+          { _id: id },
           { $inc: { talentedEngineerYear: 1 } },
           { returnDocument: 'after', session },
         );
@@ -288,7 +255,7 @@ export class ProgramsRepository {
     try {
       await session.withTransaction(async () => {
         const before = await this.programModel.findById(id).session(session).lean().exec();
-        if (!before || before.archivedAt) {
+        if (!before) {
           return;
         }
         updated = await this.programModel

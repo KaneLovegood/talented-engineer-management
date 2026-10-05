@@ -4,16 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import {
   AlertCircle,
-  Archive,
   BookOpen,
   CheckCircle2,
   ClipboardList,
   Copy,
   ExternalLink,
-  Layers,
+  FileText,
   LoaderCircle,
   Menu,
+  PauseCircle,
   Pencil,
+  PlayCircle,
   Power,
   RotateCcw,
   Save,
@@ -1096,60 +1097,56 @@ export function ScoringCriteriaView() {
   ]);
 
   const tabParam = searchParams.get('tab');
-  const activeMainTab: 'sets' | 'definitions' | 'archived' =
-    tabParam === 'definitions' || tabParam === 'archived' ? tabParam : 'sets';
+  const activeMainTab: 'active' | 'draft' | 'inactive' | 'definitions' =
+    tabParam === 'draft' || tabParam === 'inactive' || tabParam === 'definitions'
+      ? tabParam
+      : 'active';
 
-  const handleMainTabChange = (tab: 'sets' | 'definitions' | 'archived') => {
+  const handleMainTabChange = (tab: 'active' | 'draft' | 'inactive' | 'definitions') => {
     const params = new URLSearchParams(searchParams.toString());
-    if (tab === 'definitions') {
-      params.set('tab', 'definitions');
-    } else if (tab === 'archived') {
-      params.set('tab', 'archived');
-    } else {
+    if (tab === 'active') {
       params.delete('tab');
+    } else {
+      params.set('tab', tab);
     }
     const query = params.toString();
     router.replace(`/dashboard/scoring${query ? `?${query}` : ''}`);
   };
 
+  const mainTabs = [
+    { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
+    { icon: FileText, key: 'draft', label: 'Bản nháp' },
+    { icon: PauseCircle, key: 'inactive', label: 'Dừng hoạt động' },
+    { icon: BookOpen, key: 'definitions', label: 'Thư viện mẫu' },
+  ] as const;
+
   const mainTabNav = (
-    <div className="border-line-strong flex border-b">
-      <button
-        type="button"
-        onClick={() => handleMainTabChange('sets')}
-        className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-          activeMainTab === 'sets'
-            ? 'border-accent text-accent'
-            : 'text-fg-subtle hover:text-fg border-transparent'
-        }`}
-      >
-        <Layers className="size-4" />
-        Bộ tiêu chí xét tuyển
-      </button>
-      <button
-        type="button"
-        onClick={() => handleMainTabChange('definitions')}
-        className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-          activeMainTab === 'definitions'
-            ? 'border-accent text-accent'
-            : 'text-fg-subtle hover:text-fg border-transparent'
-        }`}
-      >
-        <BookOpen className="size-4" />
-        Thư viện mẫu
-      </button>
-      <button
-        type="button"
-        onClick={() => handleMainTabChange('archived')}
-        className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-          activeMainTab === 'archived'
-            ? 'border-accent text-accent'
-            : 'text-fg-subtle hover:text-fg border-transparent'
-        }`}
-      >
-        <Archive className="size-4" />
-        Lưu trữ
-      </button>
+    <div
+      className="border-line-strong flex overflow-x-auto border-b"
+      aria-label="Danh sách bộ tiêu chí"
+      role="tablist"
+    >
+      {mainTabs.map((mainTab) => {
+        const Icon = mainTab.icon;
+        const isSelected = activeMainTab === mainTab.key;
+        return (
+          <button
+            key={mainTab.key}
+            type="button"
+            role="tab"
+            aria-selected={isSelected}
+            onClick={() => handleMainTabChange(mainTab.key)}
+            className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold whitespace-nowrap transition ${
+              isSelected
+                ? 'border-accent text-accent'
+                : 'text-fg-subtle hover:text-fg border-transparent'
+            }`}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+            {mainTab.label}
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -1250,10 +1247,13 @@ export function ScoringCriteriaView() {
     );
   }
 
+  const statusTab: 'PUBLISHED' | 'DRAFT' | 'INACTIVE' =
+    activeMainTab === 'draft' ? 'DRAFT' : activeMainTab === 'inactive' ? 'INACTIVE' : 'PUBLISHED';
+
   return (
     <ScoringCriteriaManagerList
       topNav={mainTabNav}
-      isArchivedTab={activeMainTab === 'archived'}
+      statusTab={statusTab}
       canCreate={canCreateCriteria}
       canDeactivate={canApproveCriteria}
       canDelete={canDeleteCriteria}

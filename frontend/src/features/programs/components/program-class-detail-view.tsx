@@ -4,8 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   Edit,
   Eye,
   Mail,
@@ -23,6 +21,7 @@ import React, { useMemo, useState } from 'react';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { moveEnrollmentClass, updateClassStudent } from '@/features/programs/api/programs.api';
@@ -184,8 +183,8 @@ export function ProgramClassDetailView() {
 
   if (programQuery.isLoading || classesQuery.isLoading) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
           <TableSkeleton />
         </div>
       </main>
@@ -194,8 +193,8 @@ export function ProgramClassDetailView() {
 
   if (!program) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
             <h2 className="mt-3 text-lg font-bold text-slate-900">Không tìm thấy thông tin</h2>
@@ -211,139 +210,134 @@ export function ProgramClassDetailView() {
     );
   }
 
-  const isCohortInProgramName =
-    Boolean(program.entryCohortCode) &&
-    (program.name.toLowerCase().includes(program.entryCohortCode.toLowerCase()) ||
-      program.name
-        .toLowerCase()
-        .includes(program.entryCohortCode.replace(/^K/i, '').toLowerCase()));
-
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
-        {/* Navigation Back Button */}
-        <div>
-          <BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />
-        </div>
-
-        {/* Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                  {currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
-                </h1>
-                {/* ponytail: show code badge only when distinct from class name to avoid duplicate title badge */}
-                {currentClass?.code &&
-                  currentClass.name &&
-                  currentClass.name !== currentClass.code && (
-                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-600">
-                      {currentClass.code}
-                    </span>
-                  )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500">
-                <span className="font-medium text-slate-700">{program.name}</span>
-                {/* ponytail: skip cohort if already present in program name; upgrade: explicit model field if cohorts decouple */}
-                {!isCohortInProgramName && program.entryCohortCode && (
-                  <>
-                    <span className="text-slate-300">•</span>
-                    <span>Khóa {program.entryCohortCode}</span>
-                  </>
-                )}
-                <span className="text-slate-300">•</span>
-                <span className="inline-flex items-center gap-1.5 text-slate-600">
-                  <Users className="size-3.5 text-slate-400" />
-                  <span>Sĩ số:</span>
-                  <strong className="font-semibold text-slate-900">
-                    {pagination?.total ?? students.length} sinh viên chính thức
-                  </strong>
-                </span>
-              </div>
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        {/* Page Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="bg-accent/10 text-accent grid size-10 shrink-0 place-items-center rounded-xl">
+              <Users className="size-5" />
             </div>
+            <div>
+              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
+                {currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
+              </h1>
+              <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                <Users className="size-3.5 text-slate-400" aria-hidden="true" />
+                Sĩ số:{' '}
+                <strong className="font-semibold text-slate-900">
+                  {pagination?.total ?? students.length} sinh viên
+                </strong>
+              </span>
+            </div>
+          </div>
 
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />
             {canManageClasses && currentClass && (
-              <div className="flex shrink-0 items-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsEditClassModalOpen(true)}
-                  className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
-                >
-                  <Edit className="mr-1.5 size-3.5 sm:size-4" /> Tùy chỉnh thông tin lớp học
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsEditClassModalOpen(true)}
+                title="Tùy chỉnh thông tin lớp học"
+                aria-label="Tùy chỉnh thông tin lớp học"
+                className="grid size-9 place-items-center border-slate-300 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+              >
+                <Edit className="size-4" />
+              </Button>
             )}
           </div>
         </div>
 
-        {/* Table Toolbar */}
-        <div className="shadow-3xs flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative max-w-md flex-1">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Tìm theo MSSV hoặc họ tên..."
-              className="focus:border-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs focus:outline-none"
-            />
+        {/* Filter Card */}
+        <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              Bộ lọc tìm kiếm
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                void queryClient.invalidateQueries({
-                  queryKey: programQueryKeys.classStudents(programId, classId),
-                });
-              }}
-              className="h-10 text-xs"
-            >
-              <RefreshCw className="mr-1.5 size-3.5" /> Làm mới
-            </Button>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+            <div className="relative sm:col-span-2 lg:col-span-10">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Tìm theo MSSV hoặc họ tên..."
+                aria-label="Tìm kiếm sinh viên trong lớp"
+                className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="lg:col-span-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void queryClient.invalidateQueries({
+                    queryKey: programQueryKeys.classStudents(programId, classId),
+                  });
+                }}
+                className="h-10 w-full border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RefreshCw className="mr-1.5 size-3.5" /> Làm mới
+              </Button>
+            </div>
           </div>
-        </div>
+        </section>
 
         {/* Student Roster Table */}
-        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Users className="text-accent size-5" />
-            Danh sách sinh viên trong lớp ({pagination?.total ?? students.length})
-          </h2>
-
-          {studentsQuery.isLoading ? (
-            <TableSkeleton rows={5} />
-          ) : students.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-              <Users className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">
-                Chưa có sinh viên nào trong lớp
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {searchQuery
-                  ? 'Không tìm thấy sinh viên phù hợp với từ khóa.'
-                  : 'Lớp hiện tại chưa có sinh viên trúng tuyển nào được xếp vào.'}
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 font-bold tracking-wider text-slate-600 uppercase">
+        {studentsQuery.isLoading ? (
+          <TableSkeleton rows={5} label="Đang tải danh sách sinh viên..." />
+        ) : students.length === 0 ? (
+          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
+            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
+              <Users aria-hidden="true" className="size-6" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-slate-900">
+              {searchQuery ? 'Không tìm thấy sinh viên phù hợp' : 'Chưa có sinh viên nào trong lớp'}
+            </h2>
+            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
+              {searchQuery
+                ? 'Thử thay đổi từ khóa để tìm kiếm lại.'
+                : 'Lớp hiện tại chưa có sinh viên trúng tuyển nào được xếp vào.'}
+            </p>
+          </section>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   <tr>
-                    <th className="px-4 py-3">STT</th>
-                    <th className="px-4 py-3">Mã SV</th>
-                    <th className="px-4 py-3">Họ và tên</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Số điện thoại</th>
-                    <th className="px-4 py-3">Ngày sinh</th>
-                    <th className="px-4 py-3 text-right">Thao tác</th>
+                    <th scope="col" className="w-12 px-4 py-3 text-center">
+                      STT
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Mã SV
+                    </th>
+                    <th scope="col" className="min-w-[200px] px-4 py-3">
+                      Họ và tên
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Email
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Số điện thoại
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Ngày sinh
+                    </th>
+                    <th scope="col" className="w-36 px-4 py-3 text-right">
+                      Thao tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -357,10 +351,7 @@ export function ProgramClassDetailView() {
                           {st.studentCode}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-2.5">
-                            <StudentAvatar avatarUrl={st.avatarUrl} name={st.name} size="sm" />
-                            <span className="font-semibold text-slate-900">{st.name}</span>
-                          </div>
+                          <span className="font-semibold text-slate-900">{st.name}</span>
                         </td>
                         <td className="px-4 py-3 text-slate-600">
                           {st.institutionalEmail ? (
@@ -392,57 +383,53 @@ export function ProgramClassDetailView() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button
+                            <button
                               type="button"
-                              variant="ghost"
-                              size="sm"
                               onClick={() => setSelectedStudentForView(st)}
-                              className="text-accent hover:bg-accent-soft h-8 px-2"
                               title="Xem hồ sơ"
+                              aria-label={`Xem hồ sơ sinh viên ${st.name}`}
+                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                             >
-                              <Eye className="size-3.5" />
-                            </Button>
+                              <Eye className="size-4" />
+                            </button>
 
                             {canManageStudents && (
                               <>
-                                <Button
+                                <button
                                   type="button"
-                                  variant="ghost"
-                                  size="sm"
                                   onClick={() => openEditModal(st)}
-                                  className="hover:text-accent h-8 px-2 text-slate-600"
                                   title="Sửa thông tin cơ bản"
+                                  aria-label={`Sửa thông tin sinh viên ${st.name}`}
+                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                                 >
-                                  <Edit className="size-3.5" />
-                                </Button>
+                                  <Edit className="size-4" />
+                                </button>
 
                                 {otherClasses.length > 0 && (
-                                  <Button
+                                  <button
                                     type="button"
-                                    variant="ghost"
-                                    size="sm"
                                     onClick={() => {
                                       setStudentToMove(st);
                                       setTargetMoveClassId(otherClasses[0].id);
                                       setAdminReason('');
                                     }}
-                                    className="h-8 px-2 text-indigo-600 hover:bg-indigo-50"
                                     title="Chuyển lớp khác"
+                                    aria-label={`Chuyển lớp cho sinh viên ${st.name}`}
+                                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-indigo-600"
                                   >
-                                    <Users className="size-3.5" />
-                                  </Button>
+                                    <Users className="size-4" />
+                                  </button>
                                 )}
 
-                                <Button
+                                <button
                                   type="button"
-                                  variant="ghost"
-                                  size="sm"
                                   onClick={() => setStudentToRemove(st)}
-                                  className="h-8 px-2 text-rose-600 hover:bg-rose-50"
                                   title="Bỏ khỏi lớp"
+                                  aria-label={`Bỏ sinh viên ${st.name} khỏi lớp`}
+                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-rose-600"
                                 >
-                                  <UserMinus className="size-3.5" />
-                                </Button>
+                                  <UserMinus className="size-4" />
+                                </button>
                               </>
                             )}
                           </div>
@@ -453,39 +440,23 @@ export function ProgramClassDetailView() {
                 </tbody>
               </table>
             </div>
-          )}
 
-          {/* Pagination */}
-          {pagination && pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
-              <span>
-                Trang {pagination.page} / {pagination.totalPages} (Tổng {pagination.total} SV)
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!pagination.hasPreviousPage}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="h-8"
-                >
-                  <ChevronLeft className="mr-1 size-3.5" /> Trang trước
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!pagination.hasNextPage}
-                  onClick={() => setCurrentPage((p) => p + 1)}
-                  className="h-8"
-                >
-                  Trang sau <ChevronRight className="ml-1 size-3.5" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+            {/* Pagination Footer */}
+            {pagination && pagination.totalPages > 1 && (
+              <Pagination
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.total}
+                currentCount={students.length}
+                itemLabel="sinh viên"
+                hasPreviousPage={pagination.hasPreviousPage}
+                hasNextPage={pagination.hasNextPage}
+                onPageChange={(newPage) => setCurrentPage(newPage)}
+                variant="bordered"
+              />
+            )}
+          </div>
+        )}
 
         {/* View Profile Dialog */}
         {selectedStudentForView && (

@@ -238,52 +238,7 @@ describe('ProgramsService coordinator scope', () => {
 
     expect(repository.findPrograms).toHaveBeenCalledWith({
       _id: { $in: [programId] },
-      archivedAt: null,
     });
-  });
-});
-
-describe('ProgramsService archive', () => {
-  it('archives an inactive Program and restores it without activating it', async () => {
-    const repository = {
-      findProgramById: jest
-        .fn()
-        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'INACTIVE' }),
-      setArchivedAt: jest
-        .fn()
-        .mockResolvedValueOnce({ archivedAt: new Date('2026-09-21T00:00:00Z'), status: 'INACTIVE' })
-        .mockResolvedValueOnce({ archivedAt: null, status: 'INACTIVE' }),
-    };
-    const service = new ProgramsService(
-      repository as unknown as ProgramsRepository,
-      {} as never,
-      repository as unknown as ProgramsRepository as never,
-    );
-
-    await expect(service.setArchived('program-1', majorHead, true)).resolves.toMatchObject({
-      status: 'INACTIVE',
-      archivedAt: '2026-09-21T00:00:00.000Z',
-    });
-    await expect(service.setArchived('program-1', majorHead, false)).resolves.toMatchObject({
-      status: 'INACTIVE',
-      archivedAt: null,
-    });
-  });
-
-  it('rejects archiving an active Program', async () => {
-    const repository = {
-      findProgramById: jest
-        .fn()
-        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'ACTIVE' }),
-    };
-    const service = new ProgramsService(
-      repository as unknown as ProgramsRepository,
-      {} as never,
-      repository as unknown as ProgramsRepository as never,
-    );
-    await expect(service.setArchived('program-1', majorHead, true)).rejects.toThrow(
-      ConflictException,
-    );
   });
 });
 

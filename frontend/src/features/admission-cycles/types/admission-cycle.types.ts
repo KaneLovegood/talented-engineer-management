@@ -60,8 +60,22 @@ export interface CycleCriteriaVersionOption {
   name: string;
   publicationScope: 'SECTOR' | 'DEPARTMENT' | 'SCHOOL_WIDE' | null;
   scoringRuleSetId: string;
+  selectable?: boolean;
   templateKind: AdmissionCycleType;
+  unselectableReason?: 'DRAFT' | 'EMPTY' | null;
   versionNumber: number;
+}
+
+export function getCriteriaUnselectableReasonLabel(
+  reason?: 'DRAFT' | 'EMPTY' | null,
+): string | null {
+  if (reason === 'EMPTY') {
+    return 'Chưa có tiêu chí';
+  }
+  if (reason === 'DRAFT') {
+    return 'Nháp — chưa công bố';
+  }
+  return null;
 }
 
 export interface CycleCreationOption {
@@ -129,6 +143,7 @@ export interface PaginatedAdmissionCyclesResponse {
 }
 
 export interface ListAdmissionCyclesParams {
+  cohort?: string;
   limit?: number;
   page?: number;
   programId?: string;

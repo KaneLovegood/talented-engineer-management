@@ -32,18 +32,6 @@ export class ProgramsController {
     return this.programsService.listPrograms(user, query);
   }
 
-  @Patch(':id/archive')
-  @RequirePermission('PROGRAM_UPDATE')
-  archiveProgram(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.programsService.setArchived(id, user, true);
-  }
-
-  @Patch(':id/restore')
-  @RequirePermission('PROGRAM_UPDATE')
-  restoreProgram(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.programsService.setArchived(id, user, false);
-  }
-
   @Post()
   @RequirePermission('PROGRAM_CREATE')
   createProgram(@Body() dto: CreateProgramDto, @CurrentUser() user: AuthUser) {

@@ -9,6 +9,10 @@ export class ListCyclesQueryDto {
   programId?: string;
 
   @IsOptional()
+  @IsString()
+  cohort?: string;
+
+  @IsOptional()
   @IsEnum(CYCLE_STATUSES)
   status?: CycleStatus;
 
