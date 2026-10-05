@@ -68,6 +68,7 @@ function createService(options?: {
   currentCycleStatus?: string;
   cycleType?: string;
   creationClassCapacities?: Array<{ _id: string; capacities: Array<number | undefined> }>;
+  creationCriterionCounts?: Array<{ _id: string; count: number }>;
   creationPrograms?: Array<{
     _id: string;
     entryCohortCode: string;
@@ -75,6 +76,22 @@ function createService(options?: {
     majorCode: string;
     name: string;
     studentsPerClass?: number | null;
+  }>;
+  creationRuleSets?: Array<{
+    _id: string;
+    entryCohortCode: string;
+    majorCode: string;
+    managingDepartment: string;
+    name: string;
+    publicationScope: string;
+    templateKind: string;
+  }>;
+  creationVersions?: Array<{
+    _id: string;
+    isActive?: boolean;
+    scoringRuleSetId: string;
+    status: string;
+    versionNumber: number;
   }>;
   enrollmentCount?: number;
   enrollmentsService?: {
@@ -158,6 +175,7 @@ function createService(options?: {
     findOne: jest.fn().mockReturnValue(query({ code: 'FIT', name: 'Khoa CNTT' })),
   };
   const ruleSetModel = {
+    find: jest.fn().mockReturnValue(query(options?.creationRuleSets ?? [])),
     findOne: jest.fn().mockReturnValue(
       query(
         options?.ruleSetTemplateKind === null
@@ -169,7 +187,6 @@ function createService(options?: {
             },
       ),
     ),
-    find: jest.fn().mockReturnValue(query([])),
   };
   const applicationModel = {
     countDocuments: jest
@@ -247,10 +264,11 @@ function createService(options?: {
     facultyModel as never,
     ruleSetModel as never,
     {
+      find: jest.fn().mockReturnValue(query(options?.creationVersions ?? [])),
       findById: jest.fn().mockReturnValue(query({ status: options?.versionStatus ?? 'PUBLISHED' })),
     } as never,
     {
-      aggregate: jest.fn().mockResolvedValue([]),
+      aggregate: jest.fn().mockResolvedValue(options?.creationCriterionCounts ?? []),
       countDocuments: jest.fn().mockReturnValue(query(1)),
     } as never,
     authUserModel as never,
@@ -914,6 +932,74 @@ describe('ProgramCyclesService', () => {
     expect(cycleModel.countDocuments).toHaveBeenCalledWith(
       expect.objectContaining({ programId: { $in: ['program-k20'] } }),
     );
+  });
+
+  it('exposes draft or empty criteria versions as unselectable with reasons', async () => {
+    const options = await createService({
+      creationCriterionCounts: [{ _id: 'version-published', count: 6 }],
+      creationPrograms: [
+        {
+          _id: programId,
+          entryCohortCode: 'K21',
+          facultyCode: 'FIT',
+          majorCode: 'SI',
+          name: 'KSTN HTTT K21',
+        },
+      ],
+      creationRuleSets: [
+        {
+          _id: 'rule-set-1',
+          entryCohortCode: 'K21',
+          majorCode: 'SI',
+          managingDepartment: 'FIT',
+          name: 'Bộ tiêu chí HTTT K21',
+          publicationScope: 'DEPARTMENT',
+          templateKind: 'ADMISSION',
+        },
+      ],
+      creationVersions: [
+        {
+          _id: 'version-published',
+          isActive: true,
+          scoringRuleSetId: 'rule-set-1',
+          status: 'PUBLISHED',
+          versionNumber: 1,
+        },
+        {
+          _id: 'version-draft',
+          isActive: true,
+          scoringRuleSetId: 'rule-set-1',
+          status: 'DRAFT',
+          versionNumber: 2,
+        },
+        {
+          _id: 'version-empty',
+          isActive: true,
+          scoringRuleSetId: 'rule-set-1',
+          status: 'PUBLISHED',
+          versionNumber: 3,
+        },
+      ],
+    }).getCreationOptions(manager);
+
+    const versions = options[0]?.scoringRuleSetVersions ?? [];
+    expect(versions).toEqual([
+      expect.objectContaining({
+        id: 'version-published',
+        selectable: true,
+        unselectableReason: null,
+      }),
+      expect.objectContaining({
+        id: 'version-draft',
+        selectable: false,
+        unselectableReason: 'DRAFT',
+      }),
+      expect.objectContaining({
+        id: 'version-empty',
+        selectable: false,
+        unselectableReason: 'EMPTY',
+      }),
+    ]);
   });
 
   it('returns paginated response when page is provided', async () => {

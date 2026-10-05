@@ -1321,9 +1321,7 @@ export class ProgramCyclesService {
     }
     const versions = await this.ruleSetVersionModel
       .find({
-        isActive: { $ne: false },
         scoringRuleSetId: { $in: ruleSets.map((ruleSet) => ruleSet._id) },
-        status: 'PUBLISHED',
       })
       .sort({ publishedAt: -1, versionNumber: -1 })
       .lean()
@@ -1342,9 +1340,15 @@ export class ProgramCyclesService {
     return versions.flatMap((version) => {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
       const criterionCount = criterionCountByVersionId.get(version._id) ?? 0;
-      if (!ruleSet || criterionCount === 0) {
+      if (!ruleSet) {
         return [];
       }
+      const isPublished = version.status === 'PUBLISHED' && version.isActive !== false;
+      const unselectableReason: 'DRAFT' | 'EMPTY' | null = !isPublished
+        ? 'DRAFT'
+        : criterionCount === 0
+          ? 'EMPTY'
+          : null;
       return [
         {
           criterionCount,
@@ -1354,7 +1358,9 @@ export class ProgramCyclesService {
           name: ruleSet.name,
           publicationScope: ruleSet.publicationScope ?? null,
           scoringRuleSetId: ruleSet._id,
+          selectable: unselectableReason === null,
           templateKind: type,
+          unselectableReason,
           versionNumber: version.versionNumber,
         },
       ];

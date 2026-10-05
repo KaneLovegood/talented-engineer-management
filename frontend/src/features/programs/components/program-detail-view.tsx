@@ -820,7 +820,12 @@ export function ProgramDetailView() {
                     )}
                     {canCreateCycle && (
                       <DropdownMenuItem
-                        title="Tạo đợt xét tuyển hoặc đánh giá mới cho chương trình này"
+                        disabled={!isActive}
+                        title={
+                          isActive
+                            ? 'Tạo đợt xét tuyển hoặc đánh giá mới cho chương trình này'
+                            : 'Chỉ chương trình đang hoạt động mới được tạo đợt xét duyệt'
+                        }
                         onClick={(e) => {
                           e.preventDefault();
                           router.push(`/dashboard/admission-cycles/new?programId=${program.id}`);
