@@ -56,6 +56,40 @@ function criterionPlaceholder(code: string): string {
   return `{{criterion:${code}}}`;
 }
 
+const LEGACY_ACHIEVEMENT_KEYS = 'academicResult|languageResult|trainingResult|researchResult';
+
+const DROP_HINT_HTML =
+  '<span class="ml-1 inline-flex items-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-2 py-0.5 text-[11px] font-normal italic text-slate-400" contenteditable="false">[hãy kéo thả tiêu chí cần thiết lập vào]</span>';
+
+function withStudentSample(html: string | undefined): string {
+  return fillFormPlaceholders(html ?? '', SAMPLE_STUDENT_DATA);
+}
+
+/**
+ * Chuẩn hóa nội dung các mục thành tích có thể gán tiêu chí:
+ * - Điền sẵn mock hồ sơ sinh viên (Image 1).
+ * - Bỏ biến legacy {{academicResult}}... thay bằng hint inline
+ *   "Kết quả học tập: [hãy kéo thả tiêu chí cần thiết lập vào]" (Image 3).
+ */
+function prepareAssignableHtml(
+  rawHtml: string | undefined,
+  hasAssigned: boolean,
+  criteriaByCode: Map<string, string>,
+): string {
+  let html = withStudentSample(rawHtml);
+  const strongLegacy = new RegExp(
+    `\\s*<strong>\\s*\\{\\{\\s*(${LEGACY_ACHIEVEMENT_KEYS})\\s*\\}\\}\\s*</strong>`,
+    'gi',
+  );
+  const bareLegacy = new RegExp(`\\{\\{\\s*(${LEGACY_ACHIEVEMENT_KEYS})\\s*\\}\\}`, 'gi');
+  if (hasAssigned) {
+    html = html.replace(strongLegacy, '').replace(bareLegacy, '').trim();
+  } else {
+    html = html.replace(strongLegacy, DROP_HINT_HTML).replace(bareLegacy, DROP_HINT_HTML);
+  }
+  return renderEditableContent(html, criteriaByCode);
+}
+
 function blockStyle(block: CanvasDocumentBlock): React.CSSProperties {
   return {
     textAlign: block.style.align,
@@ -86,22 +120,26 @@ function LetterBlock({ block, filledHtml }: { block: CanvasDocumentBlock; filled
       return (
         <div style={style}>
           <div dangerouslySetInnerHTML={{ __html: filledHtml }} />
-          {block.subContent && <div dangerouslySetInnerHTML={{ __html: block.subContent }} />}
+          {block.subContent && (
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.subContent) }} />
+          )}
         </div>
       );
     case 'TWO_COLUMNS':
       return (
         <div className="grid grid-cols-2 gap-4" style={style}>
           <div style={{ textAlign: block.leftAlign ?? 'center' }}>
-            <div dangerouslySetInnerHTML={{ __html: block.leftTitle ?? '' }} />
-            <div dangerouslySetInnerHTML={{ __html: block.leftContent ?? '' }} />
-            {block.leftSubtitle && <div dangerouslySetInnerHTML={{ __html: block.leftSubtitle }} />}
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.leftTitle) }} />
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.leftContent) }} />
+            {block.leftSubtitle && (
+              <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.leftSubtitle) }} />
+            )}
           </div>
           <div style={{ textAlign: block.rightAlign ?? 'center' }}>
-            <div dangerouslySetInnerHTML={{ __html: block.rightTitle ?? '' }} />
-            <div dangerouslySetInnerHTML={{ __html: block.rightContent ?? '' }} />
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.rightTitle) }} />
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.rightContent) }} />
             {block.rightSubtitle && (
-              <div dangerouslySetInnerHTML={{ __html: block.rightSubtitle }} />
+              <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.rightSubtitle) }} />
             )}
           </div>
         </div>
@@ -110,7 +148,9 @@ function LetterBlock({ block, filledHtml }: { block: CanvasDocumentBlock; filled
       return (
         <div style={style}>
           <div dangerouslySetInnerHTML={{ __html: filledHtml }} />
-          {block.subContent && <div dangerouslySetInnerHTML={{ __html: block.subContent }} />}
+          {block.subContent && (
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.subContent) }} />
+          )}
         </div>
       );
     case 'LOCATION_DATE':
@@ -119,14 +159,16 @@ function LetterBlock({ block, filledHtml }: { block: CanvasDocumentBlock; filled
       return (
         <div className="grid grid-cols-2 gap-4" style={style}>
           <div style={{ textAlign: block.leftAlign ?? 'center' }}>
-            <div dangerouslySetInnerHTML={{ __html: block.leftTitle ?? '' }} />
-            {block.leftSubtitle && <div dangerouslySetInnerHTML={{ __html: block.leftSubtitle }} />}
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.leftTitle) }} />
+            {block.leftSubtitle && (
+              <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.leftSubtitle) }} />
+            )}
             <div className="h-16" />
           </div>
           <div style={{ textAlign: block.rightAlign ?? 'center' }}>
-            <div dangerouslySetInnerHTML={{ __html: block.rightTitle ?? '' }} />
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.rightTitle) }} />
             {block.rightSubtitle && (
-              <div dangerouslySetInnerHTML={{ __html: block.rightSubtitle }} />
+              <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.rightSubtitle) }} />
             )}
             <div className="h-16" />
           </div>
@@ -138,7 +180,9 @@ function LetterBlock({ block, filledHtml }: { block: CanvasDocumentBlock; filled
       return (
         <div style={style}>
           <div dangerouslySetInnerHTML={{ __html: filledHtml }} />
-          {block.subContent && <div dangerouslySetInnerHTML={{ __html: block.subContent }} />}
+          {block.subContent && (
+            <div dangerouslySetInnerHTML={{ __html: withStudentSample(block.subContent) }} />
+          )}
         </div>
       );
   }
@@ -247,8 +291,23 @@ export function RuleSetFormCanvasView({
           notification.warning(`Tiêu chí ${code} đã được gán vào mục này.`);
           return blk;
         }
-        const spacer = blk.content && !blk.content.endsWith(' ') ? ' ' : '';
-        return { ...blk, content: `${blk.content ?? ''}${spacer}${criterionPlaceholder(code)}` };
+        // Lần gán đầu tiên: bỏ biến legacy {{academicResult}}... để mục chỉ còn
+        // "Nhãn: {{criterion:CODE}}" đúng kiểu user yêu cầu.
+        let base = blk.content ?? '';
+        if (existing.length === 0) {
+          base = base
+            .replace(
+              new RegExp(
+                `\\s*<strong>\\s*\\{\\{\\s*(${LEGACY_ACHIEVEMENT_KEYS})\\s*\\}\\}\\s*</strong>`,
+                'gi',
+              ),
+              '',
+            )
+            .replace(new RegExp(`\\{\\{\\s*(${LEGACY_ACHIEVEMENT_KEYS})\\s*\\}\\}`, 'gi'), '')
+            .trim();
+        }
+        const spacer = base && !base.endsWith(' ') ? ' ' : '';
+        return { ...blk, content: `${base}${spacer}${criterionPlaceholder(code)}` };
       });
     });
     setIsDirty(true);
@@ -384,8 +443,8 @@ export function RuleSetFormCanvasView({
                     <GripVertical className="mt-0.5 size-4 shrink-0 text-slate-400" />
                     <div className="min-w-0 flex-1">
                       <p className="font-bold text-slate-900">{criterion.name}</p>
-                      <p className="mt-0.5 font-mono text-[10.5px] text-slate-500">
-                        {criterion.code} · tối đa {criterion.maxScore}đ
+                      <p className="mt-0.5 text-[10.5px] text-slate-500">
+                        · tối đa {criterion.maxScore}đ
                       </p>
                       {isAssigned && (
                         <p className="mt-0.5 text-[10.5px] font-semibold text-emerald-700">
@@ -431,16 +490,54 @@ export function RuleSetFormCanvasView({
             <div className="bg-slate-100 p-4 sm:p-6">
               <div className="mx-auto max-w-[850px] space-y-2 rounded-xl bg-white p-6 shadow-md sm:p-8">
                 {(blocks ?? []).map((block) => {
-                  const isDropTarget =
-                    canSave && !isReview && ASSIGNABLE_BLOCK_TYPES.includes(block.type);
+                  const isAssignable = ASSIGNABLE_BLOCK_TYPES.includes(block.type);
+                  const isDropTarget = canSave && !isReview && isAssignable;
                   const isOver = dragOverBlockId === block.id;
                   const assigned = assignedByBlock.get(block.id) ?? [];
-                  const filledHtml = isReview
-                    ? fillCriterionPlaceholders(
-                        fillFormPlaceholders(block.content ?? '', SAMPLE_STUDENT_DATA),
-                        sampleCriterionValues,
-                      )
-                    : renderEditableContent(block.content, criteriaByCode);
+                  const hasAssigned = assigned.length > 0;
+                  let filledHtml: string;
+                  if (isAssignable) {
+                    if (isReview) {
+                      let html = withStudentSample(block.content);
+                      const strongLegacy = new RegExp(
+                        `\\s*<strong>\\s*\\{\\{\\s*(${LEGACY_ACHIEVEMENT_KEYS})\\s*\\}\\}\\s*</strong>`,
+                        'gi',
+                      );
+                      const bareLegacy = new RegExp(
+                        `\\{\\{\\s*(${LEGACY_ACHIEVEMENT_KEYS})\\s*\\}\\}`,
+                        'gi',
+                      );
+                      if (hasAssigned) {
+                        html = html.replace(strongLegacy, '').replace(bareLegacy, '').trim();
+                      } else {
+                        html = html
+                          .replace(strongLegacy, DROP_HINT_HTML)
+                          .replace(bareLegacy, DROP_HINT_HTML);
+                        if (!html.includes(DROP_HINT_HTML) && !/\{\{\s*criterion\s*:/i.test(html)) {
+                          html = `${html} ${DROP_HINT_HTML}`;
+                        }
+                      }
+                      filledHtml = fillCriterionPlaceholders(html, sampleCriterionValues);
+                    } else {
+                      filledHtml = prepareAssignableHtml(
+                        block.content,
+                        hasAssigned,
+                        criteriaByCode,
+                      );
+                      if (
+                        !hasAssigned &&
+                        !filledHtml.includes('[hãy kéo thả tiêu chí cần thiết lập vào]') &&
+                        !filledHtml.includes('🔗')
+                      ) {
+                        filledHtml = `${filledHtml} ${DROP_HINT_HTML}`;
+                      }
+                    }
+                  } else {
+                    const withSample = withStudentSample(block.content);
+                    filledHtml = isReview
+                      ? fillCriterionPlaceholders(withSample, sampleCriterionValues)
+                      : renderEditableContent(withSample, criteriaByCode);
+                  }
                   return (
                     <div
                       key={block.id}
@@ -485,11 +582,6 @@ export function RuleSetFormCanvasView({
                         isOver && 'border-emerald-500 bg-emerald-50/60 shadow-xs',
                       )}
                     >
-                      {isDropTarget && !isReview && (
-                        <p className="mb-1 text-[10.5px] font-bold tracking-wide text-slate-400 uppercase">
-                          {BLOCK_SLOT_LABELS[block.type] ?? block.type} — thả tiêu chí vào đây
-                        </p>
-                      )}
                       <LetterBlock block={block} filledHtml={filledHtml} />
                       {isDropTarget && !isReview && assigned.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">

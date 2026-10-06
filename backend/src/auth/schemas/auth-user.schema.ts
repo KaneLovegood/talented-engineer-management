@@ -43,3 +43,6 @@ export class AuthUserEntity {
 
 export type AuthUserDocument = HydratedDocument<AuthUserEntity>;
 export const AuthUserSchema = SchemaFactory.createForClass(AuthUserEntity);
+// Tìm kiếm hồ sơ theo tên sinh viên (bước 1 của server-side search:
+// tìm studentIds rồi mới lọc applications).
+AuthUserSchema.index({ name: 1 });

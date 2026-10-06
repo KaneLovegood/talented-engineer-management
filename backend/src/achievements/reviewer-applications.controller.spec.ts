@@ -39,8 +39,51 @@ describe('ReviewerApplicationsController', () => {
     const res = await controller.list(user, 'cycle-1', 'PENDING');
     expect(res).toEqual([]);
     expect(service.listApplicationsForReviewer).toHaveBeenCalledWith(user, {
+      cursor: undefined,
       cycleId: 'cycle-1',
+      decisionGroup: undefined,
+      limit: undefined,
+      order: undefined,
+      programId: undefined,
+      q: undefined,
+      sortBy: undefined,
       status: 'PENDING',
+      submissionMethod: undefined,
+    });
+  });
+
+  it('should forward filter/sort/pagination params', async () => {
+    service.listApplicationsForReviewer.mockResolvedValue({
+      hasMore: false,
+      items: [],
+      nextCursor: null,
+      total: 0,
+    });
+    const res = await controller.list(
+      user,
+      'cycle-1',
+      undefined,
+      undefined,
+      'khang',
+      'ONLINE',
+      'name',
+      'asc',
+      '20',
+      'cursor-1',
+      'PENDING',
+    );
+    expect(res).toEqual({ hasMore: false, items: [], nextCursor: null, total: 0 });
+    expect(service.listApplicationsForReviewer).toHaveBeenCalledWith(user, {
+      cursor: 'cursor-1',
+      cycleId: 'cycle-1',
+      decisionGroup: 'PENDING',
+      limit: 20,
+      order: 'asc',
+      programId: undefined,
+      q: 'khang',
+      sortBy: 'name',
+      status: undefined,
+      submissionMethod: 'ONLINE',
     });
   });
 

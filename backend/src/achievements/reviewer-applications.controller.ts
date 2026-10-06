@@ -24,11 +24,25 @@ export class ReviewerApplicationsController {
     @Query('cycleId') cycleId?: string,
     @Query('status') status?: string,
     @Query('programId') programId?: string,
-  ): Promise<any[]> {
+    @Query('q') q?: string,
+    @Query('submissionMethod') submissionMethod?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('order') order?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+    @Query('decisionGroup') decisionGroup?: string,
+  ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
     return this.achievementsService.listApplicationsForReviewer(user, {
+      cursor,
       cycleId,
-      status,
+      decisionGroup,
+      limit: limit === undefined ? undefined : Number(limit),
+      order,
       programId,
+      q,
+      sortBy,
+      status,
+      submissionMethod,
     });
   }
 
@@ -37,8 +51,18 @@ export class ReviewerApplicationsController {
   getCriteriaAppraisal(
     @CurrentUser() user: AuthUser,
     @Param('cycleId') cycleId: string,
+    @Query('applicationIds') applicationIds?: string,
   ): Promise<any> {
-    return this.achievementsService.getCriteriaAppraisalForReviewer(user, cycleId);
+    const ids = (applicationIds ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0)
+      .slice(0, 500);
+    return this.achievementsService.getCriteriaAppraisalForReviewer(
+      user,
+      cycleId,
+      ids.length > 0 ? ids : undefined,
+    );
   }
 
   @Get(':id')

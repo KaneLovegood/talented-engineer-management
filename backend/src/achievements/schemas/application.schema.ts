@@ -125,3 +125,21 @@ ApplicationSchema.index(
   { evaluationCycleId: 1, studentId: 1, attemptNumber: -1 },
   { unique: true },
 );
+// Server-side filtering + sorting + keyset pagination cho danh sách hồ sơ
+// reviewer: lọc theo (cycle, status, submissionMethod) rồi sort ổn định kèm
+// _id tie-breaker để record không bị trùng/mất giữa các trang.
+ApplicationSchema.index({
+  evaluationCycleId: 1,
+  status: 1,
+  submissionMethod: 1,
+  submittedAt: -1,
+  _id: -1,
+});
+ApplicationSchema.index({
+  evaluationCycleId: 1,
+  status: 1,
+  submissionMethod: 1,
+  totalScore: -1,
+  _id: -1,
+});
+ApplicationSchema.index({ evaluationCycleId: 1, studentId: 1, status: 1 });

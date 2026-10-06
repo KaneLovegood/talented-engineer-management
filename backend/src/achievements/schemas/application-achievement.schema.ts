@@ -45,3 +45,5 @@ ApplicationAchievementSchema.index(
   { applicationId: 1, criterionCode: 1, sourceAchievementId: 1 },
   { unique: true },
 );
+// Lọc/minh chứng theo tiêu chí khi sort theo criterion (không dùng skip/offset).
+ApplicationAchievementSchema.index({ criterionCode: 1, applicationId: 1 });

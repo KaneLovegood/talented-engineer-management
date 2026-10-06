@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -47,7 +47,8 @@ import {
   confirmReviewerApplication,
   getCycleCriteriaAppraisal,
   getReviewerApplicationDetails,
-  getReviewerApplications,
+  getReviewerApplicationsPage,
+  type ReviewerApplicationsPageResult,
   updateReviewerApplicationStatus,
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
@@ -75,6 +76,7 @@ import {
   EVIDENCE_REVIEW_RESULT_KEY,
   openEvidenceReviewTab,
 } from '@/features/scoring/utils/evidence-review-tab';
+import { useDebounce } from '@/hooks/use-debounce';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
@@ -119,27 +121,100 @@ export function AdmissionCycleApplicationsView() {
   const cycleId = (params?.cycleId as string) || '';
 
   const { canRead, canUpdate, canApprove: canApproveRbac } = useRbac();
+  const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
-  const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
+
+  // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [methodFilter, setMethodFilter] = useState('ALL');
+  const [sortKey, setSortKey] = useState('DEFAULT');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt (gộp toàn bộ hồ sơ
+  // đã có quyết định/xác nhận).
+  type AppListTab = 'PENDING' | 'DECIDED';
+  const [appListTab, setAppListTab] = useState<AppListTab>('PENDING');
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
   const cycleApplicationsQuery = useQuery(
     cycleApplicationsQueryOptions(cycleId, hasReadPermission),
   );
-  const reviewerAppsQuery = useQuery({
+  // Server-side filter + sort + cursor pagination: tìm kiếm (debounce),
+  // hình thức nộp, tab chờ/duyệt và sort theo tên được đẩy xuống database
+  // (có index), mỗi lần chỉ tải 1 trang 50 hồ sơ thay vì toàn bộ danh sách.
+  const debouncedSearch = useDebounce(searchQuery, 300);
+  const REVIEWER_PAGE_SIZE = 50;
+  const serverSortBy = sortKey === 'NAME' ? 'name' : 'submittedAt';
+  const serverOrder = sortKey === 'NAME' ? sortDir : 'desc';
+  const reviewerListFilter = {
+    decisionGroup: appListTab,
+    method: methodFilter,
+    order: serverOrder,
+    q: debouncedSearch.trim(),
+    sortBy: serverSortBy,
+  };
+  const reviewerAppsQuery = useInfiniteQuery({
     enabled: hasReadPermission && Boolean(cycleId),
-    queryFn: () => getReviewerApplications(cycleId),
-    queryKey: ['reviewer', 'applications', cycleId],
+    getNextPageParam: (lastPage: ReviewerApplicationsPageResult) =>
+      lastPage.nextCursor ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+      getReviewerApplicationsPage({
+        cursor: pageParam,
+        cycleId,
+        decisionGroup: appListTab,
+        limit: REVIEWER_PAGE_SIZE,
+        order: serverOrder,
+        q: debouncedSearch.trim() || undefined,
+        sortBy: serverSortBy,
+        submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
+      }),
+    queryKey: ['reviewer', 'applications', cycleId, 'paged', reviewerListFilter],
+  });
+  // Tổng số hồ sơ của tab còn lại (để hiển thị badge số lượng đúng khi
+  // server đã lọc theo tab hiện tại). Query nhẹ: limit 1, chỉ lấy total.
+  const otherTab = appListTab === 'PENDING' ? 'DECIDED' : 'PENDING';
+  const otherTabCountQuery = useQuery({
+    enabled: hasReadPermission && Boolean(cycleId),
+    queryFn: () =>
+      getReviewerApplicationsPage({
+        cycleId,
+        decisionGroup: otherTab as 'PENDING' | 'DECIDED',
+        limit: 1,
+        q: debouncedSearch.trim() || undefined,
+        submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
+      }),
+    queryKey: [
+      'reviewer',
+      'applications',
+      cycleId,
+      'count',
+      { decisionGroup: otherTab, method: methodFilter, q: debouncedSearch.trim() },
+    ],
   });
   const programsQuery = useQuery(programsQueryOptions());
   // Dữ liệu thẩm định theo tiêu chí (chung cache với tab thẩm định) để biết
-  // hồ sơ nào đã duyệt hết và hợp lệ hết.
+  // hồ sơ nào đã duyệt hết và hợp lệ hết. Chỉ tải điểm của các hồ sơ trong
+  // trang hiện tại (applicationIds) thay vì toàn bộ đợt — backend tính điểm
+  // đắt (mỗi hồ sơ nhiều query) nên không thể nhân với 1.000+ hồ sơ.
+  const loadedAppIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const page of reviewerAppsQuery.data?.pages ?? []) {
+      for (const app of page.items ?? []) {
+        if (app?.id) {
+          ids.push(String(app.id));
+        }
+      }
+    }
+    return ids;
+  }, [reviewerAppsQuery.data]);
   const criteriaAppraisalQuery = useQuery({
-    enabled: hasReadPermission && Boolean(cycleId),
-    queryFn: () => getCycleCriteriaAppraisal(cycleId),
-    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
+    enabled: hasReadPermission && Boolean(cycleId) && reviewerAppsQuery.data !== undefined,
+    queryFn: () =>
+      getCycleCriteriaAppraisal(cycleId, loadedAppIds.length > 0 ? loadedAppIds : undefined),
+    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId, { apps: loadedAppIds }],
   });
 
   // Hồ sơ đủ điều kiện cho vào lớp: đã nộp ít nhất 1 tiêu chí, mọi tiêu chí
@@ -239,8 +314,11 @@ export function AdmissionCycleApplicationsView() {
         : 'Xác nhận xếp lớp';
 
   const applications = useMemo(() => {
-    const reviewerList = reviewerAppsQuery.data ?? [];
-    if (reviewerList.length > 0) {
+    // Nguồn chính: danh sách server-side đã lọc/sort/phân trang. Khi server
+    // đã trả dữ liệu (kể cả rỗng) thì đó là source of truth, không dùng
+    // fallback nữa để tránh trộn 2 tập khác nhau.
+    if (reviewerAppsQuery.data !== undefined) {
+      const reviewerList = reviewerAppsQuery.data.pages.flatMap((page) => page.items ?? []);
       return reviewerList.map((app: any) => ({
         ...app,
         score: app.totalScore ?? app.score,
@@ -279,10 +357,6 @@ export function AdmissionCycleApplicationsView() {
   }, [tabParam]);
 
   const appTabParam = searchParams.get('appTab');
-  // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt (gộp toàn bộ hồ sơ
-  // đã có quyết định/xác nhận).
-  type AppListTab = 'PENDING' | 'DECIDED';
-  const [appListTab, setAppListTab] = useState<AppListTab>('PENDING');
 
   useEffect(() => {
     const tabByParam: Record<string, AppListTab> = {
@@ -302,12 +376,9 @@ export function AdmissionCycleApplicationsView() {
     }
   }, [appTabParam]);
 
-  // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)
-  const [searchQuery, setSearchQuery] = useState('');
-  const [methodFilter, setMethodFilter] = useState('ALL');
-
   // Tab "Chờ duyệt" chứa hồ sơ chưa có quyết định, tab "Đã duyệt" gộp toàn bộ
-  // hồ sơ đã có quyết định/xác nhận.
+  // hồ sơ đã có quyết định/xác nhận. Khi server đã lọc theo tab thì dùng
+  // trực tiếp; fallback (chưa có dữ liệu server) mới chia ở client.
   const pendingApplications = useMemo(
     () => applications.filter((app: any) => !DECIDED_APPLICATION_STATUSES.has(app.status)),
     [applications],
@@ -317,6 +388,10 @@ export function AdmissionCycleApplicationsView() {
     [applications],
   );
 
+  // Fallback khi chưa có dữ liệu server: lọc tìm kiếm + hình thức ở client.
+  // Khi server đã trả dữ liệu thì q/method đã được lọc ở database, không lọc
+  // lại ở đây (tránh dùng searchQuery chưa debounce lọc sai tập server).
+  const usingServerList = reviewerAppsQuery.data !== undefined;
   const matchesBaseFilters = (app: any) => {
     const matchesSearch =
       !searchQuery.trim() ||
@@ -334,12 +409,116 @@ export function AdmissionCycleApplicationsView() {
       (a: any, b: any) => Number(readyForClassIds.has(b.id)) - Number(readyForClassIds.has(a.id)),
     );
 
-  const tabSourceApps = appListTab === 'PENDING' ? pendingApplications : decidedApplications;
-  const visibleApps = useMemo(
-    () => sortByReadyForClass(tabSourceApps.filter(matchesBaseFilters)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tabSourceApps, searchQuery, methodFilter, readyForClassIds],
+  const sortCriterion = useMemo(
+    () =>
+      sortKey.startsWith('CRITERION:')
+        ? ((criteriaAppraisalQuery.data?.criteria ?? []).find(
+            (c) => c.code === sortKey.slice('CRITERION:'.length),
+          ) ?? null)
+        : null,
+    [sortKey, criteriaAppraisalQuery.data],
   );
+
+  const criterionScoreByApp = useMemo(() => {
+    const map = new Map<string, number | null>();
+    if (!sortCriterion) {
+      return map;
+    }
+    for (const row of criteriaAppraisalQuery.data?.rows ?? []) {
+      const sub = row.criterionSubmissions?.[sortCriterion.code];
+      map.set(
+        row.applicationId,
+        sub?.hasSubmission && Number.isFinite(Number(sub.activeScore))
+          ? Number(sub.activeScore)
+          : null,
+      );
+    }
+    return map;
+  }, [sortCriterion, criteriaAppraisalQuery.data]);
+
+  // Giá trị sinh viên đã nhập cho tiêu chí đang chọn (theo inputSchema) + điểm cuối.
+  const getCriterionDetail = (appId: string) => {
+    if (!sortCriterion) {
+      return null;
+    }
+    const row = criteriaAppraisalQuery.data?.rows?.find((r) => r.applicationId === appId);
+    const sub = row?.criterionSubmissions?.[sortCriterion.code];
+    if (!sub?.hasSubmission) {
+      return null;
+    }
+    const fields: Array<{ label: string; value: string }> = [];
+    for (const field of (sortCriterion.inputSchema ?? []).filter((f) => f.type !== 'file')) {
+      const raw = sub.attributes?.[field.code];
+      if (raw === undefined || raw === null || raw === '') {
+        continue;
+      }
+      const toLabel = (v: unknown) =>
+        field.options?.find((o) => o.value === String(v))?.label ?? String(v);
+      fields.push({
+        label: field.label,
+        value: Array.isArray(raw) ? raw.map(toLabel).join(', ') : toLabel(raw),
+      });
+    }
+    if (fields.length === 0 && sub.numericValue !== null && sub.numericValue !== undefined) {
+      fields.push({ label: 'Giá trị', value: String(sub.numericValue) });
+    }
+    return { fields, score: Number(sub.activeScore) || 0 };
+  };
+
+  // Tên người Việt: sắp theo tên gọi (từ cuối), sau đó theo họ tên đầy đủ,
+  // cuối cùng theo _id để thứ tự ổn định giữa các lần render/trang.
+  const compareByName = (a: any, b: any) => {
+    const nameA = String(a.studentName ?? '').trim();
+    const nameB = String(b.studentName ?? '').trim();
+    const givenA = nameA.split(/\s+/).pop() ?? '';
+    const givenB = nameB.split(/\s+/).pop() ?? '';
+    return (
+      givenA.localeCompare(givenB, 'vi') ||
+      nameA.localeCompare(nameB, 'vi') ||
+      String(a.id).localeCompare(String(b.id))
+    );
+  };
+
+  const tabSourceApps = usingServerList
+    ? applications
+    : appListTab === 'PENDING'
+      ? pendingApplications
+      : decidedApplications;
+  const visibleApps = useMemo(() => {
+    const baseList = usingServerList ? [...applications] : applications.filter(matchesBaseFilters);
+    if (sortKey === 'DEFAULT') {
+      return sortByReadyForClass(baseList);
+    }
+    const dir = sortDir === 'asc' ? 1 : -1;
+    if (sortCriterion) {
+      const submitted = baseList.filter((app: any) => {
+        const score = criterionScoreByApp.get(app.id);
+        return score !== null && score !== undefined;
+      });
+      return [...submitted].sort((a: any, b: any) => {
+        const sa = criterionScoreByApp.get(a.id) as number;
+        const sb = criterionScoreByApp.get(b.id) as number;
+        if (sa !== sb) {
+          return (sa - sb) * dir;
+        }
+        return compareByName(a, b);
+      });
+    }
+    return [...baseList].sort((a: any, b: any) => compareByName(a, b) * dir);
+    // compareByName/sortByReadyForClass là hàm thuần túy, chỉ phụ thuộc
+    // dữ liệu đã liệt kê trong deps nên không cần đưa vào deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    applications,
+    usingServerList,
+    searchQuery,
+    methodFilter,
+    readyForClassIds,
+    sortKey,
+    sortDir,
+    sortCriterion,
+    criterionScoreByApp,
+  ]);
 
   // Xác nhận là bước riêng sau duyệt đạt: hồ sơ APPROVED đủ điều kiện
   // (mọi tiêu chí đã nộp đều Hợp lệ + đủ tiêu chí bắt buộc).
@@ -349,16 +528,39 @@ export function AdmissionCycleApplicationsView() {
   // Các hồ sơ đạt điều kiện để xác nhận hàng loạt (theo tab + bộ lọc đang
   // hiển thị).
   const bulkConfirmTargets = useMemo(
-    () => visibleApps.filter((app: any) => canConfirmApp(app)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () =>
+      visibleApps.filter(
+        (app: any) =>
+          readyForClassIds.has(app.id) && canApprove && app.status === 'APPROVED' && !app.enrolled,
+      ),
     [visibleApps, readyForClassIds, canApprove],
   );
 
-  const isFilterActive = Boolean(searchQuery.trim()) || methodFilter !== 'ALL';
+  const isFilterActive =
+    Boolean(searchQuery.trim()) || methodFilter !== 'ALL' || sortKey !== 'DEFAULT';
+
+  // Tổng số hồ sơ của tab hiện tại do server đếm (đã áp dụng filter, chưa
+  // áp dụng cursor) — hiển thị "Hiển thị X / Y hồ sơ" đúng với phân trang.
+  const serverTotal = reviewerAppsQuery.data?.pages[0]?.total;
+  const tabTotal = usingServerList ? (serverTotal ?? applications.length) : tabSourceApps.length;
+  const pendingCount = usingServerList
+    ? appListTab === 'PENDING'
+      ? tabTotal
+      : (otherTabCountQuery.data?.total ?? 0)
+    : pendingApplications.length;
+  const decidedCount = usingServerList
+    ? appListTab === 'DECIDED'
+      ? tabTotal
+      : (otherTabCountQuery.data?.total ?? 0)
+    : decidedApplications.length;
+  const hasNextPage = reviewerAppsQuery.hasNextPage ?? false;
+  const remainingCount = Math.max(tabTotal - applications.length, 0);
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setMethodFilter('ALL');
+    setSortKey('DEFAULT');
+    setSortDir('asc');
   };
 
   // Evaluation & Scoring Workspace State
@@ -906,13 +1108,13 @@ export function AdmissionCycleApplicationsView() {
                 key: 'PENDING',
                 label: 'Chờ duyệt',
                 Icon: Users,
-                count: pendingApplications.length,
+                count: pendingCount,
               },
               {
                 key: 'DECIDED',
                 label: 'Đã duyệt',
                 Icon: FileCheck,
-                count: decidedApplications.length,
+                count: decidedCount,
               },
             ] as const
           ).map(({ key, label, Icon, count }) => {
@@ -1012,6 +1214,38 @@ export function AdmissionCycleApplicationsView() {
                     <option value="PAPER">Hồ sơ giấy</option>
                   </select>
                 </div>
+
+                {/* Sort Select */}
+                <div className="lg:col-span-8">
+                  <select
+                    value={sortKey}
+                    onChange={(e) => setSortKey(e.target.value)}
+                    aria-label="Sắp xếp theo"
+                    className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                  >
+                    <option value="DEFAULT">Sắp xếp: Mặc định</option>
+                    <option value="NAME">Sắp xếp theo tên sinh viên</option>
+                    {(criteriaAppraisalQuery.data?.criteria ?? []).map((c) => (
+                      <option key={c.code} value={`CRITERION:${c.code}`}>
+                        Sắp xếp theo tiêu chí: {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Sort Direction */}
+                <div className="lg:col-span-4">
+                  <select
+                    value={sortDir}
+                    onChange={(e) => setSortDir(e.target.value as 'asc' | 'desc')}
+                    disabled={sortKey === 'DEFAULT'}
+                    aria-label="Thứ tự sắp xếp"
+                    className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none disabled:opacity-50"
+                  >
+                    <option value="asc">Tăng dần</option>
+                    <option value="desc">Giảm dần</option>
+                  </select>
+                </div>
               </div>
             </section>
 
@@ -1034,17 +1268,19 @@ export function AdmissionCycleApplicationsView() {
             )}
 
             {/* Applications Table View (Minimalist Design Matching Programs) */}
-            {reviewerAppsQuery.isLoading || cycleApplicationsQuery.isLoading ? (
+            {reviewerAppsQuery.isPending || cycleApplicationsQuery.isLoading ? (
               <TableSkeleton rows={5} label="Đang tải danh sách hồ sơ..." />
             ) : visibleApps.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-xs">
                 <FileText className="mx-auto size-10 text-slate-400" />
                 <p className="mt-3 text-sm font-semibold text-slate-800">
-                  {tabSourceApps.length === 0
+                  {tabTotal === 0
                     ? appListTab === 'PENDING'
                       ? 'Chưa có hồ sơ nào chờ duyệt'
                       : 'Chưa có hồ sơ nào đã duyệt'
-                    : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
+                    : sortCriterion
+                      ? `Không có hồ sơ nào đã nộp tiêu chí "${sortCriterion.name}"`
+                      : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ
@@ -1069,9 +1305,16 @@ export function AdmissionCycleApplicationsView() {
                         <th scope="col" className="w-44 px-4 py-3.5 text-center">
                           Thời điểm nộp
                         </th>
-                        <th scope="col" className="w-40 px-4 py-3.5 text-center">
-                          Hệ thống chấm
-                        </th>
+                        {!sortCriterion && (
+                          <th scope="col" className="w-40 px-4 py-3.5 text-center">
+                            Hệ thống chấm
+                          </th>
+                        )}
+                        {sortCriterion && (
+                          <th scope="col" className="min-w-[260px] px-4 py-3.5 text-left">
+                            {sortCriterion.name}
+                          </th>
+                        )}
                         <th scope="col" className="w-44 px-4 py-3.5 text-center">
                           Trạng thái hồ sơ
                         </th>
@@ -1136,16 +1379,51 @@ export function AdmissionCycleApplicationsView() {
                               {formatDateTime(app.submittedAt)}
                             </td>
 
-                            {/* Điểm tổng kết */}
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              {scoreValue !== null ? (
-                                <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
-                                  {scoreValue}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
+                            {/* Điểm tổng kết (ẩn khi đang xem theo một tiêu chí) */}
+                            {!sortCriterion && (
+                              <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                {scoreValue !== null ? (
+                                  <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
+                                    {scoreValue}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+                            )}
+
+                            {/* Giá trị sinh viên đã nhập + điểm cuối của tiêu chí đang chọn */}
+                            {sortCriterion && (
+                              <td className="px-4 py-3.5 text-left">
+                                {(() => {
+                                  const detailInfo = getCriterionDetail(app.id);
+                                  if (!detailInfo) {
+                                    return <span className="text-slate-400">—</span>;
+                                  }
+                                  return (
+                                    <div className="flex items-start justify-between gap-3">
+                                      <dl className="space-y-0.5 text-xs">
+                                        {detailInfo.fields.length === 0 ? (
+                                          <span className="text-slate-400">—</span>
+                                        ) : (
+                                          detailInfo.fields.map((f) => (
+                                            <div key={f.label} className="flex gap-1">
+                                              <dt className="text-slate-500">{f.label}:</dt>
+                                              <dd className="font-medium text-slate-800">
+                                                {f.value}
+                                              </dd>
+                                            </div>
+                                          ))
+                                        )}
+                                      </dl>
+                                      <span className="rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold whitespace-nowrap text-blue-700">
+                                        {detailInfo.score.toFixed(2)}
+                                      </span>
+                                    </div>
+                                  );
+                                })()}
+                              </td>
+                            )}
 
                             {/* Trạng thái hồ sơ backend (1 badge duy nhất). */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
@@ -1261,11 +1539,30 @@ export function AdmissionCycleApplicationsView() {
                   </table>
                 </div>
 
-                {/* Table Bottom Summary */}
-                <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
-                  Hiển thị{' '}
-                  <span className="font-semibold text-slate-900">{visibleApps.length}</span> /{' '}
-                  <span className="font-semibold text-slate-900">{tabSourceApps.length}</span> hồ sơ
+                {/* Table Bottom Summary + cursor pagination */}
+                <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    Hiển thị{' '}
+                    <span className="font-semibold text-slate-900">{visibleApps.length}</span> /{' '}
+                    <span className="font-semibold text-slate-900">{tabTotal}</span> hồ sơ
+                    {sortCriterion && visibleApps.length < tabTotal && (
+                      <span className="ml-1 text-slate-400">
+                        (chỉ hồ sơ đã nộp {sortCriterion.name})
+                      </span>
+                    )}
+                  </span>
+                  {hasNextPage && (
+                    <button
+                      type="button"
+                      onClick={() => void reviewerAppsQuery.fetchNextPage()}
+                      disabled={reviewerAppsQuery.isFetchingNextPage}
+                      className="text-accent hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+                    >
+                      {reviewerAppsQuery.isFetchingNextPage
+                        ? 'Đang tải...'
+                        : `Hiển thị thêm (${remainingCount} hồ sơ)`}
+                    </button>
+                  )}
                 </div>
               </div>
             )}

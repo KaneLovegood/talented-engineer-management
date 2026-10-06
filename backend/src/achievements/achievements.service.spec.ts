@@ -638,6 +638,201 @@ describe('AchievementsService Logic', () => {
       ).resolves.toEqual([]);
     });
 
+    describe('server-side filter/sort/cursor pagination', () => {
+      const makeApp = (id: string, overrides: Record<string, unknown> = {}) => ({
+        _id: id,
+        evaluationCycleId: 'cycle-1',
+        paperReceivedAt: null,
+        requiresCriteriaResubmission: false,
+        scoreBreakdown: [],
+        status: 'PENDING',
+        studentId: `student-${id}`,
+        submissionMethod: 'ONLINE',
+        submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+        totalScore: { toString: () => '8' },
+        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+        ...overrides,
+      });
+
+      const mockListModels = (options: {
+        candidates?: any[];
+        docs?: any[];
+        limitDocs?: any[];
+        total?: number;
+        users?: any[];
+      }) => {
+        const captured: { filter?: any; limit?: number; sort?: any } = {};
+        const docs = options.limitDocs ?? options.docs ?? [];
+        applicationModel.find = jest.fn().mockImplementation((filter: any) => ({
+          lean: () => ({ exec: () => Promise.resolve(docs) }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve(options.candidates ?? []) }),
+          }),
+          sort: jest.fn().mockImplementation((sort: any) => ({
+            lean: () => ({ exec: () => Promise.resolve(docs) }),
+            limit: jest.fn().mockImplementation((limit: number) => {
+              captured.filter = filter;
+              captured.limit = limit;
+              captured.sort = sort;
+              return { lean: () => ({ exec: () => Promise.resolve(docs) }) };
+            }),
+          })),
+        }));
+        applicationModel.countDocuments = jest
+          .fn()
+          .mockReturnValue({ exec: () => Promise.resolve(options.total ?? docs.length) });
+        const users = options.users ?? [];
+        authUserModel.find = jest.fn().mockReturnValue({
+          lean: () => ({ exec: () => Promise.resolve(users) }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve(users) }),
+            limit: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve(users) }),
+            }),
+          }),
+        });
+        evaluationCycleModel.find = jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve([{ _id: 'cycle-1', programId: 'program-1' }]),
+          }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+          }),
+        });
+        programModel.find = jest.fn().mockReturnValue({
+          lean: () => ({ exec: () => Promise.resolve([{ _id: 'program-1' }]) }),
+        });
+        (service as any).facultyModel = {
+          find: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+          }),
+        };
+        (service as any).applicationAchievementModel = {
+          find: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+          }),
+        };
+        return captured;
+      };
+
+      it('returns a keyset envelope with stable sort when limit is set', async () => {
+        const apps = [makeApp('app-1'), makeApp('app-2'), makeApp('app-3')];
+        const captured = mockListModels({ docs: apps, total: 3 });
+        const users = apps.map((app) => ({
+          _id: app.studentId,
+          institutionalCode: `MSSV-${app._id}`,
+          name: `Student ${app._id}`,
+        }));
+        authUserModel.find = jest.fn().mockReturnValue({
+          lean: () => ({ exec: () => Promise.resolve(users) }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve(users) }),
+            limit: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve(users) }),
+            }),
+          }),
+        });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 2,
+        })) as any;
+
+        expect(captured.sort).toEqual({ submittedAt: -1, _id: -1 });
+        expect(captured.limit).toBe(3);
+        expect(result.items).toHaveLength(2);
+        expect(result.hasMore).toBe(true);
+        expect(result.total).toBe(3);
+        expect(typeof result.nextCursor).toBe('string');
+        expect(result.items[0].studentName).toBe('Student app-1');
+      });
+
+      it('maps PENDING decision group to a $nin status filter', async () => {
+        const captured = mockListModels({ docs: [], total: 0 });
+
+        await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          decisionGroup: 'PENDING',
+          limit: 20,
+        });
+
+        expect(captured.filter.status).toEqual({
+          $nin: expect.arrayContaining(['APPROVED', 'REJECTED', 'DRAFT']),
+        });
+      });
+
+      it('ignores a malformed cursor instead of throwing', async () => {
+        mockListModels({ docs: [makeApp('app-1')], total: 1 });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cursor: 'not-a-valid-cursor!!!',
+          cycleId: 'cycle-1',
+          limit: 20,
+        })) as any;
+
+        expect(result.hasMore).toBe(false);
+        expect(result.nextCursor).toBeNull();
+        expect(result.items).toHaveLength(1);
+      });
+
+      it('sorts by Vietnamese given name with _id tie-breaker', async () => {
+        const candidates = [
+          { _id: 'app-1', studentId: 'student-1' },
+          { _id: 'app-2', studentId: 'student-2' },
+        ];
+        const docs = [
+          makeApp('app-1', { studentId: 'student-1' }),
+          makeApp('app-2', { studentId: 'student-2' }),
+        ];
+        const users = [
+          { _id: 'student-1', institutionalCode: 'MSSV-1', name: 'Nguyen Van An' },
+          { _id: 'student-2', institutionalCode: 'MSSV-2', name: 'Tran Thi Binh' },
+        ];
+        mockListModels({ candidates, docs, total: 2, users });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 10,
+          order: 'asc',
+          sortBy: 'name',
+        })) as any;
+
+        expect(result.items.map((item: any) => item.studentName)).toEqual([
+          'Nguyen Van An',
+          'Tran Thi Binh',
+        ]);
+      });
+
+      it('searches users without an _id condition for plain text', async () => {
+        mockListModels({ docs: [], total: 0 });
+
+        await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 20,
+          q: 'khang',
+        });
+
+        const userFilter = authUserModel.find.mock.calls[0][0];
+        expect(userFilter.$or).toHaveLength(2);
+        expect(JSON.stringify(userFilter)).not.toContain('_id');
+      });
+
+      it('includes an _id condition when the keyword is an ObjectId', async () => {
+        mockListModels({ docs: [], total: 0 });
+        const objectId = '507f1f77bcf86cd799439011';
+
+        await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 20,
+          q: objectId,
+        });
+
+        const userFilter = authUserModel.find.mock.calls[0][0];
+        expect(userFilter.$or).toHaveLength(3);
+        expect(userFilter.$or).toContainEqual({ _id: objectId });
+      });
+    });
+
     it('does not return a draft application through reviewer details', async () => {
       applicationModel.findById.mockReturnValue({
         exec: jest.fn().mockResolvedValue({ status: 'DRAFT' }),

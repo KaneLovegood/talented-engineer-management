@@ -3367,10 +3367,54 @@ export class AchievementsService implements OnModuleInit {
     return { success: true, message: 'Đã xóa loại thành tích thành công.' };
   }
 
+  /** Các trạng thái đã có quyết định (tab "Đã duyệt"), đồng bộ với frontend. */
+  private static readonly DECIDED_APPLICATION_STATUSES = [
+    'NEEDS_SUPPLEMENT',
+    'APPROVED',
+    'REJECTED',
+    'CLASS_ASSIGNED',
+    'CONTINUED',
+    'COMPLETED',
+  ];
+
+  private static escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private static encodePageCursor(payload: { v: unknown; id: string }): string {
+    return Buffer.from(JSON.stringify(payload)).toString('base64url');
+  }
+
+  private static decodePageCursor(cursor: string): { v: unknown; id: string } | null {
+    try {
+      const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as {
+        v?: unknown;
+        id?: unknown;
+      };
+      if (!parsed || typeof parsed.id !== 'string' || !('v' in parsed)) {
+        return null;
+      }
+      return { v: parsed.v, id: parsed.id };
+    } catch {
+      return null;
+    }
+  }
+
   async listApplicationsForReviewer(
     user: AuthUser,
-    query: { programId?: string; cycleId?: string; status?: string },
-  ): Promise<any[]> {
+    query: {
+      programId?: string;
+      cycleId?: string;
+      status?: string;
+      q?: string;
+      submissionMethod?: string;
+      sortBy?: string;
+      order?: string;
+      limit?: number;
+      cursor?: string;
+      decisionGroup?: string;
+    },
+  ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
     const isCoordinator = user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
@@ -3386,10 +3430,50 @@ export class AchievementsService implements OnModuleInit {
     if (query.status === 'DRAFT') {
       return [];
     }
-    if (query.status) {
+    // Tab "Chờ duyệt" / "Đã duyệt": nhóm theo tập trạng thái đã quyết định.
+    // Ưu tiên decisionGroup khi client gửi; ngược lại giữ hành vi cũ.
+    const decided = AchievementsService.DECIDED_APPLICATION_STATUSES;
+    if (query.decisionGroup === 'DECIDED') {
+      filter.status = { $in: decided };
+    } else if (query.decisionGroup === 'PENDING') {
+      filter.status = { $nin: [...decided, 'DRAFT'] };
+    } else if (query.status) {
       filter.status = query.status;
     } else {
       filter.status = { $ne: 'DRAFT' };
+    }
+
+    if (query.submissionMethod === 'ONLINE' || query.submissionMethod === 'PAPER') {
+      filter.submissionMethod = query.submissionMethod;
+    }
+
+    // Tìm kiếm theo tên / MSSV / studentId: bước 1 resolve ra studentIds
+    // từ collection users (có index name/institutionalCode), bước 2 mới
+    // lọc applications — tránh regex scan toàn bộ bảng applications.
+    const searchText = query.q?.trim() ?? '';
+    if (searchText) {
+      const safe = AchievementsService.escapeRegExp(searchText.slice(0, 100));
+      // Chỉ match _id khi từ khóa đúng dạng ObjectId, tránh CastError khi
+      // người dùng gõ tên/MSSV tự do.
+      const userOrConditions: Record<string, unknown>[] = [
+        { name: { $regex: safe, $options: 'i' } },
+        { institutionalCode: { $regex: safe, $options: 'i' } },
+      ];
+      if (/^[0-9a-fA-F]{24}$/.test(searchText)) {
+        userOrConditions.push({ _id: searchText });
+      }
+      const matchedUsers = await this.authUserModel
+        .find({ $or: userOrConditions })
+        .select({ _id: 1 })
+        .limit(200)
+        .lean()
+        .exec();
+      const matchedIds = matchedUsers.map((u: any) => String(u._id));
+      filter.$and = [
+        {
+          $or: [{ studentId: { $in: matchedIds } }, { studentId: { $regex: safe, $options: 'i' } }],
+        },
+      ];
     }
 
     if (query.programId) {
@@ -3436,12 +3520,235 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
-    const applications = await this.applicationModel.find(filter).sort({ submittedAt: -1 }).exec();
+    // Server-side filter + sort + keyset (cursor) pagination: frontend chỉ gửi
+    // filter/sort/pagination lên API, database dùng index để lọc/sort và chỉ
+    // trả về một trang (20–100 records). Sort luôn kèm _id tie-breaker để
+    // record không bị trùng/mất giữa các trang khi nhiều hồ sơ cùng giá trị.
+    const sortBy =
+      query.sortBy === 'totalScore' || query.sortBy === 'name' ? query.sortBy : 'submittedAt';
+    const order =
+      query.order === 'asc' || query.order === 'desc'
+        ? query.order
+        : sortBy === 'name'
+          ? 'asc'
+          : 'desc';
+    const dir = order === 'asc' ? 1 : -1;
+    const limitParam =
+      query.limit === undefined
+        ? undefined
+        : Math.min(Math.max(Math.floor(Number(query.limit)), 1), 100);
+    const paginated = limitParam !== undefined || query.cursor !== undefined;
+    const limit = limitParam ?? 20;
+
+    let applications: any[] = [];
+    let pagination: { nextCursor: string | null; hasMore: boolean; total: number } | null = null;
+
+    if (sortBy === 'name') {
+      // Tên sinh viên nằm ở collection users nên sort bằng 1 query nhẹ
+      // (_id + studentId) + 1 query users, sort trong memory rồi cắt trang —
+      // vẫn là server-side (client không tải toàn bộ chi tiết).
+      const candidates = await this.applicationModel
+        .find(filter)
+        .select({ _id: 1, studentId: 1 })
+        .lean()
+        .exec();
+      const uniqueStudentIds = [...new Set(candidates.map((c: any) => String(c.studentId)))];
+      const nameUsers =
+        uniqueStudentIds.length > 0
+          ? await this.authUserModel
+              .find({ _id: { $in: uniqueStudentIds } })
+              .select({ _id: 1, name: 1 })
+              .lean()
+              .exec()
+          : [];
+      const nameByStudent = new Map(
+        nameUsers.map((u: any) => [String(u._id), String(u.name ?? '')]),
+      );
+      // Tên người Việt: sắp theo tên gọi (từ cuối), rồi họ tên đầy đủ, cuối
+      // cùng _id tie-breaker — đồng bộ với comparator phía client để thứ tự
+      // ổn định khi client sort lại trên các trang đã tải.
+      const givenOf = (fullName: string): string => fullName.trim().split(/\s+/).pop() ?? '';
+      const compareCandidateNames = (
+        nameA: string,
+        nameB: string,
+        idA: string,
+        idB: string,
+      ): number =>
+        givenOf(nameA).localeCompare(givenOf(nameB), 'vi') ||
+        nameA.localeCompare(nameB, 'vi') ||
+        idA.localeCompare(idB);
+      const sorted = [...candidates].sort((a: any, b: any) => {
+        const compared = compareCandidateNames(
+          nameByStudent.get(String(a.studentId)) ?? '',
+          nameByStudent.get(String(b.studentId)) ?? '',
+          String(a._id),
+          String(b._id),
+        );
+        return order === 'asc' ? compared : -compared;
+      });
+      let start = 0;
+      if (query.cursor) {
+        const decoded = AchievementsService.decodePageCursor(query.cursor);
+        if (decoded) {
+          const found = sorted.findIndex((c: any) => {
+            const candidateName = nameByStudent.get(String(c.studentId)) ?? '';
+            const compared = compareCandidateNames(
+              candidateName,
+              String(decoded.v),
+              String(c._id),
+              decoded.id,
+            );
+            return order === 'asc' ? compared > 0 : compared < 0;
+          });
+          start = found === -1 ? sorted.length : found;
+        }
+      }
+      const total = sorted.length;
+      const window = paginated ? sorted.slice(start, start + limit + 1) : sorted.slice(start);
+      const hasMore = paginated && window.length > limit;
+      const pageSlice = hasMore ? window.slice(0, limit) : window;
+      const pageIds = pageSlice.map((c: any) => c._id);
+      const docs =
+        pageIds.length > 0
+          ? await this.applicationModel
+              .find({ _id: { $in: pageIds } })
+              .lean()
+              .exec()
+          : [];
+      const docById = new Map(docs.map((d: any) => [String(d._id), d]));
+      applications = pageIds
+        .map((id: unknown) => docById.get(String(id)))
+        .filter((d): d is Record<string, unknown> => Boolean(d));
+      if (paginated) {
+        const last = pageSlice.length > 0 ? pageSlice[pageSlice.length - 1] : null;
+        pagination = {
+          hasMore,
+          nextCursor:
+            hasMore && last
+              ? AchievementsService.encodePageCursor({
+                  id: String((last as any)._id),
+                  v: nameByStudent.get(String((last as any).studentId)) ?? '',
+                })
+              : null,
+          total,
+        };
+      }
+    } else {
+      const sortField = sortBy === 'totalScore' ? 'totalScore' : 'submittedAt';
+      const sortSpec: Record<string, 1 | -1> = { [sortField]: dir, _id: dir };
+      const pageFilter: Record<string, any> = { ...filter };
+      if (query.cursor) {
+        const decoded = AchievementsService.decodePageCursor(query.cursor);
+        if (decoded) {
+          let cursorValue: unknown = decoded.v;
+          if (sortField === 'submittedAt') {
+            cursorValue = decoded.v ? new Date(String(decoded.v)) : null;
+          }
+          if (sortField === 'totalScore') {
+            cursorValue = Types.Decimal128.fromString(String(decoded.v ?? '0'));
+          }
+          const operator = dir === 1 ? '$gt' : '$lt';
+          pageFilter.$and = [
+            ...(pageFilter.$and ?? []),
+            {
+              $or: [
+                { [sortField]: { [operator]: cursorValue } },
+                { [sortField]: cursorValue, _id: { [operator]: decoded.id } },
+              ],
+            },
+          ];
+        }
+      }
+      if (!paginated) {
+        applications = await this.applicationModel.find(pageFilter).sort(sortSpec).lean().exec();
+      } else {
+        const docs = await this.applicationModel
+          .find(pageFilter)
+          .sort(sortSpec)
+          .limit(limit + 1)
+          .lean()
+          .exec();
+        const hasMore = docs.length > limit;
+        const page = hasMore ? docs.slice(0, limit) : docs;
+        applications = page;
+        const total = await this.applicationModel.countDocuments(filter).exec();
+        const last = page.length > 0 ? page[page.length - 1] : null;
+        let nextCursor: string | null = null;
+        if (hasMore && last) {
+          const rawValue = (last as any)[sortField];
+          const value =
+            sortField === 'submittedAt'
+              ? rawValue
+                ? new Date(rawValue).toISOString()
+                : null
+              : Number(rawValue?.toString?.() ?? rawValue ?? 0);
+          nextCursor = AchievementsService.encodePageCursor({
+            id: String((last as any)._id),
+            v: value,
+          });
+        }
+        pagination = { hasMore, nextCursor, total };
+      }
+    }
+
     const resultList: any[] = [];
+
+    // Batch load sinh viên 1 lần (fix N+1: trước đây mỗi hồ sơ 1 query).
+    const pageStudentIds = [...new Set(applications.map((app: any) => String(app.studentId)))];
+    const pageStudents =
+      pageStudentIds.length > 0
+        ? await this.authUserModel
+            .find({ _id: { $in: pageStudentIds } })
+            .lean()
+            .exec()
+        : [];
+    const studentById = new Map(pageStudents.map((s: any) => [String(s._id), s]));
 
     const cyclesCache = new Map<string, any>();
     const programsCache = new Map<string, any>();
     const facultiesCache = new Map<string, any>();
+
+    // Pre-warm cycles/programs/faculties bằng 3 query $in thay vì N query.
+    if (applications.length > 0) {
+      const cycleIds = [...new Set(applications.map((app: any) => String(app.evaluationCycleId)))];
+      const cycles = await this.evaluationCycleModel
+        .find({ _id: { $in: cycleIds } })
+        .lean()
+        .exec();
+      for (const cycle of cycles) {
+        cyclesCache.set(String((cycle as any)._id), cycle);
+      }
+      const programIds = [
+        ...new Set(
+          cycles.map((cycle: any) => String(cycle.programId)).filter((id: string) => Boolean(id)),
+        ),
+      ];
+      if (programIds.length > 0) {
+        const programs = await this.programModel
+          .find({ _id: { $in: programIds } })
+          .lean()
+          .exec();
+        for (const program of programs) {
+          programsCache.set(String((program as any)._id), program);
+        }
+        const facultyIds = [
+          ...new Set(
+            programs
+              .map((program: any) => String(program.facultyId))
+              .filter((id: string) => Boolean(id)),
+          ),
+        ];
+        if (facultyIds.length > 0) {
+          const faculties = await this.facultyModel
+            .find({ _id: { $in: facultyIds } })
+            .lean()
+            .exec();
+          for (const faculty of faculties) {
+            facultiesCache.set(String((faculty as any)._id), faculty);
+          }
+        }
+      }
+    }
 
     // Minh chứng của toàn bộ hồ sơ trong danh sách (1 query duy nhất) để tính
     // lại tổng điểm tự động cho các hồ sơ nộp trước khi hệ thống lưu điểm lúc
@@ -3508,7 +3815,7 @@ export class AchievementsService implements OnModuleInit {
     }
 
     for (const app of applications) {
-      const student = await this.authUserModel.findById(app.studentId).exec();
+      const student = studentById.get(String(app.studentId));
 
       let cycle = cyclesCache.get(app.evaluationCycleId);
       if (!cycle) {
@@ -3590,6 +3897,14 @@ export class AchievementsService implements OnModuleInit {
         submittedAt: app.submittedAt?.toISOString() ?? null,
         updatedAt: app.updatedAt?.toISOString() ?? null,
       });
+    }
+    if (pagination) {
+      return {
+        hasMore: pagination.hasMore,
+        items: resultList,
+        nextCursor: pagination.nextCursor,
+        total: pagination.total,
+      };
     }
     return resultList;
   }
@@ -3717,7 +4032,11 @@ export class AchievementsService implements OnModuleInit {
     };
   }
 
-  async getCriteriaAppraisalForReviewer(user: AuthUser, cycleId: string): Promise<any> {
+  async getCriteriaAppraisalForReviewer(
+    user: AuthUser,
+    cycleId: string,
+    applicationIds?: string[],
+  ): Promise<any> {
     const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
     const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
@@ -3744,12 +4063,22 @@ export class AchievementsService implements OnModuleInit {
         .exec();
     }
 
-    const applications = this.currentAttemptsOf(
-      await this.applicationModel
-        .find({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
-        .sort({ submittedAt: -1 })
-        .exec(),
-    );
+    const requestedIds = (applicationIds ?? [])
+      .filter((id) => typeof id === 'string' && id.length > 0)
+      .slice(0, 500);
+    const applicationFilter: Record<string, any> =
+      requestedIds.length > 0
+        ? { _id: { $in: requestedIds }, evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } }
+        : { evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } };
+    // Khi client yêu cầu đúng các hồ sơ của trang hiện tại thì trả về đúng
+    // các hồ sơ đó (bỏ dedup attempt) để mapping 1:1 với danh sách phân trang;
+    // khi không có filter mới dedup về attempt mới nhất của mỗi sinh viên.
+    const applications =
+      requestedIds.length > 0
+        ? await this.applicationModel.find(applicationFilter).sort({ submittedAt: -1 }).exec()
+        : this.currentAttemptsOf(
+            await this.applicationModel.find(applicationFilter).sort({ submittedAt: -1 }).exec(),
+          );
 
     const studentIds = applications.map((a) => a.studentId);
     const students = await this.authUserModel
