@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canAccessDashboardPath } from '@/features/auth/authorization';
+import { canAccessDashboardPath, canRoleAccessDashboardPath } from '@/features/auth/authorization';
 
 describe('dashboard page authorization', () => {
   it('allows access based on userPermissions and restricts achievements to student only', () => {
@@ -111,5 +111,58 @@ describe('dashboard page authorization', () => {
     expect(
       canAccessDashboardPath(['SCHOOL_LEADERSHIP'], '/dashboard/admission-cycles', undefined),
     ).toBe(false);
+  });
+
+  describe('canRoleAccessDashboardPath (proxy optimistic routing)', () => {
+    it('allows staff roles to access staff routes before permissions are loaded', () => {
+      const staffRoles = [
+        'FACULTY_ADMINISTRATOR',
+        'MAJOR_HEAD',
+        'KSTN_PROGRAM_COORDINATOR',
+        'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+        'SCHOOL_LEADERSHIP',
+        'FACULTY_LEADERSHIP_REPRESENTATIVE',
+        'SYSTEM_ADMINISTRATOR',
+      ] as const;
+
+      for (const role of staffRoles) {
+        expect(canRoleAccessDashboardPath([role], '/dashboard/programs')).toBe(true);
+        expect(canRoleAccessDashboardPath([role], '/dashboard/admission-cycles')).toBe(true);
+        expect(canRoleAccessDashboardPath([role], '/dashboard/cycles')).toBe(true);
+        expect(canRoleAccessDashboardPath([role], '/dashboard/applications')).toBe(true);
+      }
+    });
+
+    it('prevents staff from accessing student-only routes', () => {
+      expect(canRoleAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/my-class')).toBe(
+        false,
+      );
+      expect(canRoleAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/achievements/declare')).toBe(
+        false,
+      );
+      expect(canRoleAccessDashboardPath(['SCHOOL_LEADERSHIP'], '/dashboard/achievements')).toBe(
+        false,
+      );
+    });
+
+    it('allows students to access student routes but not staff routes', () => {
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard')).toBe(true);
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/my-class')).toBe(true);
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/achievements')).toBe(true);
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/cycles')).toBe(true);
+
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/programs')).toBe(false);
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/users')).toBe(false);
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/scoring')).toBe(false);
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/admission-cycles')).toBe(false);
+    });
+
+    it('fails closed for unregistered routes', () => {
+      expect(canRoleAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/unknown')).toBe(
+        false,
+      );
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/unknown')).toBe(false);
+      expect(canRoleAccessDashboardPath([], '/dashboard/programs')).toBe(false);
+    });
   });
 });
