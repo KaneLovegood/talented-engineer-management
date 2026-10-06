@@ -34,7 +34,7 @@ function safeRedirectPath(user: AuthUser): string {
     redirect?.startsWith('/dashboard') &&
     !redirect.startsWith('//') &&
     (redirect !== '/dashboard' || isStudent) &&
-    canAccessDashboardPath(user.roleCodes, redirect.split(/[?#]/, 1)[0])
+    canAccessDashboardPath(user.roleCodes, redirect.split(/[?#]/, 1)[0], user.permissions)
   ) {
     return redirect;
   }

@@ -1,7 +1,7 @@
 import { jwtDecode } from 'jwt-decode';
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { canAccessDashboardPath } from '@/features/auth/authorization';
+import { canRoleAccessDashboardPath } from '@/features/auth/authorization';
 import { isRoleCode, type RoleCode } from '@/features/auth/types/auth.types';
 
 const ACCESS_TOKEN_COOKIE = 'access_token';
@@ -65,7 +65,12 @@ export function proxy(request: NextRequest) {
 
   const defaultHome = role === 'STUDENT' ? '/dashboard' : '/dashboard/programs';
 
-  if (isDashboardRoute && role && !canAccessDashboardPath([role], nextUrl.pathname)) {
+  if (
+    isDashboardRoute &&
+    role &&
+    nextUrl.pathname !== defaultHome &&
+    !canRoleAccessDashboardPath([role], nextUrl.pathname)
+  ) {
     return NextResponse.redirect(new URL(defaultHome, request.url));
   }
 
