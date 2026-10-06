@@ -78,6 +78,7 @@ import {
   type ReusableSourceSummary,
   type ReusableSourceVersionsResponse,
   RuleSetLifecycle,
+  type RuleSetFormTemplateResponse,
   type RuleSetVersionResponse,
   type RuleSetVersionUsage,
   type ScoringRuleResponse,
@@ -1457,6 +1458,55 @@ export class ScoringService {
     }
 
     return this.getRuleSet(user, ruleSetId);
+  }
+
+  async getRuleSetFormTemplate(
+    user: AuthUser,
+    ruleSetId: string,
+  ): Promise<RuleSetFormTemplateResponse> {
+    const ruleSet = await this.requireVisibleRuleSet(user, ruleSetId);
+    return {
+      applicationFormTemplate:
+        (ruleSet.applicationFormTemplate as Record<string, unknown> | null) ?? null,
+    };
+  }
+
+  async updateRuleSetFormTemplate(
+    user: AuthUser,
+    ruleSetId: string,
+    template: Record<string, unknown>,
+  ): Promise<RuleSetFormTemplateResponse> {
+    await this.requireOwnedRuleSet(user, ruleSetId);
+    if (!template || typeof template !== 'object' || Array.isArray(template)) {
+      throw new BadRequestException('Mẫu đơn đăng ký không hợp lệ.');
+    }
+    const blocks = (template as { blocks?: unknown }).blocks;
+    if (blocks !== undefined && !Array.isArray(blocks)) {
+      throw new BadRequestException('Mẫu đơn đăng ký không hợp lệ: blocks phải là mảng.');
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.ruleSetModel.updateOne(
+          { _id: ruleSetId },
+          { $set: { applicationFormTemplate: template } },
+          { session },
+        );
+        await this.createAudit(
+          user,
+          'UPDATE',
+          'ScoringRuleSet',
+          ruleSetId,
+          { updatedFields: { applicationFormTemplate: true } },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return { applicationFormTemplate: template };
   }
 
   async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {

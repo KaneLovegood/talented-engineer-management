@@ -12,6 +12,7 @@ import type {
   ReusableCriteriaListResponse,
   ReusableSourceListResponse,
   ReusableSourceVersionsResponse,
+  RuleSetFormTemplateResponse,
   RuleSetListParams,
   RuleSetVersion,
   ScoringRuleSet,
@@ -87,6 +88,28 @@ export async function updateRuleSet(
   input: UpdateRuleSetInput,
 ): Promise<ScoringRuleSet> {
   return (await apiClient.put<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}`, input)).data;
+}
+
+export async function getRuleSetFormTemplate(
+  ruleSetId: string,
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.get<RuleSetFormTemplateResponse>(
+      `/scoring/rule-sets/${ruleSetId}/form-template`,
+    )
+  ).data;
+}
+
+export async function updateRuleSetFormTemplate(
+  ruleSetId: string,
+  template: RuleSetFormTemplateResponse['applicationFormTemplate'],
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.put<RuleSetFormTemplateResponse>(
+      `/scoring/rule-sets/${ruleSetId}/form-template`,
+      { applicationFormTemplate: template ?? { blocks: [] } },
+    )
+  ).data;
 }
 
 export async function listSystemTemplates(): Promise<SystemScoringTemplate[]> {

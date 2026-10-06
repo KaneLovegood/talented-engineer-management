@@ -626,6 +626,38 @@ export function fillFormPlaceholders(
   });
 }
 
+/**
+ * Fill per-criterion values into `{{criterion:CODE}}` placeholders.
+ * CODE matches the scoring criterion code case-insensitively.
+ */
+export function fillCriterionPlaceholders(
+  templateHtml: string,
+  values: Record<string, string | undefined | null>,
+): string {
+  if (!templateHtml) {
+    return '';
+  }
+  return templateHtml.replace(/\{\{\s*criterion\s*:\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, code) => {
+    const raw = String(code);
+    const val = values[raw] ?? values[raw.toUpperCase()] ?? values[raw.toLowerCase()];
+    return val !== undefined && val !== null && val !== '' ? val : match;
+  });
+}
+
+/** List criterion codes currently assigned in a template (`{{criterion:CODE}}`). */
+export function extractCriterionCodes(templateHtml: string): string[] {
+  if (!templateHtml) {
+    return [];
+  }
+  const found = new Set<string>();
+  const pattern = /\{\{\s*criterion\s*:\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = pattern.exec(templateHtml)) !== null) {
+    found.add(m[1].toUpperCase());
+  }
+  return Array.from(found);
+}
+
 export const SAMPLE_STUDENT_DATA: Record<string, string> = {
   fullName: 'Nguyễn Văn A',
   dateOfBirth: '15/05/2005',

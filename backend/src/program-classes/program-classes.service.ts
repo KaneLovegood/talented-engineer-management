@@ -76,11 +76,6 @@ interface ProgramClassesRepositoryPort {
     capacity: number,
   ): Promise<ProgramClassRecord>;
   deleteClass(classId: string, programId: string): Promise<ProgramClassRecord | null>;
-  detachStudentApplicationFromCycle?(
-    studentId: string,
-    cycleId?: string | null,
-    enrollmentId?: string,
-  ): Promise<void>;
   findActiveEnrollment(studentId: string): Promise<EnrollmentRecord | null>;
   findLatestRemovedEnrollment?(studentId: string): Promise<EnrollmentRecord | null>;
   findActiveEnrollmentForStudent(
@@ -111,6 +106,7 @@ interface ProgramClassesRepositoryPort {
     expectedClassId: string | null,
     classId: string | null,
     programId: string,
+    unassign?: { actorUserId: string | null },
   ): Promise<EnrollmentRecord | null>;
   updateClass(
     classId: string,
@@ -313,22 +309,10 @@ export class ProgramClassesService {
       input.expectedClassId,
       input.classId,
       programId,
+      input.classId === null ? { actorUserId: user.id } : undefined,
     );
     if (!updated) {
       throw new ConflictException('Lớp của sinh viên đã thay đổi, vui lòng tải lại.');
-    }
-    if (input.classId === null && enrollment.studentId) {
-      try {
-        await this.repository.detachStudentApplicationFromCycle?.(
-          enrollment.studentId,
-          enrollment.entryCycleId,
-          enrollmentId,
-        );
-      } catch (err) {
-        this.logger.warn(
-          `Failed to detach student application from cycle: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
     }
     await this.audit(
       user,

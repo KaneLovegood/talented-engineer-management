@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { moveEnrollmentClass, updateClassStudent } from '@/features/programs/api/programs.api';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
@@ -131,6 +132,8 @@ export function ProgramClassDetailView() {
       void queryClient.invalidateQueries({
         queryKey: programQueryKeys.classStudents(programId, classId),
       });
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications'] });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success('Đã cập nhật lớp cho sinh viên.');
       setStudentToMove(null);
       setStudentToRemove(null);
@@ -762,7 +765,7 @@ export function ProgramClassDetailView() {
           title="Bỏ sinh viên khỏi lớp"
           description={
             studentToRemove
-              ? `Bạn có chắc chắn muốn bỏ sinh viên "${studentToRemove.name}" (${studentToRemove.studentCode}) khỏi lớp này? Sinh viên sẽ được rút khỏi lớp và có thể nộp lại hồ sơ xét tuyển.`
+              ? `Bạn có chắc chắn muốn bỏ sinh viên "${studentToRemove.name}" (${studentToRemove.studentCode}) khỏi lớp này? Hồ sơ xét tuyển nguồn được giữ lại và trả về trạng thái đã duyệt đạt, sinh viên vẫn ở lại chương trình.`
               : ''
           }
           confirmText="Xác nhận bỏ khỏi lớp"

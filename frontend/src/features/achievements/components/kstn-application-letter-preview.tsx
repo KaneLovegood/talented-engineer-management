@@ -12,6 +12,7 @@ import type {
 import {
   type ApplicationFormTemplateConfig,
   DEFAULT_KSTN_TEMPLATE_CONFIG,
+  fillCriterionPlaceholders,
   fillFormPlaceholders,
 } from '@/features/admission-cycles/types/application-form-template.types';
 
@@ -476,6 +477,9 @@ export function KstnApplicationLetterPreview({
     const training: string[] = []; // Kết quả rèn luyện
     const research: string[] = []; // Thành tích học thuật, nghiên cứu
     const other: Array<{ criterionName: string; text: string }> = [];
+    // Formatted values keyed by criterion code (used by the
+    // `{{criterion:CODE}}` placeholders assigned in the rule-set form template).
+    const perCriterion: Record<string, string[]> = {};
 
     // Duyệt qua từng tiêu chí trong đợt xét tuyển
     (cycle?.criteria || []).forEach((criterion: ActiveCycleCriterion) => {
@@ -503,6 +507,27 @@ export function KstnApplicationLetterPreview({
           return;
         }
         arr.push(norm);
+        const key = criterion.code.toUpperCase();
+        if (!perCriterion[key]) {
+          perCriterion[key] = [];
+        }
+        if (!perCriterion[key].includes(norm)) {
+          perCriterion[key].push(norm);
+        }
+      };
+      const pushOtherValue = (criterionName: string, text: string) => {
+        other.push({ criterionName, text });
+        const key = criterion.code.toUpperCase();
+        const norm = (text || '').trim();
+        if (!norm) {
+          return;
+        }
+        if (!perCriterion[key]) {
+          perCriterion[key] = [];
+        }
+        if (!perCriterion[key].includes(norm)) {
+          perCriterion[key].push(norm);
+        }
       };
 
       // Kiểm tra nhóm tiêu chí
@@ -548,10 +573,7 @@ export function KstnApplicationLetterPreview({
           } else {
             const fallback = formatAchievementText(item).trim();
             if (fallback && fallback.toLowerCase() !== criterionNameNorm) {
-              other.push({
-                criterionName: criterion.name,
-                text: fallback,
-              });
+              pushOtherValue(criterion.name, fallback);
             }
           }
         });
@@ -576,16 +598,13 @@ export function KstnApplicationLetterPreview({
         items.forEach((item) => {
           const text = formatAchievementText(item).trim();
           if (text && text.toLowerCase() !== criterionNameNorm) {
-            other.push({
-              criterionName: criterion.name,
-              text,
-            });
+            pushOtherValue(criterion.name, text);
           }
         });
       }
     });
 
-    return { academic, language, other, research, training };
+    return { academic, language, other, research, training, perCriterion };
   }, [cycle?.criteria, selections, achievementMap]);
 
   // Xử lý ngày nộp đơn (ngày hiện tại hoặc ngày nộp thực tế)
@@ -698,6 +717,16 @@ export function KstnApplicationLetterPreview({
     applicationForm.academicAchievements,
   ]);
 
+  const criterionValueMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const [code, texts] of Object.entries(categorizedAchievements.perCriterion)) {
+      if (texts.length > 0) {
+        map[code] = texts.join('; ');
+      }
+    }
+    return map;
+  }, [categorizedAchievements.perCriterion]);
+
   const renderBlockHtml = (htmlContent?: string | null) => {
     if (!htmlContent) {
       return '';
@@ -706,7 +735,10 @@ export function KstnApplicationLetterPreview({
     const normalized = htmlContent
       .replace(/<u\b[^>]*>(.*?)<\/u>/gi, '<strong>$1</strong>')
       .replace(/<em\b[^>]*>(.*?)<\/em>/gi, '<strong>$1</strong>');
-    return fillFormPlaceholders(normalized, studentVariables);
+    return fillCriterionPlaceholders(
+      fillFormPlaceholders(normalized, studentVariables),
+      criterionValueMap,
+    );
   };
 
   // Tự động điền ngày nộp đơn thực tế vào khối địa danh ngày tháng năm

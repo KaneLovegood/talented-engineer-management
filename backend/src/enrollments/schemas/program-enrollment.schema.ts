@@ -18,6 +18,13 @@ export class ProgramEnrollmentEntity {
   @Prop({ index: true, required: true, type: String })
   entryCycleId!: string;
 
+  /**
+   * Hồ sơ xét tuyển nguồn đã tạo ra enrollment này (xác nhận xếp lớp).
+   * Dùng để trả đúng hồ sơ về APPROVED khi bỏ lớp và hoàn tác.
+   */
+  @Prop({ default: null, index: true, type: String })
+  admissionApplicationId!: string | null;
+
   /** @deprecated Historical data only. Reviews no longer track a KSTN year. */
   @Prop({ default: null, min: 1, type: Number })
   currentKstnYear!: number | null;

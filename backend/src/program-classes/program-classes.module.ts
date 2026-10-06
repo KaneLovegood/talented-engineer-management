@@ -3,9 +3,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
-  ApplicationAchievementEntity,
-  ApplicationAchievementSchema,
-} from '../achievements/schemas/application-achievement.schema';
+  ApplicationStatusTransitionEntity,
+  ApplicationStatusTransitionSchema,
+} from '../achievements/schemas/application-status-transition.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { StudentEntity, StudentSchema } from '../auth/schemas/student.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
@@ -28,7 +28,10 @@ import { StudentProfilesController } from './student-profiles.controller';
     NotificationsModule,
     MongooseModule.forFeature([
       { name: ApplicationEntity.name, schema: ApplicationSchema },
-      { name: ApplicationAchievementEntity.name, schema: ApplicationAchievementSchema },
+      {
+        name: ApplicationStatusTransitionEntity.name,
+        schema: ApplicationStatusTransitionSchema,
+      },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: ProgramClassEntity.name, schema: ProgramClassSchema },

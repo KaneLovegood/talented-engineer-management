@@ -67,6 +67,10 @@ import {
   ApplicationAchievementEntity,
   ApplicationAchievementSchema,
 } from './schemas/application-achievement.schema';
+import {
+  ApplicationStatusTransitionEntity,
+  ApplicationStatusTransitionSchema,
+} from './schemas/application-status-transition.schema';
 import { FileEntity, FileSchema } from './schemas/file.schema';
 import { LanguageEntity, LanguageSchema } from './schemas/language.schema';
 import {
@@ -104,6 +108,7 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: AchievementFileEntity.name, schema: AchievementFileSchema },
       { name: AchievementHistoryEntity.name, schema: AchievementHistorySchema },
       { name: ApplicationEntity.name, schema: ApplicationSchema },
+      { name: ApplicationStatusTransitionEntity.name, schema: ApplicationStatusTransitionSchema },
       { name: ApplicationAchievementEntity.name, schema: ApplicationAchievementSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },

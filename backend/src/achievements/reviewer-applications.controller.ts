@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
+import { UndoApplicationTransitionDto } from './dto/undo-application-transition.dto';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
 
 @ApiTags('Reviewer Applications')
@@ -83,5 +84,21 @@ export class ReviewerApplicationsController {
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   enroll(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
     return this.achievementsService.enrollApplication(user, id);
+  }
+
+  @Post(':id/confirm-outcome')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  confirmOutcome(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
+    return this.achievementsService.confirmApplicationOutcome(user, id);
+  }
+
+  @Post(':id/undo')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  undoTransition(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UndoApplicationTransitionDto,
+  ): Promise<any> {
+    return this.achievementsService.undoApplicationTransition(user, id, dto);
   }
 }

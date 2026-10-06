@@ -231,7 +231,7 @@ describe('ScoringCriteriaView publishing', () => {
     });
     await act(async () => {
       [...container.querySelectorAll('button')]
-        .find((button) => button.textContent?.includes('Công bố phiên bản'))
+        .find((button) => button.textContent === 'Công bố')
         ?.click();
     });
     await act(async () => {

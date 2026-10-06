@@ -148,8 +148,9 @@ export function StudentApplicationCriteriaTab({
     const isAppFinalized =
       selectedApp.status === 'APPROVED' ||
       selectedApp.status === 'REJECTED' ||
-      selectedApp.status === 'SCORED' ||
-      selectedApp.status === 'PUBLISHED';
+      selectedApp.status === 'CLASS_ASSIGNED' ||
+      selectedApp.status === 'CONTINUED' ||
+      selectedApp.status === 'COMPLETED';
 
     let reviewedCount = 0;
     for (const sel of selections) {
@@ -311,8 +312,9 @@ export function StudentApplicationCriteriaTab({
                 const isAppFinalized =
                   selectedApp.status === 'APPROVED' ||
                   selectedApp.status === 'REJECTED' ||
-                  selectedApp.status === 'SCORED' ||
-                  selectedApp.status === 'PUBLISHED';
+                  selectedApp.status === 'CLASS_ASSIGNED' ||
+                  selectedApp.status === 'CONTINUED' ||
+                  selectedApp.status === 'COMPLETED';
 
                 const hasRejectedItem = itemStatuses.includes('REJECTED');
                 const hasSupplementItem = itemStatuses.includes('NEEDS_SUPPLEMENT');
@@ -320,8 +322,9 @@ export function StudentApplicationCriteriaTab({
                   (itemStatuses.length > 0 &&
                     itemStatuses.every((s: string) => s === 'APPROVED')) ||
                   ((selectedApp.status === 'APPROVED' ||
-                    selectedApp.status === 'SCORED' ||
-                    selectedApp.status === 'PUBLISHED') &&
+                    selectedApp.status === 'CLASS_ASSIGNED' ||
+                    selectedApp.status === 'CONTINUED' ||
+                    selectedApp.status === 'COMPLETED') &&
                     critScore !== undefined &&
                     critScore !== null &&
                     Number(critScore) > 0);

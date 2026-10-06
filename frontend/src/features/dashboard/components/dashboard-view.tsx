@@ -47,12 +47,8 @@ const cardClassName =
   'rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all hover:shadow-sm';
 
 const studentStatusDisplay: Record<string, { label: string; className: string }> = {
-  SUBMITTED: {
+  PENDING: {
     label: 'Đã nộp hồ sơ',
-    className: 'bg-accent-soft text-accent border border-accent-line',
-  },
-  UNDER_REVIEW: {
-    label: 'Đang thẩm định',
     className: 'bg-accent-soft text-accent border border-accent-line',
   },
   NEEDS_SUPPLEMENT: {
@@ -67,6 +63,18 @@ const studentStatusDisplay: Record<string, { label: string; className: string }>
     label: 'Không đạt',
     className: 'bg-danger-soft text-red-600 border bg-danger-soft',
   },
+  CLASS_ASSIGNED: {
+    label: 'Đã xếp lớp',
+    className: 'bg-ok-soft text-ok border bg-ok-soft',
+  },
+  CONTINUED: {
+    label: 'Tiếp tục học',
+    className: 'bg-ok-soft text-ok border bg-ok-soft',
+  },
+  COMPLETED: {
+    label: 'Hoàn thành',
+    className: 'bg-ok-soft text-ok border bg-ok-soft',
+  },
   DRAFT: {
     label: 'Bản nháp',
     className: 'bg-slate-100 text-slate-700 border border-slate-200',
@@ -75,7 +83,7 @@ const studentStatusDisplay: Record<string, { label: string; className: string }>
 
 interface DonutChartProps {
   approved: number;
-  reviewing: number;
+  confirmed: number;
   unprocessed: number;
   needsSupplement: number;
   rejected: number;
@@ -84,29 +92,29 @@ interface DonutChartProps {
 
 function DonutChart({
   approved,
-  reviewing,
+  confirmed,
   unprocessed,
   needsSupplement,
   rejected,
   total,
 }: DonutChartProps) {
   const CIRCUMFERENCE = 389.56;
-  const processedCount = approved + rejected;
+  const processedCount = approved + confirmed + rejected;
   const percent = total > 0 ? Math.round((processedCount / total) * 100) : 0;
 
   // Segment lengths
   const lenApproved = total > 0 ? (approved / total) * CIRCUMFERENCE : 0;
-  const lenReviewing = total > 0 ? (reviewing / total) * CIRCUMFERENCE : 0;
+  const lenConfirmed = total > 0 ? (confirmed / total) * CIRCUMFERENCE : 0;
   const lenNeedsSupplement = total > 0 ? (needsSupplement / total) * CIRCUMFERENCE : 0;
   const lenRejected = total > 0 ? (rejected / total) * CIRCUMFERENCE : 0;
   const lenUnprocessed = total > 0 ? (unprocessed / total) * CIRCUMFERENCE : 0;
 
   // Offsets
   const offsetApproved = 0;
-  const offsetReviewing = -lenApproved;
-  const offsetNeedsSupplement = -(lenApproved + lenReviewing);
-  const offsetRejected = -(lenApproved + lenReviewing + lenNeedsSupplement);
-  const offsetUnprocessed = -(lenApproved + lenReviewing + lenNeedsSupplement + lenRejected);
+  const offsetConfirmed = -lenApproved;
+  const offsetNeedsSupplement = -(lenApproved + lenConfirmed);
+  const offsetRejected = -(lenApproved + lenConfirmed + lenNeedsSupplement);
+  const offsetUnprocessed = -(lenApproved + lenConfirmed + lenNeedsSupplement + lenRejected);
 
   return (
     <div className="relative size-44">
@@ -136,8 +144,8 @@ function DonutChart({
                 strokeDashoffset={offsetApproved}
               />
             )}
-            {/* Reviewing - Royal Blue */}
-            {lenReviewing > 0 && (
+            {/* Confirmed - Teal */}
+            {lenConfirmed > 0 && (
               <circle
                 cx="80"
                 cy="80"
@@ -145,8 +153,8 @@ function DonutChart({
                 fill="none"
                 stroke="var(--color-accent)"
                 strokeWidth="18"
-                strokeDasharray={`${lenReviewing} ${CIRCUMFERENCE}`}
-                strokeDashoffset={offsetReviewing}
+                strokeDasharray={`${lenConfirmed} ${CIRCUMFERENCE}`}
+                strokeDashoffset={offsetConfirmed}
               />
             )}
             {/* Needs Supplement - Amber */}
@@ -254,7 +262,7 @@ function StudentDashboardContent() {
       return true;
     }
     // If student's application was REJECTED, the cycle re-appears so they can re-apply
-    if (app.status === 'REJECTED' || app.result === 'NOT_ADMITTED') {
+    if (app.status === 'REJECTED') {
       return true;
     }
     return false;
@@ -419,7 +427,10 @@ function StudentDashboardContent() {
                       };
 
                       const hasScore =
-                        (app.status === 'APPROVED' || app.status === 'SCORED') &&
+                        (app.status === 'APPROVED' ||
+                          app.status === 'CLASS_ASSIGNED' ||
+                          app.status === 'CONTINUED' ||
+                          app.status === 'COMPLETED') &&
                         app.totalScore !== undefined &&
                         app.totalScore !== null &&
                         !isNaN(Number(app.totalScore));
@@ -529,19 +540,15 @@ function StaffDashboardContent() {
   const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
   const totalApplicationsCount = submittedApps.length;
 
-  const approvedCount = submittedApps.filter(
-    (a) => a.status === 'APPROVED' || a.status === 'SCORED',
+  const approvedCount = submittedApps.filter((a) => a.status === 'APPROVED').length;
+  const confirmedCount = submittedApps.filter(
+    (a) => a.status === 'CLASS_ASSIGNED' || a.status === 'CONTINUED' || a.status === 'COMPLETED',
   ).length;
-  const reviewingCount = submittedApps.filter(
-    (a) => a.status === 'UNDER_REVIEW' || a.status === 'RESUBMITTED',
-  ).length;
-  const unprocessedCount = submittedApps.filter(
-    (a) => a.status === 'SUBMITTED' || a.status === 'PENDING',
-  ).length;
+  const unprocessedCount = submittedApps.filter((a) => a.status === 'PENDING').length;
   const needsSupplementCount = submittedApps.filter((a) => a.status === 'NEEDS_SUPPLEMENT').length;
   const rejectedCount = submittedApps.filter((a) => a.status === 'REJECTED').length;
 
-  const pendingReviewCount = reviewingCount + unprocessedCount + needsSupplementCount;
+  const pendingReviewCount = unprocessedCount + needsSupplementCount;
 
   interface ProgramProgressItem {
     id: string;
@@ -693,7 +700,7 @@ function StaffDashboardContent() {
                 <div className="mt-6 flex justify-center">
                   <DonutChart
                     approved={approvedCount}
-                    reviewing={reviewingCount}
+                    confirmed={confirmedCount}
                     unprocessed={unprocessedCount}
                     needsSupplement={needsSupplementCount}
                     rejected={rejectedCount}
@@ -712,9 +719,9 @@ function StaffDashboardContent() {
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">
                       <span className="text-accent size-2.5 rounded-full" />
-                      Đang thẩm định
+                      Đã xác nhận
                     </span>
-                    <span className="font-semibold text-slate-900">{reviewingCount} hồ sơ</span>
+                    <span className="font-semibold text-slate-900">{confirmedCount} hồ sơ</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">

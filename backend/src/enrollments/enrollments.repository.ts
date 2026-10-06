@@ -330,4 +330,98 @@ export class EnrollmentsRepository {
       { session },
     );
   }
+
+  /** Gán liên kết hồ sơ xét tuyển nguồn cho enrollment vừa tạo khi xác nhận. */
+  linkAdmissionApplication(enrollmentId: string, applicationId: string, session: ClientSession) {
+    return this.enrollmentModel
+      .updateOne(
+        { _id: enrollmentId },
+        { $set: { admissionApplicationId: applicationId } },
+        { session },
+      )
+      .exec();
+  }
+
+  /** Xóa enrollment do bước xác nhận tạo ra khi hoàn tác (chỉ khi còn ACTIVE). */
+  async deleteCreatedEnrollment(
+    enrollmentId: string,
+    applicationId: string,
+    session: ClientSession,
+  ): Promise<void> {
+    const deleted = await this.enrollmentModel
+      .deleteOne({ _id: enrollmentId, admissionApplicationId: applicationId, status: 'ACTIVE' })
+      .session(session)
+      .exec();
+    if (deleted.deletedCount !== 1) {
+      throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+    }
+  }
+
+  /** Mở lại enrollment COMPLETED về ACTIVE khi hoàn tác xác nhận hoàn thành. */
+  async reopenCompletedEnrollment(enrollmentId: string, session: ClientSession) {
+    const updated = await this.enrollmentModel
+      .findOneAndUpdate(
+        { _id: enrollmentId, status: 'COMPLETED' },
+        { $set: { status: 'ACTIVE' } },
+        { returnDocument: 'after', session },
+      )
+      .exec();
+    if (!updated) {
+      throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+    }
+    return updated;
+  }
+
+  /**
+   * Khôi phục lớp trước đó cho enrollment ACTIVE đang chưa có lớp (hoàn tác
+   * bước bỏ lớp). Kiểm tra lớp còn thuộc chương trình và còn chỗ trống dưới
+   * allocation lock để cập nhật đồng thời không vượt trần.
+   */
+  async restoreClassAssignment(
+    enrollmentId: string,
+    programId: string,
+    classId: string,
+    session: ClientSession,
+  ) {
+    await this.lockAllocation(programId, session);
+    const allocation = await this.findAdmissionClass(programId, session);
+    const target = allocation.classes.find((item) => String(item.classId) === String(classId));
+    if (!target) {
+      throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_AVAILABLE' });
+    }
+    if (target.memberCount >= target.capacity!) {
+      throw new ConflictException({
+        availableSeats: 0,
+        code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+        requiredSeats: 1,
+      });
+    }
+    const updated = await this.enrollmentModel
+      .findOneAndUpdate(
+        { _id: enrollmentId, classId: null, programId, status: 'ACTIVE' },
+        { $set: { classId } },
+        { returnDocument: 'after', session },
+      )
+      .exec();
+    if (!updated) {
+      throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+    }
+    return updated;
+  }
+
+  /** Xóa dòng progression do bước xác nhận tạo ra khi hoàn tác. */
+  async deleteProgression(
+    enrollmentId: string,
+    cycleId: string,
+    decision: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
+    session: ClientSession,
+  ): Promise<void> {
+    const deleted = await this.progressionModel
+      .deleteOne({ decision, enrollmentId, evaluationCycleId: cycleId })
+      .session(session)
+      .exec();
+    if (deleted.deletedCount !== 1) {
+      throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+    }
+  }
 }

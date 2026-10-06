@@ -31,6 +31,7 @@ import { ListReusableSourcesQueryDto } from './dto/list-reusable-sources-query.d
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
+import { UpdateRuleSetFormTemplateDto } from './dto/update-rule-set-form-template.dto';
 import { ScoringService } from './scoring.service';
 import type {
   CriterionCatalogResponse,
@@ -38,6 +39,7 @@ import type {
   ReusableCriteriaListResponse,
   ReusableSourceListResponse,
   ReusableSourceVersionsResponse,
+  RuleSetFormTemplateResponse,
   RuleSetVersionResponse,
   ScoringRuleSetListResponse,
   ScoringRuleSetResponse,
@@ -132,6 +134,25 @@ export class ScoringController {
     @Body() dto: UpdateRuleSetDto,
   ): Promise<ScoringRuleSetResponse> {
     return this.scoringService.updateRuleSet(user, id, dto);
+  }
+
+  @Get('rule-sets/:id/form-template')
+  @RequirePermission('CRITERIA_READ')
+  getRuleSetFormTemplate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.scoringService.getRuleSetFormTemplate(user, id);
+  }
+
+  @Put('rule-sets/:id/form-template')
+  @RequirePermission('CRITERIA_UPDATE')
+  updateRuleSetFormTemplate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+    @Body() dto: UpdateRuleSetFormTemplateDto,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.scoringService.updateRuleSetFormTemplate(user, id, dto.applicationFormTemplate);
   }
 
   @Get('system-templates')

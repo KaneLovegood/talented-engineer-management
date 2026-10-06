@@ -148,16 +148,13 @@ export interface ActiveCycle {
 /** Mirrors `APPLICATION_STATUSES` in `backend/src/achievements/schemas/application.schema.ts`. */
 export const APPLICATION_STATUSES = [
   'DRAFT',
-  'AWAITING_SUBMISSION',
-  'SUBMITTED',
   'PENDING',
-  'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
-  'RESUBMITTED',
-  'SCORED',
   'APPROVED',
   'REJECTED',
-  'CANCELLED',
+  'CLASS_ASSIGNED',
+  'CONTINUED',
+  'COMPLETED',
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
@@ -189,7 +186,6 @@ export interface StudentApplication {
   totalScore?: number;
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: ApplicationStatus;
-  result?: string | null;
   decisionReason?: string | null;
   /** Evaluation round inside the cycle. 0 means the student never applied. */
   attemptNumber: number;

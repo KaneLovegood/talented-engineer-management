@@ -107,6 +107,7 @@ export interface CycleRosterEntry {
 export interface CycleEndSummary {
   admittedCount: number;
   completedCount: number;
+  confirmedCount: number;
   continuingCount: number;
   notAdmittedCount: number;
   pendingCount: number;
@@ -123,7 +124,6 @@ export interface CycleApplicationSummary {
   id: string;
   paperReceivedAt: string | null;
   requiresCriteriaResubmission?: boolean;
-  result?: string;
   status: string;
   studentId: string;
   submissionMethod: 'ONLINE' | 'PAPER';

@@ -309,16 +309,45 @@ export async function reviewApplicationAchievement(
   ).data;
 }
 
-export type ApplicationReviewDecision = 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT' | 'PENDING';
+export type ApplicationReviewDecision = 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+
+export type ApplicationAllowedAction =
+  'DECIDE_APPROVED' | 'DECIDE_NEEDS_SUPPLEMENT' | 'DECIDE_REJECTED' | 'CONFIRM_OUTCOME' | 'UNDO';
+
+export interface UndoableApplicationTransition {
+  action: string;
+  actedAt: string;
+  actorUserId: string | null;
+  fromStatus: string;
+  id: string;
+  reason: string | null;
+  toStatus: string;
+}
 
 export async function enrollReviewerApplication(id: string): Promise<any> {
   return (await apiClient.post<any>(`/reviewer/applications/${id}/enroll`)).data;
 }
 
+export async function confirmReviewerApplication(id: string): Promise<any> {
+  return (await apiClient.post<any>(`/reviewer/applications/${id}/confirm-outcome`)).data;
+}
+
+export async function undoReviewerApplicationTransition(
+  id: string,
+  transitionId: string,
+  reason?: string,
+): Promise<any> {
+  return (
+    await apiClient.post<any>(`/reviewer/applications/${id}/undo`, {
+      transitionId,
+      reason,
+    })
+  ).data;
+}
+
 export async function updateReviewerApplicationStatus(
   id: string,
   status: ApplicationReviewDecision,
-  result?: string,
   score?: number,
   scoreBreakdown?: Array<Record<string, unknown>>,
   reason?: string,
@@ -327,7 +356,6 @@ export async function updateReviewerApplicationStatus(
     await apiClient.put<any>(`/reviewer/applications/${id}/status`, {
       reason,
       status,
-      result,
       score,
       scoreBreakdown,
     })

@@ -10,6 +10,8 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  LayoutGrid,
+  Link2,
   LoaderCircle,
   Menu,
   PauseCircle,
@@ -75,6 +77,7 @@ import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
+import { RuleSetFormCanvasView } from '../rule-set-form-canvas-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import {
@@ -114,6 +117,7 @@ function EvaluationCriteriaManageView({
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(false);
+  const [showFormCanvas, setShowFormCanvas] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isSavingRuleSet, setIsSavingRuleSet] = useState(false);
@@ -445,6 +449,18 @@ function EvaluationCriteriaManageView({
     return <AccessDeniedView />;
   }
 
+  if (showFormCanvas && selectedRuleSet) {
+    return (
+      <RuleSetFormCanvasView
+        ruleSet={selectedRuleSet}
+        version={selectedVersion}
+        criteria={criteria}
+        canSave={canUpdateCriteria && isManageable}
+        onExit={() => setShowFormCanvas(false)}
+      />
+    );
+  }
+
   if (showForm || Boolean(editing)) {
     return (
       <CriterionErrorBoundary>
@@ -739,28 +755,62 @@ function EvaluationCriteriaManageView({
                   </p>
                 ) : null}
               </div>
-              {isEditable && canCreateCriteria && (
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowReuseLibrary(true)}
-                    className="h-9 rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
-                  >
-                    Dùng lại tiêu chí cũ
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setEditing(null);
-                      setShowForm(true);
-                    }}
-                    className="bg-accent hover:bg-accent-strong h-9 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
-                  >
-                    Thêm tiêu chí
-                  </Button>
+              {(isEditable && canCreateCriteria) ||
+              (isDraft && canApproveCriteria) ||
+              (canUpdateCriteria && isManageable) ? (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {isEditable && canCreateCriteria ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setShowReuseLibrary(true)}
+                        title="Dùng lại tiêu chí cũ"
+                        className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                      >
+                        Dùng lại
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setEditing(null);
+                          setShowForm(true);
+                        }}
+                        className="bg-accent hover:bg-accent-strong h-9 justify-center rounded-lg px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs"
+                      >
+                        Thêm tiêu chí
+                      </Button>
+                    </>
+                  ) : null}
+                  {isDraft && canApproveCriteria ? (
+                    <Button
+                      type="button"
+                      disabled={isBusy || criteria.length === 0}
+                      title={
+                        criteria.length === 0
+                          ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
+                          : 'Công bố phiên bản'
+                      }
+                      onClick={() => setShowPublishConfirm(true)}
+                      className="h-9 justify-center rounded-lg bg-emerald-600 px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {isBusy ? 'Đang công bố...' : 'Công bố'}
+                    </Button>
+                  ) : null}
+                  {canUpdateCriteria && isManageable && selectedRuleSet ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowFormCanvas(true)}
+                      title="Mở lá đơn đăng ký của bộ tiêu chí để kéo-thả gán giá trị từng tiêu chí"
+                      className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <Link2 className="size-4" />
+                      Gán đơn đăng ký
+                    </Button>
+                  ) : null}
                 </div>
-              )}
+              ) : null}
             </header>
             {versionsQuery.isPending || criteriaQuery.isPending ? (
               <DetailSkeleton label="Đang tải danh sách tiêu chí" />
@@ -782,9 +832,10 @@ function EvaluationCriteriaManageView({
                       type="button"
                       variant="outline"
                       onClick={() => setShowReuseLibrary(true)}
-                      className="h-9 w-44 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                      title="Dùng lại tiêu chí cũ"
+                      className="h-9 rounded-lg border-slate-200 bg-white text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                     >
-                      Dùng lại tiêu chí cũ
+                      Dùng lại
                     </Button>
                     <Button
                       type="button"
@@ -792,7 +843,7 @@ function EvaluationCriteriaManageView({
                         setEditing(null);
                         setShowForm(true);
                       }}
-                      className="bg-accent hover:bg-accent-strong h-9 w-44 rounded-lg text-xs font-semibold text-white shadow-xs"
+                      className="bg-accent hover:bg-accent-strong h-9 rounded-lg text-xs font-semibold whitespace-nowrap text-white shadow-xs"
                     >
                       Thêm tiêu chí đầu tiên
                     </Button>
@@ -814,20 +865,12 @@ function EvaluationCriteriaManageView({
               />
             )}
             {isDraft && canApproveCriteria && (
-              <footer className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <footer className="border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 sm:px-6">
                 <p className="text-xs text-slate-500">
                   {criteria.length === 0
                     ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
                     : 'Sau khi công bố, phiên bản này sẽ được kích hoạt và khóa chỉnh sửa để đảm bảo toàn vẹn dữ liệu.'}
                 </p>
-                <Button
-                  type="button"
-                  disabled={isBusy || criteria.length === 0}
-                  onClick={() => setShowPublishConfirm(true)}
-                  className="h-9 w-44 shrink-0 rounded-lg bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {isBusy ? 'Đang công bố...' : 'Công bố phiên bản'}
-                </Button>
               </footer>
             )}
           </section>
@@ -1097,12 +1140,15 @@ export function ScoringCriteriaView() {
   ]);
 
   const tabParam = searchParams.get('tab');
-  const activeMainTab: 'active' | 'draft' | 'inactive' | 'definitions' =
-    tabParam === 'draft' || tabParam === 'inactive' || tabParam === 'definitions'
+  const activeMainTab: 'all' | 'active' | 'draft' | 'inactive' | 'definitions' =
+    tabParam === 'all' ||
+    tabParam === 'draft' ||
+    tabParam === 'inactive' ||
+    tabParam === 'definitions'
       ? tabParam
       : 'active';
 
-  const handleMainTabChange = (tab: 'active' | 'draft' | 'inactive' | 'definitions') => {
+  const handleMainTabChange = (tab: 'all' | 'active' | 'draft' | 'inactive' | 'definitions') => {
     const params = new URLSearchParams(searchParams.toString());
     if (tab === 'active') {
       params.delete('tab');
@@ -1114,6 +1160,7 @@ export function ScoringCriteriaView() {
   };
 
   const mainTabs = [
+    { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
     { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
     { icon: FileText, key: 'draft', label: 'Bản nháp' },
     { icon: PauseCircle, key: 'inactive', label: 'Dừng hoạt động' },
@@ -1247,8 +1294,14 @@ export function ScoringCriteriaView() {
     );
   }
 
-  const statusTab: 'PUBLISHED' | 'DRAFT' | 'INACTIVE' =
-    activeMainTab === 'draft' ? 'DRAFT' : activeMainTab === 'inactive' ? 'INACTIVE' : 'PUBLISHED';
+  const statusTab: 'PUBLISHED' | 'DRAFT' | 'INACTIVE' | 'ALL' =
+    activeMainTab === 'all'
+      ? 'ALL'
+      : activeMainTab === 'draft'
+        ? 'DRAFT'
+        : activeMainTab === 'inactive'
+          ? 'INACTIVE'
+          : 'PUBLISHED';
 
   return (
     <ScoringCriteriaManagerList

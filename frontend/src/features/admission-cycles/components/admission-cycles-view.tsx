@@ -7,6 +7,7 @@ import {
   Edit,
   Eye,
   FileText,
+  LayoutGrid,
   PlayCircle,
   Plus,
   RotateCcw,
@@ -36,6 +37,7 @@ import { programsQueryOptions } from '@/features/programs/hooks/programs.queries
 import { formatDateTime } from '@/lib/utils';
 
 const cycleStatusTabs = [
+  { icon: LayoutGrid, key: 'ALL', label: 'Tất cả' },
   { icon: FileText, key: 'DRAFT', label: 'Bản nháp' },
   { icon: PlayCircle, key: 'IN_PROGRESS', label: 'Đang diễn ra' },
   { icon: StopCircle, key: 'ENDED', label: 'Đã kết thúc' },
@@ -48,7 +50,7 @@ export function AdmissionCyclesView() {
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
-  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus>('IN_PROGRESS');
+  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus | 'ALL'>('IN_PROGRESS');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -66,7 +68,7 @@ export function AdmissionCyclesView() {
         limit: ITEMS_PER_PAGE,
         page,
         q: searchQuery.trim() || undefined,
-        status: activeTab,
+        status: activeTab === 'ALL' ? undefined : activeTab,
         type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
       },
       hasReadPermission,

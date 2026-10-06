@@ -1163,10 +1163,15 @@ export function AdmissionCycleDetailView({
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">Không đạt / Buộc thôi</span>
+                    <span className="block text-[11px] text-slate-500">Không đạt</span>
                     <span className="text-sm font-bold text-slate-600">
-                      {(endSummaryQuery.data.notAdmittedCount ?? 0) +
-                        (endSummaryQuery.data.removedCount ?? 0)}
+                      {endSummaryQuery.data.notAdmittedCount ?? 0}
+                    </span>
+                  </div>
+                  <div className="rounded-lg border border-slate-200/80 bg-white p-2">
+                    <span className="block text-[11px] text-slate-500">Đã xác nhận</span>
+                    <span className="text-sm font-bold text-teal-600">
+                      {endSummaryQuery.data.confirmedCount ?? 0}
                     </span>
                   </div>
                   <div className="col-span-2 rounded-lg border border-slate-200/80 bg-white p-2 sm:col-span-3">

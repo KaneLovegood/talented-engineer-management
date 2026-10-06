@@ -1,4 +1,5 @@
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+import type { ApplicationFormTemplateConfig } from '@/features/admission-cycles/types/application-form-template.types';
 
 export const SCORING_METHODS = ['TIERS', 'LINEAR', 'MATRIX'] as const;
 export type ScoringMethod = (typeof SCORING_METHODS)[number];
@@ -356,6 +357,8 @@ export interface ScoringRuleSet {
   majorName?: string;
   majorCode?: string;
   allowedCoordinatorIds?: string[];
+  /** Mẫu đơn đăng ký thuộc về bộ tiêu chí (kéo-thả gán tiêu chí). */
+  applicationFormTemplate?: ApplicationFormTemplateConfig | null;
   isManageable?: boolean;
   accessScope?: 'OWN' | 'DELEGATED' | 'PROGRAM_ASSIGNED' | 'MAJOR_WIDE' | 'SYSTEM' | 'VIEW_ONLY';
   createdAt: string;
@@ -380,6 +383,10 @@ export interface SystemScoringTemplate extends ScoringRuleSet {
   criterionCount: number;
   templateCode: string;
   templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+}
+
+export interface RuleSetFormTemplateResponse {
+  applicationFormTemplate: ApplicationFormTemplateConfig | null;
 }
 
 export interface RuleValidationIssue {

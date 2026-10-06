@@ -8,6 +8,7 @@ import {
   Eye,
   FileText,
   GraduationCap,
+  LayoutGrid,
   LoaderCircle,
   MoreVertical,
   PauseCircle,
@@ -50,20 +51,23 @@ import { notification } from '@/lib/notification';
 const ENTRY_COHORT_YEAR_BASE = 2004;
 
 const programTabs = [
-  { icon: FileText, key: 'draft', label: 'Bản nháp', status: 'DRAFT' },
-  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động', status: 'ACTIVE' },
-  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động', status: 'INACTIVE' },
+  { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
+  { icon: FileText, key: 'draft', label: 'Bản nháp' },
+  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
+  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động' },
 ] as const;
 
 type ProgramTabKey = (typeof programTabs)[number]['key'];
 
 const emptyStateTitles: Record<ProgramTabKey, string> = {
+  all: 'Chưa có chương trình nào',
   active: 'Chưa có chương trình đang hoạt động nào',
   draft: 'Chưa có chương trình bản nháp nào',
   inactive: 'Chưa có chương trình ngừng hoạt động nào',
 };
 
-const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE'> = {
+const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE' | undefined> = {
+  all: undefined,
   active: 'ACTIVE',
   draft: 'DRAFT',
   inactive: 'INACTIVE',
@@ -110,7 +114,9 @@ export function ProgramsView() {
     cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
-    tab: parseAsStringLiteral(['draft', 'active', 'inactive'] as const).withDefault('active'),
+    tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault(
+      'active',
+    ),
     year: parseAsString.withDefault('ALL'),
   });
 
