@@ -15,6 +15,7 @@ import {
   LoaderCircle,
   Printer,
   RotateCcw,
+  Save,
   Send,
   User,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ import {
   ApplicationFormFields,
 } from '@/features/achievements/components/application-form-fields';
 import { CriterionScoringRulesView } from '@/features/achievements/components/criterion-scoring-rules-view';
+import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import { StudyPlanForm } from '@/features/achievements/components/study-plan-form';
 import {
@@ -306,6 +308,27 @@ const STEP_LABELS = [
   'Kiểm tra và nộp',
 ];
 
+export const STEP_ID_BY_NUMBER: Record<ApplicationStep, string> = {
+  1: 'personal-info',
+  2: 'achievements',
+  3: 'study-plan',
+  4: 'review-submit',
+};
+
+export const STEP_NUMBER_BY_ID: Record<string, ApplicationStep> = {
+  'personal-info': 1,
+  achievements: 2,
+  'study-plan': 3,
+  'review-submit': 4,
+};
+
+export const STEP_LABEL_BY_ID: Record<string, string> = {
+  'personal-info': 'Xác nhận thông tin',
+  achievements: 'Chọn thành tích',
+  'study-plan': 'Kế hoạch học tập',
+  'review-submit': 'Kiểm tra và nộp',
+};
+
 export function StudentApplicationStepper({
   applicationId,
   cycleId,
@@ -455,12 +478,41 @@ export function StudentApplicationStepper({
     submissionMethod,
   };
 
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (application?.lastSavedAt) {
+      setLastSavedAt(application.lastSavedAt);
+    }
+  }, [application?.lastSavedAt]);
+
+  const saveDraftMutation = useMutation({
+    mutationFn: async () => {
+      const currentStepId = STEP_ID_BY_NUMBER[step];
+      return saveApplicationDraft(cycleId, {
+        ...applicationPayload,
+        currentStepId,
+      });
+    },
+    onSuccess: (savedApp) => {
+      const savedTime = savedApp.lastSavedAt || new Date().toISOString();
+      setLastSavedAt(savedTime);
+      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
+      notification.success('Đã lưu nháp hồ sơ thành công.');
+    },
+    onError: (error) => {
+      notification.error(getApiErrorMessage(error, { fallback: 'Không thể lưu nháp hồ sơ.' }));
+    },
+  });
+
   const submitMutation = useMutation({
     // The draft is saved first on purpose: the submit endpoint only records the
     // intake moment, it does not carry the form data.
     mutationFn: async (pdfFileId?: string) => {
       await saveApplicationDraft(cycleId, {
         ...applicationPayload,
+        currentStepId: 'review-submit',
         applicationPdfFileId: pdfFileId ?? applicationPayload.applicationPdfFileId,
       });
       return submitApplication(cycleId);
@@ -541,7 +593,14 @@ export function StudentApplicationStepper({
         });
       }
     }
-    dispatch({ step: viewState?.initialStep ?? 1, type: 'step' });
+    const initialStep =
+      !isHistory &&
+      application.status === 'DRAFT' &&
+      application.currentStepId &&
+      STEP_NUMBER_BY_ID[application.currentStepId]
+        ? STEP_NUMBER_BY_ID[application.currentStepId]
+        : (viewState?.initialStep ?? 1);
+    dispatch({ step: initialStep, type: 'step' });
     // `initialStep` is derived from the status the record was initialized from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [application, applicationQuery.isSuccess, screen.initialized]);
@@ -700,15 +759,15 @@ export function StudentApplicationStepper({
   const handleExportPdf = async () => {
     try {
       setIsExportingPdf(true);
-      // Tạm thời loại Đơn xin xét tuyển (Phụ lục 1) khỏi luồng nộp hồ sơ:
-      // bước cuối chỉ xem trước và xuất Kế hoạch học tập.
+      const letterEl = document.getElementById('kstn-application-letter');
       const planEl = document.getElementById('kstn-study-plan-document');
+      const elementsToExport = [letterEl, planEl].filter(Boolean) as HTMLElement[];
       const { download } = await exportApplicationAndStudyPlanPdf(
-        [planEl],
-        `Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+        elementsToExport,
+        `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
       );
       download();
-      notification.success('Đã xuất và tải xuống file PDF kế hoạch học tập.');
+      notification.success('Đã xuất và tải xuống file PDF hồ sơ xét tuyển.');
     } catch (err) {
       notification.error('Không thể xuất file PDF. Vui lòng thử lại hoặc dùng nút In hồ sơ.');
     } finally {
@@ -750,13 +809,13 @@ export function StudentApplicationStepper({
 
     let generatedPdfFileId = application?.applicationPdfFileId || undefined;
     try {
-      // Đơn xin xét tuyển tạm thời không còn trong luồng nộp: snapshot PDF
-      // đính kèm hồ sơ chỉ gồm Kế hoạch học tập.
+      const letterEl = document.getElementById('kstn-application-letter');
       const planEl = document.getElementById('kstn-study-plan-document');
-      if (planEl) {
+      const elementsToExport = [letterEl, planEl].filter(Boolean) as HTMLElement[];
+      if (elementsToExport.length > 0) {
         const { file: pdfFile } = await exportApplicationAndStudyPlanPdf(
-          [planEl],
-          `Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+          elementsToExport,
+          `Ho_so_xet_tuyen_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
         );
         // Keep under the 10MB Multer limit.
         if (pdfFile.size <= 9.5 * 1024 * 1024) {
@@ -810,7 +869,11 @@ export function StudentApplicationStepper({
   }
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
-  const busy = isSubmittingApplication || submitMutation.isPending || reapplyMutation.isPending;
+  const busy =
+    isSubmittingApplication ||
+    submitMutation.isPending ||
+    reapplyMutation.isPending ||
+    saveDraftMutation.isPending;
 
   if (applicationQuery.isError) {
     return (
@@ -1190,6 +1253,64 @@ export function StudentApplicationStepper({
                 </nav>
               )}
 
+              {!readOnly &&
+                !isViewingSubmitted &&
+                application?.status === 'DRAFT' &&
+                (application?.currentStepId || lastSavedAt) && (
+                  <div
+                    role="region"
+                    aria-label="Thông tin bản nháp hồ sơ"
+                    className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-blue-900 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <p className="font-bold text-blue-950">
+                        Hồ sơ Kỹ sư tài năng — Bạn đang thực hiện hồ sơ này
+                      </p>
+                      <p className="mt-1 text-blue-800">
+                        Đang làm tới:{' '}
+                        <strong className="font-semibold text-blue-950">
+                          {application.currentStepId
+                            ? (STEP_LABEL_BY_ID[application.currentStepId] ?? STEP_LABELS[step - 1])
+                            : STEP_LABELS[step - 1]}
+                        </strong>
+                        {lastSavedAt && (
+                          <span className="ml-2 text-blue-700">
+                            • Lưu lần cuối:{' '}
+                            <strong className="font-semibold text-blue-900">
+                              {new Intl.DateTimeFormat('vi-VN', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                              }).format(new Date(lastSavedAt))}
+                            </strong>
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    {application.currentStepId &&
+                      STEP_NUMBER_BY_ID[application.currentStepId] &&
+                      STEP_NUMBER_BY_ID[application.currentStepId] !== step && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            dispatch({
+                              step: STEP_NUMBER_BY_ID[application.currentStepId!],
+                              type: 'step',
+                            });
+                            scrollToStepperTop();
+                          }}
+                          className="shrink-0 cursor-pointer border-blue-300 bg-white font-semibold text-blue-800 hover:bg-blue-100"
+                        >
+                          Tiếp tục hồ sơ ({STEP_LABEL_BY_ID[application.currentStepId]})
+                        </Button>
+                      )}
+                  </div>
+                )}
+
               {cycleClosed && (
                 <div
                   role="alert"
@@ -1491,8 +1612,17 @@ export function StudentApplicationStepper({
                     </div>
                   </div>
 
-                  {/* Printable document container (tạm thời chỉ gồm Kế hoạch học tập) */}
+                  {/* Printable document container (gồm Đơn xin xét tuyển & Kế hoạch học tập) */}
                   <div id="kstn-combined-application-document" className="space-y-8">
+                    {/* Đơn xin xét tuyển (Phụ lục 1) */}
+                    <KstnApplicationLetterPreview
+                      achievements={effectiveAchievements}
+                      applicationForm={applicationForm}
+                      cycle={cycle}
+                      selections={selections}
+                      submittedAt={application?.submittedAt}
+                    />
+
                     {/* Official Study Plan Document (Phụ lục đính kèm) */}
                     <StudyPlanDocument
                       studyPlan={studyPlan}
@@ -1586,7 +1716,37 @@ export function StudentApplicationStepper({
                     </Button>
                   )}
 
-                  <div className="flex items-center gap-2 sm:ml-auto">
+                  <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                    {!readOnly && (
+                      <div className="flex items-center gap-2">
+                        {lastSavedAt && (
+                          <span className="text-xs text-slate-500 italic">
+                            ✓ Đã lưu nháp lúc{' '}
+                            {new Intl.DateTimeFormat('vi-VN', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              day: '2-digit',
+                              month: '2-digit',
+                            }).format(new Date(lastSavedAt))}
+                          </span>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => saveDraftMutation.mutate()}
+                          disabled={saveDraftMutation.isPending || busy}
+                          className="cursor-pointer border-slate-300 text-slate-700 hover:bg-slate-50"
+                        >
+                          {saveDraftMutation.isPending ? (
+                            <LoaderCircle className="mr-1.5 size-4 animate-spin text-slate-500" />
+                          ) : (
+                            <Save className="mr-1.5 size-4 text-slate-500" />
+                          )}
+                          Lưu nháp
+                        </Button>
+                      </div>
+                    )}
+
                     {step < 4 ? (
                       <Button
                         type="button"

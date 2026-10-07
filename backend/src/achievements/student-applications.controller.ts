@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import type { AuthUser } from '../auth/auth.types';
@@ -59,6 +69,7 @@ export class StudentApplicationsController {
   }
 
   @Put('applications/:cycleId/draft')
+  @Patch('applications/:cycleId/draft')
   saveDraft(
     @CurrentUser() user: AuthUser,
     @Param('cycleId', new ParseUUIDPipe({ version: '7' })) cycleId: string,

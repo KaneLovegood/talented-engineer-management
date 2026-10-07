@@ -25,6 +25,8 @@ export interface ProgramClassRecord {
   code?: string;
   name?: string;
   programId: string;
+  isAnnounced?: boolean;
+  announcedAt?: Date | null;
 }
 
 export interface EnrollmentRecord {
@@ -110,7 +112,13 @@ interface ProgramClassesRepositoryPort {
   ): Promise<EnrollmentRecord | null>;
   updateClass(
     classId: string,
-    input: { capacity?: number; code?: string; name?: string },
+    input: {
+      capacity?: number;
+      code?: string;
+      name?: string;
+      isAnnounced?: boolean;
+      announcedAt?: Date | null;
+    },
     programId: string,
   ): Promise<ProgramClassRecord | null>;
   updateStudent(
@@ -146,7 +154,7 @@ export class ProgramClassesService {
         return [];
       }
       const classes = await this.repository.listClasses(programId);
-      return classes.filter((item) => item._id === enrollment.classId);
+      return classes.filter((item) => item._id === enrollment.classId && item.isAnnounced);
     }
     this.assertCanRead(user, program);
     return this.repository.listClasses(programId);
@@ -324,42 +332,6 @@ export class ProgramClassesService {
       input.adminReason,
     );
 
-    if (this.notificationsService && enrollment.studentId && input.classId !== previousClassId) {
-      const studentId = enrollment.studentId;
-      const programTitle = program.name || 'KSTN';
-      try {
-        if (input.classId) {
-          const newClass = await this.getClass(programId, input.classId);
-          await this.notificationsService.notifyStudentAddedToClass({
-            adminReason: input.adminReason,
-            classCode: newClass.code ?? null,
-            classId: newClass._id,
-            className: newClass.name || 'Lớp học',
-            programId: program._id,
-            programName: programTitle,
-            studentId,
-          });
-        } else if (previousClassId) {
-          const prevClass = await this.repository.findClass(previousClassId);
-          if (prevClass) {
-            await this.notificationsService.notifyStudentRemovedFromClass({
-              adminReason: input.adminReason,
-              classCode: prevClass.code ?? null,
-              classId: prevClass._id,
-              className: prevClass.name || 'Lớp học',
-              programId: program._id,
-              programName: programTitle,
-              studentId,
-            });
-          }
-        }
-      } catch (err) {
-        this.logger.warn(
-          `Failed to send class change notification: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-    }
-
     return updated;
   }
 
@@ -489,18 +461,70 @@ export class ProgramClassesService {
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình của bạn.');
     }
+    const isClassAnnounced = Boolean(programClass?.isAnnounced);
     return {
       class:
-        programClass && programClass.programId === program._id
+        programClass && isClassAnnounced && programClass.programId === program._id
           ? { code: programClass.code ?? null, id: programClass._id, name: programClass.name }
           : null,
       enrollmentId: enrollment._id,
+      isAnnounced: isClassAnnounced,
       program: {
         code: (program as { code?: string }).code ?? null,
         entryCohortCode: (program as { entryCohortCode?: string }).entryCohortCode ?? null,
         id: program._id,
         name: (program as { name?: string }).name ?? null,
       },
+    };
+  }
+
+  async announceClass(user: AuthUser, programId: string, classId: string) {
+    const program = await this.getProgram(programId);
+    this.assertCanManage(user, program);
+    const programClass = await this.getClass(programId, classId);
+    const announcedAt = new Date();
+    const updatedClass = await this.repository.updateClass(
+      classId,
+      { announcedAt, isAnnounced: true },
+      programId,
+    );
+
+    const { items } = await this.repository.listClassEnrollments(classId, 1, 1000);
+    if (this.notificationsService) {
+      const programTitle = program.name || 'KSTN';
+      for (const item of items) {
+        if (item.user?._id) {
+          try {
+            await this.notificationsService.notifyStudentAddedToClass({
+              classCode: programClass.code ?? null,
+              classId: programClass._id,
+              className: programClass.name || 'Lớp học',
+              programId: program._id,
+              programName: programTitle,
+              studentId: item.user._id.toString(),
+            });
+          } catch (err) {
+            this.logger.warn(`Failed to notify student ${item.user._id}: ${err}`);
+          }
+        }
+      }
+    }
+
+    await this.audit(
+      user,
+      'ANNOUNCE_PROGRAM_CLASS',
+      'ProgramClass',
+      classId,
+      programClass,
+      updatedClass,
+    );
+
+    return {
+      announced: true,
+      announcedAt,
+      classId,
+      isAnnounced: true,
+      studentCount: items.length,
     };
   }
 
@@ -522,6 +546,10 @@ export class ProgramClassesService {
     };
     const enrollment = await this.repository.findActiveEnrollment(user.id);
     if (!enrollment?.classId) {
+      return { items: [], pagination: emptyPagination };
+    }
+    const programClass = await this.repository.findClass(enrollment.classId);
+    if (!programClass?.isAnnounced) {
       return { items: [], pagination: emptyPagination };
     }
     const result = await this.repository.listClassEnrollments(

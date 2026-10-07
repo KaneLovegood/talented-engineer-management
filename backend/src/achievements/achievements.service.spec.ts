@@ -2442,6 +2442,67 @@ describe('AchievementsService Logic', () => {
       expect(update.$set.status).toBe('PENDING');
       expect(update.$set).not.toHaveProperty('submittedAt');
     });
+
+    it('persists currentStepId and updates lastSavedAt when saving draft', async () => {
+      const updateOne = jest.fn().mockResolvedValue({ matchedCount: 1 });
+      applicationModel.findOne.mockReturnValue(
+        queryChain({
+          _id: 'app-1',
+          applicationForm: {},
+          attemptNumber: 1,
+          status: 'DRAFT',
+          studyPlan: null,
+          submissionMethod: 'ONLINE',
+        }),
+      );
+      applicationModel.updateOne = updateOne;
+      jest
+        .spyOn(service as any, 'validateSelections')
+        .mockResolvedValue({ profile: [], selections: [] });
+      jest.spyOn(service as any, 'replaceApplicationSelections').mockResolvedValue(undefined);
+      jest.spyOn(service as any, 'mapApplication').mockResolvedValue({});
+
+      await service.saveApplicationDraft(student, 'cycle-1', {
+        currentStepId: 'study-plan',
+        selections: [],
+      });
+
+      const [, update] = updateOne.mock.calls[0] as [unknown, { $set: Record<string, unknown> }];
+      expect(update.$set.currentStepId).toBe('study-plan');
+      expect(update.$set.lastSavedAt).toBeInstanceOf(Date);
+    });
+
+    it('rejects submission when study plan has startDate after endDate', async () => {
+      applicationModel.findOne.mockReturnValue(
+        queryChain({
+          _id: 'app-1',
+          applicationForm: {
+            confirmCommitment: true,
+            fullName: 'Nguyen Van A',
+            studentCode: '20012345',
+          },
+          attemptNumber: 1,
+          status: 'DRAFT',
+          studyPlan: {
+            items: [
+              {
+                id: '1',
+                title: 'Học kỳ 1',
+                startDate: '2026-12-31',
+                endDate: '2026-01-01',
+              },
+            ],
+          },
+          submissionMethod: 'ONLINE',
+        }),
+      );
+      jest.spyOn(service as any, 'getCycleCriteria').mockResolvedValue([]);
+      (applicationAchievementModel.find as jest.Mock).mockReturnValue(queryChain([]));
+
+      await expect(service.submitApplication(student, 'cycle-1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
   });
 
   describe('undoApplicationTransition', () => {

@@ -3,6 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Award,
   Calculator,
   CheckCircle2,
@@ -231,6 +234,31 @@ function ApplicationsContent() {
       ),
   });
 
+  const [appSortColumn, setAppSortColumn] = useState<string | null>(null);
+  const [appSortDirection, setAppSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleAppSort = (columnKey: string) => {
+    if (appSortColumn === columnKey) {
+      setAppSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setAppSortColumn(columnKey);
+      setAppSortDirection(columnKey === 'totalScore' ? 'desc' : 'asc');
+    }
+  };
+
+  const renderAppSortIcon = (columnKey: string) => {
+    if (appSortColumn !== columnKey) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return appSortDirection === 'asc' ? (
+      <ArrowUp className="text-accent ml-1 inline size-3 font-bold" />
+    ) : (
+      <ArrowDown className="text-accent ml-1 inline size-3 font-bold" />
+    );
+  };
+
   const filteredApps = useMemo(() => {
     let result = apps;
     const q = searchQuery.trim().toLowerCase();
@@ -244,8 +272,29 @@ function ApplicationsContent() {
           a.facultyName?.toLowerCase().includes(q),
       );
     }
+    if (appSortColumn) {
+      result = [...result].sort((a: any, b: any) => {
+        let cmp = 0;
+        if (appSortColumn === 'student') {
+          cmp = (a.studentName || '').localeCompare(b.studentName || '', 'vi', {
+            sensitivity: 'base',
+          });
+        } else if (appSortColumn === 'program') {
+          cmp = (a.programName || '').localeCompare(b.programName || '', 'vi');
+        } else if (appSortColumn === 'cycle') {
+          cmp = (a.cycleName || '').localeCompare(b.cycleName || '', 'vi');
+        } else if (appSortColumn === 'totalScore') {
+          const scoreA = Number(a.totalScore) || 0;
+          const scoreB = Number(b.totalScore) || 0;
+          cmp = scoreA - scoreB;
+        } else if (appSortColumn === 'status') {
+          cmp = (a.status || '').localeCompare(b.status || '');
+        }
+        return appSortDirection === 'asc' ? cmp : -cmp;
+      });
+    }
     return result;
-  }, [apps, searchQuery]);
+  }, [apps, searchQuery, appSortColumn, appSortDirection]);
 
   // Load detail of selected application
   const { data: detail = null, isPending: isPendingDetail } = useQuery({
@@ -823,11 +872,36 @@ function ApplicationsContent() {
                   <thead className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
                     <tr>
                       <th className="w-12 px-4 py-3.5 text-center">STT</th>
-                      <th className="w-44 px-4 py-3.5">Sinh viên</th>
-                      <th className="min-w-[200px] px-4 py-3.5">Chương trình KSTN & Khoa</th>
-                      <th className="w-48 px-4 py-3.5">Đợt xét tuyển</th>
-                      <th className="w-28 px-4 py-3.5 text-center">Điểm tổng kết</th>
-                      <th className="w-36 px-4 py-3.5 text-center">Trạng thái</th>
+                      <th
+                        onClick={() => handleAppSort('student')}
+                        className="group w-44 cursor-pointer px-4 py-3.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        Sinh viên {renderAppSortIcon('student')}
+                      </th>
+                      <th
+                        onClick={() => handleAppSort('program')}
+                        className="group min-w-[200px] cursor-pointer px-4 py-3.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        Chương trình KSTN & Khoa {renderAppSortIcon('program')}
+                      </th>
+                      <th
+                        onClick={() => handleAppSort('cycle')}
+                        className="group w-48 cursor-pointer px-4 py-3.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        Đợt xét tuyển {renderAppSortIcon('cycle')}
+                      </th>
+                      <th
+                        onClick={() => handleAppSort('totalScore')}
+                        className="group w-28 cursor-pointer px-4 py-3.5 text-center transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        Điểm tổng kết {renderAppSortIcon('totalScore')}
+                      </th>
+                      <th
+                        onClick={() => handleAppSort('status')}
+                        className="group w-36 cursor-pointer px-4 py-3.5 text-center transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        Trạng thái {renderAppSortIcon('status')}
+                      </th>
                       <th className="w-40 px-4 py-3.5 text-center">Hành động</th>
                     </tr>
                   </thead>

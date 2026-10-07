@@ -5,6 +5,7 @@ import { CalendarX2, Clock, GraduationCap } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import {
@@ -244,7 +245,93 @@ export function AdmissionCycleList({
                     </div>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center justify-end border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0"></div>
+                <div className="flex shrink-0 flex-col items-start gap-2 border-t border-slate-100 pt-3 sm:items-end lg:border-t-0 lg:pt-0">
+                  {hasDraft ? (
+                    <div className="flex flex-col items-start gap-1 sm:items-end">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                        <span className="size-1.5 rounded-full bg-amber-500" />
+                        Bản nháp
+                      </span>
+                      {app?.lastSavedAt && (
+                        <span className="text-[11px] text-slate-500">
+                          Lưu lần cuối:{' '}
+                          {new Intl.DateTimeFormat('vi-VN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            day: '2-digit',
+                            month: '2-digit',
+                          }).format(new Date(app.lastSavedAt))}
+                        </span>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="bg-accent hover:bg-accent-strong mt-1 cursor-pointer text-white"
+                      >
+                        Tiếp tục hồ sơ
+                      </Button>
+                    </div>
+                  ) : isSubmitted ? (
+                    <div className="flex flex-col items-start gap-1 sm:items-end">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${viewState.statusPresentation.badgeClassName}`}
+                      >
+                        <span
+                          className={`size-1.5 rounded-full ${viewState.statusPresentation.dotClassName}`}
+                        />
+                        {viewState.statusPresentation.label}
+                      </span>
+                      {app?.submittedAt && (
+                        <span className="text-[11px] text-slate-500">
+                          Ngày nộp:{' '}
+                          {new Intl.DateTimeFormat('vi-VN', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                          }).format(new Date(app.submittedAt))}
+                        </span>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="mt-1 cursor-pointer border-slate-300"
+                      >
+                        Xem hồ sơ
+                      </Button>
+                    </div>
+                  ) : isRejected ? (
+                    <div className="flex flex-col items-start gap-1 sm:items-end">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                        <span className="size-1.5 rounded-full bg-rose-500" />
+                        {viewState.canReapply ? 'Cần chỉnh sửa' : 'Hồ sơ không đạt'}
+                      </span>
+                      {app?.decisionReason && (
+                        <span
+                          className="max-w-xs truncate text-[11px] text-rose-600"
+                          title={app.decisionReason}
+                        >
+                          Lý do: {app.decisionReason}
+                        </span>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="bg-accent hover:bg-accent-strong mt-1 cursor-pointer text-white"
+                      >
+                        {viewState.canReapply ? 'Chỉnh sửa hồ sơ' : 'Xem chi tiết'}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-accent hover:bg-accent-strong cursor-pointer text-white"
+                    >
+                      {landsDirectlyInForm ? 'Nộp hồ sơ' : 'Xem tiêu chí'}
+                    </Button>
+                  )}
+                </div>
               </div>
             </article>
           );

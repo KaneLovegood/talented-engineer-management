@@ -207,6 +207,8 @@ export interface StudentApplicationResponse {
   applicationForm: Record<string, unknown> | null;
   studyPlan?: Record<string, unknown> | null;
   applicationPdfFileId?: string | null;
+  currentStepId?: string | null;
+  lastSavedAt?: string | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;
   requiresCriteriaResubmission: boolean;

@@ -102,6 +102,8 @@ export interface ProgramClass {
   memberCount: number;
   name: string;
   programId: string;
+  isAnnounced?: boolean;
+  announcedAt?: string | null;
   updatedAt?: string;
 }
 
