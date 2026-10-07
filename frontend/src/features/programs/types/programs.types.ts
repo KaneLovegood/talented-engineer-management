@@ -33,7 +33,6 @@ export interface ProgramCreationOptions {
 }
 
 export interface ProgramSummary {
-  archivedAt?: string | null;
   code: string;
   createdAt: string;
   description: string;
@@ -164,7 +163,6 @@ export interface PaginatedProgramsResponse {
 }
 
 export interface ListProgramsParams {
-  archived?: boolean;
   page?: number;
   limit?: number;
   q?: string;

@@ -61,7 +61,7 @@ export class EnrollmentsService {
     return this.repository.reverseDecisionEffect(effect, cycleId, session);
   }
 
-  findActiveEnrollment(studentId: string, programId: string, session: ClientSession) {
+  findActiveEnrollment(studentId: string, programId: string, session?: ClientSession) {
     return this.repository.findActiveEnrollment(studentId, programId, session);
   }
 
@@ -111,6 +111,24 @@ export class EnrollmentsService {
       return { ...input, classId: programClass.classId };
     });
     return this.repository.createAdmissions(admissions, session);
+  }
+
+  /**
+   * Nút "Cho vào lớp" cho SV đã có enrollment ACTIVE nhưng chưa có lớp
+   * (từng bị Bỏ khỏi lớp): xếp lại vào lớp còn chỗ thay vì no-op im lặng
+   * như applyAdmissionOutcomes (vốn lọc bỏ SV đã có enrollment).
+   */
+  async assignClassToUnassignedEnrollment(
+    enrollmentId: string,
+    programId: string,
+    session?: ClientSession,
+  ): Promise<unknown> {
+    if (!session) {
+      return this.repository.withTransaction((transaction) =>
+        this.assignClassToUnassignedEnrollment(enrollmentId, programId, transaction),
+      );
+    }
+    return this.repository.assignClassToUnassigned(enrollmentId, programId, session);
   }
 
   async applyPublishedOutcome(input: PublishedOutcome, session?: ClientSession): Promise<unknown> {

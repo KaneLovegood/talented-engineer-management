@@ -17,7 +17,6 @@ interface ProgramRecord {
   name?: string;
   facultyCode: string;
   majorCode: string;
-  archivedAt?: Date | null;
 }
 
 export interface ProgramClassRecord {
@@ -172,9 +171,6 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
-    }
     this.assertAdminReason(user, input.adminReason);
     const created = await this.repository.createClass(
       programId,
@@ -202,9 +198,6 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
-    }
     this.assertAdminReason(user, input.adminReason);
     const programClass = await this.getClass(programId, classId);
     if (input.capacity !== undefined) {
@@ -244,9 +237,6 @@ export class ProgramClassesService {
   async deleteClass(user: AuthUser, programId: string, classId: string, adminReason?: string) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
-    }
     this.assertAdminReason(user, adminReason);
     const programClass = await this.getClass(programId, classId);
     if (await this.repository.countEnrollmentsInClass(classId)) {
@@ -304,9 +294,6 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
-    }
     this.assertAdminReason(user, input.adminReason);
 
     const enrollment = await this.repository.findEnrollment(enrollmentId);
@@ -373,9 +360,6 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
-    }
     this.assertAdminReason(user, input.adminReason);
     await this.assertStudentInClass(programId, classId, studentId);
     const before = await this.repository.findProfile(studentId);
@@ -513,9 +497,6 @@ export class ProgramClassesService {
   async announceClass(user: AuthUser, programId: string, classId: string) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
-    if (program.archivedAt) {
-      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
-    }
     const programClass = await this.getClass(programId, classId);
     const announcedAt = new Date();
     const updatedClass = await this.repository.updateClass(

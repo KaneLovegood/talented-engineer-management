@@ -3472,8 +3472,9 @@ export class AchievementsService implements OnModuleInit {
     }
     const criteriaByVersion = new Map<string, any[]>();
 
-    // Sinh viên nào đã vào lớp (enrollment ACTIVE) — gom theo chương trình để
+    // Sinh viên nào đã vào lớp (enrollment ACTIVE + có classId) — gom theo chương trình để
     // gắn nhãn "Đã vào lớp" mà không cần N+1 query.
+    // Bỏ khỏi lớp chỉ set classId=null (giữ ACTIVE) nên phải lọc classId ở đây.
     const enrolledKeys = new Set<string>();
     if (applications.length > 0) {
       const listedCycles = await this.evaluationCycleModel
@@ -3502,10 +3503,13 @@ export class AchievementsService implements OnModuleInit {
       for (const [programId, studentIds] of studentIdsByProgram) {
         const actives = await this.programEnrollmentModel
           .find({ programId, status: 'ACTIVE', studentId: { $in: [...studentIds] } })
-          .select({ programId: 1, studentId: 1 })
+          .select({ classId: 1, programId: 1, studentId: 1 })
           .lean()
           .exec();
         for (const enrollment of actives) {
+          if (!enrollment.classId) {
+            continue;
+          }
           enrolledKeys.add(`${String(enrollment.programId)}:::${String(enrollment.studentId)}`);
         }
       }
@@ -4252,11 +4256,31 @@ export class AchievementsService implements OnModuleInit {
         if (current.status !== dto.status || current.result !== normalizedResult) {
           decisionChanged = true;
           if (current.decisionEffect) {
-            await this.enrollmentsService.reverseDecisionEffect(
-              current.decisionEffect,
-              cycle._id,
-              session,
-            );
+            const isLegacyAdmissionAuto =
+              current.decisionEffect.beforeStatus === null &&
+              current.decisionEffect.progressionDecision === null;
+            try {
+              await this.enrollmentsService.reverseDecisionEffect(
+                current.decisionEffect,
+                cycle._id,
+                session,
+              );
+            } catch (error) {
+              const code =
+                error instanceof ConflictException
+                  ? (error.getResponse() as { code?: string } | undefined)?.code
+                  : undefined;
+              // Effect admission-auto cũ (duyệt đạt tự ghi danh trước f606b1a)
+              // đã mồ côi sau khi tách Cho vào lớp / Bỏ khỏi lớp riêng:
+              // enrollment hiện tại do enroll/move quản lý, snapshot cũ
+              // (classId/status) không còn khớp. Clear effect, giữ enrollment.
+              if (!isLegacyAdmissionAuto || code !== 'DECISION_EFFECT_CHANGED') {
+                throw error;
+              }
+              this.logger.warn(
+                `Ignoring stale admission decisionEffect for application ${String(current._id)}: ${code}`,
+              );
+            }
             current.decisionEffect = null;
           }
           current.decisionEffect = await this.applyDecisionEffect(
@@ -4309,43 +4333,17 @@ export class AchievementsService implements OnModuleInit {
     }
 
     if (decisionChanged && dto.status === 'NEEDS_SUPPLEMENT') {
-      try {
-        const supplementAchievements = await this.applicationAchievementModel
-          .find({ applicationId: id, reviewStatus: 'NEEDS_SUPPLEMENT' })
-          .select({ criterionCode: 1, reviewerComment: 1 })
-          .lean()
-          .exec();
-        const nameByCode = new Map<string, string>();
-        const ruleSetVersionId = (cycle as { scoringRuleSetVersionId?: string } | null)
-          ?.scoringRuleSetVersionId;
-        if (ruleSetVersionId && supplementAchievements.length > 0) {
-          const criteria = await this.criterionModel
-            .find({
-              code: {
-                $in: [...new Set(supplementAchievements.map((item) => item.criterionCode))],
-              },
-              scoringRuleSetVersionId: ruleSetVersionId,
-            })
-            .select({ code: 1, name: 1 })
-            .lean()
-            .exec();
-          for (const criterion of criteria) {
-            nameByCode.set(criterion.code, criterion.name);
-          }
-        }
-        await this.notificationsService.notifyApplicationNeedsSupplement(
-          id,
-          supplementAchievements.map((item) => ({
-            comment: item.reviewerComment ?? null,
-            criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
-          })),
-        );
-      } catch (error) {
+      // Gửi mail nền: không chặn response chờ SMTP (thường 2-10s).
+      // Lỗi mail chỉ log, không làm fail request chốt hồ sơ.
+      void this.sendSupplementNotificationInBackground(
+        (cycle as { scoringRuleSetVersionId?: string } | null)?.scoringRuleSetVersionId,
+        id,
+      ).catch((error) => {
         this.logger.error(
           `Failed to send supplement notification for application ${id}`,
           error instanceof Error ? error.stack : String(error),
         );
-      }
+      });
     }
 
     return this.getApplicationDetails(user, id);
@@ -4371,17 +4369,37 @@ export class AchievementsService implements OnModuleInit {
       throw new ConflictException({ code: 'APPLICATION_NOT_APPROVED_FOR_ENROLLMENT' });
     }
 
-    const outcome = await this.enrollmentsService.applyAdmissionOutcomes([
-      {
-        cycleId: cycle._id,
-        decidedByUserId: user.id,
-        effectiveAt: new Date(),
-        programId: cycle.programId,
-        result: 'ADMITTED',
-        studentId: app.studentId,
-        type: 'ADMISSION',
-      },
-    ]);
+    // SV từng bị Bỏ khỏi lớp vẫn còn enrollment ACTIVE với classId=null.
+    // applyAdmissionOutcomes sẽ lọc bỏ (no-op im lặng) khiến nút báo thành công
+    // nhưng nhãn Đã vào lớp không đổi, nên xếp lại lớp tường minh ở đây.
+    const existingEnrollment = await this.enrollmentsService.findActiveEnrollment(
+      app.studentId,
+      String(cycle.programId),
+    );
+    let outcome: unknown;
+    if (existingEnrollment && existingEnrollment.classId) {
+      outcome = existingEnrollment;
+      this.logger.log(
+        `Application ${String(app._id)} already enrolled in class ${String(existingEnrollment.classId)}, skipping re-enroll.`,
+      );
+    } else if (existingEnrollment) {
+      outcome = await this.enrollmentsService.assignClassToUnassignedEnrollment(
+        String(existingEnrollment._id),
+        String(cycle.programId),
+      );
+    } else {
+      outcome = await this.enrollmentsService.applyAdmissionOutcomes([
+        {
+          cycleId: cycle._id,
+          decidedByUserId: user.id,
+          effectiveAt: new Date(),
+          programId: cycle.programId,
+          result: 'ADMITTED',
+          studentId: app.studentId,
+          type: 'ADMISSION',
+        },
+      ]);
+    }
 
     await this.createSystemAdminReviewAudit(user, {
       action: 'APPLICATION_ENROLLED',
@@ -4392,6 +4410,40 @@ export class AchievementsService implements OnModuleInit {
     });
 
     return { applicationId: id, enrolled: true, outcome };
+  }
+
+  private async sendSupplementNotificationInBackground(
+    ruleSetVersionId: string | undefined,
+    applicationId: string,
+  ): Promise<void> {
+    const supplementAchievements = await this.applicationAchievementModel
+      .find({ applicationId, reviewStatus: 'NEEDS_SUPPLEMENT' })
+      .select({ criterionCode: 1, reviewerComment: 1 })
+      .lean()
+      .exec();
+    const nameByCode = new Map<string, string>();
+    if (ruleSetVersionId && supplementAchievements.length > 0) {
+      const criteria = await this.criterionModel
+        .find({
+          code: {
+            $in: [...new Set(supplementAchievements.map((item) => item.criterionCode))],
+          },
+          scoringRuleSetVersionId: ruleSetVersionId,
+        })
+        .select({ code: 1, name: 1 })
+        .lean()
+        .exec();
+      for (const criterion of criteria) {
+        nameByCode.set(criterion.code, criterion.name);
+      }
+    }
+    await this.notificationsService.notifyApplicationNeedsSupplement(
+      applicationId,
+      supplementAchievements.map((item) => ({
+        comment: item.reviewerComment ?? null,
+        criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
+      })),
+    );
   }
 
   private async applyDecisionEffect(

@@ -29,17 +29,12 @@ export async function getPrograms(): Promise<ProgramSummary[]> {
   return (await apiClient.get<ProgramSummary[]>('/programs')).data;
 }
 
-export async function getArchivedPrograms(): Promise<ProgramSummary[]> {
-  return (await apiClient.get<ProgramSummary[]>('/programs', { params: { archived: true } })).data;
-}
-
 export async function getPaginatedPrograms(
   params: ListProgramsParams = {},
 ): Promise<PaginatedProgramsResponse> {
   return (
     await apiClient.get<PaginatedProgramsResponse>('/programs', {
       params: {
-        archived: params.archived ? 'true' : undefined,
         cohort: params.cohort,
         facultyCode: params.facultyCode,
         limit: params.limit ?? 20,
@@ -52,17 +47,9 @@ export async function getPaginatedPrograms(
   ).data;
 }
 
-export async function setProgramArchived(id: string, archived: boolean): Promise<void> {
-  await apiClient.patch(`/programs/${id}/${archived ? 'archive' : 'restore'}`);
-}
-
 export async function getProgram(programId: string): Promise<ProgramSummary | null> {
   const programs = await getPrograms();
-  return (
-    programs.find((p) => p.id === programId) ??
-    (await getArchivedPrograms()).find((p) => p.id === programId) ??
-    null
-  );
+  return programs.find((p) => p.id === programId) ?? null;
 }
 
 export async function createProgram(input: CreateProgramInput): Promise<CreatedProgram> {

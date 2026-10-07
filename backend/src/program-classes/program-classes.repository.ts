@@ -52,13 +52,13 @@ export class ProgramClassesRepository {
       return await session.withTransaction(async () => {
         const program = await this.programModel
           .findOneAndUpdate(
-            { _id: programId, archivedAt: null },
+            { _id: programId },
             { $inc: { allocationRevision: 1 } },
             { returnDocument: 'after', session },
           )
           .exec();
         if (!program) {
-          throw new ConflictException('Chương trình không tồn tại hoặc đã được lưu trữ.');
+          throw new ConflictException('Chương trình không tồn tại.');
         }
         return work(session);
       });

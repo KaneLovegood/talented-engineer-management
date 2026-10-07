@@ -15,8 +15,6 @@ import { ScoringCriteriaManagerList } from './scoring-criteria-subviews';
 const mocks = vi.hoisted(() => ({
   activateRuleSet: vi.fn(),
   activateVersion: vi.fn(),
-  archiveRuleSet: vi.fn(),
-  archiveVersion: vi.fn(),
   deactivateRuleSet: vi.fn(),
   deactivateVersion: vi.fn(),
   deleteRuleSet: vi.fn(),
@@ -90,8 +88,6 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('@/features/scoring/api/scoring.api', () => ({
   activateRuleSet: mocks.activateRuleSet,
   activateVersion: mocks.activateVersion,
-  archiveRuleSet: mocks.archiveRuleSet,
-  archiveVersion: mocks.archiveVersion,
   cloneVersion: vi.fn(),
   deactivateRuleSet: mocks.deactivateRuleSet,
   deactivateVersion: mocks.deactivateVersion,
@@ -137,7 +133,7 @@ vi.mock('@/components/ui/confirmation-modal', () => ({
     isOpen ? (
       <div role="dialog">
         <span>{title}</span>
-        <button data-testid="confirm-archive" onClick={() => void onConfirm?.()}>
+        <button data-testid="confirm-dialog" onClick={() => void onConfirm?.()}>
           {confirmText}
         </button>
       </div>
@@ -171,13 +167,11 @@ vi.mock('../setup/rule-set-setup', () => ({
 
 vi.mock('./rule-set-setup', () => ({ RuleSetSetup: () => null }));
 
-describe('ScoringCriteriaManagerList archive action', () => {
+describe('ScoringCriteriaManagerList row actions', () => {
   let container: HTMLDivElement;
   let root: Root;
 
   beforeEach(() => {
-    mocks.archiveVersion.mockResolvedValue({ ...selectedVersion, status: 'ARCHIVED' });
-    mocks.archiveRuleSet.mockResolvedValue(ruleSets.items[0]);
     mocks.activateRuleSet.mockResolvedValue(ruleSets.items[0]);
     mocks.activateVersion.mockResolvedValue(selectedVersion);
     mocks.deactivateRuleSet.mockResolvedValue(ruleSets.items[0]);
@@ -196,37 +190,6 @@ describe('ScoringCriteriaManagerList archive action', () => {
     vi.clearAllMocks();
   });
 
-  it('archives the selected draft version instead of its parent rule set', async () => {
-    await act(async () => {
-      root.render(
-        <ScoringCriteriaManagerList
-          canCreate={false}
-          canDeactivate
-          canDelete={false}
-          canManage={false}
-          onCreate={vi.fn()}
-          onManage={vi.fn()}
-          canManageSystemTemplates={false}
-          onCreateSystemTemplate={vi.fn()}
-          onManageSystemTemplate={vi.fn()}
-        />,
-      );
-    });
-
-    const archiveAction = [...container.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('Lưu trữ phiên bản'),
-    );
-    expect(archiveAction).toBeDefined();
-    await act(async () => archiveAction?.click());
-
-    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-archive"]');
-    expect(confirm).not.toBeNull();
-    await act(async () => confirm?.click());
-
-    expect(mocks.archiveVersion).toHaveBeenCalledWith('version-selected');
-    expect(mocks.archiveRuleSet).not.toHaveBeenCalled();
-  });
-
   it('deletes the selected draft version instead of its parent rule set', async () => {
     await act(async () => {
       root.render(
@@ -240,6 +203,7 @@ describe('ScoringCriteriaManagerList archive action', () => {
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
+          statusTab="DRAFT"
         />,
       );
     });
@@ -250,7 +214,7 @@ describe('ScoringCriteriaManagerList archive action', () => {
     expect(deleteAction).toBeDefined();
     await act(async () => deleteAction?.click());
 
-    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-archive"]');
+    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog"]');
     expect(confirm).not.toBeNull();
     await act(async () => confirm?.click());
 
@@ -283,7 +247,7 @@ describe('ScoringCriteriaManagerList archive action', () => {
     expect(deactivateAction).toBeDefined();
     await act(async () => deactivateAction?.click());
 
-    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-archive"]');
+    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog"]');
     expect(confirm).not.toBeNull();
     await act(async () => confirm?.click());
 
@@ -306,6 +270,7 @@ describe('ScoringCriteriaManagerList archive action', () => {
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
+          statusTab="INACTIVE"
         />,
       );
     });
@@ -316,7 +281,7 @@ describe('ScoringCriteriaManagerList archive action', () => {
     expect(activateAction).toBeDefined();
     await act(async () => activateAction?.click());
 
-    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-archive"]');
+    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog"]');
     expect(confirm).not.toBeNull();
     await act(async () => confirm?.click());
 
@@ -339,6 +304,7 @@ describe('ScoringCriteriaManagerList archive action', () => {
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
+          statusTab="DRAFT"
         />,
       );
     });

@@ -406,23 +406,26 @@ export function ApplicationDetailView() {
   const finishReviewMutation = useMutation({
     mutationFn: async () => {
       // Lưu các bình luận nháp thành yêu cầu nộp lại từng tiêu chí trước,
-      // rồi mới chốt trạng thái hồ sơ (backend gửi mail cho sinh viên).
-      for (const code of draftCodes) {
-        const item = submittedCriteria.find((c: any) => c.criterion.code === code);
-        const ach = item?.matchedAch;
-        if (!ach) {
-          continue;
-        }
-        const lines = (fieldThreads[code] ?? []).map(
-          (t) => `[Trường "${t.fieldLabel}"]: ${t.text}`,
-        );
-        await reviewApplicationAchievement(
-          applicationId,
-          ach.sourceAchievementId,
-          'NEEDS_SUPPLEMENT',
-          lines.join('\n'),
-        );
-      }
+      // rồi mới chốt trạng thái hồ sơ (backend gửi mail nền cho sinh viên).
+      // Chạy song song thay vì nối tiếp để giảm N round-trip còn ~1.
+      await Promise.all(
+        draftCodes.map((code: string) => {
+          const item = submittedCriteria.find((c: any) => c.criterion.code === code);
+          const ach = item?.matchedAch;
+          if (!ach) {
+            return Promise.resolve();
+          }
+          const lines = (fieldThreads[code] ?? []).map(
+            (t) => `[Trường "${t.fieldLabel}"]: ${t.text}`,
+          );
+          return reviewApplicationAchievement(
+            applicationId,
+            ach.sourceAchievementId,
+            'NEEDS_SUPPLEMENT',
+            lines.join('\n'),
+          );
+        }),
+      );
       return updateReviewerApplicationStatus(
         applicationId,
         needsSupplementFinish ? 'NEEDS_SUPPLEMENT' : 'APPROVED',
@@ -447,9 +450,11 @@ export function ApplicationDetailView() {
       notification.success(
         needsSupplementFinish
           ? 'Đã gửi yêu cầu bổ sung cho sinh viên qua mail.'
-          : 'Đã chuyển hồ sơ sang tab Đã duyệt.',
+          : 'Đã chuyển hồ sơ sang tab Hợp lệ.',
       );
-      router.push(`/dashboard/admission-cycles/${cycleId}/applications?appTab=decided`);
+      router.push(
+        `/dashboard/admission-cycles/${cycleId}/applications?appTab=${needsSupplementFinish ? 'supplement' : 'valid'}`,
+      );
     },
     onError: (err) => {
       notification.error(admissionCycleErrorMessage(err));

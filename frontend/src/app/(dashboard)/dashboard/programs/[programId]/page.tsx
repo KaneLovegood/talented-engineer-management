@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
 import { ProgramDetailView } from '@/features/programs/components/program-detail-view';
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function ProgramDetailPage() {
-  return <ProgramDetailView />;
+  return (
+    <Suspense fallback={null}>
+      <ProgramDetailView />
+    </Suspense>
+  );
 }

@@ -6,9 +6,12 @@ import {
   CalendarPlus,
   Edit,
   Eye,
+  FileText,
+  PlayCircle,
   Plus,
   RotateCcw,
   Search,
+  StopCircle,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -32,14 +35,20 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { formatDateTime } from '@/lib/utils';
 
+const cycleStatusTabs = [
+  { icon: FileText, key: 'DRAFT', label: 'Bản nháp' },
+  { icon: PlayCircle, key: 'IN_PROGRESS', label: 'Đang diễn ra' },
+  { icon: StopCircle, key: 'ENDED', label: 'Đã kết thúc' },
+] as const;
+
 export function AdmissionCyclesView() {
   const { canCreate, canRead, canUpdate } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasCreatePermission = canCreate('PROGRAM_CYCLE') || canCreate('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
-  const [selectedProgramId, setSelectedProgramId] = useState<string>('ALL');
-  const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
+  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus>('IN_PROGRESS');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -53,11 +62,11 @@ export function AdmissionCyclesView() {
   const cyclesQuery = useQuery(
     paginatedAdmissionCyclesQueryOptions(
       {
+        cohort: selectedCohort === 'ALL' ? undefined : selectedCohort,
         limit: ITEMS_PER_PAGE,
         page,
-        programId: selectedProgramId === 'ALL' ? undefined : selectedProgramId,
         q: searchQuery.trim() || undefined,
-        status: selectedStatus === 'ALL' ? undefined : (selectedStatus as AdmissionCycleStatus),
+        status: activeTab,
         type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
       },
       hasReadPermission,
@@ -67,12 +76,30 @@ export function AdmissionCyclesView() {
   const programs = programsQuery.data ?? [];
   const programMap = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
 
+  const currentYear = new Date().getFullYear();
+  const cohortOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
+      set.add(`K${y}`);
+    }
+    for (const p of programs) {
+      if (p.entryCohortCode) {
+        set.add(p.entryCohortCode.trim().toUpperCase());
+      }
+    }
+    return Array.from(set).sort((a, b) => {
+      const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+      const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+      return numB - numA;
+    });
+  }, [programs, currentYear]);
+
   const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
   const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
 
   React.useEffect(() => {
     setPage(1);
-  }, [searchQuery, selectedProgramId, selectedStatus, selectedType]);
+  }, [searchQuery, selectedCohort, activeTab, selectedType]);
 
   React.useEffect(() => {
     if (page > totalPages && totalPages > 0) {
@@ -81,16 +108,12 @@ export function AdmissionCyclesView() {
   }, [page, totalPages]);
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) ||
-    selectedProgramId !== 'ALL' ||
-    selectedStatus !== 'ALL' ||
-    selectedType !== 'ALL';
+    Boolean(searchQuery.trim()) || selectedCohort !== 'ALL' || selectedType !== 'ALL';
 
   const handleResetFilters = () => {
     setPage(1);
     setSearchQuery('');
-    setSelectedProgramId('ALL');
-    setSelectedStatus('ALL');
+    setSelectedCohort('ALL');
     setSelectedType('ALL');
   };
 
@@ -129,6 +152,38 @@ export function AdmissionCyclesView() {
           )}
         </div>
 
+        {/* Top Navigation Tabs by cycle status */}
+        <div
+          className="border-line-strong flex overflow-x-auto border-b"
+          aria-label="Danh sách đợt xét duyệt"
+          role="tablist"
+        >
+          {cycleStatusTabs.map((statusTab) => {
+            const Icon = statusTab.icon;
+            const isSelected = activeTab === statusTab.key;
+            return (
+              <button
+                key={statusTab.key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setPage(1);
+                  setActiveTab(statusTab.key);
+                }}
+                className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium whitespace-nowrap transition ${
+                  isSelected
+                    ? 'border-accent text-accent font-semibold'
+                    : 'text-fg-subtle hover:text-fg border-transparent'
+                }`}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {statusTab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -164,25 +219,25 @@ export function AdmissionCyclesView() {
               />
             </div>
 
-            {/* Program Select */}
-            <div className="lg:col-span-3">
+            {/* Cohort Select */}
+            <div className="lg:col-span-4">
               <select
-                value={selectedProgramId}
-                onChange={(e) => setSelectedProgramId(e.target.value)}
-                aria-label="Lọc theo chương trình"
+                value={selectedCohort}
+                onChange={(e) => setSelectedCohort(e.target.value)}
+                aria-label="Lọc theo khóa"
                 className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
-                <option value="ALL">Tất cả chương trình</option>
-                {programs.map((prog) => (
-                  <option key={prog.id} value={prog.id}>
-                    {prog.name} ({prog.code})
+                <option value="ALL">Tất cả khóa</option>
+                {cohortOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c.startsWith('K') || c.startsWith('k') ? c.toUpperCase() : `K${c}`}
                   </option>
                 ))}
               </select>
             </div>
 
             {/* Cycle Type Select */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-4">
               <select
                 id="cycle-type-filter"
                 value={selectedType}
@@ -196,21 +251,6 @@ export function AdmissionCyclesView() {
                     {REVIEW_CYCLE_TYPE_LABELS[value]}
                   </option>
                 ))}
-              </select>
-            </div>
-
-            {/* Status Select */}
-            <div className="lg:col-span-3">
-              <select
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                aria-label="Lọc theo trạng thái"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-              >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="DRAFT">Bản nháp</option>
-                <option value="IN_PROGRESS">Đang diễn ra</option>
-                <option value="ENDED">Đã kết thúc</option>
               </select>
             </div>
           </div>
@@ -280,7 +320,7 @@ export function AdmissionCyclesView() {
                         {/* Tên đợt xét duyệt */}
                         <td className="px-4 py-3.5">
                           <Link
-                            href={`/dashboard/admission-cycles/${cycle.id}`}
+                            href={`/dashboard/admission-cycles/${cycle.id}/applications`}
                             className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
                           >
                             {cycle.name}

@@ -1069,7 +1069,11 @@ describe('AchievementsService Logic', () => {
           applicationEndAt: new Date(Date.now() + 86400000),
         }),
       });
-      const enrollments = { applyAdmissionOutcomes: jest.fn().mockResolvedValue([]) };
+      const enrollments = {
+        applyAdmissionOutcomes: jest.fn().mockResolvedValue([]),
+        assignClassToUnassignedEnrollment: jest.fn(),
+        findActiveEnrollment: jest.fn().mockResolvedValue(null),
+      };
       (service as any).enrollmentsService = enrollments;
       (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
       const result = await service.enrollApplication(
@@ -1079,6 +1083,46 @@ describe('AchievementsService Logic', () => {
       expect(enrollments.applyAdmissionOutcomes).toHaveBeenCalledWith([
         expect.objectContaining({ studentId: 'student-1', programId: 'program-1' }),
       ]);
+      expect(result).toMatchObject({ applicationId: 'application-1', enrolled: true });
+    });
+
+    it('reassigns a class instead of silently skipping when the enrollment has no class', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'application-1',
+          evaluationCycleId: 'cycle-1',
+          result: 'ADMITTED',
+          status: 'APPROVED',
+          studentId: 'student-1',
+        }),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-1',
+          programId: 'program-1',
+          type: 'ADMISSION',
+          status: 'IN_PROGRESS',
+          applicationEndAt: new Date(Date.now() + 86400000),
+        }),
+      });
+      const enrollments = {
+        applyAdmissionOutcomes: jest.fn(),
+        assignClassToUnassignedEnrollment: jest.fn().mockResolvedValue({ classId: 'class-1' }),
+        findActiveEnrollment: jest
+          .fn()
+          .mockResolvedValue({ _id: 'enrollment-1', classId: null, status: 'ACTIVE' }),
+      };
+      (service as any).enrollmentsService = enrollments;
+      (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      const result = await service.enrollApplication(
+        { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+        'application-1',
+      );
+      expect(enrollments.assignClassToUnassignedEnrollment).toHaveBeenCalledWith(
+        'enrollment-1',
+        'program-1',
+      );
+      expect(enrollments.applyAdmissionOutcomes).not.toHaveBeenCalled();
       expect(result).toMatchObject({ applicationId: 'application-1', enrolled: true });
     });
 
