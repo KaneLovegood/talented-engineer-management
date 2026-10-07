@@ -130,6 +130,12 @@ export class ApplicationEntity {
   @Prop({ default: null, type: Object })
   decisionEffect!: ApplicationDecisionEffect | null;
 
+  @Prop({ default: null, trim: true, type: String })
+  currentStepId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  lastSavedAt!: Date | null;
+
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
 

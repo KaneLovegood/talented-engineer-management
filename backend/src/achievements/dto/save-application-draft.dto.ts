@@ -42,6 +42,11 @@ export class SaveApplicationDraftDto {
   applicationPdfFileId?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  currentStepId?: string;
+
+  @IsOptional()
   @IsEnum(['ONLINE', 'PAPER'])
   submissionMethod?: 'ONLINE' | 'PAPER';
 }

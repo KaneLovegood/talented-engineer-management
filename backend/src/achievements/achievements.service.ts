@@ -910,6 +910,8 @@ export class AchievementsService implements OnModuleInit {
                 applicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,
                 studyPlan: dto.studyPlan ? { ...dto.studyPlan } : null,
                 applicationPdfFileId: dto.applicationPdfFileId ?? null,
+                currentStepId: dto.currentStepId ?? 'personal-info',
+                lastSavedAt: new Date(),
                 status: draftStatus,
                 submissionMethod,
               },
@@ -932,6 +934,8 @@ export class AchievementsService implements OnModuleInit {
               studyPlan: dto.studyPlan ?? existing?.studyPlan ?? null,
               applicationPdfFileId:
                 dto.applicationPdfFileId ?? existing?.applicationPdfFileId ?? null,
+              currentStepId: dto.currentStepId ?? existing?.currentStepId ?? 'personal-info',
+              lastSavedAt: new Date(),
               status: draftStatus,
               result: 'PENDING',
               submissionMethod,
@@ -988,6 +992,24 @@ export class AchievementsService implements OnModuleInit {
         message:
           'Vui lòng điền đầy đủ tất cả thông tin bắt buộc và xác nhận cam kết trong Đơn xin xét tuyển (PHỤ LỤC 1).',
       });
+    }
+    if (
+      application.studyPlan &&
+      Array.isArray((application.studyPlan as Record<string, unknown>).items)
+    ) {
+      const items = (application.studyPlan as { items: Array<Record<string, unknown>> }).items;
+      for (const item of items) {
+        if (item.startDate && item.endDate) {
+          const start = new Date(String(item.startDate));
+          const end = new Date(String(item.endDate));
+          if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start > end) {
+            throw new BadRequestException({
+              code: 'STUDY_PLAN_INVALID_DATES',
+              message: 'Kế hoạch học tập: "Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày".',
+            });
+          }
+        }
+      }
     }
     if (application.submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
       throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
@@ -1240,6 +1262,7 @@ export class AchievementsService implements OnModuleInit {
               requiresCriteriaResubmission: false,
               status: nextStatus,
               result: 'PENDING',
+              currentStepId: null,
               studentProfileSnapshot: lockedApplication.applicationForm,
               submittedAt: new Date(),
               totalScore: Types.Decimal128.fromString(
@@ -2952,6 +2975,8 @@ export class AchievementsService implements OnModuleInit {
       applicationForm: application.applicationForm ?? null,
       studyPlan: application.studyPlan ?? null,
       applicationPdfFileId: application.applicationPdfFileId ?? null,
+      currentStepId: application.currentStepId ?? null,
+      lastSavedAt: application.lastSavedAt ? new Date(application.lastSavedAt).toISOString() : null,
       cycleId: application.evaluationCycleId,
       cycleName,
       academicYear: cycle?.academicYear ?? null,

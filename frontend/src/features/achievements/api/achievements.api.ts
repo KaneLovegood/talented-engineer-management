@@ -56,6 +56,7 @@ export async function getMyApplicationById(applicationId: string): Promise<Stude
 export async function saveApplicationDraft(
   cycleId: string,
   input: {
+    currentStepId?: string;
     applicationForm?: Record<string, unknown>;
     studyPlan?: StudyPlanData | Record<string, unknown>;
     applicationPdfFileId?: string;

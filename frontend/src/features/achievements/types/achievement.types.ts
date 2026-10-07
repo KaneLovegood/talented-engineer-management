@@ -199,6 +199,8 @@ export interface StudentApplication {
   hasSubmittedSuccessfully: boolean;
   /** False once the cycle's single re-application has already been used. */
   canReapply: boolean;
+  currentStepId?: string | null;
+  lastSavedAt?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: StudentApplicationSelection[];
@@ -217,6 +219,10 @@ export interface StudyPlanItem {
   goals: string;
   expectedOutcome: string;
   notes?: string;
+  title?: string;
+  description?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface StudyPlanData {
