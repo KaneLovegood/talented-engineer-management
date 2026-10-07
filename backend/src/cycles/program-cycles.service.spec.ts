@@ -363,14 +363,14 @@ describe('ProgramCyclesService', () => {
         {
           _id: 'submitted-application',
           result: 'PENDING',
-          status: 'SUBMITTED',
+          status: 'PENDING',
           studentId: 'student-submitted',
         },
       ],
     });
 
     await expect(service.listApplications(manager, cycleId)).resolves.toEqual([
-      expect.objectContaining({ id: 'submitted-application', status: 'SUBMITTED' }),
+      expect.objectContaining({ id: 'submitted-application', status: 'PENDING' }),
     ]);
     expect(service.testModels.applicationModel.find).toHaveBeenCalledWith({
       evaluationCycleId: cycleId,
@@ -393,7 +393,7 @@ describe('ProgramCyclesService', () => {
           _id: 'current-attempt',
           attemptNumber: 2,
           result: 'PENDING',
-          status: 'SUBMITTED',
+          status: 'PENDING',
           studentId: 'student-1',
           sourceApplicationId: 'rejected-first-attempt',
           submittedAt: new Date('2026-09-09T00:00:00.000Z'),
@@ -674,7 +674,7 @@ describe('ProgramCyclesService', () => {
     const service = createService({
       cycleStatus: 'IN_PROGRESS',
       applications: [
-        { _id: 'submitted-1', result: 'PENDING', status: 'SUBMITTED', studentId: 'student-1' },
+        { _id: 'submitted-1', result: 'PENDING', status: 'PENDING', studentId: 'student-1' },
       ],
     });
     await expect(service.updateStatus(manager, cycleId, 'ENDED')).rejects.toMatchObject({
@@ -729,12 +729,12 @@ describe('ProgramCyclesService', () => {
       [
         expect.objectContaining({
           enrollmentId: 'enrollment-1',
-          status: 'AWAITING_SUBMISSION',
+          status: 'DRAFT',
           studentId: 'student-1',
         }),
         expect.objectContaining({
           enrollmentId: 'enrollment-2',
-          status: 'AWAITING_SUBMISSION',
+          status: 'DRAFT',
           studentId: 'student-2',
         }),
       ],
@@ -774,7 +774,7 @@ describe('ProgramCyclesService', () => {
             _id: 'application-awaiting',
             enrollmentId: 'enrollment-1',
             result: 'PENDING',
-            status: 'AWAITING_SUBMISSION',
+            status: 'DRAFT',
             studentId: 'student-1',
           },
         ],

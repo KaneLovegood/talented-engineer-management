@@ -64,10 +64,6 @@ export function CyclesView() {
                 <span>Đợt xét tuyển</span>
               </h1>
             </div>
-            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Theo dõi các đợt xét tuyển dành cho bạn, đối chiếu tiêu chí và khai báo thành tích kèm
-              minh chứng.
-            </p>
           </div>
           {selectedCycleId && (
             <div className="shrink-0">

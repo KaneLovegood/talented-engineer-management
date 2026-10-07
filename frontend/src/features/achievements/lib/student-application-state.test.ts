@@ -78,13 +78,13 @@ describe('deriveStudentApplicationState', () => {
         application({
           hasSubmittedSuccessfully: true,
           requiresCriteriaResubmission: true,
-          status: 'SUBMITTED',
+          status: 'PENDING',
         }),
       ),
     ).toMatchObject({ initialStep: 2, mode: 'CRITERIA_RESUBMISSION' });
 
     expect(
-      derive(application({ hasSubmittedSuccessfully: true, status: 'UNDER_REVIEW' })),
+      derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' })),
     ).toMatchObject({ initialStep: 4, mode: 'SUBMITTED' });
   });
 
@@ -115,7 +115,7 @@ describe('deriveStudentApplicationState', () => {
 
   it('does not unlock a record just because it was submitted', () => {
     expect(
-      derive(application({ hasSubmittedSuccessfully: true, status: 'SUBMITTED' })).readOnly,
+      derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' })).readOnly,
     ).toBe(true);
   });
 
@@ -157,7 +157,7 @@ describe('deriveStudentApplicationState', () => {
   it('reports a missing personal profile without hiding a submitted record', () => {
     expect(derive(application(), {}, false).profileBlocked).toBe(true);
     expect(
-      derive(application({ hasSubmittedSuccessfully: true, status: 'SUBMITTED' }), {}, false),
+      derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' }), {}, false),
     ).toMatchObject({ hasSubmittedSuccessfully: true, mode: 'SUBMITTED' });
   });
 
@@ -173,9 +173,17 @@ describe('deriveStudentApplicationState', () => {
         .label,
     ).toBe('Hồ sơ không đạt');
     expect(
-      derive(application({ hasSubmittedSuccessfully: true, status: 'UNDER_REVIEW' }))
+      derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' })).statusPresentation
+        .label,
+    ).toBe('Đã nộp hồ sơ');
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'APPROVED' })).statusPresentation
+        .label,
+    ).toBe('Đã duyệt đạt');
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'CLASS_ASSIGNED' }))
         .statusPresentation.label,
-    ).toBe('Đang xét duyệt');
+    ).toBe('Đã xếp lớp');
     expect(derive(application(), { status: 'ENDED' }).statusPresentation.label).toBe('Đã kết thúc');
   });
 
@@ -188,7 +196,7 @@ describe('deriveStudentApplicationState', () => {
 
   it('is a pure function of its input', () => {
     const input = {
-      application: application({ hasSubmittedSuccessfully: true, status: 'SUBMITTED' as const }),
+      application: application({ hasSubmittedSuccessfully: true, status: 'PENDING' as const }),
       cycle: cycle(),
       now: NOW,
       profileComplete: true,

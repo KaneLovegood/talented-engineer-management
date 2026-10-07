@@ -10,12 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-export const APPLICATION_REVIEW_DECISIONS = [
-  'APPROVED',
-  'REJECTED',
-  'NEEDS_SUPPLEMENT',
-  'PENDING',
-] as const;
+export const APPLICATION_REVIEW_DECISIONS = ['APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT'] as const;
 
 export type ApplicationReviewDecision = (typeof APPLICATION_REVIEW_DECISIONS)[number];
 
@@ -37,11 +32,6 @@ export class UpdateApplicationDecisionDto {
   @IsString()
   @MaxLength(1000)
   reason?: string;
-
-  /** Optional echo of the expected result; the server derives the real one. */
-  @IsOptional()
-  @IsString()
-  result?: string;
 
   @IsOptional()
   @IsNumber()

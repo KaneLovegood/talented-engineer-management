@@ -12,7 +12,6 @@ import {
   LoaderCircle,
   Menu,
   Pause,
-  PenTool,
   Play,
   Search,
   StopCircle,
@@ -507,13 +506,6 @@ export function AdmissionCycleDetailView({
                         {applications.length}
                       </span>
                     )}
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    onClick={() => router.push(`/dashboard/admission-cycles/${cycleId}/template`)}
-                  >
-                    <PenTool className="size-4" aria-hidden="true" />
-                    <span>Thiết kế mẫu đơn xét tuyển (Canvas)</span>
                   </DropdownMenuItem>
 
                   {((hasUpdatePermission && cycle.status === 'DRAFT') ||
@@ -1139,7 +1131,7 @@ export function AdmissionCycleDetailView({
               </div>
             ) : endSummaryQuery.data ? (
               <>
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
+                <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <div className="rounded-lg border border-slate-200/80 bg-white p-2">
                     <span className="block text-[11px] text-slate-500">Tổng số hồ sơ</span>
                     <span className="text-sm font-bold text-slate-900">
@@ -1147,32 +1139,13 @@ export function AdmissionCycleDetailView({
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">
-                      {cycle.type === 'ADMISSION'
-                        ? 'Đạt tiêu chuẩn'
-                        : cycle.type === 'PROMOTION'
-                          ? 'Duy trì'
-                          : 'Hoàn thành'}
-                    </span>
+                    <span className="block text-[11px] text-slate-500">Đã duyệt</span>
                     <span className="text-sm font-bold text-emerald-600">
-                      {cycle.type === 'ADMISSION'
-                        ? endSummaryQuery.data.admittedCount
-                        : cycle.type === 'PROMOTION'
-                          ? endSummaryQuery.data.continuingCount
-                          : endSummaryQuery.data.completedCount}
+                      {endSummaryQuery.data.totalCount - endSummaryQuery.data.pendingCount}
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">Không đạt / Buộc thôi</span>
-                    <span className="text-sm font-bold text-slate-600">
-                      {(endSummaryQuery.data.notAdmittedCount ?? 0) +
-                        (endSummaryQuery.data.removedCount ?? 0)}
-                    </span>
-                  </div>
-                  <div className="col-span-2 rounded-lg border border-slate-200/80 bg-white p-2 sm:col-span-3">
-                    <span className="block text-[11px] text-slate-500">
-                      Chưa kết luận / Đang bổ sung
-                    </span>
+                    <span className="block text-[11px] text-slate-500">Chưa duyệt</span>
                     <span
                       className={cn(
                         'text-sm font-bold',
@@ -1191,7 +1164,7 @@ export function AdmissionCycleDetailView({
                       <div>
                         <p className="font-semibold">Không thể kết thúc sớm!</p>
                         <p className="mt-0.5 leading-relaxed text-rose-700">
-                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa có kết luận cuối hoặc
+                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa duyệt hoặc
                           đang chờ bổ sung. Bạn phải xử lý xong toàn bộ hồ sơ trước khi có thể kết
                           thúc đợt thủ công.
                         </p>
@@ -1202,10 +1175,15 @@ export function AdmissionCycleDetailView({
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <p className="leading-relaxed">
-                        Toàn bộ hồ sơ đã có kết luận cuối. Khi kết thúc đợt, hệ thống sẽ khóa tất cả
-                        thao tác nộp hồ sơ, bổ sung và duyệt. Đợt này sẽ không thể mở lại.
-                      </p>
+                      <div>
+                        <p className="font-semibold">Kết thúc đợt sẽ:</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5 leading-relaxed">
+                          <li>Không nhận hồ sơ mới nữa.</li>
+                          <li>Sinh viên vẫn được nộp lại / bổ sung minh chứng.</li>
+                          <li>Giảng viên vẫn có thể tiếp tục duyệt hồ sơ.</li>
+                          <li>Đợt không thể mở lại.</li>
+                        </ul>
+                      </div>
                     </div>
                   </div>
                 )}

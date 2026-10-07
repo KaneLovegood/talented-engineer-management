@@ -2,39 +2,30 @@ import type { ApplicationStatus } from './schemas/application.schema';
 
 /**
  * Statuses that can only exist after the application was received successfully.
- * `DRAFT`, `AWAITING_SUBMISSION` and `CANCELLED` never reached intake, and an
- * unknown status must not be treated as submitted.
+ * `DRAFT` never reached intake, and an unknown status must not be treated
+ * as submitted.
  */
 export const SUBMITTED_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
-  'SUBMITTED',
   'PENDING',
-  'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
-  'RESUBMITTED',
-  'SCORED',
   'APPROVED',
   'REJECTED',
+  'CLASS_ASSIGNED',
+  'CONTINUED',
+  'COMPLETED',
 ];
 
 /** Statuses that may still be edited and re-submitted inside a running cycle. */
 export const RESUBMITTABLE_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
-  'SUBMITTED',
   'PENDING',
-  'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
-  'RESUBMITTED',
-  'SCORED',
 ];
 
 export function canSubmitApplication(application: {
   requiresCriteriaResubmission?: boolean;
   status: string;
 }): boolean {
-  if (
-    application.status === 'DRAFT' ||
-    application.status === 'AWAITING_SUBMISSION' ||
-    application.status === 'NEEDS_SUPPLEMENT'
-  ) {
+  if (application.status === 'DRAFT' || application.status === 'NEEDS_SUPPLEMENT') {
     return true;
   }
   return (

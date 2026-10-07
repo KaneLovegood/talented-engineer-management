@@ -448,7 +448,7 @@ describe('NotificationsService', () => {
         }),
       });
 
-      await service.notifyApplicationApproved('app-1', 8.5, 'ADMITTED');
+      await service.notifyApplicationApproved('app-1', 8.5);
 
       expect(authUsers.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -474,9 +474,7 @@ describe('NotificationsService', () => {
         }),
       });
 
-      await expect(
-        service.notifyApplicationApproved('app-1', 8.5, 'ADMITTED'),
-      ).resolves.toBeUndefined();
+      await expect(service.notifyApplicationApproved('app-1', 8.5)).resolves.toBeUndefined();
     });
   });
 

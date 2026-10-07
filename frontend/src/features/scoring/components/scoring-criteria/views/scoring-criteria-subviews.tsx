@@ -210,7 +210,7 @@ export function ScoringCriteriaManagerList({
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate?: (templateId: string) => void;
   topNav?: React.ReactNode;
-  statusTab?: RuleSetCardStatus;
+  statusTab?: RuleSetCardStatus | 'ALL';
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCohort, setSelectedCohort] = useState('ALL');
@@ -312,7 +312,7 @@ export function ScoringCriteriaManagerList({
   const visibleRuleSets = useMemo(() => {
     return rawRuleSets.filter((item) => {
       const cardStatus = getRuleSetCardStatus(item);
-      if (cardStatus !== statusTab) {
+      if (statusTab !== 'ALL' && cardStatus !== statusTab) {
         return false;
       }
 

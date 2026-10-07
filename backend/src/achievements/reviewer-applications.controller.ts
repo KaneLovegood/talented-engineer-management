@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
+import { UndoApplicationTransitionDto } from './dto/undo-application-transition.dto';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
 
 @ApiTags('Reviewer Applications')
@@ -23,11 +24,25 @@ export class ReviewerApplicationsController {
     @Query('cycleId') cycleId?: string,
     @Query('status') status?: string,
     @Query('programId') programId?: string,
-  ): Promise<any[]> {
+    @Query('q') q?: string,
+    @Query('submissionMethod') submissionMethod?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('order') order?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+    @Query('decisionGroup') decisionGroup?: string,
+  ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
     return this.achievementsService.listApplicationsForReviewer(user, {
+      cursor,
       cycleId,
-      status,
+      decisionGroup,
+      limit: limit === undefined ? undefined : Number(limit),
+      order,
       programId,
+      q,
+      sortBy,
+      status,
+      submissionMethod,
     });
   }
 
@@ -36,8 +51,18 @@ export class ReviewerApplicationsController {
   getCriteriaAppraisal(
     @CurrentUser() user: AuthUser,
     @Param('cycleId') cycleId: string,
+    @Query('applicationIds') applicationIds?: string,
   ): Promise<any> {
-    return this.achievementsService.getCriteriaAppraisalForReviewer(user, cycleId);
+    const ids = (applicationIds ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0)
+      .slice(0, 500);
+    return this.achievementsService.getCriteriaAppraisalForReviewer(
+      user,
+      cycleId,
+      ids.length > 0 ? ids : undefined,
+    );
   }
 
   @Get(':id')
@@ -83,5 +108,21 @@ export class ReviewerApplicationsController {
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   enroll(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
     return this.achievementsService.enrollApplication(user, id);
+  }
+
+  @Post(':id/confirm-outcome')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  confirmOutcome(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
+    return this.achievementsService.confirmApplicationOutcome(user, id);
+  }
+
+  @Post(':id/undo')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  undoTransition(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UndoApplicationTransitionDto,
+  ): Promise<any> {
+    return this.achievementsService.undoApplicationTransition(user, id, dto);
   }
 }

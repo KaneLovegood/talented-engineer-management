@@ -300,6 +300,10 @@ export interface ScoringRuleSetListResponse {
   };
 }
 
+export interface RuleSetFormTemplateResponse {
+  applicationFormTemplate: Record<string, unknown> | null;
+}
+
 export interface SystemScoringTemplateResponse extends ScoringRuleSetResponse {
   criterionCount: number;
   templateCode: string;

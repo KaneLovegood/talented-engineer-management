@@ -416,6 +416,7 @@ export class ProgramCyclesService {
     let scoringRuleSetName: string | null = null;
     let scoringRuleSetVersionNumber: number | null = null;
     let criterionCount: number | null = null;
+    let ruleSetFormTemplate: Record<string, unknown> | null = null;
 
     if (cycle.scoringRuleSetVersionId) {
       const version = await this.ruleSetVersionModel
@@ -427,11 +428,23 @@ export class ProgramCyclesService {
         scoringRuleSetVersionNumber = version.versionNumber;
         const ruleSet = await this.ruleSetModel
           .findById(version.scoringRuleSetId)
-          .select({ name: 1 })
+          .select({ applicationFormTemplate: 1, name: 1 })
           .lean()
           .exec();
         if (ruleSet) {
           scoringRuleSetName = ruleSet.name;
+          const candidate = ruleSet.applicationFormTemplate as
+            | { blocks?: unknown }
+            | null
+            | undefined;
+          if (
+            candidate &&
+            typeof candidate === 'object' &&
+            Array.isArray(candidate.blocks) &&
+            candidate.blocks.length > 0
+          ) {
+            ruleSetFormTemplate = candidate as Record<string, unknown>;
+          }
         }
         criterionCount = await this.criterionModel.countDocuments({
           scoringRuleSetVersionId: version._id,
@@ -439,8 +452,10 @@ export class ProgramCyclesService {
       }
     }
 
+    const mappedCycle = this.mapCycle(cycle);
     return {
-      ...this.mapCycle(cycle),
+      ...mappedCycle,
+      applicationFormTemplate: ruleSetFormTemplate ?? mappedCycle.applicationFormTemplate,
       criterionCount,
       scoringRuleSetId,
       scoringRuleSetName,
@@ -815,7 +830,7 @@ export class ProgramCyclesService {
         evaluationCycleId: cycle._id,
         result: 'PENDING',
         scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-        status: 'AWAITING_SUBMISSION',
+        status: 'DRAFT',
         studentId: enrollment.studentId,
         submissionMethod: 'ONLINE',
       })),
@@ -911,7 +926,6 @@ export class ProgramCyclesService {
       id: application._id,
       paperReceivedAt: application.paperReceivedAt?.toISOString() ?? null,
       requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
-      result: application.result,
       sourceApplicationId: application.sourceApplicationId ?? null,
       status: application.status,
       studentId: application.studentId,
@@ -963,7 +977,7 @@ export class ProgramCyclesService {
     }
     if (
       existingApplication &&
-      !['DRAFT', 'AWAITING_SUBMISSION', 'NEEDS_SUPPLEMENT'].includes(existingApplication.status)
+      !['DRAFT', 'NEEDS_SUPPLEMENT'].includes(existingApplication.status)
     ) {
       throw new ConflictException({ code: 'APPLICATION_ALREADY_DECIDED' });
     }
@@ -983,10 +997,8 @@ export class ProgramCyclesService {
           recordedByUserId: user.id,
           requiresCriteriaResubmission: false,
           scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-          status:
-            existingApplication?.status === 'NEEDS_SUPPLEMENT'
-              ? ('RESUBMITTED' as const)
-              : ('SUBMITTED' as const),
+          // Hồ sơ giấy (ghi nhận mới hay nộp bổ sung) đều chuẩn hóa về PENDING.
+          status: 'PENDING' as const,
           studentProfileSnapshot: { ...dto.applicationForm },
           submissionMethod: 'PAPER' as const,
           submittedAt: new Date(),
@@ -1088,7 +1100,7 @@ export class ProgramCyclesService {
                     applicationForm: { ...dto.applicationForm! },
                     requiresCriteriaResubmission: false,
                     scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-                    status: 'SUBMITTED',
+                    status: 'PENDING',
                     studentProfileSnapshot: { ...dto.applicationForm! },
                     submittedAt: new Date(),
                   }
@@ -1105,7 +1117,7 @@ export class ProgramCyclesService {
           'CONFIRM_PAPER_APPLICATION',
           applicationId,
           isResubmission ? application.toObject() : null,
-          isResubmission ? { status: 'SUBMITTED' } : null,
+          isResubmission ? { status: 'PENDING' } : null,
           dto.note ?? null,
           session,
         );
@@ -1521,11 +1533,14 @@ export class ProgramCyclesService {
     const applications = this.currentAttemptsOf(
       await this.applicationModel
         .find({ evaluationCycleId: cycleId })
-        .select({ attemptNumber: 1, result: 1, status: 1, studentId: 1 })
+        .select({ attemptNumber: 1, status: 1, studentId: 1 })
         .lean()
         .exec(),
     );
     const approved = applications.filter((application) => application.status === 'APPROVED').length;
+    const confirmed = applications.filter((application) =>
+      ['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'].includes(application.status),
+    ).length;
     const rejected = applications.filter((application) => application.status === 'REJECTED').length;
     const pendingStatuses = isRosterCycleType(cycle.type)
       ? UNDECIDED_APPLICATION_STATUSES
@@ -1536,10 +1551,11 @@ export class ProgramCyclesService {
     return {
       admittedCount: cycle.type === 'ADMISSION' ? approved : 0,
       completedCount: cycle.type === 'COMPLETION' ? approved : 0,
+      confirmedCount: confirmed,
       continuingCount: cycle.type === 'PROMOTION' ? approved : 0,
       notAdmittedCount: cycle.type === 'ADMISSION' ? rejected : 0,
       pendingCount: pending,
-      removedCount: isRosterCycleType(cycle.type) ? rejected : 0,
+      removedCount: 0,
       totalCount: applications.length,
       type: cycle.type,
     };

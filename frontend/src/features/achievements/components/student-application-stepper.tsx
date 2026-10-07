@@ -595,7 +595,7 @@ export function StudentApplicationStepper({
     }
     const initialStep =
       !isHistory &&
-      (application.status === 'DRAFT' || application.status === 'AWAITING_SUBMISSION') &&
+      application.status === 'DRAFT' &&
       application.currentStepId &&
       STEP_NUMBER_BY_ID[application.currentStepId]
         ? STEP_NUMBER_BY_ID[application.currentStepId]
@@ -832,16 +832,6 @@ export function StudentApplicationStepper({
     try {
       await submitMutation.mutateAsync(generatedPdfFileId);
       dispatch({ step: 4, type: 'step' });
-      dispatch({
-        message: {
-          error: false,
-          text:
-            submissionMethod === 'PAPER'
-              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in kế hoạch học tập và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
-              : 'Đã nộp hồ sơ xét tuyển và kế hoạch học tập trực tuyến thành công.',
-        },
-        type: 'message',
-      });
       await onApplicationChanged();
       notification.success('Đã nộp hồ sơ xét tuyển thành công!');
       scrollToStepperTop();
@@ -1265,8 +1255,7 @@ export function StudentApplicationStepper({
 
               {!readOnly &&
                 !isViewingSubmitted &&
-                (application?.status === 'DRAFT' ||
-                  application?.status === 'AWAITING_SUBMISSION') &&
+                application?.status === 'DRAFT' &&
                 (application?.currentStepId || lastSavedAt) && (
                   <div
                     role="region"
@@ -1394,13 +1383,8 @@ export function StudentApplicationStepper({
                 </div>
               )}
 
-              {message && (
-                <div
-                  role={message.error ? 'alert' : 'status'}
-                  className={`rounded-lg p-3 text-sm ${
-                    message.error ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'
-                  }`}
-                >
+              {message?.error && (
+                <div role="alert" className="bg-danger-soft text-danger rounded-lg p-3 text-sm">
                   {message.text}
                 </div>
               )}

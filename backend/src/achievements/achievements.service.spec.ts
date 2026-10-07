@@ -27,6 +27,7 @@ describe('AchievementsService Logic', () => {
   let evaluationCycleModel: any;
   let fileModel: any;
   let applicationModel: any;
+  let applicationTransitionModel: any;
   let programModel: any;
   let session: any;
 
@@ -54,6 +55,20 @@ describe('AchievementsService Logic', () => {
     };
     applicationAchievementModel = {
       countDocuments: jest.fn().mockResolvedValue(0),
+    };
+    applicationTransitionModel = {
+      create: jest.fn().mockResolvedValue([{ _id: 'transition-1' }]),
+      findById: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      }),
+      findOne: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
+      }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      }),
     };
     achievementFileModel = {
       countDocuments: jest.fn(),
@@ -87,6 +102,7 @@ describe('AchievementsService Logic', () => {
       {} as never,
       applicationModel as never,
       applicationAchievementModel as never,
+      applicationTransitionModel as never,
       evaluationCycleModel as never,
       programModel as never,
       {} as never,
@@ -118,6 +134,7 @@ describe('AchievementsService Logic', () => {
         applyRosterOutcome: jest.fn(),
       } as never,
     );
+    jest.spyOn(service as any, 'readCycleReviewRevision').mockResolvedValue(1);
   });
 
   describe('getAdmissionCycles', () => {
@@ -621,6 +638,201 @@ describe('AchievementsService Logic', () => {
       ).resolves.toEqual([]);
     });
 
+    describe('server-side filter/sort/cursor pagination', () => {
+      const makeApp = (id: string, overrides: Record<string, unknown> = {}) => ({
+        _id: id,
+        evaluationCycleId: 'cycle-1',
+        paperReceivedAt: null,
+        requiresCriteriaResubmission: false,
+        scoreBreakdown: [],
+        status: 'PENDING',
+        studentId: `student-${id}`,
+        submissionMethod: 'ONLINE',
+        submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+        totalScore: { toString: () => '8' },
+        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+        ...overrides,
+      });
+
+      const mockListModels = (options: {
+        candidates?: any[];
+        docs?: any[];
+        limitDocs?: any[];
+        total?: number;
+        users?: any[];
+      }) => {
+        const captured: { filter?: any; limit?: number; sort?: any } = {};
+        const docs = options.limitDocs ?? options.docs ?? [];
+        applicationModel.find = jest.fn().mockImplementation((filter: any) => ({
+          lean: () => ({ exec: () => Promise.resolve(docs) }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve(options.candidates ?? []) }),
+          }),
+          sort: jest.fn().mockImplementation((sort: any) => ({
+            lean: () => ({ exec: () => Promise.resolve(docs) }),
+            limit: jest.fn().mockImplementation((limit: number) => {
+              captured.filter = filter;
+              captured.limit = limit;
+              captured.sort = sort;
+              return { lean: () => ({ exec: () => Promise.resolve(docs) }) };
+            }),
+          })),
+        }));
+        applicationModel.countDocuments = jest
+          .fn()
+          .mockReturnValue({ exec: () => Promise.resolve(options.total ?? docs.length) });
+        const users = options.users ?? [];
+        authUserModel.find = jest.fn().mockReturnValue({
+          lean: () => ({ exec: () => Promise.resolve(users) }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve(users) }),
+            limit: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve(users) }),
+            }),
+          }),
+        });
+        evaluationCycleModel.find = jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve([{ _id: 'cycle-1', programId: 'program-1' }]),
+          }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+          }),
+        });
+        programModel.find = jest.fn().mockReturnValue({
+          lean: () => ({ exec: () => Promise.resolve([{ _id: 'program-1' }]) }),
+        });
+        (service as any).facultyModel = {
+          find: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+          }),
+        };
+        (service as any).applicationAchievementModel = {
+          find: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+          }),
+        };
+        return captured;
+      };
+
+      it('returns a keyset envelope with stable sort when limit is set', async () => {
+        const apps = [makeApp('app-1'), makeApp('app-2'), makeApp('app-3')];
+        const captured = mockListModels({ docs: apps, total: 3 });
+        const users = apps.map((app) => ({
+          _id: app.studentId,
+          institutionalCode: `MSSV-${app._id}`,
+          name: `Student ${app._id}`,
+        }));
+        authUserModel.find = jest.fn().mockReturnValue({
+          lean: () => ({ exec: () => Promise.resolve(users) }),
+          select: jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve(users) }),
+            limit: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve(users) }),
+            }),
+          }),
+        });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 2,
+        })) as any;
+
+        expect(captured.sort).toEqual({ submittedAt: -1, _id: -1 });
+        expect(captured.limit).toBe(3);
+        expect(result.items).toHaveLength(2);
+        expect(result.hasMore).toBe(true);
+        expect(result.total).toBe(3);
+        expect(typeof result.nextCursor).toBe('string');
+        expect(result.items[0].studentName).toBe('Student app-1');
+      });
+
+      it('maps PENDING decision group to a $nin status filter', async () => {
+        const captured = mockListModels({ docs: [], total: 0 });
+
+        await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          decisionGroup: 'PENDING',
+          limit: 20,
+        });
+
+        expect(captured.filter.status).toEqual({
+          $nin: expect.arrayContaining(['APPROVED', 'REJECTED', 'DRAFT']),
+        });
+      });
+
+      it('ignores a malformed cursor instead of throwing', async () => {
+        mockListModels({ docs: [makeApp('app-1')], total: 1 });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cursor: 'not-a-valid-cursor!!!',
+          cycleId: 'cycle-1',
+          limit: 20,
+        })) as any;
+
+        expect(result.hasMore).toBe(false);
+        expect(result.nextCursor).toBeNull();
+        expect(result.items).toHaveLength(1);
+      });
+
+      it('sorts by Vietnamese given name with _id tie-breaker', async () => {
+        const candidates = [
+          { _id: 'app-1', studentId: 'student-1' },
+          { _id: 'app-2', studentId: 'student-2' },
+        ];
+        const docs = [
+          makeApp('app-1', { studentId: 'student-1' }),
+          makeApp('app-2', { studentId: 'student-2' }),
+        ];
+        const users = [
+          { _id: 'student-1', institutionalCode: 'MSSV-1', name: 'Nguyen Van An' },
+          { _id: 'student-2', institutionalCode: 'MSSV-2', name: 'Tran Thi Binh' },
+        ];
+        mockListModels({ candidates, docs, total: 2, users });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 10,
+          order: 'asc',
+          sortBy: 'name',
+        })) as any;
+
+        expect(result.items.map((item: any) => item.studentName)).toEqual([
+          'Nguyen Van An',
+          'Tran Thi Binh',
+        ]);
+      });
+
+      it('searches users without an _id condition for plain text', async () => {
+        mockListModels({ docs: [], total: 0 });
+
+        await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 20,
+          q: 'khang',
+        });
+
+        const userFilter = authUserModel.find.mock.calls[0][0];
+        expect(userFilter.$or).toHaveLength(2);
+        expect(JSON.stringify(userFilter)).not.toContain('_id');
+      });
+
+      it('includes an _id condition when the keyword is an ObjectId', async () => {
+        mockListModels({ docs: [], total: 0 });
+        const objectId = '507f1f77bcf86cd799439011';
+
+        await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 20,
+          q: objectId,
+        });
+
+        const userFilter = authUserModel.find.mock.calls[0][0];
+        expect(userFilter.$or).toHaveLength(3);
+        expect(userFilter.$or).toContainEqual({ _id: objectId });
+      });
+    });
+
     it('does not return a draft application through reviewer details', async () => {
       applicationModel.findById.mockReturnValue({
         exec: jest.fn().mockResolvedValue({ status: 'DRAFT' }),
@@ -637,7 +849,7 @@ describe('AchievementsService Logic', () => {
           _id: 'application-1',
           evaluationCycleId: 'cycle-1',
           scoreBreakdown: [],
-          status: 'SUBMITTED',
+          status: 'PENDING',
           studentId: 'student-1',
           totalScore: { toString: () => '0' },
         }),
@@ -703,7 +915,7 @@ describe('AchievementsService Logic', () => {
       const application = {
         evaluationCycleId: 'cycle-1',
         save: jest.fn(),
-        status: 'SUBMITTED',
+        status: 'PENDING',
       };
       applicationModel.findById.mockReturnValue({
         session: jest.fn().mockReturnThis(),
@@ -728,7 +940,7 @@ describe('AchievementsService Logic', () => {
         evaluationCycleId: 'cycle-1',
         result: 'PENDING',
         save: jest.fn().mockResolvedValue(undefined),
-        status: 'SUBMITTED',
+        status: 'PENDING',
       };
       (service as any).auditModel = auditModel;
       applicationModel.findById.mockReturnValue({
@@ -762,7 +974,7 @@ describe('AchievementsService Logic', () => {
         evaluationCycleId: 'cycle-1',
         result: 'PENDING',
         save: jest.fn().mockResolvedValue(undefined),
-        status: 'SUBMITTED',
+        status: 'PENDING',
       };
       (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
       applicationModel.findById.mockReturnValue({
@@ -792,7 +1004,7 @@ describe('AchievementsService Logic', () => {
         result: 'PENDING',
         save: jest.fn().mockResolvedValue(undefined),
         scoreBreakdown: [],
-        status: 'SUBMITTED',
+        status: 'PENDING',
         totalScore: { toString: () => '0' },
       };
       (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
@@ -840,7 +1052,7 @@ describe('AchievementsService Logic', () => {
         session: jest.fn().mockReturnThis(),
         exec: jest.fn().mockResolvedValue({
           evaluationCycleId: 'cycle-1',
-          status: 'SUBMITTED',
+          status: 'PENDING',
         }),
       });
       evaluationCycleModel.findById.mockReturnValue({
@@ -904,7 +1116,7 @@ describe('AchievementsService Logic', () => {
 
       await service.updateApplicationStatus(reviewer, 'application-1', { status: 'REJECTED' });
 
-      expect(application).toMatchObject({ result: 'NOT_ADMITTED', status: 'REJECTED' });
+      expect(application).toMatchObject({ status: 'REJECTED' });
     });
 
     it('rejects a Major Head outside the application program major', async () => {
@@ -912,7 +1124,7 @@ describe('AchievementsService Logic', () => {
         evaluationCycleId: 'cycle-1',
         result: 'PENDING',
         save: jest.fn().mockResolvedValue(undefined),
-        status: 'SUBMITTED',
+        status: 'PENDING',
       };
       applicationModel.findById.mockReturnValue({
         session: jest.fn().mockReturnThis(),
@@ -937,31 +1149,39 @@ describe('AchievementsService Logic', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
-    it('rejects a reviewer decision after the cycle ends', async () => {
+    it('allows a reviewer decision after the cycle ends', async () => {
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        result: 'PENDING',
+        save: jest.fn().mockResolvedValue(undefined),
+        status: 'PENDING',
+      };
       applicationModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          evaluationCycleId: 'cycle-1',
-          save: jest.fn().mockResolvedValue(undefined),
-        }),
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(application),
       });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'ENDED' }),
+        exec: jest.fn().mockResolvedValue({
+          programId: 'program-1',
+          scoringRuleSetVersionId: null,
+          status: 'ENDED',
+        }),
       });
+      (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
-      await expect(
-        service.updateApplicationStatus(reviewer, 'application-1', { status: 'APPROVED' }),
-      ).rejects.toMatchObject({
-        response: { code: 'CYCLE_REVIEW_NOT_ACTIVE' },
-      });
+      await service.updateApplicationStatus(reviewer, 'application-1', { status: 'REJECTED' });
+
+      expect(application.save).toHaveBeenCalled();
+      expect(application).toMatchObject({ status: 'REJECTED' });
     });
 
-    it('rejects an achievement review after the cycle ends', async () => {
+    it('rejects an achievement review for an unopened cycle', async () => {
       applicationModel.findById.mockReturnValue({
         exec: jest.fn().mockResolvedValue({ evaluationCycleId: 'cycle-1' }),
       });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'ENDED' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'DRAFT' }),
       });
 
       (service as any).applicationAchievementModel = {
@@ -984,24 +1204,62 @@ describe('AchievementsService Logic', () => {
   });
 
   describe('immediate decision effects', () => {
-    const cycle = { _id: 'cycle-1', programId: 'program-1', type: 'ADMISSION' };
-    const application = { _id: 'application-1', studentId: 'student-1', enrollmentId: null };
-
     it('does not enroll on approval: admitting is a separate explicit step', async () => {
+      const current = {
+        _id: 'application-1',
+        evaluationCycleId: 'cycle-1',
+        studentId: 'student-1',
+        status: 'PENDING',
+        result: 'PENDING',
+        decisionReason: null,
+        decisionEffect: null,
+        save: jest.fn(),
+      };
+      applicationModel.findById.mockReturnValue({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(current),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-1',
+          programId: 'program-1',
+          type: 'ADMISSION',
+          status: 'IN_PROGRESS',
+          applicationEndAt: new Date(Date.now() + 86400000),
+          scoringRuleSetVersionId: null,
+        }),
+      });
       const enrollments = {
         findActiveEnrollment: jest.fn(),
         applyAdmissionOutcomes: jest.fn(),
       };
       (service as any).enrollmentsService = enrollments;
-      const effect = await (service as any).applyDecisionEffect(
-        application,
-        cycle,
-        'ADMITTED',
-        'reviewer-1',
-        session,
+      (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      (service as any).notificationsService = {
+        notifyApplicationApproved: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationNeedsSupplement: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationSubmitted: jest.fn().mockResolvedValue(undefined),
+      };
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+
+      await service.updateApplicationStatus(
+        { id: 'admin-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+        'application-1',
+        { status: 'APPROVED' },
       );
+
       expect(enrollments.applyAdmissionOutcomes).not.toHaveBeenCalled();
-      expect(effect).toBeNull();
+      expect(current.decisionEffect).toBeNull();
+      expect(applicationTransitionModel.create).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            action: 'DECISION',
+            fromStatus: 'PENDING',
+            toStatus: 'APPROVED',
+          }),
+        ],
+        { session },
+      );
     });
 
     it('saves an approval without attempting enrollment (capacity is checked at enroll time)', async () => {
@@ -1009,7 +1267,7 @@ describe('AchievementsService Logic', () => {
         _id: 'application-1',
         evaluationCycleId: 'cycle-1',
         studentId: 'student-1',
-        status: 'SUBMITTED',
+        status: 'PENDING',
         result: 'PENDING',
         decisionReason: null,
         decisionEffect: null,
@@ -1132,7 +1390,7 @@ describe('AchievementsService Logic', () => {
           _id: 'application-1',
           evaluationCycleId: 'cycle-1',
           result: 'PENDING',
-          status: 'SUBMITTED',
+          status: 'PENDING',
           studentId: 'student-1',
         }),
       });
@@ -1162,7 +1420,7 @@ describe('AchievementsService Logic', () => {
         _id: 'application-1',
         evaluationCycleId: 'cycle-1',
         studentId: 'student-1',
-        status: 'SUBMITTED',
+        status: 'PENDING',
         result: 'PENDING',
         decisionReason: null,
         decisionEffect: null,
@@ -1241,42 +1499,158 @@ describe('AchievementsService Logic', () => {
       expect(auditModel.create).not.toHaveBeenCalled();
       expect(current.save).not.toHaveBeenCalled();
     });
+  });
+
+  describe('confirmation outcomes', () => {
+    const confirmCycle = (type: string) => ({
+      _id: 'cycle-1',
+      programId: 'program-1',
+      type,
+      status: 'IN_PROGRESS',
+      applicationEndAt: new Date(Date.now() + 86400000),
+      scoringRuleSetVersionId: null,
+    });
 
     it.each([
-      ['PROMOTION', 'PROMOTED', 'ACTIVE'],
-      ['COMPLETION', 'COMPLETED', 'COMPLETED'],
-      ['COMPLETION', 'REMOVED', 'REMOVED'],
-    ])('applies %s result %s immediately', async (type, result, afterStatus) => {
-      const enrollments = { applyRosterOutcome: jest.fn().mockResolvedValue({}) };
-      (service as any).enrollmentsService = enrollments;
-      (service as any).programEnrollmentModel = {
-        findById: jest.fn().mockReturnValue({
+      ['PROMOTION', 'PROMOTED', 'CONTINUED', 'ACTIVE'],
+      ['COMPLETION', 'COMPLETED', 'COMPLETED', 'COMPLETED'],
+    ])(
+      'confirms %s with roster outcome %s without deciding twice',
+      async (type, outcome, status, afterStatus) => {
+        const current: any = {
+          _id: 'application-1',
+          evaluationCycleId: 'cycle-1',
+          studentId: 'student-1',
+          status: 'APPROVED',
+          result: outcome,
+          decisionReason: null,
+          decisionEffect: null,
+          enrollmentId: 'enrollment-1',
+          save: jest.fn(),
+        };
+        applicationModel.findById.mockReturnValue({
           session: jest.fn().mockReturnThis(),
-          exec: jest.fn().mockResolvedValue({
-            _id: 'enrollment-1',
-            classId: 'class-1',
-            programId: 'program-1',
-            studentId: 'student-1',
-            status: 'ACTIVE',
+          exec: jest.fn().mockResolvedValue(current),
+        });
+        evaluationCycleModel.findById.mockReturnValue({
+          exec: jest.fn().mockResolvedValue(confirmCycle(type)),
+        });
+        (service as any).programEnrollmentModel = {
+          findById: jest.fn().mockReturnValue({
+            session: jest.fn().mockReturnThis(),
+            exec: jest.fn().mockResolvedValue({
+              _id: 'enrollment-1',
+              classId: 'class-1',
+              programId: 'program-1',
+              studentId: 'student-1',
+              status: 'ACTIVE',
+            }),
           }),
+        };
+        const enrollments = {
+          applyRosterOutcome: jest.fn().mockResolvedValue({}),
+          findProgression: jest.fn().mockResolvedValue(null),
+        };
+        (service as any).enrollmentsService = enrollments;
+        (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+        jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+
+        await service.confirmApplicationOutcome(
+          { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+          'application-1',
+        );
+
+        expect(enrollments.applyRosterOutcome).toHaveBeenCalledWith(
+          expect.objectContaining({ enrollmentId: 'enrollment-1', result: outcome }),
+          session,
+        );
+        expect(current.status).toBe(status);
+        expect(applicationTransitionModel.create).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({
+              action: 'CONFIRM_OUTCOME',
+              fromStatus: 'APPROVED',
+              toStatus: status,
+            }),
+          ],
+          { session },
+        );
+        void afterStatus;
+      },
+    );
+
+    it('refuses to confirm an application that is not approved', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'application-1',
+          evaluationCycleId: 'cycle-1',
+          status: 'PENDING',
         }),
-      };
-      const effect = await (service as any).applyDecisionEffect(
-        { ...application, enrollmentId: 'enrollment-1' },
-        { ...cycle, type },
-        result,
-        'reviewer-1',
-        session,
-      );
-      expect(enrollments.applyRosterOutcome).toHaveBeenCalledWith(
-        expect.objectContaining({ result, enrollmentId: 'enrollment-1' }),
-        session,
-      );
-      expect(effect).toMatchObject({
-        beforeStatus: 'ACTIVE',
-        afterStatus,
-        progressionDecision: result,
       });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(confirmCycle('ADMISSION')),
+      });
+
+      await expect(
+        service.confirmApplicationOutcome(
+          { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+          'application-1',
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'APPLICATION_NOT_APPROVED_FOR_CONFIRMATION' },
+      });
+    });
+
+    it('requires undoing the confirmation before editing the conclusion', async () => {
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        save: jest.fn(),
+        status: 'CLASS_ASSIGNED',
+      };
+      applicationModel.findById.mockReturnValue({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(application),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(confirmCycle('ADMISSION')),
+      });
+
+      await expect(
+        service.updateApplicationStatus(
+          { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+          'application-1',
+          { status: 'REJECTED' },
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'APPLICATION_CONFIRMATION_MUST_BE_UNDONE_FIRST' },
+      });
+      expect(application.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects a conclusion change that the transition table does not allow', async () => {
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        save: jest.fn(),
+        status: 'REJECTED',
+      };
+      applicationModel.findById.mockReturnValue({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(application),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(confirmCycle('ADMISSION')),
+      });
+
+      await expect(
+        service.updateApplicationStatus(
+          { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+          'application-1',
+          { status: 'NEEDS_SUPPLEMENT' },
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'APPLICATION_TRANSITION_NOT_ALLOWED' },
+      });
+      expect(application.save).not.toHaveBeenCalled();
     });
   });
 
@@ -1337,6 +1711,62 @@ describe('AchievementsService Logic', () => {
         session,
       ),
     ).rejects.toMatchObject({ response: { code: 'CYCLE_INTAKE_PAUSED' } });
+  });
+
+  it('lets a resubmission through after the cycle ended via the relaxed lock', async () => {
+    evaluationCycleModel.updateOne
+      .mockResolvedValueOnce({ matchedCount: 0 })
+      .mockResolvedValueOnce({ matchedCount: 1 });
+
+    await (service as any).lockCycleSubmission(
+      'cycle-1',
+      { hasSubmittedSuccessfully: true, operation: 'SUBMIT' },
+      session,
+    );
+    expect(evaluationCycleModel.updateOne).toHaveBeenLastCalledWith(
+      expect.objectContaining({ _id: 'cycle-1', status: 'ENDED' }),
+      { $inc: { reviewRevision: 1 } },
+      { session },
+    );
+  });
+
+  it('lets a draft save through after the cycle ended only for an already submitted record', async () => {
+    evaluationCycleModel.updateOne
+      .mockResolvedValueOnce({ matchedCount: 0 })
+      .mockResolvedValueOnce({ matchedCount: 1 });
+
+    await (service as any).lockCycleSubmission(
+      'cycle-1',
+      { hasSubmittedSuccessfully: true, operation: 'SAVE_DRAFT' },
+      session,
+    );
+    expect(evaluationCycleModel.updateOne).toHaveBeenLastCalledWith(
+      expect.objectContaining({ _id: 'cycle-1', status: 'ENDED' }),
+      { $inc: { reviewRevision: 1 } },
+      { session },
+    );
+  });
+
+  it('still blocks brand new applications after the cycle ended', async () => {
+    evaluationCycleModel.updateOne.mockResolvedValue({ matchedCount: 0 });
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ intakePaused: false }),
+      lean: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      session: jest.fn().mockReturnThis(),
+    });
+
+    for (const lock of [
+      { hasSubmittedSuccessfully: false, operation: 'SUBMIT' },
+      { hasSubmittedSuccessfully: false, operation: 'SAVE_DRAFT' },
+      { hasSubmittedSuccessfully: true, operation: 'REAPPLY' },
+    ]) {
+      await expect(
+        (service as any).lockCycleSubmission('cycle-1', lock, session),
+      ).rejects.toMatchObject({ response: { code: 'CYCLE_NOT_ACCEPTING_APPLICATIONS' } });
+    }
+    // Không có lượt nới lỏng nào được thử cho hồ sơ mới (mỗi lock đúng 1 lần gọi).
+    expect(evaluationCycleModel.updateOne).toHaveBeenCalledTimes(3);
   });
 
   describe('submitApplication validation', () => {
@@ -1946,7 +2376,7 @@ describe('AchievementsService Logic', () => {
 
     it('refuses to withdraw a record that already reached intake', async () => {
       applicationModel.findOne.mockReturnValue(
-        queryChain({ _id: 'app-1', attemptNumber: 1, status: 'SUBMITTED' }),
+        queryChain({ _id: 'app-1', attemptNumber: 1, status: 'PENDING' }),
       );
 
       await expect(service.withdrawApplication(student, 'cycle-1')).rejects.toThrow(
@@ -1956,12 +2386,12 @@ describe('AchievementsService Logic', () => {
 
     it.each([
       'NEEDS_SUPPLEMENT',
-      'SUBMITTED',
-      'UNDER_REVIEW',
-      'RESUBMITTED',
-      'SCORED',
+      'PENDING',
       'APPROVED',
       'REJECTED',
+      'CLASS_ASSIGNED',
+      'CONTINUED',
+      'COMPLETED',
     ])('never withdraws the submitted status %s as a draft', async (status) => {
       const deleteMany = jest.fn().mockResolvedValue({ deletedCount: 0 });
       const deleteOne = jest.fn().mockResolvedValue({ deletedCount: 0 });
@@ -1978,7 +2408,7 @@ describe('AchievementsService Logic', () => {
       expect(deleteOne).not.toHaveBeenCalled();
     });
 
-    it.each(['SUBMITTED', 'PENDING', 'UNDER_REVIEW', 'RESUBMITTED', 'SCORED'])(
+    it.each(['PENDING', 'APPROVED', 'REJECTED', 'CLASS_ASSIGNED'])(
       'does not resubmit %s without a criteria-resubmission request',
       async (status) => {
         applicationModel.findOneAndUpdate = jest.fn();
@@ -2017,7 +2447,7 @@ describe('AchievementsService Logic', () => {
         applicationForm: validForm,
         attemptNumber: 1,
         requiresCriteriaResubmission: true,
-        status: 'UNDER_REVIEW',
+        status: 'PENDING',
         submissionMethod: 'ONLINE',
         submittedAt: new Date('2026-01-01T00:00:00.000Z'),
       };
@@ -2049,7 +2479,7 @@ describe('AchievementsService Logic', () => {
           applicationForm: {},
           attemptNumber: 1,
           requiresCriteriaResubmission: true,
-          status: 'SUBMITTED',
+          status: 'PENDING',
           submittedAt: new Date('2026-01-01T00:00:00.000Z'),
           studyPlan: null,
           submissionMethod: 'ONLINE',
@@ -2065,7 +2495,7 @@ describe('AchievementsService Logic', () => {
       await service.saveApplicationDraft(student, 'cycle-1', { selections: [] });
 
       const [, update] = updateOne.mock.calls[0] as [unknown, { $set: Record<string, unknown> }];
-      expect(update.$set.status).toBe('SUBMITTED');
+      expect(update.$set.status).toBe('PENDING');
       expect(update.$set).not.toHaveProperty('submittedAt');
     });
 
@@ -2128,6 +2558,409 @@ describe('AchievementsService Logic', () => {
       await expect(service.submitApplication(student, 'cycle-1')).rejects.toThrow(
         BadRequestException,
       );
+    });
+  });
+
+  describe('undoApplicationTransition', () => {
+    const staff: AuthUser = {
+      createdAt: null,
+      email: 'reviewer@example.com',
+      facultyCodes: [],
+      id: 'reviewer-1',
+      institutionalCode: 'reviewer',
+      majorCodes: [],
+      name: 'Reviewer',
+      programIds: ['program-1'],
+      roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+    };
+    const undoCycle = {
+      _id: 'cycle-1',
+      programId: 'program-1',
+      status: 'IN_PROGRESS',
+      type: 'ADMISSION',
+    };
+
+    function mockUndoWiring(current: any, transition: any, latest: any = transition) {
+      applicationModel.findById.mockReturnValue({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(current),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(undoCycle),
+      });
+      applicationTransitionModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(transition),
+      });
+      applicationTransitionModel.findOne.mockReturnValue({
+        sort: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(latest) }),
+      });
+      applicationTransitionModel.updateOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      });
+      (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({ id: 'app-1' });
+    }
+
+    it('restores the source status of a decision instead of forcing APPROVED', async () => {
+      const current: any = {
+        _id: 'app-1',
+        evaluationCycleId: 'cycle-1',
+        status: 'NEEDS_SUPPLEMENT',
+        result: 'NEEDS_SUPPLEMENT',
+        decisionReason: 'Missing pages',
+        totalScore: { toString: () => '4' },
+        scoreBreakdown: [],
+        decisionEffect: null,
+        enrollmentId: null,
+        save: jest.fn(),
+      };
+      const transition = {
+        _id: 'transition-1',
+        applicationId: 'app-1',
+        action: 'DECISION',
+        fromStatus: 'PENDING',
+        toStatus: 'NEEDS_SUPPLEMENT',
+        revertedByTransitionId: null,
+        snapshot: {
+          before: {
+            status: 'PENDING',
+            result: 'PENDING',
+            decisionReason: null,
+            totalScore: '0',
+            scoreBreakdown: [],
+            decisionEffect: null,
+            enrollmentId: null,
+          },
+        },
+      };
+      mockUndoWiring(current, transition);
+
+      await service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-1' });
+
+      expect(current).toMatchObject({ status: 'PENDING' });
+      expect(current.decisionReason).toBeNull();
+      expect(current.save).toHaveBeenCalled();
+      expect(applicationTransitionModel.create).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            action: 'UNDO',
+            fromStatus: 'NEEDS_SUPPLEMENT',
+            toStatus: 'PENDING',
+            revertsTransitionId: 'transition-1',
+          }),
+        ],
+        { session },
+      );
+      expect(applicationTransitionModel.updateOne).toHaveBeenCalledWith(
+        { _id: 'transition-1', revertedByTransitionId: null },
+        expect.objectContaining({ $set: expect.objectContaining({}) }),
+        { session },
+      );
+    });
+
+    it('rejects undo for an unknown transition', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ _id: 'app-1', evaluationCycleId: 'cycle-1' }),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(undoCycle),
+      });
+      applicationTransitionModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+
+      await expect(
+        service.undoApplicationTransition(staff, 'app-1', { transitionId: 'missing' }),
+      ).rejects.toMatchObject({ response: { code: 'APPLICATION_TRANSITION_NOT_FOUND' } });
+    });
+
+    it('rejects undo of an already undone transition', async () => {
+      const current: any = { _id: 'app-1', evaluationCycleId: 'cycle-1', status: 'APPROVED' };
+      const transition = {
+        _id: 'transition-1',
+        applicationId: 'app-1',
+        action: 'DECISION',
+        fromStatus: 'PENDING',
+        toStatus: 'APPROVED',
+        revertedByTransitionId: 'undo-1',
+      };
+      mockUndoWiring(current, transition);
+
+      await expect(
+        service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-1' }),
+      ).rejects.toMatchObject({
+        response: { code: 'APPLICATION_TRANSITION_ALREADY_UNDONE' },
+      });
+      expect(applicationTransitionModel.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects undo of a stale transition when a newer one is still effective', async () => {
+      const current: any = { _id: 'app-1', evaluationCycleId: 'cycle-1', status: 'APPROVED' };
+      const stale = {
+        _id: 'transition-1',
+        applicationId: 'app-1',
+        action: 'DECISION',
+        fromStatus: 'PENDING',
+        toStatus: 'NEEDS_SUPPLEMENT',
+        revertedByTransitionId: null,
+        snapshot: {},
+      };
+      const newer = {
+        _id: 'transition-2',
+        applicationId: 'app-1',
+        action: 'DECISION',
+        fromStatus: 'PENDING',
+        toStatus: 'APPROVED',
+        revertedByTransitionId: null,
+      };
+      mockUndoWiring(current, stale, newer);
+
+      await expect(
+        service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-1' }),
+      ).rejects.toMatchObject({ response: { code: 'APPLICATION_TRANSITION_NOT_LATEST' } });
+    });
+
+    it('rejects undo when the application moved on after the transition', async () => {
+      const current: any = { _id: 'app-1', evaluationCycleId: 'cycle-1', status: 'PENDING' };
+      const transition = {
+        _id: 'transition-1',
+        applicationId: 'app-1',
+        action: 'DECISION',
+        fromStatus: 'PENDING',
+        toStatus: 'NEEDS_SUPPLEMENT',
+        revertedByTransitionId: null,
+        snapshot: {},
+      };
+      mockUndoWiring(current, transition);
+
+      await expect(
+        service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-1' }),
+      ).rejects.toMatchObject({ response: { code: 'APPLICATION_UNDO_STATE_CONFLICT' } });
+    });
+
+    it('undoes an admission confirmation by removing the created enrollment', async () => {
+      const current: any = {
+        _id: 'app-1',
+        evaluationCycleId: 'cycle-1',
+        status: 'CLASS_ASSIGNED',
+        result: 'ADMITTED',
+        decisionReason: null,
+        totalScore: { toString: () => '8' },
+        scoreBreakdown: [],
+        decisionEffect: null,
+        enrollmentId: 'enrollment-1',
+        save: jest.fn(),
+      };
+      const transition = {
+        _id: 'transition-2',
+        applicationId: 'app-1',
+        action: 'CONFIRM_OUTCOME',
+        fromStatus: 'APPROVED',
+        toStatus: 'CLASS_ASSIGNED',
+        revertedByTransitionId: null,
+        snapshot: {
+          before: {
+            status: 'APPROVED',
+            result: 'ADMITTED',
+            decisionReason: null,
+            totalScore: '8',
+            scoreBreakdown: [],
+            decisionEffect: null,
+            enrollmentId: null,
+          },
+          effect: { kind: 'ADMISSION_ENROLLMENT', created: true, enrollmentId: 'enrollment-1' },
+        },
+      };
+      mockUndoWiring(current, transition);
+      const enrollments = { deleteCreatedEnrollment: jest.fn().mockResolvedValue(undefined) };
+      (service as any).enrollmentsService = enrollments;
+
+      await service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-2' });
+
+      expect(enrollments.deleteCreatedEnrollment).toHaveBeenCalledWith(
+        'enrollment-1',
+        'app-1',
+        session,
+      );
+      expect(current).toMatchObject({ status: 'APPROVED', enrollmentId: null });
+    });
+
+    it('undoes a completion confirmation by reopening the enrollment', async () => {
+      const current: any = {
+        _id: 'app-1',
+        evaluationCycleId: 'cycle-1',
+        status: 'COMPLETED',
+        result: 'COMPLETED',
+        decisionReason: null,
+        totalScore: { toString: () => '9' },
+        scoreBreakdown: [],
+        decisionEffect: null,
+        enrollmentId: 'enrollment-1',
+        save: jest.fn(),
+      };
+      const transition = {
+        _id: 'transition-3',
+        applicationId: 'app-1',
+        action: 'CONFIRM_OUTCOME',
+        fromStatus: 'APPROVED',
+        toStatus: 'COMPLETED',
+        revertedByTransitionId: null,
+        snapshot: {
+          before: {
+            status: 'APPROVED',
+            result: 'COMPLETED',
+            decisionReason: null,
+            totalScore: '9',
+            scoreBreakdown: [],
+            decisionEffect: null,
+            enrollmentId: 'enrollment-1',
+          },
+          effect: { kind: 'ROSTER_OUTCOME', outcome: 'COMPLETED', enrollmentId: 'enrollment-1' },
+        },
+      };
+      mockUndoWiring(current, transition);
+      (service as any).programEnrollmentModel = {
+        findById: jest.fn().mockReturnValue({
+          session: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue({ _id: 'enrollment-1', status: 'COMPLETED' }),
+        }),
+      };
+      const enrollments = {
+        reopenCompletedEnrollment: jest.fn().mockResolvedValue({}),
+        findProgression: jest.fn().mockResolvedValue({ _id: 'progression-1' }),
+        deleteProgression: jest.fn().mockResolvedValue(undefined),
+      };
+      (service as any).enrollmentsService = enrollments;
+
+      await service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-3' });
+
+      expect(enrollments.reopenCompletedEnrollment).toHaveBeenCalledWith('enrollment-1', session);
+      expect(enrollments.deleteProgression).toHaveBeenCalledWith(
+        'enrollment-1',
+        'cycle-1',
+        'COMPLETED',
+        session,
+      );
+      expect(current.status).toBe('APPROVED');
+    });
+
+    it('undoes a class removal by restoring the previous class', async () => {
+      const current: any = {
+        _id: 'app-1',
+        evaluationCycleId: 'cycle-1',
+        studentId: 'student-1',
+        status: 'APPROVED',
+        result: 'ADMITTED',
+        decisionReason: null,
+        totalScore: { toString: () => '8' },
+        scoreBreakdown: [],
+        decisionEffect: null,
+        enrollmentId: 'enrollment-1',
+        save: jest.fn(),
+      };
+      const transition = {
+        _id: 'transition-4',
+        applicationId: 'app-1',
+        action: 'UNASSIGN_CLASS',
+        fromStatus: 'CLASS_ASSIGNED',
+        toStatus: 'APPROVED',
+        revertedByTransitionId: null,
+        snapshot: {
+          before: {
+            status: 'CLASS_ASSIGNED',
+            result: 'ADMITTED',
+            decisionReason: null,
+            totalScore: '8',
+            scoreBreakdown: [],
+            decisionEffect: null,
+            enrollmentId: 'enrollment-1',
+          },
+          effect: {
+            kind: 'UNASSIGN_CLASS',
+            enrollmentId: 'enrollment-1',
+            beforeClassId: 'class-1',
+          },
+        },
+      };
+      mockUndoWiring(current, transition);
+      (service as any).programEnrollmentModel = {
+        findById: jest.fn().mockReturnValue({
+          session: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue({
+            _id: 'enrollment-1',
+            classId: null,
+            programId: 'program-1',
+            studentId: 'student-1',
+            status: 'ACTIVE',
+          }),
+        }),
+      };
+      const enrollments = {
+        restoreClassAssignment: jest.fn().mockResolvedValue({}),
+      };
+      (service as any).enrollmentsService = enrollments;
+
+      await service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-4' });
+
+      expect(enrollments.restoreClassAssignment).toHaveBeenCalledWith(
+        'enrollment-1',
+        'program-1',
+        'class-1',
+        session,
+      );
+      expect(current.status).toBe('CLASS_ASSIGNED');
+    });
+
+    it('propagates capacity errors when the previous class is full', async () => {
+      const current: any = {
+        _id: 'app-1',
+        evaluationCycleId: 'cycle-1',
+        studentId: 'student-1',
+        status: 'APPROVED',
+        save: jest.fn(),
+      };
+      const transition = {
+        _id: 'transition-4',
+        applicationId: 'app-1',
+        action: 'UNASSIGN_CLASS',
+        fromStatus: 'CLASS_ASSIGNED',
+        toStatus: 'APPROVED',
+        revertedByTransitionId: null,
+        snapshot: {
+          before: { status: 'CLASS_ASSIGNED' },
+          effect: {
+            kind: 'UNASSIGN_CLASS',
+            enrollmentId: 'enrollment-1',
+            beforeClassId: 'class-1',
+          },
+        },
+      };
+      mockUndoWiring(current, transition);
+      (service as any).programEnrollmentModel = {
+        findById: jest.fn().mockReturnValue({
+          session: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue({
+            _id: 'enrollment-1',
+            classId: null,
+            programId: 'program-1',
+            studentId: 'student-1',
+            status: 'ACTIVE',
+          }),
+        }),
+      };
+      const capacityError = new ConflictException({
+        code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+      });
+      (service as any).enrollmentsService = {
+        restoreClassAssignment: jest.fn().mockRejectedValue(capacityError),
+      };
+
+      await expect(
+        service.undoApplicationTransition(staff, 'app-1', { transitionId: 'transition-4' }),
+      ).rejects.toMatchObject({
+        response: { code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED' },
+      });
+      expect(current.save).not.toHaveBeenCalled();
     });
   });
 });

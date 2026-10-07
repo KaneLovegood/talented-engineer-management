@@ -27,6 +27,8 @@ describe('ReviewerApplicationsController', () => {
       getApplicationDetails: jest.fn(),
       updateAchievementReviewStatus: jest.fn(),
       updateApplicationStatus: jest.fn(),
+      confirmApplicationOutcome: jest.fn(),
+      undoApplicationTransition: jest.fn(),
     } as unknown as jest.Mocked<AchievementsService>;
 
     controller = new ReviewerApplicationsController(service);
@@ -34,16 +36,59 @@ describe('ReviewerApplicationsController', () => {
 
   it('should list applications', async () => {
     service.listApplicationsForReviewer.mockResolvedValue([]);
-    const res = await controller.list(user, 'cycle-1', 'SUBMITTED');
+    const res = await controller.list(user, 'cycle-1', 'PENDING');
     expect(res).toEqual([]);
     expect(service.listApplicationsForReviewer).toHaveBeenCalledWith(user, {
+      cursor: undefined,
       cycleId: 'cycle-1',
-      status: 'SUBMITTED',
+      decisionGroup: undefined,
+      limit: undefined,
+      order: undefined,
+      programId: undefined,
+      q: undefined,
+      sortBy: undefined,
+      status: 'PENDING',
+      submissionMethod: undefined,
+    });
+  });
+
+  it('should forward filter/sort/pagination params', async () => {
+    service.listApplicationsForReviewer.mockResolvedValue({
+      hasMore: false,
+      items: [],
+      nextCursor: null,
+      total: 0,
+    });
+    const res = await controller.list(
+      user,
+      'cycle-1',
+      undefined,
+      undefined,
+      'khang',
+      'ONLINE',
+      'name',
+      'asc',
+      '20',
+      'cursor-1',
+      'PENDING',
+    );
+    expect(res).toEqual({ hasMore: false, items: [], nextCursor: null, total: 0 });
+    expect(service.listApplicationsForReviewer).toHaveBeenCalledWith(user, {
+      cursor: 'cursor-1',
+      cycleId: 'cycle-1',
+      decisionGroup: 'PENDING',
+      limit: 20,
+      order: 'asc',
+      programId: undefined,
+      q: 'khang',
+      sortBy: 'name',
+      status: undefined,
+      submissionMethod: 'ONLINE',
     });
   });
 
   it('should get application by id', async () => {
-    const mockApp = { id: 'app-1', studentId: 'student-1', status: 'SUBMITTED', achievements: [] };
+    const mockApp = { id: 'app-1', studentId: 'student-1', status: 'PENDING', achievements: [] };
     service.getApplicationDetails.mockResolvedValue(mockApp);
     const res = await controller.getById(user, 'app-1');
     expect(res).toEqual(mockApp);
@@ -74,6 +119,23 @@ describe('ReviewerApplicationsController', () => {
     });
   });
 
+  it('forwards confirmation and undo requests to the service', async () => {
+    service.confirmApplicationOutcome.mockResolvedValue({ id: 'app-1', status: 'CLASS_ASSIGNED' });
+    await expect(controller.confirmOutcome(user, 'app-1')).resolves.toEqual({
+      id: 'app-1',
+      status: 'CLASS_ASSIGNED',
+    });
+    expect(service.confirmApplicationOutcome).toHaveBeenCalledWith(user, 'app-1');
+
+    service.undoApplicationTransition.mockResolvedValue({ id: 'app-1', status: 'APPROVED' });
+    await expect(
+      controller.undoTransition(user, 'app-1', { transitionId: 'transition-1' }),
+    ).resolves.toEqual({ id: 'app-1', status: 'APPROVED' });
+    expect(service.undoApplicationTransition).toHaveBeenCalledWith(user, 'app-1', {
+      transitionId: 'transition-1',
+    });
+  });
+
   it('protects endpoints using permission metadata', () => {
     const permsFor = (handler: (...args: unknown[]) => unknown) =>
       Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, handler);
@@ -88,6 +150,12 @@ describe('ReviewerApplicationsController', () => {
       expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
     );
     expect(permsFor(controller.updateStatus)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
+    );
+    expect(permsFor(controller.confirmOutcome)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
+    );
+    expect(permsFor(controller.undoTransition)).toEqual(
       expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
     );
   });

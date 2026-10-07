@@ -54,6 +54,8 @@ export interface CanvasDocumentBlock {
   locationPrefix?: string;
   // Cấu hình cụm thông tin sinh viên và thành tích
   metadata?: Record<string, any>;
+  /** Field keys whose labels are hidden, grouped by assigned criterion code. */
+  hiddenFieldLabels?: Record<string, string[]>;
 }
 
 export interface ApplicationFormTemplateConfig {
@@ -626,6 +628,38 @@ export function fillFormPlaceholders(
   });
 }
 
+/**
+ * Fill per-criterion values into `{{criterion:CODE}}` placeholders.
+ * CODE matches the scoring criterion code case-insensitively.
+ */
+export function fillCriterionPlaceholders(
+  templateHtml: string,
+  values: Record<string, string | undefined | null>,
+): string {
+  if (!templateHtml) {
+    return '';
+  }
+  return templateHtml.replace(/\{\{\s*criterion\s*:\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, code) => {
+    const raw = String(code);
+    const val = values[raw] ?? values[raw.toUpperCase()] ?? values[raw.toLowerCase()];
+    return val !== undefined && val !== null && val !== '' ? val : match;
+  });
+}
+
+/** List criterion codes currently assigned in a template (`{{criterion:CODE}}`). */
+export function extractCriterionCodes(templateHtml: string): string[] {
+  if (!templateHtml) {
+    return [];
+  }
+  const found = new Set<string>();
+  const pattern = /\{\{\s*criterion\s*:\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = pattern.exec(templateHtml)) !== null) {
+    found.add(m[1].toUpperCase());
+  }
+  return Array.from(found);
+}
+
 export const SAMPLE_STUDENT_DATA: Record<string, string> = {
   fullName: 'Nguyễn Văn A',
   dateOfBirth: '15/05/2005',
@@ -685,3 +719,15 @@ export function formatHtmlWithSample(html: string): string {
   }
   return fillFormPlaceholders(html, SAMPLE_STUDENT_DATA);
 }
+
+/** Trường nhập liệu tối thiểu cần để minh họa nội dung bên trong một tiêu chí. */
+export interface CriterionInputFieldLike {
+  key: string;
+  label: string;
+  options?: string[];
+  placeholder?: string;
+  type: string;
+  validation?: { max?: number; min?: number } | null;
+}
+
+export { illustrateCriterionInput } from '@/features/admission-cycles/lib/application-form-criterion-preview';

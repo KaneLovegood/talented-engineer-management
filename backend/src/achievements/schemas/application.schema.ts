@@ -6,16 +6,13 @@ import type { CriterionScoreBreakdownRow } from '../../scoring/scoring.types';
 
 export const APPLICATION_STATUSES = [
   'DRAFT',
-  'AWAITING_SUBMISSION',
-  'SUBMITTED',
   'PENDING',
-  'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
-  'RESUBMITTED',
-  'SCORED',
   'APPROVED',
   'REJECTED',
-  'CANCELLED',
+  'CLASS_ASSIGNED',
+  'CONTINUED',
+  'COMPLETED',
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
@@ -72,24 +69,6 @@ export class ApplicationEntity {
 
   @Prop({ default: null, min: 1, type: Number })
   rank!: number | null;
-
-  @Prop({
-    default: 'PENDING',
-    enum: [
-      'PENDING',
-      'NEEDS_SUPPLEMENT',
-      'ADMITTED',
-      'WAITLISTED',
-      'NOT_ADMITTED',
-      'DISQUALIFIED',
-      'PROMOTED',
-      'RETAINED',
-      'REMOVED',
-      'COMPLETED',
-    ],
-    type: String,
-  })
-  result!: string;
 
   @Prop({ default: {}, type: Object })
   studentProfileSnapshot!: Record<string, unknown>;
@@ -152,3 +131,21 @@ ApplicationSchema.index(
   { evaluationCycleId: 1, studentId: 1, attemptNumber: -1 },
   { unique: true },
 );
+// Server-side filtering + sorting + keyset pagination cho danh sách hồ sơ
+// reviewer: lọc theo (cycle, status, submissionMethod) rồi sort ổn định kèm
+// _id tie-breaker để record không bị trùng/mất giữa các trang.
+ApplicationSchema.index({
+  evaluationCycleId: 1,
+  status: 1,
+  submissionMethod: 1,
+  submittedAt: -1,
+  _id: -1,
+});
+ApplicationSchema.index({
+  evaluationCycleId: 1,
+  status: 1,
+  submissionMethod: 1,
+  totalScore: -1,
+  _id: -1,
+});
+ApplicationSchema.index({ evaluationCycleId: 1, studentId: 1, status: 1 });

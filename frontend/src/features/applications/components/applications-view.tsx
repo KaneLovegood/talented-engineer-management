@@ -75,17 +75,14 @@ import { cn, formatDate } from '@/lib/utils';
 const statusDisplayNames: Record<string, string> = APPLICATION_STATUS_LABELS;
 
 const statusClassNames: Record<string, string> = {
-  SUBMITTED: 'bg-amber-50 text-amber-800 border border-amber-200',
   PENDING: 'bg-amber-50 text-amber-800 border border-amber-200',
-  UNDER_REVIEW: 'bg-blue-50 text-blue-800 border border-blue-200',
   NEEDS_SUPPLEMENT: 'bg-orange-50 text-orange-800 border border-orange-200',
-  RESUBMITTED: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
   APPROVED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
   REJECTED: 'bg-rose-50 text-rose-800 border border-rose-200',
   DRAFT: 'bg-slate-100 text-slate-700',
-  SCORED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  PUBLISHED: 'bg-accent-soft text-accent border border-accent-line',
-  CANCELLED: 'bg-slate-100 text-slate-500 border border-slate-200',
+  CLASS_ASSIGNED: 'bg-teal-50 text-teal-800 border border-teal-200',
+  CONTINUED: 'bg-blue-50 text-blue-800 border border-blue-200',
+  COMPLETED: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
 };
 
 const standardFieldLabels: Record<string, string> = {
@@ -448,7 +445,7 @@ function ApplicationsContent() {
   // Local state for Evaluation Form
   const [localComments, setLocalComments] = useState<Record<string, string>>({});
   const [localReviewStatuses, setLocalReviewStatuses] = useState<Record<string, string>>({});
-  const [appStatus, setAppStatus] = useState('SUBMITTED');
+  const [appStatus, setAppStatus] = useState('PENDING');
 
   // Scoring states per criterion: { [criterionCode]: boolean } for auto-scoring toggle
   const [autoScoring, setAutoScoring] = useState<Record<string, boolean>>({});
@@ -516,7 +513,7 @@ function ApplicationsContent() {
         statusReason = `Tiêu chí bắt buộc "${supplementMandatory.map((m) => m.criterion.name).join(', ')}" cần bổ sung minh chứng. Hồ sơ bắt buộc phải bổ sung.`;
         canBeApproved = false;
       } else if (pendingMandatory.length > 0) {
-        derivedStatus = 'UNDER_REVIEW';
+        derivedStatus = 'PENDING';
         statusReason = `Còn ${pendingMandatory.length} tiêu chí bắt buộc chưa được thẩm định đạt (${pendingMandatory.map((m) => m.criterion.name).join(', ')}). Chưa thể phê duyệt hồ sơ.`;
         canBeApproved = false;
       } else {
@@ -549,7 +546,7 @@ function ApplicationsContent() {
         statusReason = 'Có minh chứng yêu cầu bổ sung.';
         canBeApproved = false;
       } else if (hasAnyPending) {
-        derivedStatus = 'UNDER_REVIEW';
+        derivedStatus = 'PENDING';
         statusReason = 'Còn minh chứng chưa hoàn tất thẩm định.';
         canBeApproved = false;
       } else {
@@ -618,7 +615,6 @@ function ApplicationsContent() {
       updateReviewerApplicationStatus(
         appId,
         status as ApplicationReviewDecision,
-        undefined,
         score,
         scoreBreakdown,
       ),
@@ -639,7 +635,7 @@ function ApplicationsContent() {
   // Sync state when detail loads
   useEffect(() => {
     if (detail) {
-      setAppStatus(detail.status || 'SUBMITTED');
+      setAppStatus(detail.status || 'PENDING');
 
       const comments: Record<string, string> = {};
       const statuses: Record<string, string> = {};
@@ -834,10 +830,14 @@ function ApplicationsContent() {
                 className="border-line-strong/60 bg-bg focus:border-accent h-10 w-full rounded-xl border px-3 text-xs font-semibold text-slate-800 transition outline-none focus:bg-white"
               >
                 <option value="ALL">Tất cả trạng thái</option>
-                <option value="PENDING">Đang chờ duyệt</option>
+                <option value="DRAFT">Chưa nộp</option>
+                <option value="PENDING">Chờ duyệt</option>
                 <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
-                <option value="APPROVED">Đã duyệt</option>
+                <option value="APPROVED">Đã duyệt đạt</option>
                 <option value="REJECTED">Không đạt</option>
+                <option value="CLASS_ASSIGNED">Đã xếp lớp</option>
+                <option value="CONTINUED">Tiếp tục học</option>
+                <option value="COMPLETED">Hoàn thành</option>
               </select>
             </label>
 
@@ -916,7 +916,10 @@ function ApplicationsContent() {
                       filteredApps.map((app: any, idx: number) => {
                         const appEvaluated = app.status === 'APPROVED' || app.status === 'REJECTED';
                         const isScored =
-                          (app.status === 'APPROVED' || app.status === 'SCORED') &&
+                          (app.status === 'APPROVED' ||
+                            app.status === 'CLASS_ASSIGNED' ||
+                            app.status === 'CONTINUED' ||
+                            app.status === 'COMPLETED') &&
                           app.totalScore !== undefined &&
                           app.totalScore !== null;
 
@@ -2397,7 +2400,10 @@ function StudentApplicationsView() {
                       const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
 
                       const hasScore =
-                        (app.status === 'APPROVED' || app.status === 'SCORED') &&
+                        (app.status === 'APPROVED' ||
+                          app.status === 'CLASS_ASSIGNED' ||
+                          app.status === 'CONTINUED' ||
+                          app.status === 'COMPLETED') &&
                         app.totalScore !== undefined &&
                         app.totalScore !== null &&
                         !isNaN(Number(app.totalScore));
@@ -2435,14 +2441,12 @@ function StudentApplicationsView() {
                           <td className="px-4 py-3.5 text-center">
                             <span
                               className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                app.status === 'SUBMITTED' || app.status === 'PENDING'
+                                app.status === 'PENDING'
                                   ? 'border-accent-line bg-accent-soft text-accent border'
                                   : stClass
                               }`}
                             >
-                              {app.status === 'SUBMITTED' || app.status === 'PENDING'
-                                ? 'Đã nộp hồ sơ'
-                                : st}
+                              {app.status === 'PENDING' ? 'Đã nộp hồ sơ' : st}
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-center">

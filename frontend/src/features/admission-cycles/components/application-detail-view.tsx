@@ -60,14 +60,14 @@ import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
 const statusDisplayNames: Record<string, string> = {
-  APPROVED: 'Đã duyệt',
-  AWAITING_SUBMISSION: 'Chưa nộp',
+  APPROVED: 'Đã duyệt đạt',
+  CLASS_ASSIGNED: 'Đã xếp lớp',
+  COMPLETED: 'Hoàn thành',
+  CONTINUED: 'Tiếp tục học',
+  DRAFT: 'Chưa nộp',
   NEEDS_SUPPLEMENT: 'Cần bổ sung',
-  PENDING: 'Đang chờ duyệt',
+  PENDING: 'Chờ duyệt',
   REJECTED: 'Không đạt',
-  SCORED: 'Đã chấm điểm',
-  SUBMITTED: 'Đang chờ duyệt',
-  UNDER_REVIEW: 'Đang thẩm định',
 };
 
 const reviewStatusNames: Record<string, string> = {
@@ -406,7 +406,8 @@ export function ApplicationDetailView() {
   const finishReviewMutation = useMutation({
     mutationFn: async () => {
       // Lưu các bình luận nháp thành yêu cầu nộp lại từng tiêu chí trước,
-      // rồi mới chốt trạng thái hồ sơ (backend gửi mail nền cho sinh viên).
+      // rồi mới chốt trạng thái hồ sơ (backend chỉ tạo thông báo in-app,
+      // không gửi mail cho sinh viên trong khâu duyệt).
       // Chạy song song thay vì nối tiếp để giảm N round-trip còn ~1.
       await Promise.all(
         draftCodes.map((code: string) => {
@@ -431,7 +432,6 @@ export function ApplicationDetailView() {
         needsSupplementFinish ? 'NEEDS_SUPPLEMENT' : 'APPROVED',
         undefined,
         undefined,
-        undefined,
         finishReason.trim() || undefined,
       );
     },
@@ -449,12 +449,10 @@ export function ApplicationDetailView() {
       });
       notification.success(
         needsSupplementFinish
-          ? 'Đã gửi yêu cầu bổ sung cho sinh viên qua mail.'
-          : 'Đã chuyển hồ sơ sang tab Hợp lệ.',
+          ? 'Đã gửi yêu cầu bổ sung cho sinh viên.'
+          : 'Đã chuyển hồ sơ sang tab Đã duyệt.',
       );
-      router.push(
-        `/dashboard/admission-cycles/${cycleId}/applications?appTab=${needsSupplementFinish ? 'supplement' : 'valid'}`,
-      );
+      router.push(`/dashboard/admission-cycles/${cycleId}/applications?appTab=decided`);
     },
     onError: (err) => {
       notification.error(admissionCycleErrorMessage(err));
@@ -462,7 +460,7 @@ export function ApplicationDetailView() {
   });
 
   const handleFinishClick = () => {
-    // Có yêu cầu bổ sung lại thì mở modal xác nhận gửi mail trước khi chốt.
+    // Có yêu cầu bổ sung lại thì mở modal xác nhận trước khi chốt.
     if (needsSupplementFinish) {
       setShowFinishModal(true);
       return;
@@ -1619,7 +1617,7 @@ export function ApplicationDetailView() {
         onConfirm={() => finishReviewMutation.mutate()}
         variant="warning"
         title="Xác nhận hoàn tất thẩm định"
-        description={`Đang có yêu cầu bổ sung lại ở ${supplementList.length} tiêu chí. Nhấn Đồng ý sẽ lưu các bình luận, gửi mail cho sinh viên kèm danh sách cần bổ sung và chuyển hồ sơ thành chờ bổ sung.`}
+        description={`Đang có yêu cầu bổ sung lại ở ${supplementList.length} tiêu chí. Nhấn Đồng ý sẽ lưu các bình luận kèm danh sách cần bổ sung và chuyển hồ sơ thành chờ bổ sung.`}
         confirmText="Đồng ý"
         isLoading={finishReviewMutation.isPending}
         maxWidth="lg"

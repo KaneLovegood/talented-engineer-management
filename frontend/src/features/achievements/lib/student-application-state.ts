@@ -51,17 +51,22 @@ const PRESENTED_STATUS_PRESENTATION: Record<PresentedStatus, StatusPresentation>
   APPROVED: {
     badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
     dotClassName: 'bg-emerald-500',
-    label: 'Đã nộp hồ sơ',
+    label: 'Đã duyệt đạt',
   },
-  AWAITING_SUBMISSION: {
-    badgeClassName: 'border border-amber-200 bg-amber-50 text-amber-700',
-    dotClassName: 'bg-amber-500',
-    label: 'Đang soạn nháp',
+  CLASS_ASSIGNED: {
+    badgeClassName: 'border border-teal-200 bg-teal-50 text-teal-700',
+    dotClassName: 'bg-teal-500',
+    label: 'Đã xếp lớp',
   },
-  CANCELLED: {
-    badgeClassName: 'border border-slate-200 bg-slate-50 text-slate-600',
-    dotClassName: 'bg-slate-400',
-    label: 'Đã hủy',
+  COMPLETED: {
+    badgeClassName: 'border border-indigo-200 bg-indigo-50 text-indigo-700',
+    dotClassName: 'bg-indigo-500',
+    label: 'Hoàn thành',
+  },
+  CONTINUED: {
+    badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
+    dotClassName: 'bg-blue-500',
+    label: 'Tiếp tục học',
   },
   DRAFT: {
     badgeClassName: 'border border-amber-200 bg-amber-50 text-amber-700',
@@ -80,33 +85,13 @@ const PRESENTED_STATUS_PRESENTATION: Record<PresentedStatus, StatusPresentation>
   },
   PENDING: {
     badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
-    dotClassName: 'bg-emerald-500',
+    dotClassName: 'bg-blue-500',
     label: 'Đã nộp hồ sơ',
   },
   REJECTED: {
     badgeClassName: 'border border-rose-200 bg-rose-50 text-rose-700',
     dotClassName: 'bg-rose-500',
     label: 'Hồ sơ không đạt',
-  },
-  RESUBMITTED: {
-    badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
-    dotClassName: 'bg-blue-500',
-    label: 'Đã nộp lại bổ sung',
-  },
-  SCORED: {
-    badgeClassName: 'border border-teal-200 bg-teal-50 text-teal-700',
-    dotClassName: 'bg-emerald-500',
-    label: 'Đã nộp hồ sơ',
-  },
-  SUBMITTED: {
-    badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
-    dotClassName: 'bg-emerald-500',
-    label: 'Đã nộp hồ sơ',
-  },
-  UNDER_REVIEW: {
-    badgeClassName: 'border border-indigo-200 bg-indigo-50 text-indigo-700',
-    dotClassName: 'animate-pulse bg-indigo-500',
-    label: 'Đang xét duyệt',
   },
 };
 
@@ -217,20 +202,17 @@ function resolveMode(input: {
     return 'CRITERIA_RESUBMISSION';
   }
   switch (application.status) {
-    case 'AWAITING_SUBMISSION':
     case 'DRAFT': {
       return 'DRAFT';
     }
-    case 'APPROVED':
-    case 'PENDING':
-    case 'RESUBMITTED':
-    case 'SCORED':
-    case 'SUBMITTED':
-    case 'UNDER_REVIEW': {
+    case 'PENDING': {
       return 'SUBMITTED';
     }
-    case 'CANCELLED': {
-      return 'CANCELLED';
+    case 'APPROVED':
+    case 'CLASS_ASSIGNED':
+    case 'CONTINUED':
+    case 'COMPLETED': {
+      return 'SUBMITTED';
     }
     case 'NEEDS_SUPPLEMENT': {
       return 'SUPPLEMENT';
