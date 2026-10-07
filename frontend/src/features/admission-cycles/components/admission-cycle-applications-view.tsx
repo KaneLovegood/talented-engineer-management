@@ -129,7 +129,7 @@ export function AdmissionCycleApplicationsView() {
     queryKey: ['reviewer', 'applications', cycleId],
   });
   const programsQuery = useQuery(programsQueryOptions());
-  // Dữ liệu thẩm định theo tiêu chí (chung cache với tab thẩm định) để biết
+  // Dữ liệu duyệt theo tiêu chí (chung cache với tab thẩm định) để biết
   // hồ sơ nào đã duyệt hết và hợp lệ hết.
   const criteriaAppraisalQuery = useQuery({
     enabled: hasReadPermission && Boolean(cycleId),
@@ -1012,7 +1012,7 @@ export function AdmissionCycleApplicationsView() {
             }`}
           >
             <Award className="size-4" />
-            <span>Thẩm định theo tiêu chí</span>
+            <span>Duyệt theo tiêu chí</span>
             <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
               Bảng điểm
             </span>

@@ -163,7 +163,7 @@ describe('ProgramClassesService', () => {
     ).resolves.toMatchObject({ classId: null });
   });
 
-  it('notifies student when assigned to a class', async () => {
+  it('does not notify student during draft class assignment (only when announced)', async () => {
     const repository = new InMemoryProgramClassesRepository();
     const notificationsService = {
       notifyStudentAddedToClass: jest.fn().mockResolvedValue(undefined),
@@ -181,15 +181,10 @@ describe('ProgramClassesService', () => {
       },
     );
 
-    expect(notificationsService.notifyStudentAddedToClass).toHaveBeenCalledWith(
-      expect.objectContaining({
-        classId: '01991f90-5f6b-7000-8000-000000000002',
-        studentId: '01991f90-5f6b-7000-8000-000000000004',
-      }),
-    );
+    expect(notificationsService.notifyStudentAddedToClass).not.toHaveBeenCalled();
   });
 
-  it('notifies student when removed from a class', async () => {
+  it('does not notify student during draft class removal', async () => {
     const repository = new InMemoryProgramClassesRepository();
     repository.enrollments[0].classId = '01991f90-5f6b-7000-8000-000000000002';
     const notificationsService = {
@@ -208,12 +203,68 @@ describe('ProgramClassesService', () => {
       },
     );
 
-    expect(notificationsService.notifyStudentRemovedFromClass).toHaveBeenCalledWith(
-      expect.objectContaining({
-        classId: '01991f90-5f6b-7000-8000-000000000002',
-        studentId: '01991f90-5f6b-7000-8000-000000000004',
+    expect(notificationsService.notifyStudentRemovedFromClass).not.toHaveBeenCalled();
+  });
+
+  it('notifies all students in the class when class is announced', async () => {
+    const repository = {
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        code: 'SE18A',
+        isAnnounced: false,
+        name: 'Lớp SE18A',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
       }),
+      findProgram: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000001',
+        facultyCode: 'FIT',
+        majorCode: 'SE',
+        name: 'Kỹ sư tài năng K18',
+      }),
+      listClassEnrollments: jest.fn().mockResolvedValue({
+        items: [
+          {
+            enrollment: {
+              _id: 'enrollment-1',
+              classId: '01991f90-5f6b-7000-8000-000000000002',
+              programId: '01991f90-5f6b-7000-8000-000000000001',
+              status: 'ACTIVE',
+            },
+            profile: null,
+            user: { _id: student.id, name: 'Student One' },
+          },
+        ],
+        total: 1,
+      }),
+      updateClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        code: 'SE18A',
+        isAnnounced: true,
+        name: 'Lớp SE18A',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+      }),
+      createAudit: jest.fn().mockResolvedValue(undefined),
+    };
+    const notificationsService = {
+      notifyStudentAddedToClass: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new ProgramClassesService(repository as never, notificationsService as never);
+
+    const announcedClass = await service.announceClass(
+      majorHead,
+      '01991f90-5f6b-7000-8000-000000000001',
+      '01991f90-5f6b-7000-8000-000000000002',
     );
+
+    expect(announcedClass.isAnnounced).toBe(true);
+    expect(notificationsService.notifyStudentAddedToClass).toHaveBeenCalledWith({
+      classCode: 'SE18A',
+      classId: '01991f90-5f6b-7000-8000-000000000002',
+      className: 'Lớp SE18A',
+      programId: '01991f90-5f6b-7000-8000-000000000001',
+      programName: 'Kỹ sư tài năng K18',
+      studentId: student.id,
+    });
   });
 
   it('keeps the expected-class conflict when a move is stale', async () => {
@@ -441,6 +492,7 @@ describe('ProgramClassesService', () => {
         _id: '01991f90-5f6b-7000-8000-000000000002',
         capacity: 40,
         code: 'SE18A',
+        isAnnounced: true,
         name: 'Lop SE18A',
         programId: '01991f90-5f6b-7000-8000-000000000001',
       }),
@@ -464,6 +516,36 @@ describe('ProgramClassesService', () => {
     });
     expect(result.class).not.toHaveProperty('capacity');
     expect(result.program).not.toHaveProperty('facultyCode');
+  });
+
+  it('hides class from student when class is not announced yet in getMyClass', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        capacity: 40,
+        code: 'SE18A',
+        isAnnounced: false,
+        name: 'Lop SE18A',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+      }),
+      findProgram: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000001',
+        name: 'Ky su tai nang K18',
+      }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.getMyClass(student);
+
+    expect(result.class).toBeNull();
+    expect(result.enrollmentId).toBe('enrollment-1');
   });
 
   it('returns null class and program when the student has no active enrollment', async () => {
@@ -520,6 +602,10 @@ describe('ProgramClassesService', () => {
         status: 'ACTIVE',
         studentId: student.id,
       }),
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        isAnnounced: true,
+      }),
       listClassEnrollments: jest.fn().mockResolvedValue({
         items: [
           {
@@ -565,6 +651,10 @@ describe('ProgramClassesService', () => {
         status: 'ACTIVE',
         studentId: student.id,
       }),
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        isAnnounced: true,
+      }),
       listClassEnrollments: jest.fn().mockResolvedValue({
         items: [
           {
@@ -609,6 +699,10 @@ describe('ProgramClassesService', () => {
         status: 'ACTIVE',
         studentId: student.id,
       }),
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        isAnnounced: true,
+      }),
       listClassEnrollments: jest.fn().mockResolvedValue({
         items: [
           {
@@ -650,6 +744,10 @@ describe('ProgramClassesService', () => {
         programId: '01991f90-5f6b-7000-8000-000000000001',
         status: 'ACTIVE',
         studentId: student.id,
+      }),
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        isAnnounced: true,
       }),
       listClassEnrollments: jest.fn().mockResolvedValue({
         items: [

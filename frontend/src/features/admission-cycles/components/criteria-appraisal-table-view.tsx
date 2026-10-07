@@ -3,6 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Award,
   Calculator,
   Check,
@@ -309,49 +312,6 @@ export function CriteriaAppraisalTableView({
     setPreviewFile(null);
   };
 
-  // Filtered and Sorted Rows for active criterion
-  // REQUIREMENT: Must sort by system score descending (từ cao xuống thấp)
-  const processedRows = useMemo(() => {
-    if (!activeCriterion) {
-      return [];
-    }
-
-    const filtered = rows.filter((row) => {
-      const submission = row.criterionSubmissions?.[activeCriterion.code];
-
-      // Sinh viên không nộp tiêu chí này thì ẩn khỏi bảng
-      if (!submission?.hasSubmission) {
-        return false;
-      }
-
-      const q = (searchTerm || '').toLowerCase().trim();
-      const sName = (row.studentName || '').toLowerCase();
-      const sCode = (row.studentCode || '').toLowerCase();
-      const matchSearch = !q || sName.includes(q) || sCode.includes(q);
-
-      if (!matchSearch) {
-        return false;
-      }
-
-      if (reviewStatusFilter !== 'ALL') {
-        if (submission?.reviewStatus !== reviewStatusFilter) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    // Sort by autoScore descending (điểm hệ thống chấm từ cao xuống)
-    filtered.sort((a, b) => {
-      const scoreA = Number(a.criterionSubmissions?.[activeCriterion.code]?.autoScore) || 0;
-      const scoreB = Number(b.criterionSubmissions?.[activeCriterion.code]?.autoScore) || 0;
-      return scoreB - scoreA;
-    });
-
-    return filtered;
-  }, [rows, activeCriterion, searchTerm, reviewStatusFilter]);
-
   // Helper to resolve clean human-readable value for schema fields
   const resolveAttributeValue = (
     val: unknown,
@@ -400,13 +360,122 @@ export function CriteriaAppraisalTableView({
     return '—';
   };
 
+  // Sorting state
+  const [sortColumn, setSortColumn] = useState<string>('score');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const handleSort = (columnKey: string) => {
+    if (sortColumn === columnKey) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortColumn(columnKey);
+      setSortDirection(columnKey === 'score' ? 'desc' : 'asc');
+    }
+  };
+
+  const renderSortIcon = (columnKey: string) => {
+    if (sortColumn !== columnKey) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ArrowUp className="text-accent ml-1 inline size-3 font-bold" />
+    ) : (
+      <ArrowDown className="text-accent ml-1 inline size-3 font-bold" />
+    );
+  };
+
+  // Filtered and Sorted Rows for active criterion
+  const processedRows = useMemo(() => {
+    if (!activeCriterion) {
+      return [];
+    }
+
+    const filtered = rows.filter((row) => {
+      const submission = row.criterionSubmissions?.[activeCriterion.code];
+
+      // Sinh viên không nộp tiêu chí này thì ẩn khỏi bảng
+      if (!submission?.hasSubmission) {
+        return false;
+      }
+
+      const q = (searchTerm || '').toLowerCase().trim();
+      const sName = (row.studentName || '').toLowerCase();
+      const sCode = (row.studentCode || '').toLowerCase();
+      const matchSearch = !q || sName.includes(q) || sCode.includes(q);
+
+      if (!matchSearch) {
+        return false;
+      }
+
+      if (reviewStatusFilter !== 'ALL') {
+        if (submission?.reviewStatus !== reviewStatusFilter) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    // Dynamic sort
+    filtered.sort((a, b) => {
+      const subA = a.criterionSubmissions?.[activeCriterion.code];
+      const subB = b.criterionSubmissions?.[activeCriterion.code];
+      let cmp: number;
+
+      if (sortColumn === 'score') {
+        const scoreA = Number(subA?.activeScore ?? subA?.autoScore) || 0;
+        const scoreB = Number(subB?.activeScore ?? subB?.autoScore) || 0;
+        cmp = scoreA - scoreB;
+      } else if (sortColumn === 'studentCode') {
+        cmp = (a.studentCode || '').localeCompare(b.studentCode || '', 'vi', { numeric: true });
+      } else if (sortColumn === 'studentName') {
+        cmp = (a.studentName || '').localeCompare(b.studentName || '', 'vi', {
+          sensitivity: 'base',
+        });
+      } else if (sortColumn === 'evidence') {
+        const countA = subA?.files?.length || 0;
+        const countB = subB?.files?.length || 0;
+        cmp = countA - countB;
+      } else if (sortColumn === 'reviewStatus') {
+        const stA = subA?.reviewStatus || '';
+        const stB = subB?.reviewStatus || '';
+        cmp = stA.localeCompare(stB);
+      } else {
+        // Dynamic criterion attribute field
+        const valA = resolveAttributeValue(
+          subA?.attributes?.[sortColumn],
+          { key: sortColumn },
+          subA,
+        );
+        const valB = resolveAttributeValue(
+          subB?.attributes?.[sortColumn],
+          { key: sortColumn },
+          subB,
+        );
+        const numA = Number(valA);
+        const numB = Number(valB);
+        if (!isNaN(numA) && !isNaN(numB)) {
+          cmp = numA - numB;
+        } else {
+          cmp = valA.localeCompare(valB, 'vi', { numeric: true });
+        }
+      }
+
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+
+    return filtered;
+  }, [rows, activeCriterion, searchTerm, reviewStatusFilter, sortColumn, sortDirection]);
+
   if (isLoading) {
     return (
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
         <div className="flex items-center gap-3">
           <Clock className="text-accent size-5 animate-spin" />
           <span className="text-sm font-semibold text-slate-700">
-            Đang tải dữ liệu thẩm định theo tiêu chí...
+            Đang tải dữ liệu duyệt theo tiêu chí...
           </span>
         </div>
         <TableSkeleton rows={6} />
@@ -543,7 +612,7 @@ export function CriteriaAppraisalTableView({
           </div>
 
           <span className="text-[11px] font-medium text-slate-500">
-            Hiển thị {processedRows.length}/{rows.length} thí sinh · Sắp xếp theo điểm giảm dần
+            Hiển thị {processedRows.length}/{rows.length} thí sinh
           </span>
         </div>
       </div>
@@ -558,25 +627,38 @@ export function CriteriaAppraisalTableView({
                   <th scope="col" className="w-10 px-3 py-2.5 text-center">
                     #
                   </th>
-                  <th scope="col" className="w-24 px-3 py-2.5">
-                    MSSV
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('studentCode')}
+                    className="group w-24 cursor-pointer px-3 py-2.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    MSSV {renderSortIcon('studentCode')}
                   </th>
-                  <th scope="col" className="min-w-[140px] px-3 py-2.5">
-                    Họ và tên
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('studentName')}
+                    className="group min-w-[140px] cursor-pointer px-3 py-2.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Họ và tên {renderSortIcon('studentName')}
                   </th>
 
                   {/* Dynamic Criterion Input Schema Columns */}
                   {displayFields.length > 0 ? (
-                    displayFields.map((field) => (
-                      <th
-                        key={field.code || (field as any).key || field.label}
-                        scope="col"
-                        className="min-w-[120px] px-3 py-2.5 font-bold text-slate-700"
-                      >
-                        {cleanColumnLabel(field.label)}
-                        {field.required && <span className="ml-0.5 text-rose-500">*</span>}
-                      </th>
-                    ))
+                    displayFields.map((field) => {
+                      const fKey = field.code || (field as any).key || field.label;
+                      return (
+                        <th
+                          key={fKey}
+                          scope="col"
+                          onClick={() => handleSort(fKey)}
+                          className="group min-w-[120px] cursor-pointer px-3 py-2.5 font-bold text-slate-700 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          {cleanColumnLabel(field.label)}
+                          {field.required && <span className="ml-0.5 text-rose-500">*</span>}
+                          {renderSortIcon(fKey)}
+                        </th>
+                      );
+                    })
                   ) : (activeCriterion.inputSchema?.length ?? 0) === 0 ? (
                     <th scope="col" className="min-w-[120px] px-3 py-2.5 font-bold text-slate-700">
                       {cleanColumnLabel(activeCriterion.name)}
@@ -584,22 +666,31 @@ export function CriteriaAppraisalTableView({
                   ) : null}
 
                   {/* Minh chứng */}
-                  <th scope="col" className="min-w-[100px] px-3 py-2.5">
-                    Minh chứng
-                  </th>
-
-                  {/* Điểm (gộp điểm hệ thống & thẩm định, sắp xếp giảm dần) */}
                   <th
                     scope="col"
-                    className="w-28 px-3 py-2.5 font-bold text-slate-800"
-                    title="Điểm tiêu chí (sắp xếp giảm dần)"
+                    onClick={() => handleSort('evidence')}
+                    className="group min-w-[100px] cursor-pointer px-3 py-2.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
                   >
-                    Điểm <span className="font-bold text-emerald-600">↓</span>
+                    Minh chứng {renderSortIcon('evidence')}
+                  </th>
+
+                  {/* Điểm (gộp điểm hệ thống & thẩm định, sắp xếp động) */}
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('score')}
+                    className="group w-28 cursor-pointer px-3 py-2.5 font-bold text-slate-800 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    title="Bấm để sắp xếp theo điểm"
+                  >
+                    Điểm {renderSortIcon('score')}
                   </th>
 
                   {/* Thẩm định (Select option) */}
-                  <th scope="col" className="w-36 px-3 py-2.5 text-center">
-                    Thẩm định
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('reviewStatus')}
+                    className="group w-36 cursor-pointer px-3 py-2.5 text-center transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Thẩm định {renderSortIcon('reviewStatus')}
                   </th>
 
                   {/* Thao tác */}

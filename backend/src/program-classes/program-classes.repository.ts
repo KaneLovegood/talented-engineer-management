@@ -140,7 +140,13 @@ export class ProgramClassesRepository {
 
   updateClass(
     classId: string,
-    input: { capacity?: number; code?: string; name?: string },
+    input: {
+      capacity?: number;
+      code?: string;
+      name?: string;
+      isAnnounced?: boolean;
+      announcedAt?: Date | null;
+    },
     programId: string,
   ) {
     return this.withAllocation(programId, async (session) => {
@@ -237,8 +243,10 @@ export class ProgramClassesRepository {
     const applications = await this.applicationModel.find(filter).select('_id').lean().exec();
     const appIds = applications.map((a) => a._id);
     if (appIds.length > 0) {
-      await this.applicationAchievementModel.deleteMany({ applicationId: { $in: appIds } }).exec();
-      await this.applicationModel.deleteMany({ _id: { $in: appIds } }).exec();
+      // Do not delete application or achievements; keep them intact in cycle review
+      await this.applicationModel
+        .updateMany({ _id: { $in: appIds } }, { $set: { enrollmentId: null } })
+        .exec();
     }
   }
 

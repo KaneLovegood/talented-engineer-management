@@ -149,8 +149,22 @@ export function StudyPlanDocument({
                     <td className="border border-slate-400 p-2 text-center font-medium text-slate-600">
                       {index + 1}
                     </td>
-                    <td className="border border-slate-400 p-2 leading-relaxed whitespace-pre-line text-slate-900">
-                      {item.goals || '—'}
+                    <td className="border border-slate-400 p-2 leading-relaxed text-slate-900">
+                      {(item.title || item.stage) && (
+                        <div className="font-semibold text-slate-900">
+                          {item.title || item.stage}
+                        </div>
+                      )}
+                      {(item.startDate || item.endDate) && (
+                        <div className="text-[11px] text-slate-600 italic">
+                          Thời gian:{' '}
+                          {item.startDate ? item.startDate.split('-').reverse().join('/') : '—'} đến{' '}
+                          {item.endDate ? item.endDate.split('-').reverse().join('/') : '—'}
+                        </div>
+                      )}
+                      <div className="whitespace-pre-line text-slate-800">
+                        {item.description || item.goals || '—'}
+                      </div>
                     </td>
                     <td className="border border-slate-400 p-2 leading-relaxed text-slate-900">
                       {item.expectedOutcome || '—'}

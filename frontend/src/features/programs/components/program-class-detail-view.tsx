@@ -3,9 +3,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Bell,
+  BellRing,
+  BookOpen,
   Calendar,
+  CheckCircle,
+  Clock,
   Edit,
   Eye,
+  FileDown,
+  GraduationCap,
   Mail,
   Phone,
   RefreshCw,
@@ -24,7 +34,13 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { moveEnrollmentClass, updateClassStudent } from '@/features/programs/api/programs.api';
+import {
+  announceProgramClass,
+  fetchAllClassStudents,
+  moveEnrollmentClass,
+  updateClassStudent,
+} from '@/features/programs/api/programs.api';
+import { ClassAppendixPdfDialog } from '@/features/programs/components/class-appendix-pdf-dialog';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 import { StudentAvatar } from '@/features/programs/components/student-avatar';
 import {
@@ -95,10 +111,36 @@ export function ProgramClassDetailView() {
 
   // Dialog & Modal States
   const [isEditClassModalOpen, setIsEditClassModalOpen] = useState(false);
+  const [isExportPdfModalOpen, setIsExportPdfModalOpen] = useState(false);
+  const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false);
+  const [exportStudentsList, setExportStudentsList] = useState<ClassStudent[]>([]);
+  const [isPreparingExport, setIsPreparingExport] = useState(false);
   const [selectedStudentForView, setSelectedStudentForView] = useState<ClassStudent | null>(null);
   const [studentToEdit, setStudentToEdit] = useState<ClassStudent | null>(null);
   const [studentToMove, setStudentToMove] = useState<ClassStudent | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<ClassStudent | null>(null);
+
+  // Sorting state for students table
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleOpenExportPdf = async () => {
+    try {
+      setIsPreparingExport(true);
+      if (pagination?.total && pagination.total > students.length) {
+        const all = await fetchAllClassStudents(programId, classId);
+        setExportStudentsList(all);
+      } else {
+        setExportStudentsList(students);
+      }
+      setIsExportPdfModalOpen(true);
+    } catch {
+      setExportStudentsList(students);
+      setIsExportPdfModalOpen(true);
+    } finally {
+      setIsPreparingExport(false);
+    }
+  };
 
   // Form states
   const [editName, setEditName] = useState('');
@@ -141,6 +183,72 @@ export function ProgramClassDetailView() {
       );
     },
   });
+
+  const announceMutation = useMutation({
+    mutationFn: () => announceProgramClass(programId, classId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      notification.success(
+        'Đã chốt danh sách và gửi thông báo tới toàn bộ sinh viên trong lớp thành công.',
+      );
+      setIsAnnounceModalOpen(false);
+    },
+    onError: (error) => {
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể chốt danh sách và gửi thông báo.' }),
+      );
+    },
+  });
+
+  const handleSort = (columnKey: string) => {
+    if (sortColumn === columnKey) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortColumn(columnKey);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedStudents = useMemo(() => {
+    if (!sortColumn) {
+      return students;
+    }
+    return [...students].sort((a, b) => {
+      let valA = '';
+      let valB = '';
+      if (sortColumn === 'studentCode') {
+        valA = a.studentCode || '';
+        valB = b.studentCode || '';
+      } else if (sortColumn === 'name') {
+        valA = a.name || '';
+        valB = b.name || '';
+      } else if (sortColumn === 'institutionalEmail') {
+        valA = a.institutionalEmail || '';
+        valB = b.institutionalEmail || '';
+      } else if (sortColumn === 'phone') {
+        valA = a.phone || '';
+        valB = b.phone || '';
+      } else if (sortColumn === 'dateOfBirth') {
+        valA = a.dateOfBirth || '';
+        valB = b.dateOfBirth || '';
+      }
+      const cmp = valA.localeCompare(valB, 'vi', { numeric: true, sensitivity: 'base' });
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [students, sortColumn, sortDirection]);
+
+  const renderSortIcon = (columnKey: string) => {
+    if (sortColumn !== columnKey) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ArrowUp className="text-accent ml-1 inline size-3 font-bold" />
+    ) : (
+      <ArrowDown className="text-accent ml-1 inline size-3 font-bold" />
+    );
+  };
 
   function openEditModal(student: ClassStudent) {
     setStudentToEdit(student);
@@ -210,43 +318,135 @@ export function ProgramClassDetailView() {
     );
   }
 
+  const isCohortInProgramName =
+    Boolean(program.entryCohortCode) &&
+    (program.name.toLowerCase().includes(program.entryCohortCode.toLowerCase()) ||
+      program.name
+        .toLowerCase()
+        .includes(program.entryCohortCode.replace(/^K/i, '').toLowerCase()));
+
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 shrink-0 place-items-center rounded-xl">
-              <Users className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                {currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
-              </h1>
-              <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                <Users className="size-3.5 text-slate-400" aria-hidden="true" />
-                Sĩ số:{' '}
-                <strong className="font-semibold text-slate-900">
-                  {pagination?.total ?? students.length} sinh viên
-                </strong>
-              </span>
+    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+        {/* Navigation Back Button */}
+        <div>
+          <BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />
+        </div>
+
+        {/* Header Card */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 lg:p-7">
+          {/* Top Section: Class Icon, Name, and Status Badges */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3.5 sm:gap-4">
+              <div className="bg-accent/10 text-accent ring-accent/20 grid size-12 shrink-0 place-items-center rounded-xl ring-1 sm:size-14">
+                <GraduationCap className="size-6 sm:size-7" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="font-[family-name:var(--font-hanken)] text-xl font-bold tracking-tight text-slate-900 sm:text-2xl lg:text-3xl">
+                    {currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
+                  </h1>
+                  {currentClass?.code &&
+                    currentClass.name &&
+                    currentClass.name !== currentClass.code && (
+                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
+                        {currentClass.code}
+                      </span>
+                    )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {currentClass?.isAnnounced ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                      <CheckCircle className="size-3.5 text-emerald-600" />
+                      <span>
+                        Đã công bố (
+                        {currentClass.announcedAt
+                          ? new Date(currentClass.announcedAt).toLocaleDateString('vi-VN')
+                          : 'Đã chốt'}
+                        )
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+                      <Clock className="size-3.5 text-amber-600" />
+                      <span>Chưa công bố (Bản nháp)</span>
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />
-            {canManageClasses && currentClass && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsEditClassModalOpen(true)}
-                title="Tùy chỉnh thông tin lớp học"
-                aria-label="Tùy chỉnh thông tin lớp học"
-                className="grid size-9 place-items-center border-slate-300 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
-              >
-                <Edit className="size-4" />
-              </Button>
-            )}
+          {/* Bottom Section: Quick Info / Chips on left & Actions on right */}
+          <div className="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between">
+            {/* Metadata Chips */}
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
+                <BookOpen className="size-3.5 text-slate-400" />
+                <span>{program.name}</span>
+                {!isCohortInProgramName && program.entryCohortCode && (
+                  <span className="text-slate-400">• Khóa {program.entryCohortCode}</span>
+                )}
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-slate-600">
+                <Users className="size-3.5 text-slate-400" />
+                <span>Sĩ số:</span>
+                <strong className="font-semibold text-slate-900">
+                  {pagination?.total ?? students.length}
+                  {currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên chính thức
+                </strong>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              {canManageClasses &&
+                currentClass &&
+                (!currentClass.isAnnounced ? (
+                  <Button
+                    type="button"
+                    onClick={() => setIsAnnounceModalOpen(true)}
+                    disabled={announceMutation.isPending || students.length === 0}
+                    className="h-9 bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 sm:text-sm"
+                  >
+                    <Bell className="mr-1.5 size-4" /> Chốt danh sách & Thông báo cho sinh viên
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsAnnounceModalOpen(true)}
+                    disabled={announceMutation.isPending}
+                    className="h-9 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
+                    title="Gửi lại thông báo cho sinh viên"
+                  >
+                    <BellRing className="mr-1.5 size-3.5 text-slate-500" /> Gửi lại thông báo
+                  </Button>
+                ))}
+              {currentClass && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleOpenExportPdf()}
+                  disabled={isPreparingExport || students.length === 0}
+                  className="h-9 border-rose-200 bg-rose-50/70 px-3.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:text-sm"
+                >
+                  <FileDown className="mr-1.5 size-4 text-rose-600" />
+                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất PDF (Phụ lục 2)'}
+                </Button>
+              )}
+              {canManageClasses && currentClass && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsEditClassModalOpen(true)}
+                  className="h-9 border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:text-sm"
+                >
+                  <Edit className="mr-1.5 size-3.5 text-slate-600 sm:size-4" /> Tùy chỉnh thông tin
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -320,20 +520,40 @@ export function ProgramClassDetailView() {
                     <th scope="col" className="w-12 px-4 py-3 text-center">
                       STT
                     </th>
-                    <th scope="col" className="px-4 py-3">
-                      Mã SV
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('studentCode')}
+                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      Mã SV {renderSortIcon('studentCode')}
                     </th>
-                    <th scope="col" className="min-w-[200px] px-4 py-3">
-                      Họ và tên
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('name')}
+                      className="group min-w-[200px] cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      Họ và tên {renderSortIcon('name')}
                     </th>
-                    <th scope="col" className="px-4 py-3">
-                      Email
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('institutionalEmail')}
+                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      Email {renderSortIcon('institutionalEmail')}
                     </th>
-                    <th scope="col" className="px-4 py-3">
-                      Số điện thoại
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('phone')}
+                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      Số điện thoại {renderSortIcon('phone')}
                     </th>
-                    <th scope="col" className="px-4 py-3">
-                      Ngày sinh
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('dateOfBirth')}
+                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      Ngày sinh {renderSortIcon('dateOfBirth')}
                     </th>
                     <th scope="col" className="w-36 px-4 py-3 text-right">
                       Thao tác
@@ -341,7 +561,7 @@ export function ProgramClassDetailView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {students.map((st, idx) => {
+                  {sortedStudents.map((st, idx) => {
                     const stt = ((pagination?.page ?? 1) - 1) * (pagination?.limit ?? 20) + idx + 1;
 
                     return (
@@ -777,6 +997,33 @@ export function ProgramClassDetailView() {
           targetCohort={program.entryCohortCode?.replace(/^K/i, '')}
           isSystemAdmin={isSystemAdmin}
         />
+
+        {/* Announce Class Confirmation Modal */}
+        <ConfirmationModal
+          isOpen={isAnnounceModalOpen}
+          onClose={() => setIsAnnounceModalOpen(false)}
+          onConfirm={() => announceMutation.mutate()}
+          isLoading={announceMutation.isPending}
+          title="Chốt danh sách & Thông báo cho sinh viên"
+          description={
+            currentClass?.isAnnounced
+              ? `Danh sách lớp đã được công bố trước đó. Bạn có chắc chắn muốn gửi lại thông báo cho tất cả ${pagination?.total ?? students.length} sinh viên trong lớp này không?`
+              : `Hành động này sẽ chính thức công bố danh sách lớp học đến toàn bộ ${pagination?.total ?? students.length} sinh viên đã được xếp vào lớp ${currentClass?.name || currentClass?.code}. Sinh viên sẽ nhận được thông báo trong hệ thống và có thể thấy lớp học của mình. Bạn có chắc chắn muốn chốt danh sách?`
+          }
+          confirmText="Xác nhận & Gửi thông báo"
+          variant="success"
+        />
+
+        {/* Export Appendix 2 PDF Dialog */}
+        {currentClass && (
+          <ClassAppendixPdfDialog
+            isOpen={isExportPdfModalOpen}
+            onClose={() => setIsExportPdfModalOpen(false)}
+            program={program}
+            currentClass={currentClass}
+            students={exportStudentsList}
+          />
+        )}
       </div>
     </main>
   );

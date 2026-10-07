@@ -164,6 +164,13 @@ export async function deleteProgramClass(
   ).data;
 }
 
+export async function announceProgramClass(
+  programId: string,
+  classId: string,
+): Promise<{ announced: boolean; announcedAt: string; classId: string; studentCount: number }> {
+  return (await apiClient.post(`/programs/${programId}/classes/${classId}/announce`)).data;
+}
+
 export async function listClassStudents(
   programId: string,
   classId: string,
@@ -180,6 +187,21 @@ export async function listClassStudents(
     },
   );
   return response.data;
+}
+
+export async function fetchAllClassStudents(
+  programId: string,
+  classId: string,
+): Promise<ClassStudent[]> {
+  const firstPage = await listClassStudents(programId, classId, { limit: 100, page: 1 });
+  const allStudents = [...firstPage.items];
+  if (firstPage.pagination.totalPages > 1) {
+    for (let p = 2; p <= firstPage.pagination.totalPages; p++) {
+      const nextPage = await listClassStudents(programId, classId, { limit: 100, page: p });
+      allStudents.push(...nextPage.items);
+    }
+  }
+  return allStudents;
 }
 
 export async function getClassStudent(

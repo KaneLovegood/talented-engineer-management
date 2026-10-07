@@ -20,6 +20,7 @@ export interface ApplicationStepValidation {
   missingFormFields: string[];
   missingMandatoryCriteria: ActiveCycleCriterion[];
   studyPlanComplete: boolean;
+  studyPlanDateErrors: string[];
 }
 
 /**
@@ -104,11 +105,30 @@ export function validateApplicationSteps(input: {
     (criterion) => criterion.isMandatory && !satisfiedMandatory.has(criterion.code),
   );
 
+  const studyPlanDateErrors: string[] = [];
+  for (const item of planItems) {
+    if (item.startDate && item.endDate) {
+      const start = new Date(item.startDate).getTime();
+      const end = new Date(item.endDate).getTime();
+      if (!isNaN(start) && !isNaN(end) && start > end) {
+        studyPlanDateErrors.push(
+          `Kế hoạch "${item.title || item.stage || 'học tập'}" có ngày bắt đầu lớn hơn ngày kết thúc.`,
+        );
+      }
+    }
+  }
+
   return {
     belowFloorEvidence,
     missingFormFields: collectMissingFormFields(formData),
     missingMandatoryCriteria,
-    studyPlanComplete: planItems.some((item) => Boolean(item.goals?.trim())),
+    studyPlanComplete: planItems.some(
+      (item) =>
+        Boolean(item.goals?.trim()) ||
+        Boolean(item.description?.trim()) ||
+        Boolean(item.title?.trim()),
+    ),
+    studyPlanDateErrors,
   };
 }
 
@@ -155,6 +175,12 @@ export function findFirstBlockingIssue(
       step: 3,
     };
   }
+  if (validation.studyPlanDateErrors.length > 0) {
+    return {
+      message: validation.studyPlanDateErrors[0],
+      step: 3,
+    };
+  }
   return null;
 }
 
@@ -187,11 +213,19 @@ export function findBlockingIssueForStep(
       };
     }
   }
-  if (step === 3 && !validation.studyPlanComplete) {
-    return {
-      message: 'Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập.',
-      step: 3,
-    };
+  if (step === 3) {
+    if (!validation.studyPlanComplete) {
+      return {
+        message: 'Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập.',
+        step: 3,
+      };
+    }
+    if (validation.studyPlanDateErrors.length > 0) {
+      return {
+        message: validation.studyPlanDateErrors[0],
+        step: 3,
+      };
+    }
   }
   return null;
 }

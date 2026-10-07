@@ -48,10 +48,20 @@ export function StudyPlanForm({
 
   const handleItemChange = (index: number, field: keyof StudyPlanItem, value: string) => {
     const nextItems = [...items];
-    nextItems[index] = {
+    const updated = {
       ...nextItems[index],
       [field]: value,
     };
+    if (field === 'title') {
+      updated.stage = value;
+    } else if (field === 'stage') {
+      updated.title = value;
+    } else if (field === 'goals') {
+      updated.description = value;
+    } else if (field === 'description') {
+      updated.goals = value;
+    }
+    nextItems[index] = updated;
     onChange({
       ...data,
       programName,
@@ -65,7 +75,11 @@ export function StudyPlanForm({
     const newItem: StudyPlanItem = {
       id: `${instanceId}-${Date.now()}-${items.length + 1}`,
       stage: '',
+      title: '',
       goals: '',
+      description: '',
+      startDate: '',
+      endDate: '',
       expectedOutcome: '',
       notes: '',
     };
@@ -212,7 +226,7 @@ export function StudyPlanForm({
                   <th className="border border-slate-400 p-2 text-center">
                     Kế hoạch / Nội dung học tập <span className="text-rose-500">*</span>
                   </th>
-                  <th className="w-64 border border-slate-400 p-2 text-center">Kết quả dự kiến</th>
+                  <th className="w-56 border border-slate-400 p-2 text-center">Kết quả dự kiến</th>
                   {!readOnly && (
                     <th className="w-12 border border-slate-400 p-2 text-center">Xóa</th>
                   )}
@@ -231,64 +245,140 @@ export function StudyPlanForm({
                     </td>
                   </tr>
                 ) : (
-                  items.map((item, index) => (
-                    <tr key={item.id || index} className="align-top">
-                      {/* STT */}
-                      <td className="border border-slate-400 p-2 text-center font-medium text-slate-600">
-                        {index + 1}
-                      </td>
-
-                      {/* Goals / Plan */}
-                      <td className="border border-slate-400 p-1.5">
-                        {readOnly ? (
-                          <div className="p-1 leading-relaxed whitespace-pre-line text-slate-900">
-                            {item.goals || '—'}
-                          </div>
-                        ) : (
-                          <textarea
-                            rows={2}
-                            value={item.goals}
-                            onChange={(e) => handleItemChange(index, 'goals', e.target.value)}
-                            placeholder="Môn học trọng tâm, đề tài NCKH, tham gia lab, thực tập, chứng chỉ..."
-                            className="focus:border-accent focus:ring-accent/15 w-full resize-y rounded border border-transparent p-1.5 text-xs text-slate-900 transition outline-none placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:ring-1"
-                          />
-                        )}
-                      </td>
-
-                      {/* Expected Outcome */}
-                      <td className="border border-slate-400 p-1.5">
-                        {readOnly ? (
-                          <div className="p-1 leading-relaxed text-slate-900">
-                            {item.expectedOutcome || '—'}
-                          </div>
-                        ) : (
-                          <input
-                            type="text"
-                            value={item.expectedOutcome}
-                            onChange={(e) =>
-                              handleItemChange(index, 'expectedOutcome', e.target.value)
-                            }
-                            placeholder="GPA ≥ 3.6, nộp bài báo..."
-                            className="focus:border-accent focus:ring-accent/15 h-8 w-full rounded border border-transparent px-1.5 text-xs text-slate-900 transition outline-none placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:ring-1"
-                          />
-                        )}
-                      </td>
-
-                      {/* Delete */}
-                      {!readOnly && (
-                        <td className="border border-slate-400 p-1.5 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem(index)}
-                            title="Xóa dòng"
-                            className="mt-1 inline-flex size-6 items-center justify-center rounded text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
+                  items.map((item, index) => {
+                    const hasDateError = Boolean(
+                      item.startDate &&
+                      item.endDate &&
+                      new Date(item.startDate) > new Date(item.endDate),
+                    );
+                    return (
+                      <tr key={item.id || index} className="align-top">
+                        {/* STT */}
+                        <td className="border border-slate-400 p-2 text-center font-medium text-slate-600">
+                          {index + 1}
                         </td>
-                      )}
-                    </tr>
-                  ))
+
+                        {/* Goals / Plan */}
+                        <td className="border border-slate-400 p-2">
+                          {readOnly ? (
+                            <div className="space-y-1 leading-relaxed text-slate-900">
+                              {(item.title || item.stage) && (
+                                <div className="font-semibold text-slate-800">
+                                  {item.title || item.stage}
+                                </div>
+                              )}
+                              {(item.startDate || item.endDate) && (
+                                <div className="text-[11px] text-slate-500 italic">
+                                  Thời gian:{' '}
+                                  {item.startDate
+                                    ? item.startDate.split('-').reverse().join('/')
+                                    : '—'}{' '}
+                                  đến{' '}
+                                  {item.endDate ? item.endDate.split('-').reverse().join('/') : '—'}
+                                </div>
+                              )}
+                              <div className="whitespace-pre-line text-slate-800">
+                                {item.description || item.goals || '—'}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <div>
+                                <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
+                                  Tên kế hoạch / Giai đoạn
+                                </label>
+                                <input
+                                  type="text"
+                                  value={item.title ?? item.stage ?? ''}
+                                  onChange={(e) => handleItemChange(index, 'title', e.target.value)}
+                                  placeholder="Ví dụ: Học kỳ 5, NCKH Lab AI, Thực tập..."
+                                  className="focus:border-accent focus:ring-accent/15 h-7 w-full rounded border border-slate-200 bg-white px-2 text-xs text-slate-900 transition outline-none placeholder:text-slate-400 hover:border-slate-300 focus:ring-1"
+                                />
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
+                                    Từ ngày
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={item.startDate || ''}
+                                    onChange={(e) =>
+                                      handleItemChange(index, 'startDate', e.target.value)
+                                    }
+                                    className="focus:border-accent focus:ring-accent/15 h-7 w-full rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-900 transition outline-none hover:border-slate-300 focus:ring-1"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
+                                    Đến ngày
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={item.endDate || ''}
+                                    onChange={(e) =>
+                                      handleItemChange(index, 'endDate', e.target.value)
+                                    }
+                                    className="focus:border-accent focus:ring-accent/15 h-7 w-full rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-900 transition outline-none hover:border-slate-300 focus:ring-1"
+                                  />
+                                </div>
+                              </div>
+                              {hasDateError && (
+                                <p className="text-[10px] font-medium text-rose-600">
+                                  ⚠️ Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc
+                                </p>
+                              )}
+                              <div>
+                                <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
+                                  Nội dung chi tiết <span className="text-rose-500">*</span>
+                                </label>
+                                <textarea
+                                  rows={2}
+                                  value={item.goals ?? item.description ?? ''}
+                                  onChange={(e) => handleItemChange(index, 'goals', e.target.value)}
+                                  placeholder="Môn học trọng tâm, đề tài NCKH, tham gia lab, thực tập, chứng chỉ..."
+                                  className="focus:border-accent focus:ring-accent/15 w-full resize-y rounded border border-slate-200 bg-white p-1.5 text-xs text-slate-900 transition outline-none placeholder:text-slate-400 hover:border-slate-300 focus:ring-1"
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Expected Outcome */}
+                        <td className="border border-slate-400 p-2">
+                          {readOnly ? (
+                            <div className="leading-relaxed text-slate-900">
+                              {item.expectedOutcome || '—'}
+                            </div>
+                          ) : (
+                            <textarea
+                              rows={2}
+                              value={item.expectedOutcome}
+                              onChange={(e) =>
+                                handleItemChange(index, 'expectedOutcome', e.target.value)
+                              }
+                              placeholder="GPA ≥ 3.6, nộp bài báo..."
+                              className="focus:border-accent focus:ring-accent/15 w-full resize-y rounded border border-slate-200 bg-white p-1.5 text-xs text-slate-900 transition outline-none placeholder:text-slate-400 hover:border-slate-300 focus:ring-1"
+                            />
+                          )}
+                        </td>
+
+                        {/* Delete */}
+                        {!readOnly && (
+                          <td className="border border-slate-400 p-1.5 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem(index)}
+                              title="Xóa dòng"
+                              className="mt-1 inline-flex size-6 items-center justify-center rounded text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

@@ -18,4 +18,13 @@ describe('SaveApplicationDraftDto', () => {
 
     expect(validateSync(dto)).toEqual([]);
   });
+
+  it('accepts valid currentStepId', () => {
+    const dto = plainToInstance(SaveApplicationDraftDto, {
+      currentStepId: 'study-plan',
+      selections: [],
+    });
+
+    expect(validateSync(dto)).toEqual([]);
+  });
 });
