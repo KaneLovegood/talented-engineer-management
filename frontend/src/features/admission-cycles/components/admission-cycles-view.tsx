@@ -50,7 +50,7 @@ export function AdmissionCyclesView() {
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
-  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus | 'ALL'>('IN_PROGRESS');
+  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 

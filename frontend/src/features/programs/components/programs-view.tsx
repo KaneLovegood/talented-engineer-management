@@ -115,7 +115,7 @@ export function ProgramsView() {
     faculty: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
     tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault(
-      'active',
+      'all',
     ),
     year: parseAsString.withDefault('ALL'),
   });
@@ -687,7 +687,7 @@ export function ProgramsView() {
                 ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
                 : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
             </p>
-            {isFilterActive && (
+            {isFilterActive ? (
               <Button
                 type="button"
                 variant="outline"
@@ -697,7 +697,17 @@ export function ProgramsView() {
                 <RotateCcw className="size-3.5" />
                 Xóa bộ lọc
               </Button>
-            )}
+            ) : canCreateProgram ? (
+              <div className="mt-4">
+                <Button
+                  nativeButton={false}
+                  render={<Link href="/dashboard/programs/new" />}
+                  className="bg-accent hover:bg-accent-strong text-white"
+                >
+                  <Plus className="mr-1.5 size-4" /> Thêm chương trình ngay
+                </Button>
+              </div>
+            ) : null}
           </section>
         )}
       </div>

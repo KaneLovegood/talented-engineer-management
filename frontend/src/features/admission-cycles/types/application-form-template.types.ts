@@ -54,6 +54,8 @@ export interface CanvasDocumentBlock {
   locationPrefix?: string;
   // Cấu hình cụm thông tin sinh viên và thành tích
   metadata?: Record<string, any>;
+  /** Field keys whose labels are hidden, grouped by assigned criterion code. */
+  hiddenFieldLabels?: Record<string, string[]>;
 }
 
 export interface ApplicationFormTemplateConfig {
@@ -717,3 +719,15 @@ export function formatHtmlWithSample(html: string): string {
   }
   return fillFormPlaceholders(html, SAMPLE_STUDENT_DATA);
 }
+
+/** Trường nhập liệu tối thiểu cần để minh họa nội dung bên trong một tiêu chí. */
+export interface CriterionInputFieldLike {
+  key: string;
+  label: string;
+  options?: string[];
+  placeholder?: string;
+  type: string;
+  validation?: { max?: number; min?: number } | null;
+}
+
+export { illustrateCriterionInput } from '@/features/admission-cycles/lib/application-form-criterion-preview';

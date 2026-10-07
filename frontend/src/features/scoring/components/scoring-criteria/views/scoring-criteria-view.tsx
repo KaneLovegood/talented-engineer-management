@@ -11,10 +11,10 @@ import {
   ExternalLink,
   FileText,
   LayoutGrid,
-  Link2,
   LoaderCircle,
   Menu,
   PauseCircle,
+  PenTool,
   Pencil,
   PlayCircle,
   Power,
@@ -77,7 +77,7 @@ import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
-import { RuleSetFormCanvasView } from '../rule-set-form-canvas-view';
+import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import {
@@ -117,7 +117,7 @@ function EvaluationCriteriaManageView({
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(false);
-  const [showFormCanvas, setShowFormCanvas] = useState(false);
+  const [showTemplateDesigner, setShowTemplateDesigner] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isSavingRuleSet, setIsSavingRuleSet] = useState(false);
@@ -449,14 +449,13 @@ function EvaluationCriteriaManageView({
     return <AccessDeniedView />;
   }
 
-  if (showFormCanvas && selectedRuleSet) {
+  if (showTemplateDesigner && selectedRuleSet) {
     return (
-      <RuleSetFormCanvasView
+      <RuleSetTemplateDesignerView
         ruleSet={selectedRuleSet}
-        version={selectedVersion}
         criteria={criteria}
         canSave={canUpdateCriteria && isManageable}
-        onExit={() => setShowFormCanvas(false)}
+        onExit={() => setShowTemplateDesigner(false)}
       />
     );
   }
@@ -801,12 +800,12 @@ function EvaluationCriteriaManageView({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setShowFormCanvas(true)}
-                      title="Mở lá đơn đăng ký của bộ tiêu chí để kéo-thả gán giá trị từng tiêu chí"
+                      onClick={() => setShowTemplateDesigner(true)}
+                      title="Mở trình thiết kế mẫu đơn xét tuyển của bộ tiêu chí (thêm khối, gán tiêu chí, định dạng)"
                       className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                     >
-                      <Link2 className="size-4" />
-                      Gán đơn đăng ký
+                      <PenTool className="size-4" />
+                      Thiết kế mẫu đơn
                     </Button>
                   ) : null}
                 </div>
@@ -1141,16 +1140,16 @@ export function ScoringCriteriaView() {
 
   const tabParam = searchParams.get('tab');
   const activeMainTab: 'all' | 'active' | 'draft' | 'inactive' | 'definitions' =
-    tabParam === 'all' ||
+    tabParam === 'active' ||
     tabParam === 'draft' ||
     tabParam === 'inactive' ||
     tabParam === 'definitions'
       ? tabParam
-      : 'active';
+      : 'all';
 
   const handleMainTabChange = (tab: 'all' | 'active' | 'draft' | 'inactive' | 'definitions') => {
     const params = new URLSearchParams(searchParams.toString());
-    if (tab === 'active') {
+    if (tab === 'all') {
       params.delete('tab');
     } else {
       params.set('tab', tab);

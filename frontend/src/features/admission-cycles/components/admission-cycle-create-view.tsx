@@ -158,6 +158,19 @@ export function AdmissionCycleCreateView() {
     );
   }, [availableVersions, criteriaSearch]);
 
+  const scoringCreateHref = useMemo(() => {
+    if (!selectedProgram) {
+      return '/dashboard/scoring';
+    }
+    return `/dashboard/scoring?${new URLSearchParams({
+      action: 'create',
+      templateKind: type,
+      cohort: selectedProgram.entryCohortCode?.replace(/^K/i, '') ?? '',
+      name: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type]} - ${selectedProgram.name}`,
+      description: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type].toLowerCase()} áp dụng cho ${selectedProgram.name}.`,
+    }).toString()}`;
+  }, [selectedProgram, type]);
+
   useEffect(() => {
     if (paramProgramId && !programId) {
       setProgramId(paramProgramId);
@@ -566,13 +579,7 @@ export function AdmissionCycleCreateView() {
                           Làm mới
                         </button>
                         <Link
-                          href={`/dashboard/scoring?${new URLSearchParams({
-                            action: 'create',
-                            templateKind: type,
-                            cohort: selectedProgram.entryCohortCode?.replace(/^K/i, '') ?? '',
-                            name: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type]} - ${selectedProgram.name}`,
-                            description: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type].toLowerCase()} áp dụng cho ${selectedProgram.name}.`,
-                          }).toString()}`}
+                          href={scoringCreateHref}
                           className="bg-accent hover:bg-accent-strong inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-2xs"
                         >
                           <Plus className="size-3.5" />
@@ -582,11 +589,31 @@ export function AdmissionCycleCreateView() {
                     </div>
                   ) : (
                     <div className="space-y-2.5">
-                      {!scoringRuleSetVersionId && availableVersions.length > 0 && (
-                        <p className="rounded-lg border border-amber-200/80 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-700">
-                          Vui lòng chọn 1 bộ tiêu chí áp dụng từ danh sách bên dưới.
-                        </p>
-                      )}
+                      <p className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-600">
+                        Gợi ý {availableVersions.length} bộ tiêu chí phù hợp bên dưới — bạn có thể
+                        chọn một bộ hoặc tạo bộ mới.
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={handleRefreshOptions}
+                          disabled={isRefreshing}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                        >
+                          <RefreshCw
+                            className={`size-3.5 ${isRefreshing ? 'text-accent animate-spin' : ''}`}
+                          />
+                          Làm mới
+                        </button>
+                        <Link
+                          href={scoringCreateHref}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                        >
+                          <Plus className="size-3.5" />
+                          <span>Tạo bộ mới</span>
+                        </Link>
+                      </div>
 
                       {availableVersions.length > 2 && (
                         <div className="relative">

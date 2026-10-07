@@ -1713,6 +1713,62 @@ describe('AchievementsService Logic', () => {
     ).rejects.toMatchObject({ response: { code: 'CYCLE_INTAKE_PAUSED' } });
   });
 
+  it('lets a resubmission through after the cycle ended via the relaxed lock', async () => {
+    evaluationCycleModel.updateOne
+      .mockResolvedValueOnce({ matchedCount: 0 })
+      .mockResolvedValueOnce({ matchedCount: 1 });
+
+    await (service as any).lockCycleSubmission(
+      'cycle-1',
+      { hasSubmittedSuccessfully: true, operation: 'SUBMIT' },
+      session,
+    );
+    expect(evaluationCycleModel.updateOne).toHaveBeenLastCalledWith(
+      expect.objectContaining({ _id: 'cycle-1', status: 'ENDED' }),
+      { $inc: { reviewRevision: 1 } },
+      { session },
+    );
+  });
+
+  it('lets a draft save through after the cycle ended only for an already submitted record', async () => {
+    evaluationCycleModel.updateOne
+      .mockResolvedValueOnce({ matchedCount: 0 })
+      .mockResolvedValueOnce({ matchedCount: 1 });
+
+    await (service as any).lockCycleSubmission(
+      'cycle-1',
+      { hasSubmittedSuccessfully: true, operation: 'SAVE_DRAFT' },
+      session,
+    );
+    expect(evaluationCycleModel.updateOne).toHaveBeenLastCalledWith(
+      expect.objectContaining({ _id: 'cycle-1', status: 'ENDED' }),
+      { $inc: { reviewRevision: 1 } },
+      { session },
+    );
+  });
+
+  it('still blocks brand new applications after the cycle ended', async () => {
+    evaluationCycleModel.updateOne.mockResolvedValue({ matchedCount: 0 });
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ intakePaused: false }),
+      lean: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      session: jest.fn().mockReturnThis(),
+    });
+
+    for (const lock of [
+      { hasSubmittedSuccessfully: false, operation: 'SUBMIT' },
+      { hasSubmittedSuccessfully: false, operation: 'SAVE_DRAFT' },
+      { hasSubmittedSuccessfully: true, operation: 'REAPPLY' },
+    ]) {
+      await expect(
+        (service as any).lockCycleSubmission('cycle-1', lock, session),
+      ).rejects.toMatchObject({ response: { code: 'CYCLE_NOT_ACCEPTING_APPLICATIONS' } });
+    }
+    // Không có lượt nới lỏng nào được thử cho hồ sơ mới (mỗi lock đúng 1 lần gọi).
+    expect(evaluationCycleModel.updateOne).toHaveBeenCalledTimes(3);
+  });
+
   describe('submitApplication validation', () => {
     const studentUser = {
       id: 'student-1',

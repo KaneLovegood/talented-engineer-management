@@ -5475,8 +5475,13 @@ export class AchievementsService implements OnModuleInit {
   }
 
   /**
-   * The gate every student write passes through inside its transaction. A paused
-   * intake only blocks a first submission, decided by the submission evidence and
+   * The gate every student write passes through inside its transaction.
+   * - Hồ sơ mới (nộp lần đầu, lưu nháp khi chưa từng nộp thành công, nộp lại
+   *   sau từ chối tạo lượt mới): chỉ khi đợt đang mở nhận hồ sơ. Đợt ENDED
+   *   không nhận mới nữa.
+   * - Nộp lại / bổ sung minh chứng của hồ sơ đã từng nộp thành công: đợt ENDED
+   *   vẫn cho qua để giảng viên duyệt tiếp.
+   * A paused intake only blocks a first submission, decided by the submission evidence and
    * not by the operation the caller believes it is performing.
    */
   private async lockCycleSubmission(
@@ -5485,7 +5490,11 @@ export class AchievementsService implements OnModuleInit {
     session: ClientSession,
   ): Promise<void> {
     const blocksPausedIntake = lock.operation === 'SUBMIT' && !lock.hasSubmittedSuccessfully;
-    const result = await this.evaluationCycleModel.updateOne(
+    const isNewApplication =
+      lock.operation === 'REAPPLY' ||
+      (lock.operation === 'SAVE_DRAFT' && !lock.hasSubmittedSuccessfully) ||
+      blocksPausedIntake;
+    const strict = await this.evaluationCycleModel.updateOne(
       {
         _id: cycleId,
         status: 'IN_PROGRESS',
@@ -5496,8 +5505,24 @@ export class AchievementsService implements OnModuleInit {
       { $inc: { reviewRevision: 1 } },
       { session },
     );
-    if (result.matchedCount === 1) {
+    if (strict.matchedCount === 1) {
       return;
+    }
+    // Đợt đã kết thúc: chỉ cho nộp lại / bổ sung minh chứng của hồ sơ cũ,
+    // không nhận hồ sơ mới.
+    if (!isNewApplication) {
+      const relaxed = await this.evaluationCycleModel.updateOne(
+        {
+          _id: cycleId,
+          status: 'ENDED',
+          applicationStartAt: { $lte: new Date() },
+        },
+        { $inc: { reviewRevision: 1 } },
+        { session },
+      );
+      if (relaxed.matchedCount === 1) {
+        return;
+      }
     }
     if (blocksPausedIntake) {
       const current = await this.evaluationCycleModel
