@@ -43,9 +43,7 @@ export function ApplicationFormCriterionList({
                   {!hiddenFieldLabels?.[item.code.toUpperCase()]?.includes(field.key) && (
                     <dt className="inline text-slate-600">{field.label}: </dt>
                   )}
-                  <dd className="inline font-bold wrap-break-word text-slate-950">
-                    {field.value}
-                  </dd>
+                  <dd className="inline font-bold wrap-break-word text-slate-950">{field.value}</dd>
                 </div>
               ))}
             </dl>
@@ -68,7 +66,7 @@ export function ApplicationFormCriterionList({
         {items.map((item) => (
           <article
             key={item.code}
-            className="flex items-baseline gap-1 break-inside-avoid print:[page-break-inside:avoid]"
+            className="flex break-inside-avoid items-baseline gap-1 print:[page-break-inside:avoid]"
           >
             <div className="min-w-0">
               {(showItemTitles || item.fields.length === 0) && (

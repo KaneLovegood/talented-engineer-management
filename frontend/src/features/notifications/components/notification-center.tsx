@@ -1,11 +1,13 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, X } from 'lucide-react';
+import { Bell, Check, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  deleteAllNotifications,
+  deleteNotification,
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/features/notifications/api/notifications.api';
@@ -39,6 +41,10 @@ export function NotificationBell() {
   const unreadCount = useNotificationsStore((state) => state.unreadCount);
   const markAllRead = useNotificationsStore((state) => state.markAllRead);
   const markRead = useNotificationsStore((state) => state.markRead);
+  const deleteNotificationFromStore = useNotificationsStore((state) => state.deleteNotification);
+  const deleteAllNotificationsFromStore = useNotificationsStore(
+    (state) => state.deleteAllNotifications,
+  );
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -65,6 +71,28 @@ export function NotificationBell() {
     try {
       await markNotificationRead(id);
       markRead(id);
+      void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    } catch {
+      // Silently handle
+    }
+  };
+
+  const handleDeleteAll = async () => {
+    try {
+      await deleteAllNotifications();
+      deleteAllNotificationsFromStore();
+      void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    } catch {
+      // Silently handle
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteNotification(id);
+      deleteNotificationFromStore(id);
       void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch {
@@ -114,16 +142,32 @@ export function NotificationBell() {
           <div className="border-line border-b px-3 py-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">Thông báo</h3>
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={handleMarkAllRead}
-                  aria-label="Đánh dấu tất cả đã đọc"
-                  className="text-accent hover:bg-surface-2 rounded p-1 text-xs font-medium transition-colors"
-                >
-                  <Check className="size-3" />
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    title="Đánh dấu tất cả đã đọc"
+                    aria-label="Đánh dấu tất cả đã đọc"
+                    className="text-accent hover:bg-surface-2 flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium transition-colors"
+                  >
+                    <Check className="size-3" />
+                    <span>Đã đọc</span>
+                  </button>
+                )}
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteAll}
+                    title="Xóa tất cả thông báo"
+                    aria-label="Xóa tất cả thông báo"
+                    className="text-danger hover:bg-danger/10 flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium transition-colors"
+                  >
+                    <Trash2 className="size-3" />
+                    <span>Xóa hết</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -138,6 +182,7 @@ export function NotificationBell() {
                     notification={notif}
                     onClick={() => handleItemClick(notif)}
                     onMarkRead={handleMarkRead}
+                    onDelete={handleDelete}
                   />
                 ))}
               </ul>
@@ -152,20 +197,29 @@ export function NotificationBell() {
 function NotificationItem({
   notification,
   onClick,
-  onMarkRead,
+  onMarkRead: _onMarkRead,
+  onDelete,
 }: {
   notification: NotificationResponse;
   onClick: () => void;
   onMarkRead: (id: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
 }) {
   return (
-    <li onClick={onClick} className="hover:bg-surface-2/50 cursor-pointer p-3 transition-colors">
-      <div className="flex gap-2.5">
+    <li
+      onClick={onClick}
+      className={cn(
+        'group relative cursor-pointer p-3 transition-colors',
+        notification.read ? 'hover:bg-surface-2/50' : 'bg-accent/5 hover:bg-accent/10',
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        {!notification.read && <span className="bg-accent mt-1.5 size-2 shrink-0 rounded-full" />}
         <div className="flex-1 space-y-0.5">
           <p
             className={cn(
-              'text-sm font-medium',
-              notification.read ? 'text-slate-600' : 'text-slate-900',
+              'text-sm',
+              notification.read ? 'font-medium text-slate-600' : 'font-semibold text-slate-900',
             )}
           >
             {notification.title}
@@ -174,19 +228,18 @@ function NotificationItem({
           <p className="text-[10px] text-slate-400">{relativeTime(notification.createdAt)}</p>
         </div>
 
-        {!notification.read && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              void onMarkRead(notification.id);
-            }}
-            aria-label="Đánh dấu đã đọc"
-            className="text-fg-muted hover:text-accent shrink-0 rounded p-0.5 transition-colors"
-          >
-            <X className="size-3" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            void onDelete(notification.id);
+          }}
+          title="Xóa thông báo"
+          aria-label="Xóa thông báo"
+          className="text-fg-muted hover:text-danger hover:bg-surface-3 shrink-0 rounded p-1 transition-colors"
+        >
+          <X className="size-4" />
+        </button>
       </div>
     </li>
   );

@@ -226,6 +226,7 @@ function createService(options?: {
   const auditModel = { create: jest.fn().mockResolvedValue([]) };
   const authUserModel = {
     exists: jest.fn().mockResolvedValue({ _id: 'staff-1' }),
+    find: jest.fn().mockReturnValue(query([])),
     findOne: jest.fn().mockReturnValue(
       query({
         _id: 'student-1',

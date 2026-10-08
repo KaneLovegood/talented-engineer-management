@@ -3,7 +3,10 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  ArrowUpDown,
   Award,
   CheckCircle2,
   Clock,
@@ -128,8 +131,37 @@ export function AdmissionCycleApplicationsView() {
   // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)
   const [searchQuery, setSearchQuery] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
-  const [sortKey, setSortKey] = useState('DEFAULT');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  type TableSortColumn = 'student' | 'submittedAt' | 'score' | 'status' | null;
+  const [tableSortColumn, setTableSortColumn] = useState<TableSortColumn>(null);
+  const [tableSortDirection, setTableSortDirection] = useState<'asc' | 'desc' | null>(null);
+
+  const handleTableSort = (column: 'student' | 'submittedAt' | 'score' | 'status') => {
+    if (tableSortColumn !== column) {
+      setTableSortColumn(column);
+      setTableSortDirection('desc');
+    } else if (tableSortDirection === 'desc') {
+      setTableSortDirection('asc');
+    } else if (tableSortDirection === 'asc') {
+      setTableSortColumn(null);
+      setTableSortDirection(null);
+    } else {
+      setTableSortColumn(column);
+      setTableSortDirection('desc');
+    }
+  };
+
+  const renderTableSortIcon = (column: 'student' | 'submittedAt' | 'score' | 'status') => {
+    if (tableSortColumn !== column || !tableSortDirection) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return tableSortDirection === 'asc' ? (
+      <ArrowUp className="text-accent ml-1 inline size-3 font-bold" />
+    ) : (
+      <ArrowDown className="text-accent ml-1 inline size-3 font-bold" />
+    );
+  };
 
   // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt (gộp toàn bộ hồ sơ
   // đã có quyết định/xác nhận).
@@ -146,8 +178,13 @@ export function AdmissionCycleApplicationsView() {
   // (có index), mỗi lần chỉ tải 1 trang 50 hồ sơ thay vì toàn bộ danh sách.
   const debouncedSearch = useDebounce(searchQuery, 300);
   const REVIEWER_PAGE_SIZE = 50;
-  const serverSortBy = sortKey === 'NAME' ? 'name' : 'submittedAt';
-  const serverOrder = sortKey === 'NAME' ? sortDir : 'desc';
+  const serverSortBy =
+    tableSortColumn === 'student'
+      ? 'name'
+      : tableSortColumn === 'score'
+        ? 'totalScore'
+        : 'submittedAt';
+  const serverOrder = tableSortDirection ?? 'desc';
   const reviewerListFilter = {
     decisionGroup: appListTab,
     method: methodFilter,
@@ -321,6 +358,16 @@ export function AdmissionCycleApplicationsView() {
       const reviewerList = reviewerAppsQuery.data.pages.flatMap((page) => page.items ?? []);
       return reviewerList.map((app: any) => ({
         ...app,
+        studentName:
+          app.studentName && !app.studentName.startsWith('Thí sinh (')
+            ? app.studentName
+            : app.applicationForm?.fullName ||
+              app.studentName ||
+              `Thí sinh (${app.studentId?.slice(0, 8) ?? ''}...)`,
+        studentCode:
+          app.studentCode && app.studentCode !== '—' && app.studentCode !== 'N/A'
+            ? app.studentCode
+            : app.applicationForm?.studentCode || '—',
         score: app.totalScore ?? app.score,
         requiresCriteriaResubmission: Boolean(app.requiresCriteriaResubmission),
       }));
@@ -331,9 +378,17 @@ export function AdmissionCycleApplicationsView() {
       id: app.id,
       paperReceivedAt: app.paperReceivedAt,
       status: app.status,
-      studentCode: '—',
+      studentCode:
+        app.studentCode && app.studentCode !== '—' && app.studentCode !== 'N/A'
+          ? app.studentCode
+          : app.applicationForm?.studentCode || '—',
       studentId: app.studentId,
-      studentName: `Thí sinh (${app.studentId.slice(0, 8)}...)`,
+      studentName:
+        app.studentName && !app.studentName.startsWith('Thí sinh (')
+          ? app.studentName
+          : app.applicationForm?.fullName ||
+            app.studentName ||
+            `Thí sinh (${app.studentId?.slice(0, 8) ?? ''}...)`,
       submissionMethod: app.submissionMethod,
       submittedAt: app.submittedAt,
       score: app.totalScore ?? app.score,
@@ -409,62 +464,6 @@ export function AdmissionCycleApplicationsView() {
       (a: any, b: any) => Number(readyForClassIds.has(b.id)) - Number(readyForClassIds.has(a.id)),
     );
 
-  const sortCriterion = useMemo(
-    () =>
-      sortKey.startsWith('CRITERION:')
-        ? ((criteriaAppraisalQuery.data?.criteria ?? []).find(
-            (c) => c.code === sortKey.slice('CRITERION:'.length),
-          ) ?? null)
-        : null,
-    [sortKey, criteriaAppraisalQuery.data],
-  );
-
-  const criterionScoreByApp = useMemo(() => {
-    const map = new Map<string, number | null>();
-    if (!sortCriterion) {
-      return map;
-    }
-    for (const row of criteriaAppraisalQuery.data?.rows ?? []) {
-      const sub = row.criterionSubmissions?.[sortCriterion.code];
-      map.set(
-        row.applicationId,
-        sub?.hasSubmission && Number.isFinite(Number(sub.activeScore))
-          ? Number(sub.activeScore)
-          : null,
-      );
-    }
-    return map;
-  }, [sortCriterion, criteriaAppraisalQuery.data]);
-
-  // Giá trị sinh viên đã nhập cho tiêu chí đang chọn (theo inputSchema) + điểm cuối.
-  const getCriterionDetail = (appId: string) => {
-    if (!sortCriterion) {
-      return null;
-    }
-    const row = criteriaAppraisalQuery.data?.rows?.find((r) => r.applicationId === appId);
-    const sub = row?.criterionSubmissions?.[sortCriterion.code];
-    if (!sub?.hasSubmission) {
-      return null;
-    }
-    const fields: Array<{ label: string; value: string }> = [];
-    for (const field of (sortCriterion.inputSchema ?? []).filter((f) => f.type !== 'file')) {
-      const raw = sub.attributes?.[field.code];
-      if (raw === undefined || raw === null || raw === '') {
-        continue;
-      }
-      const toLabel = (v: unknown) =>
-        field.options?.find((o) => o.value === String(v))?.label ?? String(v);
-      fields.push({
-        label: field.label,
-        value: Array.isArray(raw) ? raw.map(toLabel).join(', ') : toLabel(raw),
-      });
-    }
-    if (fields.length === 0 && sub.numericValue !== null && sub.numericValue !== undefined) {
-      fields.push({ label: 'Giá trị', value: String(sub.numericValue) });
-    }
-    return { fields, score: Number(sub.activeScore) || 0 };
-  };
-
   // Tên người Việt: sắp theo tên gọi (từ cuối), sau đó theo họ tên đầy đủ,
   // cuối cùng theo _id để thứ tự ổn định giữa các lần render/trang.
   const compareByName = (a: any, b: any) => {
@@ -486,38 +485,39 @@ export function AdmissionCycleApplicationsView() {
       : decidedApplications;
   const visibleApps = useMemo(() => {
     const baseList = usingServerList ? [...applications] : applications.filter(matchesBaseFilters);
-    if (sortKey === 'DEFAULT') {
+    if (!tableSortColumn || !tableSortDirection) {
       return sortByReadyForClass(baseList);
     }
-    const dir = sortDir === 'asc' ? 1 : -1;
-    if (sortCriterion) {
-      const submitted = baseList.filter((app: any) => {
-        const score = criterionScoreByApp.get(app.id);
-        return score !== null && score !== undefined;
-      });
-      return [...submitted].sort((a: any, b: any) => {
-        const sa = criterionScoreByApp.get(a.id) as number;
-        const sb = criterionScoreByApp.get(b.id) as number;
-        if (sa !== sb) {
-          return (sa - sb) * dir;
-        }
-        return compareByName(a, b);
-      });
-    }
-    return [...baseList].sort((a: any, b: any) => compareByName(a, b) * dir);
-    // compareByName/sortByReadyForClass là hàm thuần túy, chỉ phụ thuộc
-    // dữ liệu đã liệt kê trong deps nên không cần đưa vào deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const dir = tableSortDirection === 'asc' ? 1 : -1;
+    return [...baseList].sort((a: any, b: any) => {
+      if (tableSortColumn === 'student') {
+        return compareByName(a, b) * dir;
+      }
+      if (tableSortColumn === 'submittedAt') {
+        const timeA = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+        const timeB = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+        return (timeA - timeB) * dir;
+      }
+      if (tableSortColumn === 'score') {
+        const scoreA = Number(a.score ?? a.totalScore) || 0;
+        const scoreB = Number(b.score ?? b.totalScore) || 0;
+        return (scoreA - scoreB) * dir;
+      }
+      if (tableSortColumn === 'status') {
+        const stA = a.status || '';
+        const stB = b.status || '';
+        return stA.localeCompare(stB) * dir;
+      }
+      return 0;
+    });
   }, [
     applications,
     usingServerList,
     searchQuery,
     methodFilter,
     readyForClassIds,
-    sortKey,
-    sortDir,
-    sortCriterion,
-    criterionScoreByApp,
+    tableSortColumn,
+    tableSortDirection,
   ]);
 
   // Xác nhận là bước riêng sau duyệt đạt: hồ sơ APPROVED đủ điều kiện
@@ -537,7 +537,7 @@ export function AdmissionCycleApplicationsView() {
   );
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) || methodFilter !== 'ALL' || sortKey !== 'DEFAULT';
+    Boolean(searchQuery.trim()) || methodFilter !== 'ALL' || tableSortColumn !== null;
 
   // Tổng số hồ sơ của tab hiện tại do server đếm (đã áp dụng filter, chưa
   // áp dụng cursor) — hiển thị "Hiển thị X / Y hồ sơ" đúng với phân trang.
@@ -559,8 +559,8 @@ export function AdmissionCycleApplicationsView() {
   const handleResetFilters = () => {
     setSearchQuery('');
     setMethodFilter('ALL');
-    setSortKey('DEFAULT');
-    setSortDir('asc');
+    setTableSortColumn(null);
+    setTableSortDirection(null);
   };
 
   // Evaluation & Scoring Workspace State
@@ -1184,9 +1184,9 @@ export function AdmissionCycleApplicationsView() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 {/* Search Input */}
-                <div className="relative sm:col-span-2 lg:col-span-6">
+                <div className="relative w-full flex-1">
                   <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -1202,7 +1202,7 @@ export function AdmissionCycleApplicationsView() {
                 </div>
 
                 {/* Method Select */}
-                <div className="lg:col-span-6">
+                <div className="w-full shrink-0 sm:w-48">
                   <select
                     value={methodFilter}
                     onChange={(e) => setMethodFilter(e.target.value)}
@@ -1212,38 +1212,6 @@ export function AdmissionCycleApplicationsView() {
                     <option value="ALL">Tất cả hình thức</option>
                     <option value="ONLINE">Trực tuyến</option>
                     <option value="PAPER">Hồ sơ giấy</option>
-                  </select>
-                </div>
-
-                {/* Sort Select */}
-                <div className="lg:col-span-8">
-                  <select
-                    value={sortKey}
-                    onChange={(e) => setSortKey(e.target.value)}
-                    aria-label="Sắp xếp theo"
-                    className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-                  >
-                    <option value="DEFAULT">Sắp xếp: Mặc định</option>
-                    <option value="NAME">Sắp xếp theo tên sinh viên</option>
-                    {(criteriaAppraisalQuery.data?.criteria ?? []).map((c) => (
-                      <option key={c.code} value={`CRITERION:${c.code}`}>
-                        Sắp xếp theo tiêu chí: {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Sort Direction */}
-                <div className="lg:col-span-4">
-                  <select
-                    value={sortDir}
-                    onChange={(e) => setSortDir(e.target.value as 'asc' | 'desc')}
-                    disabled={sortKey === 'DEFAULT'}
-                    aria-label="Thứ tự sắp xếp"
-                    className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none disabled:opacity-50"
-                  >
-                    <option value="asc">Tăng dần</option>
-                    <option value="desc">Giảm dần</option>
                   </select>
                 </div>
               </div>
@@ -1278,9 +1246,7 @@ export function AdmissionCycleApplicationsView() {
                     ? appListTab === 'PENDING'
                       ? 'Chưa có hồ sơ nào chờ duyệt'
                       : 'Chưa có hồ sơ nào đã duyệt'
-                    : sortCriterion
-                      ? `Không có hồ sơ nào đã nộp tiêu chí "${sortCriterion.name}"`
-                      : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
+                    : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ
@@ -1297,26 +1263,47 @@ export function AdmissionCycleApplicationsView() {
                           STT
                         </th>
                         <th scope="col" className="min-w-[200px] px-4 py-3.5 text-left">
-                          Sinh viên
+                          <button
+                            type="button"
+                            onClick={() => handleTableSort('student')}
+                            className="group inline-flex cursor-pointer items-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                          >
+                            <span>Sinh viên</span>
+                            {renderTableSortIcon('student')}
+                          </button>
                         </th>
                         <th scope="col" className="w-36 px-4 py-3.5 text-center">
                           Hình thức nộp
                         </th>
                         <th scope="col" className="w-44 px-4 py-3.5 text-center">
-                          Thời điểm nộp
+                          <button
+                            type="button"
+                            onClick={() => handleTableSort('submittedAt')}
+                            className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                          >
+                            <span>Thời điểm nộp</span>
+                            {renderTableSortIcon('submittedAt')}
+                          </button>
                         </th>
-                        {!sortCriterion && (
-                          <th scope="col" className="w-40 px-4 py-3.5 text-center">
-                            Hệ thống chấm
-                          </th>
-                        )}
-                        {sortCriterion && (
-                          <th scope="col" className="min-w-[260px] px-4 py-3.5 text-left">
-                            {sortCriterion.name}
-                          </th>
-                        )}
+                        <th scope="col" className="w-40 px-4 py-3.5 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleTableSort('score')}
+                            className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                          >
+                            <span>Điểm</span>
+                            {renderTableSortIcon('score')}
+                          </button>
+                        </th>
                         <th scope="col" className="w-44 px-4 py-3.5 text-center">
-                          Trạng thái hồ sơ
+                          <button
+                            type="button"
+                            onClick={() => handleTableSort('status')}
+                            className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                          >
+                            <span>Trạng thái hồ sơ</span>
+                            {renderTableSortIcon('status')}
+                          </button>
                         </th>
                         <th scope="col" className="w-24 px-4 py-3.5 text-center">
                           Thao tác
@@ -1379,51 +1366,16 @@ export function AdmissionCycleApplicationsView() {
                               {formatDateTime(app.submittedAt)}
                             </td>
 
-                            {/* Điểm tổng kết (ẩn khi đang xem theo một tiêu chí) */}
-                            {!sortCriterion && (
-                              <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                                {scoreValue !== null ? (
-                                  <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
-                                    {scoreValue}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400">—</span>
-                                )}
-                              </td>
-                            )}
-
-                            {/* Giá trị sinh viên đã nhập + điểm cuối của tiêu chí đang chọn */}
-                            {sortCriterion && (
-                              <td className="px-4 py-3.5 text-left">
-                                {(() => {
-                                  const detailInfo = getCriterionDetail(app.id);
-                                  if (!detailInfo) {
-                                    return <span className="text-slate-400">—</span>;
-                                  }
-                                  return (
-                                    <div className="flex items-start justify-between gap-3">
-                                      <dl className="space-y-0.5 text-xs">
-                                        {detailInfo.fields.length === 0 ? (
-                                          <span className="text-slate-400">—</span>
-                                        ) : (
-                                          detailInfo.fields.map((f) => (
-                                            <div key={f.label} className="flex gap-1">
-                                              <dt className="text-slate-500">{f.label}:</dt>
-                                              <dd className="font-medium text-slate-800">
-                                                {f.value}
-                                              </dd>
-                                            </div>
-                                          ))
-                                        )}
-                                      </dl>
-                                      <span className="rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold whitespace-nowrap text-blue-700">
-                                        {detailInfo.score.toFixed(2)}
-                                      </span>
-                                    </div>
-                                  );
-                                })()}
-                              </td>
-                            )}
+                            {/* Điểm tổng kết */}
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                              {scoreValue !== null ? (
+                                <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
+                                  {scoreValue}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
 
                             {/* Trạng thái hồ sơ backend (1 badge duy nhất). */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
@@ -1545,11 +1497,6 @@ export function AdmissionCycleApplicationsView() {
                     Hiển thị{' '}
                     <span className="font-semibold text-slate-900">{visibleApps.length}</span> /{' '}
                     <span className="font-semibold text-slate-900">{tabTotal}</span> hồ sơ
-                    {sortCriterion && visibleApps.length < tabTotal && (
-                      <span className="ml-1 text-slate-400">
-                        (chỉ hồ sơ đã nộp {sortCriterion.name})
-                      </span>
-                    )}
                   </span>
                   {hasNextPage && (
                     <button

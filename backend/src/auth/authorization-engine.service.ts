@@ -170,7 +170,7 @@ export class AuthorizationEngineService {
 
     // 4. Resolve Hierarchical Scope
     const userScopes = await this.resolveUserScopes(user);
-    const scopeAllowed = await this.resolveHierarchicalScope(userScopes, context);
+    const scopeAllowed = await this.resolveHierarchicalScope(userScopes, context, user);
     if (!scopeAllowed) {
       return {
         allowed: false,
@@ -343,6 +343,7 @@ export class AuthorizationEngineService {
   async resolveHierarchicalScope(
     userScopes: UserScopeAssignment[],
     context?: ResourceContext,
+    user?: AuthUser,
   ): Promise<boolean> {
     if (!context) {
       return true;
@@ -403,12 +404,37 @@ export class AuthorizationEngineService {
           return true;
         }
       } else if (scope.scopeType === 'MAJOR') {
-        if (effectiveMajorCode && effectiveMajorCode === scope.scopeId) {
-          return true;
+        if (effectiveMajorCode) {
+          if (effectiveMajorCode === scope.scopeId) {
+            return true;
+          }
+        } else if (effectiveFacultyCode) {
+          if (user?.facultyCodes?.map((f) => f.toUpperCase()).includes(effectiveFacultyCode)) {
+            return true;
+          }
+          const majorDoc = await this.majorModel.findOne({ code: scope.scopeId }).lean().exec();
+          if (majorDoc && majorDoc.facultyCode?.toUpperCase() === effectiveFacultyCode) {
+            return true;
+          }
         }
       } else if (scope.scopeType === 'PROGRAM') {
-        if (context.programCode && context.programCode.toUpperCase() === scope.scopeId) {
-          return true;
+        if (context.programCode) {
+          if (context.programCode.toUpperCase() === scope.scopeId) {
+            return true;
+          }
+        } else if (effectiveMajorCode || effectiveFacultyCode) {
+          const progDoc = await this.programModel.findOne({ code: scope.scopeId }).lean().exec();
+          if (progDoc) {
+            if (effectiveMajorCode && progDoc.majorCode?.toUpperCase() === effectiveMajorCode) {
+              return true;
+            }
+            if (
+              effectiveFacultyCode &&
+              progDoc.facultyCode?.toUpperCase() === effectiveFacultyCode
+            ) {
+              return true;
+            }
+          }
         }
       }
     }
@@ -467,27 +493,53 @@ export class AuthorizationEngineService {
     }
 
     const activeDelegation = await this.delegationModel.findOne(query).lean().exec();
-    if (!activeDelegation) {
+    if (activeDelegation) {
+      // Apply Intersection Rule: delegation.permissions ⊆ basePermissions
+      const effective = calculateEffectivePermissions(
+        basePermissions,
+        activeDelegation.permissions,
+      );
+      if (!effective.includes(permissionCode)) {
+        return {
+          allowed: false,
+          effectivePermissions: effective,
+          reason: `Quyền ${permissionCode} không nằm trong phạm vi ủy quyền của tài nguyên này`,
+        };
+      }
+
       return {
-        allowed: false,
-        effectivePermissions: [],
-        reason: `Người phụ trách chưa được ủy quyền trên tài nguyên ${context.programCode ?? context.majorCode}`,
+        allowed: true,
+        effectivePermissions: effective,
       };
     }
 
-    // Apply Intersection Rule: delegation.permissions ⊆ basePermissions
-    const effective = calculateEffectivePermissions(basePermissions, activeDelegation.permissions);
-    if (!effective.includes(permissionCode)) {
-      return {
-        allowed: false,
-        effectivePermissions: effective,
-        reason: `Quyền ${permissionCode} không nằm trong phạm vi ủy quyền của tài nguyên này`,
-      };
+    // Direct assignment check: coordinator directly assigned via majorCodes, programIds, or facultyCodes
+    const normalizedMajor = context.majorCode?.toUpperCase();
+    const userMajors = (user.majorCodes ?? []).map((m) => m.toUpperCase());
+    const userFaculties = (user.facultyCodes ?? []).map((f) => f.toUpperCase());
+
+    if (normalizedMajor && userMajors.includes(normalizedMajor)) {
+      return { allowed: true, effectivePermissions: basePermissions };
+    }
+
+    if (context.programCode) {
+      const normalizedProgram = context.programCode.toUpperCase();
+      const program = await this.programModel.findOne({ code: normalizedProgram }).lean().exec();
+      if (program) {
+        const isAssigned =
+          (user.programIds && user.programIds.includes(program._id.toString())) ||
+          userMajors.includes(program.majorCode?.toUpperCase()) ||
+          userFaculties.includes(program.facultyCode?.toUpperCase());
+        if (isAssigned) {
+          return { allowed: true, effectivePermissions: basePermissions };
+        }
+      }
     }
 
     return {
-      allowed: true,
-      effectivePermissions: effective,
+      allowed: false,
+      effectivePermissions: [],
+      reason: `Người phụ trách chưa được ủy quyền trên tài nguyên ${context.programCode ?? context.majorCode}`,
     };
   }
 }

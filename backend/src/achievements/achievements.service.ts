@@ -23,6 +23,7 @@ import { validateSync } from 'class-validator';
 import { type ClientSession, Connection, Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
@@ -3107,7 +3108,7 @@ export class AchievementsService implements OnModuleInit {
   }
 
   private resolveFormTemplate(
-    ...candidates: Array<unknown>
+    ...candidates: unknown[]
   ): Record<string, unknown> | typeof DEFAULT_KSTN_TEMPLATE_CONFIG {
     for (const candidate of candidates) {
       if (
@@ -3440,11 +3441,13 @@ export class AchievementsService implements OnModuleInit {
       decisionGroup?: string;
     },
   ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
-    const isCoordinator = user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+    const isSystemAdmin =
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+    const hasAdminRole = ADMIN_ROLE_CODES.some((r) => user.roleCodes.includes(r));
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    if (!hasAdminRole) {
       throw new ForbiddenException('Bạn không có quyền xem danh sách hồ sơ.');
     }
 
@@ -3480,7 +3483,7 @@ export class AchievementsService implements OnModuleInit {
       const safe = AchievementsService.escapeRegExp(searchText.slice(0, 100));
       // Chỉ match _id khi từ khóa đúng dạng ObjectId, tránh CastError khi
       // người dùng gõ tên/MSSV tự do.
-      const userOrConditions: Record<string, unknown>[] = [
+      const userOrConditions: Array<Record<string, unknown>> = [
         { name: { $regex: safe, $options: 'i' } },
         { institutionalCode: { $regex: safe, $options: 'i' } },
       ];
@@ -3526,9 +3529,17 @@ export class AchievementsService implements OnModuleInit {
             .lean()
             .exec()
         : [];
+      const facultyPrograms = user.facultyCodes?.length
+        ? await this.programModel
+            .find({ facultyCode: { $in: user.facultyCodes } })
+            .select({ _id: 1 })
+            .lean()
+            .exec()
+        : [];
       const allowedProgramIds = [
         ...(user.programIds || []),
         ...majorPrograms.map((program) => program._id),
+        ...facultyPrograms.map((program) => program._id),
       ];
       const userCycleIds = await this.evaluationCycleModel
         .find({ programId: { $in: allowedProgramIds } })
@@ -3904,8 +3915,18 @@ export class AchievementsService implements OnModuleInit {
         id: app._id,
         enrolled: enrolledKeys.has(`${resolvedProgramId}:::${String(app.studentId)}`),
         studentId: app.studentId,
-        studentName: student?.name ?? 'Sinh viên',
-        studentCode: student?.institutionalCode ?? 'N/A',
+        studentName:
+          student?.name ??
+          (app.applicationForm as any)?.fullName ??
+          (app.studentProfileSnapshot as any)?.fullName ??
+          (app.studentProfileSnapshot as any)?.name ??
+          'Sinh viên',
+        studentCode:
+          student?.institutionalCode ??
+          (app.applicationForm as any)?.studentCode ??
+          (app.studentProfileSnapshot as any)?.studentCode ??
+          (app.studentProfileSnapshot as any)?.institutionalCode ??
+          '—',
         cycleId: app.evaluationCycleId,
         cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
         cycleStatus: cycle?.status ?? null,
@@ -3935,11 +3956,13 @@ export class AchievementsService implements OnModuleInit {
   }
 
   async getApplicationDetails(user: AuthUser, id: string): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+    const isSystemAdmin =
+      user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes?.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes?.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+    const hasAdminRole = ADMIN_ROLE_CODES.some((r) => user.roleCodes?.includes(r));
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    if (!hasAdminRole) {
       throw new ForbiddenException('Bạn không có quyền xem chi tiết hồ sơ.');
     }
 
@@ -5430,15 +5453,22 @@ export class AchievementsService implements OnModuleInit {
     if (
       user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ||
       user.roleCodes?.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes?.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
       user.programIds?.includes(programId)
     ) {
+      return true;
+    }
+    const program = await this.programModel.findById(programId).lean().exec();
+    if (!program) {
+      return false;
+    }
+    if (user.facultyCodes?.includes(program.facultyCode)) {
       return true;
     }
     if (!user.majorCodes?.length) {
       return false;
     }
-    const program = await this.programModel.findById(programId).lean().exec();
-    return Boolean(program && user.majorCodes.includes(program.majorCode));
+    return Boolean(user.majorCodes.includes(program.majorCode));
   }
 
   /**

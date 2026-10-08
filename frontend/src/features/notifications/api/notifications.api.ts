@@ -24,6 +24,14 @@ export function markAllNotificationsRead(): Promise<void> {
   return apiClient.patch('/notifications/mark-all-read').then((response) => response.data);
 }
 
+export function deleteNotification(id: string): Promise<void> {
+  return apiClient.delete(`/notifications/${id}`).then((response) => response.data);
+}
+
+export function deleteAllNotifications(): Promise<void> {
+  return apiClient.delete('/notifications').then((response) => response.data);
+}
+
 export function streamNotifications(onNotification: (notification: NotificationResponse) => void) {
   if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
     return () => {};
