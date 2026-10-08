@@ -20,6 +20,7 @@ import {
   User,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ import type {
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import { apiClient } from '@/features/auth/api/auth.api';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import {
   consumePendingCriterionSelections,
@@ -196,8 +198,21 @@ export interface StudentApplicationStepperProps {
   onApplicationChanged: () => Promise<void>;
 }
 
+export interface CachedApplicationDraft {
+  applicationForm?: Partial<ApplicationFormData>;
+  selections?: Record<string, string[]>;
+  step?: ApplicationStep;
+  studyPlan?: StudyPlanData;
+  submissionMethod?: 'ONLINE' | 'PAPER';
+  savedAt?: number;
+}
+
 type ApplicationScreenAction =
-  | { application: StudentApplication; type: 'initialize' }
+  | {
+      application: StudentApplication;
+      cachedDraft?: CachedApplicationDraft | null;
+      type: 'initialize';
+    }
   | { criterionCode: string; ids: string[]; type: 'select' }
   | { criterionCode: string; ids: string[]; type: 'merge_select' }
   | { field: keyof ApplicationFormData; type: 'form_field'; value: unknown }
@@ -230,21 +245,44 @@ function applicationScreenReducer(
     case 'initialize': {
       const app = action.application;
       const serverPlan = app.studyPlan;
+      const cached = action.cachedDraft;
+
+      const baseForm = (app.applicationForm ??
+        state.applicationForm) as Partial<ApplicationFormData>;
+      const mergedForm = cached?.applicationForm
+        ? { ...baseForm, ...cached.applicationForm }
+        : baseForm;
+
+      const serverSelections = Object.fromEntries(
+        (app.selections ?? []).map((item) => [item.criterionCode, item.achievementIds]),
+      );
+      const mergedSelections = cached?.selections
+        ? { ...serverSelections, ...cached.selections }
+        : serverSelections;
+
+      const basePlan: StudyPlanData = {
+        ...state.studyPlan,
+        ...(serverPlan ?? {}),
+        items: Array.isArray(serverPlan?.items) ? serverPlan.items : [],
+      };
+      const mergedPlan: StudyPlanData = cached?.studyPlan
+        ? {
+            ...basePlan,
+            ...cached.studyPlan,
+            items:
+              Array.isArray(cached.studyPlan.items) && cached.studyPlan.items.length > 0
+                ? cached.studyPlan.items
+                : basePlan.items,
+          }
+        : basePlan;
+
       return {
         ...state,
-        applicationForm: app.applicationForm ?? state.applicationForm,
+        applicationForm: mergedForm as Record<string, unknown>,
         initialized: true,
-        selections: Object.fromEntries(
-          (app.selections ?? []).map((item) => [item.criterionCode, item.achievementIds]),
-        ),
-        // Nháp từ server có thể thiếu mảng items (studyPlan: {} khi sinh viên
-        // chưa điền bước 3): luôn chuẩn hóa để các chỗ đọc studyPlan.items an toàn.
-        studyPlan: {
-          ...state.studyPlan,
-          ...(serverPlan ?? {}),
-          items: Array.isArray(serverPlan?.items) ? serverPlan.items : [],
-        },
-        submissionMethod: app.submissionMethod ?? 'ONLINE',
+        selections: mergedSelections,
+        studyPlan: mergedPlan,
+        submissionMethod: cached?.submissionMethod ?? app.submissionMethod ?? 'ONLINE',
       };
     }
     case 'form_prefill': {
@@ -336,6 +374,7 @@ export function StudentApplicationStepper({
   initialTab = 'CRITERIA_INFO',
   onApplicationChanged,
 }: StudentApplicationStepperProps) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const isHistory = Boolean(applicationId);
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId));
@@ -347,8 +386,14 @@ export function StudentApplicationStepper({
   const prefillQuery = useQuery(applicationFormPrefillQueryOptions(cycleId));
   const myAchievementsQuery = useQuery(myAchievementsQueryOptions(true));
   const profileQuery = useQuery(myProfileQueryOptions(true));
+  const { user } = useRbac();
   const rawAchievements = myAchievementsQuery.data ?? achievements;
   const studentProfile = profileQuery.data ?? null;
+
+  const draftCacheKey = useMemo(
+    () => (cycleId ? `kstn_draft_cache_${cycleId}_${user?.id ?? 'me'}` : null),
+    [cycleId, user?.id],
+  );
 
   const hasPhone = Boolean(studentProfile?.phone?.trim());
   const hasDob = Boolean(studentProfile?.dateOfBirth?.trim());
@@ -428,7 +473,8 @@ export function StudentApplicationStepper({
   );
 
   // Opening a past attempt is read-only no matter what its status allows.
-  const readOnly = viewState ? viewState.readOnly || isHistory : false;
+  const isDraftRecord = application?.status === 'DRAFT';
+  const readOnly = viewState ? viewState.readOnly || (isHistory && !isDraftRecord) : false;
 
   const validation = useMemo(
     () =>
@@ -518,6 +564,14 @@ export function StudentApplicationStepper({
       return submitApplication(cycleId);
     },
     onSuccess: (submittedApp) => {
+      if (draftCacheKey) {
+        try {
+          localStorage.removeItem(draftCacheKey);
+        } catch {}
+      }
+      try {
+        localStorage.removeItem(`kstn_last_active_cycle_${user?.id ?? 'me'}`);
+      } catch {}
       queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), submittedApp);
       void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
     },
@@ -526,6 +580,11 @@ export function StudentApplicationStepper({
   const reapplyMutation = useMutation({
     mutationFn: () => reapplyApplication(cycleId),
     onSuccess: async (created) => {
+      if (draftCacheKey) {
+        try {
+          localStorage.removeItem(draftCacheKey);
+        } catch {}
+      }
       // The new draft has a new id; the rejected record stays in the history list.
       queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), created);
       await Promise.all([
@@ -573,7 +632,32 @@ export function StudentApplicationStepper({
     if (screen.initialized || !applicationQuery.isSuccess || !application) {
       return;
     }
-    dispatch({ application, type: 'initialize' });
+    let cachedDraft: CachedApplicationDraft | null = null;
+    if (
+      !readOnly &&
+      !isHistory &&
+      (!application.status || application.status === 'DRAFT') &&
+      draftCacheKey
+    ) {
+      try {
+        const raw = localStorage.getItem(draftCacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as CachedApplicationDraft;
+          const serverSavedTime = application.lastSavedAt
+            ? new Date(application.lastSavedAt).getTime()
+            : 0;
+          if (!parsed.savedAt || !serverSavedTime || parsed.savedAt >= serverSavedTime) {
+            cachedDraft = parsed;
+          } else {
+            localStorage.removeItem(draftCacheKey);
+          }
+        }
+      } catch {
+        // ignore parse/storage error
+      }
+    }
+
+    dispatch({ application, cachedDraft, type: 'initialize' });
     // Gộp marker khai báo mới ngay khi khởi tạo: cache nháp cũ (stale) không
     // được làm mất minh chứng vừa khai báo ở tab/form khác.
     if (!isHistory) {
@@ -594,16 +678,64 @@ export function StudentApplicationStepper({
       }
     }
     const initialStep =
-      !isHistory &&
-      application.status === 'DRAFT' &&
-      application.currentStepId &&
-      STEP_NUMBER_BY_ID[application.currentStepId]
-        ? STEP_NUMBER_BY_ID[application.currentStepId]
-        : (viewState?.initialStep ?? 1);
+      cachedDraft?.step && cachedDraft.step >= 1 && cachedDraft.step <= 4
+        ? cachedDraft.step
+        : application.status === 'DRAFT' &&
+            application.currentStepId &&
+            STEP_NUMBER_BY_ID[application.currentStepId]
+          ? STEP_NUMBER_BY_ID[application.currentStepId]
+          : (viewState?.initialStep ?? 1);
     dispatch({ step: initialStep, type: 'step' });
     // `initialStep` is derived from the status the record was initialized from.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [application, applicationQuery.isSuccess, screen.initialized]);
+  }, [
+    application,
+    applicationQuery.isSuccess,
+    cycleId,
+    draftCacheKey,
+    isHistory,
+    queryClient,
+    readOnly,
+    screen.initialized,
+    viewState?.initialStep,
+  ]);
+
+  // Tự động lưu cache nháp trên trình duyệt (client-side cache) khi người dùng đang điền hồ sơ.
+  // Giúp bảo lưu thông tin khi chuyển tab, chuyển trang hoặc vô tình reload mà chưa bấm Lưu nháp.
+  useEffect(() => {
+    if (!draftCacheKey || !screen.initialized || readOnly || isHistory) {
+      return;
+    }
+    if (application?.status && application.status !== 'DRAFT') {
+      try {
+        localStorage.removeItem(draftCacheKey);
+      } catch {}
+      return;
+    }
+    const payload: CachedApplicationDraft = {
+      applicationForm: screen.applicationForm as Partial<ApplicationFormData>,
+      selections: screen.selections,
+      step: screen.step,
+      studyPlan: screen.studyPlan,
+      submissionMethod: screen.submissionMethod,
+      savedAt: Date.now(),
+    };
+    try {
+      localStorage.setItem(draftCacheKey, JSON.stringify(payload));
+    } catch {
+      // ignore storage error
+    }
+  }, [
+    application?.status,
+    draftCacheKey,
+    isHistory,
+    readOnly,
+    screen.applicationForm,
+    screen.initialized,
+    screen.selections,
+    screen.step,
+    screen.studyPlan,
+    screen.submissionMethod,
+  ]);
 
   // Tab nộp minh chứng báo về qua localStorage marker: gộp id mới tạo vào đúng
   // tiêu chí (cộng thêm, không xóa lựa chọn hiện có) rồi tải lại kho thành tích.
@@ -684,18 +816,14 @@ export function StudentApplicationStepper({
             ? studyPlan.items
             : [
                 {
+                  endDate: '',
                   expectedOutcome: '',
                   goals: '',
                   id: 'stage-1',
                   notes: '',
-                  stage: 'Học kỳ 5 (Năm 3)',
-                },
-                {
-                  expectedOutcome: '',
-                  goals: '',
-                  id: 'stage-2',
-                  notes: '',
-                  stage: 'Học kỳ 6 (Năm 3)',
+                  stage: '',
+                  startDate: '',
+                  title: '',
                 },
               ],
         programName: studyPlan.programName || cycle.programName || cycle.name || '',
@@ -752,8 +880,24 @@ export function StudentApplicationStepper({
       return;
     }
     setShowFormErrors(false);
-    dispatch({ step: (step + 1) as ApplicationStep, type: 'step' });
+    const nextStep = (step + 1) as ApplicationStep;
+    dispatch({ step: nextStep, type: 'step' });
     scrollToStepperTop();
+
+    if (!readOnly && application?.id && application.status === 'DRAFT') {
+      const nextStepId = STEP_ID_BY_NUMBER[nextStep];
+      void saveApplicationDraft(cycleId, {
+        ...applicationPayload,
+        currentStepId: nextStepId,
+      })
+        .then((savedApp) => {
+          queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
+          void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
+        })
+        .catch(() => {
+          // Bỏ qua lỗi ngầm khi tự động đồng bộ bước
+        });
+    }
   };
 
   const handleExportPdf = async () => {
@@ -830,11 +974,14 @@ export function StudentApplicationStepper({
     }
 
     try {
-      await submitMutation.mutateAsync(generatedPdfFileId);
+      const submittedApp = await submitMutation.mutateAsync(generatedPdfFileId);
       dispatch({ step: 4, type: 'step' });
       await onApplicationChanged();
       notification.success('Đã nộp hồ sơ xét tuyển thành công!');
       scrollToStepperTop();
+      router.push(
+        `/dashboard/applications?id=${encodeURIComponent(submittedApp?.id || cycleId)}&cycleId=${encodeURIComponent(cycleId)}`,
+      );
     } catch (error: unknown) {
       const response = (error as { response?: { data?: Record<string, unknown> } })?.response?.data;
       const code = response?.code as string | undefined;
@@ -869,11 +1016,9 @@ export function StudentApplicationStepper({
   }
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
-  const busy =
-    isSubmittingApplication ||
-    submitMutation.isPending ||
-    reapplyMutation.isPending ||
-    saveDraftMutation.isPending;
+  const isSubmitting =
+    isSubmittingApplication || submitMutation.isPending || reapplyMutation.isPending;
+  const busy = isSubmitting || saveDraftMutation.isPending;
 
   if (applicationQuery.isError) {
     return (
@@ -999,7 +1144,15 @@ export function StudentApplicationStepper({
                       </>
                     ) : (
                       <Button
-                        onClick={() => setActiveTab('APPLY_STEPPER')}
+                        onClick={() => {
+                          if (submitted && !isSupplementMode && !requiresCriteriaResubmission) {
+                            router.push(
+                              `/dashboard/applications?id=${encodeURIComponent(application?.id || cycleId)}&cycleId=${encodeURIComponent(cycleId)}`,
+                            );
+                            return;
+                          }
+                          setActiveTab('APPLY_STEPPER');
+                        }}
                         className={`cursor-pointer font-semibold text-white shadow-xs ${
                           requiresCriteriaResubmission
                             ? 'bg-orange-600 hover:bg-orange-700'
@@ -1762,7 +1915,7 @@ export function StudentApplicationStepper({
                         onClick={() => void handleSubmit()}
                         className="bg-accent hover:bg-accent-strong text-white"
                       >
-                        {busy ? (
+                        {isSubmitting ? (
                           <LoaderCircle className="mr-1.5 size-4 animate-spin" />
                         ) : (
                           <Send className="mr-1.5 size-4" />

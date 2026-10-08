@@ -2450,20 +2450,33 @@ function StudentApplicationsView() {
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-center">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                const targetId = app.id ?? app.cycleId;
-                                router.push(
-                                  `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
-                                );
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className="border-accent/30 text-accent hover:bg-accent h-8 px-3 text-xs font-semibold shadow-2xs hover:text-white"
-                            >
-                              <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
-                            </Button>
+                            {app.status === 'DRAFT' ? (
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-2xs"
+                              >
+                                <Edit className="mr-1.5 size-3.5" /> Tiếp tục nộp hồ sơ
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  const targetId = app.id ?? app.cycleId;
+                                  router.push(
+                                    `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
+                                  );
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                className="border-accent/30 text-accent hover:bg-accent h-8 px-3 text-xs font-semibold shadow-2xs hover:text-white"
+                              >
+                                <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       );

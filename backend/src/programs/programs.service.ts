@@ -525,7 +525,23 @@ export class ProgramsService {
       return { majorCode: { $in: user.majorCodes.length ? user.majorCodes : ['__NONE__'] } };
     }
     if (roles.includes('KSTN_PROGRAM_COORDINATOR')) {
-      return { _id: { $in: user.programIds.length ? user.programIds : ['__NONE__'] } };
+      const orConditions: Array<Record<string, unknown>> = [];
+      if (user.majorCodes?.length) {
+        orConditions.push({ majorCode: { $in: user.majorCodes } });
+      }
+      if (user.programIds?.length) {
+        orConditions.push({ _id: { $in: user.programIds } });
+      }
+      if (orConditions.length === 1) {
+        return orConditions[0] as ProgramScopeFilter;
+      }
+      if (orConditions.length > 1) {
+        return { $or: orConditions } as ProgramScopeFilter;
+      }
+      if (user.facultyCodes?.length) {
+        return { facultyCode: { $in: user.facultyCodes } };
+      }
+      return { _id: { $in: ['__NONE__'] } };
     }
     return { status: 'ACTIVE' };
   }

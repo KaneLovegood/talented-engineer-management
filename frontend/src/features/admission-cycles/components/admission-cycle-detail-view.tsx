@@ -1164,9 +1164,9 @@ export function AdmissionCycleDetailView({
                       <div>
                         <p className="font-semibold">Không thể kết thúc sớm!</p>
                         <p className="mt-0.5 leading-relaxed text-rose-700">
-                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa duyệt hoặc
-                          đang chờ bổ sung. Bạn phải xử lý xong toàn bộ hồ sơ trước khi có thể kết
-                          thúc đợt thủ công.
+                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa duyệt hoặc đang chờ bổ
+                          sung. Bạn phải xử lý xong toàn bộ hồ sơ trước khi có thể kết thúc đợt thủ
+                          công.
                         </p>
                       </div>
                     </div>

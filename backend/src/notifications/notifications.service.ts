@@ -851,6 +851,19 @@ export class NotificationsService implements OnModuleInit {
     });
   }
 
+  async deleteNotification(user: AuthUser, notificationId: string): Promise<void> {
+    await this.notificationModel.deleteOne({
+      _id: notificationId,
+      recipientUserId: user.id,
+    });
+  }
+
+  async deleteAllNotifications(user: AuthUser): Promise<void> {
+    await this.notificationModel.deleteMany({
+      recipientUserId: user.id,
+    });
+  }
+
   // ─── Mapping ───────────────────────────────────────────────────────
 
   private toResponse(doc: NotificationDocument): NotificationResponse {

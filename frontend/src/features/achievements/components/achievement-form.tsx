@@ -288,7 +288,7 @@ export function AchievementForm({
         const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
         if (version && type?.schemas && type.schemas.length > 0) {
           const matched = type.schemas.find((s) => s.version === version);
-          if (matched && matched.fields?.length) {
+          if (matched?.fields?.length) {
             fields = matched.fields;
           }
         }

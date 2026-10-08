@@ -5,17 +5,17 @@ import { PenTool } from 'lucide-react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { DetailSkeleton } from '@/components/ui/skeleton';
+import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '@/features/admission-cycles/types/application-form-template.types';
+import { updateRuleSetFormTemplate } from '@/features/scoring/api/scoring.api';
 import {
   ApplicationFormCanvas,
   type ApplicationFormCanvasHost,
 } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
-import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '@/features/admission-cycles/types/application-form-template.types';
-import { updateRuleSetFormTemplate } from '@/features/scoring/api/scoring.api';
 import {
   ruleSetFormTemplateQueryOptions,
   scoringQueryKeys,
 } from '@/features/scoring/hooks/scoring.queries';
-import type { ScoringRuleSet, EvaluationCriterion } from '@/features/scoring/types/scoring.types';
+import type { EvaluationCriterion, ScoringRuleSet } from '@/features/scoring/types/scoring.types';
 import { notification } from '@/lib/notification';
 
 import { Page } from './views/scoring-criteria-subviews';

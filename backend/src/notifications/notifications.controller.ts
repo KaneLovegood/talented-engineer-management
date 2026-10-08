@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Patch, Res, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Patch, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 
 import type { AuthUser } from '../auth/auth.types';
@@ -58,5 +58,15 @@ export class NotificationsController {
   @Patch('mark-all-read')
   async markAllRead(@CurrentUser() user: AuthUser): Promise<void> {
     await this.notificationsService.markAllRead(user);
+  }
+
+  @Delete(':id')
+  async deleteNotification(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<void> {
+    await this.notificationsService.deleteNotification(user, id);
+  }
+
+  @Delete()
+  async deleteAllNotifications(@CurrentUser() user: AuthUser): Promise<void> {
+    await this.notificationsService.deleteAllNotifications(user);
   }
 }

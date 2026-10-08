@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { CalendarX2, Clock, GraduationCap } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,7 @@ export function AdmissionCycleList({
   selectedCycleId: externalSelectedCycleId,
   onSelectCycleId,
 }: AdmissionCycleListProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const cycleIdParam = searchParams.get('cycleId');
 
@@ -208,6 +209,12 @@ export function AdmissionCycleList({
             <article
               key={cycle.id}
               onClick={() => {
+                if (isSubmitted) {
+                  router.push(
+                    `/dashboard/applications?id=${encodeURIComponent(app?.id || cycle.id)}&cycleId=${encodeURIComponent(cycle.id)}`,
+                  );
+                  return;
+                }
                 setSelectedCycleId(cycle.id);
                 setInitialStepperTab(entryTab);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -295,6 +302,12 @@ export function AdmissionCycleList({
                         type="button"
                         size="sm"
                         variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(
+                            `/dashboard/applications?id=${encodeURIComponent(app?.id || cycle.id)}&cycleId=${encodeURIComponent(cycle.id)}`,
+                          );
+                        }}
                         className="mt-1 cursor-pointer border-slate-300"
                       >
                         Xem hồ sơ
@@ -317,6 +330,14 @@ export function AdmissionCycleList({
                       <Button
                         type="button"
                         size="sm"
+                        onClick={(e) => {
+                          if (!viewState.canReapply) {
+                            e.stopPropagation();
+                            router.push(
+                              `/dashboard/applications?id=${encodeURIComponent(app?.id || cycle.id)}&cycleId=${encodeURIComponent(cycle.id)}`,
+                            );
+                          }
+                        }}
                         className="bg-accent hover:bg-accent-strong mt-1 cursor-pointer text-white"
                       >
                         {viewState.canReapply ? 'Chỉnh sửa hồ sơ' : 'Xem chi tiết'}

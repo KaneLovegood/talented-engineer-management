@@ -434,9 +434,7 @@ export class ProgramCyclesService {
         if (ruleSet) {
           scoringRuleSetName = ruleSet.name;
           const candidate = ruleSet.applicationFormTemplate as
-            | { blocks?: unknown }
-            | null
-            | undefined;
+            { blocks?: unknown } | null | undefined;
           if (
             candidate &&
             typeof candidate === 'object' &&
@@ -918,20 +916,78 @@ export class ProgramCyclesService {
       .sort({ createdAt: -1 })
       .lean()
       .exec();
-    return this.currentAttemptsOf(applications).map((application) => ({
-      attemptNumber: application.attemptNumber ?? 1,
-      decisionReason: application.decisionReason ?? null,
-      enrollmentId: application.enrollmentId ?? null,
-      hasSubmittedSuccessfully: hasSubmittedSuccessfully(application),
-      id: application._id,
-      paperReceivedAt: application.paperReceivedAt?.toISOString() ?? null,
-      requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
-      sourceApplicationId: application.sourceApplicationId ?? null,
-      status: application.status,
-      studentId: application.studentId,
-      submissionMethod: application.submissionMethod,
-      submittedAt: application.submittedAt?.toISOString() ?? null,
-    }));
+    const currentAttempts = this.currentAttemptsOf(applications);
+    const studentIds = Array.from(
+      new Set(currentAttempts.map((app) => app.studentId).filter(Boolean)),
+    );
+    const studentUsers =
+      studentIds.length && typeof this.authUserModel?.find === 'function'
+        ? await this.authUserModel
+            .find({ _id: { $in: studentIds } })
+            .select({ _id: 1, name: 1, institutionalCode: 1 })
+            .lean()
+            .exec()
+        : [];
+    const studentMap = new Map(studentUsers.map((u) => [String(u._id), u]));
+
+    return currentAttempts.map((application) => {
+      const student = studentMap.get(String(application.studentId));
+      const appForm = application.applicationForm as Record<string, any> | null;
+      const snapshot = application.studentProfileSnapshot as Record<string, any> | null;
+      const studentName =
+        student?.name || appForm?.fullName || snapshot?.fullName || snapshot?.name || 'Sinh viên';
+      const studentCode =
+        student?.institutionalCode ||
+        appForm?.studentCode ||
+        snapshot?.studentCode ||
+        snapshot?.institutionalCode ||
+        '—';
+
+      let score: number | null = null;
+      if (application.totalScore !== undefined && application.totalScore !== null) {
+        const rawScore =
+          typeof application.totalScore === 'object' &&
+          '$numberDecimal' in (application.totalScore as any)
+            ? (application.totalScore as any).$numberDecimal
+            : (application.totalScore.toString?.() ?? String(application.totalScore));
+        const parsed = Number(rawScore);
+        if (!isNaN(parsed)) {
+          score = parsed;
+        }
+      }
+      if (
+        (score === null || score === 0) &&
+        Array.isArray(application.scoreBreakdown) &&
+        application.scoreBreakdown.length > 0
+      ) {
+        const sum = application.scoreBreakdown.reduce(
+          (acc: number, row: any) => acc + (Number(row.score) || 0),
+          0,
+        );
+        if (sum > 0) {
+          score = Math.round(sum * 100) / 100;
+        }
+      }
+
+      return {
+        attemptNumber: application.attemptNumber ?? 1,
+        decisionReason: application.decisionReason ?? null,
+        enrollmentId: application.enrollmentId ?? null,
+        hasSubmittedSuccessfully: hasSubmittedSuccessfully(application),
+        id: application._id,
+        paperReceivedAt: application.paperReceivedAt?.toISOString() ?? null,
+        requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
+        sourceApplicationId: application.sourceApplicationId ?? null,
+        status: application.status,
+        studentId: application.studentId,
+        studentName,
+        studentCode,
+        score,
+        totalScore: score,
+        submissionMethod: application.submissionMethod,
+        submittedAt: application.submittedAt?.toISOString() ?? null,
+      };
+    });
   }
 
   async recordPaperApplication(user: AuthUser, cycleId: string, dto: RecordPaperApplicationDto) {

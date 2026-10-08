@@ -126,18 +126,21 @@ export function StudyPlanDocument({
           <table className="w-full border-collapse border border-slate-400 text-left text-xs">
             <thead>
               <tr className="bg-slate-100 text-center font-bold text-slate-800">
-                <th className="w-12 border border-slate-400 p-2 text-center">STT</th>
+                <th className="w-10 border border-slate-400 p-2 text-center">STT</th>
+                <th className="w-36 border border-slate-400 p-2 text-center">
+                  Thời gian thực hiện
+                </th>
                 <th className="border border-slate-400 p-2 text-center">
                   Kế hoạch / Nội dung học tập
                 </th>
-                <th className="w-64 border border-slate-400 p-2 text-center">Kết quả dự kiến</th>
+                <th className="w-48 border border-slate-400 p-2 text-center">Kết quả dự kiến</th>
               </tr>
             </thead>
             <tbody>
               {items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={3}
+                    colSpan={4}
                     className="border border-slate-400 p-6 text-center text-slate-400 italic"
                   >
                     Chưa có thông tin kế hoạch học tập.
@@ -149,24 +152,31 @@ export function StudyPlanDocument({
                     <td className="border border-slate-400 p-2 text-center font-medium text-slate-600">
                       {index + 1}
                     </td>
-                    <td className="border border-slate-400 p-2 leading-relaxed text-slate-900">
-                      {(item.title || item.stage) && (
-                        <div className="font-semibold text-slate-900">
-                          {item.title || item.stage}
+                    <td className="border border-slate-400 p-2 text-xs text-slate-800">
+                      {item.startDate || item.endDate ? (
+                        <div className="space-y-0.5">
+                          <div>
+                            <span className="text-[11px] text-slate-500">Từ:</span>{' '}
+                            {item.startDate ? item.startDate.split('-').reverse().join('/') : '—'}
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-slate-500">Đến:</span>{' '}
+                            {item.endDate ? item.endDate.split('-').reverse().join('/') : '—'}
+                          </div>
                         </div>
+                      ) : (
+                        <span className="text-slate-400">—</span>
                       )}
-                      {(item.startDate || item.endDate) && (
-                        <div className="text-[11px] text-slate-600 italic">
-                          Thời gian:{' '}
-                          {item.startDate ? item.startDate.split('-').reverse().join('/') : '—'} đến{' '}
-                          {item.endDate ? item.endDate.split('-').reverse().join('/') : '—'}
-                        </div>
-                      )}
-                      <div className="whitespace-pre-line text-slate-800">
-                        {item.description || item.goals || '—'}
-                      </div>
                     </td>
                     <td className="border border-slate-400 p-2 leading-relaxed text-slate-900">
+                      {item.title && item.title !== (item.description || item.goals) && (
+                        <div className="font-semibold text-slate-900">{item.title}</div>
+                      )}
+                      <div className="whitespace-pre-line text-slate-800">
+                        {item.description || item.goals || item.title || '—'}
+                      </div>
+                    </td>
+                    <td className="border border-slate-400 p-2 leading-relaxed whitespace-pre-line text-slate-900">
                       {item.expectedOutcome || '—'}
                     </td>
                   </tr>
