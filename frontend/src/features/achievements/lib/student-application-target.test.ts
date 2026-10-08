@@ -22,6 +22,17 @@ describe('resolveStudentApplicationTarget', () => {
     ).toEqual({ applicationId: 'application-a', cycleId: 'cycle-c', kind: 'HISTORY' });
   });
 
+  it('resolves a draft application id to CURRENT attempt', () => {
+    expect(
+      resolveStudentApplicationTarget({
+        applications: [{ cycleId: 'cycle-c', id: 'app-draft', status: 'DRAFT' }],
+        cycleId: 'cycle-c',
+        id: 'app-draft',
+        isPending: false,
+      }),
+    ).toEqual({ cycleId: 'cycle-c', kind: 'CURRENT' });
+  });
+
   it('resolves an exact application id without a cycle parameter', () => {
     expect(
       resolveStudentApplicationTarget({

@@ -21,6 +21,7 @@ import type {
   UpdateCriterionTemplateInput,
   UpdateRuleSetInput,
 } from '@/features/scoring/types/scoring.types';
+import { getApiErrorMessage } from '@/lib/api-error';
 
 export async function listCriterionTemplates(): Promise<CriterionTemplateResponse[]> {
   return (await apiClient.get<CriterionTemplateResponse[]>('/scoring/criterion-templates')).data;
@@ -315,5 +316,7 @@ export function scoringErrorMessage(error: unknown): string {
   if (Array.isArray(body?.message)) {
     return body.message.join(' ');
   }
-  return body?.message ?? 'Không thể kết nối đến máy chủ.';
+  return typeof body?.message === 'string' && body.message.trim()
+    ? body.message
+    : getApiErrorMessage(error);
 }

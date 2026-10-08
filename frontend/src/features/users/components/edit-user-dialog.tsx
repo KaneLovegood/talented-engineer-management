@@ -419,8 +419,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
           onConfirm={() => resetPasswordMutation.mutate()}
           isLoading={resetPasswordMutation.isPending}
           title="Xác nhận cấp lại mật khẩu"
-          description={`Bạn muốn cấp lại mật khẩu cho tài khoản "${user.name}" (${user.institutionalCode})?`}
-          note={`Mật khẩu mới sẽ được tạo ngẫu nhiên và gửi trực tiếp về email ${user.email}.`}
+          description="Bạn muốn cấp lại mật khẩu cho tài khoản này?"
           confirmText="Xác nhận"
           cancelText="Hủy"
           variant="warning"
@@ -444,8 +443,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
           }}
           isLoading={updateMutation.isPending}
           title="Khóa tài khoản người dùng"
-          description={`Bạn có chắc chắn muốn khóa tài khoản "${user.name}" (${user.institutionalCode})?`}
-          note="Tất cả các phiên làm việc của tài khoản này sẽ bị hủy ngay lập tức và email thông báo sẽ được gửi cho người dùng."
+          description="Bạn có chắc chắn muốn khóa tài khoản này?"
           confirmText="Xác nhận khóa"
           cancelText="Hủy"
           variant="danger"

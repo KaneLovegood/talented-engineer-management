@@ -360,21 +360,27 @@ export function CriteriaAppraisalTableView({
     return '—';
   };
 
-  // Sorting state
-  const [sortColumn, setSortColumn] = useState<string>('score');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  // Sorting state (3 trạng thái: nhấn lần 1 giảm dần -> lần 2 tăng dần -> lần 3 không sắp xếp)
+  const [sortColumn, setSortColumn] = useState<string | null>('score');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>('desc');
 
   const handleSort = (columnKey: string) => {
-    if (sortColumn === columnKey) {
-      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    if (sortColumn !== columnKey) {
+      setSortColumn(columnKey);
+      setSortDirection('desc');
+    } else if (sortDirection === 'desc') {
+      setSortDirection('asc');
+    } else if (sortDirection === 'asc') {
+      setSortColumn(null);
+      setSortDirection(null);
     } else {
       setSortColumn(columnKey);
-      setSortDirection(columnKey === 'score' ? 'desc' : 'asc');
+      setSortDirection('desc');
     }
   };
 
   const renderSortIcon = (columnKey: string) => {
-    if (sortColumn !== columnKey) {
+    if (sortColumn !== columnKey || !sortDirection) {
       return (
         <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
       );
@@ -419,52 +425,54 @@ export function CriteriaAppraisalTableView({
     });
 
     // Dynamic sort
-    filtered.sort((a, b) => {
-      const subA = a.criterionSubmissions?.[activeCriterion.code];
-      const subB = b.criterionSubmissions?.[activeCriterion.code];
-      let cmp: number;
+    if (sortColumn && sortDirection) {
+      filtered.sort((a, b) => {
+        const subA = a.criterionSubmissions?.[activeCriterion.code];
+        const subB = b.criterionSubmissions?.[activeCriterion.code];
+        let cmp: number;
 
-      if (sortColumn === 'score') {
-        const scoreA = Number(subA?.activeScore ?? subA?.autoScore) || 0;
-        const scoreB = Number(subB?.activeScore ?? subB?.autoScore) || 0;
-        cmp = scoreA - scoreB;
-      } else if (sortColumn === 'studentCode') {
-        cmp = (a.studentCode || '').localeCompare(b.studentCode || '', 'vi', { numeric: true });
-      } else if (sortColumn === 'studentName') {
-        cmp = (a.studentName || '').localeCompare(b.studentName || '', 'vi', {
-          sensitivity: 'base',
-        });
-      } else if (sortColumn === 'evidence') {
-        const countA = subA?.files?.length || 0;
-        const countB = subB?.files?.length || 0;
-        cmp = countA - countB;
-      } else if (sortColumn === 'reviewStatus') {
-        const stA = subA?.reviewStatus || '';
-        const stB = subB?.reviewStatus || '';
-        cmp = stA.localeCompare(stB);
-      } else {
-        // Dynamic criterion attribute field
-        const valA = resolveAttributeValue(
-          subA?.attributes?.[sortColumn],
-          { key: sortColumn },
-          subA,
-        );
-        const valB = resolveAttributeValue(
-          subB?.attributes?.[sortColumn],
-          { key: sortColumn },
-          subB,
-        );
-        const numA = Number(valA);
-        const numB = Number(valB);
-        if (!isNaN(numA) && !isNaN(numB)) {
-          cmp = numA - numB;
+        if (sortColumn === 'score') {
+          const scoreA = Number(subA?.activeScore ?? subA?.autoScore) || 0;
+          const scoreB = Number(subB?.activeScore ?? subB?.autoScore) || 0;
+          cmp = scoreA - scoreB;
+        } else if (sortColumn === 'studentCode') {
+          cmp = (a.studentCode || '').localeCompare(b.studentCode || '', 'vi', { numeric: true });
+        } else if (sortColumn === 'studentName') {
+          cmp = (a.studentName || '').localeCompare(b.studentName || '', 'vi', {
+            sensitivity: 'base',
+          });
+        } else if (sortColumn === 'evidence') {
+          const countA = subA?.files?.length || 0;
+          const countB = subB?.files?.length || 0;
+          cmp = countA - countB;
+        } else if (sortColumn === 'reviewStatus') {
+          const stA = subA?.reviewStatus || '';
+          const stB = subB?.reviewStatus || '';
+          cmp = stA.localeCompare(stB);
         } else {
-          cmp = valA.localeCompare(valB, 'vi', { numeric: true });
+          // Dynamic criterion attribute field
+          const valA = resolveAttributeValue(
+            subA?.attributes?.[sortColumn],
+            { key: sortColumn },
+            subA,
+          );
+          const valB = resolveAttributeValue(
+            subB?.attributes?.[sortColumn],
+            { key: sortColumn },
+            subB,
+          );
+          const numA = Number(valA);
+          const numB = Number(valB);
+          if (!isNaN(numA) && !isNaN(numB)) {
+            cmp = numA - numB;
+          } else {
+            cmp = valA.localeCompare(valB, 'vi', { numeric: true });
+          }
         }
-      }
 
-      return sortDirection === 'asc' ? cmp : -cmp;
-    });
+        return sortDirection === 'asc' ? cmp : -cmp;
+      });
+    }
 
     return filtered;
   }, [rows, activeCriterion, searchTerm, reviewStatusFilter, sortColumn, sortDirection]);

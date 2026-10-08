@@ -1445,8 +1445,7 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
         <div className="border-b border-slate-100 pb-3">
           {!isDraft && (
             <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-800">
-              <span className="font-semibold">Chế độ chỉ xem:</span>{' '}
-              {host.readOnlyHint}
+              <span className="font-semibold">Chế độ chỉ xem:</span> {host.readOnlyHint}
             </div>
           )}
 

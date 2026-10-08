@@ -2,16 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, UserPlus, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { createUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
 import type { UserStatus } from '../types/users.types';
+import { isFacultyLevelRole, isUniversityLevelRole } from './users-management-view';
 
 const ROLE_LABELS: Record<RoleCode, string> = {
   STUDENT: 'Sinh viên',
@@ -30,17 +32,52 @@ interface CreateUserDialogProps {
 }
 
 export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
+  const { user, isSystemAdmin } = useRbac();
   const queryClient = useQueryClient();
   const optionsQuery = useQuery(userCreationOptionsQueryOptions());
   const options = optionsQuery.data;
+
+  const isAllScopeUser = isSystemAdmin || Boolean(user?.roleCodes?.some(isUniversityLevelRole));
+  const isFacultyScopeUser = !isAllScopeUser && Boolean(user?.roleCodes?.some(isFacultyLevelRole));
+  const isMajorScopeUser =
+    !isAllScopeUser &&
+    !isFacultyScopeUser &&
+    Boolean(user?.roleCodes?.some((r) => r === 'MAJOR_HEAD' || r === 'KSTN_PROGRAM_COORDINATOR'));
+
+  const defaultFaculty = !isAllScopeUser ? (user?.facultyCodes?.[0] ?? '') : '';
+  const defaultMajor = isMajorScopeUser ? (user?.majorCodes?.[0] ?? '') : '';
+
+  const allowedRoles = useMemo<RoleCode[]>(() => {
+    if (isAllScopeUser) {
+      return ROLE_CODES as unknown as RoleCode[];
+    }
+    if (isFacultyScopeUser) {
+      return (ROLE_CODES as unknown as RoleCode[]).filter((r) => !isUniversityLevelRole(r));
+    }
+    if (isMajorScopeUser) {
+      return ['STUDENT'] as RoleCode[];
+    }
+    return ['STUDENT'] as RoleCode[];
+  }, [isAllScopeUser, isFacultyScopeUser, isMajorScopeUser]);
 
   const [institutionalCode, setInstitutionalCode] = useState('');
   const [name, setName] = useState('');
   const [institutionalEmail, setInstitutionalEmail] = useState('');
   const [role, setRole] = useState<RoleCode>('STUDENT');
-  const [selectedFaculty, setSelectedFaculty] = useState<string>('');
-  const [selectedMajor, setSelectedMajor] = useState<string>('');
+  const [selectedFaculty, setSelectedFaculty] = useState<string>(defaultFaculty);
+  const [selectedMajor, setSelectedMajor] = useState<string>(defaultMajor);
   const [status, setStatus] = useState<UserStatus>('ACTIVE');
+
+  useEffect(() => {
+    if (isOpen) {
+      if (!isAllScopeUser && user?.facultyCodes?.[0]) {
+        setSelectedFaculty(user.facultyCodes[0]);
+      }
+      if (isMajorScopeUser && user?.majorCodes?.[0]) {
+        setSelectedMajor(user.majorCodes[0]);
+      }
+    }
+  }, [isOpen, isAllScopeUser, isMajorScopeUser, user]);
 
   const createMutation = useMutation({
     mutationFn: createUser,
@@ -56,25 +93,38 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     },
   });
 
-  const facultyOptions = useMemo<SearchableSelectOption[]>(
-    () =>
-      options?.faculties.map((f) => ({
-        value: f.code,
-        label: f.name,
-        sublabel: f.code,
-      })) ?? [],
-    [options?.faculties],
-  );
+  const facultyOptions = useMemo<SearchableSelectOption[]>(() => {
+    let list = options?.faculties ?? [];
+    if (!isAllScopeUser && user?.facultyCodes?.length) {
+      const filtered = list.filter((f) => user.facultyCodes.includes(f.code));
+      if (filtered.length > 0) {
+        list = filtered;
+      }
+    }
+    return list.map((f) => ({
+      value: f.code,
+      label: f.name,
+      sublabel: f.code,
+    }));
+  }, [options?.faculties, isAllScopeUser, user?.facultyCodes]);
 
   const majorOptions = useMemo<SearchableSelectOption[]>(() => {
-    const list = options?.majors ?? [];
-    const filtered = selectedFaculty ? list.filter((m) => m.facultyCode === selectedFaculty) : list;
-    return filtered.map((m) => ({
+    let list = options?.majors ?? [];
+    if (selectedFaculty) {
+      list = list.filter((m) => m.facultyCode === selectedFaculty);
+    }
+    if (isMajorScopeUser && user?.majorCodes?.length) {
+      const filtered = list.filter((m) => user.majorCodes.includes(m.code));
+      if (filtered.length > 0) {
+        list = filtered;
+      }
+    }
+    return list.map((m) => ({
       value: m.code,
       label: m.name,
       sublabel: m.code,
     }));
-  }, [options?.majors, selectedFaculty]);
+  }, [options?.majors, selectedFaculty, isMajorScopeUser, user?.majorCodes]);
 
   const handleFacultyChange = (newFaculty: string) => {
     setSelectedFaculty(newFaculty);
@@ -101,8 +151,8 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     setName('');
     setInstitutionalEmail('');
     setRole('STUDENT');
-    setSelectedFaculty('');
-    setSelectedMajor('');
+    setSelectedFaculty(defaultFaculty);
+    setSelectedMajor(defaultMajor);
     setStatus('ACTIVE');
     onClose();
   };
@@ -213,7 +263,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                 onChange={(e) => setRole(e.target.value as RoleCode)}
                 className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
               >
-                {ROLE_CODES.map((roleCode) => (
+                {allowedRoles.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>
                     {ROLE_LABELS[roleCode]}
                   </option>

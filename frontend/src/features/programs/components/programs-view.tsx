@@ -114,9 +114,7 @@ export function ProgramsView() {
     cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
-    tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault(
-      'all',
-    ),
+    tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault('all'),
     year: parseAsString.withDefault('ALL'),
   });
 

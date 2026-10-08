@@ -12,6 +12,7 @@ import { AdmissionCycleList } from '@/features/achievements/components/admission
 import {
   achievementQueryKeys,
   myAchievementsQueryOptions,
+  myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { useViewportActivation } from '@/hooks/use-viewport-activation';
@@ -23,16 +24,73 @@ export function CyclesView() {
   const searchParams = useSearchParams();
   const cycleIdParam = searchParams.get('cycleId');
 
-  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(cycleIdParam);
+  const activeCycleStorageKey = user?.id
+    ? `kstn_last_active_cycle_${user.id}`
+    : 'kstn_last_active_cycle_me';
 
-  useEffect(() => {
-    if (cycleIdParam) {
-      setSelectedCycleId(cycleIdParam);
-    }
-  }, [cycleIdParam]);
+  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(cycleIdParam);
 
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const hasReadPermission = canRead('ACHIEVEMENT');
+
+  const applicationsQuery = useQuery({
+    ...myApplicationsQueryOptions(),
+    enabled: hasReadPermission && isStudent,
+  });
+  const applications = applicationsQuery.data ?? [];
+
+  useEffect(() => {
+    if (cycleIdParam) {
+      if (applications.length > 0) {
+        const matchingApp = applications.find(
+          (a) => a.cycleId.toLowerCase() === cycleIdParam.toLowerCase(),
+        );
+        if (
+          matchingApp &&
+          matchingApp.status !== 'DRAFT' &&
+          matchingApp.status !== 'NEEDS_SUPPLEMENT'
+        ) {
+          try {
+            localStorage.removeItem(activeCycleStorageKey);
+          } catch {}
+          router.replace(
+            `/dashboard/applications?id=${encodeURIComponent(matchingApp.id || matchingApp.cycleId)}&cycleId=${encodeURIComponent(cycleIdParam)}`,
+          );
+          return;
+        }
+      }
+      setSelectedCycleId(cycleIdParam);
+      try {
+        localStorage.setItem(activeCycleStorageKey, cycleIdParam);
+      } catch {}
+    } else {
+      try {
+        const cached = localStorage.getItem(activeCycleStorageKey);
+        if (cached) {
+          const matchingApp = applications.find(
+            (a) => a.cycleId.toLowerCase() === cached.toLowerCase(),
+          );
+          if (
+            matchingApp &&
+            matchingApp.status !== 'DRAFT' &&
+            matchingApp.status !== 'NEEDS_SUPPLEMENT'
+          ) {
+            try {
+              localStorage.removeItem(activeCycleStorageKey);
+            } catch {}
+            setSelectedCycleId(null);
+          } else {
+            setSelectedCycleId(cached);
+            router.replace(`/dashboard/cycles?cycleId=${encodeURIComponent(cached)}`);
+          }
+        } else {
+          setSelectedCycleId(null);
+        }
+      } catch {
+        setSelectedCycleId(null);
+      }
+    }
+  }, [activeCycleStorageKey, applications, cycleIdParam, router]);
 
   const achievementsQuery = useQuery({
     ...myAchievementsQueryOptions(isStudent),
@@ -46,10 +104,11 @@ export function CyclesView() {
   }
 
   const handleBack = () => {
+    try {
+      localStorage.removeItem(activeCycleStorageKey);
+    } catch {}
     setSelectedCycleId(null);
-    if (cycleIdParam) {
-      router.replace('/dashboard/cycles');
-    }
+    router.replace('/dashboard/cycles');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -79,7 +138,15 @@ export function CyclesView() {
               selectedCycleId={selectedCycleId}
               onSelectCycleId={(id) => {
                 setSelectedCycleId(id);
-                if (!id && cycleIdParam) {
+                if (id) {
+                  try {
+                    localStorage.setItem(activeCycleStorageKey, id);
+                  } catch {}
+                  router.replace(`/dashboard/cycles?cycleId=${encodeURIComponent(id)}`);
+                } else {
+                  try {
+                    localStorage.removeItem(activeCycleStorageKey);
+                  } catch {}
                   router.replace('/dashboard/cycles');
                 }
               }}

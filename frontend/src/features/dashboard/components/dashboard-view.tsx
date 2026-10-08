@@ -7,6 +7,7 @@ import {
   CalendarDays,
   CalendarRange,
   Clock,
+  Edit3,
   Eye,
   FileCheck2,
   FileText,
@@ -340,12 +341,39 @@ function StudentDashboardContent() {
                           {formatDate(cycle.applicationEndAt)}
                         </span>
                       </div>
-                      <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
-                        <Button className="bg-accent hover:bg-accent-strong h-9 w-full rounded-lg px-4 text-xs font-semibold text-white shadow-2xs transition-all active:scale-[0.98] sm:w-auto">
-                          <Eye className="mr-1.5 size-3.5" />
-                          Xem chi tiết
-                        </Button>
-                      </Link>
+                      {(() => {
+                        const matchingApp = applications.find(
+                          (a) => a.cycleId.toLowerCase() === cycle.id.toLowerCase(),
+                        );
+                        const isAppSubmitted =
+                          matchingApp &&
+                          matchingApp.status !== 'DRAFT' &&
+                          matchingApp.status !== 'NEEDS_SUPPLEMENT';
+                        if (isAppSubmitted) {
+                          return (
+                            <Link
+                              href={`/dashboard/applications?id=${encodeURIComponent(matchingApp.id || matchingApp.cycleId)}&cycleId=${encodeURIComponent(cycle.id)}`}
+                              className="shrink-0"
+                            >
+                              <Button
+                                variant="outline"
+                                className="border-accent/30 text-accent hover:bg-accent h-9 w-full rounded-lg px-4 text-xs font-semibold shadow-2xs hover:text-white sm:w-auto"
+                              >
+                                <Eye className="mr-1.5 size-3.5" />
+                                Xem hồ sơ
+                              </Button>
+                            </Link>
+                          );
+                        }
+                        return (
+                          <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
+                            <Button className="bg-accent hover:bg-accent-strong h-9 w-full rounded-lg px-4 text-xs font-semibold text-white shadow-2xs transition-all active:scale-[0.98] sm:w-auto">
+                              <Eye className="mr-1.5 size-3.5" />
+                              Xem chi tiết
+                            </Button>
+                          </Link>
+                        );
+                      })()}
                     </div>
                   </div>
                 </article>
@@ -478,6 +506,15 @@ function StudentDashboardContent() {
                                   className="h-8 bg-orange-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-orange-700"
                                 >
                                   <Sparkles className="mr-1.5 size-3.5" /> Bổ sung ngay
+                                </Button>
+                              </Link>
+                            ) : app.status === 'DRAFT' ? (
+                              <Link href={`/dashboard/applications?cycleId=${app.cycleId}`}>
+                                <Button
+                                  size="sm"
+                                  className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-2xs"
+                                >
+                                  <Edit3 className="mr-1.5 size-3.5" /> Tiếp tục nộp hồ sơ
                                 </Button>
                               </Link>
                             ) : (

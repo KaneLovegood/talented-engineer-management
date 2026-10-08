@@ -77,8 +77,8 @@ import {
   type ReusableSourceListResponse,
   type ReusableSourceSummary,
   type ReusableSourceVersionsResponse,
-  RuleSetLifecycle,
   type RuleSetFormTemplateResponse,
+  RuleSetLifecycle,
   type RuleSetVersionResponse,
   type RuleSetVersionUsage,
   type ScoringRuleResponse,
@@ -547,9 +547,9 @@ export class ScoringService {
               allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
               isManageable: canManage,
               accessScope,
-              createdAt: ruleSet.createdAt.toISOString(),
-              updatedAt: ruleSet.updatedAt.toISOString(),
-              archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
+              createdAt: new Date(ruleSet.createdAt).toISOString(),
+              updatedAt: new Date(ruleSet.updatedAt).toISOString(),
+              archivedAt: ruleSet.deletedAt ? new Date(ruleSet.deletedAt).toISOString() : null,
               latestVersion: null,
             },
           ];
@@ -571,9 +571,9 @@ export class ScoringService {
           allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
           isManageable: canManage,
           accessScope,
-          createdAt: ruleSet.createdAt.toISOString(),
-          updatedAt: ruleSet.updatedAt.toISOString(),
-          archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
+          createdAt: new Date(ruleSet.createdAt).toISOString(),
+          updatedAt: new Date(ruleSet.updatedAt).toISOString(),
+          archivedAt: ruleSet.deletedAt ? new Date(ruleSet.deletedAt).toISOString() : null,
           latestVersion: this.mapVersion(version, usageByVersion.get(version._id as string)),
         }));
       }),
@@ -650,9 +650,9 @@ export class ScoringService {
           managingDepartment: template.managingDepartment,
           majorName: template.majorName,
           majorCode: template.majorCode,
-          createdAt: template.createdAt.toISOString(),
-          updatedAt: template.updatedAt.toISOString(),
-          archivedAt: template.deletedAt ? template.deletedAt.toISOString() : null,
+          createdAt: new Date(template.createdAt).toISOString(),
+          updatedAt: new Date(template.updatedAt).toISOString(),
+          archivedAt: template.deletedAt ? new Date(template.deletedAt).toISOString() : null,
           latestVersion: this.mapVersion(latestVersion, usageByVersion.get(latestVersion._id)),
           criterionCount: countByVersion.get(latestVersion._id) ?? 0,
           templateCode: template.templateCode,
@@ -692,9 +692,9 @@ export class ScoringService {
       allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
       isManageable: canManage,
       accessScope,
-      createdAt: ruleSet.createdAt.toISOString(),
-      updatedAt: ruleSet.updatedAt.toISOString(),
-      archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
+      createdAt: new Date(ruleSet.createdAt).toISOString(),
+      updatedAt: new Date(ruleSet.updatedAt).toISOString(),
+      archivedAt: ruleSet.deletedAt ? new Date(ruleSet.deletedAt).toISOString() : null,
       latestVersion: latestVersion
         ? this.mapVersion(latestVersion, await this.getVersionUsage(latestVersion._id))
         : null,
@@ -756,9 +756,9 @@ export class ScoringService {
           managingDepartment: template.managingDepartment,
           majorName: template.majorName,
           majorCode: template.majorCode,
-          createdAt: template.createdAt.toISOString(),
-          updatedAt: template.updatedAt.toISOString(),
-          archivedAt: template.deletedAt ? template.deletedAt.toISOString() : null,
+          createdAt: new Date(template.createdAt).toISOString(),
+          updatedAt: new Date(template.updatedAt).toISOString(),
+          archivedAt: template.deletedAt ? new Date(template.deletedAt).toISOString() : null,
           latestVersion: this.mapVersion(latestVersion, usageByVersion.get(latestVersion._id)),
           criterionCount: countByVersion.get(latestVersion._id) ?? 0,
           templateCode: template.templateCode,
@@ -2535,11 +2535,20 @@ export class ScoringService {
   }
 
   private async getProgramLinkedRuleSetIds(user: AuthUser): Promise<Set<string>> {
-    if (!user.programIds.length) {
+    let programIds = user.programIds ?? [];
+    if (user.majorCodes?.length) {
+      const progs = await this.programModel
+        .find({ majorCode: { $in: user.majorCodes } })
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+      programIds = [...new Set([...programIds, ...progs.map((p) => p._id.toString())])];
+    }
+    if (!programIds.length) {
       return new Set();
     }
     const cycles = await this.evaluationCycleModel
-      .find({ programId: { $in: user.programIds } })
+      .find({ programId: { $in: programIds } })
       .select({ scoringRuleSetVersionId: 1 })
       .lean()
       .exec();
@@ -2585,6 +2594,9 @@ export class ScoringService {
         return true;
       }
       if (programLinkedRuleSetIds?.has(ruleSet._id)) {
+        return true;
+      }
+      if (ruleSet.majorCode && user.majorCodes?.includes(ruleSet.majorCode)) {
         return true;
       }
       return false;
@@ -2654,6 +2666,9 @@ export class ScoringService {
       }
       if (programLinkedRuleSetIds?.has(ruleSet._id)) {
         return 'PROGRAM_ASSIGNED';
+      }
+      if (ruleSet.majorCode && user.majorCodes?.includes(ruleSet.majorCode)) {
+        return 'MAJOR_WIDE';
       }
       return 'VIEW_ONLY';
     }
