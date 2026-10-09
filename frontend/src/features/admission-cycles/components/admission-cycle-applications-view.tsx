@@ -71,6 +71,10 @@ import {
   admissionCycleQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
+  APPLICATION_STATUS_LABELS,
+  criterionReviewStatusLabel,
+} from '@/features/admission-cycles/lib/review-status-vocabulary';
+import {
   type CycleApplicationSummary,
   isRosterCycleType,
 } from '@/features/admission-cycles/types/admission-cycle.types';
@@ -85,16 +89,8 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
-const statusDisplayNames: Record<string, string> = {
-  APPROVED: 'Đã duyệt đạt',
-  CLASS_ASSIGNED: 'Đã xếp lớp',
-  COMPLETED: 'Hoàn thành',
-  CONTINUED: 'Tiếp tục học',
-  DRAFT: 'Chưa nộp',
-  NEEDS_SUPPLEMENT: 'Cần bổ sung',
-  PENDING: 'Chờ duyệt',
-  REJECTED: 'Không đạt',
-};
+// Nhãn trạng thái hồ sơ dùng chung toàn cụm duyệt (xem review-status-vocabulary).
+const statusDisplayNames = APPLICATION_STATUS_LABELS;
 
 const statusClassNames: Record<string, string> = {
   APPROVED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
@@ -148,7 +144,19 @@ export function AdmissionCycleApplicationsView() {
   };
 
   // Bấm tên cột: lần 1 tăng dần (mặc định) -> lần 2 giảm dần -> lần 3 về mặc định.
+  // Khi đang lọc theo tiêu chí, cột Điểm hiển thị ĐIỂM TIÊU CHÍ nên bấm vào
+  // chỉ đảo chiều điểm tiêu chí, không chuyển sang tổng điểm hệ thống.
   const handleTableSort = (column: 'student' | 'submittedAt' | 'score') => {
+    if (column === 'score' && sortDimension === 'criterion' && criterionFilterCode !== 'ALL') {
+      if (sortDirection === 'asc') {
+        setSortDirection('desc');
+      } else {
+        setSortDimension(null);
+        setSortDirection('asc');
+        clearCriterionSelection();
+      }
+      return;
+    }
     const dimension: Exclude<SortDimension, null> =
       column === 'student' ? 'name' : column === 'score' ? 'score' : 'submittedAt';
     if (sortDimension !== dimension) {
@@ -169,10 +177,10 @@ export function AdmissionCycleApplicationsView() {
     if (dimension === 'name') {
       return 'student';
     }
-    if (dimension === 'score') {
+    if (dimension === 'score' || dimension === 'criterion') {
       return 'score';
     }
-    // submittedAt map thẳng tên cột; criterion không có cột riêng.
+    // submittedAt map thẳng tên cột.
     return dimension === 'submittedAt' ? 'submittedAt' : null;
   };
 
@@ -274,7 +282,7 @@ export function AdmissionCycleApplicationsView() {
   });
   const programsQuery = useQuery(programsQueryOptions());
   // Dữ liệu thẩm định theo tiêu chí (chung cache với tab thẩm định) để biết
-  // hồ sơ nào đã duyệt hết và hợp lệ hết. Chỉ tải điểm của các hồ sơ trong
+  // hồ sơ nào đã duyệt hết và đạt hết. Chỉ tải điểm của các hồ sơ trong
   // trang hiện tại (applicationIds) thay vì toàn bộ đợt — backend tính điểm
   // đắt (mỗi hồ sơ nhiều query) nên không thể nhân với 1.000+ hồ sơ.
   const loadedAppIds = useMemo(() => {
@@ -296,7 +304,7 @@ export function AdmissionCycleApplicationsView() {
   });
 
   // Hồ sơ đủ điều kiện cho vào lớp: đã nộp ít nhất 1 tiêu chí, mọi tiêu chí
-  // đã nộp đều Hợp lệ (APPROVED), và mọi tiêu chí bắt buộc đều đã nộp.
+  // đã nộp đều Đạt (APPROVED), và mọi tiêu chí bắt buộc đều đã nộp.
   const readyForClassIds = useMemo(() => {
     const ready = new Set<string>();
     const appraisal = criteriaAppraisalQuery.data;
@@ -343,6 +351,73 @@ export function AdmissionCycleApplicationsView() {
       setCriterionFilterCode(appraisalCriteria[0].code);
     }
   }, [sortDimension, criterionFilterCode, appraisalCriteria]);
+
+  // Chế độ lọc theo từng tiêu chí: chỉ hiện hồ sơ ĐÃ NỘP tiêu chí đang chọn,
+  // cột Điểm đổi thành điểm tiêu chí + hiện các trường đã nộp của tiêu chí đó.
+  const isCriterionMode = sortDimension === 'criterion' && criterionFilterCode !== 'ALL';
+  const selectedCriterion = useMemo(
+    () => appraisalCriteria.find((c: any) => c.code === criterionFilterCode) ?? null,
+    [appraisalCriteria, criterionFilterCode],
+  );
+  const criterionDisplayFields = useMemo(
+    () => (selectedCriterion?.inputSchema ?? []).filter((f: any) => f?.type !== 'file'),
+    [selectedCriterion],
+  );
+  // Map applicationId -> submission của tiêu chí đang lọc (từ appraisal đã tải
+  // cho các hồ sơ trong trang) để hiển thị điểm + trường nộp mà không cần
+  // query thêm.
+  const criterionSubmissionByAppId = useMemo(() => {
+    const map = new Map<string, any>();
+    if (!isCriterionMode) {
+      return map;
+    }
+    for (const row of criteriaAppraisalQuery.data?.rows ?? []) {
+      const submission = row?.criterionSubmissions?.[criterionFilterCode];
+      if (row?.applicationId && submission) {
+        map.set(String(row.applicationId), submission);
+      }
+    }
+    return map;
+  }, [criteriaAppraisalQuery.data, criterionFilterCode, isCriterionMode]);
+
+  const getCriterionSubmission = (app: any) =>
+    criterionSubmissionByAppId.get(String(app.id)) ?? null;
+
+  // Điểm tiêu chí: ưu tiên appraisal (activeScore đã gồm chấm tay), fallback
+  // sang trường server trả về khi lọc theo tiêu chí.
+  const getCriterionScoreValue = (app: any): number | null => {
+    const submission = getCriterionSubmission(app);
+    if (submission && typeof submission.activeScore === 'number') {
+      return Number(submission.activeScore);
+    }
+    if (submission && typeof submission.autoScore === 'number' && submission.hasSubmission) {
+      return Number(submission.autoScore);
+    }
+    const raw = (app as any).criterionScore ?? (app as any).criterion_score ?? null;
+    if (raw !== null && raw !== undefined && !isNaN(Number(raw))) {
+      return Number(raw);
+    }
+    return null;
+  };
+
+  const resolveCriterionAttributeText = (value: unknown): string => {
+    if (value === null || value === undefined || value === '') {
+      return '—';
+    }
+    if (typeof value === 'number') {
+      return Number.isInteger(value) ? value.toString() : value.toFixed(2);
+    }
+    if (typeof value === 'boolean') {
+      return value ? 'Có' : 'Không';
+    }
+    if (typeof value !== 'object') {
+      return String(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map((v) => resolveCriterionAttributeText(v)).join(', ');
+    }
+    return '—';
+  };
 
   const [outcomeApp, setOutcomeApp] = useState<any | null>(null);
   const confirmMutation = useMutation({
@@ -501,6 +576,22 @@ export function AdmissionCycleApplicationsView() {
     // định, không bao giờ filter()/sort() trên full dataset. Riêng sort theo
     // điểm tiêu chí thì giữ nguyên thứ tự server (keyset đã đúng toàn cục).
     if (sortDimension === 'criterion') {
+      // Lọc an toàn ở client: ẩn hồ sơ chưa nộp tiêu chí đang chọn (server đã
+      // lọc submittedOnly, đây là lớp phòng thủ khi appraisal đã tải xong).
+      if (criterionFilterCode !== 'ALL' && criterionSubmissionByAppId.size > 0) {
+        return baseList.filter((app: any) => {
+          const submission = criterionSubmissionByAppId.get(String(app.id));
+          // Chỉ loại khi biết chắc chưa nộp; chưa có dữ liệu thì giữ lại để
+          // server là nguồn lọc chính (tránh danh sách rỗng oan).
+          if (submission) {
+            return Boolean(submission.hasSubmission);
+          }
+          if ((app as any).criterionHasSubmission !== undefined) {
+            return Boolean((app as any).criterionHasSubmission);
+          }
+          return true;
+        });
+      }
       return baseList;
     }
     if (!sortDimension) {
@@ -523,10 +614,17 @@ export function AdmissionCycleApplicationsView() {
       }
       return 0;
     });
-  }, [applications, readyForClassIds, sortDimension, sortDirection]);
+  }, [
+    applications,
+    criterionFilterCode,
+    criterionSubmissionByAppId,
+    readyForClassIds,
+    sortDimension,
+    sortDirection,
+  ]);
 
   // Xác nhận là bước riêng sau duyệt đạt: hồ sơ APPROVED đủ điều kiện
-  // (mọi tiêu chí đã nộp đều Hợp lệ + đủ tiêu chí bắt buộc).
+  // (mọi tiêu chí đã nộp đều Đạt + đủ tiêu chí bắt buộc).
   const canConfirmApp = (app: any) =>
     readyForClassIds.has(app.id) && canApprove && app.status === 'APPROVED' && !app.enrolled;
 
@@ -913,9 +1011,7 @@ export function AdmissionCycleApplicationsView() {
       return;
     }
     if (appStatus !== 'APPROVED' && appStatus !== 'REJECTED' && appStatus !== 'NEEDS_SUPPLEMENT') {
-      notification.error(
-        'Vui lòng chọn quyết định phê duyệt (Phê duyệt đạt, Không đạt hoặc Yêu cầu bổ sung).',
-      );
+      notification.error('Vui lòng chọn quyết định phê duyệt (Đạt, Không đạt hoặc Cần bổ sung).');
       return;
     }
     if (appStatus === 'APPROVED' && hasFailedMandatory) {
@@ -933,7 +1029,7 @@ export function AdmissionCycleApplicationsView() {
       (appStatus === 'REJECTED' || appStatus === 'NEEDS_SUPPLEMENT') &&
       !decisionReason.trim()
     ) {
-      notification.error('Vui lòng nhập lý do cho quyết định không đạt hoặc yêu cầu bổ sung.');
+      notification.error('Vui lòng nhập lý do cho quyết định không đạt hoặc cần bổ sung.');
       return;
     }
 
@@ -1238,16 +1334,15 @@ export function AdmissionCycleApplicationsView() {
                   <DropdownMenuContent
                     side="bottom"
                     align="end"
-                    className="max-h-[70vh] w-[720px] max-w-[calc(100vw-2rem)] overflow-y-auto p-4"
+                    className="max-h-[70vh] w-[480px] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain p-4"
                   >
-                    {/* Thanh lọc nằm ngang: user chỉ chọn 1 chiều (tên / tổng
-                        điểm / tiêu chí) + 1 nút đảo tăng-giảm dần duy nhất
-                        (mặc định tăng dần). Mũi tên ↑↓ trên tên cột của bảng
-                        cũng chỉnh cùng chiều này. */}
+                    {/* Menu lọc cân đối: 3 chiều dàn đều 3 cột + cụm tăng/giảm
+                        dần 2 nút chia đều 2 cột. Mũi tên ↑↓ trên tên cột của
+                        bảng cũng chỉnh cùng chiều này. */}
                     <p className="text-fg-subtle px-1 pb-2 text-[11px] font-semibold tracking-wider uppercase">
                       Sắp xếp / lọc theo
                     </p>
-                    <div className="flex flex-wrap items-center gap-2 px-1">
+                    <div className="grid grid-cols-3 gap-2 px-1">
                       {(
                         [
                           { dimension: 'name', label: 'Tên' },
@@ -1272,48 +1367,58 @@ export function AdmissionCycleApplicationsView() {
                               }
                             }}
                             aria-pressed={isActive}
-                            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
+                            className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
                               isActive
                                 ? 'border-accent bg-accent font-bold text-white'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                             }`}
                           >
-                            {isActive && <Check className="size-3.5" aria-hidden="true" />}
+                            {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                            <span className="truncate">{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Cụm tăng/giảm dần 2 nút chia đều, mặc định tăng dần */}
+                    <p className="text-fg-subtle px-1 pt-3 pb-2 text-[11px] font-semibold tracking-wider uppercase">
+                      Thứ tự
+                    </p>
+                    <div
+                      className="grid grid-cols-2 gap-2 px-1"
+                      role="group"
+                      aria-label="Thứ tự sắp xếp"
+                    >
+                      {(
+                        [
+                          { value: 'asc', label: 'Tăng dần', Icon: ArrowUp },
+                          { value: 'desc', label: 'Giảm dần', Icon: ArrowDown },
+                        ] as const
+                      ).map(({ value, label, Icon }) => {
+                        const isActive = sortDirection === value && Boolean(sortDimension);
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            disabled={!sortDimension}
+                            onClick={() => setSortDirection(value)}
+                            title={
+                              sortDimension
+                                ? `Sắp xếp ${label.toLowerCase()}`
+                                : 'Chọn chiều sắp xếp trước'
+                            }
+                            aria-pressed={isActive}
+                            className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-40 ${
+                              isActive
+                                ? 'border-accent bg-accent font-bold text-white'
+                                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                            }`}
+                          >
+                            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                             <span>{label}</span>
                           </button>
                         );
                       })}
-
-                      {/* 1 nút đảo chiều duy nhất, mặc định tăng dần */}
-                      <button
-                        type="button"
-                        disabled={!sortDimension}
-                        onClick={() =>
-                          setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-                        }
-                        title={
-                          sortDimension
-                            ? 'Đảo chiều sắp xếp tăng/giảm dần'
-                            : 'Chọn chiều sắp xếp trước'
-                        }
-                        aria-label={
-                          sortDirection === 'asc'
-                            ? 'Đang tăng dần, bấm để chuyển giảm dần'
-                            : 'Đang giảm dần, bấm để chuyển tăng dần'
-                        }
-                        className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-40 ${
-                          sortDimension
-                            ? 'border-accent/40 bg-accent/5 text-accent hover:bg-accent/10'
-                            : 'border-slate-200 bg-white text-slate-400'
-                        }`}
-                      >
-                        {sortDirection === 'asc' ? (
-                          <ArrowUp className="size-3.5" aria-hidden="true" />
-                        ) : (
-                          <ArrowDown className="size-3.5" aria-hidden="true" />
-                        )}
-                        <span>{sortDirection === 'asc' ? 'Tăng dần' : 'Giảm dần'}</span>
-                      </button>
                     </div>
 
                     {/* Chọn tiêu chí (chips ngang) khi chiều là tiêu chí */}
@@ -1329,7 +1434,10 @@ export function AdmissionCycleApplicationsView() {
                               : 'Chưa có tiêu chí trong đợt này'}
                           </p>
                         ) : (
-                          <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto px-1">
+                          <div className="grid max-h-56 [scrollbar-gutter:stable] grid-cols-2 gap-2 overflow-y-auto overscroll-contain px-1">
+                            {/* Vùng cuộn riêng cho danh sách tiêu chí: cap đủ cao
+                                để thấy ~5 hàng, giữ rãnh thanh cuộn ổn định để
+                                không nhảy layout, chặn lan cuộn ra menu ngoài. */}
                             {appraisalCriteria.map((criterion: any) => {
                               const isActive = criterionFilterCode === criterion.code;
                               return (
@@ -1339,12 +1447,15 @@ export function AdmissionCycleApplicationsView() {
                                   title={criterion.name}
                                   onClick={() => setCriterionFilterCode(criterion.code)}
                                   aria-pressed={isActive}
-                                  className={`inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
+                                  className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
                                     isActive
                                       ? 'border-accent bg-accent font-bold text-white'
                                       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                                   }`}
                                 >
+                                  {isActive && (
+                                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                                  )}
                                   <span className="truncate">
                                     {criterion.name}
                                     {criterion.isMandatory ? ' *' : ''}
@@ -1360,7 +1471,7 @@ export function AdmissionCycleApplicationsView() {
                     {isFilterActive && (
                       <>
                         <DropdownMenuSeparator />
-                        <div className="flex items-center justify-between gap-2 px-1 pt-1">
+                        <div className="flex items-center gap-2 px-1 pt-1">
                           <button
                             type="button"
                             onClick={handleResetFilters}
@@ -1407,8 +1518,8 @@ export function AdmissionCycleApplicationsView() {
             {canApprove && bulkConfirmTargets.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
                 <p className="text-xs text-emerald-900">
-                  Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ đã duyệt đạt nhưng chưa xác
-                  nhận trong danh sách đang hiển thị. Xác nhận tất cả cùng lúc.
+                  Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ Đạt nhưng chưa xác nhận
+                  trong danh sách đang hiển thị. Xác nhận tất cả cùng lúc.
                 </p>
                 <button
                   type="button"
@@ -1471,18 +1582,49 @@ export function AdmissionCycleApplicationsView() {
                             {renderTableSortIcon('submittedAt')}
                           </button>
                         </th>
+                        {/* Khi lọc theo tiêu chí: hiện các trường đã nộp của tiêu
+                            chí đó ngay trong danh sách (mỗi inputSchema 1 cột;
+                            tiêu chí không có schema thì 1 cột Nội dung nộp). */}
+                        {isCriterionMode &&
+                          (criterionDisplayFields.length > 0 ? (
+                            criterionDisplayFields.map((field: any) => {
+                              const label = String(field?.label || field?.code || field?.key || '')
+                                .replace(/\s*\(\*\)\s*/g, '')
+                                .replace(/\s*\*\s*/g, '')
+                                .trim();
+                              return (
+                                <th
+                                  key={field?.code || field?.key}
+                                  scope="col"
+                                  className="min-w-[140px] px-4 py-3.5 text-center"
+                                  title={selectedCriterion?.name}
+                                >
+                                  {label || 'Nội dung nộp'}
+                                </th>
+                              );
+                            })
+                          ) : (
+                            <th scope="col" className="min-w-[180px] px-4 py-3.5 text-center">
+                              Nội dung nộp
+                            </th>
+                          ))}
                         <th scope="col" className="w-40 px-4 py-3.5 text-center">
                           <button
                             type="button"
                             onClick={() => handleTableSort('score')}
                             className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                            title={
+                              isCriterionMode && selectedCriterion
+                                ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`
+                                : 'Điểm tổng hệ thống'
+                            }
                           >
-                            <span>Điểm</span>
+                            <span>Tổng điểm</span>
                             {renderTableSortIcon('score')}
                           </button>
                         </th>
                         <th scope="col" className="w-44 px-4 py-3.5 text-center">
-                          Trạng thái hồ sơ
+                          Trạng thái
                         </th>
                         <th scope="col" className="w-24 px-4 py-3.5 text-center">
                           Thao tác
@@ -1493,7 +1635,13 @@ export function AdmissionCycleApplicationsView() {
                       {visibleApps.map((app: any, index: number) => {
                         const isPaper = app.submissionMethod === 'PAPER';
                         const isPaperReceived = Boolean(app.paperReceivedAt);
-                        const scoreValue =
+                        const criterionSubmission = isCriterionMode
+                          ? getCriterionSubmission(app)
+                          : null;
+                        const criterionScoreValue = isCriterionMode
+                          ? getCriterionScoreValue(app)
+                          : null;
+                        const totalScoreValue =
                           ((app as any).score !== undefined &&
                             (app as any).score !== null &&
                             !isNaN(Number((app as any).score))) ||
@@ -1502,6 +1650,11 @@ export function AdmissionCycleApplicationsView() {
                             !isNaN(Number((app as any).totalScore)))
                             ? Number((app as any).score ?? (app as any).totalScore).toFixed(2)
                             : null;
+                        const scoreValue = isCriterionMode
+                          ? criterionScoreValue !== null && criterionScoreValue !== undefined
+                            ? Number(criterionScoreValue).toFixed(2)
+                            : null
+                          : totalScoreValue;
 
                         return (
                           <tr key={app.id} className="bg-surface">
@@ -1545,7 +1698,80 @@ export function AdmissionCycleApplicationsView() {
                               {formatDateTime(app.submittedAt)}
                             </td>
 
-                            {/* Điểm tổng kết */}
+                            {/* Các trường đã nộp của tiêu chí đang lọc */}
+                            {isCriterionMode &&
+                              (criterionDisplayFields.length > 0 ? (
+                                criterionDisplayFields.map((field: any) => {
+                                  const fCode = field?.code || field?.key || '';
+                                  const raw = criterionSubmission?.attributes?.[fCode] ?? null;
+                                  let text = resolveCriterionAttributeText(raw);
+                                  if (text === '—' && criterionSubmission?.attributes) {
+                                    // Fallback không phân biệt hoa/thường cho mã field.
+                                    const lower = String(fCode).trim().toLowerCase();
+                                    for (const [k, v] of Object.entries(
+                                      criterionSubmission.attributes,
+                                    )) {
+                                      if (k && k.toLowerCase() === lower) {
+                                        text = resolveCriterionAttributeText(v);
+                                        break;
+                                      }
+                                    }
+                                  }
+                                  if (
+                                    text === '—' &&
+                                    criterionSubmission?.numericValue !== null &&
+                                    criterionSubmission?.numericValue !== undefined
+                                  ) {
+                                    const num = criterionSubmission.numericValue;
+                                    text = Number.isInteger(num)
+                                      ? String(num)
+                                      : Number(num).toFixed(2);
+                                  }
+                                  // Ưu tiên hiển thị label của option (vd: loại chứng chỉ).
+                                  const matchedOption = (field?.options ?? []).find(
+                                    (opt: any) =>
+                                      String(opt?.value ?? '').toLowerCase() ===
+                                      String(raw ?? '').toLowerCase(),
+                                  );
+                                  if (matchedOption?.label) {
+                                    text = matchedOption.label;
+                                  }
+                                  return (
+                                    <td
+                                      key={fCode}
+                                      className="max-w-[220px] px-4 py-3.5 text-center text-xs font-medium text-slate-800"
+                                      title={text}
+                                    >
+                                      <span className="block truncate">{text}</span>
+                                    </td>
+                                  );
+                                })
+                              ) : (
+                                <td className="max-w-[260px] px-4 py-3.5 text-center text-xs text-slate-700">
+                                  <span
+                                    className="block truncate font-medium"
+                                    title={criterionSubmission?.title || 'Đã nộp'}
+                                  >
+                                    {criterionSubmission?.title ||
+                                      ((app as any).criterionAttributes &&
+                                      Object.values((app as any).criterionAttributes)[0]
+                                        ? String(Object.values((app as any).criterionAttributes)[0])
+                                        : 'Đã nộp')}
+                                  </span>
+                                  {(app as any).criterionFileCount > 0 ||
+                                  (criterionSubmission?.files?.length ?? 0) > 0 ? (
+                                    <span className="mt-0.5 block text-[10px] text-slate-400">
+                                      {`${
+                                        (app as any).criterionFileCount ??
+                                        criterionSubmission?.files?.length ??
+                                        0
+                                      } tệp minh chứng`}
+                                    </span>
+                                  ) : null}
+                                </td>
+                              ))}
+
+                            {/* Điểm tổng kết / điểm tiêu chí khi đang lọc */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
                               {scoreValue !== null ? (
                                 <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
@@ -1556,23 +1782,51 @@ export function AdmissionCycleApplicationsView() {
                               )}
                             </td>
 
-                            {/* Trạng thái hồ sơ backend (1 badge duy nhất). */}
+                            {/* Trạng thái: khi lọc theo tiêu chí thì hiện trạng thái
+                                của tiêu chí đang lọc; mặc định hiện trạng thái hồ sơ. */}
                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <div className="inline-flex flex-col items-center gap-1">
+                              {isCriterionMode ? (
                                 <span
-                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                    statusClassNames[app.status] ||
-                                    'border border-slate-200 bg-slate-100 text-slate-600'
-                                  }`}
+                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
+                                    const st =
+                                      criterionSubmission?.reviewStatus ??
+                                      (app as any).criterionStatus ??
+                                      'PENDING';
+                                    if (st === 'APPROVED') {
+                                      return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
+                                    }
+                                    if (st === 'NEEDS_SUPPLEMENT') {
+                                      return 'border border-amber-200 bg-amber-50 text-amber-700';
+                                    }
+                                    if (st === 'REJECTED') {
+                                      return 'border border-rose-200 bg-rose-50 text-rose-700';
+                                    }
+                                    return 'border border-blue-200 bg-blue-50 text-blue-700';
+                                  })()}`}
                                 >
-                                  {statusDisplayNames[app.status] || app.status}
+                                  {criterionReviewStatusLabel(
+                                    criterionSubmission?.reviewStatus ??
+                                      (app as any).criterionStatus ??
+                                      'PENDING',
+                                  )}
                                 </span>
-                                {app.requiresCriteriaResubmission && (
-                                  <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
-                                    Cần nộp lại tiêu chí
+                              ) : (
+                                <div className="inline-flex flex-col items-center gap-1">
+                                  <span
+                                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                      statusClassNames[app.status] ||
+                                      'border border-slate-200 bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {statusDisplayNames[app.status] || app.status}
                                   </span>
-                                )}
-                              </div>
+                                  {app.requiresCriteriaResubmission && (
+                                    <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                                      Cần nộp lại tiêu chí
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </td>
 
                             {/* Thao tác: gom thành menu 3 chấm */}
@@ -1849,13 +2103,7 @@ export function AdmissionCycleApplicationsView() {
                                       : 'border border-blue-200 bg-blue-50 text-blue-700'
                               }`}
                             >
-                              {currentStatus === 'APPROVED'
-                                ? 'Đã duyệt đạt'
-                                : currentStatus === 'NEEDS_SUPPLEMENT'
-                                  ? 'Cần bổ sung'
-                                  : currentStatus === 'REJECTED'
-                                    ? 'Không đạt'
-                                    : 'Chờ thẩm định'}
+                              {criterionReviewStatusLabel(currentStatus)}
                             </span>
                           ) : (
                             <span
@@ -1910,9 +2158,9 @@ export function AdmissionCycleApplicationsView() {
                     <p className="px-1 text-[11px] leading-relaxed text-slate-500">
                       Bấm <strong className="text-slate-700">Xem form</strong> để mở biểu mẫu sinh
                       viên đã nộp trong tab mới và chốt
-                      <strong className="text-slate-700"> Hợp lệ / Yêu cầu nộp lại</strong>. Quay
-                      lại tab này, trạng thái từng tiêu chí sẽ tự cập nhật; cuối cùng bấm duyệt ở
-                      cuối màn hình để hoàn tất.
+                      <strong className="text-slate-700"> Đạt / Cần bổ sung</strong>. Quay lại tab
+                      này, trạng thái từng tiêu chí sẽ tự cập nhật; cuối cùng bấm duyệt ở cuối màn
+                      hình để hoàn tất.
                     </p>
                   </div>
                 )}
@@ -1944,8 +2192,8 @@ export function AdmissionCycleApplicationsView() {
                             className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-900 focus:outline-none"
                           >
                             <option value="">-- Chọn quyết định --</option>
-                            <option value="APPROVED">Phê duyệt đạt</option>
-                            <option value="NEEDS_SUPPLEMENT">Yêu cầu bổ sung hồ sơ</option>
+                            <option value="APPROVED">Đạt</option>
+                            <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                             <option value="REJECTED">Không đạt</option>
                           </select>
                         </div>
@@ -2099,7 +2347,7 @@ export function AdmissionCycleApplicationsView() {
           onConfirm={() => bulkConfirmMutation.mutate(bulkConfirmTargets)}
           isLoading={bulkConfirmMutation.isPending}
           title={confirmActionLabel}
-          description={`Xác nhận ${bulkConfirmTargets.length} hồ sơ đã duyệt đạt?`}
+          description={`Xác nhận ${bulkConfirmTargets.length} hồ sơ Đạt?`}
           confirmText="Xác nhận"
           cancelText="Hủy"
         />

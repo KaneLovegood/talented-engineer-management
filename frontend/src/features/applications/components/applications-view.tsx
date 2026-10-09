@@ -843,7 +843,7 @@ function ApplicationsContent() {
                 <option value="DRAFT">Chưa nộp</option>
                 <option value="PENDING">Chờ duyệt</option>
                 <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
-                <option value="APPROVED">Đã duyệt đạt</option>
+                <option value="APPROVED">Đạt</option>
                 <option value="REJECTED">Không đạt</option>
                 <option value="CLASS_ASSIGNED">Đã xếp lớp</option>
                 <option value="CONTINUED">Tiếp tục học</option>
@@ -1564,9 +1564,9 @@ function ApplicationsContent() {
                                                   className="focus:border-accent h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold outline-none"
                                                 >
                                                   <option value="PENDING">Chờ duyệt</option>
-                                                  <option value="APPROVED">Duyệt đạt</option>
+                                                  <option value="APPROVED">Đạt</option>
                                                   <option value="NEEDS_SUPPLEMENT">
-                                                    Yêu cầu bổ sung
+                                                    Cần bổ sung
                                                   </option>
                                                   <option value="REJECTED">Không đạt</option>
                                                 </select>
@@ -1574,7 +1574,7 @@ function ApplicationsContent() {
                                                 {!isSupplementRequested && (
                                                   <span className="text-xs text-slate-500">
                                                     {currentStatus === 'APPROVED'
-                                                      ? 'Minh chứng đã được xác nhận hợp lệ.'
+                                                      ? 'Minh chứng đã được xác nhận Đạt.'
                                                       : ''}
                                                   </span>
                                                 )}
@@ -1889,10 +1889,10 @@ function ApplicationsContent() {
                             {evaluationAnalysis.rejectedMandatory.length > 0
                               ? 'Không đủ điều kiện (Tiêu chí bắt buộc không đạt)'
                               : evaluationAnalysis.supplementMandatory.length > 0
-                                ? 'Yêu cầu bổ sung minh chứng bắt buộc'
+                                ? 'Cần bổ sung minh chứng bắt buộc'
                                 : !evaluationAnalysis.canBeApproved
                                   ? 'Chưa hoàn tất chấm tiêu chí bắt buộc'
-                                  : 'Đủ điều kiện duyệt đạt'}
+                                  : 'Đủ điều kiện Đạt'}
                           </p>
                           <p className="mt-0.5 text-[11px] opacity-90">
                             {evaluationAnalysis.statusReason}
@@ -1913,7 +1913,7 @@ function ApplicationsContent() {
                             className="focus:border-accent h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold outline-none"
                           >
                             <option value="APPROVED" disabled={!evaluationAnalysis.canBeApproved}>
-                              Duyệt đạt hồ sơ
+                              Đạt
                               {!evaluationAnalysis.canBeApproved ? ' (Chưa đủ điều kiện)' : ''}
                             </option>
                             <option value="REJECTED">Không đạt</option>
@@ -1921,7 +1921,7 @@ function ApplicationsContent() {
                               value="NEEDS_SUPPLEMENT"
                               disabled={evaluationAnalysis.rejectedMandatory.length > 0}
                             >
-                              Yêu cầu bổ sung hồ sơ
+                              Cần bổ sung
                             </option>
                             <option
                               value="PENDING"

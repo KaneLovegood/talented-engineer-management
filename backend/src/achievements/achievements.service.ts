@@ -3812,11 +3812,26 @@ export class AchievementsService implements OnModuleInit {
       string,
       { status: string; score: number; hasSubmission: boolean }
     > | null = null;
+    let criterionDetailsByAppId: Map<
+      string,
+      { attributes: Record<string, unknown>; fileCount: number }
+    > | null = null;
     if (criterionCode) {
+      // Lọc theo tiêu chí nghĩa là chỉ lấy hồ sơ ĐÃ NỘP tiêu chí đó (ẩn hồ
+      // sơ chưa nộp), trừ khi client lọc tường minh NOT_SUBMITTED. Khi không
+      // truyền criterionStatus, mặc định submittedOnly để danh sách đúng kỳ
+      // vọng (không hiện sinh viên chưa nộp tiêu chí đang lọc).
       const resolved = await this.resolveCriterionCandidates(filter, criterionCode, {
         allowedStatuses: criterionStatus ? new Set([criterionStatus]) : null,
+        submittedOnly: !criterionStatus,
       });
       criterionScores = resolved.scoreByAppId;
+      criterionDetailsByAppId = new Map(
+        resolved.entries.map((entry) => [
+          entry.id,
+          { attributes: entry.attributes, fileCount: entry.fileCount },
+        ]),
+      );
       const matchedIds = resolved.entries.map((entry) => entry.id);
       if (matchedIds.length === 0) {
         return paginated ? { hasMore: false, items: [], nextCursor: null, total: 0 } : [];
@@ -4212,9 +4227,25 @@ export class AchievementsService implements OnModuleInit {
       }
 
       const resolvedProgramId = String(program?._id ?? cycle?.programId ?? '');
+      const criterionState =
+        criterionCode && criterionScores ? criterionScores.get(String(app._id)) : undefined;
+      const criterionDetails =
+        criterionCode && criterionDetailsByAppId
+          ? criterionDetailsByAppId.get(String(app._id))
+          : undefined;
       resultList.push({
         id: app._id,
         enrolled: enrolledKeys.has(`${resolvedProgramId}:::${String(app.studentId)}`),
+        ...(criterionCode
+          ? {
+              criterionCode,
+              criterionScore: criterionState?.score ?? 0,
+              criterionStatus: criterionState?.status ?? 'NOT_SUBMITTED',
+              criterionHasSubmission: criterionState?.hasSubmission ?? false,
+              criterionAttributes: criterionDetails?.attributes ?? {},
+              criterionFileCount: criterionDetails?.fileCount ?? 0,
+            }
+          : {}),
         studentId: app.studentId,
         studentName:
           student?.name ??
@@ -5150,6 +5181,35 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
+    // Chỉ được từ chối cả hồ sơ khi có tiêu chí BẮT BUỘC không đạt (fail).
+    // Tiêu chí tùy chọn không đạt chỉ bị trừ điểm (0đ ở FINAL), hồ sơ vẫn đạt.
+    if (dto.status === 'REJECTED' && cycle?.scoringRuleSetVersionId) {
+      const mandatoryCriteria = await this.criterionModel
+        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
+        .lean()
+        .exec();
+
+      if (mandatoryCriteria.length > 0) {
+        const achievements = await this.applicationAchievementModel
+          .find({ applicationId: id })
+          .lean()
+          .exec();
+
+        const hasMandatoryFailure = mandatoryCriteria.some((crit) => {
+          const matched = achievements.find((a) => a.criterionCode === crit.code);
+          return !matched || matched.reviewStatus !== 'APPROVED';
+        });
+
+        if (!hasMandatoryFailure) {
+          throw new BadRequestException({
+            code: 'REJECTED_REQUIRES_MANDATORY_FAILURE',
+            message:
+              'Chỉ được từ chối hồ sơ khi có tiêu chí bắt buộc không đạt. Tiêu chí tùy chọn không đạt chỉ bị trừ điểm.',
+          });
+        }
+      }
+    }
+
     let scoreBreakdown: Array<ScoreBreakdownRowDto | CriterionScoreBreakdownRow> = [];
     let decisionChanged = false;
     const session = await this.connection.startSession();
@@ -5208,6 +5268,35 @@ export class AchievementsService implements OnModuleInit {
               code: 'MANDATORY_CRITERION_NOT_APPROVED',
               criterionCode: unapproved.code,
             });
+          }
+        }
+        if (dto.status === 'REJECTED' && cycle.scoringRuleSetVersionId) {
+          const mandatory = await this.criterionModel
+            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
+            .session(session)
+            .lean()
+            .exec();
+          if (mandatory.length > 0) {
+            const reviewed = await this.applicationAchievementModel
+              .find({ applicationId: id })
+              .session(session)
+              .lean()
+              .exec();
+            const hasMandatoryFailure = mandatory.some(
+              (criterion) =>
+                !reviewed.some(
+                  (achievement) =>
+                    achievement.criterionCode === criterion.code &&
+                    achievement.reviewStatus === 'APPROVED',
+                ),
+            );
+            if (!hasMandatoryFailure) {
+              throw new ConflictException({
+                code: 'REJECTED_REQUIRES_MANDATORY_FAILURE',
+                message:
+                  'Chỉ được từ chối hồ sơ khi có tiêu chí bắt buộc không đạt. Tiêu chí tùy chọn không đạt chỉ bị trừ điểm.',
+              });
+            }
           }
         }
         const calculatedScores = cycle.scoringRuleSetVersionId

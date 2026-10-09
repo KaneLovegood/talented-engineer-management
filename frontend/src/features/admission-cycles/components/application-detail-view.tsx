@@ -51,6 +51,10 @@ import {
   admissionCycleQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { resolveApplicationReviewOutcome } from '@/features/admission-cycles/lib/application-review-outcome';
+import {
+  APPLICATION_STATUS_LABELS,
+  CRITERION_REVIEW_STATUS_LABELS,
+} from '@/features/admission-cycles/lib/review-status-vocabulary';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
@@ -59,23 +63,10 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
-const statusDisplayNames: Record<string, string> = {
-  APPROVED: 'Hợp lệ',
-  CLASS_ASSIGNED: 'Đã xếp lớp',
-  COMPLETED: 'Hoàn thành',
-  CONTINUED: 'Tiếp tục học',
-  DRAFT: 'Chưa nộp',
-  NEEDS_SUPPLEMENT: 'Yêu cầu nộp lại',
-  PENDING: 'Chờ duyệt',
-  REJECTED: 'Bị từ chối',
-};
-
-const reviewStatusNames: Record<string, string> = {
-  APPROVED: 'Hợp lệ',
-  NEEDS_SUPPLEMENT: 'Yêu cầu nộp lại',
-  PENDING: 'Chờ thẩm định',
-  REJECTED: 'Bị từ chối',
-};
+// Nhãn trạng thái dùng chung toàn cụm duyệt (xem review-status-vocabulary):
+// cùng status code thì mọi màn hình hiển thị cùng một chữ.
+const statusDisplayNames = APPLICATION_STATUS_LABELS;
+const reviewStatusNames = CRITERION_REVIEW_STATUS_LABELS;
 
 /** Một tiêu chí được coi là "đã xong" khi đã chốt 1 trong 3 trạng thái này. */
 const DONE_REVIEW_STATUSES = ['APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT'];
@@ -146,7 +137,7 @@ export function ApplicationDetailView() {
   const [composerText, setComposerText] = useState('');
   const [panelView, setPanelView] = useState<'menu' | 'accept' | 'supplement' | 'reject'>('menu');
   const [acceptScore, setAcceptScore] = useState(0);
-  // Quyết định đang chờ xác nhận xóa bình luận nháp (còn threads mà bấm đạt/từ chối).
+  // Quyết định đang chờ xác nhận xóa bình luận nháp (còn threads mà bấm đạt/không đạt).
   const [pendingDecision, setPendingDecision] = useState<'APPROVED' | 'REJECTED' | null>(null);
   // Bình luận nháp theo từng tiêu chí (giữ lại khi lướt sang tiêu chí khác,
   // lưu local để tải lại trang vẫn còn, chỉ mất khi đã chốt ở nút Xong).
@@ -221,12 +212,18 @@ export function ApplicationDetailView() {
           (a: any) => a.criterionCode === crit.code,
         );
         const computed = computedMap.get(crit.code);
+        const reviewStatus = matchedAch?.reviewStatus ?? 'PENDING';
+        const rawScore = computed ? Number(computed.score ?? 0) : 0;
+        // Tiêu chí Không đạt / Cần bổ sung thì tạm trừ điểm (0đ). Khi sinh
+        // viên bổ sung và được duyệt Đạt, điểm được cộng lại ở lần chấm FINAL.
+        const effectiveScore = reviewStatus === 'APPROVED' ? rawScore : 0;
         return {
           criterion: crit,
           matchedAch,
-          reviewStatus: matchedAch?.reviewStatus ?? 'PENDING',
+          reviewStatus,
           hasSubmission: Boolean(matchedAch),
-          score: computed ? Number(computed.score ?? 0) : 0,
+          score: effectiveScore,
+          rawScore,
           title: matchedAch?.snapshot?.title || matchedAch?.achievementTypeName || '',
         };
       })
@@ -263,6 +260,7 @@ export function ApplicationDetailView() {
       resolveApplicationReviewOutcome(
         submittedCriteria.map((item: any) => ({
           code: item.criterion.code as string,
+          isMandatory: Boolean(item.criterion.isMandatory),
           reviewStatus: item.reviewStatus as string,
           reviewerComment: item.matchedAch?.reviewerComment as string | null | undefined,
         })),
@@ -373,22 +371,42 @@ export function ApplicationDetailView() {
     return map;
   }, [detail]);
 
+  // Điểm hiển thị: điểm đạt (chỉ cộng tiêu chí Đạt) và tạm tính PREVIEW
+  // (cộng cả tiêu chí chưa đạt). Tiêu chí Không đạt/Cần bổ sung = 0đ.
+  const validTotalScore = useMemo(
+    () => submittedCriteria.reduce((sum: number, c: any) => sum + Number(c.score ?? 0), 0),
+    [submittedCriteria],
+  );
+  const previewTotalScore = useMemo(
+    () => submittedCriteria.reduce((sum: number, c: any) => sum + Number(c.rawScore ?? 0), 0),
+    [submittedCriteria],
+  );
+  const deductedPoints = Math.max(0, previewTotalScore - validTotalScore);
+
+  const hasResubmissionRequest = submittedCriteria.some(
+    (c: any) => c.reviewStatus === 'NEEDS_SUPPLEMENT',
+  );
+  const hasMandatoryRejection = submittedCriteria.some(
+    (c: any) => c.reviewStatus === 'REJECTED' && Boolean(c.criterion.isMandatory),
+  );
+  const allMandatoryApproved =
+    submittedCount > 0 &&
+    submittedCriteria
+      .filter((c: any) => c.hasSubmission && Boolean(c.criterion.isMandatory))
+      .every((c: any) => c.reviewStatus === 'APPROVED');
   const allSubmittedApproved =
     submittedCount > 0 &&
     submittedCriteria
       .filter((c: any) => c.hasSubmission)
       .every((c: any) => c.reviewStatus === 'APPROVED');
-  const hasResubmissionRequest = submittedCriteria.some(
-    (c: any) => c.reviewStatus === 'NEEDS_SUPPLEMENT',
-  );
-  const hasRejectedCriterion = submittedCriteria.some((c: any) => c.reviewStatus === 'REJECTED');
-  // Trạng thái tổng hợp theo tiến độ duyệt từng tiêu chí (hiển thị ở header).
+  // Pill header chỉ phản ánh tiến độ, không thay thế status hồ sơ:
+  // - Cần bổ sung > Bắt buộc không đạt > Đạt (kể cả khi tùy chọn bị trừ điểm).
   const progressPill = hasResubmissionRequest
-    ? { label: 'Yêu cầu nộp lại', className: 'border-amber-200 bg-amber-50 text-amber-700' }
-    : hasRejectedCriterion
-      ? { label: 'Bị từ chối', className: 'border-rose-200 bg-rose-50 text-rose-700' }
-      : allSubmittedApproved
-        ? { label: 'Hợp lệ', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' }
+    ? { label: 'Cần bổ sung', className: 'border-amber-200 bg-amber-50 text-amber-700' }
+    : hasMandatoryRejection
+      ? { label: 'Không đạt', className: 'border-rose-200 bg-rose-50 text-rose-700' }
+      : allSubmittedApproved || (allMandatoryApproved && !hasResubmissionRequest)
+        ? { label: 'Đạt', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' }
         : null;
   const canFinishReview = reviewOutcome.canFinish;
   const needsSupplementFinish = reviewOutcome.decision === 'NEEDS_SUPPLEMENT';
@@ -412,12 +430,23 @@ export function ApplicationDetailView() {
         })),
     [submittedCriteria, draftCodes, fieldThreads],
   );
-  const rejectedList: Array<{ code: string; name: string; threadCount: number }> = submittedCriteria
-    .filter((item: any) => item.reviewStatus === 'REJECTED')
+  // Chỉ tiêu chí BẮT BUỘC không đạt mới đưa vào danh sách kết luận hồ sơ không đạt.
+  // Tiêu chí tùy chọn không đạt chỉ bị trừ điểm, hiển thị riêng.
+  const rejectedMandatoryList: Array<{ code: string; name: string; threadCount: number }> =
+    submittedCriteria
+      .filter(
+        (item: any) => item.reviewStatus === 'REJECTED' && Boolean(item.criterion.isMandatory),
+      )
+      .map((item: any) => ({
+        code: item.criterion.code as string,
+        name: item.criterion.name as string,
+        threadCount: 0,
+      }));
+  const rejectedOptionalList: Array<{ code: string; name: string }> = submittedCriteria
+    .filter((item: any) => item.reviewStatus === 'REJECTED' && !item.criterion.isMandatory)
     .map((item: any) => ({
       code: item.criterion.code as string,
       name: item.criterion.name as string,
-      threadCount: 0,
     }));
 
   const finishReviewMutation = useMutation({
@@ -466,10 +495,12 @@ export function ApplicationDetailView() {
       });
       notification.success(
         reviewOutcome.decision === 'REJECTED'
-          ? 'Đã từ chối hồ sơ.'
+          ? 'Đã kết luận hồ sơ Không đạt do có tiêu chí bắt buộc không đạt.'
           : needsSupplementFinish
             ? 'Đã gửi yêu cầu nộp lại cho sinh viên.'
-            : 'Đã chuyển hồ sơ sang tab Đã duyệt.',
+            : rejectedOptionalList.length > 0
+              ? `Đã duyệt Đạt, đã trừ điểm ${rejectedOptionalList.length} tiêu chí tùy chọn không đạt.`
+              : 'Đã chuyển hồ sơ sang tab Đã duyệt.',
       );
       router.push(`/dashboard/admission-cycles/${cycleId}/applications?appTab=decided`);
     },
@@ -528,7 +559,7 @@ export function ApplicationDetailView() {
         'APPROVED',
         comment.trim() || undefined,
       );
-      notification.success('Đã duyệt minh chứng hợp lệ.');
+      notification.success('Đã duyệt minh chứng Đạt.');
       clearCurrentThreads();
       setPanelView('menu');
       // Ở yên tại chỗ: giữ nguyên tiêu chí đang xem, dropdown tự đẩy mục vừa
@@ -553,7 +584,7 @@ export function ApplicationDetailView() {
         'REJECTED',
         comment.trim() || undefined,
       );
-      notification.success('Đã đánh dấu minh chứng không hợp lệ.');
+      notification.success('Đã đánh dấu minh chứng Không đạt.');
       clearCurrentThreads();
       setPanelView('menu');
       invalidateDetail();
@@ -590,7 +621,7 @@ export function ApplicationDetailView() {
     }
   };
 
-  /** Bấm đạt/từ chối ở menu: còn bình luận nháp thì hỏi xác nhận xóa trước. */
+  /** Bấm đạt/không đạt ở menu: còn bình luận nháp thì hỏi xác nhận xóa trước. */
   const handleMenuDecision = (decision: 'APPROVED' | 'REJECTED') => {
     if (currentThreads.length > 0) {
       setPendingDecision(decision);
@@ -615,7 +646,7 @@ export function ApplicationDetailView() {
     setPendingDecision(null);
   };
 
-  /** Chấm đạt/từ chối sẽ xóa bình luận nháp của tiêu chí (đã xác nhận ở menu). */
+  /** Chấm đạt/không đạt sẽ xóa bình luận nháp của tiêu chí (đã xác nhận ở menu). */
   const clearCurrentThreads = () => {
     if (!selectedCriterion) {
       return;
@@ -823,9 +854,20 @@ export function ApplicationDetailView() {
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <span className="rounded-full bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#1a428a]">
-              Hệ thống chấm: {Number(detail.totalScore ?? 0).toFixed(2)}đ
+            <span
+              title={`Tạm tính (gồm cả tiêu chí chưa đạt): ${previewTotalScore.toFixed(2)}đ. Điểm đạt chỉ cộng tiêu chí Đạt.`}
+              className="rounded-full bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#1a428a]"
+            >
+              Điểm đạt: {validTotalScore.toFixed(2)}đ
             </span>
+            {deductedPoints > 0 ? (
+              <span
+                title="Điểm tạm trừ do có tiêu chí Không đạt / Cần bổ sung (0đ). Sẽ cộng lại khi bổ sung và được duyệt Đạt."
+                className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500"
+              >
+                Tạm trừ {deductedPoints.toFixed(2)}đ
+              </span>
+            ) : null}
             <span
               title={
                 progressPill
@@ -858,12 +900,12 @@ export function ApplicationDetailView() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 type="button"
-                title="Tài liệu hồ sơ"
-                aria-label="Tài liệu hồ sơ"
+                title="Tài liệu giấy"
+                aria-label="Tài liệu giấy"
                 className="text-accent border-accent/30 hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 text-xs font-semibold transition-colors"
               >
                 <FileText className="size-4" />
-                Tài liệu hồ sơ
+                Tài liệu giấy
                 <ChevronDown className="size-3.5" />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="end" className="w-56">
@@ -973,8 +1015,21 @@ export function ApplicationDetailView() {
                             >
                               {reviewStatusNames[statusKey] || statusKey}
                             </span>
-                            <span className="font-mono text-sm font-bold text-slate-900">
+                            <span
+                              title={
+                                item.reviewStatus === 'APPROVED'
+                                  ? `Hệ thống chấm: ${Number(item.rawScore ?? item.score).toFixed(2)}đ`
+                                  : `Tạm trừ điểm (hệ thống chấm ${Number(item.rawScore ?? 0).toFixed(2)}đ). Sẽ cộng lại khi bổ sung và được duyệt Đạt.`
+                              }
+                              className="font-mono text-sm font-bold text-slate-900"
+                            >
                               {Number(item.score).toFixed(2)}đ
+                              {item.reviewStatus !== 'APPROVED' &&
+                              Number(item.rawScore ?? 0) > 0 ? (
+                                <span className="ml-1 text-[11px] font-medium text-slate-400 line-through">
+                                  {Number(item.rawScore).toFixed(2)}đ
+                                </span>
+                              ) : null}
                             </span>
                           </button>
                           {isActive && <div ref={setDetailHost} />}
@@ -1251,11 +1306,11 @@ export function ApplicationDetailView() {
                     : pendingDecision
                       ? 'Xác nhận'
                       : panelView === 'accept'
-                        ? 'Hợp lệ'
+                        ? 'Đạt'
                         : panelView === 'supplement'
-                          ? 'Yêu cầu nộp lại'
+                          ? 'Cần bổ sung'
                           : panelView === 'reject'
-                            ? 'Từ chối'
+                            ? 'Không đạt (0đ)'
                             : 'Duyệt tiêu chí'}
                 </p>
               </div>
@@ -1398,7 +1453,7 @@ export function ApplicationDetailView() {
                       {decisionBusy === 'APPROVED' && (
                         <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
                       )}
-                      <CheckCircle2 className="mr-1.5 size-3.5" /> Xác nhận hợp lệ
+                      <CheckCircle2 className="mr-1.5 size-3.5" /> Xác nhận đạt
                     </Button>
                   </div>
                 </>
@@ -1446,14 +1501,15 @@ export function ApplicationDetailView() {
               ) : panelView === 'reject' ? (
                 <>
                   <p className="text-xs leading-relaxed text-slate-700">
-                    Minh chứng sẽ được đánh dấu không hợp lệ sau khi xác nhận.
+                    Minh chứng sẽ bị tính 0 điểm sau khi xác nhận. Tiêu chí bắt buộc không đạt sẽ
+                    khiến cả hồ sơ Không đạt, tiêu chí tùy chọn chỉ bị trừ điểm.
                   </p>
                   <div>
                     <label
                       htmlFor="criterion-reject-note"
                       className="mb-1 block text-xs font-semibold text-slate-700"
                     >
-                      Lý do từ chối cho sinh viên <span className="text-rose-600">*</span>
+                      Lý do không đạt cho sinh viên <span className="text-rose-600">*</span>
                     </label>
                     <textarea
                       id="criterion-reject-note"
@@ -1461,7 +1517,7 @@ export function ApplicationDetailView() {
                       value={comment}
                       onChange={(e) => setComment(e.target.value)}
                       rows={2}
-                      placeholder="Nhập lý do từ chối..."
+                      placeholder="Nhập lý do không đạt..."
                       className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-900 focus:outline-none"
                     />
                   </div>
@@ -1487,7 +1543,7 @@ export function ApplicationDetailView() {
                       {decisionBusy === 'REJECTED' && (
                         <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
                       )}
-                      Xác nhận từ chối
+                      Xác nhận không đạt
                     </Button>
                   </div>
                 </>
@@ -1497,7 +1553,7 @@ export function ApplicationDetailView() {
                     <>
                       <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
                         Còn {currentThreads.length} bình luận nháp.{' '}
-                        {pendingDecision === 'APPROVED' ? 'Duyệt hợp lệ' : 'Từ chối'} sẽ{' '}
+                        {pendingDecision === 'APPROVED' ? 'Duyệt Đạt' : 'Chấm Không đạt'} sẽ{' '}
                         <strong>xóa</strong> các bình luận này.
                       </p>
                       <div className="grid grid-cols-2 gap-2">
@@ -1520,7 +1576,7 @@ export function ApplicationDetailView() {
                               : 'bg-rose-600/90 hover:bg-rose-700'
                           }`}
                         >
-                          Vẫn {pendingDecision === 'APPROVED' ? 'duyệt hợp lệ' : 'từ chối'}
+                          Vẫn {pendingDecision === 'APPROVED' ? 'duyệt Đạt' : 'chấm Không đạt'}
                         </Button>
                       </div>
                     </>
@@ -1534,7 +1590,7 @@ export function ApplicationDetailView() {
                           onClick={() => handleMenuDecision('APPROVED')}
                           className="h-10 border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800"
                         >
-                          Hợp lệ
+                          Đạt
                         </Button>
                         <Button
                           type="button"
@@ -1546,7 +1602,7 @@ export function ApplicationDetailView() {
                           }}
                           className="h-10 border-amber-300 text-amber-800 hover:bg-amber-50 hover:text-amber-800"
                         >
-                          Yêu cầu nộp lại
+                          Cần bổ sung
                         </Button>
                         <Button
                           type="button"
@@ -1555,7 +1611,7 @@ export function ApplicationDetailView() {
                           onClick={() => handleMenuDecision('REJECTED')}
                           className="h-10 border-rose-300 text-rose-800 hover:bg-rose-50 hover:text-rose-800"
                         >
-                          Từ chối
+                          Không đạt
                         </Button>
                       </div>
                       <Button
@@ -1590,35 +1646,44 @@ export function ApplicationDetailView() {
         variant={reviewOutcome.decision === 'REJECTED' ? 'danger' : 'warning'}
         title={
           reviewOutcome.decision === 'REJECTED'
-            ? 'Xác nhận từ chối hồ sơ'
+            ? 'Xác nhận hồ sơ không đạt'
             : 'Xác nhận yêu cầu nộp lại'
         }
         description={
           reviewOutcome.decision === 'REJECTED'
-            ? `Có ${rejectedList.length} tiêu chí bị từ chối. Xác nhận sẽ kết luận hồ sơ không đạt.`
+            ? `Có ${rejectedMandatoryList.length} tiêu chí BẮT BUỘC không đạt. Xác nhận sẽ kết luận hồ sơ không đạt.`
             : `Có ${supplementList.length} tiêu chí cần nộp lại. Xác nhận sẽ gửi yêu cầu bổ sung cho sinh viên.`
         }
-        confirmText={reviewOutcome.decision === 'REJECTED' ? 'Từ chối hồ sơ' : 'Đồng ý'}
+        confirmText={reviewOutcome.decision === 'REJECTED' ? 'Kết luận không đạt' : 'Đồng ý'}
         confirmDisabled={!finishReason.trim() && !reviewOutcome.reason}
         isLoading={finishReviewMutation.isPending}
         maxWidth="lg"
       >
         <div className="space-y-2">
-          {(reviewOutcome.decision === 'REJECTED' ? rejectedList : supplementList).map((item) => (
-            <div
-              key={item.code}
-              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-            >
-              <span className="truncate font-semibold text-slate-800">{item.name}</span>
-              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                {reviewOutcome.decision === 'REJECTED'
-                  ? 'Bị từ chối'
-                  : item.threadCount > 0
-                    ? `${item.threadCount} bình luận`
-                    : 'Đã yêu cầu'}
-              </span>
-            </div>
-          ))}
+          {(reviewOutcome.decision === 'REJECTED' ? rejectedMandatoryList : supplementList).map(
+            (item) => (
+              <div
+                key={item.code}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+              >
+                <span className="truncate font-semibold text-slate-800">{item.name}</span>
+                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                  {reviewOutcome.decision === 'REJECTED'
+                    ? 'Bắt buộc · Không đạt'
+                    : item.threadCount > 0
+                      ? `${item.threadCount} bình luận`
+                      : 'Đã yêu cầu'}
+                </span>
+              </div>
+            ),
+          )}
+          {reviewOutcome.decision === 'REJECTED' && rejectedOptionalList.length > 0 ? (
+            <p className="text-[11px] text-slate-500">
+              Ngoài ra có {rejectedOptionalList.length} tiêu chí tùy chọn không đạt (
+              {rejectedOptionalList.map((item) => item.name).join(', ')}) — các tiêu chí này chỉ bị
+              trừ điểm, không ảnh hưởng kết luận không đạt do tiêu chí bắt buộc.
+            </p>
+          ) : null}
           <div>
             <label
               htmlFor="finish-reason"

@@ -3,17 +3,35 @@ import { describe, expect, it } from 'vitest';
 import { resolveApplicationReviewOutcome } from './application-review-outcome';
 
 describe('resolveApplicationReviewOutcome', () => {
-  it('allows finishing two approved criteria and one rejected criterion', () => {
+  it('rejects the application when a mandatory criterion is rejected', () => {
     expect(
       resolveApplicationReviewOutcome(
         [
-          { code: 'LANG', reviewStatus: 'REJECTED', reviewerComment: 'Chứng chỉ không hợp lệ' },
-          { code: 'GPA', reviewStatus: 'APPROVED' },
-          { code: 'CONDUCT', reviewStatus: 'APPROVED' },
+          {
+            code: 'LANG',
+            isMandatory: true,
+            reviewStatus: 'REJECTED',
+            reviewerComment: 'Chứng chỉ không hợp lệ',
+          },
+          { code: 'GPA', isMandatory: true, reviewStatus: 'APPROVED' },
+          { code: 'CONDUCT', isMandatory: false, reviewStatus: 'APPROVED' },
         ],
         [],
       ),
     ).toEqual({ canFinish: true, decision: 'REJECTED', reason: 'Chứng chỉ không hợp lệ' });
+  });
+
+  it('approves the application (deducting points) when only an optional criterion is rejected', () => {
+    expect(
+      resolveApplicationReviewOutcome(
+        [
+          { code: 'LANG', isMandatory: false, reviewStatus: 'REJECTED' },
+          { code: 'GPA', isMandatory: true, reviewStatus: 'APPROVED' },
+          { code: 'CONDUCT', isMandatory: false, reviewStatus: 'APPROVED' },
+        ],
+        [],
+      ),
+    ).toEqual({ canFinish: true, decision: 'APPROVED', reason: '' });
   });
 
   it('keeps Xong disabled when another criterion has not been reviewed', () => {

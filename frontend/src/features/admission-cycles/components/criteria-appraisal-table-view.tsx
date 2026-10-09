@@ -301,7 +301,7 @@ export function CriteriaAppraisalTableView({
     },
   });
 
-  // Mutation for updating achievement review status (Đạt / Cần bổ sung / Không hợp lệ)
+  // Mutation for updating achievement review status (Đạt / Cần bổ sung / Không đạt)
   const reviewAchievementMutation = useMutation({
     mutationFn: async ({
       applicationId,
@@ -597,10 +597,10 @@ export function CriteriaAppraisalTableView({
                 className="focus:border-accent h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:outline-none"
               >
                 <option value="ALL">Tất cả trạng thái</option>
-                <option value="APPROVED">Hợp lệ (Đạt)</option>
+                <option value="APPROVED">Đạt</option>
                 <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                 <option value="REJECTED">Không đạt</option>
-                <option value="PENDING">Chờ thẩm định</option>
+                <option value="PENDING">Chờ duyệt</option>
               </select>
             </div>
           </div>
@@ -855,7 +855,7 @@ export function CriteriaAppraisalTableView({
                               }`}
                             >
                               <option value="PENDING">Chờ duyệt</option>
-                              <option value="APPROVED">Hợp lệ (Đạt)</option>
+                              <option value="APPROVED">Đạt</option>
                               <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                               <option value="REJECTED">Không đạt</option>
                             </select>
@@ -1315,7 +1315,7 @@ export function CriteriaAppraisalTableView({
                             </div>
 
                             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-                              <Check className="size-3 text-emerald-600" /> Tự động tính hợp lệ
+                              <Check className="size-3 text-emerald-600" /> Tự động tính Đạt
                             </span>
                           </div>
                         ) : (
@@ -1444,8 +1444,8 @@ export function CriteriaAppraisalTableView({
                               onChange={(e) => setModalReviewStatus(e.target.value)}
                               className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 shadow-2xs focus:outline-none"
                             >
-                              <option value="PENDING">Chờ thẩm định</option>
-                              <option value="APPROVED">Hợp lệ (Đạt)</option>
+                              <option value="PENDING">Chờ duyệt</option>
+                              <option value="APPROVED">Đạt</option>
                               <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                               <option value="REJECTED">Không đạt</option>
                             </select>

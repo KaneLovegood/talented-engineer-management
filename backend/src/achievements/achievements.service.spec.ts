@@ -1537,6 +1537,13 @@ describe('AchievementsService Logic', () => {
         }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+      // Đợt không có tiêu chí bắt buộc: REJECTED vẫn được phép.
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+          session: jest.fn().mockReturnThis(),
+        }),
+      };
       const calculateCriterionScores = jest
         .spyOn(service as any, 'calculateCriterionScores')
         .mockResolvedValue([]);
@@ -1568,6 +1575,13 @@ describe('AchievementsService Logic', () => {
         }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+      // Đợt không có tiêu chí bắt buộc: REJECTED vẫn được phép.
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+          session: jest.fn().mockReturnThis(),
+        }),
+      };
       jest.spyOn(service as any, 'calculateCriterionScores').mockResolvedValue([
         { criterionCode: 'GPA', isAutoScored: true, score: 4 },
         { criterionCode: 'CONDUCT_SCORE', isAutoScored: true, score: 2 },
@@ -1583,6 +1597,82 @@ describe('AchievementsService Logic', () => {
         { criterionCode: 'CONDUCT_SCORE', isAutoScored: true, score: 2 },
       ]);
       expect(application.totalScore.toString()).toBe('5');
+    });
+
+    it('blocks REJECTED when every mandatory criterion is approved (optional-only failure)', async () => {
+      const query = (result: unknown) => ({
+        session: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(result),
+      });
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        save: jest.fn(),
+        status: 'PENDING',
+      };
+      applicationModel.findById.mockReturnValue(query(application));
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          programId: 'program-1',
+          scoringRuleSetVersionId: 'version-1',
+          status: 'IN_PROGRESS',
+        }),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue(query([{ code: 'GPA', name: 'GPA' }])),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue(
+          query([
+            { criterionCode: 'GPA', reviewStatus: 'APPROVED' },
+            { criterionCode: 'LANG', reviewStatus: 'REJECTED' },
+          ]),
+        ),
+      };
+
+      await expect(
+        service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' }),
+      ).rejects.toMatchObject({
+        response: { code: 'REJECTED_REQUIRES_MANDATORY_FAILURE' },
+      });
+      expect(application.save).not.toHaveBeenCalled();
+    });
+
+    it('allows REJECTED when a mandatory criterion is rejected', async () => {
+      const query = (result: unknown) => ({
+        session: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(result),
+      });
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        save: jest.fn().mockResolvedValue(undefined),
+        status: 'PENDING',
+      };
+      (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      applicationModel.findById.mockReturnValue(query(application));
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          programId: 'program-1',
+          scoringRuleSetVersionId: 'version-1',
+          status: 'IN_PROGRESS',
+        }),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue(query([{ code: 'GPA', name: 'GPA' }])),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest
+          .fn()
+          .mockReturnValue(query([{ criterionCode: 'GPA', reviewStatus: 'REJECTED' }])),
+      };
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+      jest.spyOn(service as any, 'calculateCriterionScores').mockResolvedValue([]);
+
+      await service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' });
+
+      expect(application.save).toHaveBeenCalled();
+      expect(application.status).toBe('REJECTED');
     });
 
     it('audits each matched achievement review with its prior state', async () => {
