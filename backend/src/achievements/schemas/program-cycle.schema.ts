@@ -116,6 +116,14 @@ export class EvaluationCycleEntity {
 
 export type EvaluationCycleDocument = HydratedDocument<EvaluationCycleEntity>;
 export const EvaluationCycleSchema = SchemaFactory.createForClass(EvaluationCycleEntity);
+
+/**
+ * Backward-compatible alias: the collection stores program cycles but the
+ * historical class name is `EvaluationCycleEntity`. Prefer `ProgramCycleEntity`
+ * in new code; do not rename the class (destructive for Mongoose model names).
+ */
+export type ProgramCycleEntity = EvaluationCycleEntity;
+export type ProgramCycleDocument = EvaluationCycleDocument;
 EvaluationCycleSchema.index(
   { programId: 1, academicYear: 1, type: 1, roundNumber: 1 },
   { name: 'program_cycles_round_unique', unique: true },

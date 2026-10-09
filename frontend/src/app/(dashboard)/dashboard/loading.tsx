@@ -2,7 +2,7 @@ import { CardGridSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 
 export default function DashboardRouteLoading() {
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
         <div className="bg-line h-8 w-72 max-w-full animate-pulse rounded-lg motion-reduce:animate-none" />
         <div className="bg-line mt-3 h-4 w-[36rem] max-w-full animate-pulse rounded-lg motion-reduce:animate-none" />

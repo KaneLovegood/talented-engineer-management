@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowDown,
@@ -41,6 +41,7 @@ import {
   updateSingleCriterionScore,
 } from '@/features/achievements/api/achievements.api';
 import { apiClient } from '@/features/auth/api/auth.api';
+import { useDebounce } from '@/hooks/use-debounce';
 import { notification } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
@@ -67,18 +68,74 @@ export function CriteriaAppraisalTableView({
 }: CriteriaAppraisalTableViewProps) {
   const queryClient = useQueryClient();
 
-  // Query appraisal data for the cycle
-  const { data, isLoading, isError, refetch } = useQuery<CriteriaAppraisalResponse>({
-    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
-    queryFn: () => getCycleCriteriaAppraisal(cycleId),
+  // Selected criterion state (cần trước query vì server phân trang theo tiêu chí)
+  const [selectedCriterionCode, setSelectedCriterionCode] = useState<string>('');
+
+  // Search & sort state — mọi giá trị đều đẩy xuống server qua API phân trang
+  // cursor (không tải full đợt về filter()/sort() ở client).
+  const [searchTerm, setSearchTerm] = useState('');
+  const [reviewStatusFilter, setReviewStatusFilter] = useState<string>('ALL');
+  // Sorting (3 trạng thái: nhấn lần 1 giảm dần -> lần 2 tăng dần -> lần 3 mặc định)
+  const [sortColumn, setSortColumn] = useState<string | null>('score');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>('desc');
+
+  const debouncedMatrixSearch = useDebounce(searchTerm, 300);
+  const MATRIX_PAGE_SIZE = 50;
+  const serverMatrixSortBy =
+    sortColumn === 'score' ||
+    sortColumn === 'studentName' ||
+    sortColumn === 'studentCode' ||
+    sortColumn === 'reviewStatus' ||
+    sortColumn === 'evidence'
+      ? sortColumn === 'studentName'
+        ? 'name'
+        : sortColumn === 'studentCode'
+          ? 'code'
+          : sortColumn === 'reviewStatus'
+            ? 'status'
+            : sortColumn
+      : sortColumn
+        ? `attr:${sortColumn}`
+        : undefined;
+  const matrixListFilter = {
+    criterionCode: selectedCriterionCode || null,
+    q: debouncedMatrixSearch.trim(),
+    reviewStatus: reviewStatusFilter,
+    sortBy: serverMatrixSortBy ?? null,
+    order: sortDirection ?? 'desc',
+  };
+  // Query appraisal data: server chỉ chấm điểm chi tiết + trả về đúng 1 trang
+  // (cursor) thay vì toàn bộ đợt. Khi chưa chọn tiêu chí thì chưa tải rows
+  // (criteria vẫn cần để render selector) — dùng limit 1 lấy criteria + total.
+  const appraisalQuery = useInfiniteQuery({
     enabled: Boolean(cycleId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+      getCycleCriteriaAppraisal(cycleId, undefined, {
+        criterionCode: selectedCriterionCode || undefined,
+        cursor: pageParam,
+        limit: selectedCriterionCode ? MATRIX_PAGE_SIZE : 1,
+        order: sortDirection ?? 'desc',
+        q: debouncedMatrixSearch.trim() || undefined,
+        reviewStatus:
+          reviewStatusFilter === 'ALL'
+            ? undefined
+            : (reviewStatusFilter as 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'),
+        sortBy: serverMatrixSortBy,
+      }),
+    getNextPageParam: (lastPage: CriteriaAppraisalResponse) => lastPage.nextCursor ?? undefined,
+    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId, 'paged', matrixListFilter],
   });
+  const data = appraisalQuery.data?.pages[0];
+  const isLoading = appraisalQuery.isPending;
+  const isError = appraisalQuery.isError;
+  const refetch = appraisalQuery.refetch;
 
   const criteria = useMemo(() => data?.criteria ?? [], [data?.criteria]);
-  const rows = useMemo(() => data?.rows ?? [], [data?.rows]);
-
-  // Selected criterion state
-  const [selectedCriterionCode, setSelectedCriterionCode] = useState<string>('');
+  const rows = useMemo(
+    () => appraisalQuery.data?.pages.flatMap((page) => page.rows ?? []) ?? [],
+    [appraisalQuery.data],
+  );
 
   // Fallback / Auto-select first criterion
   const activeCriterion = useMemo(() => {
@@ -88,14 +145,19 @@ export function CriteriaAppraisalTableView({
     return criteria.find((c) => c.code === selectedCriterionCode) ?? criteria[0];
   }, [criteria, selectedCriterionCode]);
 
+  // Đồng bộ tiêu chí đang xem vào query (server phân trang theo tiêu chí):
+  // khi criteria vừa tải xong hoặc đổi đợt mà chưa chọn, tự chọn tiêu chí
+  // đầu tiên để tải rows thay vì hiển thị bảng rỗng.
+  useEffect(() => {
+    if (criteria.length > 0 && !criteria.some((c) => c.code === selectedCriterionCode)) {
+      setSelectedCriterionCode(criteria[0].code);
+    }
+  }, [criteria, selectedCriterionCode]);
+
   // Evidence files have their own column, so omit file fields from dynamic columns.
   const displayFields = useMemo(() => {
     return (activeCriterion?.inputSchema ?? []).filter((field) => field.type !== 'file');
   }, [activeCriterion]);
-
-  // Search & Filter state (only status filter)
-  const [searchTerm, setSearchTerm] = useState('');
-  const [reviewStatusFilter, setReviewStatusFilter] = useState<string>('ALL');
 
   // Modals state
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
@@ -360,10 +422,7 @@ export function CriteriaAppraisalTableView({
     return '—';
   };
 
-  // Sorting state (3 trạng thái: nhấn lần 1 giảm dần -> lần 2 tăng dần -> lần 3 không sắp xếp)
-  const [sortColumn, setSortColumn] = useState<string | null>('score');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>('desc');
-
+  // Header sort (3 trạng thái) — mọi cột đều sort ở server qua API phân trang.
   const handleSort = (columnKey: string) => {
     if (sortColumn !== columnKey) {
       setSortColumn(columnKey);
@@ -392,90 +451,20 @@ export function CriteriaAppraisalTableView({
     );
   };
 
-  // Filtered and Sorted Rows for active criterion
+  // Rows hiển thị = các trang server đã tải nối lại (server giữ thứ tự toàn
+  // cục bằng keyset, đã lọc submitted + search + trạng thái ở database).
+  // Client không filter()/sort() lại trên full dataset.
   const processedRows = useMemo(() => {
     if (!activeCriterion) {
       return [];
     }
-
-    const filtered = rows.filter((row) => {
-      const submission = row.criterionSubmissions?.[activeCriterion.code];
-
-      // Sinh viên không nộp tiêu chí này thì ẩn khỏi bảng
-      if (!submission?.hasSubmission) {
-        return false;
-      }
-
-      const q = (searchTerm || '').toLowerCase().trim();
-      const sName = (row.studentName || '').toLowerCase();
-      const sCode = (row.studentCode || '').toLowerCase();
-      const matchSearch = !q || sName.includes(q) || sCode.includes(q);
-
-      if (!matchSearch) {
-        return false;
-      }
-
-      if (reviewStatusFilter !== 'ALL') {
-        if (submission?.reviewStatus !== reviewStatusFilter) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    // Dynamic sort
-    if (sortColumn && sortDirection) {
-      filtered.sort((a, b) => {
-        const subA = a.criterionSubmissions?.[activeCriterion.code];
-        const subB = b.criterionSubmissions?.[activeCriterion.code];
-        let cmp: number;
-
-        if (sortColumn === 'score') {
-          const scoreA = Number(subA?.activeScore ?? subA?.autoScore) || 0;
-          const scoreB = Number(subB?.activeScore ?? subB?.autoScore) || 0;
-          cmp = scoreA - scoreB;
-        } else if (sortColumn === 'studentCode') {
-          cmp = (a.studentCode || '').localeCompare(b.studentCode || '', 'vi', { numeric: true });
-        } else if (sortColumn === 'studentName') {
-          cmp = (a.studentName || '').localeCompare(b.studentName || '', 'vi', {
-            sensitivity: 'base',
-          });
-        } else if (sortColumn === 'evidence') {
-          const countA = subA?.files?.length || 0;
-          const countB = subB?.files?.length || 0;
-          cmp = countA - countB;
-        } else if (sortColumn === 'reviewStatus') {
-          const stA = subA?.reviewStatus || '';
-          const stB = subB?.reviewStatus || '';
-          cmp = stA.localeCompare(stB);
-        } else {
-          // Dynamic criterion attribute field
-          const valA = resolveAttributeValue(
-            subA?.attributes?.[sortColumn],
-            { key: sortColumn },
-            subA,
-          );
-          const valB = resolveAttributeValue(
-            subB?.attributes?.[sortColumn],
-            { key: sortColumn },
-            subB,
-          );
-          const numA = Number(valA);
-          const numB = Number(valB);
-          if (!isNaN(numA) && !isNaN(numB)) {
-            cmp = numA - numB;
-          } else {
-            cmp = valA.localeCompare(valB, 'vi', { numeric: true });
-          }
-        }
-
-        return sortDirection === 'asc' ? cmp : -cmp;
-      });
-    }
-
-    return filtered;
-  }, [rows, activeCriterion, searchTerm, reviewStatusFilter, sortColumn, sortDirection]);
+    return rows;
+  }, [rows, activeCriterion]);
+  const matrixTotal = appraisalQuery.data?.pages[0]?.total ?? processedRows.length;
+  const matrixSubmittedTotal = appraisalQuery.data?.pages[0]?.submittedTotal;
+  const matrixCycleTotal = appraisalQuery.data?.pages[0]?.cycleTotal;
+  const matrixHasNextPage = appraisalQuery.hasNextPage ?? false;
+  const matrixRemaining = Math.max(matrixTotal - processedRows.length, 0);
 
   if (isLoading) {
     return (
@@ -569,11 +558,8 @@ export function CriteriaAppraisalTableView({
               <span>
                 Nộp tiêu chí:{' '}
                 <strong className="text-slate-800">
-                  {
-                    rows.filter((r) => r.criterionSubmissions[activeCriterion.code]?.hasSubmission)
-                      .length
-                  }
-                  /{rows.length}
+                  {matrixSubmittedTotal ?? processedRows.length}/
+                  {matrixCycleTotal ?? processedRows.length}
                 </strong>
               </span>
             </div>
@@ -620,7 +606,7 @@ export function CriteriaAppraisalTableView({
           </div>
 
           <span className="text-[11px] font-medium text-slate-500">
-            Hiển thị {processedRows.length}/{rows.length} thí sinh
+            Hiển thị {processedRows.length}/{matrixTotal} thí sinh
           </span>
         </div>
       </div>
@@ -929,6 +915,28 @@ export function CriteriaAppraisalTableView({
               </tbody>
             </table>
           </div>
+          {/* Cursor pagination: tổng số do server đếm (đã áp dụng bộ lọc) */}
+          {processedRows.length > 0 && (
+            <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                Hiển thị{' '}
+                <span className="font-semibold text-slate-900">{processedRows.length}</span> /{' '}
+                <span className="font-semibold text-slate-900">{matrixTotal}</span> thí sinh
+              </span>
+              {matrixHasNextPage && (
+                <button
+                  type="button"
+                  onClick={() => void appraisalQuery.fetchNextPage()}
+                  disabled={appraisalQuery.isFetchingNextPage}
+                  className="text-accent hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+                >
+                  {appraisalQuery.isFetchingNextPage
+                    ? 'Đang tải...'
+                    : `Hiển thị thêm (${matrixRemaining} thí sinh)`}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 

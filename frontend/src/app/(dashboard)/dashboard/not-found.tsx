@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 
 export default function DashboardNotFound() {
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex min-h-[70vh] max-w-[1440px] items-center justify-center px-4 pt-16 sm:px-6 lg:px-8">
         <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto grid size-14 place-items-center rounded-2xl border border-slate-200/80 bg-slate-50 text-slate-500">

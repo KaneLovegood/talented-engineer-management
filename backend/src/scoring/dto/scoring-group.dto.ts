@@ -25,7 +25,12 @@ export class LinearRuleDto {
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) threshold!: number;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) baseScore!: number;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) unitSize!: number;
-  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) pointsPerUnit!: number;
+  /**
+   * @deprecated Legacy alias, use `scorePerUnit`.
+   */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) pointsPerUnit?: number;
+  /** Canonical alias of `pointsPerUnit`. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) scorePerUnit?: number;
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) cap?: number;
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) bonusThreshold?: number;
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) bonusScore?: number;

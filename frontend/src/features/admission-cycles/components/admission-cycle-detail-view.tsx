@@ -34,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
-import { getReviewerApplications } from '@/features/achievements/api/achievements.api';
+import { getReviewerApplicationsPage } from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
   deleteAdmissionCycle,
@@ -51,7 +51,6 @@ import {
 import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
-  cycleApplicationsQueryOptions,
   cycleCreationOptionsQueryOptions,
   cycleEndSummaryQueryOptions,
   cycleRosterPreviewQueryOptions,
@@ -84,15 +83,13 @@ export function AdmissionCycleDetailView({
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
-  // Queries
+  // Queries. Chỉ cần tổng số hồ sơ của đợt (hiển thị badge + cảnh báo xóa)
+  // nên dùng query nhẹ limit 1 lấy total ở server, không tải full danh sách.
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
-  const cycleApplicationsQuery = useQuery(
-    cycleApplicationsQueryOptions(cycleId, hasReadPermission),
-  );
-  const reviewerAppsQuery = useQuery({
+  const reviewerAppsCountQuery = useQuery({
     enabled: hasReadPermission && Boolean(cycleId),
-    queryFn: () => getReviewerApplications(cycleId),
-    queryKey: ['reviewer', 'applications', cycleId],
+    queryFn: () => getReviewerApplicationsPage({ cycleId, limit: 1 }),
+    queryKey: ['reviewer', 'applications', cycleId, 'count', 'all'],
   });
   const programsQuery = useQuery(programsQueryOptions());
 
@@ -117,13 +114,8 @@ export function AdmissionCycleDetailView({
     ),
   );
 
-  const applications = useMemo(() => {
-    const reviewerList = reviewerAppsQuery.data ?? [];
-    if (reviewerList.length > 0) {
-      return reviewerList;
-    }
-    return cycleApplicationsQuery.data ?? [];
-  }, [reviewerAppsQuery.data, cycleApplicationsQuery.data]);
+  // Tổng số hồ sơ của đợt do server đếm (đã loại bản nháp), không tải list.
+  const applicationCount = reviewerAppsCountQuery.data?.total ?? 0;
 
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
   const isCoordinator = user?.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
@@ -384,7 +376,7 @@ export function AdmissionCycleDetailView({
 
   if (cycleQuery.isLoading) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét duyệt..." />
         </div>
@@ -394,7 +386,7 @@ export function AdmissionCycleDetailView({
 
   if (!cycle) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
@@ -416,7 +408,7 @@ export function AdmissionCycleDetailView({
   }
 
   return (
-    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1360px] space-y-5 px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">
@@ -501,9 +493,9 @@ export function AdmissionCycleDetailView({
                   >
                     <Users className="size-4" aria-hidden="true" />
                     <span className="flex-1">Danh sách hồ sơ sinh viên</span>
-                    {applications.length > 0 && (
+                    {applicationCount > 0 && (
                       <span className="bg-accent/10 text-accent rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                        {applications.length}
+                        {applicationCount}
                       </span>
                     )}
                   </DropdownMenuItem>
@@ -1212,8 +1204,8 @@ export function AdmissionCycleDetailView({
           <div className="space-y-3 pt-2">
             <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-xs text-slate-700">
               <p className="font-semibold text-slate-800">
-                {applications.length > 0
-                  ? `Đợt xét tuyển này hiện có ${applications.length} hồ sơ sẽ bị xóa cùng với đợt.`
+                {applicationCount > 0
+                  ? `Đợt xét tuyển này hiện có ${applicationCount} hồ sơ sẽ bị xóa cùng với đợt.`
                   : 'Đợt xét tuyển này hiện chưa có hồ sơ nào.'}
               </p>
               <p className="mt-1 leading-relaxed text-slate-600">

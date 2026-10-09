@@ -47,6 +47,7 @@ import {
 import { ProgramsService } from '../programs/programs.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+import { fromDecimal128 } from '../scoring/decimal-score.util';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
@@ -234,7 +235,10 @@ export class ProgramCyclesService {
               ? program.talentedEngineerYear
               : 1,
           targetStudentCount,
-          scoringRuleSetVersions: await this.findSelectableCriteriaVersions(program, type),
+          scoringRuleSetVersions: await this.findSelectableCriteriaVersions(
+            program,
+            this.toCriteriaTemplateKind(type),
+          ),
         };
       }),
     );
@@ -304,8 +308,10 @@ export class ProgramCyclesService {
         }
         allowedProgramIds = [query.programId];
       }
-      if (query.cohort && query.cohort !== 'ALL') {
-        const normalizedCohort = query.cohort.trim().toUpperCase();
+      // Canonical `entryCohortCode`; legacy `cohort` kept as alias.
+      const cohortFilter = query.entryCohortCode ?? query.cohort;
+      if (cohortFilter && cohortFilter !== 'ALL') {
+        const normalizedCohort = cohortFilter.trim().toUpperCase();
         const cohortProgramIds = new Set(
           programs
             .filter((program) => (program.entryCohortCode ?? '').toUpperCase() === normalizedCohort)
@@ -314,6 +320,10 @@ export class ProgramCyclesService {
         allowedProgramIds = allowedProgramIds.filter((id) => cohortProgramIds.has(id));
       }
       filter.programId = { $in: allowedProgramIds };
+      // Canonical `academicYear` filter (e.g. `2024-2025`) on program_cycles.
+      if (query.academicYear?.trim()) {
+        filter.academicYear = query.academicYear.trim();
+      }
       if (query.status) {
         if (query.status === 'ENDED') {
           filter.$or = [
@@ -332,6 +342,9 @@ export class ProgramCyclesService {
       }
     } else {
       filter.status = 'IN_PROGRESS';
+      if (query.academicYear?.trim()) {
+        filter.academicYear = query.academicYear.trim();
+      }
       if (query.type) {
         filter.type = query.type;
       }
@@ -464,7 +477,11 @@ export class ProgramCyclesService {
   async createCycle(user: AuthUser, dto: CreateCycleDto) {
     const program = await this.requireManagedActiveProgram(user, dto.programId);
     const type = dto.type ?? 'ADMISSION';
-    await this.assertSelectableCriteria(program, dto.scoringRuleSetVersionId, type);
+    await this.assertSelectableCriteria(
+      program,
+      dto.scoringRuleSetVersionId,
+      this.toCriteriaTemplateKind(type),
+    );
     this.assertSchedule(dto);
     const session = await this.connection.startSession();
     let created: EvaluationCycleDocument | undefined;
@@ -485,8 +502,9 @@ export class ProgramCyclesService {
               academicYear: dto.academicYear,
               createdByUserId: user.id,
               description: dto.description?.trim() || null,
-              eligibleUniversityYear:
-                type === 'ADMISSION' ? (dto.eligibleUniversityYear ?? null) : null,
+              eligibleUniversityYear: this.isAdmissionLikeType(type)
+                ? (dto.eligibleUniversityYear ?? null)
+                : null,
               minimumRequiredScore: dto.minimumRequiredScore ?? null,
               name: dto.name.trim(),
               programId: program._id,
@@ -564,7 +582,7 @@ export class ProgramCyclesService {
       await this.assertSelectableCriteria(
         program,
         dto.scoringRuleSetVersionId!,
-        cycle.type as ManagedCycleType,
+        this.toCriteriaTemplateKind(cycle.type),
       );
     }
     const update = this.cycleUpdate(dto);
@@ -576,7 +594,7 @@ export class ProgramCyclesService {
     ) {
       throw new ConflictException('Đợt đang diễn ra chỉ có thể sửa mô tả.');
     }
-    if (cycle.type !== 'ADMISSION') {
+    if (!this.isAdmissionLikeType(cycle.type)) {
       delete update.eligibleUniversityYear;
     }
     const session = await this.connection.startSession();
@@ -637,7 +655,7 @@ export class ProgramCyclesService {
           await this.assertSelectableCriteria(
             program,
             dto.scoringRuleSetVersionId!,
-            currentCycle.type as ManagedCycleType,
+            this.toCriteriaTemplateKind(currentCycle.type),
             session,
           );
         }
@@ -945,15 +963,10 @@ export class ProgramCyclesService {
 
       let score: number | null = null;
       if (application.totalScore !== undefined && application.totalScore !== null) {
-        const rawScore =
-          typeof application.totalScore === 'object' &&
-          '$numberDecimal' in (application.totalScore as any)
-            ? (application.totalScore as any).$numberDecimal
-            : (application.totalScore.toString?.() ?? String(application.totalScore));
-        const parsed = Number(rawScore);
-        if (!isNaN(parsed)) {
-          score = parsed;
-        }
+        const parsed = fromDecimal128(application.totalScore as never);
+        // fromDecimal128 returns 0 when missing/unparseable; keep null only when
+        // persistence truly has no value so breakdown fallback below can recompute.
+        score = parsed;
       }
       if (
         (score === null || score === 0) &&
@@ -1008,8 +1021,9 @@ export class ProgramCyclesService {
     }
     const student = this.toAuthUser(studentRecord);
     await this.achievementsService.loadCycleForStudent(student, cycleId);
-    if (dto.paperFormAttachmentId) {
-      await this.requireAttachment(dto.paperFormAttachmentId);
+    const paperFormFileId = dto.paperFormFileId ?? dto.paperFormAttachmentId;
+    if (paperFormFileId) {
+      await this.requireAttachment(paperFormFileId);
     }
 
     const existingApplication = await this.findCurrentApplication(cycleId, student.id, {
@@ -1048,7 +1062,7 @@ export class ProgramCyclesService {
         await this.assertPaperSelections(student.id, cycle, selections, session);
         const paperFields = {
           applicationForm: { ...dto.applicationForm },
-          paperFormFileId: dto.paperFormAttachmentId ?? null,
+          paperFormFileId: paperFormFileId ?? null,
           paperReceivedAt: new Date(),
           recordedByUserId: user.id,
           requiresCriteriaResubmission: false,
@@ -1118,8 +1132,9 @@ export class ProgramCyclesService {
     if (application.status === 'APPROVED' || application.status === 'REJECTED') {
       throw new ConflictException({ code: 'APPLICATION_DECISION_ALREADY_FINAL' });
     }
-    if (dto.paperFormAttachmentId) {
-      await this.requireAttachment(dto.paperFormAttachmentId);
+    const paperFormFileId = dto.paperFormFileId ?? dto.paperFormAttachmentId;
+    if (paperFormFileId) {
+      await this.requireAttachment(paperFormFileId);
     }
     const isResubmission = application.requiresCriteriaResubmission === true;
     // A paper record that was already received is not a new submission, so it must
@@ -1149,7 +1164,7 @@ export class ProgramCyclesService {
           { _id: applicationId, status: application.status },
           {
             $set: {
-              paperFormFileId: dto.paperFormAttachmentId ?? application.paperFormFileId,
+              paperFormFileId: paperFormFileId ?? application.paperFormFileId,
               paperReceivedAt: new Date(),
               ...(isResubmission
                 ? {
@@ -1435,6 +1450,18 @@ export class ProgramCyclesService {
     });
   }
 
+  /**
+   * `SUPPLEMENTARY_RECRUITMENT` is admission-like (recruits new students, not a
+   * roster review), so it reuses `ADMISSION` scoring criteria templates.
+   */
+  private isAdmissionLikeType(type: string): boolean {
+    return type === 'ADMISSION' || type === 'SUPPLEMENTARY_RECRUITMENT';
+  }
+
+  private toCriteriaTemplateKind(type: string): ManagedCycleType {
+    return this.isAdmissionLikeType(type) ? 'ADMISSION' : (type as ManagedCycleType);
+  }
+
   private async assertSelectableCriteria(
     program: Pick<ProgramDocument, 'entryCohortCode' | 'facultyCode' | 'majorCode'>,
     versionId: string,
@@ -1605,11 +1632,11 @@ export class ProgramCyclesService {
       pendingStatuses.includes(application.status),
     ).length;
     return {
-      admittedCount: cycle.type === 'ADMISSION' ? approved : 0,
+      admittedCount: this.isAdmissionLikeType(cycle.type) ? approved : 0,
       completedCount: cycle.type === 'COMPLETION' ? approved : 0,
       confirmedCount: confirmed,
       continuingCount: cycle.type === 'PROMOTION' ? approved : 0,
-      notAdmittedCount: cycle.type === 'ADMISSION' ? rejected : 0,
+      notAdmittedCount: this.isAdmissionLikeType(cycle.type) ? rejected : 0,
       pendingCount: pending,
       removedCount: 0,
       totalCount: applications.length,

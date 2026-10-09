@@ -1,11 +1,11 @@
 import {
   IsEmail,
-  IsMongoId,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class StudentRegisterDto {
@@ -20,8 +20,21 @@ export class StudentRegisterDto {
   @MaxLength(32)
   studentCode!: string;
 
-  @IsMongoId()
-  majorId!: string;
+  /**
+   * Canonical identifier is `majorCode` (e.g. `SE`). `majorId` is kept as a
+   * backward-compatible alias accepting either a MongoId or a major code.
+   * At least one of `majorId` / `majorCode` is required (enforced service-level).
+   */
+  @ValidateIf((o: StudentRegisterDto) => !o.majorCode)
+  @IsOptional()
+  @IsString()
+  majorId?: string;
+
+  @ValidateIf((o: StudentRegisterDto) => !o.majorId)
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  majorCode?: string;
 
   @IsString()
   @Matches(/^(?:K)?[1-9]\d*$/i, {
@@ -29,6 +42,20 @@ export class StudentRegisterDto {
   })
   cohort!: string;
 
+  /**
+   * Canonical student email. `email` below is a legacy alias kept for
+   * backward compatibility — when both are sent, this one wins.
+   */
+  @IsOptional()
+  @IsString()
+  @IsEmail()
+  @Matches(/^[^@\s]+@student\.iuh\.edu\.vn$/i, {
+    message: 'Email must use the student.iuh.edu.vn domain.',
+  })
+  @MaxLength(254)
+  institutionalEmail?: string;
+
+  /** @deprecated Alias of `institutionalEmail` — prefer the canonical field. */
   @IsOptional()
   @IsString()
   @IsEmail()

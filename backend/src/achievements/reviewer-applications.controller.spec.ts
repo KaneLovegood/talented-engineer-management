@@ -24,6 +24,7 @@ describe('ReviewerApplicationsController', () => {
   beforeEach(() => {
     service = {
       listApplicationsForReviewer: jest.fn(),
+      getReviewerApplicationStats: jest.fn(),
       getApplicationDetails: jest.fn(),
       updateAchievementReviewStatus: jest.fn(),
       updateApplicationStatus: jest.fn(),
@@ -39,6 +40,8 @@ describe('ReviewerApplicationsController', () => {
     const res = await controller.list(user, 'cycle-1', 'PENDING');
     expect(res).toEqual([]);
     expect(service.listApplicationsForReviewer).toHaveBeenCalledWith(user, {
+      criterionCode: undefined,
+      criterionStatus: undefined,
       cursor: undefined,
       cycleId: 'cycle-1',
       decisionGroup: undefined,
@@ -74,6 +77,8 @@ describe('ReviewerApplicationsController', () => {
     );
     expect(res).toEqual({ hasMore: false, items: [], nextCursor: null, total: 0 });
     expect(service.listApplicationsForReviewer).toHaveBeenCalledWith(user, {
+      criterionCode: undefined,
+      criterionStatus: undefined,
       cursor: 'cursor-1',
       cycleId: 'cycle-1',
       decisionGroup: 'PENDING',
@@ -84,6 +89,54 @@ describe('ReviewerApplicationsController', () => {
       sortBy: 'name',
       status: undefined,
       submissionMethod: 'ONLINE',
+    });
+  });
+
+  it('should forward criterion filter/sort params', async () => {
+    service.listApplicationsForReviewer.mockResolvedValue({
+      hasMore: false,
+      items: [],
+      nextCursor: null,
+      total: 0,
+    });
+    await controller.list(
+      user,
+      'cycle-1',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'criterionScore',
+      'desc',
+      '50',
+      undefined,
+      'PENDING',
+      'GPA',
+      'APPROVED',
+    );
+    expect(service.listApplicationsForReviewer).toHaveBeenCalledWith(user, {
+      criterionCode: 'GPA',
+      criterionStatus: 'APPROVED',
+      cursor: undefined,
+      cycleId: 'cycle-1',
+      decisionGroup: 'PENDING',
+      limit: 50,
+      order: 'desc',
+      programId: undefined,
+      q: undefined,
+      sortBy: 'criterionScore',
+      status: undefined,
+      submissionMethod: undefined,
+    });
+  });
+
+  it('should return reviewer application stats', async () => {
+    service.getReviewerApplicationStats.mockResolvedValue({ byCycle: [], byStatus: {}, total: 0 });
+    const res = await controller.getStats(user, 'cycle-1', undefined);
+    expect(res).toEqual({ byCycle: [], byStatus: {}, total: 0 });
+    expect(service.getReviewerApplicationStats).toHaveBeenCalledWith(user, {
+      cycleId: 'cycle-1',
+      programId: undefined,
     });
   });
 

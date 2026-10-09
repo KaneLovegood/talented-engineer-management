@@ -41,6 +41,7 @@ import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import { scoreAchievement, scoreCriterion } from '../scoring/criterion-scoring';
+import { fromDecimal128, normalizeScoreInput, toDecimal128 } from '../scoring/decimal-score.util';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
@@ -115,6 +116,7 @@ import {
 import {
   type ApplicationStatusTransitionDocument,
   ApplicationStatusTransitionEntity,
+  type ApplicationStatusTransitionStatus,
 } from './schemas/application-status-transition.schema';
 import { type FileDocument, FileEntity } from './schemas/file.schema';
 import {
@@ -134,6 +136,27 @@ function decodeFilename(name: string): string {
   } catch {
     return name;
   }
+}
+
+/**
+ * Chuẩn hoá danh sách id cho query `$in`: loại undefined/null/rỗng TRƯỚC khi
+ * String() hoá. `String(undefined)` ra chuỗi `"undefined"` (truthy) nên filter
+ * sau String() không chặn được và gây CastError ObjectId (ví dụ Program không
+ * có `facultyId` làm sập toàn bộ query faculties).
+ */
+function compactIdStrings(values: unknown[]): string[] {
+  const result = new Set<string>();
+  for (const value of values) {
+    if (value === undefined || value === null || value === '') {
+      continue;
+    }
+    const normalized = String(value);
+    if (normalized === '' || normalized === 'undefined' || normalized === 'null') {
+      continue;
+    }
+    result.add(normalized);
+  }
+  return [...result];
 }
 
 /**
@@ -986,10 +1009,15 @@ export class AchievementsService implements OnModuleInit {
     if (cycle.intakePaused && !alreadySubmitted) {
       throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
     }
+    const rawForm = (application.applicationForm ?? {}) as Record<string, unknown>;
+    // Backward-compatible alias: canonical `cohort` (matches `students.cohort`),
+    // legacy `cohortCode` kept. Resolve before validation so either is accepted.
+    const resolvedCohort =
+      (rawForm.cohort as string | undefined) ?? (rawForm.cohortCode as string | undefined);
     const formErrors = validateSync(
-      plainToInstance(ApplicationFormDto, application.applicationForm ?? {}),
+      plainToInstance(ApplicationFormDto, { ...rawForm, cohort: resolvedCohort }),
     );
-    if (formErrors.length) {
+    if (!resolvedCohort || formErrors.length) {
       throw new BadRequestException({
         code: 'APPLICATION_FORM_INCOMPLETE',
         message:
@@ -1265,9 +1293,7 @@ export class AchievementsService implements OnModuleInit {
               currentStepId: null,
               studentProfileSnapshot: lockedApplication.applicationForm,
               submittedAt: new Date(),
-              totalScore: Types.Decimal128.fromString(
-                (Math.round(submitAutoTotal * 100) / 100).toFixed(2),
-              ),
+              totalScore: toDecimal128(Math.round(submitAutoTotal * 100) / 100),
             },
           },
           { returnDocument: 'after', session },
@@ -2842,16 +2868,10 @@ export class AchievementsService implements OnModuleInit {
 
     let totalScore: number | undefined = undefined;
     if (application.totalScore !== undefined && application.totalScore !== null) {
-      const rawStr =
-        typeof application.totalScore === 'object' && '$numberDecimal' in application.totalScore
-          ? String(application.totalScore.$numberDecimal)
-          : (application.totalScore.toString?.() ?? String(application.totalScore));
-      if (rawStr && rawStr !== '[object Object]') {
-        const parsed = parseFloat(rawStr);
-        if (!isNaN(parsed)) {
-          totalScore = parsed;
-        }
-      }
+      const parsed = fromDecimal128(application.totalScore as never);
+      // fromDecimal128 returns 0 for null/unparseable; only keep when persistence
+      // actually holds a value or breakdown fallback below will recompute.
+      totalScore = parsed;
     }
     if (
       (totalScore === undefined || isNaN(totalScore)) &&
@@ -3403,6 +3423,18 @@ export class AchievementsService implements OnModuleInit {
     'COMPLETED',
   ];
 
+  /**
+   * Trạng thái minh chứng của một tiêu chí trong bộ lọc server-side, đồng bộ
+   * với frontend. NOT_SUBMITTED = hồ sơ chưa nộp minh chứng cho tiêu chí đó.
+   */
+  private static readonly CRITERION_REVIEW_STATUSES = [
+    'PENDING',
+    'APPROVED',
+    'REJECTED',
+    'NEEDS_SUPPLEMENT',
+    'NOT_SUBMITTED',
+  ];
+
   private static escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
@@ -3426,6 +3458,235 @@ export class AchievementsService implements OnModuleInit {
     }
   }
 
+  /**
+   * Chuẩn hóa mã tiêu chí từ query: uppercase + whitelist ký tự để không bao
+   * giờ lọt regex/NoSQL injection xuống MongoDB. Không hợp lệ thì bỏ lọc.
+   */
+  private static normalizeCriterionCode(value: unknown): string | null {
+    const raw = typeof value === 'string' ? value.trim().toUpperCase() : '';
+    return /^[A-Z0-9_]{1,64}$/.test(raw) ? raw : null;
+  }
+
+  /**
+   * Scope filter theo chương trình/đợt/quyền truy cập, dùng chung cho list và
+   * stats. Trả về null khi phạm vi yêu cầu nằm ngoài quyền (caller quy về
+   * tập rỗng) để không lộ sự tồn tại của đợt/chương trình khác.
+   */
+  private async buildReviewerScopedFilter(
+    user: AuthUser,
+    query: { programId?: string; cycleId?: string },
+  ): Promise<Record<string, any> | null> {
+    const isSystemAdmin =
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+
+    const filter: Record<string, any> = {};
+    if (query.cycleId) {
+      filter.evaluationCycleId = query.cycleId;
+    }
+
+    if (query.programId) {
+      const cyclesInProgram = await this.evaluationCycleModel
+        .find({ programId: query.programId })
+        .distinct('_id')
+        .exec();
+      if (filter.evaluationCycleId) {
+        if (
+          typeof filter.evaluationCycleId === 'string' &&
+          !cyclesInProgram.map(String).includes(String(filter.evaluationCycleId))
+        ) {
+          return null;
+        }
+      } else {
+        filter.evaluationCycleId = { $in: cyclesInProgram };
+      }
+    }
+
+    if (!isSystemAdmin) {
+      const majorPrograms = user.majorCodes?.length
+        ? await this.programModel
+            .find({ majorCode: { $in: user.majorCodes } })
+            .select({ _id: 1 })
+            .lean()
+            .exec()
+        : [];
+      const facultyPrograms = user.facultyCodes?.length
+        ? await this.programModel
+            .find({ facultyCode: { $in: user.facultyCodes } })
+            .select({ _id: 1 })
+            .lean()
+            .exec()
+        : [];
+      const allowedProgramIds = [
+        ...(user.programIds || []),
+        ...majorPrograms.map((program) => program._id),
+        ...facultyPrograms.map((program) => program._id),
+      ];
+      const userCycleIds = await this.evaluationCycleModel
+        .find({ programId: { $in: allowedProgramIds } })
+        .distinct('_id')
+        .exec();
+      if (filter.evaluationCycleId) {
+        if (typeof filter.evaluationCycleId === 'string') {
+          if (!userCycleIds.map(String).includes(String(filter.evaluationCycleId))) {
+            return null;
+          }
+        }
+      } else {
+        filter.evaluationCycleId = { $in: userCycleIds };
+      }
+    }
+    return filter;
+  }
+
+  /**
+   * Resolve điểm/trạng thái của 1 tiêu chí cho toàn bộ hồ sơ khớp filter thô.
+   * Server-side hoàn toàn, không tải full documents về client:
+   * - 1 query projection nhẹ (_id/studentId/cycle/scoreBreakdown) lấy
+   *   candidates, dùng compound index sẵn có của applications;
+   * - 1 query links theo (criterionCode, applicationId) (có index);
+   * - criteria load theo version rồi tính điểm trong memory bằng cùng
+   *   scoring engine với đường hiển thị (manual override được ưu tiên).
+   * Ở quy mô hàng trăm nghìn hồ sơ, thay bước này bằng denormalize
+   * per-criterion summary lên application + compound index thay vì resolve
+   * lúc đọc.
+   */
+  private async resolveCriterionCandidates(
+    coarseFilter: Record<string, any>,
+    criterionCode: string,
+    options: { allowedStatuses?: Set<string> | null; submittedOnly?: boolean } = {},
+  ): Promise<{
+    entries: Array<{
+      id: string;
+      studentId: string;
+      submittedAt: Date | null;
+      status: string;
+      score: number;
+      hasSubmission: boolean;
+      fileCount: number;
+      attributes: Record<string, unknown>;
+    }>;
+    scoreByAppId: Map<string, { status: string; score: number; hasSubmission: boolean }>;
+  }> {
+    const entries: Array<{
+      id: string;
+      studentId: string;
+      submittedAt: Date | null;
+      status: string;
+      score: number;
+      hasSubmission: boolean;
+      fileCount: number;
+      attributes: Record<string, unknown>;
+    }> = [];
+    const scoreByAppId = new Map<
+      string,
+      { status: string; score: number; hasSubmission: boolean }
+    >();
+    const candidates = await this.applicationModel
+      .find(coarseFilter)
+      .select({ _id: 1, studentId: 1, evaluationCycleId: 1, submittedAt: 1, scoreBreakdown: 1 })
+      .lean()
+      .exec();
+    if (candidates.length === 0) {
+      return { entries, scoreByAppId };
+    }
+    const candidateIds = candidates.map((candidate: any) => candidate._id);
+    const links = await this.applicationAchievementModel
+      .find({ applicationId: { $in: candidateIds }, criterionCode })
+      .lean()
+      .exec();
+    const linksByApplication = new Map<string, any[]>();
+    for (const link of links) {
+      const key = String((link as any).applicationId);
+      const bucket = linksByApplication.get(key);
+      if (bucket) {
+        bucket.push(link);
+      } else {
+        linksByApplication.set(key, [link]);
+      }
+    }
+    // scoringRuleSetVersionId nằm trên cycle, không nằm trên application nên
+    // resolve qua cycles của candidates (1 query $in duy nhất).
+    const cycleIds = [
+      ...new Set(candidates.map((candidate: any) => String(candidate.evaluationCycleId))),
+    ];
+    const versionCycles =
+      cycleIds.length > 0
+        ? await this.evaluationCycleModel
+            .find({ _id: { $in: cycleIds } })
+            .select({ scoringRuleSetVersionId: 1 })
+            .lean()
+            .exec()
+        : [];
+    const versionByCycle = new Map<string, string>(
+      versionCycles.map((cycle: any) => [
+        String(cycle._id),
+        String(cycle.scoringRuleSetVersionId ?? ''),
+      ]),
+    );
+    const resolvedVersionIds = [...new Set([...versionByCycle.values()])].filter(
+      (id) => id.length > 0,
+    );
+    const criterionDocs =
+      resolvedVersionIds.length > 0
+        ? await this.criterionModel
+            .find({ scoringRuleSetVersionId: { $in: resolvedVersionIds }, code: criterionCode })
+            .lean()
+            .exec()
+        : [];
+    const criterionByVersion = new Map<string, any>(
+      criterionDocs.map((criterion: any) => [String(criterion.scoringRuleSetVersionId), criterion]),
+    );
+
+    for (const candidate of candidates as any[]) {
+      const appLinks = linksByApplication.get(String(candidate._id)) ?? [];
+      const primaryLink = appLinks[0] ?? null;
+      const hasSubmission = Boolean(primaryLink);
+      const status = primaryLink?.reviewStatus ?? 'NOT_SUBMITTED';
+      let score = 0;
+      if (hasSubmission) {
+        const manualRow = (candidate.scoreBreakdown ?? []).find(
+          (row: any) => row?.criterionCode === criterionCode && row?.isAutoScored === false,
+        );
+        if (manualRow?.score !== undefined) {
+          score = Number(manualRow.score) || 0;
+        } else {
+          const versionId = versionByCycle.get(String(candidate.evaluationCycleId)) ?? '';
+          const criterion = criterionByVersion.get(versionId);
+          if (criterion) {
+            score = Number(scoreCriterion(criterion as any, appLinks as any).score) || 0;
+          }
+        }
+        score = Math.round(score * 100) / 100;
+      }
+      if (options.submittedOnly && !hasSubmission) {
+        continue;
+      }
+      if (options.allowedStatuses && !options.allowedStatuses.has(status)) {
+        continue;
+      }
+      const snapshot = (primaryLink?.achievementSnapshot ?? {}) as any;
+      const files = primaryLink?.files ?? snapshot.evidenceFiles ?? snapshot.files ?? [];
+      const entry = {
+        id: String(candidate._id),
+        studentId: String(candidate.studentId),
+        submittedAt: candidate.submittedAt ? new Date(candidate.submittedAt) : null,
+        status,
+        score,
+        hasSubmission,
+        fileCount: Array.isArray(files) ? files.length : 0,
+        attributes:
+          snapshot.attributes && typeof snapshot.attributes === 'object'
+            ? (snapshot.attributes as Record<string, unknown>)
+            : {},
+      };
+      entries.push(entry);
+      scoreByAppId.set(entry.id, { status, score, hasSubmission });
+    }
+    return { entries, scoreByAppId };
+  }
+
   async listApplicationsForReviewer(
     user: AuthUser,
     query: {
@@ -3439,12 +3700,10 @@ export class AchievementsService implements OnModuleInit {
       limit?: number;
       cursor?: string;
       decisionGroup?: string;
+      criterionCode?: string;
+      criterionStatus?: string;
     },
   ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
-    const isSystemAdmin =
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
     const hasAdminRole = ADMIN_ROLE_CODES.some((r) => user.roleCodes.includes(r));
 
     if (!hasAdminRole) {
@@ -3504,64 +3763,34 @@ export class AchievementsService implements OnModuleInit {
       ];
     }
 
-    if (query.programId) {
-      const cyclesInProgram = await this.evaluationCycleModel
-        .find({ programId: query.programId })
-        .distinct('_id')
-        .exec();
-      if (filter.evaluationCycleId) {
-        if (
-          typeof filter.evaluationCycleId === 'string' &&
-          !cyclesInProgram.map(String).includes(String(filter.evaluationCycleId))
-        ) {
-          return [];
-        }
-      } else {
-        filter.evaluationCycleId = { $in: cyclesInProgram };
-      }
+    // Scope theo chương trình/đợt/quyền truy cập (dùng chung với stats).
+    const scopedFilter = await this.buildReviewerScopedFilter(user, query);
+    if (!scopedFilter) {
+      return [];
     }
+    Object.assign(filter, scopedFilter);
 
-    if (!isSystemAdmin) {
-      const majorPrograms = user.majorCodes?.length
-        ? await this.programModel
-            .find({ majorCode: { $in: user.majorCodes } })
-            .select({ _id: 1 })
-            .lean()
-            .exec()
-        : [];
-      const facultyPrograms = user.facultyCodes?.length
-        ? await this.programModel
-            .find({ facultyCode: { $in: user.facultyCodes } })
-            .select({ _id: 1 })
-            .lean()
-            .exec()
-        : [];
-      const allowedProgramIds = [
-        ...(user.programIds || []),
-        ...majorPrograms.map((program) => program._id),
-        ...facultyPrograms.map((program) => program._id),
-      ];
-      const userCycleIds = await this.evaluationCycleModel
-        .find({ programId: { $in: allowedProgramIds } })
-        .distinct('_id')
-        .exec();
-      if (filter.evaluationCycleId) {
-        if (typeof filter.evaluationCycleId === 'string') {
-          if (!userCycleIds.map(String).includes(String(filter.evaluationCycleId))) {
-            return [];
-          }
-        }
-      } else {
-        filter.evaluationCycleId = { $in: userCycleIds };
-      }
-    }
+    // Lọc theo từng tiêu chí hoàn toàn ở server: chuẩn hóa + whitelist input,
+    // resolve tập hồ sơ khớp qua collection links (có index) rồi giao với
+    // filter DB thô bên trên bằng _id $in — frontend không bao giờ tải full
+    // danh sách về filter()/sort() ở client.
+    const criterionCode = AchievementsService.normalizeCriterionCode(query.criterionCode);
+    const criterionStatus = AchievementsService.CRITERION_REVIEW_STATUSES.includes(
+      query.criterionStatus ?? '',
+    )
+      ? (query.criterionStatus as string)
+      : null;
 
     // Server-side filter + sort + keyset (cursor) pagination: frontend chỉ gửi
     // filter/sort/pagination lên API, database dùng index để lọc/sort và chỉ
     // trả về một trang (20–100 records). Sort luôn kèm _id tie-breaker để
     // record không bị trùng/mất giữa các trang khi nhiều hồ sơ cùng giá trị.
     const sortBy =
-      query.sortBy === 'totalScore' || query.sortBy === 'name' ? query.sortBy : 'submittedAt';
+      query.sortBy === 'totalScore' || query.sortBy === 'name' || query.sortBy === 'status'
+        ? query.sortBy
+        : query.sortBy === 'criterionScore' && criterionCode
+          ? 'criterionScore'
+          : 'submittedAt';
     const order =
       query.order === 'asc' || query.order === 'desc'
         ? query.order
@@ -3576,10 +3805,86 @@ export class AchievementsService implements OnModuleInit {
     const paginated = limitParam !== undefined || query.cursor !== undefined;
     const limit = limitParam ?? 20;
 
+    // Giao tập hồ sơ khớp tiêu chí (đã resolve ở server) vào filter DB để
+    // mọi nhánh sort/pagination bên dưới (name/totalScore/submittedAt) đều
+    // chỉ làm việc trên tập đã lọc, đúng tổng số (total) đã lọc.
+    let criterionScores: Map<
+      string,
+      { status: string; score: number; hasSubmission: boolean }
+    > | null = null;
+    if (criterionCode) {
+      const resolved = await this.resolveCriterionCandidates(filter, criterionCode, {
+        allowedStatuses: criterionStatus ? new Set([criterionStatus]) : null,
+      });
+      criterionScores = resolved.scoreByAppId;
+      const matchedIds = resolved.entries.map((entry) => entry.id);
+      if (matchedIds.length === 0) {
+        return paginated ? { hasMore: false, items: [], nextCursor: null, total: 0 } : [];
+      }
+      filter._id = { $in: matchedIds };
+    }
+
     let applications: any[] = [];
     let pagination: { nextCursor: string | null; hasMore: boolean; total: number } | null = null;
 
-    if (sortBy === 'name') {
+    if (sortBy === 'criterionScore' && criterionCode && criterionScores) {
+      // Điểm từng tiêu chí là giá trị tính toán (auto/manual) nên không sort
+      // bằng DB index được: sort ở server trên tập candidate đã lọc thô bằng
+      // DB, cắt đúng 1 trang theo keyset (score, _id), FE chỉ nhận 1 trang.
+      const scored = [...criterionScores.entries()].map(([id, state]) => ({
+        id,
+        score: state.score,
+      }));
+      const compareScored = (a: { id: string; score: number }, b: { id: string; score: number }) =>
+        (order === 'asc' ? a.score - b.score : b.score - a.score) ||
+        (order === 'asc' ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id));
+      const sorted = scored.sort(compareScored);
+      let start = 0;
+      if (query.cursor) {
+        const decoded = AchievementsService.decodePageCursor(query.cursor);
+        if (decoded) {
+          const cursorScore = Number(decoded.v);
+          if (!Number.isNaN(cursorScore)) {
+            const found = sorted.findIndex((candidate) => {
+              const compared =
+                (order === 'asc' ? candidate.score - cursorScore : cursorScore - candidate.score) ||
+                (order === 'asc'
+                  ? candidate.id.localeCompare(decoded.id)
+                  : decoded.id.localeCompare(candidate.id));
+              return compared > 0;
+            });
+            start = found === -1 ? sorted.length : found;
+          }
+        }
+      }
+      const total = sorted.length;
+      const window = paginated ? sorted.slice(start, start + limit + 1) : sorted.slice(start);
+      const hasMore = paginated && window.length > limit;
+      const pageSlice = hasMore ? window.slice(0, limit) : window;
+      const pageIds = pageSlice.map((candidate) => candidate.id);
+      const docs =
+        pageIds.length > 0
+          ? await this.applicationModel
+              .find({ _id: { $in: pageIds } })
+              .lean()
+              .exec()
+          : [];
+      const docById = new Map(docs.map((doc: any) => [String(doc._id), doc]));
+      applications = pageIds
+        .map((id: string) => docById.get(String(id)))
+        .filter((doc): doc is Record<string, unknown> => Boolean(doc));
+      if (paginated) {
+        const last = pageSlice.length > 0 ? pageSlice[pageSlice.length - 1] : null;
+        pagination = {
+          hasMore,
+          nextCursor:
+            hasMore && last
+              ? AchievementsService.encodePageCursor({ id: last.id, v: last.score })
+              : null,
+          total,
+        };
+      }
+    } else if (sortBy === 'name') {
       // Tên sinh viên nằm ở collection users nên sort bằng 1 query nhẹ
       // (_id + studentId) + 1 query users, sort trong memory rồi cắt trang —
       // vẫn là server-side (client không tải toàn bộ chi tiết).
@@ -3670,7 +3975,8 @@ export class AchievementsService implements OnModuleInit {
         };
       }
     } else {
-      const sortField = sortBy === 'totalScore' ? 'totalScore' : 'submittedAt';
+      const sortField =
+        sortBy === 'totalScore' ? 'totalScore' : sortBy === 'status' ? 'status' : 'submittedAt';
       const sortSpec: Record<string, 1 | -1> = { [sortField]: dir, _id: dir };
       const pageFilter: Record<string, any> = { ...filter };
       if (query.cursor) {
@@ -3682,6 +3988,9 @@ export class AchievementsService implements OnModuleInit {
           }
           if (sortField === 'totalScore') {
             cursorValue = Types.Decimal128.fromString(String(decoded.v ?? '0'));
+          }
+          if (sortField === 'status') {
+            cursorValue = String(decoded.v ?? '');
           }
           const operator = dir === 1 ? '$gt' : '$lt';
           pageFilter.$and = [
@@ -3717,7 +4026,9 @@ export class AchievementsService implements OnModuleInit {
               ? rawValue
                 ? new Date(rawValue).toISOString()
                 : null
-              : Number(rawValue?.toString?.() ?? rawValue ?? 0);
+              : sortField === 'status'
+                ? String(rawValue ?? '')
+                : Number(rawValue?.toString?.() ?? rawValue ?? 0);
           nextCursor = AchievementsService.encodePageCursor({
             id: String((last as any)._id),
             v: value,
@@ -3730,7 +4041,7 @@ export class AchievementsService implements OnModuleInit {
     const resultList: any[] = [];
 
     // Batch load sinh viên 1 lần (fix N+1: trước đây mỗi hồ sơ 1 query).
-    const pageStudentIds = [...new Set(applications.map((app: any) => String(app.studentId)))];
+    const pageStudentIds = compactIdStrings(applications.map((app: any) => app.studentId));
     const pageStudents =
       pageStudentIds.length > 0
         ? await this.authUserModel
@@ -3746,7 +4057,7 @@ export class AchievementsService implements OnModuleInit {
 
     // Pre-warm cycles/programs/faculties bằng 3 query $in thay vì N query.
     if (applications.length > 0) {
-      const cycleIds = [...new Set(applications.map((app: any) => String(app.evaluationCycleId)))];
+      const cycleIds = compactIdStrings(applications.map((app: any) => app.evaluationCycleId));
       const cycles = await this.evaluationCycleModel
         .find({ _id: { $in: cycleIds } })
         .lean()
@@ -3754,11 +4065,7 @@ export class AchievementsService implements OnModuleInit {
       for (const cycle of cycles) {
         cyclesCache.set(String((cycle as any)._id), cycle);
       }
-      const programIds = [
-        ...new Set(
-          cycles.map((cycle: any) => String(cycle.programId)).filter((id: string) => Boolean(id)),
-        ),
-      ];
+      const programIds = compactIdStrings(cycles.map((cycle: any) => cycle.programId));
       if (programIds.length > 0) {
         const programs = await this.programModel
           .find({ _id: { $in: programIds } })
@@ -3767,13 +4074,7 @@ export class AchievementsService implements OnModuleInit {
         for (const program of programs) {
           programsCache.set(String((program as any)._id), program);
         }
-        const facultyIds = [
-          ...new Set(
-            programs
-              .map((program: any) => String(program.facultyId))
-              .filter((id: string) => Boolean(id)),
-          ),
-        ];
+        const facultyIds = compactIdStrings(programs.map((program: any) => program.facultyId));
         if (facultyIds.length > 0) {
           const faculties = await this.facultyModel
             .find({ _id: { $in: facultyIds } })
@@ -3814,7 +4115,7 @@ export class AchievementsService implements OnModuleInit {
     if (applications.length > 0) {
       const listedCycles = await this.evaluationCycleModel
         .find({
-          _id: { $in: [...new Set(applications.map((app) => app.evaluationCycleId))] },
+          _id: { $in: compactIdStrings(applications.map((app) => app.evaluationCycleId)) },
         })
         .select({ programId: 1 })
         .lean()
@@ -3886,7 +4187,7 @@ export class AchievementsService implements OnModuleInit {
       // điểm thủ công) thì tính lại tổng điểm tự động ngay lúc đọc để cột
       // HỆ THỐNG CHẤM hiển thị đúng. Hồ sơ đã có điểm thủ công/quyết định thì
       // giữ nguyên điểm đã lưu.
-      let displayTotalScore = Number(app.totalScore.toString());
+      let displayTotalScore = fromDecimal128(app.totalScore as never);
       const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
       const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
       if (!hasManualScore && !(displayTotalScore > 0) && cycle?.scoringRuleSetVersionId) {
@@ -3955,6 +4256,51 @@ export class AchievementsService implements OnModuleInit {
     return resultList;
   }
 
+  /**
+   * Thống kê nhẹ số lượng hồ sơ cho dashboard: chỉ chạy count/group trên DB
+   * (dùng index sẵn có), không tải danh sách hồ sơ về client.
+   */
+  async getReviewerApplicationStats(
+    user: AuthUser,
+    query: { programId?: string; cycleId?: string },
+  ): Promise<{
+    total: number;
+    byStatus: Record<string, number>;
+    byCycle: Array<{ cycleId: string; count: number }>;
+  }> {
+    const empty = { byCycle: [], byStatus: {}, total: 0 };
+    const hasAdminRole = ADMIN_ROLE_CODES.some((r) => user.roleCodes.includes(r));
+    if (!hasAdminRole) {
+      throw new ForbiddenException('Bạn không có quyền xem thống kê hồ sơ.');
+    }
+    const scopedFilter = await this.buildReviewerScopedFilter(user, query);
+    if (!scopedFilter) {
+      return empty;
+    }
+    const baseFilter: Record<string, any> = { ...scopedFilter, status: { $ne: 'DRAFT' } };
+    const [total, statusGroups, cycleGroups] = await Promise.all([
+      this.applicationModel.countDocuments(baseFilter).exec(),
+      this.applicationModel
+        .aggregate([{ $match: baseFilter }, { $group: { _id: '$status', count: { $sum: 1 } } }])
+        .exec(),
+      this.applicationModel
+        .aggregate([
+          { $match: baseFilter },
+          { $group: { _id: '$evaluationCycleId', count: { $sum: 1 } } },
+        ])
+        .exec(),
+    ]);
+    const byStatus: Record<string, number> = {};
+    for (const group of statusGroups as Array<{ _id: string; count: number }>) {
+      byStatus[String(group._id)] = Number(group.count) || 0;
+    }
+    const byCycle = (cycleGroups as Array<{ _id: string; count: number }>).map((group) => ({
+      count: Number(group.count) || 0,
+      cycleId: String(group._id),
+    }));
+    return { byCycle, byStatus, total: Number(total) || 0 };
+  }
+
   async getApplicationDetails(user: AuthUser, id: string): Promise<any> {
     const isSystemAdmin =
       user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ||
@@ -4007,7 +4353,7 @@ export class AchievementsService implements OnModuleInit {
     // tránh sidebar hiển thị 0đ trong khi computedBreakdown có điểm.
     const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
     const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
-    const storedTotal = Number(app.totalScore?.toString?.() ?? app.totalScore ?? 0);
+    const storedTotal = fromDecimal128(app.totalScore as never);
     const computedBreakdown: any[] = cycle?.scoringRuleSetVersionId
       ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
       : [];
@@ -4084,6 +4430,15 @@ export class AchievementsService implements OnModuleInit {
     user: AuthUser,
     cycleId: string,
     applicationIds?: string[],
+    pageQuery?: {
+      q?: string;
+      reviewStatus?: string;
+      sortBy?: string;
+      order?: string;
+      limit?: number;
+      cursor?: string;
+      criterionCode?: string;
+    },
   ): Promise<any> {
     const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
@@ -4111,22 +4466,57 @@ export class AchievementsService implements OnModuleInit {
         .exec();
     }
 
+    // Chế độ phân trang server-side cho bảng thẩm định: frontend gửi
+    // filter/sort/pagination, backend chỉ tính rows cho đúng 1 trang thay vì
+    // chấm điểm toàn bộ đợt rồi trả full về client filter()/sort().
+    const paged = pageQuery && (pageQuery.limit !== undefined || pageQuery.cursor !== undefined);
+    let appraisalPage: {
+      total: number;
+      submittedTotal: number;
+      cycleTotal: number;
+      nextCursor: string | null;
+      hasMore: boolean;
+    } | null = null;
+
     const requestedIds = (applicationIds ?? [])
       .filter((id) => typeof id === 'string' && id.length > 0)
       .slice(0, 500);
-    const applicationFilter: Record<string, any> =
-      requestedIds.length > 0
-        ? { _id: { $in: requestedIds }, evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } }
-        : { evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } };
-    // Khi client yêu cầu đúng các hồ sơ của trang hiện tại thì trả về đúng
-    // các hồ sơ đó (bỏ dedup attempt) để mapping 1:1 với danh sách phân trang;
-    // khi không có filter mới dedup về attempt mới nhất của mỗi sinh viên.
-    const applications =
-      requestedIds.length > 0
-        ? await this.applicationModel.find(applicationFilter).sort({ submittedAt: -1 }).exec()
-        : this.currentAttemptsOf(
-            await this.applicationModel.find(applicationFilter).sort({ submittedAt: -1 }).exec(),
-          );
+    let applications: any[];
+    if (paged) {
+      // Chưa chọn tiêu chí (client cần definitions để render selector): trả
+      // criteria + trang rỗng thay vì lỗi, để không tải full đợt về client.
+      if (!pageQuery?.criterionCode) {
+        const cycleTotal = await this.applicationModel
+          .countDocuments({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
+          .exec();
+        appraisalPage = {
+          cycleTotal: Number(cycleTotal) || 0,
+          hasMore: false,
+          nextCursor: null,
+          submittedTotal: 0,
+          total: 0,
+        };
+        applications = [];
+      } else {
+        applications = await this.resolveCriteriaAppraisalPage(cycleId, pageQuery ?? {}, (page) => {
+          appraisalPage = page;
+        });
+      }
+    } else {
+      const applicationFilter: Record<string, any> =
+        requestedIds.length > 0
+          ? { _id: { $in: requestedIds }, evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } }
+          : { evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } };
+      // Khi client yêu cầu đúng các hồ sơ của trang hiện tại thì trả về đúng
+      // các hồ sơ đó (bỏ dedup attempt) để mapping 1:1 với danh sách phân trang;
+      // khi không có filter mới dedup về attempt mới nhất của mỗi sinh viên.
+      applications =
+        requestedIds.length > 0
+          ? await this.applicationModel.find(applicationFilter).sort({ submittedAt: -1 }).exec()
+          : this.currentAttemptsOf(
+              await this.applicationModel.find(applicationFilter).sort({ submittedAt: -1 }).exec(),
+            );
+    }
 
     const studentIds = applications.map((a) => a.studentId);
     const students = await this.authUserModel
@@ -4232,7 +4622,7 @@ export class AchievementsService implements OnModuleInit {
         applicationStatus: app.status,
         submissionMethod: app.submissionMethod,
         submittedAt: app.submittedAt?.toISOString() ?? null,
-        totalScore: Number(app.totalScore.toString()),
+        totalScore: fromDecimal128(app.totalScore as never),
         applicationForm: app.applicationForm ?? {},
         studyPlan: app.studyPlan ?? {},
         applicationPdfFileId: app.applicationPdfFileId ?? null,
@@ -4260,7 +4650,205 @@ export class AchievementsService implements OnModuleInit {
         inputSchema: c.inputSchema ?? [],
       })),
       rows,
+      ...(appraisalPage ?? {}),
     };
+  }
+
+  /**
+   * Resolve đúng 1 trang hồ sơ cho bảng thẩm định theo tiêu chí: lọc thô bằng
+   * DB (đợt + trạng thái + tìm kiếm), resolve điểm/trạng thái từng hồ sơ ở
+   * server, sort trong memory trên tập candidates rồi cắt keyset. Chỉ các hồ
+   * sơ trong trang mới được chấm điểm chi tiết (calculateCriterionScores) ở
+   * bước dựng rows — không bao giờ chấm + tải toàn bộ đợt về client.
+   */
+  private async resolveCriteriaAppraisalPage(
+    cycleId: string,
+    pageQuery: {
+      q?: string;
+      reviewStatus?: string;
+      sortBy?: string;
+      order?: string;
+      limit?: number;
+      cursor?: string;
+      criterionCode?: string;
+    },
+    onPage: (page: {
+      total: number;
+      submittedTotal: number;
+      cycleTotal: number;
+      nextCursor: string | null;
+      hasMore: boolean;
+    }) => void,
+  ): Promise<any[]> {
+    const criterionCode = AchievementsService.normalizeCriterionCode(pageQuery.criterionCode);
+    if (!criterionCode) {
+      throw new BadRequestException({ code: 'CRITERION_CODE_INVALID' });
+    }
+    const reviewStatus = ['PENDING', 'APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT'].includes(
+      pageQuery.reviewStatus ?? '',
+    )
+      ? (pageQuery.reviewStatus as string)
+      : null;
+    const rawSortBy = pageQuery.sortBy ?? 'score';
+    const sortBy: string =
+      rawSortBy === 'score' ||
+      rawSortBy === 'name' ||
+      rawSortBy === 'code' ||
+      rawSortBy === 'status' ||
+      rawSortBy === 'evidence' ||
+      rawSortBy.startsWith('attr:')
+        ? rawSortBy.startsWith('attr:')
+          ? 'attr'
+          : rawSortBy
+        : 'score';
+    const attrKey = sortBy === 'attr' ? rawSortBy.slice('attr:'.length) : '';
+    const order = pageQuery.order === 'asc' ? 'asc' : 'desc';
+    const dir = order === 'asc' ? 1 : -1;
+    const limit =
+      pageQuery.limit === undefined
+        ? 50
+        : Math.min(Math.max(Math.floor(Number(pageQuery.limit)), 1), 100);
+
+    const coarseFilter: Record<string, any> = {
+      evaluationCycleId: cycleId,
+      status: { $ne: 'DRAFT' },
+    };
+    const searchText = pageQuery.q?.trim() ?? '';
+    if (searchText) {
+      const safe = AchievementsService.escapeRegExp(searchText.slice(0, 100));
+      const userOrConditions: Array<Record<string, unknown>> = [
+        { name: { $regex: safe, $options: 'i' } },
+        { institutionalCode: { $regex: safe, $options: 'i' } },
+      ];
+      if (/^[0-9a-fA-F]{24}$/.test(searchText)) {
+        userOrConditions.push({ _id: searchText });
+      }
+      const matchedUsers = await this.authUserModel
+        .find({ $or: userOrConditions })
+        .select({ _id: 1 })
+        .limit(200)
+        .lean()
+        .exec();
+      const matchedIds = matchedUsers.map((u: any) => String(u._id));
+      coarseFilter.$and = [
+        {
+          $or: [{ studentId: { $in: matchedIds } }, { studentId: { $regex: safe, $options: 'i' } }],
+        },
+      ];
+    }
+
+    const resolved = await this.resolveCriterionCandidates(coarseFilter, criterionCode, {
+      submittedOnly: true,
+    });
+    const submittedTotal = resolved.entries.length;
+    const [cycleTotal, studentUsers] = await Promise.all([
+      this.applicationModel
+        .countDocuments({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
+        .exec(),
+      resolved.entries.length > 0
+        ? this.authUserModel
+            .find({
+              _id: { $in: [...new Set(resolved.entries.map((entry) => entry.studentId))] },
+            })
+            .select({ _id: 1, name: 1, institutionalCode: 1 })
+            .lean()
+            .exec()
+        : Promise.resolve([]),
+    ]);
+    const userByStudent = new Map<string, any>(
+      (studentUsers as any[]).map((u: any) => [String(u._id), u]),
+    );
+
+    const sortValueOf = (entry: (typeof resolved.entries)[number]): string | number => {
+      switch (sortBy) {
+        case 'name':
+          return String(userByStudent.get(entry.studentId)?.name ?? '');
+        case 'code':
+          return String(userByStudent.get(entry.studentId)?.institutionalCode ?? '');
+        case 'status':
+          return entry.status;
+        case 'evidence':
+          return entry.fileCount;
+        case 'attr': {
+          const raw = entry.attributes[attrKey];
+          if (typeof raw === 'number') {
+            return raw;
+          }
+          const numeric = Number(raw);
+          if (raw !== undefined && raw !== null && raw !== '' && !Number.isNaN(numeric)) {
+            return numeric;
+          }
+          return String(raw ?? '');
+        }
+        case 'score':
+        default:
+          return entry.score;
+      }
+    };
+    const compareValues = (a: string | number, b: string | number): number => {
+      if (typeof a === 'number' && typeof b === 'number') {
+        return a - b;
+      }
+      return String(a).localeCompare(String(b), 'vi', { numeric: true });
+    };
+    const filtered = reviewStatus
+      ? resolved.entries.filter((entry) => entry.status === reviewStatus)
+      : [...resolved.entries];
+    const sorted = filtered.sort(
+      (a, b) =>
+        compareValues(sortValueOf(a), sortValueOf(b)) * dir ||
+        (order === 'asc' ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id)),
+    );
+
+    let start = 0;
+    if (pageQuery.cursor) {
+      const decoded = AchievementsService.decodePageCursor(pageQuery.cursor);
+      if (decoded) {
+        const isNumericSort = sortBy === 'score' || sortBy === 'evidence';
+        const cursorValue: string | number = isNumericSort
+          ? Number(decoded.v)
+          : String(decoded.v ?? '');
+        if (!isNumericSort || !Number.isNaN(cursorValue)) {
+          const found = sorted.findIndex((entry) => {
+            const compared =
+              compareValues(sortValueOf(entry), cursorValue) * dir ||
+              (order === 'asc'
+                ? entry.id.localeCompare(decoded.id)
+                : decoded.id.localeCompare(entry.id));
+            return compared > 0;
+          });
+          start = found === -1 ? sorted.length : found;
+        }
+      }
+    }
+    const total = sorted.length;
+    const window = sorted.slice(start, start + limit + 1);
+    const hasMore = window.length > limit;
+    const pageSlice = hasMore ? window.slice(0, limit) : window;
+    const pageIds = pageSlice.map((entry) => entry.id);
+    const docs =
+      pageIds.length > 0
+        ? await this.applicationModel
+            .find({ _id: { $in: pageIds } })
+            .lean()
+            .exec()
+        : [];
+    const docById = new Map(docs.map((doc: any) => [String(doc._id), doc]));
+    const pageDocs = pageIds
+      .map((id) => docById.get(String(id)))
+      .filter((doc): doc is Record<string, unknown> => Boolean(doc));
+    const last = pageSlice.length > 0 ? pageSlice[pageSlice.length - 1] : null;
+    onPage({
+      cycleTotal: Number(cycleTotal) || 0,
+      hasMore,
+      nextCursor:
+        hasMore && last
+          ? AchievementsService.encodePageCursor({ id: last.id, v: sortValueOf(last) })
+          : null,
+      submittedTotal,
+      total,
+    });
+    return pageDocs;
   }
 
   async updateSingleCriterionScore(
@@ -4375,9 +4963,7 @@ export class AchievementsService implements OnModuleInit {
           {
             $set: {
               scoreBreakdown: existingBreakdown,
-              totalScore: Types.Decimal128.fromString(
-                (Math.round(newTotal * 100) / 100).toFixed(2),
-              ),
+              totalScore: toDecimal128(Math.round(newTotal * 100) / 100),
             },
           },
           { session },
@@ -4487,7 +5073,11 @@ export class AchievementsService implements OnModuleInit {
     dto: {
       status: ApplicationReviewDecision;
       reason?: string;
+      decisionReason?: string;
+      /** @deprecated Legacy alias, use `totalScore`. */
       score?: number;
+      /** Canonical total score, service resolves `totalScore ?? score`. */
+      totalScore?: number;
       scoreBreakdown?: ScoreBreakdownRowDto[];
     },
   ): Promise<any> {
@@ -4502,7 +5092,7 @@ export class AchievementsService implements OnModuleInit {
     }
     this.assertReviewCanProceed(app, cycle, true);
 
-    const decisionReason = dto.reason?.trim() || null;
+    const decisionReason = (dto.decisionReason ?? dto.reason)?.trim() || null;
     if (
       isRosterCycleType(cycle.type) &&
       (dto.status === 'REJECTED' || dto.status === 'NEEDS_SUPPLEMENT') &&
@@ -4646,9 +5236,16 @@ export class AchievementsService implements OnModuleInit {
         current.status = dto.status;
         current.decisionReason = decisionReason;
         current.scoreBreakdown = scoreBreakdown as any;
-        current.totalScore = Types.Decimal128.fromString(
-          String(scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0)),
+        // Canonical `totalScore`, fallback legacy `score`; breakdown sum when absent.
+        const explicitTotal = normalizeScoreInput({
+          score: dto.score,
+          totalScore: dto.totalScore,
+        });
+        const derivedTotal = scoreBreakdown.reduce(
+          (total, item) => total + (Number(item.score) || 0),
+          0,
         );
+        current.totalScore = toDecimal128(explicitTotal ?? derivedTotal);
         await current.save({ session });
         if (decisionChanged) {
           await this.recordApplicationTransition(
@@ -4743,11 +5340,11 @@ export class AchievementsService implements OnModuleInit {
       actorUserId?: string | null;
       applicationId: string;
       applicationVersion?: number | null;
-      fromStatus: string;
+      fromStatus: ApplicationStatusTransitionStatus;
       reason?: string | null;
       revertsTransitionId?: string | null;
       snapshot?: Record<string, unknown>;
-      toStatus: string;
+      toStatus: ApplicationStatusTransitionStatus;
     },
     session?: ClientSession,
   ) {
@@ -5098,7 +5695,7 @@ export class AchievementsService implements OnModuleInit {
         current.status = String(before.status ?? transition.fromStatus) as ApplicationStatus;
         current.decisionReason = (before.decisionReason as string | null) ?? null;
         if (before.totalScore !== undefined) {
-          current.totalScore = Types.Decimal128.fromString(String(before.totalScore));
+          current.totalScore = toDecimal128(Number(before.totalScore));
         }
         if (before.scoreBreakdown !== undefined) {
           current.scoreBreakdown = before.scoreBreakdown as any;

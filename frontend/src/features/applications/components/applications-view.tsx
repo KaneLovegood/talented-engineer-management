@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowDown,
@@ -38,8 +38,9 @@ import {
   getAchievementTypes,
   getAdmissionCycle,
   getReviewerApplicationDetails,
-  getReviewerApplications,
+  getReviewerApplicationsPage,
   reviewApplicationAchievement,
+  type ReviewerApplicationsPageResult,
   updateReviewerApplicationStatus,
 } from '@/features/achievements/api/achievements.api';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
@@ -69,6 +70,7 @@ import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
 import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
+import { useDebounce } from '@/hooks/use-debounce';
 import { notification } from '@/lib/notification';
 import { cn, formatDate } from '@/lib/utils';
 
@@ -223,16 +225,11 @@ function ApplicationsContent() {
     }));
   };
 
-  // Load all applications
-  const { data: apps = [], isPending } = useQuery({
-    queryKey: ['reviewer', 'applications', programFilter, cycleFilter, statusFilter],
-    queryFn: () =>
-      getReviewerApplications(
-        cycleFilter === 'ALL' ? undefined : cycleFilter,
-        statusFilter === 'ALL' ? undefined : statusFilter,
-        programFilter === 'ALL' ? undefined : programFilter,
-      ),
-  });
+  // Server-side filter + sort + cursor pagination: mọi bộ lọc (chương trình,
+  // đợt, trạng thái), tìm kiếm MSSV/họ tên và sắp xếp đều đẩy xuống database
+  // (có index), mỗi lần chỉ tải 1 trang 50 hồ sơ thay vì toàn bộ danh sách.
+  const debouncedAppSearch = useDebounce(searchQuery, 300);
+  const WORKSPACE_PAGE_SIZE = 50;
 
   const [appSortColumn, setAppSortColumn] = useState<string | null>(null);
   const [appSortDirection, setAppSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -259,42 +256,55 @@ function ApplicationsContent() {
     );
   };
 
-  const filteredApps = useMemo(() => {
-    let result = apps;
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      result = result.filter(
-        (a: any) =>
-          a.studentName?.toLowerCase().includes(q) ||
-          a.studentCode?.toLowerCase().includes(q) ||
-          a.programName?.toLowerCase().includes(q) ||
-          a.cycleName?.toLowerCase().includes(q) ||
-          a.facultyName?.toLowerCase().includes(q),
-      );
-    }
-    if (appSortColumn) {
-      result = [...result].sort((a: any, b: any) => {
-        let cmp = 0;
-        if (appSortColumn === 'student') {
-          cmp = (a.studentName || '').localeCompare(b.studentName || '', 'vi', {
-            sensitivity: 'base',
-          });
-        } else if (appSortColumn === 'program') {
-          cmp = (a.programName || '').localeCompare(b.programName || '', 'vi');
-        } else if (appSortColumn === 'cycle') {
-          cmp = (a.cycleName || '').localeCompare(b.cycleName || '', 'vi');
-        } else if (appSortColumn === 'totalScore') {
-          const scoreA = Number(a.totalScore) || 0;
-          const scoreB = Number(b.totalScore) || 0;
-          cmp = scoreA - scoreB;
-        } else if (appSortColumn === 'status') {
-          cmp = (a.status || '').localeCompare(b.status || '');
-        }
-        return appSortDirection === 'asc' ? cmp : -cmp;
-      });
-    }
-    return result;
-  }, [apps, searchQuery, appSortColumn, appSortDirection]);
+  // Chỉ 3 cột sort được ở server (có index + keyset cursor): sinh viên (tên),
+  // điểm tổng kết, trạng thái. Cột chương trình/đợt đã có dropdown lọc riêng
+  // nên header của chúng không sort để tránh sort sai trên tập phân trang.
+  const serverAppSortBy =
+    appSortColumn === 'student'
+      ? 'name'
+      : appSortColumn === 'totalScore'
+        ? 'totalScore'
+        : appSortColumn === 'status'
+          ? 'status'
+          : undefined;
+  const workspaceListFilter = {
+    cycle: cycleFilter,
+    program: programFilter,
+    status: statusFilter,
+    q: debouncedAppSearch.trim(),
+    sortBy: serverAppSortBy ?? null,
+    order: appSortDirection,
+  };
+  const workspaceAppsQuery = useInfiniteQuery({
+    queryKey: ['reviewer', 'applications', 'workspace', workspaceListFilter],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+      getReviewerApplicationsPage({
+        cursor: pageParam,
+        cycleId: cycleFilter === 'ALL' ? undefined : cycleFilter,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        programId: programFilter === 'ALL' ? undefined : programFilter,
+        q: debouncedAppSearch.trim() || undefined,
+        sortBy: serverAppSortBy,
+        order: serverAppSortBy ? appSortDirection : undefined,
+        limit: WORKSPACE_PAGE_SIZE,
+      }),
+    getNextPageParam: (lastPage: ReviewerApplicationsPageResult) =>
+      lastPage.nextCursor ?? undefined,
+  });
+
+  // Danh sách hiển thị = các trang server đã tải nối lại (server giữ thứ tự
+  // toàn cục bằng keyset, client không filter()/sort() lại full dataset).
+  // Tìm kiếm theo tên chương trình/đợt/khoa giờ thực hiện bằng dropdown lọc
+  // chương trình + đợt; ô tìm kiếm phục vụ MSSV/họ tên (server-side).
+  const filteredApps = useMemo(
+    () => workspaceAppsQuery.data?.pages.flatMap((page) => page.items ?? []) ?? [],
+    [workspaceAppsQuery.data],
+  );
+  const isPending = workspaceAppsQuery.isPending;
+  const workspaceTotal = workspaceAppsQuery.data?.pages[0]?.total ?? filteredApps.length;
+  const workspaceHasNextPage = workspaceAppsQuery.hasNextPage ?? false;
+  const workspaceRemaining = Math.max(workspaceTotal - filteredApps.length, 0);
 
   // Load detail of selected application
   const { data: detail = null, isPending: isPendingDetail } = useQuery({
@@ -759,7 +769,7 @@ function ApplicationsContent() {
   };
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="applications-title" className="space-y-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -878,18 +888,8 @@ function ApplicationsContent() {
                       >
                         Sinh viên {renderAppSortIcon('student')}
                       </th>
-                      <th
-                        onClick={() => handleAppSort('program')}
-                        className="group min-w-[200px] cursor-pointer px-4 py-3.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
-                      >
-                        Chương trình KSTN & Khoa {renderAppSortIcon('program')}
-                      </th>
-                      <th
-                        onClick={() => handleAppSort('cycle')}
-                        className="group w-48 cursor-pointer px-4 py-3.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
-                      >
-                        Đợt xét tuyển {renderAppSortIcon('cycle')}
-                      </th>
+                      <th className="min-w-[200px] px-4 py-3.5">Chương trình KSTN & Khoa</th>
+                      <th className="w-48 px-4 py-3.5">Đợt xét tuyển</th>
                       <th
                         onClick={() => handleAppSort('totalScore')}
                         className="group w-28 cursor-pointer px-4 py-3.5 text-center transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
@@ -998,6 +998,28 @@ function ApplicationsContent() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {/* Cursor pagination: tổng số do server đếm (đã áp dụng bộ lọc) */}
+            {!isPending && filteredApps.length > 0 && (
+              <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  Hiển thị{' '}
+                  <span className="font-semibold text-slate-900">{filteredApps.length}</span> /{' '}
+                  <span className="font-semibold text-slate-900">{workspaceTotal}</span> hồ sơ
+                </span>
+                {workspaceHasNextPage && (
+                  <button
+                    type="button"
+                    onClick={() => void workspaceAppsQuery.fetchNextPage()}
+                    disabled={workspaceAppsQuery.isFetchingNextPage}
+                    className="text-accent hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+                  >
+                    {workspaceAppsQuery.isFetchingNextPage
+                      ? 'Đang tải...'
+                      : `Hiển thị thêm (${workspaceRemaining} hồ sơ)`}
+                  </button>
+                )}
               </div>
             )}
           </section>
@@ -2273,7 +2295,7 @@ function StudentApplicationsView() {
   // IN-PAGE DETAILED VIEW FOR SELECTED APPLICATION
   if (target.kind === 'CURRENT' || target.kind === 'HISTORY') {
     return (
-      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto max-w-[1440px] space-y-4 px-4 pt-20 sm:px-6 lg:px-8">
           <div className="flex justify-end">
             <BackButton onClick={handleBackToList} title="Quay lại danh sách hồ sơ" />
@@ -2297,7 +2319,7 @@ function StudentApplicationsView() {
 
   if (target.kind === 'NOT_FOUND') {
     return (
-      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
           <div className="rounded-xl border border-rose-200 bg-white p-6 shadow-xs">
             <h1 className="font-[family-name:var(--font-hanken)] text-xl font-bold text-slate-900">
@@ -2316,7 +2338,7 @@ function StudentApplicationsView() {
   }
 
   return (
-    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

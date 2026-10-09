@@ -105,7 +105,6 @@ export class RolesService implements OnModuleInit {
               $setOnInsert: {
                 permissionCode: permCode,
                 roleCode,
-                scope,
                 scopes: [scope],
               },
             },
@@ -174,8 +173,8 @@ export class RolesService implements OnModuleInit {
 
     let effectivePermissions = permissions.map((p) => ({
       permissionCode: p.permissionCode,
-      scope: p.scope,
-      scopes: p.scopes?.length ? p.scopes : [p.scope],
+      scope: p.scopes?.[0] ?? p.scope ?? 'ALL',
+      scopes: p.scopes?.length ? p.scopes : [p.scope ?? 'ALL'],
     }));
 
     if (effectivePermissions.length === 0 && !role.permissionsConfigured) {
@@ -221,30 +220,46 @@ export class RolesService implements OnModuleInit {
     const rolePermsToInsert: Array<{
       permissionCode: string;
       roleCode: string;
-      scope: 'ALL' | 'FACULTY' | 'MAJOR' | 'OWN';
+      scopes: Array<'ALL' | 'FACULTY' | 'MAJOR' | 'OWN'>;
     }> = [];
 
     const defaultPermScope = (dto.scopeType === 'PROGRAM' ? 'MAJOR' : dto.scopeType) || 'ALL';
 
     if (dto.preset === 'VIEWER') {
       for (const p of allPerms.filter((item) => item.action === 'READ')) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
+        rolePermsToInsert.push({
+          roleCode: code,
+          permissionCode: p.code,
+          scopes: [defaultPermScope],
+        });
       }
     } else if (dto.preset === 'EDITOR') {
       for (const p of allPerms.filter((item) =>
         ['READ', 'CREATE', 'UPDATE'].includes(item.action),
       )) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
+        rolePermsToInsert.push({
+          roleCode: code,
+          permissionCode: p.code,
+          scopes: [defaultPermScope],
+        });
       }
     } else if (dto.preset === 'MANAGER') {
       for (const p of allPerms.filter((item) =>
         ['READ', 'CREATE', 'UPDATE', 'DELETE'].includes(item.action),
       )) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
+        rolePermsToInsert.push({
+          roleCode: code,
+          permissionCode: p.code,
+          scopes: [defaultPermScope],
+        });
       }
     } else if (dto.preset === 'FULL_ACCESS') {
       for (const p of allPerms) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
+        rolePermsToInsert.push({
+          roleCode: code,
+          permissionCode: p.code,
+          scopes: [defaultPermScope],
+        });
       }
     }
 
@@ -315,7 +330,7 @@ export class RolesService implements OnModuleInit {
         source.permissions.map((p) => ({
           roleCode: newCode,
           permissionCode: p.permissionCode,
-          scope: p.scope,
+          scopes: p.scopes?.length ? p.scopes : [p.scope],
         })),
       );
     }
@@ -384,20 +399,14 @@ export class RolesService implements OnModuleInit {
     // Delete existing permissions for this role
     await this.rolePermissionModel.deleteMany({ roleCode: role.code });
 
-    // Insert new permissions — persisting both scope (single fallback) and scopes (multi)
+    // Persist only the multi-scope field. Legacy single-scope rows remain readable.
     if (dto.permissions.length > 0) {
       await this.rolePermissionModel.insertMany(
         dto.permissions.map((p) => {
           const effectiveScopes = p.scopes?.length ? p.scopes : [p.scope];
-          // scope (single) = the most permissive scope in the set for backward compat
-          const scopePriority: Record<string, number> = { ALL: 4, FACULTY: 3, MAJOR: 2, OWN: 1 };
-          const primaryScope = effectiveScopes.reduce((best, s) =>
-            (scopePriority[s] ?? 0) > (scopePriority[best] ?? 0) ? s : best,
-          );
           return {
             roleCode: role.code,
             permissionCode: p.permissionCode.toUpperCase(),
-            scope: primaryScope,
             scopes: effectiveScopes,
           };
         }),
@@ -446,7 +455,8 @@ export class RolesService implements OnModuleInit {
         action: def?.action || rp.permissionCode.split('_')[1],
         name: def?.name || rp.permissionCode,
         description: def?.description || '',
-        scope: rp.scope,
+        scope: rp.scopes?.[0] ?? rp.scope ?? 'ALL',
+        scopes: rp.scopes?.length ? rp.scopes : [rp.scope ?? 'ALL'],
       };
     });
 

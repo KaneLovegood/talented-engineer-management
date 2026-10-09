@@ -80,8 +80,19 @@ export class StudentRegistrationService {
       throw new BadRequestException('Mật khẩu xác nhận không khớp.');
     }
 
+    const majorIdOrCode = dto.majorId?.trim() || dto.majorCode?.trim().toUpperCase() || '';
+    if (!majorIdOrCode) {
+      throw new BadRequestException('Vui lòng chọn ngành học.');
+    }
+    const majorOrConditions: Array<Record<string, unknown>> = [
+      { code: majorIdOrCode.toUpperCase() },
+    ];
+    // Backward-compatible alias: legacy callers send a Mongo ObjectId in `majorId`.
+    if (/^[0-9a-fA-F]{24}$/.test(majorIdOrCode)) {
+      majorOrConditions.push({ _id: majorIdOrCode });
+    }
     const [major, existingUser, existingStudent] = await Promise.all([
-      this.majorModel.findOne({ _id: dto.majorId, isActive: true }).exec(),
+      this.majorModel.findOne({ $or: majorOrConditions, isActive: true }).exec(),
       this.authUserModel.exists({ institutionalCode: studentCode }),
       this.studentModel.exists({ studentCode }),
     ]);

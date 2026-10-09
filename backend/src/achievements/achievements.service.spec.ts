@@ -761,6 +761,20 @@ describe('AchievementsService Logic', () => {
         });
       });
 
+      it('sorts by status in the database with an _id tie-breaker', async () => {
+        const captured = mockListModels({ docs: [makeApp('app-1')], total: 1 });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 20,
+          order: 'asc',
+          sortBy: 'status',
+        })) as any;
+
+        expect(captured.sort).toEqual({ status: 1, _id: 1 });
+        expect(result.items).toHaveLength(1);
+      });
+
       it('ignores a malformed cursor instead of throwing', async () => {
         mockListModels({ docs: [makeApp('app-1')], total: 1 });
 
@@ -830,6 +844,540 @@ describe('AchievementsService Logic', () => {
         const userFilter = authUserModel.find.mock.calls[0][0];
         expect(userFilter.$or).toHaveLength(3);
         expect(userFilter.$or).toContainEqual({ _id: objectId });
+      });
+
+      it('skips the faculties $in query when programs have no facultyId', async () => {
+        mockListModels({ docs: [makeApp('app-1')], total: 1 });
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 20,
+        })) as any;
+
+        const facultyFind = (service as any).facultyModel.find as jest.Mock;
+        expect(facultyFind).not.toHaveBeenCalled();
+        expect(result.items).toHaveLength(1);
+        expect(result.items[0].facultyName).toBe('Khoa đào tạo');
+      });
+
+      it('queries faculties by real ids only, without an "undefined" entry', async () => {
+        mockListModels({ docs: [makeApp('app-1')], total: 1 });
+        programModel.find = jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve([{ _id: 'program-1', facultyId: 'faculty-1' }]),
+          }),
+        });
+        (service as any).facultyModel = {
+          find: jest.fn().mockReturnValue({
+            lean: () => ({
+              exec: () => Promise.resolve([{ _id: 'faculty-1', name: 'Khoa CNTT' }]),
+            }),
+          }),
+        };
+
+        const result = (await service.listApplicationsForReviewer(systemAdmin, {
+          cycleId: 'cycle-1',
+          limit: 20,
+        })) as any;
+
+        const facultyFind = (service as any).facultyModel.find as jest.Mock;
+        expect(facultyFind).toHaveBeenCalledTimes(1);
+        expect(facultyFind).toHaveBeenCalledWith({ _id: { $in: ['faculty-1'] } });
+        expect(result.items[0].facultyName).toBe('Khoa CNTT');
+      });
+
+      describe('criterion filter/sort (server-side)', () => {
+        const gpaCriterion = {
+          _id: 'criterion-gpa',
+          code: 'GPA',
+          name: 'GPA',
+          maxScore: 10,
+          weight: 1,
+          scoringRuleSetVersionId: 'version-1',
+          inputSchema: [{ key: 'GPA', type: 'number' }],
+          scoring: {
+            groups: [
+              {
+                id: 'gpa-linear',
+                fieldKey: 'GPA',
+                method: 'LINEAR',
+                linear: { threshold: 3, baseScore: 1, unitSize: 0.1, pointsPerUnit: 1, cap: 10 },
+              },
+            ],
+          },
+        };
+
+        const mockCriterionModels = (links: any[]) => {
+          (service as any).applicationAchievementModel = {
+            find: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve(links) }),
+            }),
+          };
+          const versionCycle = {
+            _id: 'cycle-1',
+            programId: 'program-1',
+            scoringRuleSetVersionId: 'version-1',
+          };
+          evaluationCycleModel.find = jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([versionCycle]) }),
+            select: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve([versionCycle]) }),
+            }),
+          });
+          (service as any).criterionModel = {
+            find: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve([gpaCriterion]) }),
+            }),
+          };
+          (service as any).programEnrollmentModel = {
+            find: jest.fn().mockReturnValue({
+              select: jest.fn().mockReturnValue({
+                lean: () => ({ exec: () => Promise.resolve([]) }),
+              }),
+            }),
+          };
+        };
+
+        it('scopes the DB filter to applications matching the criterion status', async () => {
+          const candidates = [
+            {
+              _id: 'app-1',
+              studentId: 'student-1',
+              evaluationCycleId: 'cycle-1',
+              submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+              scoreBreakdown: [],
+            },
+            {
+              _id: 'app-2',
+              studentId: 'student-2',
+              evaluationCycleId: 'cycle-1',
+              submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+              scoreBreakdown: [],
+            },
+          ];
+          const captured = mockListModels({
+            candidates,
+            docs: [makeApp('app-1', { studentId: 'student-1' })],
+            total: 1,
+          });
+          mockCriterionModels([
+            {
+              applicationId: 'app-1',
+              criterionCode: 'GPA',
+              reviewStatus: 'APPROVED',
+              achievementSnapshot: { attributes: { GPA: 3.2 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ]);
+
+          const result = (await service.listApplicationsForReviewer(systemAdmin, {
+            criterionCode: 'gpa',
+            criterionStatus: 'APPROVED',
+            cycleId: 'cycle-1',
+            limit: 20,
+          })) as any;
+
+          expect((service as any).applicationAchievementModel.find).toHaveBeenCalledWith({
+            applicationId: { $in: ['app-1', 'app-2'] },
+            criterionCode: 'GPA',
+          });
+          expect(captured.filter._id).toEqual({ $in: ['app-1'] });
+          expect(result.items).toHaveLength(1);
+          expect(result.total).toBe(1);
+        });
+
+        it('returns an empty page without touching the collection when nothing matches', async () => {
+          const findSpy = jest.fn().mockImplementation(() => ({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+            select: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve([]) }),
+            }),
+            sort: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve([]) }),
+              limit: jest.fn().mockReturnValue({
+                lean: () => ({ exec: () => Promise.resolve([]) }),
+              }),
+            }),
+          }));
+          applicationModel.find = findSpy;
+          applicationModel.countDocuments = jest
+            .fn()
+            .mockReturnValue({ exec: () => Promise.resolve(0) });
+          mockCriterionModels([]);
+
+          const result = (await service.listApplicationsForReviewer(systemAdmin, {
+            criterionCode: 'GPA',
+            criterionStatus: 'APPROVED',
+            cycleId: 'cycle-1',
+            limit: 20,
+          })) as any;
+
+          expect(result).toEqual({ hasMore: false, items: [], nextCursor: null, total: 0 });
+          // 1 call: candidate projection. Không có query page/count tiếp theo.
+          expect(findSpy).toHaveBeenCalledTimes(1);
+        });
+
+        it('sorts by computed criterion score with a keyset cursor', async () => {
+          const candidates = [
+            {
+              _id: 'app-1',
+              studentId: 'student-1',
+              evaluationCycleId: 'cycle-1',
+              submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+              scoreBreakdown: [],
+            },
+            {
+              _id: 'app-2',
+              studentId: 'student-2',
+              evaluationCycleId: 'cycle-1',
+              submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+              scoreBreakdown: [],
+            },
+          ];
+          mockListModels({
+            candidates,
+            docs: [
+              makeApp('app-2', { studentId: 'student-2' }),
+              makeApp('app-1', { studentId: 'student-1' }),
+            ],
+          });
+          mockCriterionModels([
+            {
+              applicationId: 'app-1',
+              criterionCode: 'GPA',
+              reviewStatus: 'PENDING',
+              achievementSnapshot: { attributes: { GPA: 3.2 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+            {
+              applicationId: 'app-2',
+              criterionCode: 'GPA',
+              reviewStatus: 'PENDING',
+              achievementSnapshot: { attributes: { GPA: 3.4 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ]);
+
+          const result = (await service.listApplicationsForReviewer(systemAdmin, {
+            criterionCode: 'GPA',
+            cycleId: 'cycle-1',
+            limit: 10,
+            order: 'desc',
+            sortBy: 'criterionScore',
+          })) as any;
+
+          expect(result.total).toBe(2);
+          expect(result.items.map((item: any) => item.id)).toEqual(['app-2', 'app-1']);
+          expect(result.hasMore).toBe(false);
+        });
+
+        it('prefers a manual criterion override over the auto score', async () => {
+          const candidates = [
+            {
+              _id: 'app-1',
+              studentId: 'student-1',
+              evaluationCycleId: 'cycle-1',
+              submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+              scoreBreakdown: [{ criterionCode: 'GPA', isAutoScored: false, score: 9.5 }],
+            },
+            {
+              _id: 'app-2',
+              studentId: 'student-2',
+              evaluationCycleId: 'cycle-1',
+              submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+              scoreBreakdown: [],
+            },
+          ];
+          mockListModels({
+            candidates,
+            docs: [
+              makeApp('app-1', { studentId: 'student-1' }),
+              makeApp('app-2', { studentId: 'student-2' }),
+            ],
+          });
+          mockCriterionModels([
+            {
+              applicationId: 'app-1',
+              criterionCode: 'GPA',
+              reviewStatus: 'APPROVED',
+              achievementSnapshot: { attributes: { GPA: 3.2 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+            {
+              applicationId: 'app-2',
+              criterionCode: 'GPA',
+              reviewStatus: 'APPROVED',
+              achievementSnapshot: { attributes: { GPA: 3.4 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ]);
+
+          const result = (await service.listApplicationsForReviewer(systemAdmin, {
+            criterionCode: 'GPA',
+            cycleId: 'cycle-1',
+            limit: 10,
+            order: 'desc',
+            sortBy: 'criterionScore',
+          })) as any;
+
+          // app-1 thắng nhờ điểm chấm tay 9.5 dù điểm auto (3) thấp hơn app-2 (5).
+          expect(result.items.map((item: any) => item.id)).toEqual(['app-1', 'app-2']);
+        });
+
+        it('ignores an invalid criterion code and falls back to submittedAt sort', async () => {
+          const captured = mockListModels({ docs: [makeApp('app-1')], total: 1 });
+          const linksFind = jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+          });
+          (service as any).applicationAchievementModel = { find: linksFind };
+
+          const result = (await service.listApplicationsForReviewer(systemAdmin, {
+            criterionCode: 'GPA!!!',
+            criterionStatus: 'APPROVED',
+            cycleId: 'cycle-1',
+            limit: 20,
+            sortBy: 'criterionScore',
+          })) as any;
+
+          // Không có query resolve tiêu chí nào (filter chứa criterionCode);
+          // query links còn lại (nếu có) chỉ là enrichment theo applicationId.
+          expect(
+            linksFind.mock.calls.every(([calledFilter]) => !('criterionCode' in calledFilter)),
+          ).toBe(true);
+          expect(captured.sort).toEqual({ submittedAt: -1, _id: -1 });
+          expect(result.items).toHaveLength(1);
+        });
+      });
+
+      describe('reviewer application stats', () => {
+        it('aggregates counts on the database without loading the list', async () => {
+          applicationModel.countDocuments = jest
+            .fn()
+            .mockReturnValue({ exec: () => Promise.resolve(5) });
+          applicationModel.aggregate = jest
+            .fn()
+            .mockReturnValueOnce({
+              exec: () =>
+                Promise.resolve([
+                  { _id: 'PENDING', count: 3 },
+                  { _id: 'APPROVED', count: 2 },
+                ]),
+            })
+            .mockReturnValueOnce({
+              exec: () => Promise.resolve([{ _id: 'cycle-1', count: 5 }]),
+            });
+
+          const result = await service.getReviewerApplicationStats(systemAdmin, {});
+
+          expect(result).toEqual({
+            byCycle: [{ count: 5, cycleId: 'cycle-1' }],
+            byStatus: { APPROVED: 2, PENDING: 3 },
+            total: 5,
+          });
+          expect(applicationModel.countDocuments).toHaveBeenCalledWith({
+            status: { $ne: 'DRAFT' },
+          });
+        });
+
+        it('rejects stats access without an admin role', async () => {
+          await expect(
+            service.getReviewerApplicationStats({ ...systemAdmin, roleCodes: ['STUDENT'] }, {}),
+          ).rejects.toThrow(ForbiddenException);
+        });
+      });
+
+      describe('criteria appraisal pagination (server-side)', () => {
+        const appraisalAdmin: AuthUser = {
+          createdAt: null,
+          email: 'admin@example.com',
+          facultyCodes: [],
+          id: 'admin-1',
+          institutionalCode: 'admin',
+          majorCodes: [],
+          name: 'Admin',
+          programIds: [],
+          roleCodes: ['SYSTEM_ADMINISTRATOR'],
+        };
+
+        const gpaCriterion = {
+          _id: 'criterion-gpa',
+          code: 'GPA',
+          name: 'GPA',
+          maxScore: 10,
+          weight: 1,
+          scoringRuleSetVersionId: 'version-1',
+          inputSchema: [{ key: 'GPA', type: 'number' }],
+          scoring: {
+            groups: [
+              {
+                id: 'gpa-linear',
+                fieldKey: 'GPA',
+                method: 'LINEAR',
+                linear: { threshold: 3, baseScore: 1, unitSize: 0.1, pointsPerUnit: 1, cap: 10 },
+              },
+            ],
+          },
+        };
+
+        const mockAppraisalModels = (pageDocs: any[], candidates: any[], links: any[]) => {
+          evaluationCycleModel.findById = jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({
+              _id: 'cycle-1',
+              academicYear: '2026',
+              applicationEndAt: new Date('2026-12-31T00:00:00.000Z'),
+              intakePaused: false,
+              name: 'Cycle 1',
+              programId: 'program-1',
+              scoringRuleSetVersionId: 'version-1',
+              status: 'IN_PROGRESS',
+            }),
+          });
+          (service as any).criterionModel = {
+            find: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve([gpaCriterion]) }),
+              sort: jest.fn().mockReturnValue({
+                lean: () => ({ exec: () => Promise.resolve([gpaCriterion]) }),
+              }),
+            }),
+          };
+          applicationModel.find = jest.fn().mockImplementation(() => ({
+            lean: () => ({ exec: () => Promise.resolve(pageDocs) }),
+            select: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve(candidates) }),
+            }),
+          }));
+          applicationModel.countDocuments = jest
+            .fn()
+            .mockReturnValue({ exec: () => Promise.resolve(2) });
+          (service as any).applicationAchievementModel = {
+            find: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve(links) }),
+            }),
+          };
+          evaluationCycleModel.find = jest.fn().mockReturnValue({
+            lean: () => ({ exec: () => Promise.resolve([]) }),
+            select: jest.fn().mockReturnValue({
+              lean: () => ({
+                exec: () =>
+                  Promise.resolve([
+                    {
+                      _id: 'cycle-1',
+                      scoringRuleSetVersionId: 'version-1',
+                    },
+                  ]),
+              }),
+            }),
+          });
+          authUserModel.find = jest.fn().mockReturnValue({
+            lean: () => ({
+              exec: () =>
+                Promise.resolve([
+                  { _id: 'student-1', institutionalCode: 'MSSV-1', name: 'Nguyen Van An' },
+                  { _id: 'student-2', institutionalCode: 'MSSV-2', name: 'Tran Thi Binh' },
+                ]),
+            }),
+            select: jest.fn().mockReturnValue({
+              lean: () => ({
+                exec: () =>
+                  Promise.resolve([
+                    { _id: 'student-1', institutionalCode: 'MSSV-1', name: 'Nguyen Van An' },
+                    { _id: 'student-2', institutionalCode: 'MSSV-2', name: 'Tran Thi Binh' },
+                  ]),
+              }),
+            }),
+          });
+          (service as any).achievementTypeModel = {
+            find: jest.fn().mockReturnValue({
+              lean: () => ({ exec: () => Promise.resolve([]) }),
+            }),
+          };
+          jest.spyOn(service as any, 'calculateCriterionScores').mockResolvedValue([]);
+        };
+
+        const fullAppDoc = (id: string, studentId: string) => ({
+          _id: id,
+          applicationForm: {},
+          evaluationCycleId: 'cycle-1',
+          scoreBreakdown: [],
+          status: 'PENDING',
+          studentId,
+          studyPlan: {},
+          submissionMethod: 'ONLINE',
+          submittedAt: null,
+          totalScore: { toString: () => '0' },
+          updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+        });
+
+        it('scores only the requested page instead of the whole cycle', async () => {
+          const candidates = [
+            {
+              _id: 'app-1',
+              evaluationCycleId: 'cycle-1',
+              scoreBreakdown: [],
+              studentId: 'student-1',
+              submittedAt: null,
+            },
+            {
+              _id: 'app-2',
+              evaluationCycleId: 'cycle-1',
+              scoreBreakdown: [],
+              studentId: 'student-2',
+              submittedAt: null,
+            },
+          ];
+          const links = candidates.map((candidate, index) => ({
+            applicationId: candidate._id,
+            achievementSnapshot: { attributes: { GPA: index === 0 ? 3.2 : 3.4 } },
+            createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            criterionCode: 'GPA',
+            reviewStatus: 'PENDING',
+          }));
+          mockAppraisalModels([fullAppDoc('app-2', 'student-2')], candidates, links);
+          const calculateSpy = jest.spyOn(service as any, 'calculateCriterionScores');
+
+          const result = await service.getCriteriaAppraisalForReviewer(
+            appraisalAdmin,
+            'cycle-1',
+            undefined,
+            { criterionCode: 'GPA', limit: 1, sortBy: 'score' },
+          );
+
+          expect(result.total).toBe(2);
+          expect(result.submittedTotal).toBe(2);
+          expect(result.cycleTotal).toBe(2);
+          expect(result.hasMore).toBe(true);
+          expect(typeof result.nextCursor).toBe('string');
+          // Trang 1 (limit 1, sort điểm giảm dần): app-2 (5đ) trước app-1 (3đ).
+          expect(result.rows.map((row: any) => row.applicationId)).toEqual(['app-2']);
+          // Chỉ chấm chi tiết đúng hồ sơ trong trang, không chấm cả đợt.
+          expect(calculateSpy).toHaveBeenCalledTimes(1);
+          expect(calculateSpy).toHaveBeenCalledWith('app-2', 'version-1', 'PREVIEW');
+        });
+
+        it('rejects a paged appraisal without a valid criterion code', async () => {
+          evaluationCycleModel.findById = jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({
+              _id: 'cycle-1',
+              applicationEndAt: new Date('2026-12-31T00:00:00.000Z'),
+              programId: 'program-1',
+              scoringRuleSetVersionId: 'version-1',
+              status: 'IN_PROGRESS',
+            }),
+          });
+          (service as any).criterionModel = {
+            find: jest.fn().mockReturnValue({
+              sort: jest.fn().mockReturnValue({
+                lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+              }),
+            }),
+          };
+          await expect(
+            service.getCriteriaAppraisalForReviewer(appraisalAdmin, 'cycle-1', undefined, {
+              criterionCode: '!!!',
+              limit: 20,
+            }),
+          ).rejects.toThrow(BadRequestException);
+        });
       });
     });
 

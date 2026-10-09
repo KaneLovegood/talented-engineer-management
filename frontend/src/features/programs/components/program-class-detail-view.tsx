@@ -294,7 +294,7 @@ export function ProgramClassDetailView() {
 
   if (programQuery.isLoading || classesQuery.isLoading) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-12 lg:pl-(--sidebar-width)">
         <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
           <TableSkeleton />
         </div>
@@ -304,7 +304,7 @@ export function ProgramClassDetailView() {
 
   if (!program) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-12 lg:pl-(--sidebar-width)">
         <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
@@ -329,7 +329,7 @@ export function ProgramClassDetailView() {
         .includes(program.entryCohortCode.replace(/^K/i, '').toLowerCase()));
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Navigation Back Button */}
         <div>

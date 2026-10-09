@@ -989,11 +989,15 @@ export function KstnApplicationLetterPreview({
     sectionLabel: string,
     showItemTitles: boolean,
   ) => {
-    if (!Object.values(block.hiddenFieldLabels ?? {}).some((keys) => keys.length > 0)) {
+    // Luôn ưu tiên danh sách tiêu chí đã gán trong block ({{criterion:CODE}}) giống
+    // như canvas phía giảng viên: chỉ rớt về fallback heuristic khi block không gán
+    // mã tiêu chí nào hoặc không có minh chứng đã nộp.
+    const assignedCodes = extractCriterionCodes(block.content ?? '');
+    if (assignedCodes.length === 0) {
       return null;
     }
     const items = buildSubmittedCriterionPreviewItems(
-      extractCriterionCodes(block.content ?? ''),
+      assignedCodes,
       submittedCriteriaByCode,
       submittedAchievementsByCode,
     ).filter((item) => item.fields.length > 0);

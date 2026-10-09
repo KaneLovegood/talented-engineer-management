@@ -8,9 +8,11 @@ export class LanguageCertificateEntity {
   @Prop({ required: true, type: String })
   _id!: string;
 
+  /** Deprecated read-only reference. languageCode is the primary FK. Kept for backward compatibility. */
   @Prop({ default: '', index: true, type: String })
   languageId?: string; // Reference to LanguageEntity._id
 
+  /** Primary FK to languages.code (canonical). */
   @Prop({ required: true, uppercase: true, index: true, type: String })
   languageCode!: string; // EN, ZH, JA, KO, RU...
 

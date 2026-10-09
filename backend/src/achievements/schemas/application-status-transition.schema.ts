@@ -2,6 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import { APPLICATION_STATUSES, type ApplicationStatus } from './application.schema';
+
 export const APPLICATION_TRANSITION_ACTIONS = [
   'BASELINE',
   'DECISION',
@@ -10,6 +12,13 @@ export const APPLICATION_TRANSITION_ACTIONS = [
   'UNDO',
 ] as const;
 export type ApplicationTransitionAction = (typeof APPLICATION_TRANSITION_ACTIONS)[number];
+
+/**
+ * Backward-compatible alias for transition endpoints.
+ * Same value set as {@link ApplicationStatus}; kept as `type String` in Mongo
+ * so legacy records without enum validation still load.
+ */
+export type ApplicationStatusTransitionStatus = ApplicationStatus;
 
 /**
  * Lịch sử chuyển trạng thái có thứ tự của hồ sơ, phục vụ nút hoàn tác.
@@ -38,11 +47,20 @@ export class ApplicationStatusTransitionEntity {
   @Prop({ default: null, trim: true, type: String })
   reason!: string | null;
 
-  @Prop({ required: true, type: String })
-  fromStatus!: string;
+  @Prop({
+    enum: [...APPLICATION_STATUSES],
+    required: true,
+    type: String,
+  })
+  fromStatus!: ApplicationStatusTransitionStatus;
 
-  @Prop({ index: true, required: true, type: String })
-  toStatus!: string;
+  @Prop({
+    enum: [...APPLICATION_STATUSES],
+    index: true,
+    required: true,
+    type: String,
+  })
+  toStatus!: ApplicationStatusTransitionStatus;
 
   /** Phiên bản hồ sơ (reviewRevision) sau thao tác, dùng đối chiếu khi hoàn tác. */
   @Prop({ default: null, type: Number })
@@ -52,6 +70,7 @@ export class ApplicationStatusTransitionEntity {
    * Snapshot trạng thái hồ sơ trước/sau thao tác và tác động phụ thuộc:
    * result, decisionReason, totalScore, scoreBreakdown, decisionEffect,
    * enrollmentId, enrollmentStatus, classId, progressionId...
+   * Alias đọc tương đương: transitionSnapshot (chỉ comment, không thêm field).
    */
   @Prop({ default: {}, type: Object })
   snapshot!: Record<string, unknown>;

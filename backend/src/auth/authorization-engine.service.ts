@@ -23,6 +23,15 @@ export interface ResourceContext {
   facultyCode?: string;
   majorCode?: string;
   ownerId?: string;
+  /**
+   * Canonical resource key for RBAC scope checks is `programCode`
+   * (human-readable program code, e.g. `KSTN-K18-SE`).
+   * `AuthUser.programIds` (UUID list) is the persisted assignment on the user;
+   * it is resolved to program codes via `programModel` in
+   * `resolveUserScopes` / `resolveAccessibleProgramIds` — do not compare
+   * `programIds` directly against `ResourceContext` here. Frontend must keep
+   * sending `programCode`; no frontend change for this alias.
+   */
   programCode?: string;
   studentId?: string;
   targetUserId?: string;

@@ -99,7 +99,7 @@ describe('ApplicationFormCriterionList', () => {
         ],
       }),
     );
-    expect(html).toContain('class="shrink-0 font-semibold');
+    expect(html).toContain('class="shrink-0 font-normal');
     expect(html).toContain('class="inline min-w-0');
     expect(html).toContain('break-words');
     expect(html).toContain('border-dotted');

@@ -551,7 +551,7 @@ export function ScoringCriterionForm({
   };
 
   return (
-    <main className="bg-bg text-fg flex min-h-screen flex-col pt-16 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg flex min-h-screen flex-col pt-16 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
       <CriterionFormBuilder
         name={name}
         setName={setName}

@@ -58,4 +58,83 @@ describe('KstnApplicationLetterPreview', () => {
     expect(html).toContain('Điểm chứng chỉ:');
     expect(html).not.toContain('Loại chứng chỉ:');
   });
+
+  it('renders assigned criteria without hidden field labels instead of heuristic fallback', () => {
+    const block: CanvasDocumentBlock = {
+      id: 'academic',
+      type: 'ACHIEVEMENT_ACADEMIC',
+      content: 'Kết quả học tập: {{criterion:GPA}}',
+      style: {
+        align: 'left',
+        fontSize: 12,
+        fontWeight: 'normal',
+        fontStyle: 'normal',
+        textDecoration: 'none',
+      },
+    };
+    const cycle = {
+      name: 'Đợt xét tuyển',
+      criteria: [
+        {
+          code: 'GPA',
+          name: 'Điểm trung bình',
+          inputSchema: [{ key: 'GPA_SCORE', label: 'Điểm GPA', type: 'number' }],
+        },
+      ],
+      applicationFormTemplate: { blocks: [block] },
+    } as unknown as ActiveCycle;
+    const achievement = {
+      id: 'evidence-1',
+      attributes: { GPA_SCORE: 3.2 },
+    } as unknown as StudentAchievement;
+
+    const html = renderToStaticMarkup(
+      createElement(KstnApplicationLetterPreview, {
+        achievements: [achievement],
+        applicationForm: {},
+        cycle,
+        selections: { GPA: ['evidence-1'] },
+      }),
+    );
+
+    // Hiển thị đúng field đã cấu hình, không rớt về heuristic ("tín chỉ tích lũy").
+    expect(html).toContain('Kết quả học tập:');
+    expect(html).toContain('Điểm GPA:');
+    expect(html).toContain('3.2');
+    expect(html).not.toContain('tín chỉ tích lũy');
+    // Nhãn mục không in đậm, chỉ giá trị in đậm.
+    expect(html).toContain('shrink-0 font-normal');
+  });
+
+  it('falls back to heuristic text when the block has no assigned criterion', () => {
+    const block: CanvasDocumentBlock = {
+      id: 'academic',
+      type: 'ACHIEVEMENT_ACADEMIC',
+      content: 'Kết quả học tập:',
+      style: {
+        align: 'left',
+        fontSize: 12,
+        fontWeight: 'normal',
+        fontStyle: 'normal',
+        textDecoration: 'none',
+      },
+    };
+    const cycle = {
+      name: 'Đợt xét tuyển',
+      criteria: [],
+      applicationFormTemplate: { blocks: [block] },
+    } as unknown as ActiveCycle;
+
+    const html = renderToStaticMarkup(
+      createElement(KstnApplicationLetterPreview, {
+        achievements: [],
+        applicationForm: { academicResult: 'Tự khai GPA 3.5' },
+        cycle,
+        selections: {},
+      }),
+    );
+
+    expect(html).toContain('Kết quả học tập:');
+    expect(html).toContain('Tự khai GPA 3.5');
+  });
 });

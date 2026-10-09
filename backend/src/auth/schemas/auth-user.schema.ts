@@ -8,14 +8,29 @@ export class AuthUserEntity {
   @Prop({ type: String, lowercase: true, required: true, trim: true, unique: true })
   institutionalCode!: string;
 
+  /**
+   * Canonical institutional email. `email` (on DTOs/records) is only an alias —
+   * always persist/read `institutionalEmail`.
+   */
   @Prop({ type: String, lowercase: true, required: true, trim: true, unique: true })
   institutionalEmail!: string;
 
   @Prop({ type: [String], default: [] })
   facultyCodes!: string[];
 
+  /**
+   * Canonical display name. `displayName` (on DTOs/records) is an alias of
+   * this field — always persist `name`, expose either.
+   */
   @Prop({ type: String, required: true, trim: true })
   name!: string;
+
+  /**
+   * Response alias of `name`. Lean queries need explicit mapping in the service.
+   */
+  get displayName(): string {
+    return this.name;
+  }
 
   @Prop({ type: [String], default: [] })
   majorCodes!: string[];
@@ -35,6 +50,10 @@ export class AuthUserEntity {
   @Prop({ type: String, trim: true })
   avatarUrl?: string;
 
+  /**
+   * BE-only raw object key. Role split: BE persists `avatarStorageKey`,
+   * FE consumes only `avatarUrl` (resolved by a service before responding).
+   */
   @Prop({ type: String, trim: true })
   avatarStorageKey?: string;
 

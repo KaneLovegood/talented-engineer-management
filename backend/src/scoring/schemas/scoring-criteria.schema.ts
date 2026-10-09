@@ -62,7 +62,10 @@ export class EvaluationCriterionEntity {
     maximumGpa: number;
     gpaIncrement: number;
     baseScore: number;
-    pointsPerIncrement: number;
+    /** @deprecated Legacy alias, use `scorePerIncrement`. */
+    pointsPerIncrement?: number;
+    /** Canonical alias of `pointsPerIncrement`. */
+    scorePerIncrement?: number;
   } | null;
 
   @Prop({ default: null, type: SchemaTypes.Mixed })
@@ -74,6 +77,10 @@ export class EvaluationCriterionEntity {
     allowFailedCredits: boolean;
     allowedFailedCredits?: number;
     penaltyPerFailedCredit?: number;
+    /** @deprecated Legacy alias, use `scorePerUnit`. */
+    pointsPerUnit?: number;
+    /** Canonical alias of `pointsPerUnit`. */
+    scorePerUnit?: number;
   } | null;
 
   @Prop({ default: null, type: SchemaTypes.Mixed })
