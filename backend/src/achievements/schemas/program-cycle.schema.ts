@@ -10,7 +10,7 @@ export class EvaluationCycleEntity {
   @Prop({ required: true, trim: true })
   name!: string;
 
-  @Prop({ index: true, required: true, type: String })
+  @Prop({ required: true, type: String })
   programId!: string;
 
   @Prop({ required: true, trim: true })
@@ -109,6 +109,51 @@ export class EvaluationCycleEntity {
 
   @Prop({ default: null, type: Date })
   closedAt!: Date | null;
+
+  @Prop({
+    default: {
+      status: 'DRAFT',
+      proposedCandidateIds: [],
+      proposedByUserId: null,
+      proposedAt: null,
+      proposalNotes: null,
+      academicAffairsReviewedByUserId: null,
+      academicAffairsReviewedAt: null,
+      academicAffairsNotes: null,
+      rectorReviewedByUserId: null,
+      rectorReviewedAt: null,
+      rectorNotes: null,
+      rectorDecisionNo: null,
+      rectorDecisionDate: null,
+      rectorSignerName: null,
+      publishedAt: null,
+      publishedByUserId: null,
+    },
+    type: Object,
+  })
+  proposal?: {
+    status:
+      | 'DRAFT'
+      | 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
+      | 'SUBMITTED_TO_RECTOR'
+      | 'APPROVED_BY_RECTOR'
+      | 'REJECTED';
+    proposedCandidateIds?: string[];
+    proposedByUserId?: string | null;
+    proposedAt?: Date | null;
+    proposalNotes?: string | null;
+    academicAffairsReviewedByUserId?: string | null;
+    academicAffairsReviewedAt?: Date | null;
+    academicAffairsNotes?: string | null;
+    rectorReviewedByUserId?: string | null;
+    rectorReviewedAt?: Date | null;
+    rectorNotes?: string | null;
+    rectorDecisionNo?: string | null;
+    rectorDecisionDate?: Date | null;
+    rectorSignerName?: string | null;
+    publishedAt?: Date | null;
+    publishedByUserId?: string | null;
+  };
 
   createdAt!: Date;
   updatedAt!: Date;

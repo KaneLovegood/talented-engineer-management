@@ -12,6 +12,7 @@ export interface ResourceContext {
   majorCode?: string;
   ownerId?: string;
   programCode?: string;
+  programId?: string;
   studentId?: string;
 }
 
@@ -105,9 +106,12 @@ export function useRbac() {
     }
 
     // Program scope check
-    if (context.programCode && (user.programIds?.length ?? 0) > 0) {
+    const targetProgram = context.programId ?? context.programCode;
+    if (targetProgram && (user.programIds?.length ?? 0) > 0) {
       const userPrograms = user.programIds ?? [];
-      if (!userPrograms.includes(context.programCode.toUpperCase())) {
+      const hasMatch =
+        userPrograms.includes(targetProgram) || userPrograms.includes(targetProgram.toUpperCase());
+      if (!hasMatch) {
         return false;
       }
     }

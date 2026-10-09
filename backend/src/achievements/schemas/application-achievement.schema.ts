@@ -11,13 +11,13 @@ export class ApplicationAchievementEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, ref: 'ApplicationEntity', required: true, type: String })
+  @Prop({ ref: 'ApplicationEntity', required: true, type: String })
   applicationId!: string;
 
   @Prop({ index: true, ref: 'StudentAchievementEntity', required: true, type: String })
   sourceAchievementId!: string;
 
-  @Prop({ index: true, required: true, trim: true, uppercase: true })
+  @Prop({ required: true, trim: true, uppercase: true })
   criterionCode!: string;
 
   @Prop({ default: {}, required: true, type: Object })

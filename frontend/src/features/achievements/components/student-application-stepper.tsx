@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Save,
   Send,
+  Trash2,
   User,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -25,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import {
@@ -32,6 +34,7 @@ import {
   saveApplicationDraft,
   submitApplication,
   uploadAchievementAttachment,
+  withdrawApplication,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementSelector } from '@/features/achievements/components/achievement-selector';
 import {
@@ -408,6 +411,7 @@ export function StudentApplicationStepper({
   const [reviewExpanded, setReviewExpanded] = useState<Record<string, boolean>>({});
   const [showFormErrors, setShowFormErrors] = useState(false);
   const [isSubmittingApplication, setIsSubmittingApplication] = useState(false);
+  const [showWithdrawConfirm, setShowWithdrawConfirm] = useState(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -609,6 +613,36 @@ export function StudentApplicationStepper({
         });
       }
       notification.error(getApiErrorMessage(error, { fallback: 'Không thể xét tuyển lại.' }));
+    },
+  });
+
+  const withdrawMutation = useMutation({
+    mutationFn: () => withdrawApplication(cycleId),
+    onSuccess: async () => {
+      if (draftCacheKey && typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem(draftCacheKey);
+        } catch {}
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(cycleId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.applications(),
+        }),
+      ]);
+      notification.success('Đã hủy bản nháp hồ sơ xét tuyển thành công.');
+      setShowWithdrawConfirm(false);
+      if (onApplicationChanged) {
+        await onApplicationChanged();
+      }
+      router.push('/dashboard/applications');
+    },
+    onError: (error) => {
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể hủy bản nháp. Vui lòng thử lại sau.' }),
+      );
     },
   });
 
@@ -1948,6 +1982,20 @@ export function StudentApplicationStepper({
                           )}
                           Lưu nháp
                         </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setShowWithdrawConfirm(true)}
+                          disabled={busy || withdrawMutation.isPending}
+                          className="cursor-pointer border-rose-300 text-rose-600 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700"
+                        >
+                          {withdrawMutation.isPending ? (
+                            <LoaderCircle className="mr-1.5 size-4 animate-spin text-rose-500" />
+                          ) : (
+                            <Trash2 className="mr-1.5 size-4 text-rose-500" />
+                          )}
+                          Hủy bản nháp
+                        </Button>
                       </div>
                     )}
 
@@ -1984,6 +2032,19 @@ export function StudentApplicationStepper({
             </div>
           )}
         </div>
+
+        {/* Confirmation Modal for Withdrawing Draft */}
+        <ConfirmationModal
+          isOpen={showWithdrawConfirm}
+          onClose={() => setShowWithdrawConfirm(false)}
+          onConfirm={() => withdrawMutation.mutate()}
+          isLoading={withdrawMutation.isPending}
+          variant="destructive"
+          title="Xác nhận hủy bản nháp hồ sơ"
+          description="Bạn có chắc chắn muốn hủy bản nháp hồ sơ xét tuyển này không? Dữ liệu bạn đang điền cho đợt tuyển sinh này sẽ bị xóa. Các thành tích và minh chứng cá nhân trong kho của bạn vẫn được giữ nguyên an toàn."
+          confirmText="Hủy bản nháp"
+          cancelText="Giữ lại"
+        />
 
         {/* File Preview Modal for PDF */}
         <FilePreviewModal file={pdfPreviewFile} onClose={() => setPdfPreviewFile(null)} />

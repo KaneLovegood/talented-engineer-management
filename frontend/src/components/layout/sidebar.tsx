@@ -71,6 +71,11 @@ const staffNavigationGroups: NavigationGroup[] = [
         label: 'Đợt xét duyệt',
       },
       {
+        href: '/dashboard/final-results',
+        icon: ShieldCheck,
+        label: 'Duyệt kết quả (Phụ lục 2)',
+      },
+      {
         href: '/dashboard/scoring',
         icon: ClipboardList,
         label: 'Tiêu chí đánh giá',

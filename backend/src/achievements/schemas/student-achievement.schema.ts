@@ -13,7 +13,7 @@ export class StudentAchievementEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, required: true, type: String })
+  @Prop({ required: true, type: String })
   studentId!: string;
 
   @Prop({ index: true, ref: 'AchievementTypeEntity', required: true, type: String })

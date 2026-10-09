@@ -71,6 +71,12 @@ import {
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from './default-application-template';
 import type { CreateCycleDto } from './dto/create-cycle.dto';
 import type { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query.dto';
+import {
+  type DecideCycleProposalDto,
+  type ForwardCycleProposalDto,
+  RectorDecisionAction,
+  type SubmitCycleProposalDto,
+} from './dto/cycle-proposal.dto';
 import type { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
 import type {
   ConfirmPaperApplicationDto,
@@ -81,6 +87,7 @@ import type { UpdateCycleDto } from './dto/update-cycle.dto';
 const CYCLE_MANAGER_ROLES: readonly RoleCode[] = [
   'MAJOR_HEAD',
   'KSTN_PROGRAM_COORDINATOR',
+  'FACULTY_LEADERSHIP_REPRESENTATIVE',
   'SYSTEM_ADMINISTRATOR',
 ];
 
@@ -283,7 +290,11 @@ export class ProgramCyclesService {
 
   async listCycles(user: AuthUser, query: ListCyclesQueryDto) {
     const filter: Record<string, unknown> = {};
-    if (this.canManageCycles(user)) {
+    const hasBroadCycleAccess =
+      this.canManageCycles(user) ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+    if (hasBroadCycleAccess) {
       const programs = await this.programModel
         .find(this.programsService.buildScopeFilter(user))
         .select({ _id: 1, entryCohortCode: 1 })
@@ -849,6 +860,8 @@ export class ProgramCyclesService {
         status: 'DRAFT',
         studentId: enrollment.studentId,
         submissionMethod: 'ONLINE',
+        attachedAchievements: [],
+        attachedAchievementsMigratedAt: new Date(),
       })),
       { ordered: true, session },
     );
@@ -1325,24 +1338,28 @@ export class ProgramCyclesService {
     if (!program) {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
+    if (
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
+    ) {
+      return cycle;
+    }
     if (this.canManageCycles(user)) {
       if (!this.canManageProgram(user, program)) {
         throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
       }
       return cycle;
     }
-    if (user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')) {
-      return cycle;
-    }
     if (
-      !user.facultyCodes.includes(program.facultyCode) ||
-      !user.roleCodes.some(
+      user.facultyCodes.includes(program.facultyCode) &&
+      user.roleCodes.some(
         (role) => role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE',
       )
     ) {
-      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+      return cycle;
     }
-    return cycle;
+    throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
   }
 
   private canManageCycles(user: AuthUser): boolean {
@@ -1353,6 +1370,8 @@ export class ProgramCyclesService {
     return (
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
       (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
+      (user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') &&
+        user.facultyCodes.includes(program.facultyCode)) ||
       (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id))
     );
   }
@@ -1741,6 +1760,20 @@ export class ProgramCyclesService {
       }),
     );
     await this.applicationAchievementModel.insertMany(rows, { session });
+    await this.applicationModel.updateOne(
+      { _id: applicationId },
+      {
+        $set: {
+          attachedAchievements: rows.map(({ applicationId: _appId, ...r }) => ({
+            ...r,
+            reviewerComment: null,
+            createdAt: new Date(),
+          })),
+          attachedAchievementsMigratedAt: new Date(),
+        },
+      },
+      { session },
+    );
   }
 
   private async requireAttachment(attachmentId: string) {
@@ -1831,6 +1864,8 @@ export class ProgramCyclesService {
           ? 'DEADLINE'
           : null),
       type: cycle.type,
+      proposal: cycle.proposal ?? { status: 'DRAFT', proposedCandidateIds: [] },
+      publishedAt: cycle.publishedAt ? new Date(cycle.publishedAt).toISOString() : null,
     };
   }
 
@@ -1849,5 +1884,524 @@ export class ProgramCyclesService {
       throw new ConflictException({ code: 'CYCLE_NOT_OPEN' });
     }
     return this.mapCycle(updated);
+  }
+
+  async getCycleProposal(user: AuthUser, cycleId: string) {
+    await this.requireCycleInReadScope(user, cycleId);
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    const faculty = program?.facultyCode
+      ? await this.facultyModel.findOne({ code: program.facultyCode }).lean().exec()
+      : null;
+
+    const applications = await this.applicationModel
+      .find({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec();
+    const currentAttempts = this.currentAttemptsOf(applications);
+
+    const studentIds = Array.from(
+      new Set(currentAttempts.map((app) => app.studentId).filter(Boolean)),
+    );
+    const studentUsers =
+      studentIds.length && typeof this.authUserModel?.find === 'function'
+        ? await this.authUserModel
+            .find({ _id: { $in: studentIds } })
+            .select({ _id: 1, name: 1, institutionalCode: 1, email: 1 })
+            .lean()
+            .exec()
+        : [];
+    const studentMap = new Map(studentUsers.map((u) => [String(u._id), u]));
+
+    const userIdsToFetch = [
+      cycle.proposal?.proposedByUserId,
+      cycle.proposal?.academicAffairsReviewedByUserId,
+      cycle.proposal?.rectorReviewedByUserId,
+      cycle.proposal?.publishedByUserId,
+    ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+    const staffUsers = userIdsToFetch.length
+      ? await this.authUserModel
+          .find({ _id: { $in: userIdsToFetch } })
+          .select({ _id: 1, name: 1, email: 1 })
+          .lean()
+          .exec()
+      : [];
+    const staffMap = new Map(staffUsers.map((u) => [String(u._id), u]));
+
+    const proposedCandidateSet = new Set(cycle.proposal?.proposedCandidateIds ?? []);
+
+    const candidates = currentAttempts.map((app) => {
+      const student = studentMap.get(String(app.studentId));
+      const appForm = (app.applicationForm as Record<string, any>) || {};
+      const snapshot = (app.studentProfileSnapshot as Record<string, any>) || {};
+
+      let score = 0;
+      if (app.totalScore !== undefined && app.totalScore !== null) {
+        const raw =
+          typeof app.totalScore === 'object' && '$numberDecimal' in (app.totalScore as any)
+            ? (app.totalScore as any).$numberDecimal
+            : (app.totalScore.toString?.() ?? String(app.totalScore));
+        score = Number(raw) || 0;
+      }
+      if (score === 0 && Array.isArray(app.scoreBreakdown) && app.scoreBreakdown.length > 0) {
+        score = app.scoreBreakdown.reduce(
+          (sum: number, row: any) => sum + (Number(row.score) || 0),
+          0,
+        );
+      }
+      score = Math.round(score * 100) / 100;
+
+      let academicScore = String(appForm.academicResult || snapshot.gpa || '');
+      let conductScore = String(appForm.trainingResult || snapshot.trainingPoints || '');
+      let languageCert = String(appForm.languageResult || snapshot.languageCertificate || '');
+      let researchAchievements = String(
+        appForm.researchResult || snapshot.scientificResearch || '',
+      );
+
+      if (Array.isArray(app.scoreBreakdown)) {
+        for (const row of app.scoreBreakdown as any[]) {
+          const cat = String(row.category || '').toUpperCase();
+          const name = String(row.criterionName || row.name || '').toLowerCase();
+          const s = row.score !== undefined ? String(row.score) : '';
+          if (cat === 'ACADEMIC' || name.includes('học tập') || name.includes('gpa')) {
+            if (!academicScore || academicScore === '—') {
+              academicScore = s;
+            }
+          } else if (cat === 'TRAINING' || name.includes('rèn luyện')) {
+            if (!conductScore || conductScore === '—') {
+              conductScore = s;
+            }
+          } else if (
+            cat === 'LANGUAGE' ||
+            name.includes('ngoại ngữ') ||
+            name.includes('tiếng anh')
+          ) {
+            if (!languageCert || languageCert === '—') {
+              languageCert = s;
+            }
+          } else if (
+            cat === 'RESEARCH' ||
+            name.includes('nghiên cứu') ||
+            name.includes('khoa học')
+          ) {
+            if (!researchAchievements || researchAchievements === '—') {
+              researchAchievements = s;
+            }
+          }
+        }
+      }
+
+      const isProposed =
+        proposedCandidateSet.size > 0
+          ? proposedCandidateSet.has(app._id)
+          : app.status === 'APPROVED' || app.status === 'CLASS_ASSIGNED';
+
+      return {
+        id: app._id,
+        studentId: app.studentId,
+        studentCode:
+          student?.institutionalCode ||
+          appForm.studentCode ||
+          snapshot.studentCode ||
+          snapshot.institutionalCode ||
+          '—',
+        name:
+          student?.name || appForm.fullName || snapshot.fullName || snapshot.name || 'Sinh viên',
+        className: appForm.className || snapshot.className || '—',
+        major: appForm.majorName || snapshot.majorName || program?.name || '—',
+        academicScore: academicScore || '—',
+        conductScore: conductScore || '—',
+        languageCert: languageCert || '—',
+        researchAchievements: researchAchievements || '—',
+        totalScore: score,
+        rank: app.rank ?? null,
+        status: app.status,
+        isProposed,
+        note:
+          app.status === 'APPROVED' || app.status === 'CLASS_ASSIGNED'
+            ? 'Đạt tiêu chuẩn'
+            : app.status === 'REJECTED'
+              ? 'Không đạt'
+              : 'Chờ xét',
+      };
+    });
+
+    candidates.sort((a, b) => {
+      if (b.totalScore !== a.totalScore) {
+        return b.totalScore - a.totalScore;
+      }
+      if (a.rank && b.rank) {
+        return a.rank - b.rank;
+      }
+      return a.name.localeCompare(b.name);
+    });
+
+    const quota = cycle.quota ?? 0;
+    let approvedRankCounter = 0;
+    const rankedCandidates = candidates.map((c, idx) => {
+      const stt = idx + 1;
+      let recommendationStatus = 'Không trúng tuyển';
+      if (c.status === 'APPROVED' || c.status === 'CLASS_ASSIGNED' || c.isProposed) {
+        approvedRankCounter++;
+        if (!quota || approvedRankCounter <= quota) {
+          recommendationStatus = 'Trúng tuyển';
+        } else if (approvedRankCounter <= quota + 5) {
+          recommendationStatus = 'Dự bị';
+        } else {
+          recommendationStatus = 'Trúng tuyển (Ngoài chỉ tiêu)';
+        }
+      }
+      return {
+        ...c,
+        stt,
+        recommendationStatus,
+      };
+    });
+
+    const proposal = cycle.proposal ?? { status: 'DRAFT', proposedCandidateIds: [] };
+
+    return {
+      cycle: {
+        id: cycle._id,
+        name: cycle.name,
+        academicYear: cycle.academicYear,
+        quota: cycle.quota,
+        type: cycle.type,
+        roundNumber: cycle.roundNumber,
+        status: cycle.status,
+        programId: cycle.programId,
+        programName: program?.name || cycle.programId,
+        facultyName:
+          faculty?.name ||
+          (program?.facultyCode ? `Khoa ${program.facultyCode}` : 'Khoa Công nghệ Thông tin'),
+        publishedAt: cycle.publishedAt ? new Date(cycle.publishedAt).toISOString() : null,
+      },
+      proposal: {
+        status: proposal.status || 'DRAFT',
+        proposedCandidateIds: proposal.proposedCandidateIds || [],
+        proposedAt: proposal.proposedAt ? new Date(proposal.proposedAt).toISOString() : null,
+        proposedBy: proposal.proposedByUserId
+          ? staffMap.get(proposal.proposedByUserId) || null
+          : null,
+        proposalNotes: proposal.proposalNotes || null,
+
+        academicAffairsReviewedAt: proposal.academicAffairsReviewedAt
+          ? new Date(proposal.academicAffairsReviewedAt).toISOString()
+          : null,
+        academicAffairsReviewedBy: proposal.academicAffairsReviewedByUserId
+          ? staffMap.get(proposal.academicAffairsReviewedByUserId) || null
+          : null,
+        academicAffairsNotes: proposal.academicAffairsNotes || null,
+
+        rectorReviewedAt: proposal.rectorReviewedAt
+          ? new Date(proposal.rectorReviewedAt).toISOString()
+          : null,
+        rectorReviewedBy: proposal.rectorReviewedByUserId
+          ? staffMap.get(proposal.rectorReviewedByUserId) || null
+          : null,
+        rectorNotes: proposal.rectorNotes || null,
+        rectorDecisionNo: proposal.rectorDecisionNo || null,
+        rectorDecisionDate: proposal.rectorDecisionDate
+          ? new Date(proposal.rectorDecisionDate).toISOString()
+          : null,
+        rectorSignerName: proposal.rectorSignerName || 'Hiệu trưởng',
+
+        publishedAt: proposal.publishedAt ? new Date(proposal.publishedAt).toISOString() : null,
+        publishedBy: proposal.publishedByUserId
+          ? staffMap.get(proposal.publishedByUserId) || null
+          : null,
+      },
+      candidates: rankedCandidates,
+      stats: {
+        totalCandidates: candidates.length,
+        approvedCount: candidates.filter(
+          (c) => c.status === 'APPROVED' || c.status === 'CLASS_ASSIGNED',
+        ).length,
+        proposedCount: rankedCandidates.filter((c) => c.isProposed).length,
+        quota: cycle.quota,
+      },
+    };
+  }
+
+  async submitCycleProposal(user: AuthUser, cycleId: string, dto: SubmitCycleProposalDto) {
+    const cycle = await this.requireManagedCycle(user, cycleId);
+    if (
+      cycle.proposal?.status === 'APPROVED_BY_RECTOR' ||
+      cycle.proposal?.publishedAt ||
+      cycle.publishedAt
+    ) {
+      throw new BadRequestException({
+        code: 'PROPOSAL_ALREADY_APPROVED',
+        message: 'Dự thảo đã được Ban Giám hiệu phê duyệt hoặc đã công bố, không thể nộp lại.',
+      });
+    }
+    let candidateIds = dto.candidateIds;
+    if (!candidateIds || candidateIds.length === 0) {
+      const apps = await this.applicationModel
+        .find({ evaluationCycleId: cycleId, status: { $in: ['APPROVED', 'CLASS_ASSIGNED'] } })
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+      candidateIds = apps.map((a) => a._id);
+    } else {
+      const validApps = await this.applicationModel
+        .find({
+          _id: { $in: candidateIds },
+          evaluationCycleId: cycleId,
+          status: { $in: ['APPROVED', 'CLASS_ASSIGNED'] },
+        })
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+      const validIdSet = new Set(validApps.map((a) => a._id));
+      const invalidIds = candidateIds.filter((id) => !validIdSet.has(id));
+      if (invalidIds.length > 0) {
+        throw new BadRequestException({
+          code: 'INVALID_CANDIDATE_IDS',
+          message: `Các mã hồ sơ sau không hợp lệ hoặc không thuộc đợt xét tuyển này: ${invalidIds.join(', ')}`,
+        });
+      }
+    }
+    if (candidateIds.length === 0) {
+      throw new BadRequestException({
+        code: 'PROPOSAL_NO_APPROVED_CANDIDATES',
+        message: 'Chưa có hồ sơ nào được duyệt đạt để lập dự thảo danh sách trúng tuyển.',
+      });
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await this.cycleModel.findByIdAndUpdate(
+          cycleId,
+          {
+            $set: {
+              'proposal.status': 'SUBMITTED_TO_ACADEMIC_AFFAIRS',
+              'proposal.proposedCandidateIds': candidateIds,
+              'proposal.proposedByUserId': user.id,
+              'proposal.proposedAt': new Date(),
+              'proposal.proposalNotes': dto.notes?.trim() || null,
+            },
+          },
+          { returnDocument: 'after', session },
+        );
+        await this.createAudit(
+          user,
+          'SUBMIT_CYCLE_PROPOSAL',
+          cycleId,
+          cycle,
+          updated,
+          dto.notes || null,
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.getCycleProposal(user, cycleId);
+  }
+
+  async forwardCycleProposalToRector(
+    user: AuthUser,
+    cycleId: string,
+    dto: ForwardCycleProposalDto,
+  ) {
+    const cycle = await this.requireCycleInReadScope(user, cycleId);
+    const canForward =
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    if (!canForward) {
+      throw new ForbiddenException(
+        'Chỉ đại diện Phòng Đào tạo mới có quyền thẩm định và trình Ban Giám hiệu.',
+      );
+    }
+    if (cycle.proposal?.status !== 'SUBMITTED_TO_ACADEMIC_AFFAIRS') {
+      throw new BadRequestException({
+        code: 'INVALID_PROPOSAL_STATUS',
+        message:
+          'Dự thảo phải ở trạng thái đã trình Phòng Đào tạo mới có thể thẩm định trình Ban Giám hiệu.',
+      });
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await this.cycleModel.findByIdAndUpdate(
+          cycleId,
+          {
+            $set: {
+              'proposal.status': 'SUBMITTED_TO_RECTOR',
+              'proposal.academicAffairsReviewedByUserId': user.id,
+              'proposal.academicAffairsReviewedAt': new Date(),
+              'proposal.academicAffairsNotes': dto.notes?.trim() || null,
+            },
+          },
+          { returnDocument: 'after', session },
+        );
+        await this.createAudit(
+          user,
+          'FORWARD_PROPOSAL_TO_RECTOR',
+          cycleId,
+          cycle,
+          updated,
+          dto.notes || null,
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.getCycleProposal(user, cycleId);
+  }
+
+  async decideCycleProposalByRector(user: AuthUser, cycleId: string, dto: DecideCycleProposalDto) {
+    const cycle = await this.requireCycleInReadScope(user, cycleId);
+    const isLeadership =
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    if (!isLeadership) {
+      throw new ForbiddenException(
+        'Chỉ Ban Giám hiệu mới có quyền phê duyệt danh sách trúng tuyển.',
+      );
+    }
+    if (cycle.publishedAt || cycle.proposal?.publishedAt) {
+      throw new BadRequestException({
+        code: 'PROPOSAL_ALREADY_PUBLISHED',
+        message: 'Kết quả xét tuyển của đợt này đã được công bố, không thể thay đổi quyết định.',
+      });
+    }
+    if (
+      cycle.proposal?.status !== 'SUBMITTED_TO_RECTOR' &&
+      cycle.proposal?.status !== 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
+    ) {
+      throw new BadRequestException({
+        code: 'INVALID_PROPOSAL_STATUS',
+        message: 'Dự thảo chưa được trình lên Ban Giám hiệu.',
+      });
+    }
+
+    const isApprove = dto.action === RectorDecisionAction.APPROVE;
+    if (isApprove && !dto.decisionNo?.trim()) {
+      throw new BadRequestException({
+        code: 'DECISION_NUMBER_REQUIRED',
+        message: 'Vui lòng nhập Số Quyết định phê duyệt (vd: 242/QĐ-ĐHCN).',
+      });
+    }
+    if (!isApprove && !dto.notes?.trim()) {
+      throw new BadRequestException({
+        code: 'REJECTION_REASON_REQUIRED',
+        message: 'Vui lòng nhập lý do yêu cầu điều chỉnh hoặc chỉ đạo của Ban Giám hiệu.',
+      });
+    }
+
+    const updateFields: Record<string, any> = {
+      'proposal.status': isApprove ? 'APPROVED_BY_RECTOR' : 'REJECTED',
+      'proposal.rectorReviewedByUserId': user.id,
+      'proposal.rectorReviewedAt': new Date(),
+      'proposal.rectorNotes': dto.notes?.trim() || null,
+    };
+
+    if (isApprove) {
+      updateFields['proposal.rectorDecisionNo'] = dto.decisionNo!.trim();
+      updateFields['proposal.rectorDecisionDate'] = dto.decisionDate
+        ? new Date(dto.decisionDate)
+        : new Date();
+      updateFields['proposal.rectorSignerName'] = dto.signerName?.trim() || 'Hiệu trưởng';
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await this.cycleModel.findByIdAndUpdate(
+          cycleId,
+          { $set: updateFields },
+          { returnDocument: 'after', session },
+        );
+        await this.createAudit(
+          user,
+          isApprove ? 'APPROVE_CYCLE_PROPOSAL' : 'REJECT_CYCLE_PROPOSAL',
+          cycleId,
+          cycle,
+          updated,
+          dto.notes || null,
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.getCycleProposal(user, cycleId);
+  }
+
+  async publishCycleProposal(user: AuthUser, cycleId: string) {
+    await this.requireCycleInReadScope(user, cycleId);
+    const canPublish =
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      this.canManageCycles(user);
+    if (!canPublish) {
+      throw new ForbiddenException('Bạn không có quyền công bố kết quả xét tuyển chính thức.');
+    }
+    const cycle = await this.cycleModel.findById(cycleId).exec();
+    if (!cycle) {
+      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    }
+    if (cycle.publishedAt || cycle.proposal?.publishedAt) {
+      throw new BadRequestException({
+        code: 'PROPOSAL_ALREADY_PUBLISHED',
+        message: 'Kết quả xét tuyển của đợt này đã được công bố trước đó.',
+      });
+    }
+    if (cycle.proposal?.status !== 'APPROVED_BY_RECTOR') {
+      throw new BadRequestException({
+        code: 'PROPOSAL_NOT_APPROVED_BY_RECTOR',
+        message: 'Chỉ có thể công bố khi Ban Giám hiệu đã phê duyệt danh sách trúng tuyển.',
+      });
+    }
+
+    const now = new Date();
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await this.cycleModel.findByIdAndUpdate(
+          cycleId,
+          {
+            $set: {
+              publishedAt: now,
+              'proposal.publishedAt': now,
+              'proposal.publishedByUserId': user.id,
+            },
+          },
+          { returnDocument: 'after', session },
+        );
+
+        if (cycle.proposal?.proposedCandidateIds?.length) {
+          await this.applicationModel.updateMany(
+            { _id: { $in: cycle.proposal.proposedCandidateIds } },
+            { $set: { publishedAt: now } },
+            { session },
+          );
+        }
+
+        await this.createAudit(
+          user,
+          'PUBLISH_CYCLE_PROPOSAL',
+          cycleId,
+          cycle,
+          updated,
+          null,
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.getCycleProposal(user, cycleId);
   }
 }

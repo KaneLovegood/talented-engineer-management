@@ -25,6 +25,7 @@ import {
   PenTool,
   RotateCcw,
   Search,
+  ShieldCheck,
   UploadCloud,
   UserPlus,
   Users,
@@ -79,6 +80,7 @@ import {
   isRosterCycleType,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { FinalResultsView } from '@/features/final-results/components/final-results-view';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import {
   EVIDENCE_REVIEW_RESULT_KEY,
@@ -514,15 +516,23 @@ export function AdmissionCycleApplicationsView() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
 
-  const [activeCycleTab, setActiveCycleTab] = useState<'APPLICATIONS' | 'CRITERIA_APPRAISAL'>(
-    () => {
-      return tabParam === 'criteria' ? 'CRITERIA_APPRAISAL' : 'APPLICATIONS';
-    },
-  );
+  const [activeCycleTab, setActiveCycleTab] = useState<
+    'APPLICATIONS' | 'CRITERIA_APPRAISAL' | 'FINAL_RESULTS'
+  >(() => {
+    if (tabParam === 'criteria') {
+      return 'CRITERIA_APPRAISAL';
+    }
+    if (tabParam === 'results' || tabParam === 'proposal') {
+      return 'FINAL_RESULTS';
+    }
+    return 'APPLICATIONS';
+  });
 
   useEffect(() => {
     if (tabParam === 'criteria') {
       setActiveCycleTab('CRITERIA_APPRAISAL');
+    } else if (tabParam === 'results' || tabParam === 'proposal') {
+      setActiveCycleTab('FINAL_RESULTS');
     }
   }, [tabParam]);
 
@@ -1257,6 +1267,22 @@ export function AdmissionCycleApplicationsView() {
               Bảng điểm
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveCycleTab('FINAL_RESULTS')}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
+              activeCycleTab === 'FINAL_RESULTS'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <ShieldCheck className="size-4" />
+            <span>Phê duyệt BGH (Phụ lục 2)</span>
+            <span className="ml-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+              Điều 10
+            </span>
+          </button>
         </div>
 
         {activeCycleTab === 'APPLICATIONS' ? (
@@ -1947,8 +1973,10 @@ export function AdmissionCycleApplicationsView() {
               </div>
             )}
           </div>
-        ) : (
+        ) : activeCycleTab === 'CRITERIA_APPRAISAL' ? (
           <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
+        ) : (
+          <FinalResultsView initialCycleId={cycleId} hideCycleSelector={true} />
         )}
 
         {/* FULL EVALUATION & SCORING WORKSPACE OVERLAY */}

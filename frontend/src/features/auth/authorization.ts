@@ -50,7 +50,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/reviewer-assignments',
-    requiredPermission: 'APPLICATION_APPROVE',
+    requiredPermission: 'PROGRAM_CYCLE_READ',
     roles: STAFF_ROLES,
   },
   {
@@ -83,7 +83,17 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
+    path: '/dashboard/admission-cycles/new',
+    requiredPermission: 'PROGRAM_CYCLE_CREATE',
+    roles: STAFF_ROLES,
+  },
+  {
     path: '/dashboard/admission-cycles',
+    requiredPermission: 'PROGRAM_CYCLE_READ',
+    roles: STAFF_ROLES,
+  },
+  {
+    path: '/dashboard/final-results',
     requiredPermission: 'PROGRAM_CYCLE_READ',
     roles: STAFF_ROLES,
   },

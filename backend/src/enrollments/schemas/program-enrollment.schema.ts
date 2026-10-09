@@ -33,13 +33,12 @@ export class ProgramEnrollmentEntity {
   @Prop({ default: null, min: 1, type: Number })
   currentKstnYear!: number | null;
 
-  @Prop({ index: true, required: true, type: String })
+  @Prop({ required: true, type: String })
   programId!: string;
 
   @Prop({
     default: 'ACTIVE',
     enum: PROGRAM_ENROLLMENT_STATUSES,
-    index: true,
     required: true,
     type: String,
   })
@@ -58,6 +57,7 @@ export class ProgramEnrollmentEntity {
 export type ProgramEnrollmentDocument = HydratedDocument<ProgramEnrollmentEntity>;
 export const ProgramEnrollmentSchema = SchemaFactory.createForClass(ProgramEnrollmentEntity);
 ProgramEnrollmentSchema.index({ programId: 1, status: 1 });
+ProgramEnrollmentSchema.index({ programId: 1, status: 1, studentId: 1, classId: 1 });
 ProgramEnrollmentSchema.index({ classId: 1, status: 1 });
 ProgramEnrollmentSchema.index(
   { studentId: 1, programId: 1 },

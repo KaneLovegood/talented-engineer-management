@@ -96,6 +96,10 @@ export class PermissionsGuard implements CanActivate {
         (isProgramEndpoint ? params.code : undefined) ||
         query.programCode ||
         body.programCode) as string | undefined,
+      programId: (params.programId ||
+        (isProgramEndpoint ? params.id : undefined) ||
+        query.programId ||
+        body.programId) as string | undefined,
       ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as
         string | undefined,
       studentId: (params.studentId || query.studentId || body.studentId) as string | undefined,

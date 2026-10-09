@@ -19,6 +19,11 @@ import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateCycleDto } from './dto/create-cycle.dto';
 import { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query.dto';
+import {
+  DecideCycleProposalDto,
+  ForwardCycleProposalDto,
+  SubmitCycleProposalDto,
+} from './dto/cycle-proposal.dto';
 import { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
 import {
   ConfirmPaperApplicationDto,
@@ -156,5 +161,53 @@ export class ProgramCyclesController {
     @Body() body: Record<string, unknown>,
   ) {
     return this.cyclesService.updateFormTemplate(user, id, body);
+  }
+
+  @Get(':id/proposal')
+  @RequirePermission('PROGRAM_CYCLE_READ')
+  getProposal(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+  ) {
+    return this.cyclesService.getCycleProposal(user, id);
+  }
+
+  @Post(':id/proposal/submit')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  submitProposal(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: SubmitCycleProposalDto,
+  ) {
+    return this.cyclesService.submitCycleProposal(user, id, dto);
+  }
+
+  @Post(':id/proposal/forward-to-rector')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  forwardProposal(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: ForwardCycleProposalDto,
+  ) {
+    return this.cyclesService.forwardCycleProposalToRector(user, id, dto);
+  }
+
+  @Post(':id/proposal/rector-decision')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  decideProposal(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: DecideCycleProposalDto,
+  ) {
+    return this.cyclesService.decideCycleProposalByRector(user, id, dto);
+  }
+
+  @Post(':id/proposal/publish')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  publishProposal(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+  ) {
+    return this.cyclesService.publishCycleProposal(user, id);
   }
 }

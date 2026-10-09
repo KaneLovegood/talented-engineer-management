@@ -1,8 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import type { ReactNode } from 'react';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
 import { DashboardHeader } from '@/components/layout/header';
 import { SidebarProvider } from '@/components/layout/sidebar-context';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false },
+  },
+});
 
 const meta = {
   title: 'Layout/DashboardHeader',
@@ -12,11 +20,13 @@ const meta = {
   },
   decorators: [
     (Story: () => ReactNode) => (
-      <SidebarProvider>
-        <div className="bg-bg relative min-h-[160px]">
-          <Story />
-        </div>
-      </SidebarProvider>
+      <QueryClientProvider client={queryClient}>
+        <SidebarProvider>
+          <div className="bg-bg relative min-h-[160px]">
+            <Story />
+          </div>
+        </SidebarProvider>
+      </QueryClientProvider>
     ),
   ],
 } satisfies Meta<typeof DashboardHeader>;
