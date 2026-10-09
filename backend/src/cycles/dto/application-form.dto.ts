@@ -32,9 +32,24 @@ export class ApplicationFormDto {
   @Length(1, 30)
   className!: string;
 
+  /**
+   * @deprecated Use `cohort` instead. Kept for backward compatibility.
+   * When both are present, `cohort` (canonical, matches `students.cohort`) wins.
+   */
+  @IsOptional()
   @IsString()
   @Matches(ENTRY_COHORT_CODE_PATTERN)
-  cohortCode!: string;
+  cohortCode?: string;
+
+  /**
+   * Canonical entry cohort code (e.g. `K18`), matches `students.cohort`.
+   * Backward-compatible alias of legacy `cohortCode`; at least one of the
+   * two is required (enforced service-level at submit time).
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(ENTRY_COHORT_CODE_PATTERN)
+  cohort?: string;
 
   @IsString()
   @Length(2, 120)

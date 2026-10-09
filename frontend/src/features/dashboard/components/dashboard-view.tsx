@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import {
   getAdmissionCycles,
   getMyApplications,
-  getReviewerApplications,
+  getReviewerApplicationStats,
 } from '@/features/achievements/api/achievements.api';
 import { listAdmissionCycles } from '@/features/admission-cycles/api/admission-cycles.api';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
@@ -270,7 +270,7 @@ function StudentDashboardContent() {
   });
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* SECTION 1: Active Admission Cycles for Student */}
         <section aria-labelledby="cycles-section-title" className="space-y-2">
@@ -558,9 +558,10 @@ function StaffDashboardContent() {
     queryFn: () => listAdmissionCycles(),
   });
 
-  const { data: applications = [], isLoading: isLoadingApps } = useQuery({
-    queryKey: ['staff-dashboard-applications'],
-    queryFn: () => getReviewerApplications(),
+  // Thống kê nhẹ ở server (chỉ count/group trên DB, không tải full danh sách).
+  const { data: appStats, isLoading: isLoadingApps } = useQuery({
+    queryKey: ['staff-dashboard-application-stats'],
+    queryFn: () => getReviewerApplicationStats(),
   });
 
   const isLoading = isLoadingPrograms || isLoadingCycles || isLoadingApps;
@@ -574,16 +575,15 @@ function StaffDashboardContent() {
   const openCyclesCount = openCycles.length;
   const totalCyclesCount = cycles.length;
 
-  const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
-  const totalApplicationsCount = submittedApps.length;
+  const byStatus = appStats?.byStatus ?? {};
+  const totalApplicationsCount = appStats?.total ?? 0;
 
-  const approvedCount = submittedApps.filter((a) => a.status === 'APPROVED').length;
-  const confirmedCount = submittedApps.filter(
-    (a) => a.status === 'CLASS_ASSIGNED' || a.status === 'CONTINUED' || a.status === 'COMPLETED',
-  ).length;
-  const unprocessedCount = submittedApps.filter((a) => a.status === 'PENDING').length;
-  const needsSupplementCount = submittedApps.filter((a) => a.status === 'NEEDS_SUPPLEMENT').length;
-  const rejectedCount = submittedApps.filter((a) => a.status === 'REJECTED').length;
+  const approvedCount = byStatus.APPROVED ?? 0;
+  const confirmedCount =
+    (byStatus.CLASS_ASSIGNED ?? 0) + (byStatus.CONTINUED ?? 0) + (byStatus.COMPLETED ?? 0);
+  const unprocessedCount = byStatus.PENDING ?? 0;
+  const needsSupplementCount = byStatus.NEEDS_SUPPLEMENT ?? 0;
+  const rejectedCount = byStatus.REJECTED ?? 0;
 
   const pendingReviewCount = unprocessedCount + needsSupplementCount;
 
@@ -598,12 +598,25 @@ function StaffDashboardContent() {
     percent: number;
   }
 
-  // Program progress mapping
+  // Program progress mapping: gom số hồ sơ theo đợt (server đếm) rồi map
+  // đợt -> chương trình qua danh sách cycles đã tải (không tải full hồ sơ).
   const programProgress = useMemo<ProgramProgressItem[]>(() => {
+    const countByCycle = new Map<string, number>(
+      (appStats?.byCycle ?? []).map((entry) => [entry.cycleId, entry.count]),
+    );
+    const programIdByCycle = new Map<string, string>(
+      (cycles as Array<{ id: string; programId?: string }>).map((c) => [c.id, c.programId ?? '']),
+    );
+    const countByProgram = new Map<string, number>();
+    for (const [cycleId, count] of countByCycle) {
+      const programId = programIdByCycle.get(cycleId);
+      if (!programId) {
+        continue;
+      }
+      countByProgram.set(programId, (countByProgram.get(programId) ?? 0) + count);
+    }
     return (programs as ProgramSummary[]).map((p) => {
-      const appCount = (submittedApps as any[]).filter(
-        (a: any) => a.programId === p.id || a.programName === p.name,
-      ).length;
+      const appCount = countByProgram.get(p.id) ?? 0;
       const targetQuota = p.totalClassCapacity ?? 0;
       const percent =
         targetQuota > 0 ? Math.min(100, Math.round((appCount / targetQuota) * 100)) : 0;
@@ -618,7 +631,7 @@ function StaffDashboardContent() {
         percent,
       };
     });
-  }, [programs, submittedApps]);
+  }, [programs, cycles, appStats]);
 
   const metrics: Metric[] = [
     {
@@ -656,7 +669,7 @@ function StaffDashboardContent() {
   ];
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="dashboard-title" className="space-y-8">
           {/* Top Title & Actions Bar */}

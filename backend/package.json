@@ -38,7 +38,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "migrate:application-statuses": "tsx src/migrations/migrate-application-statuses.ts"
+    "migrate:application-statuses": "tsx src/migrations/migrate-application-statuses.ts",
+    "migrate:role-permission-scopes": "tsx src/migrations/migrate-role-permission-scopes.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1090.0",

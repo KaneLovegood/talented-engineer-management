@@ -191,7 +191,7 @@ export function AchievementsView() {
   }
 
   return (
-    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Title & Declare Button */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

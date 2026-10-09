@@ -299,7 +299,7 @@ export interface ReviewerApplicationsPageQuery {
   /** Tìm theo tên / MSSV / studentId (server-side, có debounce ở caller). */
   q?: string;
   submissionMethod?: string;
-  sortBy?: 'submittedAt' | 'totalScore' | 'name';
+  sortBy?: 'submittedAt' | 'totalScore' | 'name' | 'status' | 'criterionScore';
   order?: 'asc' | 'desc';
   /** Page size 1–100. Khi có limit/cursor, server trả về envelope phân trang. */
   limit?: number;
@@ -307,6 +307,10 @@ export interface ReviewerApplicationsPageQuery {
   cursor?: string;
   /** Nhóm tab: PENDING (chưa quyết định) / DECIDED (đã quyết định). */
   decisionGroup?: 'PENDING' | 'DECIDED';
+  /** Lọc theo 1 tiêu chí (mã tiêu chí, chữ hoa). Server-side qua collection links. */
+  criterionCode?: string;
+  /** Lọc theo trạng thái minh chứng của tiêu chí (server-side). */
+  criterionStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT' | 'NOT_SUBMITTED';
 }
 
 export interface ReviewerApplicationsPageResult {
@@ -355,7 +359,38 @@ export async function getReviewerApplicationsPage(
   if (query.decisionGroup) {
     params.decisionGroup = query.decisionGroup;
   }
+  if (query.criterionCode) {
+    params.criterionCode = query.criterionCode;
+  }
+  if (query.criterionStatus) {
+    params.criterionStatus = query.criterionStatus;
+  }
   return (await apiClient.get<ReviewerApplicationsPageResult>('/reviewer/applications', { params }))
+    .data;
+}
+
+export interface ReviewerApplicationStats {
+  total: number;
+  byStatus: Record<string, number>;
+  byCycle: Array<{ cycleId: string; count: number }>;
+}
+
+/**
+ * Thống kê nhẹ số lượng hồ sơ (chỉ count/group trên DB, không tải full list).
+ * Dùng cho dashboard và các nơi chỉ cần tổng số.
+ */
+export async function getReviewerApplicationStats(query?: {
+  cycleId?: string;
+  programId?: string;
+}): Promise<ReviewerApplicationStats> {
+  const params: Record<string, string> = {};
+  if (query?.cycleId) {
+    params.cycleId = query.cycleId;
+  }
+  if (query?.programId) {
+    params.programId = query.programId;
+  }
+  return (await apiClient.get<ReviewerApplicationStats>('/reviewer/applications/stats', { params }))
     .data;
 }
 
@@ -497,21 +532,65 @@ export interface CriteriaAppraisalResponse {
   academicYear: string;
   criteria: CriteriaAppraisalCriterion[];
   rows: CriteriaAppraisalRow[];
+  /** Chế độ phân trang server-side: tổng số hồ sơ khớp bộ lọc. */
+  total?: number;
+  /** Tổng số hồ sơ đã nộp tiêu chí đang xem (bỏ qua lọc trạng thái). */
+  submittedTotal?: number;
+  /** Tổng số hồ sơ của đợt (bỏ qua mọi bộ lọc). */
+  cycleTotal?: number;
+  nextCursor?: string | null;
+  hasMore?: boolean;
+}
+
+export interface CriteriaAppraisalPageQuery {
+  /** Mã tiêu chí đang xem (bắt buộc ở chế độ phân trang). */
+  criterionCode?: string;
+  /** Tìm theo tên / MSSV (server-side, có debounce ở caller). */
+  q?: string;
+  /** Lọc theo trạng thái thẩm định của tiêu chí (server-side). */
+  reviewStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+  sortBy?: 'score' | 'name' | 'code' | 'status' | 'evidence' | string;
+  order?: 'asc' | 'desc';
+  /** Page size 1–100. Khi có limit/cursor, server chỉ chấm + trả về 1 trang. */
+  limit?: number;
+  /** Keyset cursor từ trang trước (base64url {v, id}). */
+  cursor?: string;
 }
 
 export async function getCycleCriteriaAppraisal(
   cycleId: string,
   applicationIds?: string[],
+  pageQuery?: CriteriaAppraisalPageQuery,
 ): Promise<CriteriaAppraisalResponse> {
+  const params: Record<string, string> = {};
+  if (applicationIds && applicationIds.length > 0) {
+    params.applicationIds = applicationIds.slice(0, 500).join(',');
+  }
+  if (pageQuery?.criterionCode) {
+    params.criterionCode = pageQuery.criterionCode;
+  }
+  if (pageQuery?.q?.trim()) {
+    params.q = pageQuery.q.trim().slice(0, 100);
+  }
+  if (pageQuery?.reviewStatus) {
+    params.reviewStatus = pageQuery.reviewStatus;
+  }
+  if (pageQuery?.sortBy) {
+    params.sortBy = pageQuery.sortBy;
+  }
+  if (pageQuery?.order) {
+    params.order = pageQuery.order;
+  }
+  if (pageQuery?.limit !== undefined) {
+    params.limit = String(pageQuery.limit);
+  }
+  if (pageQuery?.cursor) {
+    params.cursor = pageQuery.cursor;
+  }
   return (
     await apiClient.get<CriteriaAppraisalResponse>(
       `/reviewer/applications/cycle/${cycleId}/criteria-appraisal`,
-      {
-        params:
-          applicationIds && applicationIds.length > 0
-            ? { applicationIds: applicationIds.slice(0, 500).join(',') }
-            : undefined,
-      },
+      { params: Object.keys(params).length > 0 ? params : undefined },
     )
   ).data;
 }

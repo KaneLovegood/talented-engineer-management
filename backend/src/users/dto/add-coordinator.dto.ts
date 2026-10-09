@@ -21,6 +21,15 @@ export class AddCoordinatorDto {
   @IsString()
   institutionalCode?: string;
 
+  /**
+   * Canonical coordinator email. `email` below is a legacy alias kept for
+   * backward compatibility — when both are sent, this one wins.
+   */
+  @IsOptional()
+  @IsEmail()
+  institutionalEmail?: string;
+
+  /** @deprecated Alias of `institutionalEmail` — prefer the canonical field. */
   @IsOptional()
   @IsEmail()
   email?: string;

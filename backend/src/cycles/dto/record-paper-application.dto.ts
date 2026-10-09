@@ -32,6 +32,14 @@ export class RecordPaperApplicationDto {
   @IsUUID('7')
   paperFormAttachmentId?: string;
 
+  /**
+   * Canonical alias for paperFormAttachmentId, matching schema paperFormFileId.
+   * Keep paperFormAttachmentId; readers should accept `paperFormFileId ?? paperFormAttachmentId`.
+   */
+  @IsOptional()
+  @IsUUID('7')
+  paperFormFileId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(2000)
@@ -54,6 +62,14 @@ export class ConfirmPaperApplicationDto {
   @IsOptional()
   @IsUUID('7')
   paperFormAttachmentId?: string;
+
+  /**
+   * Canonical alias for paperFormAttachmentId, matching schema paperFormFileId.
+   * Keep paperFormAttachmentId; readers should accept `paperFormFileId ?? paperFormAttachmentId`.
+   */
+  @IsOptional()
+  @IsUUID('7')
+  paperFormFileId?: string;
 
   @IsOptional()
   @IsString()

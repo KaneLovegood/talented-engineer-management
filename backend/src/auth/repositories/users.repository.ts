@@ -175,15 +175,18 @@ export class UsersRepository {
       avatarStorageKey: user.avatarStorageKey,
       avatarUrl: user.avatarUrl,
       createdAt: user.createdAt?.toISOString() ?? new Date().toISOString(),
+      displayName: user.name,
       email: user.institutionalEmail,
       facultyCodes: user.facultyCodes ?? [],
       id: user._id.toString(),
       institutionalCode: user.institutionalCode,
+      institutionalEmail: user.institutionalEmail,
       majorCodes: user.majorCodes ?? [],
       name: user.name,
       passwordHash: user.passwordHash,
       programIds: user.programIds ?? [],
       role: user.role,
+      roleCodes: user.role ? [user.role] : [],
       status: user.status,
     };
   }

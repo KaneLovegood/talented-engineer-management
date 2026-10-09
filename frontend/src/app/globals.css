@@ -131,6 +131,7 @@
 
 :root {
   --font-hanken: var(--font-app);
+  --sidebar-width: 16rem;
   /* Canvas & Surfaces (Academic Excellence Theme) */
   --color-bg: #f7f9fc;
   --color-surface: #ffffff;

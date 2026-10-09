@@ -43,6 +43,14 @@ export async function exportApplicationAndStudyPlanPdf(
       logging: false,
       backgroundColor: '#ffffff',
       onclone: (clonedDoc, clonedEl) => {
+        // 0. Hiện lại tài liệu đang bị ẩn bởi toggle xem trước (chỉ trong bản clone
+        // để xuất PDF luôn đủ cả Đơn xét tuyển + Kế hoạch học tập).
+        clonedDoc.querySelectorAll('[data-preview-doc].hidden').forEach((node) => {
+          if (node instanceof HTMLElement) {
+            node.style.setProperty('display', 'block', 'important');
+          }
+        });
+
         // 1. Reset any offscreen positioning from parent containers in the clone
         let parent: HTMLElement | null = clonedEl;
         while (parent && parent !== clonedDoc.body) {

@@ -322,7 +322,7 @@ export function AdmissionCycleCreateView() {
   }
 
   return (
-    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">

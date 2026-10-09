@@ -340,16 +340,24 @@ export class ProgramClassesService {
     programId: string,
     classId: string,
     studentId: string,
-    input: { adminReason?: string; dateOfBirth?: string; name?: string; phone?: string },
+    input: {
+      adminReason?: string;
+      dateOfBirth?: string;
+      fullName?: string;
+      name?: string;
+      phone?: string;
+    },
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
     this.assertAdminReason(user, input.adminReason);
     await this.assertStudentInClass(programId, classId, studentId);
     const before = await this.repository.findProfile(studentId);
+    // Canonical `fullName` wins; legacy `name` kept for backward compatibility.
+    const resolvedName = input.fullName?.trim() || input.name?.trim();
     await this.repository.updateStudent(studentId, {
       dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
-      name: input.name?.trim(),
+      name: resolvedName,
       phone: input.phone?.trim(),
     });
     const after = await this.repository.findProfile(studentId);

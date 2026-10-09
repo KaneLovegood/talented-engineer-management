@@ -29,7 +29,7 @@ export function ApplicationFormCriterionList({
       <section className="min-w-0 leading-relaxed">
         <div className="flex items-baseline gap-1">
           <h3
-            className="shrink-0 font-semibold text-slate-900"
+            className="shrink-0 font-normal text-slate-900"
             style={{ fontFamily: 'inherit', fontSize: 'inherit' }}
           >
             {sectionLabel}
@@ -57,7 +57,7 @@ export function ApplicationFormCriterionList({
   return (
     <section className="min-w-0 leading-relaxed">
       <h3
-        className="block font-semibold text-slate-900"
+        className="block font-normal text-slate-900"
         style={{ fontFamily: 'inherit', fontSize: 'inherit' }}
       >
         {sectionLabel}
@@ -71,7 +71,7 @@ export function ApplicationFormCriterionList({
             <div className="min-w-0">
               {(showItemTitles || item.fields.length === 0) && (
                 <h4
-                  className="inline font-bold text-slate-900"
+                  className="inline font-normal text-slate-900"
                   style={{ fontFamily: 'inherit', fontSize: 'inherit' }}
                 >
                   {item.name}

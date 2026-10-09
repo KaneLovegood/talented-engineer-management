@@ -532,7 +532,7 @@ export function ProgramDetailView() {
 
   if (programQuery.isLoading) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin chương trình..." />
         </div>
@@ -542,7 +542,7 @@ export function ProgramDetailView() {
 
   if (!program) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
@@ -723,7 +723,7 @@ export function ProgramDetailView() {
     program.majorName;
 
   return (
-    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">

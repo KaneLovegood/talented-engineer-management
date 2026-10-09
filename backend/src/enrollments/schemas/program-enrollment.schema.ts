@@ -15,6 +15,10 @@ export class ProgramEnrollmentEntity {
   @Prop({ default: null, index: true, type: String })
   lastClassId!: string | null;
 
+  /**
+   * Admission cycle. Retain the persisted name `entryCycleId` as a single
+   * source of truth; map it to `admissionCycleId` only at API boundaries.
+   */
   @Prop({ index: true, required: true, type: String })
   entryCycleId!: string;
 

@@ -934,7 +934,9 @@ export class UsersService {
         { $set: { role: 'KSTN_PROGRAM_COORDINATOR' } },
       );
     } else {
-      if (!dto.name?.trim() || !dto.institutionalCode?.trim() || !dto.email?.trim()) {
+      // Canonical `institutionalEmail` wins; legacy `email` kept for backward compatibility.
+      const coordinatorEmail = dto.institutionalEmail?.trim() || dto.email?.trim() || '';
+      if (!dto.name?.trim() || !dto.institutionalCode?.trim() || !coordinatorEmail) {
         throw new ValidationDomainError(
           ErrorCode.VALIDATION_FAILED,
           'Vui lòng cung cấp đầy đủ thông tin: Họ tên, Mã định danh và Email.',
@@ -955,17 +957,17 @@ export class UsersService {
           `Mã định danh hoặc email '${dto.institutionalCode}' đã được sử dụng.`,
         );
       }
-      const existingEmail = await this.usersRepository.findByIdentifier(dto.email.trim());
+      const existingEmail = await this.usersRepository.findByIdentifier(coordinatorEmail);
       if (existingEmail) {
         throw new ConflictDomainError(
           ErrorCode.USER_ALREADY_EXISTS,
-          `Email hoặc mã định danh '${dto.email}' đã được sử dụng.`,
+          `Email hoặc mã định danh '${coordinatorEmail}' đã được sử dụng.`,
         );
       }
       const passwordHash = await hash(dto.password.trim(), BCRYPT_COST);
       const createdUser = await this.usersRepository.createUser({
         institutionalCode: dto.institutionalCode.trim().toUpperCase(),
-        institutionalEmail: dto.email.trim().toLowerCase(),
+        institutionalEmail: coordinatorEmail.toLowerCase(),
         name: dto.name.trim(),
         passwordHash,
         role: 'KSTN_PROGRAM_COORDINATOR',

@@ -64,6 +64,10 @@ export class ApplicationEntity {
   })
   status!: ApplicationStatus;
 
+  /**
+   * totalScore: Decimal128 persistence, DTO/response luôn number qua mapper
+   * (`fromDecimal128`/`toDecimal128`). Không đổi type persistence để không break DB.
+   */
   @Prop({ default: '0', type: SchemaTypes.Decimal128 })
   totalScore!: Types.Decimal128;
 
@@ -147,5 +151,13 @@ ApplicationSchema.index({
   submissionMethod: 1,
   totalScore: -1,
   _id: -1,
+});
+// Lọc thô (cycle/status/method) + sort theo status + _id tie-breaker cho
+// keyset pagination khi sortBy=status.
+ApplicationSchema.index({
+  evaluationCycleId: 1,
+  status: 1,
+  submissionMethod: 1,
+  _id: 1,
 });
 ApplicationSchema.index({ evaluationCycleId: 1, studentId: 1, status: 1 });

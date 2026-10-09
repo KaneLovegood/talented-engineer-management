@@ -3127,8 +3127,12 @@ export class ScoringService {
       schema: [],
     },
   ): Record<string, unknown> {
-    const gpaConfig = definition?.code === 'GPA' ? dto.gpaConfig! : null;
-    const creditConfig = definition?.code === 'CREDIT_REGULATION' ? dto.creditConfig! : null;
+    const rawGpaConfig = definition?.code === 'GPA' ? dto.gpaConfig! : null;
+    const gpaConfig = rawGpaConfig ? this.normalizeGpaConfigForStorage(rawGpaConfig) : null;
+    const rawCreditConfig = definition?.code === 'CREDIT_REGULATION' ? dto.creditConfig! : null;
+    const creditConfig = rawCreditConfig
+      ? this.normalizeCreditConfigForStorage(rawCreditConfig)
+      : null;
     const professionalTrainingConfig =
       definition?.code === 'PROFESSIONAL_TRAINING' ? dto.professionalTrainingConfig! : null;
     const maxScore = gpaConfig
@@ -3245,19 +3249,35 @@ export class ScoringService {
     });
   }
 
+  private normalizeCreditConfigForStorage(
+    dto: NonNullable<CriterionDto['creditConfig']>,
+  ): NonNullable<CriterionDto['creditConfig']> {
+    const perUnit =
+      (dto as { scorePerUnit?: number }).scorePerUnit ??
+      (dto as { pointsPerUnit?: number }).pointsPerUnit;
+    if (perUnit === undefined) {
+      return dto;
+    }
+    return { ...dto, pointsPerUnit: Number(perUnit), scorePerUnit: Number(perUnit) } as NonNullable<
+      CriterionDto['creditConfig']
+    >;
+  }
+
   private validateGpaConfig(dto: CriterionDto['gpaConfig']): void {
     if (!dto) {
       throw new BadRequestException(
         'Vui lòng cấu hình GPA tối thiểu, đơn vị tăng, GPA tối đa và điểm quy đổi.',
       );
     }
+    const perIncrement = this.resolveGpaPerIncrement(dto);
     if (
       dto.minimumGpa >= dto.maximumGpa ||
       dto.minimumGpa > dto.scale ||
       dto.maximumGpa !== dto.scale ||
       dto.gpaIncrement <= 0 ||
       dto.baseScore < 0 ||
-      dto.pointsPerIncrement < 0
+      perIncrement === undefined ||
+      perIncrement < 0
     ) {
       throw new BadRequestException(
         'Cấu hình GPA không hợp lệ. GPA tối thiểu phải nhỏ hơn thang điểm đã chọn, GPA tối đa phải bằng thang điểm đã chọn và đơn vị tăng phải lớn hơn 0.',
@@ -3729,9 +3749,33 @@ export class ScoringService {
     });
   }
 
+  private resolveGpaPerIncrement(dto: NonNullable<CriterionDto['gpaConfig']>): number | undefined {
+    const raw =
+      (dto as { scorePerIncrement?: number }).scorePerIncrement ??
+      (dto as { pointsPerIncrement?: number }).pointsPerIncrement;
+    if (raw === undefined || raw === null) {
+      return undefined;
+    }
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+
+  private normalizeGpaConfigForStorage(
+    dto: NonNullable<CriterionDto['gpaConfig']>,
+  ): NonNullable<CriterionDto['gpaConfig']> {
+    const perIncrement = this.resolveGpaPerIncrement(dto);
+    return {
+      ...dto,
+      ...(perIncrement === undefined
+        ? {}
+        : { pointsPerIncrement: perIncrement, scorePerIncrement: perIncrement }),
+    } as NonNullable<CriterionDto['gpaConfig']>;
+  }
+
   private calculateGpaMaximumScore(dto: NonNullable<CriterionDto['gpaConfig']>): number {
+    const perIncrement = this.resolveGpaPerIncrement(dto) ?? 0;
     const steps = Math.round((dto.maximumGpa - dto.minimumGpa) / dto.gpaIncrement);
-    return Number((dto.baseScore + steps * dto.pointsPerIncrement).toFixed(4));
+    return Number((dto.baseScore + steps * perIncrement).toFixed(4));
   }
 
   private async assertCriterionTypeAvailable(
@@ -4184,6 +4228,34 @@ export class ScoringService {
     };
   }
 
+  private mapGpaConfigForResponse(config: Record<string, any> | null): Record<string, any> | null {
+    if (!config) {
+      return null;
+    }
+    const perIncrement = config.scorePerIncrement ?? config.pointsPerIncrement;
+    if (perIncrement === undefined) {
+      return config;
+    }
+    return {
+      ...config,
+      pointsPerIncrement: Number(perIncrement),
+      scorePerIncrement: Number(perIncrement),
+    };
+  }
+
+  private mapCreditConfigForResponse(
+    config: Record<string, any> | null,
+  ): Record<string, any> | null {
+    if (!config) {
+      return null;
+    }
+    const perUnit = config.scorePerUnit ?? config.pointsPerUnit;
+    if (perUnit === undefined) {
+      return config;
+    }
+    return { ...config, pointsPerUnit: Number(perUnit), scorePerUnit: Number(perUnit) };
+  }
+
   private mapCriterion(
     criterion: Record<string, any>,
     rules: ScoringRuleResponse[],
@@ -4205,8 +4277,8 @@ export class ScoringService {
       weight: Number(criterion.weight.toString()),
       isMandatory: criterion.isMandatory ?? false,
       allowMultipleEvidence: criterion.allowMultipleEvidence ?? false,
-      gpaConfig: criterion.gpaConfig ?? null,
-      creditConfig: criterion.creditConfig ?? null,
+      gpaConfig: this.mapGpaConfigForResponse(criterion.gpaConfig ?? null) as never,
+      creditConfig: this.mapCreditConfigForResponse(criterion.creditConfig ?? null) as never,
       professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,
       rules,
       createdAt: new Date(criterion.createdAt).toISOString(),

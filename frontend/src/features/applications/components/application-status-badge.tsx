@@ -1,15 +1,8 @@
 import React from 'react';
 
-export const APPLICATION_STATUS_LABELS: Record<string, string> = {
-  DRAFT: 'Bản nháp',
-  PENDING: 'Chờ duyệt',
-  NEEDS_SUPPLEMENT: 'Cần bổ sung',
-  APPROVED: 'Đã duyệt đạt',
-  REJECTED: 'Không đạt',
-  CLASS_ASSIGNED: 'Đã xếp lớp',
-  CONTINUED: 'Tiếp tục học',
-  COMPLETED: 'Hoàn thành',
-};
+import { APPLICATION_STATUS_LABELS } from '@/features/admission-cycles/lib/review-status-vocabulary';
+
+export { APPLICATION_STATUS_LABELS };
 
 export const APPLICATION_STATUS_THEMES: Record<string, { badgeClass: string; dotColor: string }> = {
   DRAFT: {

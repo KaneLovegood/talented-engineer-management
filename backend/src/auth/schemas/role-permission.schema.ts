@@ -12,11 +12,11 @@ export class RolePermissionEntity {
   permissionCode!: string;
 
   /**
-   * Primary scope field — kept for backward compatibility.
-   * When `scopes` is non-empty it takes precedence; this falls back for legacy records.
+   * Historical single-scope field. New records write `scopes` only; keep
+   * reading this field until every deployed record has been migrated.
    */
-  @Prop({ default: 'ALL', enum: [...RBAC_SCOPES], required: true, type: String })
-  scope!: RbacScope;
+  @Prop({ enum: [...RBAC_SCOPES], type: String })
+  scope?: RbacScope;
 
   /**
    * Multi-scope field. When present and non-empty, overrides `scope`.
@@ -37,11 +37,11 @@ RolePermissionSchema.index({ roleCode: 1, permissionCode: 1 }, { unique: true })
 
 /** Resolve the effective scope list for a role-permission record */
 export function resolveEffectiveScopes(rp: {
-  scope: RbacScope;
+  scope?: RbacScope;
   scopes?: RbacScope[];
 }): RbacScope[] {
   if (rp.scopes && rp.scopes.length > 0) {
     return rp.scopes;
   }
-  return [rp.scope];
+  return [rp.scope ?? 'ALL'];
 }

@@ -11,9 +11,11 @@ export class LanguageCertificateSchemeEntity {
   @Prop({ required: true, type: String })
   _id!: string;
 
+  /** Deprecated read-only reference. certificateCode is the primary FK. Kept for backward compatibility. */
   @Prop({ default: '', index: true, type: String })
   certificateId?: string; // Reference to LanguageCertificateEntity._id
 
+  /** Primary FK to language_certificates.code (canonical). */
   @Prop({ required: true, uppercase: true, index: true, type: String })
   certificateCode!: string; // IELTS, TOEIC_LR, HSK, TOPIK, JLPT...
 

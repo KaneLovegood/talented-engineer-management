@@ -115,7 +115,10 @@ export class CriterionDto {
     maximumGpa: number;
     gpaIncrement: number;
     baseScore: number;
-    pointsPerIncrement: number;
+    /** @deprecated Legacy alias, use `scorePerIncrement`. */
+    pointsPerIncrement?: number;
+    /** Canonical alias of `pointsPerIncrement`. */
+    scorePerIncrement?: number;
   };
 
   @ApiHideProperty()
@@ -128,6 +131,10 @@ export class CriterionDto {
     allowFailedCredits: boolean;
     allowedFailedCredits?: number;
     penaltyPerFailedCredit?: number;
+    /** @deprecated Legacy alias, use `scorePerUnit`. */
+    pointsPerUnit?: number;
+    /** Canonical alias of `pointsPerUnit`. */
+    scorePerUnit?: number;
   };
 
   @ApiHideProperty()

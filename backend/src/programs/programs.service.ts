@@ -127,12 +127,14 @@ export class ProgramsService {
     if (query.status && query.status !== 'ALL') {
       filter.status = query.status;
     }
-    if (query.cohort && query.cohort !== 'ALL') {
-      const cohort = query.cohort.trim().toUpperCase();
+    const cohortFilter = query.entryCohortCode ?? query.cohort;
+    if (cohortFilter && cohortFilter !== 'ALL') {
+      const cohort = cohortFilter.trim().toUpperCase();
       filter.entryCohortCode = { $regex: new RegExp(`^${cohort}$`, 'i') };
     }
-    if (query.year && query.year !== 'ALL') {
-      const yr = Number(query.year);
+    const yearFilter = query.entryYear ?? query.year;
+    if (yearFilter && yearFilter !== 'ALL') {
+      const yr = Number(yearFilter);
       if (!Number.isNaN(yr)) {
         filter.entryYear = yr;
       }

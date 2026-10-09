@@ -395,18 +395,25 @@ export class AuthService {
   }
 
   private sanitizeUser(record: AuthUserRecord, permissions: string[] = []): AuthUser {
+    const roleCodes: RoleCode[] =
+      record.roleCodes && record.roleCodes.length > 0
+        ? record.roleCodes
+        : [this.resolveRole(record.role)];
     return {
       avatarUrl: record.avatarUrl ?? null,
       createdAt: record.createdAt ?? null,
+      displayName: record.displayName ?? record.name,
       email: record.email.trim().toLowerCase(),
       facultyCodes: record.facultyCodes ?? [],
       id: record.id,
       institutionalCode: record.institutionalCode,
+      institutionalEmail: (record.institutionalEmail ?? record.email).trim().toLowerCase(),
       majorCodes: record.majorCodes ?? [],
       name: record.name,
       permissions,
       programIds: record.programIds ?? [],
-      roleCodes: [this.resolveRole(record.role)],
+      role: roleCodes[0],
+      roleCodes,
     };
   }
 

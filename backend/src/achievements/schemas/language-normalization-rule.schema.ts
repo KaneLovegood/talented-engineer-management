@@ -24,18 +24,22 @@ export class LanguageNormalizationRuleEntity {
   @Prop({ required: true, type: String })
   _id!: string;
 
+  /** Deprecated read-only reference. schemeCode is the primary FK. Kept for backward compatibility. */
   @Prop({ default: '', index: true, type: String })
   schemeId!: string; // Reference to LanguageCertificateSchemeEntity._id
 
+  /** Primary FK to language_certificate_schemes.code (canonical). */
   @Prop({ required: true, uppercase: true, index: true, type: String })
   schemeCode!: string; // IELTS_OVERALL, TOEIC_TOTAL, HSK_LEVEL, TOPIK_LEVEL, JLPT_LEVEL...
 
+  /** Rule-set identifier; distinct from the output framework. */
   @Prop({ default: 'CEFR_STANDARDS_2026', index: true, uppercase: true, type: String })
   ruleSetCode!: string; // Framework code e.g. 'CEFR_STANDARDS_2026'
 
   @Prop({ default: 1, type: Number })
   version!: number;
 
+  /** Output framework, distinct from the rule-set identifier. */
   @Prop({ default: 'CEFR', uppercase: true, index: true, type: String })
   targetFramework!: string; // CEFR, VN6, KSTN_LEVEL
 

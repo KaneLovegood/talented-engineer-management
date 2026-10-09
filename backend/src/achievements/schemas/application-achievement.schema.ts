@@ -47,3 +47,6 @@ ApplicationAchievementSchema.index(
 );
 // Lọc/minh chứng theo tiêu chí khi sort theo criterion (không dùng skip/offset).
 ApplicationAchievementSchema.index({ criterionCode: 1, applicationId: 1 });
+// Truy vấn links theo (tiêu chí, trạng thái review) phục vụ lọc server-side
+// theo từng tiêu chí (resolve tập hồ sơ khớp trước khi phân trang keyset).
+ApplicationAchievementSchema.index({ criterionCode: 1, reviewStatus: 1, applicationId: 1 });

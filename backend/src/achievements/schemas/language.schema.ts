@@ -8,6 +8,7 @@ export class LanguageEntity {
   @Prop({ required: true, type: String })
   _id!: string;
 
+  /** Canonical business key (FK target for *Code fields). _id mirrors code. */
   @Prop({ required: true, unique: true, uppercase: true, type: String })
   code!: string; // EN, ZH, JA, KO, RU, FR, DE...
 

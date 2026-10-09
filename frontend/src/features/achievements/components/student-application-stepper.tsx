@@ -13,6 +13,7 @@ import {
   Eye,
   FileText,
   LoaderCircle,
+  NotebookPen,
   Printer,
   RotateCcw,
   Save,
@@ -458,6 +459,8 @@ export function StudentApplicationStepper({
   const { applicationForm, message, selections, step, studyPlan, submissionMethod } = screen;
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfPreviewFile, setPdfPreviewFile] = useState<PreviewFile | null>(null);
+  // Tài liệu đang xem trước ở bước kiểm tra: chỉ hiện 1 lá đơn tại 1 thời điểm.
+  const [previewDoc, setPreviewDoc] = useState<'LETTER' | 'STUDY_PLAN'>('LETTER');
 
   const viewState = useMemo(
     () =>
@@ -1709,14 +1712,50 @@ export function StudentApplicationStepper({
                   <div className="shadow-3xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
                     <div>
                       <h4 className="text-xs font-bold text-slate-900">
-                        Xem trước Kế hoạch học tập
+                        {previewDoc === 'LETTER'
+                          ? 'Xem trước Đơn xin xét tuyển'
+                          : 'Xem trước Kế hoạch học tập'}
                       </h4>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        Kiểm tra lại Bản Kế hoạch học tập trước khi nộp hồ sơ cho giảng viên duyệt.
+                        {previewDoc === 'LETTER'
+                          ? 'Kiểm tra lại Đơn xin xét tuyển trước khi nộp hồ sơ cho giảng viên duyệt.'
+                          : 'Kiểm tra lại Bản Kế hoạch học tập trước khi nộp hồ sơ cho giảng viên duyệt.'}
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        role="group"
+                        aria-label="Chọn tài liệu xem trước"
+                        className="flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 p-1"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={previewDoc === 'LETTER'}
+                          onClick={() => setPreviewDoc('LETTER')}
+                          className={`focus-visible:ring-accent/40 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 ${
+                            previewDoc === 'LETTER'
+                              ? 'bg-accent text-white shadow-2xs'
+                              : 'text-slate-500 hover:bg-white hover:text-slate-800'
+                          }`}
+                        >
+                          <FileText className="size-3.5" aria-hidden="true" />
+                          Đơn xin xét tuyển
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={previewDoc === 'STUDY_PLAN'}
+                          onClick={() => setPreviewDoc('STUDY_PLAN')}
+                          className={`focus-visible:ring-accent/40 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 ${
+                            previewDoc === 'STUDY_PLAN'
+                              ? 'bg-accent text-white shadow-2xs'
+                              : 'text-slate-500 hover:bg-white hover:text-slate-800'
+                          }`}
+                        >
+                          <NotebookPen className="size-3.5" aria-hidden="true" />
+                          Kế hoạch học tập
+                        </button>
+                      </div>
                       <Button
                         type="button"
                         variant="outline"
@@ -1768,24 +1807,36 @@ export function StudentApplicationStepper({
                   {/* Printable document container (gồm Đơn xin xét tuyển & Kế hoạch học tập) */}
                   <div id="kstn-combined-application-document" className="space-y-8">
                     {/* Đơn xin xét tuyển (Phụ lục 1) */}
-                    <KstnApplicationLetterPreview
-                      achievements={effectiveAchievements}
-                      applicationForm={applicationForm}
-                      cycle={cycle}
-                      selections={selections}
-                      submittedAt={application?.submittedAt}
-                    />
+                    <div
+                      data-preview-doc="letter"
+                      className={previewDoc === 'LETTER' ? undefined : 'hidden print:block'}
+                    >
+                      <KstnApplicationLetterPreview
+                        achievements={effectiveAchievements}
+                        applicationForm={applicationForm}
+                        cycle={cycle}
+                        selections={selections}
+                        submittedAt={application?.submittedAt}
+                      />
+                    </div>
 
                     {/* Official Study Plan Document (Phụ lục đính kèm) */}
-                    <StudyPlanDocument
-                      studyPlan={studyPlan}
-                      studentName={applicationForm.fullName || studentProfile?.name || ''}
-                      studentCode={applicationForm.studentCode || studentProfile?.studentCode || ''}
-                      submittedAt={application?.submittedAt}
-                      defaultProgramName={cycle.programName || cycle.name}
-                      defaultAcademicYear={cycle.academicYear || ''}
-                      defaultCohortCode={studentProfile?.cohort || ''}
-                    />
+                    <div
+                      data-preview-doc="study-plan"
+                      className={previewDoc === 'STUDY_PLAN' ? undefined : 'hidden print:block'}
+                    >
+                      <StudyPlanDocument
+                        studyPlan={studyPlan}
+                        studentName={applicationForm.fullName || studentProfile?.name || ''}
+                        studentCode={
+                          applicationForm.studentCode || studentProfile?.studentCode || ''
+                        }
+                        submittedAt={application?.submittedAt}
+                        defaultProgramName={cycle.programName || cycle.name}
+                        defaultAcademicYear={cycle.academicYear || ''}
+                        defaultCohortCode={studentProfile?.cohort || ''}
+                      />
+                    </div>
                   </div>
 
                   {/* Trạng thái hồ sơ */}

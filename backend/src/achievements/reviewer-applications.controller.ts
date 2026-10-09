@@ -31,8 +31,12 @@ export class ReviewerApplicationsController {
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
     @Query('decisionGroup') decisionGroup?: string,
+    @Query('criterionCode') criterionCode?: string,
+    @Query('criterionStatus') criterionStatus?: string,
   ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
     return this.achievementsService.listApplicationsForReviewer(user, {
+      criterionCode,
+      criterionStatus,
       cursor,
       cycleId,
       decisionGroup,
@@ -46,12 +50,35 @@ export class ReviewerApplicationsController {
     });
   }
 
+  // Thống kê nhẹ cho dashboard (chỉ count/group trên DB, không tải full list).
+  // Khai báo trước ':id' để 'stats' không bị nuốt bởi route param.
+  @Get('stats')
+  @RequirePermission('PROGRAM_CYCLE_READ')
+  getStats(
+    @CurrentUser() user: AuthUser,
+    @Query('cycleId') cycleId?: string,
+    @Query('programId') programId?: string,
+  ): Promise<{
+    total: number;
+    byStatus: Record<string, number>;
+    byCycle: Array<{ cycleId: string; count: number }>;
+  }> {
+    return this.achievementsService.getReviewerApplicationStats(user, { cycleId, programId });
+  }
+
   @Get('cycle/:cycleId/criteria-appraisal')
   @RequirePermission('PROGRAM_CYCLE_READ')
   getCriteriaAppraisal(
     @CurrentUser() user: AuthUser,
     @Param('cycleId') cycleId: string,
     @Query('applicationIds') applicationIds?: string,
+    @Query('q') q?: string,
+    @Query('reviewStatus') reviewStatus?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('order') order?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+    @Query('criterionCode') criterionCode?: string,
   ): Promise<any> {
     const ids = (applicationIds ?? '')
       .split(',')
@@ -62,6 +89,15 @@ export class ReviewerApplicationsController {
       user,
       cycleId,
       ids.length > 0 ? ids : undefined,
+      {
+        criterionCode,
+        cursor,
+        limit: limit === undefined ? undefined : Number(limit),
+        order,
+        q,
+        reviewStatus,
+        sortBy,
+      },
     );
   }
 
