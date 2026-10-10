@@ -5,8 +5,11 @@ import {
   AlertCircle,
   ArrowLeft,
   CalendarPlus,
+  CheckCircle,
+  Clock,
   Edit,
   ExternalLink,
+  FileDown,
   GraduationCap,
   Info,
   Lightbulb,
@@ -42,15 +45,18 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { admissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createProgramClass,
   deleteProgram,
   deleteProgramClass,
+  fetchAllClassStudents,
   updateProgram,
   updateProgramClass,
   updateProgramStatus,
 } from '@/features/programs/api/programs.api';
+import { ClassAppendixPdfDialog } from '@/features/programs/components/class-appendix-pdf-dialog';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
@@ -61,6 +67,7 @@ import {
   programQueryKeys,
 } from '@/features/programs/hooks/programs.queries';
 import type {
+  ClassStudent,
   CreateProgramClassInput,
   ProgramClass,
   UpdateProgramClassInput,
@@ -187,6 +194,32 @@ export function ProgramDetailView() {
   const [newClassCapacity, setNewClassCapacity] = useState('20');
   const [classToEdit, setClassToEdit] = useState<ProgramClass | null>(null);
   const [classToDelete, setClassToDelete] = useState<ProgramClass | null>(null);
+
+  // Cycles for this program
+  const cyclesQuery = useQuery(
+    admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id)),
+  );
+  const programCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
+
+  // Export class PDF states
+  const [exportingClass, setExportingClass] = useState<ProgramClass | null>(null);
+  const [exportStudentsList, setExportStudentsList] = useState<ClassStudent[]>([]);
+  const [isExportPdfModalOpen, setIsExportPdfModalOpen] = useState(false);
+  const [isPreparingExportId, setIsPreparingExportId] = useState<string | null>(null);
+
+  const handleOpenExportClassPdf = async (cls: ProgramClass) => {
+    try {
+      setIsPreparingExportId(cls.id);
+      const all = await fetchAllClassStudents(programId, cls.id);
+      setExportingClass(cls);
+      setExportStudentsList(all);
+      setIsExportPdfModalOpen(true);
+    } catch {
+      notification.error('Không thể tải danh sách sinh viên để xuất PDF.');
+    } finally {
+      setIsPreparingExportId(null);
+    }
+  };
 
   // Dialog states for Delete program
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -1300,19 +1333,19 @@ export function ProgramDetailView() {
 
                     {/* Classes Scrollable List */}
                     {classesQuery.isLoading && (
-                      <div className="flex h-[108px] items-center justify-center text-xs text-slate-500">
+                      <div className="flex h-24 items-center justify-center text-xs text-slate-500">
                         Đang tải danh sách lớp...
                       </div>
                     )}
 
                     {!classesQuery.isLoading && classes.length === 0 && (
-                      <div className="flex h-[108px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500 sm:text-sm">
+                      <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500 sm:text-sm">
                         Chưa có lớp nào trong chương trình.
                       </div>
                     )}
 
                     {!classesQuery.isLoading && classes.length > 0 && (
-                      <div className="flex h-[108px] flex-col gap-2 overflow-y-auto pr-1">
+                      <div className="flex max-h-[320px] flex-col gap-2.5 overflow-y-auto pr-1">
                         {classes.map((cls) => {
                           const currentPerClassLimit = cls.capacity;
                           const clsMismatch = suggestions.mismatchedClasses?.find(
@@ -1322,33 +1355,45 @@ export function ProgramDetailView() {
                           return (
                             <div
                               key={cls.id}
-                              className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors ${
+                              className={`flex shrink-0 flex-col gap-2 rounded-xl border p-3 text-xs transition-colors sm:flex-row sm:items-center sm:justify-between ${
                                 clsMismatch
                                   ? 'border-slate-300 bg-amber-50/25'
                                   : 'border-slate-200/80 bg-slate-50/60'
                               }`}
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-accent font-mono text-xs font-bold">
                                     {cls.code}
                                   </span>
+                                  {cls.isAnnounced ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                      <CheckCircle className="size-3 text-emerald-600" />
+                                      <span>Đã công bố</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                                      <Clock className="size-3 text-amber-600" />
+                                      <span>Đang xét duyệt</span>
+                                    </span>
+                                  )}
                                   {isStudent && (
                                     <span className="py-0.2 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-800">
                                       Lớp của bạn
                                     </span>
                                   )}
                                 </div>
-                                <p className="mt-0.5 text-[11px] text-slate-600">
+                                <p className="mt-1 text-[11px] text-slate-600">
                                   Sĩ số:{' '}
                                   <strong className="text-slate-800">
                                     {cls.memberCount}
-                                    {currentPerClassLimit ? `/${currentPerClassLimit}` : ''} SV
+                                    {currentPerClassLimit ? ` / ${currentPerClassLimit}` : ''} sinh
+                                    viên
                                   </strong>
                                 </p>
                               </div>
 
-                              <div className="flex shrink-0 items-center gap-1">
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                                 {clsMismatch && isEditing && canManageClasses && (
                                   <div className="group/clsBulb relative flex items-center">
                                     <button
@@ -1423,17 +1468,35 @@ export function ProgramDetailView() {
                                   </>
                                 )}
                                 {!isEditing && (
-                                  <Link
-                                    href={`/dashboard/programs/${program.id}/classes/${cls.id}`}
-                                  >
-                                    <button
+                                  <>
+                                    <Button
                                       type="button"
-                                      title="Danh sách sinh viên"
-                                      className="border-accent/30 text-accent hover:bg-accent flex items-center gap-1 rounded border bg-white px-2 py-1 text-[11px] font-semibold hover:text-white"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => void handleOpenExportClassPdf(cls)}
+                                      disabled={
+                                        isPreparingExportId === cls.id || cls.memberCount === 0
+                                      }
+                                      className="h-7 border-rose-200 bg-rose-50/70 px-2.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800"
+                                      title="Xuất PDF danh sách sinh viên lớp"
                                     >
-                                      <ExternalLink className="size-3" /> SV
-                                    </button>
-                                  </Link>
+                                      <FileDown className="mr-1 size-3.5 text-rose-600" />
+                                      {isPreparingExportId === cls.id
+                                        ? 'Đang chuẩn bị...'
+                                        : 'Xuất PDF'}
+                                    </Button>
+                                    <Link
+                                      href={`/dashboard/programs/${program.id}/classes/${cls.id}`}
+                                    >
+                                      <button
+                                        type="button"
+                                        title="Danh sách sinh viên"
+                                        className="border-accent/30 text-accent hover:bg-accent flex h-7 items-center gap-1 rounded border bg-white px-2.5 text-xs font-semibold hover:text-white"
+                                      >
+                                        <ExternalLink className="size-3" /> Chi tiết
+                                      </button>
+                                    </Link>
+                                  </>
                                 )}
                               </div>
                             </div>
@@ -1535,6 +1598,71 @@ export function ProgramDetailView() {
                   )}
                 </div>
               </div>
+
+              {/* Section 4: Đợt xét duyệt & Hồ sơ */}
+              {!isEditing && (
+                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                      ĐỢT XÉT DUYỆT & HỒ SƠ ({programCycles.length})
+                    </span>
+                    {canCreateCycle && (
+                      <Link href={`/dashboard/admission-cycles/new?programId=${program.id}`}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-accent h-7.5 border-slate-300 px-2.5 text-xs font-semibold hover:bg-slate-50"
+                        >
+                          <Plus className="mr-1 size-3.5" /> Thêm đợt
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+
+                  {cyclesQuery.isLoading && (
+                    <div className="py-4 text-center text-xs text-slate-500">
+                      Đang tải danh sách đợt xét duyệt...
+                    </div>
+                  )}
+
+                  {!cyclesQuery.isLoading && programCycles.length === 0 && (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500">
+                      Chưa có đợt xét duyệt nào cho chương trình này.
+                    </div>
+                  )}
+
+                  {!cyclesQuery.isLoading && programCycles.length > 0 && (
+                    <div className="flex max-h-[220px] flex-col gap-2 overflow-y-auto pr-1">
+                      {programCycles.map((cycle) => (
+                        <div
+                          key={cycle.id}
+                          className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-xs transition-colors hover:bg-slate-100/60"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold text-slate-900" title={cycle.name}>
+                              {cycle.name}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              Năm học: {cycle.academicYear} • Chỉ tiêu:{' '}
+                              {cycle.quota ?? 'Không giới hạn'}
+                            </p>
+                          </div>
+                          <Link href={`/dashboard/admission-cycles/${cycle.id}/applications`}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="bg-accent hover:bg-accent-strong h-7 px-2.5 text-xs font-semibold text-white shadow-xs"
+                            >
+                              <ExternalLink className="mr-1 size-3" /> Xem hồ sơ
+                            </Button>
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </form>
@@ -1869,6 +1997,20 @@ export function ProgramDetailView() {
           coordinators={availableCoordinators}
           majorName={selectedMajorName}
         />
+
+        {/* Class Appendix PDF Export Dialog */}
+        {exportingClass && (
+          <ClassAppendixPdfDialog
+            isOpen={isExportPdfModalOpen}
+            onClose={() => {
+              setIsExportPdfModalOpen(false);
+              setExportingClass(null);
+            }}
+            program={program}
+            currentClass={exportingClass}
+            students={exportStudentsList}
+          />
+        )}
       </div>
     </main>
   );

@@ -19,6 +19,7 @@ import {
   Phone,
   RefreshCw,
   Search,
+  Send,
   UserMinus,
   Users,
   X,
@@ -32,8 +33,16 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
-import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import {
+  getCycleProposal,
+  submitCycleProposal,
+} from '@/features/admission-cycles/api/admission-cycles.api';
+import {
+  admissionCycleQueryKeys,
+  admissionCyclesQueryOptions,
+} from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { SubmitProposalModal } from '@/features/final-results/components/proposal-action-modals';
 import {
   announceProgramClass,
   fetchAllClassStudents,
@@ -119,6 +128,40 @@ export function ProgramClassDetailView() {
   const [studentToEdit, setStudentToEdit] = useState<ClassStudent | null>(null);
   const [studentToMove, setStudentToMove] = useState<ClassStudent | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<ClassStudent | null>(null);
+
+  // Admission cycle & proposal workflow for this program
+  const cyclesQuery = useQuery(admissionCyclesQueryOptions({ programId }, Boolean(programId)));
+  const currentCycle = cyclesQuery.data?.[0];
+
+  const proposalQuery = useQuery({
+    enabled: Boolean(currentCycle?.id),
+    queryKey: ['program-cycles', currentCycle?.id, 'proposal'],
+    queryFn: () => getCycleProposal(currentCycle!.id),
+  });
+
+  const proposalDetail = proposalQuery.data;
+  const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
+  const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
+
+  const submitProposalMutation = useMutation({
+    mutationFn: (notes: string) => {
+      if (!currentCycle?.id) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để trình.');
+      }
+      return submitCycleProposal(currentCycle.id, { notes });
+    },
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['program-cycles', currentCycle?.id, 'proposal'],
+      });
+      queryClient.setQueryData(['program-cycles', currentCycle?.id, 'proposal'], data);
+      notification.success('Đã trình danh sách sinh viên lên Phòng Đào tạo!');
+      setIsSubmitProposalModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi trình danh sách.');
+    },
+  });
 
   // Sorting state for students table
   const [sortColumn, setSortColumn] = useState<string | null>(null);
@@ -395,6 +438,35 @@ export function ProgramClassDetailView() {
 
             {/* Action Buttons */}
             <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              {canManageClasses && currentClass && !currentClass.isAnnounced && (
+                <>
+                  {(proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') && (
+                    <Button
+                      type="button"
+                      onClick={() => setIsSubmitProposalModalOpen(true)}
+                      disabled={submitProposalMutation.isPending || students.length === 0}
+                      className="bg-accent hover:bg-accent-strong h-9 px-3.5 text-xs font-semibold text-white shadow-2xs sm:text-sm"
+                    >
+                      <Send className="mr-1.5 size-4" /> Trình Phòng Đào tạo
+                    </Button>
+                  )}
+
+                  {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                      <Clock className="size-3.5 text-amber-600" />
+                      Đã trình P. Đào tạo
+                    </span>
+                  )}
+
+                  {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800">
+                      <Clock className="size-3.5 text-indigo-600" />
+                      Đã trình BGH
+                    </span>
+                  )}
+                </>
+              )}
+
               {canManageClasses &&
                 currentClass &&
                 (!currentClass.isAnnounced ? (
@@ -1018,6 +1090,15 @@ export function ProgramClassDetailView() {
             students={exportStudentsList}
           />
         )}
+
+        {/* Submit Proposal to Academic Affairs Modal */}
+        <SubmitProposalModal
+          isOpen={isSubmitProposalModalOpen}
+          onClose={() => setIsSubmitProposalModalOpen(false)}
+          onSubmit={(notes) => submitProposalMutation.mutate(notes)}
+          isPending={submitProposalMutation.isPending}
+          candidateCount={pagination?.total ?? students.length}
+        />
       </div>
     </main>
   );

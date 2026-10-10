@@ -32,7 +32,7 @@ export function ProposalAppendixPdfDialog({
   const candidates = customCandidates ?? detail.candidates;
 
   // Configuration States
-  const [decisionNo, setDecisionNo] = useState(proposal.rectorDecisionNo || '242/QĐ-ĐHCN');
+  const [decisionNo, setDecisionNo] = useState(proposal.rectorDecisionNo || '2342/QĐ-ĐHCN');
   const [decisionDate, setDecisionDate] = useState(
     proposal.rectorDecisionDate ? new Date(proposal.rectorDecisionDate).getDate().toString() : '24',
   );
@@ -48,13 +48,7 @@ export function ProposalAppendixPdfDialog({
   );
 
   const [facultyName, setFacultyName] = useState(cycle.facultyName || 'KHOA CÔNG NGHỆ THÔNG TIN');
-  const [academicAffairsSigner, setAcademicAffairsSigner] = useState(
-    proposal.academicAffairsReviewedBy?.name || 'Đại diện Phòng Đào tạo',
-  );
   const [facultySigner, setFacultySigner] = useState(proposal.proposedBy?.name || 'Trưởng khoa');
-  const [rectorSigner, setRectorSigner] = useState(
-    proposal.rectorSignerName || 'TS. Phan Hồng Hải',
-  );
 
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [rowsPerPage] = useState<number>(10);
@@ -170,72 +164,88 @@ export function ProposalAppendixPdfDialog({
                   lineHeight: '1.3',
                 }}
               >
-                {/* Header Tiêu ngữ */}
-                <div className="mb-4 flex items-start justify-between text-center">
-                  <div className="w-[45%] text-center">
-                    <div className="text-[10pt] font-normal uppercase">BỘ CÔNG THƯƠNG</div>
-                    <div className="text-[10.5pt] font-bold uppercase underline">
-                      TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP
-                      <br />
-                      THÀNH PHỐ HỒ CHÍ MINH
-                    </div>
-                  </div>
-                  <div className="w-[52%] text-center">
-                    <div className="text-[10pt] font-bold uppercase">
-                      CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
-                    </div>
-                    <div className="text-[10.5pt] font-bold underline">
-                      Độc lập - Tự do - Hạnh phúc
-                    </div>
+                {/* Tiêu đề Phụ lục & Quyết định (Căn giữa góc trên) */}
+                <div className="mb-3 text-center leading-snug">
+                  <div className="text-[13pt] font-bold tracking-wider uppercase">PHỤ LỤC 2</div>
+                  <div className="text-[10.5pt] text-slate-800 italic">
+                    (Kèm theo Quyết định số {decisionNo || '......../QĐ-ĐHCN'} ngày{' '}
+                    {decisionDate || '......'} tháng {decisionMonth || '......'} năm{' '}
+                    {decisionYear || '.........'}
+                    <br />
+                    của Hiệu trưởng Trường Đại học Công nghiệp Thành phố Hồ Chí Minh)
                   </div>
                 </div>
 
-                {/* Tiêu đề Phụ lục */}
-                <div className="my-4 text-center">
-                  <div className="text-[12pt] font-bold tracking-wider uppercase">PHỤ LỤC 2</div>
-                  <div className="text-[10.5pt] text-slate-700 italic">
-                    (Kèm theo Quyết định số {decisionNo} ngày {decisionDate} tháng {decisionMonth}{' '}
-                    năm {decisionYear} của Hiệu trưởng Trường Đại học Công nghiệp Thành phố Hồ Chí
-                    Minh)
+                {/* Hai cột cơ quan ban hành và Quốc hiệu */}
+                <div className="mb-5 grid grid-cols-12 items-start gap-4 text-center leading-tight">
+                  <div className="col-span-6 flex flex-col items-center">
+                    <div className="text-[10.5pt] font-normal uppercase">
+                      TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP
+                    </div>
+                    <div className="text-[10.5pt] font-bold uppercase">THÀNH PHỐ HỒ CHÍ MINH</div>
+                    <div className="mt-1 text-[10.5pt] font-bold uppercase">
+                      {facultyName
+                        ? facultyName.toUpperCase().startsWith('KHOA') ||
+                          facultyName.toUpperCase().startsWith('VIỆN')
+                          ? facultyName.toUpperCase()
+                          : `KHOA/VIỆN: ${facultyName}`
+                        : 'KHOA/VIỆN: ................................'}
+                    </div>
+                    <div className="mt-1.5 h-[1px] w-28 bg-black" />
                   </div>
-                  <div className="mt-3 text-[13pt] font-bold text-slate-900 uppercase">
-                    DANH SÁCH SINH VIÊN TRÚNG TUYỂN CHƯƠNG TRÌNH KỸ SƯ/CỬ NHÂN TÀI NĂNG
+
+                  <div className="col-span-6 flex flex-col items-center">
+                    <div className="text-[10.5pt] font-bold uppercase">
+                      CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+                    </div>
+                    <div className="mt-0.5 text-[11pt] font-bold">Độc lập - Tự do - Hạnh phúc</div>
+                    <div className="mt-1.5 h-[1px] w-36 bg-black" />
                   </div>
-                  <div className="mt-1 text-[10.5pt] font-semibold">
-                    Chương trình: {cycle.programName || cycle.name} • Năm học: {cycle.academicYear}
-                  </div>
+                </div>
+
+                {/* Tiêu đề danh sách */}
+                <div className="mb-5 space-y-1 text-center">
+                  <h1 className="text-[13.5pt] font-bold tracking-tight uppercase">
+                    DANH SÁCH SINH VIÊN TRÚNG TUYỂN
+                  </h1>
+                  <h2 className="text-[13pt] font-bold tracking-tight uppercase">
+                    CHƯƠNG TRÌNH CỬ NHÂN/KỸ SƯ TÀI NĂNG
+                  </h2>
                 </div>
 
                 {/* Bảng danh sách chuẩn Phụ lục 2 */}
                 <table className="my-3 w-full border-collapse text-[10pt]">
                   <thead>
                     <tr className="bg-slate-50 text-center font-bold">
-                      <th style={{ border: '1px solid black', padding: '6px 3px', width: '5%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 3px', width: '4%' }}>
                         STT
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '12%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '11%' }}>
                         MSSV
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '20%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '18%' }}>
                         Họ và tên
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '11%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '10%' }}>
                         Lớp
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '16%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '15%' }}>
                         Ngành / Chuyên ngành
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
                         Điểm học tập
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
                         Chứng chỉ ngoại ngữ
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
                         Điểm rèn luyện
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
                         Thành tích NCKH
+                      </th>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '10%' }}>
+                        Ghi chú
                       </th>
                     </tr>
                   </thead>
@@ -290,49 +300,30 @@ export function ProposalAppendixPdfDialog({
                         <td style={{ border: '1px solid black', padding: '5px 4px' }}>
                           {row.researchAchievements}
                         </td>
+                        <td style={{ border: '1px solid black', padding: '5px 4px' }}>
+                          {row.note || ''}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
 
-                {/* Phần chữ ký ở trang cuối cùng */}
+                {/* Chân trang ký tên (Chỉ hiển thị ở trang cuối cùng) - Theo chuẩn Phụ lục 2 */}
                 {pageIdx === pagedCandidates.length - 1 && (
-                  <div className="mt-8 pt-4">
-                    <div className="flex items-start justify-between text-center">
-                      {/* Cột 1: Đại diện Phòng Đào tạo */}
-                      <div className="w-[32%] text-center">
-                        <div className="text-[10.5pt] font-bold uppercase">
-                          ĐẠI DIỆN PHÒNG ĐÀO TẠO
-                        </div>
-                        <div className="mb-16 text-[9.5pt] text-slate-600 italic">
-                          (Ký và ghi rõ họ tên)
-                        </div>
-                        <div className="text-[10.5pt] font-bold">{academicAffairsSigner}</div>
+                  <div className="mt-8 flex justify-end text-black">
+                    <div className="w-80 text-center leading-normal">
+                      <div className="text-[10.5pt] italic">
+                        Thành phố Hồ Chí Minh, ngày {decisionDate || '......'} tháng{' '}
+                        {decisionMonth || '......'} năm {decisionYear || '.........'}
                       </div>
-
-                      {/* Cột 2: Đơn vị đào tạo (Khoa/Viện) */}
-                      <div className="w-[32%] text-center">
-                        <div className="text-[10.5pt] font-bold uppercase">
-                          TRƯỞNG ĐƠN VỊ ĐÀO TẠO
-                        </div>
-                        <div className="mb-16 text-[9.5pt] text-slate-600 italic">
-                          (Ký và ghi rõ họ tên)
-                        </div>
-                        <div className="text-[10.5pt] font-bold">{facultySigner}</div>
+                      <div className="mt-1 text-[11pt] font-bold">Trưởng khoa</div>
+                      <div className="mt-0.5 text-[9.5pt] text-slate-700 italic">
+                        (Ký và ghi rõ họ tên)
                       </div>
-
-                      {/* Cột 3: Ban Giám hiệu */}
-                      <div className="w-[34%] text-center">
-                        <div className="mb-1 text-[9.5pt] italic">
-                          TP. Hồ Chí Minh, ngày {decisionDate} tháng {decisionMonth} năm{' '}
-                          {decisionYear}
-                        </div>
-                        <div className="text-[10.5pt] font-bold uppercase">HIỆU TRƯỞNG</div>
-                        <div className="mb-14 text-[9.5pt] text-slate-600 italic">
-                          (Ký, đóng dấu và ghi rõ họ tên)
-                        </div>
-                        <div className="text-[10.5pt] font-bold">{rectorSigner}</div>
-                      </div>
+                      <div className="h-20" />
+                      {facultySigner ? (
+                        <div className="text-[11pt] font-bold">{facultySigner}</div>
+                      ) : null}
                     </div>
                   </div>
                 )}

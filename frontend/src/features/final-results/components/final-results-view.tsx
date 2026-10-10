@@ -4,14 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Award,
+  Check,
   Clock,
   ExternalLink,
-  Eye,
   FileCheck2,
   FileDown,
   FileText,
+  Pencil,
   Search,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
@@ -25,13 +27,11 @@ import {
   publishCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
-  type CycleProposalCandidate,
   type CycleProposalDetail,
   type CycleProposalStatus,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { CandidateEvidenceDialog } from '@/features/final-results/components/candidate-evidence-dialog';
 import {
   ForwardProposalModal,
   RectorDecisionModal,
@@ -93,15 +93,51 @@ export function FinalResultsView({
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
   const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
-  const [evidenceModalState, setEvidenceModalState] = useState<{
-    candidate: CycleProposalCandidate | null;
-    category?: 'ACADEMIC' | 'TRAINING' | 'LANGUAGE' | 'RESEARCH' | 'OTHER' | null;
-    isOpen: boolean;
-  }>({
-    candidate: null,
-    category: null,
-    isOpen: false,
-  });
+
+  // Custom Notes editing & persistence
+  const [customNotes, setCustomNotes] = useState<Record<string, string>>({});
+  const [editingNoteCandidateId, setEditingNoteCandidateId] = useState<string | null>(null);
+  const [tempNoteText, setTempNoteText] = useState('');
+
+  React.useEffect(() => {
+    if (!selectedCycleId) {
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`cycle_proposal_notes_${selectedCycleId}`);
+      if (saved) {
+        setCustomNotes(JSON.parse(saved));
+      } else {
+        setCustomNotes({});
+      }
+    } catch {
+      setCustomNotes({});
+    }
+  }, [selectedCycleId]);
+
+  const handleSaveNote = (candidateId: string, text: string) => {
+    const trimmed = text.trim();
+    setCustomNotes((prev) => {
+      const updated = { ...prev, [candidateId]: trimmed };
+      try {
+        localStorage.setItem(`cycle_proposal_notes_${selectedCycleId}`, JSON.stringify(updated));
+      } catch {
+        // ignore localStorage errors
+      }
+      return updated;
+    });
+    setEditingNoteCandidateId(null);
+  };
+
+  const handleOpenApplicationForm = (candidateId: string) => {
+    if (!selectedCycleId) {
+      return;
+    }
+    window.open(
+      `/dashboard/admission-cycles/${selectedCycleId}/applications/${candidateId}`,
+      '_blank',
+    );
+  };
 
   // User roles check
   const roleCodes = user?.roleCodes ?? [];
@@ -171,6 +207,13 @@ export function FinalResultsView({
       return matchSearch;
     });
   }, [detail, searchTerm]);
+
+  const candidatesWithCustomNotes = useMemo(() => {
+    return filteredCandidates.map((c) => ({
+      ...c,
+      note: customNotes[c.id] !== undefined ? customNotes[c.id] : c.note || '',
+    }));
+  }, [filteredCandidates, customNotes]);
 
   const proposalStatus: CycleProposalStatus = detail?.proposal.status || 'DRAFT';
 
@@ -362,8 +405,8 @@ export function FinalResultsView({
                     <th className="px-3 py-3 text-center">Ngoại ngữ</th>
                     <th className="px-3 py-3 text-center">Điểm RL</th>
                     <th className="px-3 py-3">Thành tích NCKH</th>
+                    <th className="px-3 py-3">Ghi chú</th>
                     <th className="px-3 py-3 text-center">Tổng điểm</th>
-                    <th className="w-28 px-3 py-3 text-center">Minh chứng</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -377,20 +420,21 @@ export function FinalResultsView({
                     filteredCandidates.map((c) => (
                       <tr key={c.id} className="transition-colors hover:bg-slate-50/80">
                         <td className="px-3 py-3 font-mono font-medium text-slate-900">
-                          {c.studentCode}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenApplicationForm(c.id)}
+                            className="hover:text-accent cursor-pointer font-mono font-medium transition-colors hover:underline"
+                            title="Nhấn để xem hồ sơ / đơn đăng ký gốc của sinh viên"
+                          >
+                            {c.studentCode}
+                          </button>
                         </td>
                         <td className="px-4 py-3 font-bold text-slate-900">
                           <button
                             type="button"
-                            onClick={() =>
-                              setEvidenceModalState({
-                                candidate: c,
-                                category: null,
-                                isOpen: true,
-                              })
-                            }
-                            className="hover:text-accent cursor-pointer text-left transition-colors"
-                            title="Xem chi tiết minh chứng của sinh viên"
+                            onClick={() => handleOpenApplicationForm(c.id)}
+                            className="hover:text-accent cursor-pointer text-left font-bold transition-colors hover:underline"
+                            title="Nhấn để xem hồ sơ / đơn đăng ký gốc của sinh viên"
                           >
                             {c.name}
                           </button>
@@ -401,15 +445,9 @@ export function FinalResultsView({
                           {c.academicScore !== '—' ? (
                             <button
                               type="button"
-                              onClick={() =>
-                                setEvidenceModalState({
-                                  candidate: c,
-                                  category: 'ACADEMIC',
-                                  isOpen: true,
-                                })
-                              }
+                              onClick={() => handleOpenApplicationForm(c.id)}
                               className="hover:text-accent group inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-900 transition-colors"
-                              title="Nhấn để xem minh chứng Điểm học tập"
+                              title="Xem hồ sơ / đơn đăng ký đã nộp của sinh viên"
                             >
                               <span>{c.academicScore}</span>
                               <ExternalLink className="size-3 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -422,15 +460,9 @@ export function FinalResultsView({
                           {c.languageCert !== '—' ? (
                             <button
                               type="button"
-                              onClick={() =>
-                                setEvidenceModalState({
-                                  candidate: c,
-                                  category: 'LANGUAGE',
-                                  isOpen: true,
-                                })
-                              }
+                              onClick={() => handleOpenApplicationForm(c.id)}
                               className="hover:text-accent group inline-flex max-w-[130px] cursor-pointer items-center gap-1 truncate font-medium text-slate-900 transition-colors"
-                              title={`Ngoại ngữ: ${c.languageCert} (Nhấn để xem minh chứng)`}
+                              title={`Ngoại ngữ: ${c.languageCert} (Xem hồ sơ đã nộp)`}
                             >
                               <span className="truncate">{c.languageCert}</span>
                               <ExternalLink className="size-3 shrink-0 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -443,15 +475,9 @@ export function FinalResultsView({
                           {c.conductScore !== '—' ? (
                             <button
                               type="button"
-                              onClick={() =>
-                                setEvidenceModalState({
-                                  candidate: c,
-                                  category: 'TRAINING',
-                                  isOpen: true,
-                                })
-                              }
+                              onClick={() => handleOpenApplicationForm(c.id)}
                               className="hover:text-accent group inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-900 transition-colors"
-                              title="Nhấn để xem minh chứng Điểm rèn luyện"
+                              title="Xem hồ sơ / đơn đăng ký đã nộp của sinh viên"
                             >
                               <span>{c.conductScore}</span>
                               <ExternalLink className="size-3 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -464,15 +490,9 @@ export function FinalResultsView({
                           {c.researchAchievements !== '—' ? (
                             <button
                               type="button"
-                              onClick={() =>
-                                setEvidenceModalState({
-                                  candidate: c,
-                                  category: 'RESEARCH',
-                                  isOpen: true,
-                                })
-                              }
+                              onClick={() => handleOpenApplicationForm(c.id)}
                               className="hover:text-accent group inline-flex max-w-[190px] cursor-pointer items-center gap-1 truncate font-medium text-slate-900 transition-colors"
-                              title={`NCKH: ${c.researchAchievements} (Nhấn để xem minh chứng)`}
+                              title={`NCKH: ${c.researchAchievements} (Xem hồ sơ đã nộp)`}
                             >
                               <span className="truncate">{c.researchAchievements}</span>
                               <ExternalLink className="size-3 shrink-0 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -481,25 +501,68 @@ export function FinalResultsView({
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
+                        <td className="px-3 py-2 text-slate-700">
+                          {editingNoteCandidateId === c.id ? (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={tempNoteText}
+                                onChange={(e) => setTempNoteText(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    handleSaveNote(c.id, tempNoteText);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingNoteCandidateId(null);
+                                  }
+                                }}
+                                autoFocus
+                                placeholder="Nhập ghi chú..."
+                                className="focus:border-accent h-7 w-32 rounded border border-slate-300 bg-white px-2 text-xs text-slate-900 outline-none sm:w-44"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleSaveNote(c.id, tempNoteText)}
+                                className="rounded p-1 text-emerald-600 hover:bg-emerald-50"
+                                title="Lưu ghi chú"
+                              >
+                                <Check className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingNoteCandidateId(null)}
+                                className="rounded p-1 text-slate-400 hover:bg-slate-100"
+                                title="Hủy"
+                              >
+                                <X className="size-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="group flex items-center gap-1.5">
+                              <span className="max-w-[140px] truncate">
+                                {customNotes[c.id] !== undefined
+                                  ? customNotes[c.id] || '—'
+                                  : c.note || '—'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNoteCandidateId(c.id);
+                                  setTempNoteText(
+                                    customNotes[c.id] !== undefined
+                                      ? customNotes[c.id]
+                                      : c.note || '',
+                                  );
+                                }}
+                                className="hover:text-accent rounded p-0.5 text-slate-400 opacity-70 transition-colors group-hover:opacity-100"
+                                title="Chỉnh sửa ghi chú"
+                              >
+                                <Pencil className="size-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
                         <td className="text-accent px-3 py-3 text-center font-bold">
                           {c.totalScore}
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEvidenceModalState({
-                                candidate: c,
-                                category: null,
-                                isOpen: true,
-                              })
-                            }
-                            className="hover:border-accent hover:text-accent inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors"
-                            title="Xem tất cả minh chứng của sinh viên"
-                          >
-                            <Eye className="size-3.5" />
-                            <span>Minh chứng</span>
-                          </button>
                         </td>
                       </tr>
                     ))
@@ -528,16 +591,7 @@ export function FinalResultsView({
             isOpen={isPdfModalOpen}
             onClose={() => setIsPdfModalOpen(false)}
             detail={detail}
-            candidates={filteredCandidates}
-          />
-
-          <CandidateEvidenceDialog
-            isOpen={evidenceModalState.isOpen}
-            candidate={evidenceModalState.candidate}
-            selectedCategory={evidenceModalState.category}
-            onClose={() =>
-              setEvidenceModalState({ isOpen: false, candidate: null, category: null })
-            }
+            candidates={candidatesWithCustomNotes}
           />
         </>
       )}

@@ -25,7 +25,6 @@ import {
   PenTool,
   RotateCcw,
   Search,
-  Send,
   ShieldCheck,
   UploadCloud,
   UserPlus,
@@ -67,7 +66,6 @@ import {
   confirmPaperApplication,
   getCycleProposal,
   publishCycleProposal,
-  submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { PaperApplicationDialog } from '@/features/admission-cycles/components/paper-application-dialog';
@@ -84,7 +82,6 @@ import {
   isRosterCycleType,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { SubmitProposalModal } from '@/features/final-results/components/proposal-action-modals';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import {
   EVIDENCE_REVIEW_RESULT_KEY,
@@ -544,19 +541,6 @@ export function AdmissionCycleApplicationsView() {
 
   const proposalDetail = proposalQuery.data;
   const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
-  const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
-
-  const submitProposalMutation = useMutation({
-    mutationFn: (notes: string) => submitCycleProposal(cycleId, { notes }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['program-cycles', cycleId, 'proposal'], data);
-      notification.success('Đã trình Dự thảo danh sách trúng tuyển lên Phòng Đào tạo!');
-      setIsSubmitProposalModalOpen(false);
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi gửi dự thảo danh sách.');
-    },
-  });
 
   const publishProposalMutation = useMutation({
     mutationFn: () => publishCycleProposal(cycleId),
@@ -1207,17 +1191,6 @@ export function AdmissionCycleApplicationsView() {
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {/* Workflow: Trình Phòng Đào tạo / Trạng thái duyệt / Công bố */}
-            {canApprove && (proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') && (
-              <Button
-                size="sm"
-                onClick={() => setIsSubmitProposalModalOpen(true)}
-                className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white shadow-xs"
-              >
-                <Send className="mr-1.5 size-4" />
-                Trình Phòng Đào tạo
-              </Button>
-            )}
-
             {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
                 <Clock className="size-3.5 text-amber-600" />
@@ -2663,16 +2636,6 @@ export function AdmissionCycleApplicationsView() {
             </div>
           </div>
         )}
-
-        <SubmitProposalModal
-          isOpen={isSubmitProposalModalOpen}
-          onClose={() => setIsSubmitProposalModalOpen(false)}
-          onSubmit={(notes) => submitProposalMutation.mutate(notes)}
-          isPending={submitProposalMutation.isPending}
-          candidateCount={
-            proposalDetail?.stats.proposedCount || proposalDetail?.stats.approvedCount || 0
-          }
-        />
       </div>
     </main>
   );

@@ -2149,12 +2149,7 @@ export class ProgramCyclesService {
         rank: app.rank ?? null,
         status: app.status,
         isProposed,
-        note:
-          app.status === 'APPROVED' || app.status === 'CLASS_ASSIGNED'
-            ? 'Đạt tiêu chuẩn'
-            : app.status === 'REJECTED'
-              ? 'Không đạt'
-              : 'Chờ xét',
+        note: String((appForm as any)?.note || (appForm as any)?.notes || '') || '',
       };
     });
 
