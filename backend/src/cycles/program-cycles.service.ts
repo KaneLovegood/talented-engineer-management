@@ -1107,6 +1107,8 @@ export class ProgramCyclesService {
                 _id: applicationId,
                 evaluationCycleId: cycleId,
                 studentId: student.id,
+                attachedAchievements: [],
+                attachedAchievementsMigratedAt: new Date(),
                 ...paperFields,
               },
             ],

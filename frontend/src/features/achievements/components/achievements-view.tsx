@@ -13,7 +13,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -71,7 +70,6 @@ export function AchievementsView() {
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [yearFilter, setYearFilter] = useState('ALL');
   const [evidenceFilter, setEvidenceFilter] = useState('ALL');
-  const [sourceFilter, setSourceFilter] = useState('ALL');
   const [issuedFrom, setIssuedFrom] = useState('');
   const [issuedTo, setIssuedTo] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -82,7 +80,6 @@ export function AchievementsView() {
     (typeFilter !== 'ALL' ? 1 : 0) +
     (yearFilter !== 'ALL' ? 1 : 0) +
     (evidenceFilter !== 'ALL' ? 1 : 0) +
-    (sourceFilter !== 'ALL' ? 1 : 0) +
     (issuedFrom || issuedTo ? 1 : 0);
 
   const handleResetFilters = () => {
@@ -90,7 +87,6 @@ export function AchievementsView() {
     setTypeFilter('ALL');
     setYearFilter('ALL');
     setEvidenceFilter('ALL');
-    setSourceFilter('ALL');
     setIssuedFrom('');
     setIssuedTo('');
   };
@@ -175,30 +171,9 @@ export function AchievementsView() {
           (evidenceFilter === 'HAS_EVIDENCE' && (achievement.evidence?.length ?? 0) > 0) ||
           (evidenceFilter === 'NO_EVIDENCE' && (achievement.evidence?.length ?? 0) === 0);
 
-        const matchesSource =
-          sourceFilter === 'ALL' ||
-          (sourceFilter === 'AI_ASSISTED' && achievement.sourceFlow === 'AI_ASSISTED') ||
-          (sourceFilter === 'MANUAL' && achievement.sourceFlow !== 'AI_ASSISTED');
-
-        return (
-          matchesType &&
-          matchesDate &&
-          matchesSearch &&
-          matchesYear &&
-          matchesEvidence &&
-          matchesSource
-        );
+        return matchesType && matchesDate && matchesSearch && matchesYear && matchesEvidence;
       }),
-    [
-      achievements,
-      issuedFrom,
-      issuedTo,
-      typeFilter,
-      searchQuery,
-      yearFilter,
-      evidenceFilter,
-      sourceFilter,
-    ],
+    [achievements, issuedFrom, issuedTo, typeFilter, searchQuery, yearFilter, evidenceFilter],
   );
 
   async function save(input: AchievementInput, id?: string) {
@@ -440,22 +415,6 @@ export function AchievementsView() {
                   </button>
                 </span>
               )}
-              {sourceFilter !== 'ALL' && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
-                  <span>Nguồn:</span>
-                  <strong className="font-semibold text-blue-900">
-                    {sourceFilter === 'AI_ASSISTED' ? 'AI hỗ trợ' : 'Tự khai báo'}
-                  </strong>
-                  <button
-                    type="button"
-                    onClick={() => setSourceFilter('ALL')}
-                    className="ml-0.5 grid size-3.5 place-items-center rounded-full text-blue-600 hover:bg-blue-200"
-                    title="Bỏ lọc nguồn"
-                  >
-                    <X className="size-2.5" />
-                  </button>
-                </span>
-              )}
               {(issuedFrom || issuedTo) && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
                   <span>Thời gian:</span>
@@ -556,27 +515,7 @@ export function AchievementsView() {
                   </div>
                 </div>
 
-                {/* 4. Nguồn tạo */}
-                <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <Sparkles className="size-3.5 text-slate-400" />
-                    <span>Nguồn tạo</span>
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={sourceFilter}
-                      onChange={(event) => setSourceFilter(event.target.value)}
-                      className="h-10 w-full cursor-pointer appearance-none truncate rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
-                    >
-                      <option value="ALL">Tất cả nguồn</option>
-                      <option value="AI_ASSISTED">AI trích xuất tự động</option>
-                      <option value="MANUAL">Khai báo thủ công</option>
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-                  </div>
-                </div>
-
-                {/* 5. Từ ngày */}
+                {/* 4. Từ ngày */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <Calendar className="size-3.5 text-slate-400" />

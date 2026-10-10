@@ -489,6 +489,82 @@ export class AchievementsService implements OnModuleInit {
         },
       })),
     );
+    await this.backfillUnmigratedApplications();
+  }
+
+  private async backfillUnmigratedApplications(): Promise<void> {
+    try {
+      if (typeof this.applicationModel?.find !== 'function') {
+        return;
+      }
+      const unmigratedApps = await this.applicationModel
+        .find({
+          $or: [
+            { attachedAchievementsMigratedAt: null },
+            { attachedAchievementsMigratedAt: { $exists: false } },
+            { attachedAchievements: { $exists: false } },
+          ],
+        })
+        .lean()
+        .exec();
+
+      if (!unmigratedApps || unmigratedApps.length === 0) {
+        return;
+      }
+
+      this.logger.log(
+        `Phát hiện ${unmigratedApps.length} hồ sơ chưa migrate attachedAchievements. Đang tự động backfill...`,
+      );
+
+      const appIds = unmigratedApps.map((a) => a._id);
+      const legacyItems = ((await this.applicationAchievementModel
+        .find({ applicationId: { $in: appIds } })
+        .lean()
+        .exec()) || []) as any[];
+
+      const legacyByAppId = new Map<string, any[]>();
+      for (const item of legacyItems) {
+        const list = legacyByAppId.get(item.applicationId) || [];
+        list.push(item);
+        legacyByAppId.set(item.applicationId, list);
+      }
+
+      for (const app of unmigratedApps) {
+        const items = legacyByAppId.get(app._id) || [];
+        const seenPairs = new Set<string>();
+        const attachedRows: any[] = [];
+        for (const item of items) {
+          const pairKey = `${item.criterionCode}_${item.sourceAchievementId}`;
+          if (seenPairs.has(pairKey)) {
+            continue;
+          }
+          seenPairs.add(pairKey);
+          attachedRows.push({
+            _id: String(item._id ?? uuidv7()),
+            sourceAchievementId: String(item.sourceAchievementId),
+            criterionCode: String(item.criterionCode),
+            achievementSnapshot: (item.achievementSnapshot ?? {}) as Record<string, unknown>,
+            reviewStatus: item.reviewStatus ?? 'PENDING',
+            reviewerComment: item.reviewerComment ?? null,
+            createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+          });
+        }
+
+        await this.applicationModel.updateOne(
+          { _id: app._id },
+          {
+            $set: {
+              attachedAchievements: attachedRows,
+              attachedAchievementsMigratedAt: new Date(),
+            },
+          },
+        );
+      }
+
+      this.logger.log(`Tự động backfill thành công ${unmigratedApps.length} hồ sơ.`);
+    } catch (err) {
+      this.logger.error('Lỗi khi tự động backfill hồ sơ chưa migrate attachedAchievements:', err);
+    }
   }
 
   async listTypes(user: AuthUser): Promise<AchievementTypeResponse[]> {
@@ -943,6 +1019,8 @@ export class AchievementsService implements OnModuleInit {
                 lastSavedAt: new Date(),
                 status: draftStatus,
                 submissionMethod,
+                attachedAchievements: [],
+                attachedAchievementsMigratedAt: new Date(),
               },
             ],
             { session },
@@ -1675,20 +1753,11 @@ export class AchievementsService implements OnModuleInit {
     dto: CreateAchievementDto,
     options: {
       attachmentId: string;
-      sourceFlow: AchievementSourceFlow;
-      aiJobId: string | null;
+      sourceFlow?: AchievementSourceFlow;
+      aiJobId?: string | null;
     },
   ): Promise<StudentAchievementResponse> {
     this.assertStudent(user);
-    if (options.aiJobId) {
-      const existing = await this.studentAchievementModel
-        .findOne({ aiJobId: options.aiJobId, studentId: user.id })
-        .lean()
-        .exec();
-      if (existing) {
-        return this.getOwnedResponse(user.id, existing._id);
-      }
-    }
 
     const [type, attachment] = await Promise.all([
       this.requireType(dto.achievementTypeId),
@@ -1777,7 +1846,6 @@ export class AchievementsService implements OnModuleInit {
           [
             {
               _id: achievementId,
-              aiJobId: options.aiJobId,
               achievementTypeId: type._id,
               attributes: attrs,
               attributesSchemaVersion: schemaVersion,
@@ -1786,7 +1854,7 @@ export class AchievementsService implements OnModuleInit {
               issuer: resolvedIssuer,
               level: resolvedLevel,
               numericValue: resolvedNumeric,
-              sourceFlow: options.sourceFlow,
+              sourceFlow: 'MANUAL',
               status: 'PENDING',
               studentId: user.id,
               submittedAt,
@@ -1817,26 +1885,12 @@ export class AchievementsService implements OnModuleInit {
               action: 'CREATE',
               newStatus: 'PENDING',
               previousStatus: null,
-              reason:
-                options.sourceFlow === 'AI_ASSISTED'
-                  ? 'Sinh viên xác nhận dữ liệu trích xuất.'
-                  : 'Sinh viên khai báo và nộp trực tiếp.',
+              reason: 'Sinh viên khai báo và nộp trực tiếp.',
             },
           ],
           { session },
         );
       });
-    } catch (error) {
-      if (options.aiJobId && (error as { code?: number }).code === 11000) {
-        const existing = await this.studentAchievementModel
-          .findOne({ aiJobId: options.aiJobId, studentId: user.id })
-          .lean()
-          .exec();
-        if (existing) {
-          return this.getOwnedResponse(user.id, existing._id);
-        }
-      }
-      throw error;
     } finally {
       await session.endSession();
     }
@@ -5393,26 +5447,60 @@ export class AchievementsService implements OnModuleInit {
           { session },
         );
         if (typeof this.applicationModel?.updateOne === 'function') {
-          await this.applicationModel.updateOne(
-            { _id: id },
-            {
-              $set: {
-                'attachedAchievements.$[elem].reviewStatus': dto.status,
-                'attachedAchievements.$[elem].reviewerComment': dto.comment || null,
-              },
-            },
-            {
-              arrayFilters: [
-                {
-                  $or: [
-                    { 'elem._id': achievementId },
-                    { 'elem.sourceAchievementId': achievementId },
-                  ],
+          if (isApplicationAchievementsMigrated(currentApp)) {
+            await this.applicationModel.updateOne(
+              { _id: id },
+              {
+                $set: {
+                  'attachedAchievements.$[elem].reviewStatus': dto.status,
+                  'attachedAchievements.$[elem].reviewerComment': dto.comment || null,
                 },
-              ],
-              session,
-            },
-          );
+              },
+              {
+                arrayFilters: [
+                  {
+                    $or: [
+                      { 'elem._id': achievementId },
+                      { 'elem.sourceAchievementId': achievementId },
+                    ],
+                  },
+                ],
+                session,
+              },
+            );
+          } else {
+            // Unmigrated application: backfill attachedAchievements from legacy applicationAchievementModel
+            const legacyQuery = this.applicationAchievementModel.find({ applicationId: id });
+            if (typeof (legacyQuery as any).session === 'function') {
+              (legacyQuery as any).session(session);
+            }
+            const legacyItems = ((await legacyQuery.exec()) || []) as any[];
+            const attachedRows = legacyItems.map((item: any) => ({
+              _id: String(item._id),
+              sourceAchievementId: String(item.sourceAchievementId),
+              criterionCode: String(item.criterionCode),
+              achievementSnapshot: (item.achievementSnapshot ?? {}) as Record<string, unknown>,
+              reviewStatus:
+                item._id === achievementId || item.sourceAchievementId === achievementId
+                  ? dto.status
+                  : (item.reviewStatus ?? 'PENDING'),
+              reviewerComment:
+                item._id === achievementId || item.sourceAchievementId === achievementId
+                  ? dto.comment || null
+                  : (item.reviewerComment ?? null),
+              createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+            }));
+            await this.applicationModel.updateOne(
+              { _id: id },
+              {
+                $set: {
+                  attachedAchievements: attachedRows,
+                  attachedAchievementsMigratedAt: new Date(),
+                },
+              },
+              { session },
+            );
+          }
         }
 
         for (const ach of matchedAchs) {

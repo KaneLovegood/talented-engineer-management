@@ -150,7 +150,6 @@ function achievementFromSnapshot(id: string, item: Record<string, unknown>): Stu
       name: (snapshot.achievementTypeName as string) ?? 'Thành tích',
     },
     achievementYear: (snapshot.achievementYear as number | null) ?? null,
-    aiJobId: null,
     attributes: (snapshot.attributes as Record<string, unknown>) ?? {},
     attributesSchemaVersion: snapshot.attributesSchemaVersion as number | undefined,
     createdAt: '',

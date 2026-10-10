@@ -1,7 +1,0 @@
-{
-  "venvPath": "worker",
-  "venv": ".venv",
-  "extraPaths": [
-    "worker"
-  ]
-}

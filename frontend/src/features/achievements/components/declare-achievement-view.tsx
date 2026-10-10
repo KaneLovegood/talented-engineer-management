@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FilePenLine, Sparkles } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -16,7 +15,6 @@ import {
 } from '@/features/achievements/api/achievements.api';
 import { AchievementErrorBoundary } from '@/features/achievements/components/achievement-error-boundary';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
-import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
@@ -26,16 +24,12 @@ import { appendAchievementsToDraftSelections } from '@/features/achievements/lib
 import type {
   AchievementAttachment,
   AchievementInput,
-  AiAchievementBatchItem,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { pushPendingCriterionSelection } from '@/features/scoring/utils/criterion-preview';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
-
-type IntakeMode = 'MANUAL' | 'AI';
 
 export function DeclareAchievementView() {
   const { user, canRead, canCreate } = useRbac();
@@ -57,12 +51,7 @@ export function DeclareAchievementView() {
       })
     : null;
 
-  const modeParam = searchParams.get('mode');
-  const [selectedMode, setSelectedMode] = useState<IntakeMode | null>(null);
-  const intakeMode: IntakeMode = selectedMode ?? (modeParam === 'ai' ? 'AI' : 'MANUAL');
-
   // Khai báo từ luồng nộp hồ sơ: ?criterion=CODE&cycleId=ID&return=HREF.
-  // Trang render đúng form câu hỏi của tiêu chí (như GV đã review) rồi quay lại.
   const criterionCodeParam = searchParams.get('criterion');
   const declareCycleId = searchParams.get('cycleId');
   const returnHref = searchParams.get('return') || '/dashboard/achievements';
@@ -73,8 +62,8 @@ export function DeclareAchievementView() {
     ? (cycleQuery.data?.criteria.find((item) => item.code === criterionCodeParam) ?? null)
     : null;
 
-  const [manualSeed, setManualSeed] = useState<AchievementInput | null>(null);
-  const [manualAttachment, setManualAttachment] = useState<AchievementAttachment | null>(null);
+  const [manualSeed] = useState<AchievementInput | null>(null);
+  const [manualAttachment] = useState<AchievementAttachment | null>(null);
 
   // Gợi ý sẵn loại thành tích của tiêu chí để sinh viên vào thẳng form câu hỏi.
   const criterionSeed = useMemo<AchievementInput | null>(() => {
@@ -98,53 +87,33 @@ export function DeclareAchievementView() {
     if (!declareCycleId) {
       return;
     }
-    // Ghi marker trước để trang hồ sơ tự check ngay cả khi nháp server chưa
-    // kịp đồng bộ (cache cũ) hoặc sinh viên chưa có hồ sơ nháp nào.
-    pushPendingCriterionSelection({
-      achievementIds: ids,
-      createdAt: Date.now(),
-      criterionCode,
-      cycleId: declareCycleId,
-    });
-    const result = await appendAchievementsToDraftSelections(declareCycleId, criterionCode, ids);
-    if (result === 'appended') {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() }),
-        queryClient.invalidateQueries({
-          queryKey: achievementQueryKeys.currentApplication(declareCycleId),
-        }),
-        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() }),
-      ]);
-    }
+    await appendAchievementsToDraftSelections(declareCycleId, criterionCode, ids);
   };
+
+  const createMutation = useMutation({
+    mutationFn: createAchievement,
+    onSuccess: (saved) => {
+      queryClient.setQueryData<StudentAchievement[]>(
+        achievementQueryKeys.mine(),
+        (current = []) => [saved, ...current],
+      );
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+      notification.success('Đã lưu thành tích mới.');
+      router.push(returnHref);
+    },
+    onError: (error) =>
+      notifyApiError(error, {
+        fallback: 'Không thể tạo thành tích. Vui lòng thử lại.',
+        id: 'create-achievement-error',
+      }),
+  });
 
   const goBack = () => {
     router.push(returnHref);
   };
 
-  const directSubmissionMutation = useMutation({
-    mutationFn: async ({
-      evidence,
-      input,
-    }: {
-      evidence?: { attachmentId?: string };
-      input: AchievementInput;
-    }) => {
-      const attachmentId = evidence?.attachmentId ?? null;
-      if (!attachmentId) {
-        throw new Error('ATTACHMENT_REQUIRED');
-      }
-      return createSubmittedAchievement({ ...input, attachmentId });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-      notification.success('Đã lưu thành tích thành công.');
-      router.push(returnHref);
-    },
-  });
-
-  async function save(input: AchievementInput, id?: string, evidence?: { attachmentId?: string }) {
-    await directSubmissionMutation.mutateAsync({ evidence, input });
+  async function save(input: AchievementInput, _id?: string) {
+    await createMutation.mutateAsync(input);
   }
 
   /** Lưu kiểu luồng nộp hồ sơ: cho phép thiếu minh chứng, tự check vào đúng tiêu chí rồi quay lại. */
@@ -179,23 +148,6 @@ export function DeclareAchievementView() {
       notifyApiError(error, { fallback: 'Không thể tạo thành tích. Vui lòng thử lại.' });
       throw error;
     }
-  }
-
-  async function handleAiCreatedForCriterion(newAchievements: StudentAchievement[]) {
-    if (targetCriterion && newAchievements?.length) {
-      await appendToDraftSelections(
-        targetCriterion.code,
-        newAchievements.map((item) => item.id),
-      );
-      notification.success('Đã nộp thành tích qua AI và tự động chọn vào hồ sơ!');
-    }
-    goBack();
-  }
-
-  function useManualFallback(item: AiAchievementBatchItem, draft: AchievementInput) {
-    setManualSeed(draft);
-    setManualAttachment(item.file);
-    setSelectedMode('MANUAL');
   }
 
   function handleCancel() {
@@ -256,29 +208,20 @@ export function DeclareAchievementView() {
       return (
         <div className="mt-6">
           <AchievementErrorBoundary>
-            {intakeMode === 'MANUAL' ? (
-              <AchievementForm
-                key={`${targetCriterion.code}-${manualAttachment?.id ?? 'manual-new'}`}
-                achievement={null}
-                achievementTypes={achievementTypes}
-                criterion={targetCriterion}
-                directSubmission={true}
-                initialAttachment={manualAttachment}
-                initialInput={criterionSeed ?? undefined}
-                onCancel={goBack}
-                onSave={saveForCriterion}
-                onUploadAttachment={(file, onProgress) =>
-                  uploadAchievementAttachment(file, { onProgress })
-                }
-              />
-            ) : (
-              <AiAchievementIntakePanel
-                achievementTypes={achievementTypes}
-                onAchievementsCreated={(created) => void handleAiCreatedForCriterion(created)}
-                onClose={goBack}
-                onManualFallback={useManualFallback}
-              />
-            )}
+            <AchievementForm
+              key={`${targetCriterion.code}-${manualAttachment?.id ?? 'manual-new'}`}
+              achievement={null}
+              achievementTypes={achievementTypes}
+              criterion={targetCriterion}
+              directSubmission={true}
+              initialAttachment={manualAttachment}
+              initialInput={criterionSeed ?? undefined}
+              onCancel={goBack}
+              onSave={saveForCriterion}
+              onUploadAttachment={(file, onProgress) =>
+                uploadAchievementAttachment(file, { onProgress })
+              }
+            />
           </AchievementErrorBoundary>
         </div>
       );
@@ -287,32 +230,19 @@ export function DeclareAchievementView() {
     return (
       <div className="mt-6">
         <AchievementErrorBoundary>
-          {intakeMode === 'MANUAL' ? (
-            <AchievementForm
-              key={manualAttachment?.id ?? 'manual-new'}
-              achievement={null}
-              achievementTypes={achievementTypes}
-              directSubmission={true}
-              initialAttachment={manualAttachment}
-              initialInput={manualSeed}
-              onCancel={handleCancel}
-              onSave={save}
-              onUploadAttachment={(file, onProgress) =>
-                uploadAchievementAttachment(file, { onProgress })
-              }
-            />
-          ) : (
-            <AiAchievementIntakePanel
-              achievementTypes={achievementTypes}
-              onAchievementsCreated={() => {
-                void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-                notification.success('Đã nộp các thành tích thành công.');
-                router.push('/dashboard/achievements');
-              }}
-              onClose={handleCancel}
-              onManualFallback={useManualFallback}
-            />
-          )}
+          <AchievementForm
+            key={manualAttachment?.id ?? 'manual-new'}
+            achievement={null}
+            achievementTypes={achievementTypes}
+            directSubmission={true}
+            initialAttachment={manualAttachment}
+            initialInput={manualSeed}
+            onCancel={handleCancel}
+            onSave={save}
+            onUploadAttachment={(file, onProgress) =>
+              uploadAchievementAttachment(file, { onProgress })
+            }
+          />
         </AchievementErrorBoundary>
       </div>
     );
@@ -331,7 +261,7 @@ export function DeclareAchievementView() {
           />
         </div>
 
-        {/* Page Titles & Mode Switch */}
+        {/* Page Titles */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
@@ -340,35 +270,8 @@ export function DeclareAchievementView() {
             <p className="text-fg-muted mt-1 max-w-2xl text-sm">
               {targetCriterion?.description ||
                 targetCriterion?.condition ||
-                (intakeMode === 'AI'
-                  ? 'Tải lên tài liệu minh chứng để AI tự động trích xuất và điền nháp thông tin thành tích.'
-                  : 'Nhập thông tin theo các thành tích của bạn và kèm theo minh chứng đính kèm.')}
+                'Nhập thông tin theo các thành tích của bạn và kèm theo minh chứng đính kèm.'}
             </p>
-          </div>
-
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setSelectedMode('MANUAL')}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                intakeMode === 'MANUAL'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <FilePenLine className="size-3.5" /> Khai báo thủ công
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedMode('AI')}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                intakeMode === 'AI'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Sparkles className="size-3.5 text-amber-500" /> AI hỗ trợ ✨
-            </button>
           </div>
         </div>
 

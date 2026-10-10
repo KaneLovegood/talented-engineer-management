@@ -329,11 +329,6 @@ export function AchievementsList(props: ListProps) {
                               achievement.numericValue,
                             )}
                           </span>
-                          {achievement.sourceFlow === 'AI_ASSISTED' && (
-                            <span className="inline-flex shrink-0 items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-                              AI hỗ trợ
-                            </span>
-                          )}
                         </div>
 
                         {achievement.reviewerComment && (
@@ -451,11 +446,6 @@ export function AchievementsList(props: ListProps) {
                           achievement.numericValue,
                         )}
                       </span>
-                      {achievement.sourceFlow === 'AI_ASSISTED' && (
-                        <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
-                          AI
-                        </span>
-                      )}
                     </div>
                   </div>
 
@@ -673,11 +663,6 @@ function AchievementDetailModal({
               <span className="text-accent text-[11px] font-bold tracking-wider uppercase">
                 {achievement.achievementType?.name}
               </span>
-              {achievement.sourceFlow === 'AI_ASSISTED' && (
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
-                  AI hỗ trợ
-                </span>
-              )}
             </div>
             <h3 className="mt-1.5 font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900">
               {cleanAchievementTitle(achievement.title, achievement.numericValue)}
