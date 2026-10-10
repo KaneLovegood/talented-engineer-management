@@ -1278,7 +1278,7 @@ export function AdmissionCycleApplicationsView() {
             }`}
           >
             <ShieldCheck className="size-4" />
-            <span>Phê duyệt BGH (Phụ lục 2)</span>
+            <span>Phê duyệt kết quả</span>
             <span className="ml-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
               Điều 10
             </span>

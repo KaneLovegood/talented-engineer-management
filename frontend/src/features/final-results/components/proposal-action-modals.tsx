@@ -32,9 +32,7 @@ export function SubmitProposalModal({
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2.5">
             <Send className="text-accent size-5" />
-            <h3 className="text-base font-bold text-slate-900">
-              Trình Dự thảo DS Trúng tuyển (Phụ lục 2)
-            </h3>
+            <h3 className="text-base font-bold text-slate-900">Trình Dự thảo DS Trúng tuyển</h3>
           </div>
           <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
             <X className="size-5" />
@@ -46,8 +44,7 @@ export function SubmitProposalModal({
             <p className="font-semibold">Quy định Điều 10 - Khoản 1:</p>
             <p className="mt-1">
               Đơn vị đào tạo dự thảo Danh sách sinh viên trúng tuyển chương trình Kỹ sư/Cử nhân tài
-              năng (Theo mẫu tại Phụ lục 2); trình Ban Giám hiệu (thông qua Phòng Đào tạo) xem xét,
-              phê duyệt.
+              năng; trình Ban Giám hiệu (thông qua Phòng Đào tạo) xem xét, phê duyệt.
             </p>
           </div>
 
@@ -126,8 +123,8 @@ export function ForwardProposalModal({
 
         <div className="mt-4 space-y-4">
           <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900">
-            Xác nhận kết quả thẩm định danh sách trúng tuyển theo Phụ lục 2 từ Khoa/Viện và kính
-            trình Ban Giám hiệu xem xét, phê duyệt.
+            Xác nhận kết quả thẩm định danh sách trúng tuyển từ Khoa/Viện và kính trình Ban Giám
+            hiệu xem xét, phê duyệt.
           </div>
 
           <div>

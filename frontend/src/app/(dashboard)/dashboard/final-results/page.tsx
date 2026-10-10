@@ -4,8 +4,7 @@ import { Suspense } from 'react';
 import { FinalResultsView } from '@/features/final-results/components/final-results-view';
 
 export const metadata: Metadata = {
-  description:
-    'Xem xét, phê duyệt danh sách sinh viên trúng tuyển theo Phụ lục 2 (Quy định Điều 10)',
+  description: 'Xem xét, phê duyệt danh sách sinh viên trúng tuyển (Quy định Điều 10)',
   title: 'Phê duyệt kết quả trúng tuyển | IUH KSTN',
 };
 

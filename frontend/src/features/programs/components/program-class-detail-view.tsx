@@ -436,7 +436,7 @@ export function ProgramClassDetailView() {
                   className="h-9 border-rose-200 bg-rose-50/70 px-3.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:text-sm"
                 >
                   <FileDown className="mr-1.5 size-4 text-rose-600" />
-                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất PDF (Phụ lục 2)'}
+                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất PDF'}
                 </Button>
               )}
               {canManageClasses && currentClass && (

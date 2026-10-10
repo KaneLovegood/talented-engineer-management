@@ -213,9 +213,7 @@ export function ClassAppendixPdfDialog({
             <FileDown className="size-5" />
           </div>
           <div>
-            <h2 className="text-sm font-bold sm:text-base">
-              Xuất quyết định công nhận sinh viên (Phụ lục 2)
-            </h2>
+            <h2 className="text-sm font-bold sm:text-base">Xuất quyết định công nhận sinh viên</h2>
             <p className="text-xs text-slate-400">
               Lớp:{' '}
               <span className="font-semibold text-white">

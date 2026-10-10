@@ -86,7 +86,7 @@ export function ProposalAppendixPdfDialog({
         orientation,
       });
       result.download();
-      notification.success('Đã xuất file PDF Phụ lục 2 thành công!');
+      notification.success('Đã xuất file PDF thành công!');
     } catch (err: any) {
       notification.error(err.message || 'Lỗi khi xuất file PDF');
     } finally {
@@ -110,7 +110,7 @@ export function ProposalAppendixPdfDialog({
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
               <FileDown className="text-accent size-5" />
-              Mẫu Phụ lục 2: Danh sách sinh viên trúng tuyển
+              Danh sách sinh viên trúng tuyển
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               Đợt xét tuyển: {cycle.name} • {candidates.length} sinh viên được hiển thị

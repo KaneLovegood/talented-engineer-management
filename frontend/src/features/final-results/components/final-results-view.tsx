@@ -25,7 +25,6 @@ import {
   submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
-  CYCLE_PROPOSAL_STATUS_LABELS,
   type CycleProposalDetail,
   type CycleProposalStatus,
 } from '@/features/admission-cycles/types/admission-cycle.types';
@@ -188,54 +187,19 @@ export function FinalResultsView({
 
   const proposalStatus: CycleProposalStatus = detail?.proposal.status || 'DRAFT';
 
-  // Step indicators
-  const steps = [
-    {
-      num: 1,
-      title: 'Khoa lập Dự thảo',
-      desc: 'Mẫu Phụ lục 2',
-      isCompleted: proposalStatus !== 'DRAFT',
-      isCurrent: proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED',
-    },
-    {
-      num: 2,
-      title: 'P. Đào tạo Thẩm định',
-      desc: 'Rà soát tiêu chuẩn',
-      isCompleted:
-        proposalStatus === 'SUBMITTED_TO_RECTOR' || proposalStatus === 'APPROVED_BY_RECTOR',
-      isCurrent: proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS',
-    },
-    {
-      num: 3,
-      title: 'Ban Giám hiệu Phê duyệt',
-      desc: 'Ký Quyết định',
-      isCompleted: proposalStatus === 'APPROVED_BY_RECTOR',
-      isCurrent: proposalStatus === 'SUBMITTED_TO_RECTOR',
-    },
-    {
-      num: 4,
-      title: 'Công bố Quyết định',
-      desc: 'Thông báo sinh viên',
-      isCompleted: Boolean(detail?.proposal.publishedAt),
-      isCurrent: proposalStatus === 'APPROVED_BY_RECTOR' && !detail?.proposal.publishedAt,
-    },
-  ];
-
   return (
     <div className="space-y-6">
-      {/* Top Header & Selector */}
+      {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="text-accent size-6" />
-            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-              Phê duyệt Kết quả & Dự thảo Phụ lục 2
+        <div className="flex items-center gap-3">
+          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
+            <ShieldCheck className="size-5" />
+          </div>
+          <div>
+            <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
+              Duyệt kết quả
             </h1>
           </div>
-          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-            Quy trình Điều 10: Đơn vị đào tạo lập dự thảo Phụ lục 2 ➔ Trình Phòng Đào tạo thẩm định
-            ➔ Ban Giám hiệu xem xét, phê duyệt ➔ Công bố Quyết định.
-          </p>
         </div>
 
         {!hideCycleSelector && (
@@ -270,123 +234,31 @@ export function FinalResultsView({
         </div>
       ) : (
         <>
-          {/* Workflow Stepper Bar */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">
-                Tiến trình phê duyệt theo Điều 10
-              </span>
-              <span
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-bold',
-                  proposalStatus === 'APPROVED_BY_RECTOR'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : proposalStatus === 'REJECTED'
-                      ? 'bg-rose-100 text-rose-800'
-                      : proposalStatus === 'DRAFT'
-                        ? 'bg-slate-100 text-slate-700'
-                        : 'bg-amber-100 text-amber-800',
-                )}
-              >
-                Trạng thái: {CYCLE_PROPOSAL_STATUS_LABELS[proposalStatus]}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              {steps.map((step) => (
-                <div
-                  key={step.num}
-                  className={cn(
-                    'relative flex items-center gap-3 rounded-xl border p-3.5 transition-all',
-                    step.isCompleted
-                      ? 'border-emerald-300 bg-emerald-50/50'
-                      : step.isCurrent
-                        ? 'border-accent bg-accent/5 ring-accent/20 ring-2'
-                        : 'border-slate-200 bg-slate-50/50 opacity-60',
+          {/* Quyết định của BGH nếu đã có */}
+          {detail.proposal.rectorDecisionNo && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
+              <div className="flex items-center gap-2.5">
+                <Award className="size-5 shrink-0 text-emerald-700" />
+                <div>
+                  <strong>Quyết định phê duyệt:</strong> Số{' '}
+                  <span className="font-mono font-bold text-emerald-800">
+                    {detail.proposal.rectorDecisionNo}
+                  </span>{' '}
+                  • Người ký: <strong>{detail.proposal.rectorSignerName || 'Hiệu trưởng'}</strong>
+                  {detail.proposal.rectorNotes && (
+                    <span className="mt-0.5 block text-emerald-800 italic">
+                      &quot;{detail.proposal.rectorNotes}&quot;
+                    </span>
                   )}
-                >
-                  <div
-                    className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-                      step.isCompleted
-                        ? 'bg-emerald-600 text-white'
-                        : step.isCurrent
-                          ? 'bg-accent text-white'
-                          : 'bg-slate-200 text-slate-600',
-                    )}
-                  >
-                    {step.isCompleted ? '✓' : step.num}
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">{step.title}</h4>
-                    <p className="text-[11px] text-slate-500">{step.desc}</p>
-                  </div>
                 </div>
-              ))}
-            </div>
-
-            {/* Quyết định của BGH nếu đã có */}
-            {detail.proposal.rectorDecisionNo && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
-                <div className="flex items-center gap-2.5">
-                  <Award className="size-5 shrink-0 text-emerald-700" />
-                  <div>
-                    <strong>Quyết định phê duyệt:</strong> Số{' '}
-                    <span className="font-mono font-bold text-emerald-800">
-                      {detail.proposal.rectorDecisionNo}
-                    </span>{' '}
-                    • Người ký: <strong>{detail.proposal.rectorSignerName || 'Hiệu trưởng'}</strong>
-                    {detail.proposal.rectorNotes && (
-                      <span className="mt-0.5 block text-emerald-800 italic">
-                        &quot;{detail.proposal.rectorNotes}&quot;
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {detail.proposal.publishedAt && (
-                  <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
-                    Đã công bố chính thức
-                  </span>
-                )}
               </div>
-            )}
-          </div>
-
-          {/* Stats Bar */}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">
-                Chỉ tiêu xét tuyển
-              </span>
-              <div className="mt-1 text-xl font-bold text-slate-900">
-                {detail.stats.quota ? `${detail.stats.quota} SV` : 'Không giới hạn'}
-              </div>
+              {detail.proposal.publishedAt && (
+                <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                  Đã công bố chính thức
+                </span>
+              )}
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">
-                Tổng ứng viên nộp
-              </span>
-              <div className="mt-1 text-xl font-bold text-slate-900">
-                {detail.stats.totalCandidates} hồ sơ
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">
-                Hội đồng duyệt đạt
-              </span>
-              <div className="mt-1 text-xl font-bold text-emerald-600">
-                {detail.stats.approvedCount} hồ sơ
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">
-                Đề xuất trúng tuyển
-              </span>
-              <div className="text-accent mt-1 text-xl font-bold">
-                {detail.stats.proposedCount} SV
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Action Toolbar */}
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
@@ -399,7 +271,7 @@ export function FinalResultsView({
                 className="text-xs font-semibold"
               >
                 <FileDown className="mr-1.5 size-4 text-rose-600" />
-                Xuất PDF (Phụ lục 2)
+                Xuất PDF
               </Button>
               <Button
                 variant="outline"
@@ -422,7 +294,7 @@ export function FinalResultsView({
                   className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white shadow-xs"
                 >
                   <Send className="mr-1.5 size-4" />
-                  Trình Phòng Đào tạo (Phụ lục 2)
+                  Trình Phòng Đào tạo
                 </Button>
               )}
 
@@ -471,14 +343,14 @@ export function FinalResultsView({
             </div>
           </div>
 
-          {/* Candidates Table - Phụ lục 2 */}
+          {/* Candidates Table */}
           <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
             {/* Table Filters */}
             <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <FileText className="size-4 text-slate-500" />
                 <span className="text-xs font-bold tracking-wider text-slate-700 uppercase">
-                  Bảng danh sách sinh viên theo mẫu Phụ lục 2
+                  Bảng danh sách sinh viên đề xuất trúng tuyển
                 </span>
                 <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">
                   {filteredCandidates.length} sinh viên

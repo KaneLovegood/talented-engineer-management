@@ -73,7 +73,7 @@ const staffNavigationGroups: NavigationGroup[] = [
       {
         href: '/dashboard/final-results',
         icon: ShieldCheck,
-        label: 'Duyệt kết quả (Phụ lục 2)',
+        label: 'Duyệt kết quả',
       },
       {
         href: '/dashboard/scoring',
