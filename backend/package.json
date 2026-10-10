@@ -30,6 +30,8 @@
     "migrate:files-to-minio": "tsx src/migrations/migrate-files-to-minio.ts",
     "migrate:revoke-student-admin-read": "tsx src/migrations/revoke-student-admin-read-permissions.ts",
     "migrate:remove-program-archived-at": "tsx src/migrations/remove-program-archived-at.ts",
+    "migrate:backfill-role-embedded-permissions": "tsx src/migrations/backfill-role-embedded-permissions.ts",
+    "migrate:backfill-application-attached-achievements": "tsx src/migrations/backfill-application-attached-achievements.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit",

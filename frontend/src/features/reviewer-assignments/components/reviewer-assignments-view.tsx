@@ -9,10 +9,12 @@ import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
 interface Application {
+  cycle: string;
   faculty: string;
   id: string;
   lecturer: string;
   name: string;
+  program: string;
   status: 'Chờ phân công' | 'Đang đánh giá';
 }
 
@@ -21,6 +23,8 @@ const applications: Application[] = [
     id: '20123456',
     name: 'Nguyễn Văn A',
     faculty: 'Khoa học Máy tính',
+    program: 'Kỹ sư tài năng CNTT',
+    cycle: 'Học kỳ 1 - 2024',
     status: 'Chờ phân công',
     lecturer: '-',
   },
@@ -28,6 +32,8 @@ const applications: Application[] = [
     id: '20123457',
     name: 'Trần Thị B',
     faculty: 'Kỹ thuật Phần mềm',
+    program: 'Kỹ sư tài năng CNTT',
+    cycle: 'Học kỳ 1 - 2024',
     status: 'Chờ phân công',
     lecturer: '-',
   },
@@ -35,6 +41,8 @@ const applications: Application[] = [
     id: '20123458',
     name: 'Lê Văn C',
     faculty: 'Hệ thống Thông tin',
+    program: 'Kỹ sư tài năng Cơ khí',
+    cycle: 'Học kỳ 2 - 2024',
     status: 'Đang đánh giá',
     lecturer: 'TS. Nguyễn Hữu D',
   },
@@ -42,6 +50,8 @@ const applications: Application[] = [
     id: '20123459',
     name: 'Phạm Thị E',
     faculty: 'Khoa học Máy tính',
+    program: 'Kỹ sư tài năng Cơ khí',
+    cycle: 'Học kỳ 1 - 2024',
     status: 'Đang đánh giá',
     lecturer: 'PGS. Trần Văn F',
   },
@@ -67,11 +77,61 @@ function MetricCard({ accent, label, value }: { accent?: 'danger'; label: string
 
 function ReviewerAssignmentsContent() {
   const [selectedIds, setSelectedIds] = useState<string[]>(['20123456', '20123457']);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [programFilter, setProgramFilter] = useState('ALL');
+  const [cycleFilter, setCycleFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [facultyFilter, setFacultyFilter] = useState('ALL');
+
   const selectedCount = selectedIds.length;
   const toggleApplication = (id: string) =>
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((currentId) => currentId !== id) : [...current, id],
     );
+
+  const programs = Array.from(new Set(applications.map((a) => a.program)));
+  const cycles = Array.from(new Set(applications.map((a) => a.cycle)));
+  const faculties = Array.from(new Set(applications.map((a) => a.faculty)));
+
+  const filteredApplications = applications.filter((app) => {
+    if (programFilter !== 'ALL' && app.program !== programFilter) {
+      return false;
+    }
+    if (cycleFilter !== 'ALL' && app.cycle !== cycleFilter) {
+      return false;
+    }
+    if (statusFilter !== 'ALL' && app.status !== statusFilter) {
+      return false;
+    }
+    if (facultyFilter !== 'ALL' && app.faculty !== facultyFilter) {
+      return false;
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      const matchId = app.id.toLowerCase().includes(q);
+      const matchName = app.name.toLowerCase().includes(q);
+      const matchLecturer = app.lecturer.toLowerCase().includes(q);
+      if (!matchId && !matchName && !matchLecturer) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const isFilterActive =
+    searchQuery.trim() !== '' ||
+    programFilter !== 'ALL' ||
+    cycleFilter !== 'ALL' ||
+    statusFilter !== 'ALL' ||
+    facultyFilter !== 'ALL';
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setProgramFilter('ALL');
+    setCycleFilter('ALL');
+    setStatusFilter('ALL');
+    setFacultyFilter('ALL');
+  };
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
@@ -103,31 +163,95 @@ function ReviewerAssignmentsContent() {
             </section>
             <section
               aria-label="Bộ lọc hồ sơ"
-              className="border-line-strong flex flex-wrap items-center gap-4 rounded-xl border bg-white p-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
+              className="border-line-strong flex flex-col gap-3 rounded-xl border bg-white p-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
             >
-              <SlidersHorizontal aria-hidden="true" className="text-fg-subtle size-5" />
-              <select
-                defaultValue="Chương trình: Kỹ sư tài năng CNTT"
-                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-1"
-              >
-                <option>Chương trình: Kỹ sư tài năng CNTT</option>
-                <option>Chương trình: Kỹ sư tài năng Cơ khí</option>
-              </select>
-              <select
-                defaultValue="Đợt tuyển sinh: Học kỳ 1 - 2024"
-                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-1"
-              >
-                <option>Đợt tuyển sinh: Học kỳ 1 - 2024</option>
-                <option>Đợt tuyển sinh: Học kỳ 2 - 2024</option>
-              </select>
-              <select
-                defaultValue="Trạng thái: Tất cả"
-                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-1"
-              >
-                <option>Trạng thái: Tất cả</option>
-                <option>Trạng thái: Chờ phân công</option>
-                <option>Trạng thái: Đang đánh giá</option>
-              </select>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal aria-hidden="true" className="text-fg-subtle size-4" />
+                  <span className="text-xs font-semibold text-slate-700">Bộ lọc tìm kiếm</span>
+                </div>
+                {isFilterActive && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="text-accent cursor-pointer text-xs font-medium hover:underline"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                <div className="relative sm:col-span-2 lg:col-span-4">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm theo MSSV, Họ tên, Giảng viên..."
+                    className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-md border bg-white pr-3 pl-9 text-xs outline-none focus:ring-1"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <select
+                    value={programFilter}
+                    onChange={(e) => setProgramFilter(e.target.value)}
+                    aria-label="Lọc theo chương trình"
+                    className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-md border bg-white px-3 text-xs outline-none focus:ring-1"
+                  >
+                    <option value="ALL">Tất cả chương trình</option>
+                    {programs.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="lg:col-span-2">
+                  <select
+                    value={cycleFilter}
+                    onChange={(e) => setCycleFilter(e.target.value)}
+                    aria-label="Lọc theo đợt tuyển sinh"
+                    className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-md border bg-white px-3 text-xs outline-none focus:ring-1"
+                  >
+                    <option value="ALL">Tất cả đợt</option>
+                    {cycles.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="lg:col-span-2">
+                  <select
+                    value={facultyFilter}
+                    onChange={(e) => setFacultyFilter(e.target.value)}
+                    aria-label="Lọc theo khoa"
+                    className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-md border bg-white px-3 text-xs outline-none focus:ring-1"
+                  >
+                    <option value="ALL">Tất cả khoa</option>
+                    {faculties.map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="lg:col-span-2">
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    aria-label="Lọc theo trạng thái"
+                    className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-md border bg-white px-3 text-xs outline-none focus:ring-1"
+                  >
+                    <option value="ALL">Tất cả trạng thái</option>
+                    <option value="Chờ phân công">Chờ phân công</option>
+                    <option value="Đang đánh giá">Đang đánh giá</option>
+                  </select>
+                </div>
+              </div>
             </section>
             <section
               aria-label="Danh sách hồ sơ"
@@ -158,35 +282,48 @@ function ReviewerAssignmentsContent() {
                     </tr>
                   </thead>
                   <tbody className="divide-line-strong divide-y">
-                    {applications.map((application) => {
-                      const isSelected = selectedIds.includes(application.id);
-                      return (
-                        <tr key={application.id} className={isSelected ? 'bg-danger-soft/10' : ''}>
-                          <td className="px-4 py-3">
-                            <input
-                              type="checkbox"
-                              aria-label={`Chọn hồ sơ ${application.id}`}
-                              checked={isSelected}
-                              onChange={() => toggleApplication(application.id)}
-                              className="accent-accent size-[18px]"
-                            />
-                          </td>
-                          <td className="px-4 py-3 text-sm font-semibold">{application.id}</td>
-                          <td className="px-4 py-3 text-sm">{application.name}</td>
-                          <td className="text-fg-muted px-4 py-3 text-sm">{application.faculty}</td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`rounded-full px-2 py-1 text-[12px] font-semibold ${application.status === 'Chờ phân công' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-fg-muted'}`}
-                            >
-                              {application.status}
-                            </span>
-                          </td>
-                          <td className="text-fg-muted px-4 py-3 text-sm">
-                            {application.lecturer}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {filteredApplications.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-12 text-center text-xs text-slate-400">
+                          Không tìm thấy hồ sơ nào phù hợp với bộ lọc hiện tại.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredApplications.map((application) => {
+                        const isSelected = selectedIds.includes(application.id);
+                        return (
+                          <tr
+                            key={application.id}
+                            className={isSelected ? 'bg-danger-soft/10' : ''}
+                          >
+                            <td className="px-4 py-3">
+                              <input
+                                type="checkbox"
+                                aria-label={`Chọn hồ sơ ${application.id}`}
+                                checked={isSelected}
+                                onChange={() => toggleApplication(application.id)}
+                                className="accent-accent size-[18px]"
+                              />
+                            </td>
+                            <td className="px-4 py-3 text-sm font-semibold">{application.id}</td>
+                            <td className="px-4 py-3 text-sm">{application.name}</td>
+                            <td className="text-fg-muted px-4 py-3 text-sm">
+                              {application.faculty}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`rounded-full px-2 py-1 text-[12px] font-semibold ${application.status === 'Chờ phân công' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-fg-muted'}`}
+                              >
+                                {application.status}
+                              </span>
+                            </td>
+                            <td className="text-fg-muted px-4 py-3 text-sm">
+                              {application.lecturer}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>

@@ -57,7 +57,6 @@ export class AchievementsController {
   ): Promise<StudentAchievementResponse> {
     const { attachmentId, ...achievement } = dto;
     return this.achievementsService.createSubmitted(user, achievement, {
-      aiJobId: null,
       attachmentId,
       sourceFlow: 'MANUAL',
     });

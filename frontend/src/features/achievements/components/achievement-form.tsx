@@ -1,20 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileCheck2, FileUp, Globe, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { FileCheck2, FileUp, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
-import {
-  getLanguageCertificates,
-  getLanguageCertificateSchemes,
-  getLanguages,
-  previewNormalization,
-  type PreviewNormalizationResponse,
-} from '@/features/achievements/api/language-normalization.api';
 import type {
   AchievementAttachment,
   AchievementAttributeField,
@@ -263,15 +255,6 @@ export function AchievementForm({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
-  // Multi-tier language state
-  const [selectedLanguageCode, setSelectedLanguageCode] = useState('EN');
-  const [selectedCertificateCode, setSelectedCertificateCode] = useState('IELTS');
-  const [selectedSchemeCode, setSelectedSchemeCode] = useState('IELTS_OVERALL');
-  const [languageRawValue, setLanguageRawValue] = useState<string>('');
-  const [previewResult, setPreviewResult] = useState<PreviewNormalizationResponse | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-  const [isNormalizing, setIsNormalizing] = useState(false);
-
   const getFieldsForType = useCallback(
     (typeId: string) => {
       let fields: AchievementAttributeField[];
@@ -516,162 +499,10 @@ export function AchievementForm({
     }
   }, [selectedTypeId, achievement, setValue]);
 
-  const isLanguageCertificate =
-    activeType?.configurationType === 'LANGUAGE_CERTIFICATE' ||
-    activeType?.code === 'LANGUAGE_CERTIFICATE';
-
-  // Language queries - Cached for smooth, instant transitions
-  const { data: languages = [] } = useQuery({
-    queryKey: ['languages'],
-    queryFn: getLanguages,
-    enabled: isLanguageCertificate,
-    staleTime: 1000 * 60 * 60, // 1 hour cache
-    gcTime: 1000 * 60 * 60 * 24, // 24 hours
-  });
-
-  const { data: certificates = [] } = useQuery({
-    queryKey: ['language-certificates', selectedLanguageCode],
-    queryFn: () => getLanguageCertificates({ languageCode: selectedLanguageCode }),
-    enabled: isLanguageCertificate && Boolean(selectedLanguageCode),
-    staleTime: 1000 * 60 * 60,
-    gcTime: 1000 * 60 * 60 * 24,
-    placeholderData: keepPreviousData,
-  });
-
-  const { data: schemes = [] } = useQuery({
-    queryKey: ['language-schemes', selectedCertificateCode],
-    queryFn: () => getLanguageCertificateSchemes({ certificateCode: selectedCertificateCode }),
-    enabled: isLanguageCertificate && Boolean(selectedCertificateCode),
-    staleTime: 1000 * 60 * 60,
-    gcTime: 1000 * 60 * 60 * 24,
-    placeholderData: keepPreviousData,
-  });
-
-  // Auto sync active certificate when certificates list changes
-  useEffect(() => {
-    if (certificates.length > 0) {
-      const exists = certificates.some((c) => c.code === selectedCertificateCode);
-      if (!exists) {
-        setSelectedCertificateCode(certificates[0]!.code);
-      }
-    }
-  }, [certificates, selectedCertificateCode]);
-
-  // Auto sync active scheme when schemes list changes
-  useEffect(() => {
-    if (schemes.length > 0) {
-      const exists = schemes.some((s) => s.code === selectedSchemeCode);
-      if (!exists) {
-        setSelectedSchemeCode(schemes[0]!.code);
-      }
-    }
-  }, [schemes, selectedSchemeCode]);
-
-  const activeScheme = useMemo(
-    () => schemes.find((s) => s.code === selectedSchemeCode) || schemes[0] || null,
-    [schemes, selectedSchemeCode],
-  );
-
   const activeSchema = useMemo(
     () => getFieldsForType(selectedTypeId),
     [getFieldsForType, selectedTypeId],
   );
-
-  // Sync initial language attributes if editing
-  useEffect(() => {
-    if (achievement?.attributes && isLanguageCertificate) {
-      const attrs = achievement.attributes as Record<string, any>;
-      if (attrs.languageCode) {
-        setSelectedLanguageCode(attrs.languageCode);
-      }
-      if (attrs.certificateCode) {
-        setSelectedCertificateCode(attrs.certificateCode);
-      }
-      if (attrs.schemeCode) {
-        setSelectedSchemeCode(attrs.schemeCode);
-      }
-      if (attrs.score !== undefined) {
-        setLanguageRawValue(String(attrs.score));
-      }
-    }
-  }, [achievement, isLanguageCertificate]);
-
-  // Live Normalization Preview call (100% backend decision)
-  useEffect(() => {
-    if (!isLanguageCertificate || !activeScheme || !languageRawValue) {
-      setPreviewResult(null);
-      setPreviewError(null);
-      setIsNormalizing(false);
-      return;
-    }
-
-    // If user is typing a number, don't spam requests or flash errors on partial incomplete numbers
-    const numVal = Number(languageRawValue);
-    if (
-      activeScheme.valueType !== 'LEVEL' &&
-      !isNaN(numVal) &&
-      activeScheme.minScore !== null &&
-      activeScheme.minScore !== undefined &&
-      numVal < activeScheme.minScore &&
-      languageRawValue.length < String(activeScheme.minScore).length
-    ) {
-      setPreviewError(null);
-      return;
-    }
-
-    setIsNormalizing(true);
-    const timer = setTimeout(async () => {
-      try {
-        const res = await previewNormalization({
-          schemeCode: activeScheme.code,
-          value: languageRawValue,
-          targetFramework: 'CEFR',
-        });
-        setPreviewResult(res);
-        setPreviewError(null);
-
-        // Batch bind attributes without triggering validation loops
-        const langName =
-          languages.find((l) => l.code === selectedLanguageCode)?.name || selectedLanguageCode;
-        const certName =
-          certificates.find((c) => c.code === selectedCertificateCode)?.name ||
-          selectedCertificateCode;
-
-        setValue('attributes.language', langName, { shouldDirty: true });
-        setValue('attributes.languageCode', selectedLanguageCode, { shouldDirty: true });
-        setValue('attributes.certificate', certName, { shouldDirty: true });
-        setValue('attributes.languageCertificateCode', selectedCertificateCode, {
-          shouldDirty: true,
-        });
-        setValue('attributes.scheme', activeScheme.name, { shouldDirty: true });
-        setValue('attributes.schemeCode', activeScheme.code, { shouldDirty: true });
-        setValue('attributes.score', languageRawValue, { shouldDirty: true });
-        if (res.normalized) {
-          setValue('attributes.normalizedLevel', res.normalized.targetLevel, { shouldDirty: true });
-          setValue('attributes.rank', res.normalized.rank, { shouldDirty: true });
-        }
-      } catch (err: any) {
-        setPreviewResult(null);
-        setPreviewError(err?.response?.data?.message || 'Giá trị nhập chưa hợp lệ.');
-      } finally {
-        setIsNormalizing(false);
-      }
-    }, 350);
-
-    return () => {
-      clearTimeout(timer);
-      setIsNormalizing(false);
-    };
-  }, [
-    isLanguageCertificate,
-    activeScheme,
-    languageRawValue,
-    selectedLanguageCode,
-    selectedCertificateCode,
-    languages,
-    certificates,
-    setValue,
-  ]);
 
   const initializedEntityKeyRef = useRef<string | null>(null);
   const currentEntityKey = achievement?.id ?? (directSubmission ? 'direct-new' : 'new');
@@ -696,11 +527,6 @@ export function AchievementForm({
       );
       setSelectedFile(null);
       setUploadProgress(0);
-      if (!achievement) {
-        setLanguageRawValue('');
-        setPreviewResult(null);
-        setPreviewError(null);
-      }
     }
   }, [
     achievement,
@@ -810,38 +636,17 @@ export function AchievementForm({
     let numericValue = achievement?.numericValue ?? initialInput?.numericValue ?? undefined;
     let level = achievement?.level || initialInput?.level || undefined;
 
-    if (isLanguageCertificate) {
-      const certObj = certificates.find((c) => c.code === selectedCertificateCode);
-      const langObj = languages.find((l) => l.code === selectedLanguageCode);
-
-      let cleanCertName = certObj?.name || selectedCertificateCode;
-      if (cleanCertName.toUpperCase().includes('IELTS')) {
-        cleanCertName = 'IELTS';
-      } else if (cleanCertName.toUpperCase().includes('TOEIC')) {
-        cleanCertName = 'TOEIC';
-      } else if (cleanCertName.toUpperCase().includes('TOEFL')) {
-        cleanCertName = 'TOEFL';
-      } else if (cleanCertName.toUpperCase().includes('VSTEP')) {
-        cleanCertName = 'VSTEP';
+    if (typeCode === 'LANGUAGE_CERTIFICATE') {
+      title =
+        String(attrs.certificate || attrs.certificateName || attrs.title || '').trim() ||
+        activeType?.name ||
+        'Chứng chỉ ngoại ngữ';
+      issuer = String(attrs.issuer || attrs.organization || '').trim() || 'Đơn vị cấp chứng chỉ';
+      const rawScore = attrs.score ?? attrs.numericValue;
+      if (rawScore !== undefined && rawScore !== null && !isNaN(Number(rawScore))) {
+        numericValue = Number(rawScore);
       }
-
-      const langName =
-        langObj?.name || (selectedLanguageCode === 'EN' ? 'Tiếng Anh' : selectedLanguageCode);
-      // Format chuẩn: (Tiếng Anh) IELTS - ngôn ngữ ở trước, không gắn hậu tố điểm số vào title
-      title = `(${langName}) ${cleanCertName}`;
-      issuer = certObj?.issuer || 'Đơn vị tổ chức thi quốc tế';
-      if (!isNaN(Number(languageRawValue))) {
-        numericValue = Number(languageRawValue);
-      }
-      if (previewResult?.normalized) {
-        const targetLvl = previewResult.normalized.targetLevel;
-        const cefrRanks: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
-        const rank =
-          previewResult.normalized.rank > 0
-            ? previewResult.normalized.rank
-            : (cefrRanks[String(targetLvl).toUpperCase()] ?? 3);
-        level = `CEFR: ${targetLvl} (Bậc ${rank})`;
-      }
+      level = String(attrs.level || attrs.targetLevel || attrs.rank || '').trim() || undefined;
     } else if (typeCode === 'COMPETITION_AWARD') {
       const awardRank = attrs.AWARD_RANK || attrs.awardRank;
       const awardLevel = attrs.AWARD_LEVEL || attrs.awardLevel || attrs.competitionScope;
@@ -1017,7 +822,8 @@ export function AchievementForm({
             new Date().toISOString().slice(0, 10),
           achievementYear,
           numericValue,
-          textValue: isLanguageCertificate ? languageRawValue : undefined,
+          textValue:
+            attrs.level || attrs.textValue ? String(attrs.level || attrs.textValue) : undefined,
           level,
           attributes: cleanAttributes,
         },
@@ -1098,180 +904,9 @@ export function AchievementForm({
           )}
         </label>
 
-        {/* MULTI-TIER LANGUAGE CERTIFICATE SECTION */}
-        {isLanguageCertificate && (
-          <div className="border-line-strong bg-bg space-y-4 rounded-2xl border p-5 sm:col-span-2">
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-              <Globe className="text-accent size-5" />
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Thông tin Chứng chỉ Ngoại ngữ Chuẩn hóa
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  Hệ thống sẽ tự động đối sánh thang đo và chuẩn hóa sang Bậc CEFR / VN6 tương
-                  đương.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <span className={labelClassName}>1. NGÔN NGỮ *</span>
-                <select
-                  value={selectedLanguageCode}
-                  onChange={(e) => {
-                    setSelectedLanguageCode(e.target.value);
-                    setLanguageRawValue('');
-                    setPreviewResult(null);
-                    setPreviewError(null);
-                  }}
-                  className={inputClassName}
-                >
-                  {languages.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.name} ({lang.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <span className={labelClassName}>2. LOẠI CHỨNG CHỈ *</span>
-                <select
-                  value={selectedCertificateCode}
-                  onChange={(e) => {
-                    setSelectedCertificateCode(e.target.value);
-                    setLanguageRawValue('');
-                    setPreviewResult(null);
-                    setPreviewError(null);
-                  }}
-                  className={inputClassName}
-                >
-                  {certificates.map((cert) => (
-                    <option key={cert.code} value={cert.code}>
-                      {cert.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {schemes.length > 1 && (
-                <div className="sm:col-span-2">
-                  <span className={labelClassName}>THANG ĐO ĐÁNH GIÁ *</span>
-                  <select
-                    value={selectedSchemeCode}
-                    onChange={(e) => {
-                      setSelectedSchemeCode(e.target.value);
-                      setLanguageRawValue('');
-                      setPreviewResult(null);
-                      setPreviewError(null);
-                    }}
-                    className={inputClassName}
-                  >
-                    {schemes.map((scheme) => (
-                      <option key={scheme.code} value={scheme.code}>
-                        {scheme.name} ({scheme.valueType})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-
-            {/* Dynamic Value Input depending on scheme.valueType */}
-            {activeScheme && (
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className={labelClassName}>3. ĐIỂM SỐ HOẶC CẤP BẬC ĐẠT ĐƯỢC *</span>
-                  {isNormalizing && (
-                    <span className="text-accent flex items-center gap-1.5 text-[11px] font-medium">
-                      <LoaderCircle className="size-3.5 animate-spin" /> Đang đối sánh...
-                    </span>
-                  )}
-                </div>
-
-                {activeScheme.valueType === 'LEVEL' && activeScheme.allowedLevels?.length ? (
-                  <select
-                    value={languageRawValue}
-                    onChange={(e) => setLanguageRawValue(e.target.value)}
-                    className={inputClassName}
-                  >
-                    <option value="">Chọn cấp bậc đạt được</option>
-                    {activeScheme.allowedLevels.map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="number"
-                    step={
-                      activeScheme.step !== null && activeScheme.step !== undefined
-                        ? activeScheme.step
-                        : 'any'
-                    }
-                    min={
-                      activeScheme.minScore !== null && activeScheme.minScore !== undefined
-                        ? activeScheme.minScore
-                        : undefined
-                    }
-                    max={
-                      activeScheme.maxScore !== null && activeScheme.maxScore !== undefined
-                        ? activeScheme.maxScore
-                        : undefined
-                    }
-                    value={languageRawValue}
-                    onChange={(e) => setLanguageRawValue(e.target.value)}
-                    placeholder={`Nhập điểm (từ ${activeScheme.minScore ?? 0} đến ${activeScheme.maxScore ?? 100})`}
-                    className={inputClassName}
-                  />
-                )}
-
-                {activeScheme.minScore !== null && activeScheme.minScore !== undefined && (
-                  <span className="mt-1 block text-[11px] font-medium text-slate-500">
-                    Giới hạn hợp lệ: Từ {activeScheme.minScore} đến {activeScheme.maxScore} (Bước
-                    nhảy: {activeScheme.step || 'tùy ý'})
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Live Normalization Preview Badge (100% Backend Decision) */}
-            {previewResult?.normalized ? (
-              <div className="from-accent to-accent-strong flex items-center justify-between rounded-xl bg-gradient-to-r p-4 text-white shadow-xs">
-                <div className="flex items-center gap-3">
-                  <Sparkles className="size-6 shrink-0 text-amber-300" />
-                  <div>
-                    <span className="block text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-                      KẾT QUẢ QUY ĐỔI CHUẨN HÓA
-                    </span>
-                    <div className="mt-0.5 flex items-baseline gap-2">
-                      <span className="font-mono text-xl font-black text-white">
-                        {previewResult.normalized.framework}: {previewResult.normalized.targetLevel}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : previewError ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
-                {previewError}
-              </div>
-            ) : null}
-          </div>
-        )}
-
         {/* Dynamic schema fields configured for this type (rendered together with all input fields) */}
         {activeSchema.length > 0 && (
           <div className="space-y-3 pt-1 sm:col-span-2">
-            {isLanguageCertificate && (
-              <div className="border-t border-slate-200 pt-4">
-                <span className="mb-3 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                  THÔNG TIN CHI TIẾT
-                </span>
-              </div>
-            )}
             <CriterionFormRenderer
               fields={activeSchema}
               layout={criterion?.formLayout}

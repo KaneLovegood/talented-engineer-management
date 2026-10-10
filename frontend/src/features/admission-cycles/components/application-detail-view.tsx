@@ -831,39 +831,37 @@ export function ApplicationDetailView() {
     <main className="bg-bg text-fg min-h-dvh transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <BackButton
               fallbackUrl={`/dashboard/admission-cycles/${cycleId}/applications`}
               title="Quay lại danh sách hồ sơ"
+              className="size-8 rounded-lg"
             />
             <div className="min-w-0">
-              {cycleName ? (
-                <p className="truncate text-xs font-medium text-slate-500 sm:text-sm">
-                  {cycleName}
-                </p>
-              ) : null}
-              <h1 className="text-accent mt-0.5 truncate text-xl font-bold tracking-tight sm:text-2xl">
-                Chi tiết hồ sơ — {fullName}
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                {cycleName ? <span className="font-medium text-slate-600">{cycleName}</span> : null}
+                {cycleName && studentMetaParts.length > 0 ? <span>·</span> : null}
+                {studentMetaParts.length > 0 ? (
+                  <span className="font-mono text-slate-600">{studentMetaParts.join(' · ')}</span>
+                ) : null}
+              </div>
+              <h1 className="mt-0.5 truncate text-base font-bold text-slate-900 sm:text-lg">
+                Chi tiết hồ sơ: <span className="text-accent font-semibold">{fullName}</span>
               </h1>
-              {studentMetaParts.length > 0 ? (
-                <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm">
-                  {studentMetaParts.join(' · ')}
-                </p>
-              ) : null}
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             <span
               title={`Tạm tính (gồm cả tiêu chí chưa đạt): ${previewTotalScore.toFixed(2)}đ. Điểm đạt chỉ cộng tiêu chí Đạt.`}
-              className="rounded-full bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#1a428a]"
+              className="inline-flex items-center rounded-lg border border-blue-200/80 bg-blue-50/70 px-2 py-1 font-mono text-xs font-bold text-[#1a428a]"
             >
               Điểm đạt: {validTotalScore.toFixed(2)}đ
             </span>
             {deductedPoints > 0 ? (
               <span
                 title="Điểm tạm trừ do có tiêu chí Không đạt / Cần bổ sung (0đ). Sẽ cộng lại khi bổ sung và được duyệt Đạt."
-                className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500"
               >
                 Tạm trừ {deductedPoints.toFixed(2)}đ
               </span>
@@ -874,7 +872,7 @@ export function ApplicationDetailView() {
                   ? 'Trạng thái tổng hợp theo kết quả duyệt từng tiêu chí'
                   : 'Trạng thái hồ sơ'
               }
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+              className={`inline-flex items-center rounded-lg border px-2 py-1 text-xs font-semibold ${
                 progressPill
                   ? progressPill.className
                   : 'border-amber-200 bg-amber-50 text-amber-800'

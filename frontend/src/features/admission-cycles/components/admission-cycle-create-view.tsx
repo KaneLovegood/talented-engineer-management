@@ -20,6 +20,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import {
   admissionCycleErrorMessage,
   createAdmissionCycle,
@@ -325,19 +326,12 @@ export function AdmissionCycleCreateView() {
     <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
-              <CalendarPlus className="size-4.5 sm:size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
-                Tạo đợt xét duyệt
-              </h1>
-            </div>
-          </div>
-          <BackButton fallbackUrl="/dashboard/admission-cycles" />
-        </div>
+        <PageHeader
+          backButton={<BackButton fallbackUrl="/dashboard/admission-cycles" />}
+          icon={CalendarPlus}
+          title="Tạo đợt xét tuyển mới"
+          subtitle="Thiết lập kế hoạch tuyển sinh, thời hạn nhận hồ sơ và tiêu chí xét tuyển"
+        />
 
         {/* Error Alert */}
         {errorMessage && (

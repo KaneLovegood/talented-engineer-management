@@ -6,23 +6,29 @@ import {
   BarChart3,
   CalendarDays,
   CalendarRange,
+  ChevronDown,
   Clock,
   Edit3,
   Eye,
   FileCheck2,
   FileText,
   GraduationCap,
+  LayoutDashboard,
   type LucideIcon,
   Megaphone,
   Plus,
+  RotateCcw,
+  Search,
   Sparkles,
   UsersRound,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import {
   getAdmissionCycles,
   getMyApplications,
@@ -269,9 +275,42 @@ function StudentDashboardContent() {
     return false;
   });
 
+  const [appSearchQuery, setAppSearchQuery] = useState('');
+  const [appStatusFilter, setAppStatusFilter] = useState('ALL');
+
+  const filteredApplications = useMemo(() => {
+    const q = appSearchQuery.trim().toLowerCase();
+    return applications.filter((app) => {
+      const matchingCycle = cycles.find((c) => c.id === app.cycleId);
+      const cycleName = (app.cycleName || matchingCycle?.name || '').toLowerCase();
+      const programName = (app.programName || matchingCycle?.programName || '').toLowerCase();
+      const facultyName = (app.facultyName || matchingCycle?.facultyName || '').toLowerCase();
+
+      const matchesSearch =
+        !q || cycleName.includes(q) || programName.includes(q) || facultyName.includes(q);
+
+      const matchesStatus = appStatusFilter === 'ALL' || app.status === appStatusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [applications, cycles, appSearchQuery, appStatusFilter]);
+
+  const hasAppFilters = Boolean(appSearchQuery.trim()) || appStatusFilter !== 'ALL';
+
+  const handleResetAppFilters = () => {
+    setAppSearchQuery('');
+    setAppStatusFilter('ALL');
+  };
+
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        <PageHeader
+          icon={LayoutDashboard}
+          title="Tổng quan xét tuyển"
+          subtitle="Theo dõi thông tin các đợt tuyển sinh KSTN đang mở và tiến độ hồ sơ của bạn"
+        />
+
         {/* SECTION 1: Active Admission Cycles for Student */}
         <section aria-labelledby="cycles-section-title" className="space-y-2">
           <div className="flex items-center justify-between">
@@ -383,21 +422,88 @@ function StudentDashboardContent() {
         </section>
 
         {/* SECTION 2: My Submitted Applications Status */}
-        <section aria-labelledby="applications-section-title" className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2
-              id="applications-section-title"
-              className="text-accent flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold"
-            >
-              <FileCheck2 className="text-accent size-5" />
-              Hồ sơ đã nộp
-            </h2>
+        <section aria-labelledby="applications-section-title" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2
+                id="applications-section-title"
+                className="text-accent flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold"
+              >
+                <FileCheck2 className="text-accent size-5" />
+                Hồ sơ đã nộp
+              </h2>
+              {applications.length > 0 && (
+                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                  {filteredApplications.length === applications.length
+                    ? `${applications.length} hồ sơ`
+                    : `${filteredApplications.length} / ${applications.length} hồ sơ`}
+                </span>
+              )}
+            </div>
             <Link href="/dashboard/applications">
               <Button variant="outline" size="sm" className="text-xs font-semibold text-slate-700">
                 Xem tất cả hồ sơ <ArrowRight className="ml-1 size-3.5" />
               </Button>
             </Link>
           </div>
+
+          {applications.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+              <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2.5">
+                {/* Search */}
+                <div className="relative max-w-sm min-w-[200px] flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={appSearchQuery}
+                    onChange={(e) => setAppSearchQuery(e.target.value)}
+                    placeholder="Tìm theo đợt, chương trình, khoa..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/50 pr-7 pl-8.5 text-xs font-medium text-slate-700 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  {appSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setAppSearchQuery('')}
+                      className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:text-slate-600"
+                      title="Xóa tìm kiếm"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Status select */}
+                <div className="relative min-w-[160px]">
+                  <select
+                    value={appStatusFilter}
+                    onChange={(e) => setAppStatusFilter(e.target.value)}
+                    className="h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-slate-50/50 pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    <option value="ALL">Tất cả trạng thái</option>
+                    {Object.entries(studentStatusDisplay).map(([key, config]) => (
+                      <option key={key} value={key}>
+                        {config.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+                </div>
+              </div>
+
+              {hasAppFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetAppFilters}
+                  className="h-8 gap-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>Đặt lại bộ lọc</span>
+                </Button>
+              )}
+            </div>
+          )}
 
           <div className="border-line-strong/40 overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
             {applications.length === 0 ? (
@@ -420,6 +526,26 @@ function StudentDashboardContent() {
                   </Link>
                 </div>
               </div>
+            ) : filteredApplications.length === 0 ? (
+              <div className="p-8 text-center">
+                <FileText className="mx-auto mb-2 size-8 text-slate-400" />
+                <p className="text-sm font-semibold text-slate-700">Không tìm thấy hồ sơ phù hợp</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Không có hồ sơ nào khớp với bộ lọc và từ khóa tìm kiếm hiện tại của bạn.
+                </p>
+                <div className="mt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResetAppFilters}
+                    className="gap-1.5 rounded-lg border-slate-300 text-xs font-semibold text-slate-700"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>Đặt lại bộ lọc</span>
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[750px] border-collapse text-left">
@@ -434,7 +560,7 @@ function StudentDashboardContent() {
                     </tr>
                   </thead>
                   <tbody className="divide-line-strong/20 divide-y text-xs">
-                    {applications.map((app, idx) => {
+                    {filteredApplications.map((app, idx) => {
                       const matchingCycle = cycles.find((c) => c.id === app.cycleId);
                       const cycleDisplayName =
                         app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
@@ -673,44 +799,37 @@ function StaffDashboardContent() {
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="dashboard-title" className="space-y-8">
           {/* Top Title & Actions Bar */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1
-                id="dashboard-title"
-                className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10"
-              >
-                Tổng quan hệ thống
-              </h1>
-              <p className="text-fg-muted mt-1 text-sm leading-5">
-                Theo dõi dữ liệu thực tế chương trình KSTN, đợt xét tuyển và tiến độ hồ sơ sinh viên
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link href="/dashboard/applications">
-                <Button className="bg-accent hover:bg-accent-strong gap-2 rounded-xl px-4 py-2 font-semibold text-white shadow-xs">
-                  <FileCheck2 className="size-4" />
-                  <span>Thẩm định hồ sơ</span>
-                  {pendingReviewCount > 0 && (
-                    <span className="py-0.2 ml-1 rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-slate-900">
-                      {pendingReviewCount}
-                    </span>
-                  )}
-                </Button>
-              </Link>
-              {canCreateCycle && (
-                <Link href="/dashboard/cycles">
-                  <Button
-                    variant="outline"
-                    className="gap-2 rounded-xl border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                  >
-                    <Plus className="size-4" />
-                    <span>Đợt xét tuyển</span>
+          <PageHeader
+            icon={LayoutDashboard}
+            title="Tổng quan hệ thống"
+            subtitle="Theo dõi dữ liệu thực tế chương trình KSTN, đợt xét tuyển và tiến độ hồ sơ sinh viên"
+            actions={
+              <>
+                <Link href="/dashboard/applications">
+                  <Button className="bg-accent hover:bg-accent-strong h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs">
+                    <FileCheck2 className="size-3.5" />
+                    <span>Thẩm định hồ sơ</span>
+                    {pendingReviewCount > 0 && (
+                      <span className="ml-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+                        {pendingReviewCount}
+                      </span>
+                    )}
                   </Button>
                 </Link>
-              )}
-            </div>
-          </div>
+                {canCreateCycle && (
+                  <Link href="/dashboard/cycles">
+                    <Button
+                      variant="outline"
+                      className="h-8 gap-1.5 rounded-lg border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Đợt xét tuyển</span>
+                    </Button>
+                  </Link>
+                )}
+              </>
+            }
+          />
 
           {/* Metric Cards Grid */}
           <section

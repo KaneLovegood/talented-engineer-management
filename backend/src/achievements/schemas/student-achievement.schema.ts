@@ -13,7 +13,7 @@ export class StudentAchievementEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, required: true, type: String })
+  @Prop({ required: true, type: String })
   studentId!: string;
 
   @Prop({ index: true, ref: 'AchievementTypeEntity', required: true, type: String })
@@ -57,15 +57,12 @@ export class StudentAchievementEntity {
 
   @Prop({
     default: 'MANUAL',
-    enum: ['MANUAL', 'AI_ASSISTED'],
+    enum: ['MANUAL'],
     index: true,
     required: true,
     type: String,
   })
-  sourceFlow!: 'MANUAL' | 'AI_ASSISTED';
-
-  @Prop({ default: null, type: String })
-  aiJobId!: string | null;
+  sourceFlow!: 'MANUAL';
 
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
@@ -83,7 +80,3 @@ export class StudentAchievementEntity {
 export type StudentAchievementDocument = HydratedDocument<StudentAchievementEntity>;
 export const StudentAchievementSchema = SchemaFactory.createForClass(StudentAchievementEntity);
 StudentAchievementSchema.index({ studentId: 1, updatedAt: -1 });
-StudentAchievementSchema.index(
-  { aiJobId: 1 },
-  { unique: true, partialFilterExpression: { aiJobId: { $type: 'string' } } },
-);

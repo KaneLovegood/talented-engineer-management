@@ -1,4 +1,0 @@
-interface:
-  display_name: "Talent PDF Worker"
-  short_description: "PDF OCR extraction worker guidance"
-  default_prompt: "Use $talent-pdf-worker to design or maintain the PDF extraction worker."

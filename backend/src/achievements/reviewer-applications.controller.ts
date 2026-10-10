@@ -140,6 +140,17 @@ export class ReviewerApplicationsController {
     return this.achievementsService.updateApplicationStatus(user, id, dto);
   }
 
+  @Post('reconcile')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  reconcileApplicationAttachedAchievements(
+    @Body() dto?: { dryRun?: boolean; limit?: number },
+  ): Promise<any> {
+    return this.achievementsService.reconcileApplicationAttachedAchievements({
+      dryRun: dto?.dryRun ?? true,
+      limit: dto?.limit,
+    });
+  }
+
   @Post(':id/enroll')
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   enroll(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {

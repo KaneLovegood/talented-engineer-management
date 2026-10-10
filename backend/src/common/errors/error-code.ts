@@ -55,8 +55,7 @@ export enum ErrorCode {
   APPLICATION_ALREADY_SUBMITTED = 'APPLICATION_ALREADY_SUBMITTED',
   APPLICATION_LOCKED = 'APPLICATION_LOCKED',
 
-  // Extraction & Storage
-  EXTRACTION_JOB_NOT_FOUND = 'EXTRACTION_JOB_NOT_FOUND',
+  // Storage
   FILE_NOT_FOUND = 'FILE_NOT_FOUND',
   FILE_UPLOAD_FAILED = 'FILE_UPLOAD_FAILED',
   STORAGE_OPERATION_FAILED = 'STORAGE_OPERATION_FAILED',
@@ -235,10 +234,6 @@ export const ERROR_DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     message: 'Hồ sơ đang trong quá trình chấm hoặc đã chốt kết quả.',
   },
 
-  [ErrorCode.EXTRACTION_JOB_NOT_FOUND]: {
-    status: HttpStatus.NOT_FOUND,
-    message: 'Không tìm thấy tiến trình trích xuất minh chứng.',
-  },
   [ErrorCode.FILE_NOT_FOUND]: {
     status: HttpStatus.NOT_FOUND,
     message: 'Không tìm thấy tệp minh chứng yêu cầu.',

@@ -8,6 +8,7 @@ export interface PermissionRequirement {
   permission: string;
   scopeField?: string;
   scopeRequired?: RbacScope;
+  anyOf?: string[];
 }
 
 export const RequirePermission = (
@@ -19,6 +20,14 @@ export const RequirePermission = (
       permission,
       scopeField: options?.scopeField,
       scopeRequired: options?.scopeRequired,
+    },
+  ]);
+
+export const RequireAnyPermission = (...permissions: string[]) =>
+  SetMetadata(REQUIRED_PERMISSIONS_KEY, [
+    {
+      permission: permissions[0] ?? '',
+      anyOf: permissions,
     },
   ]);
 

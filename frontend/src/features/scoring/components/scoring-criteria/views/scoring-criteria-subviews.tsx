@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   BookOpenCheck,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Eye,
   Layers,
@@ -31,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -161,19 +163,12 @@ export function ScoringCriteriaCreateView({
 }) {
   return (
     <Page>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
-            <Plus className="size-4.5 sm:size-5" />
-          </div>
-          <div>
-            <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
-              Tạo bộ tiêu chí mới
-            </h1>
-          </div>
-        </div>
-        <BackButton onClick={onCancel} title="Quay lại danh sách" />
-      </div>
+      <PageHeader
+        backButton={<BackButton onClick={onCancel} title="Quay lại danh sách" />}
+        icon={Plus}
+        title="Tạo bộ tiêu chí mới"
+        subtitle="Thiết lập thông tin và cấu hình ban đầu cho bộ tiêu chí đánh giá"
+      />
       <RuleSetSetup
         initialSystemTemplateId={initialSystemTemplateId}
         initialTemplateKind={initialTemplateKind}
@@ -509,28 +504,23 @@ export function ScoringCriteriaManagerList({
   return (
     <Page>
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <ClipboardList className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-              Tiêu chí đánh giá
-            </h1>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          {canCreate ? (
+      <PageHeader
+        icon={ClipboardList}
+        title="Tiêu chí đánh giá"
+        subtitle="Quản lý danh sách và cấu hình các bộ tiêu chí đánh giá Kỹ sư Tài năng"
+        actions={
+          canCreate ? (
             canManageSystemTemplates ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   type="button"
                   title="Tùy chọn tạo mới"
                   aria-label="Tùy chọn tạo mới"
-                  className="bg-accent hover:bg-accent-strong grid size-10 cursor-pointer place-items-center rounded-xl text-white shadow-xs transition-all"
+                  className="bg-accent hover:bg-accent-strong inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
                 >
-                  <Plus className="size-5" />
+                  <Plus className="size-3.5" />
+                  <span>Tạo mới</span>
+                  <ChevronDown className="size-3.5 opacity-80" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="bottom" align="end" className="w-56">
                   <DropdownMenuLabel>Tùy chọn tạo mới</DropdownMenuLabel>
@@ -550,14 +540,15 @@ export function ScoringCriteriaManagerList({
                 onClick={() => onCreate()}
                 title="Tạo bộ tiêu chí mới"
                 aria-label="Tạo bộ tiêu chí mới"
-                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
               >
-                <Plus className="size-5" />
+                <Plus className="size-3.5" />
+                <span>Tạo bộ tiêu chí</span>
               </Button>
             )
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
       {topNav}
 

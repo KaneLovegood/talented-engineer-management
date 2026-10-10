@@ -20,6 +20,7 @@ import React, { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -50,6 +51,7 @@ export function AdmissionCyclesView() {
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
+  const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<AdmissionCycleStatus | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -67,6 +69,7 @@ export function AdmissionCyclesView() {
         cohort: selectedCohort === 'ALL' ? undefined : selectedCohort,
         limit: ITEMS_PER_PAGE,
         page,
+        programId: selectedProgram === 'ALL' ? undefined : selectedProgram,
         q: searchQuery.trim() || undefined,
         status: activeTab === 'ALL' ? undefined : activeTab,
         type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
@@ -78,15 +81,21 @@ export function AdmissionCyclesView() {
   const programs = programsQuery.data ?? [];
   const programMap = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
 
-  const currentYear = new Date().getFullYear();
+  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
+  const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
+
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
-    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-      set.add(`K${y}`);
-    }
     for (const p of programs) {
       if (p.entryCohortCode) {
-        set.add(p.entryCohortCode.trim().toUpperCase());
+        const val = p.entryCohortCode.trim().toUpperCase();
+        set.add(val.startsWith('K') ? val : `K${val}`);
+      }
+    }
+    for (const c of cycles) {
+      const match = c.name?.match(/K\d+/i);
+      if (match) {
+        set.add(match[0].toUpperCase());
       }
     }
     return Array.from(set).sort((a, b) => {
@@ -94,14 +103,11 @@ export function AdmissionCyclesView() {
       const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
       return numB - numA;
     });
-  }, [programs, currentYear]);
-
-  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
-  const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
+  }, [programs, cycles]);
 
   React.useEffect(() => {
     setPage(1);
-  }, [searchQuery, selectedCohort, activeTab, selectedType]);
+  }, [searchQuery, selectedCohort, selectedProgram, activeTab, selectedType]);
 
   React.useEffect(() => {
     if (page > totalPages && totalPages > 0) {
@@ -110,12 +116,16 @@ export function AdmissionCyclesView() {
   }, [page, totalPages]);
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) || selectedCohort !== 'ALL' || selectedType !== 'ALL';
+    Boolean(searchQuery.trim()) ||
+    selectedCohort !== 'ALL' ||
+    selectedProgram !== 'ALL' ||
+    selectedType !== 'ALL';
 
   const handleResetFilters = () => {
     setPage(1);
     setSearchQuery('');
     setSelectedCohort('ALL');
+    setSelectedProgram('ALL');
     setSelectedType('ALL');
   };
 
@@ -128,31 +138,26 @@ export function AdmissionCyclesView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <CalendarDays className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Đợt xét duyệt
-              </h1>
-            </div>
-          </div>
-
-          {hasCreatePermission && (
-            <Button
-              nativeButton={false}
-              render={<Link href="/dashboard/admission-cycles/new" />}
-              title="Tạo đợt xét duyệt"
-              aria-label="Tạo đợt xét duyệt"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <Plus className="size-5" />
-            </Button>
-          )}
-        </div>
+        {/* Page Header */}
+        <PageHeader
+          icon={CalendarDays}
+          title="Đợt xét tuyển KSTN"
+          subtitle="Quản lý kế hoạch, chỉ tiêu và thời hạn các đợt tuyển sinh Kỹ sư Tài năng"
+          actions={
+            hasCreatePermission ? (
+              <Button
+                nativeButton={false}
+                render={<Link href="/dashboard/admission-cycles/new" />}
+                title="Tạo đợt xét tuyển"
+                aria-label="Tạo đợt xét tuyển"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+              >
+                <Plus className="size-3.5" />
+                <span>Tạo đợt xét tuyển</span>
+              </Button>
+            ) : null
+          }
+        />
 
         {/* Top Navigation Tabs by cycle status */}
         <div
@@ -190,7 +195,7 @@ export function AdmissionCyclesView() {
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
+              Bộ lọc đợt xét tuyển
             </span>
             {isFilterActive && (
               <Button
@@ -204,10 +209,9 @@ export function AdmissionCyclesView() {
               </Button>
             )}
           </div>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-4">
+            <div className="relative sm:col-span-2 lg:col-span-3">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -221,8 +225,25 @@ export function AdmissionCyclesView() {
               />
             </div>
 
+            {/* Program Select */}
+            <div className="lg:col-span-3">
+              <select
+                value={selectedProgram}
+                onChange={(e) => setSelectedProgram(e.target.value)}
+                aria-label="Lọc theo chương trình"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả chương trình</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Cohort Select */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-3">
               <select
                 value={selectedCohort}
                 onChange={(e) => setSelectedCohort(e.target.value)}
@@ -239,7 +260,7 @@ export function AdmissionCyclesView() {
             </div>
 
             {/* Cycle Type Select */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-3">
               <select
                 id="cycle-type-filter"
                 value={selectedType}

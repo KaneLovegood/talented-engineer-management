@@ -8,10 +8,8 @@ import {
   ArrowUpDown,
   Bell,
   BellRing,
-  BookOpen,
   Calendar,
   CheckCircle,
-  Clock,
   Edit,
   Eye,
   FileDown,
@@ -19,6 +17,7 @@ import {
   Mail,
   Phone,
   RefreshCw,
+  RotateCcw,
   Search,
   UserMinus,
   Users,
@@ -31,6 +30,7 @@ import React, { useMemo, useState } from 'react';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
@@ -71,6 +71,9 @@ export function ProgramClassDetailView() {
 
   // Search & Pagination states
   const [searchQuery, setSearchQuery] = useState('');
+  const [contactFilter, setContactFilter] = useState<
+    'ALL' | 'HAS_EMAIL' | 'NO_EMAIL' | 'HAS_PHONE' | 'NO_PHONE'
+  >('ALL');
   const [currentPage, setCurrentPage] = useState(1);
 
   // Queries
@@ -212,11 +215,29 @@ export function ProgramClassDetailView() {
     }
   };
 
+  const filteredStudents = useMemo(() => {
+    return students.filter((st) => {
+      if (contactFilter === 'HAS_EMAIL' && !st.institutionalEmail) {
+        return false;
+      }
+      if (contactFilter === 'NO_EMAIL' && Boolean(st.institutionalEmail)) {
+        return false;
+      }
+      if (contactFilter === 'HAS_PHONE' && !st.phone) {
+        return false;
+      }
+      if (contactFilter === 'NO_PHONE' && Boolean(st.phone)) {
+        return false;
+      }
+      return true;
+    });
+  }, [students, contactFilter]);
+
   const sortedStudents = useMemo(() => {
     if (!sortColumn) {
-      return students;
+      return filteredStudents;
     }
-    return [...students].sort((a, b) => {
+    return [...filteredStudents].sort((a, b) => {
       let valA = '';
       let valB = '';
       if (sortColumn === 'studentCode') {
@@ -238,7 +259,7 @@ export function ProgramClassDetailView() {
       const cmp = valA.localeCompare(valB, 'vi', { numeric: true, sensitivity: 'base' });
       return sortDirection === 'asc' ? cmp : -cmp;
     });
-  }, [students, sortColumn, sortDirection]);
+  }, [filteredStudents, sortColumn, sortDirection]);
 
   const renderSortIcon = (columnKey: string) => {
     if (sortColumn !== columnKey) {
@@ -331,79 +352,37 @@ export function ProgramClassDetailView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
-        {/* Navigation Back Button */}
-        <div>
-          <BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />
-        </div>
-
-        {/* Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 lg:p-7">
-          {/* Top Section: Class Icon, Name, and Status Badges */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <div className="bg-accent/10 text-accent ring-accent/20 grid size-12 shrink-0 place-items-center rounded-xl ring-1 sm:size-14">
-                <GraduationCap className="size-6 sm:size-7" />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-[family-name:var(--font-hanken)] text-xl font-bold tracking-tight text-slate-900 sm:text-2xl lg:text-3xl">
-                    {currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
-                  </h1>
-                  {currentClass?.code &&
-                    currentClass.name &&
-                    currentClass.name !== currentClass.code && (
-                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
-                        {currentClass.code}
-                      </span>
-                    )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {currentClass?.isAnnounced ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                      <CheckCircle className="size-3.5 text-emerald-600" />
-                      <span>
-                        Đã công bố (
-                        {currentClass.announcedAt
-                          ? new Date(currentClass.announcedAt).toLocaleDateString('vi-VN')
-                          : 'Đã chốt'}
-                        )
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
-                      <Clock className="size-3.5 text-amber-600" />
-                      <span>Chưa công bố (Bản nháp)</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Section: Quick Info / Chips on left & Actions on right */}
-          <div className="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between">
-            {/* Metadata Chips */}
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-                <BookOpen className="size-3.5 text-slate-400" />
-                <span>{program.name}</span>
-                {!isCohortInProgramName && program.entryCohortCode && (
-                  <span className="text-slate-400">• Khóa {program.entryCohortCode}</span>
+        {/* Page Header */}
+        <PageHeader
+          backButton={<BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />}
+          icon={GraduationCap}
+          title={currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
+          subtitle={`${program.name} · Khoa ${program.facultyName || program.majorName || 'KSTN'} · Sĩ số: ${pagination?.total ?? students.length}${currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên`}
+          badge={
+            <>
+              {currentClass?.code &&
+                currentClass.name &&
+                currentClass.name !== currentClass.code && (
+                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
+                    {currentClass.code}
+                  </span>
                 )}
-              </div>
-
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-slate-600">
-                <Users className="size-3.5 text-slate-400" />
-                <span>Sĩ số:</span>
-                <strong className="font-semibold text-slate-900">
-                  {pagination?.total ?? students.length}
-                  {currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên chính thức
-                </strong>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              {currentClass?.isAnnounced && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                  <CheckCircle className="size-3.5 text-emerald-600" />
+                  <span>
+                    Đã công bố (
+                    {currentClass.announcedAt
+                      ? new Date(currentClass.announcedAt).toLocaleDateString('vi-VN')
+                      : 'Đã chốt'}
+                    )
+                  </span>
+                </span>
+              )}
+            </>
+          }
+          actions={
+            <>
               {canManageClasses &&
                 currentClass &&
                 (!currentClass.isAnnounced ? (
@@ -411,9 +390,9 @@ export function ProgramClassDetailView() {
                     type="button"
                     onClick={() => setIsAnnounceModalOpen(true)}
                     disabled={announceMutation.isPending || students.length === 0}
-                    className="h-9 bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 sm:text-sm"
+                    className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
                   >
-                    <Bell className="mr-1.5 size-4" /> Chốt danh sách & Thông báo cho sinh viên
+                    <Bell className="mr-1.5 size-3.5" /> Công bố danh sách
                   </Button>
                 ) : (
                   <Button
@@ -421,7 +400,7 @@ export function ProgramClassDetailView() {
                     variant="outline"
                     onClick={() => setIsAnnounceModalOpen(true)}
                     disabled={announceMutation.isPending}
-                    className="h-9 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
+                    className="h-8 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     title="Gửi lại thông báo cho sinh viên"
                   >
                     <BellRing className="mr-1.5 size-3.5 text-slate-500" /> Gửi lại thông báo
@@ -433,10 +412,10 @@ export function ProgramClassDetailView() {
                   variant="outline"
                   onClick={() => void handleOpenExportPdf()}
                   disabled={isPreparingExport || students.length === 0}
-                  className="h-9 border-rose-200 bg-rose-50/70 px-3.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:text-sm"
+                  className="h-8 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100 hover:text-rose-800"
                 >
-                  <FileDown className="mr-1.5 size-4 text-rose-600" />
-                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất PDF (Phụ lục 2)'}
+                  <FileDown className="mr-1.5 size-3.5 text-rose-600" />
+                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất PDF'}
                 </Button>
               )}
               {canManageClasses && currentClass && (
@@ -444,25 +423,40 @@ export function ProgramClassDetailView() {
                   type="button"
                   variant="outline"
                   onClick={() => setIsEditClassModalOpen(true)}
-                  className="h-9 border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:text-sm"
+                  className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
                 >
-                  <Edit className="mr-1.5 size-3.5 text-slate-600 sm:size-4" /> Tùy chỉnh thông tin
+                  <Edit className="mr-1.5 size-3.5 text-slate-600" /> Tùy chỉnh thông tin
                 </Button>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
+              Bộ lọc danh sách sinh viên
             </span>
+            {(searchQuery.trim() !== '' || contactFilter !== 'ALL') && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setSearchQuery('');
+                  setContactFilter('ALL');
+                  setCurrentPage(1);
+                }}
+                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
+              >
+                <RotateCcw className="size-3" />
+                Xóa bộ lọc
+              </Button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="relative sm:col-span-2 lg:col-span-10">
+            <div className="relative sm:col-span-2 lg:col-span-6">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -478,6 +472,21 @@ export function ProgramClassDetailView() {
                 aria-label="Tìm kiếm sinh viên trong lớp"
                 className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
               />
+            </div>
+
+            <div className="lg:col-span-4">
+              <select
+                value={contactFilter}
+                onChange={(e) => setContactFilter(e.target.value as any)}
+                aria-label="Lọc theo thông tin liên lạc"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả thông tin liên lạc</option>
+                <option value="HAS_EMAIL">Đã có Email</option>
+                <option value="NO_EMAIL">Chưa có Email</option>
+                <option value="HAS_PHONE">Đã có Số điện thoại</option>
+                <option value="NO_PHONE">Chưa có Số điện thoại</option>
+              </select>
             </div>
 
             <div className="lg:col-span-2">
@@ -1007,7 +1016,7 @@ export function ProgramClassDetailView() {
           onClose={() => setIsAnnounceModalOpen(false)}
           onConfirm={() => announceMutation.mutate()}
           isLoading={announceMutation.isPending}
-          title="Chốt danh sách & Thông báo cho sinh viên"
+          title="Công bố danh sách"
           description={
             currentClass?.isAnnounced
               ? `Danh sách lớp đã được công bố trước đó. Bạn có chắc chắn muốn gửi lại thông báo cho tất cả ${pagination?.total ?? students.length} sinh viên trong lớp này không?`

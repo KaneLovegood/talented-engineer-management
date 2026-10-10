@@ -24,6 +24,7 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
+import { PageHeader } from '@/components/ui/page-header';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { FormSkeleton } from '@/components/ui/skeleton';
@@ -551,19 +552,12 @@ export function ProgramCreateView() {
     <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
-              <Plus className="size-4.5 sm:size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
-                Tạo chương trình
-              </h1>
-            </div>
-          </div>
-          <BackButton fallbackUrl="/dashboard/programs" />
-        </div>
+        <PageHeader
+          backButton={<BackButton fallbackUrl="/dashboard/programs" />}
+          icon={Plus}
+          title="Tạo chương trình mới"
+          subtitle="Khai báo thông tin, chỉ tiêu và người phụ trách cho chương trình Kỹ sư Tài năng"
+        />
 
         {/* 2-Column Balanced Minimalist Form */}
         <form onSubmit={handleSubmit} className="mt-5">

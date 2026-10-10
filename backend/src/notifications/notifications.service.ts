@@ -346,6 +346,43 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
+  async notifyApplicationRejected(applicationId: string, reason?: string | null): Promise<void> {
+    const app = await this.applicationModel.findById(applicationId).lean().exec();
+    if (!app) {
+      return;
+    }
+
+    const studentUser = await this.findStudentUserByStudentId(app.studentId);
+    if (!studentUser) {
+      return;
+    }
+
+    const cycle = await this.cycleModel.findById(app.evaluationCycleId).lean().exec();
+    const programName = cycle ? await this.getProgramName(cycle.programId) : undefined;
+
+    try {
+      await this.createNotification({
+        channel: 'IN_APP',
+        data: {
+          applicationId: app._id,
+          cycleId: app.evaluationCycleId,
+          cycleName: cycle?.name,
+          programName,
+          reason,
+        },
+        message: `Hồ sơ của bạn trong đợt "${cycle?.name || ''}" không đạt yêu cầu xét duyệt.${reason ? ` Lý do: ${reason}` : ''}`,
+        recipientUserId: studentUser._id.toString(),
+        title: 'Hồ sơ xét tuyển không đạt',
+        type: 'APPLICATION_REJECTED',
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to send application-rejected notification to student ${studentUser._id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
   async notifyStudentAddedToClass(input: {
     adminReason?: string;
     classCode?: string | null;
@@ -432,6 +469,206 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
+  async notifyProposalSubmitted(
+    cycleId: string,
+    submitterName?: string,
+    notes?: string | null,
+  ): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    const recipientUserIds = await this.findAcademicAffairsUserIds();
+    for (const userId of recipientUserIds) {
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            programId: cycle.programId,
+            programName: program?.name,
+            notes,
+          },
+          message: `Đơn vị xét tuyển (${submitterName || 'Khoa/Viện'}) đã gửi trình dự thảo danh sách trúng tuyển đợt "${cycle.name}" (${program?.name || ''}). Vui lòng thẩm định.`,
+          recipientUserId: userId,
+          title: 'Có dự thảo danh sách trúng tuyển cần thẩm định',
+          type: 'CYCLE_PROPOSAL_SUBMITTED',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send proposal submitted notification to user ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
+  async notifyProposalForwarded(
+    cycleId: string,
+    forwarderName?: string,
+    notes?: string | null,
+  ): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    const recipientUserIds = await this.findSchoolLeadershipUserIds();
+    for (const userId of recipientUserIds) {
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            programId: cycle.programId,
+            programName: program?.name,
+            notes,
+          },
+          message: `Phòng Đào tạo đã thẩm định và trình dự thảo danh sách trúng tuyển đợt "${cycle.name}" (${program?.name || ''}) lên Ban Giám hiệu phê duyệt.`,
+          recipientUserId: userId,
+          title: 'Có danh sách trúng tuyển cần Ban Giám hiệu phê duyệt',
+          type: 'CYCLE_PROPOSAL_FORWARDED',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send proposal forwarded notification to user ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
+  async notifyProposalApprovedByRector(
+    cycleId: string,
+    decisionNo: string,
+    notes?: string | null,
+  ): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    if (!program) {
+      return;
+    }
+    const reviewerUserIds = await this.findCoordinatorUserIds(cycle as any, program as any);
+    for (const userId of reviewerUserIds) {
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            programId: cycle.programId,
+            programName: program.name,
+            decisionNo,
+            notes,
+          },
+          message: `Ban Giám hiệu đã phê duyệt danh sách trúng tuyển đợt ${cycle.name} theo Quyết định số ${decisionNo}. Bạn có thể tiến hành công bố danh sách chính thức cho sinh viên.`,
+          recipientUserId: userId,
+          title: 'Ban Giám hiệu đã phê duyệt danh sách',
+          type: 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send proposal approved notification to reviewer ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
+  async notifyProposalRejected(
+    cycleId: string,
+    rejectorName?: string,
+    notes?: string | null,
+  ): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    if (!program) {
+      return;
+    }
+    const reviewerUserIds = await this.findCoordinatorUserIds(cycle as any, program as any);
+    for (const userId of reviewerUserIds) {
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            programId: cycle.programId,
+            programName: program.name,
+            notes,
+          },
+          message: `Dự thảo danh sách trúng tuyển đợt "${cycle.name}" đã bị yêu cầu điều chỉnh lại.${notes ? ` Lý do / Chỉ đạo: ${notes}` : ''}`,
+          recipientUserId: userId,
+          title: 'Yêu cầu điều chỉnh lại danh sách trúng tuyển',
+          type: 'CYCLE_PROPOSAL_REJECTED',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send proposal rejected notification to reviewer ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
+  async notifyProposalPublishedToStudents(cycleId: string): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const proposedIds = (cycle as any).proposal?.proposedCandidateIds ?? [];
+    const proposedIdSet = new Set(proposedIds.map(String));
+
+    const applications = await this.applicationModel
+      .find({ evaluationCycleId: cycleId })
+      .select({ _id: 1, studentId: 1 })
+      .lean()
+      .exec();
+
+    const programName = (await this.getProgramName(cycle.programId)) ?? 'Kỹ sư Tài năng';
+    for (const app of applications) {
+      const student = await this.findStudentUserByStudentId(app.studentId);
+      if (!student) {
+        continue;
+      }
+      const isAccepted = proposedIdSet.has(app._id.toString());
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            applicationId: (app as any)._id,
+            programName,
+            isAccepted,
+          },
+          message: isAccepted
+            ? `Chúc mừng bạn đã trúng tuyển chương trình ${programName} trong đợt ${cycle.name}. Kết quả chính thức đã được công bố.`
+            : `Đợt xét tuyển "${cycle.name}" của chương trình ${programName} đã công bố kết quả chính thức. Rất tiếc, hồ sơ của bạn chưa đủ điều kiện trúng tuyển trong đợt này. Cảm ơn bạn đã quan tâm và nộp hồ sơ tham gia chương trình.`,
+          recipientUserId: student._id.toString(),
+          title: isAccepted
+            ? 'Kết quả trúng tuyển chính thức'
+            : 'Thông báo kết quả xét tuyển chính thức',
+          type: 'CYCLE_PROPOSAL_PUBLISHED',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send published notification to student ${student._id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
   // ─── Targeting helpers ─────────────────────────────────────────────
 
   private async findStudentUserIdsByMajorFaculty(
@@ -497,13 +734,46 @@ export class NotificationsService implements OnModuleInit {
     const users = await this.authUserModel
       .find({
         role: {
-          $in: ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR'],
+          $in: [
+            'MAJOR_HEAD',
+            'KSTN_PROGRAM_COORDINATOR',
+            'FACULTY_ADMINISTRATOR',
+            'FACULTY_LEADERSHIP_REPRESENTATIVE',
+          ],
         },
         $or: [
           { facultyCodes: program.facultyCode },
           { majorCodes: program.majorCode },
           { programIds: cycle.programId },
         ],
+      })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+
+    return [...new Set(users.map((u) => u._id.toString()))];
+  }
+
+  private async findAcademicAffairsUserIds(): Promise<string[]> {
+    const users = await this.authUserModel
+      .find({
+        role: {
+          $in: ['ACADEMIC_AFFAIRS_REPRESENTATIVE', 'SYSTEM_ADMINISTRATOR'],
+        },
+      })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+
+    return [...new Set(users.map((u) => u._id.toString()))];
+  }
+
+  private async findSchoolLeadershipUserIds(): Promise<string[]> {
+    const users = await this.authUserModel
+      .find({
+        role: {
+          $in: ['SCHOOL_LEADERSHIP', 'SYSTEM_ADMINISTRATOR'],
+        },
       })
       .select({ _id: 1 })
       .lean()
