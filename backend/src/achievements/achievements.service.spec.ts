@@ -124,9 +124,10 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {
-        notifyApplicationNeedsSupplement: jest.fn(),
-        notifyApplicationSubmitted: jest.fn(),
-        notifyApplicationApproved: jest.fn(),
+        notifyApplicationNeedsSupplement: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationSubmitted: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationApproved: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationRejected: jest.fn().mockResolvedValue(undefined),
       } as never,
       {
         reverseDecisionEffect: jest.fn(),
@@ -1894,6 +1895,7 @@ describe('AchievementsService Logic', () => {
       (service as any).notificationsService = {
         notifyApplicationApproved: jest.fn().mockResolvedValue(undefined),
         notifyApplicationNeedsSupplement: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationRejected: jest.fn().mockResolvedValue(undefined),
         notifyApplicationSubmitted: jest.fn().mockResolvedValue(undefined),
       };
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
@@ -1952,6 +1954,7 @@ describe('AchievementsService Logic', () => {
       (service as any).notificationsService = {
         notifyApplicationApproved: jest.fn().mockResolvedValue(undefined),
         notifyApplicationNeedsSupplement: jest.fn().mockResolvedValue(undefined),
+        notifyApplicationRejected: jest.fn().mockResolvedValue(undefined),
         notifyApplicationSubmitted: jest.fn().mockResolvedValue(undefined),
       };
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});

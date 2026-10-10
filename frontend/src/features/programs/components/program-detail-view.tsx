@@ -19,6 +19,8 @@ import {
   PlayCircle,
   Plus,
   RefreshCw,
+  Send,
+  ShieldCheck,
   Trash2,
   UserPlus,
   Users,
@@ -45,18 +47,22 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  getCycleProposal,
+  submitCycleProposal,
+} from '@/features/admission-cycles/api/admission-cycles.api';
 import { admissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { SubmitProposalModal } from '@/features/final-results/components/proposal-action-modals';
+import { ProposalAppendixPdfDialog } from '@/features/final-results/components/proposal-appendix-pdf-dialog';
 import {
   createProgramClass,
   deleteProgram,
   deleteProgramClass,
-  fetchAllClassStudents,
   updateProgram,
   updateProgramClass,
   updateProgramStatus,
 } from '@/features/programs/api/programs.api';
-import { ClassAppendixPdfDialog } from '@/features/programs/components/class-appendix-pdf-dialog';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
@@ -67,7 +73,6 @@ import {
   programQueryKeys,
 } from '@/features/programs/hooks/programs.queries';
 import type {
-  ClassStudent,
   CreateProgramClassInput,
   ProgramClass,
   UpdateProgramClassInput,
@@ -200,26 +205,39 @@ export function ProgramDetailView() {
     admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id)),
   );
   const programCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
+  const primaryCycle = programCycles[0];
 
-  // Export class PDF states
-  const [exportingClass, setExportingClass] = useState<ProgramClass | null>(null);
-  const [exportStudentsList, setExportStudentsList] = useState<ClassStudent[]>([]);
-  const [isExportPdfModalOpen, setIsExportPdfModalOpen] = useState(false);
-  const [isPreparingExportId, setIsPreparingExportId] = useState<string | null>(null);
+  // Proposal query & Program-level approval workflow states
+  const proposalQuery = useQuery({
+    enabled: Boolean(primaryCycle?.id),
+    queryKey: ['program-cycles', primaryCycle?.id, 'proposal'],
+    queryFn: () => getCycleProposal(primaryCycle!.id),
+  });
 
-  const handleOpenExportClassPdf = async (cls: ProgramClass) => {
-    try {
-      setIsPreparingExportId(cls.id);
-      const all = await fetchAllClassStudents(programId, cls.id);
-      setExportingClass(cls);
-      setExportStudentsList(all);
-      setIsExportPdfModalOpen(true);
-    } catch {
-      notification.error('Không thể tải danh sách sinh viên để xuất PDF.');
-    } finally {
-      setIsPreparingExportId(null);
-    }
-  };
+  const proposalDetail = proposalQuery.data;
+  const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
+  const [isProposalPdfModalOpen, setIsProposalPdfModalOpen] = useState(false);
+  const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
+
+  const submitProposalMutation = useMutation({
+    mutationFn: (notes: string) => {
+      if (!primaryCycle?.id) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để trình.');
+      }
+      return submitCycleProposal(primaryCycle.id, { notes });
+    },
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['program-cycles', primaryCycle?.id, 'proposal'],
+      });
+      queryClient.setQueryData(['program-cycles', primaryCycle?.id, 'proposal'], data);
+      notification.success('Đã trình danh sách sinh viên toàn chương trình lên Phòng Đào tạo!');
+      setIsSubmitProposalModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi trình Phòng Đào tạo.');
+    },
+  });
 
   // Dialog states for Delete program
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -791,11 +809,94 @@ export function ProgramDetailView() {
                     Năm KSTN: {program.talentedEngineerYear ?? 1}
                   </span>
                 )}
+                {/* Trạng thái xét tuyển của toàn chương trình */}
+                {!isEditing && primaryCycle && proposalDetail && (
+                  <>
+                    {(proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' ||
+                      proposalStatus === 'SUBMITTED_TO_RECTOR') && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                        <Clock className="size-3 text-amber-600" />
+                        <span>Đang xét duyệt</span>
+                      </span>
+                    )}
+                    {proposalStatus === 'APPROVED_BY_RECTOR' && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                        <CheckCircle className="size-3 text-emerald-600" />
+                        <span>
+                          {proposalDetail.proposal.publishedAt ? 'Đã công bố' : 'Đã phê duyệt'}
+                        </span>
+                      </span>
+                    )}
+                    {proposalStatus === 'REJECTED' && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                        <AlertCircle className="size-3 text-rose-600" />
+                        <span>Yêu cầu điều chỉnh</span>
+                      </span>
+                    )}
+                    {proposalStatus === 'DRAFT' && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                        <Clock className="size-3 text-slate-400" />
+                        <span>Chờ trình PĐT</span>
+                      </span>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>
           {!isEditing ? (
             <div key="view-mode-actions" className="flex shrink-0 items-center gap-2">
+              {/* Nút Xuất PDF Phụ lục 2 toàn chương trình */}
+              {proposalDetail && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsProposalPdfModalOpen(true)}
+                  className="h-8.5 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:h-9"
+                  title="Xuất PDF Phụ lục 2 danh sách sinh viên trúng tuyển toàn chương trình"
+                >
+                  <FileDown className="mr-1.5 size-3.5 text-rose-600" />
+                  Xuất PDF
+                </Button>
+              )}
+
+              {/* Nút Trình Phòng Đào tạo (1 lần duyệt hết toàn chương trình) */}
+              {canManageClasses &&
+                primaryCycle &&
+                (proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setIsSubmitProposalModalOpen(true)}
+                    disabled={
+                      submitProposalMutation.isPending ||
+                      (proposalDetail?.candidates?.length ?? 0) === 0
+                    }
+                    className="bg-accent hover:bg-accent-strong h-8.5 px-3 text-xs font-semibold text-white shadow-2xs sm:h-9"
+                    title="Trình danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo"
+                  >
+                    <Send className="mr-1.5 size-4" />
+                    Trình Phòng Đào tạo
+                  </Button>
+                )}
+
+              {/* Nút Duyệt kết quả */}
+              {primaryCycle && (
+                <Link href={`/dashboard/final-results?cycleId=${primaryCycle.id}`}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9"
+                    title="Xem quy trình và phê duyệt kết quả trúng tuyển"
+                  >
+                    <ShieldCheck className="mr-1.5 size-3.5 text-emerald-600" />
+                    Duyệt kết quả
+                  </Button>
+                </Link>
+              )}
+
               <BackButton key="btn-view-back" fallbackUrl="/dashboard/programs" />
               {hasAnyAction && (
                 <DropdownMenu>
@@ -1287,19 +1388,6 @@ export function ProgramDetailView() {
               {/* Section 2: Scale & Classes */}
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div className="space-y-4">
-                  {/* Quota Banner */}
-                  <div className="bg-accent-soft text-accent flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium sm:text-sm">
-                    <Users className="text-accent size-4 shrink-0" />
-                    <span>
-                      Sĩ số hiện tại:{' '}
-                      <strong className="font-bold">
-                        {capacityStats.totalCapacity !== null
-                          ? `${capacityStats.totalEnrolled}/${capacityStats.totalCapacity} sinh viên`
-                          : `${capacityStats.totalEnrolled} sinh viên`}
-                      </strong>
-                    </span>
-                  </div>
-
                   {/* Student Notice if no class assigned */}
                   {isStudent && classes.length === 0 && (
                     <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
@@ -1318,7 +1406,7 @@ export function ProgramDetailView() {
                   <div className="border-t border-slate-100 pt-3">
                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
                       <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                        DANH SÁCH LỚP HỌC ({classes.length})
+                        DANH SÁCH LỚP HỌC
                       </span>
                       {isEditing && canManageClasses && (
                         <button
@@ -1366,17 +1454,6 @@ export function ProgramDetailView() {
                                   <span className="text-accent font-mono text-xs font-bold">
                                     {cls.code}
                                   </span>
-                                  {cls.isAnnounced ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                                      <CheckCircle className="size-3 text-emerald-600" />
-                                      <span>Đã công bố</span>
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                      <Clock className="size-3 text-amber-600" />
-                                      <span>Đang xét duyệt</span>
-                                    </span>
-                                  )}
                                   {isStudent && (
                                     <span className="py-0.2 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-800">
                                       Lớp của bạn
@@ -1468,35 +1545,17 @@ export function ProgramDetailView() {
                                   </>
                                 )}
                                 {!isEditing && (
-                                  <>
-                                    <Button
+                                  <Link
+                                    href={`/dashboard/programs/${program.id}/classes/${cls.id}`}
+                                  >
+                                    <button
                                       type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => void handleOpenExportClassPdf(cls)}
-                                      disabled={
-                                        isPreparingExportId === cls.id || cls.memberCount === 0
-                                      }
-                                      className="h-7 border-rose-200 bg-rose-50/70 px-2.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800"
-                                      title="Xuất PDF danh sách sinh viên lớp"
+                                      title="Danh sách sinh viên"
+                                      className="border-accent/30 text-accent hover:bg-accent flex h-7 items-center gap-1 rounded border bg-white px-2.5 text-xs font-semibold hover:text-white"
                                     >
-                                      <FileDown className="mr-1 size-3.5 text-rose-600" />
-                                      {isPreparingExportId === cls.id
-                                        ? 'Đang chuẩn bị...'
-                                        : 'Xuất PDF'}
-                                    </Button>
-                                    <Link
-                                      href={`/dashboard/programs/${program.id}/classes/${cls.id}`}
-                                    >
-                                      <button
-                                        type="button"
-                                        title="Danh sách sinh viên"
-                                        className="border-accent/30 text-accent hover:bg-accent flex h-7 items-center gap-1 rounded border bg-white px-2.5 text-xs font-semibold hover:text-white"
-                                      >
-                                        <ExternalLink className="size-3" /> Chi tiết
-                                      </button>
-                                    </Link>
-                                  </>
+                                      <ExternalLink className="size-3" /> Chi tiết
+                                    </button>
+                                  </Link>
                                 )}
                               </div>
                             </div>
@@ -1513,10 +1572,7 @@ export function ProgramDetailView() {
                 <div>
                   <div className="mb-3 flex items-center justify-between">
                     <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                      NGƯỜI PHỤ TRÁCH{' '}
-                      {isEditing
-                        ? `(${currentEditCoordinators.length})`
-                        : `(${assignedCoordinators.length})`}
+                      NGƯỜI PHỤ TRÁCH
                     </span>
                     {isEditing && (
                       <Button
@@ -1604,7 +1660,7 @@ export function ProgramDetailView() {
                 <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                   <div className="mb-3 flex items-center justify-between">
                     <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                      ĐỢT XÉT DUYỆT & HỒ SƠ ({programCycles.length})
+                      ĐỢT XÉT DUYỆT
                     </span>
                     {canCreateCycle && (
                       <Link href={`/dashboard/admission-cycles/new?programId=${program.id}`}>
@@ -1644,19 +1700,21 @@ export function ProgramDetailView() {
                               {cycle.name}
                             </p>
                             <p className="mt-0.5 text-[11px] text-slate-500">
-                              Năm học: {cycle.academicYear} • Chỉ tiêu:{' '}
-                              {cycle.quota ?? 'Không giới hạn'}
+                              Năm học: {cycle.academicYear}
                             </p>
                           </div>
-                          <Link href={`/dashboard/admission-cycles/${cycle.id}/applications`}>
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="bg-accent hover:bg-accent-strong h-7 px-2.5 text-xs font-semibold text-white shadow-xs"
-                            >
-                              <ExternalLink className="mr-1 size-3" /> Xem hồ sơ
-                            </Button>
-                          </Link>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <Link href={`/dashboard/admission-cycles/${cycle.id}/applications`}>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                              >
+                                <ExternalLink className="mr-1 size-3" /> Đến đợt xét tuyển
+                              </Button>
+                            </Link>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1998,17 +2056,23 @@ export function ProgramDetailView() {
           majorName={selectedMajorName}
         />
 
-        {/* Class Appendix PDF Export Dialog */}
-        {exportingClass && (
-          <ClassAppendixPdfDialog
-            isOpen={isExportPdfModalOpen}
-            onClose={() => {
-              setIsExportPdfModalOpen(false);
-              setExportingClass(null);
-            }}
-            program={program}
-            currentClass={exportingClass}
-            students={exportStudentsList}
+        {/* Program Proposal PDF Export */}
+        {proposalDetail && (
+          <ProposalAppendixPdfDialog
+            isOpen={isProposalPdfModalOpen}
+            onClose={() => setIsProposalPdfModalOpen(false)}
+            detail={proposalDetail}
+          />
+        )}
+
+        {/* Submit Proposal Modal for the entire program */}
+        {primaryCycle && (
+          <SubmitProposalModal
+            isOpen={isSubmitProposalModalOpen}
+            onClose={() => setIsSubmitProposalModalOpen(false)}
+            candidateCount={proposalDetail?.candidates?.length ?? 0}
+            onSubmit={(notes) => submitProposalMutation.mutate(notes)}
+            isPending={submitProposalMutation.isPending}
           />
         )}
       </div>

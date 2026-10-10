@@ -5727,7 +5727,7 @@ export class AchievementsService implements OnModuleInit {
 
     if (decisionChanged && dto.status === 'APPROVED') {
       const score = scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0);
-      this.notificationsService.notifyApplicationApproved(id, score).catch((error) => {
+      this.notificationsService?.notifyApplicationApproved(id, score)?.catch((error) => {
         this.logger.error(
           `Failed to send application-approved notification for application ${id}`,
           error instanceof Error ? error.stack : String(error),
@@ -5747,6 +5747,17 @@ export class AchievementsService implements OnModuleInit {
           error instanceof Error ? error.stack : String(error),
         );
       });
+    }
+
+    if (decisionChanged && dto.status === 'REJECTED') {
+      this.notificationsService
+        ?.notifyApplicationRejected(id, dto.decisionReason)
+        ?.catch((error) => {
+          this.logger.error(
+            `Failed to send application-rejected notification for application ${id}`,
+            error instanceof Error ? error.stack : String(error),
+          );
+        });
     }
 
     return this.getApplicationDetails(user, id);

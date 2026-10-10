@@ -3,16 +3,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ArrowLeft,
   Award,
   Check,
+  ChevronRight,
   Clock,
   ExternalLink,
   FileCheck2,
   FileDown,
   FileText,
+  Inbox,
   Pencil,
   Search,
+  ShieldAlert,
   ShieldCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -32,9 +37,11 @@ import {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { CandidateApplicationModal } from '@/features/final-results/components/candidate-application-modal';
 import {
   ForwardProposalModal,
   RectorDecisionModal,
+  RejectProposalModal,
 } from '@/features/final-results/components/proposal-action-modals';
 import { ProposalAppendixPdfDialog } from '@/features/final-results/components/proposal-appendix-pdf-dialog';
 import { notification } from '@/lib/notification';
@@ -42,6 +49,36 @@ import { notification } from '@/lib/notification';
 export interface FinalResultsViewProps {
   initialCycleId?: string;
   hideCycleSelector?: boolean;
+}
+
+function getProposalStatusBadge(status?: string) {
+  switch (status) {
+    case 'SUBMITTED_TO_ACADEMIC_AFFAIRS':
+      return {
+        label: 'Chờ P. Đào tạo thẩm định',
+        className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+      };
+    case 'SUBMITTED_TO_RECTOR':
+      return {
+        label: 'Chờ BGH phê duyệt',
+        className: 'border-amber-200 bg-amber-50 text-amber-800',
+      };
+    case 'APPROVED_BY_RECTOR':
+      return {
+        label: 'BGH đã phê duyệt',
+        className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+      };
+    case 'REJECTED':
+      return {
+        label: 'Yêu cầu điều chỉnh',
+        className: 'border-rose-200 bg-rose-50 text-rose-800',
+      };
+    default:
+      return {
+        label: 'Dự thảo',
+        className: 'border-slate-200 bg-slate-50 text-slate-600',
+      };
+  }
 }
 
 export function FinalResultsView({
@@ -63,19 +100,59 @@ export function FinalResultsView({
 
   const availableCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
 
-  const defaultCycleId =
-    initialCycleId ||
-    searchParams.get('cycleId') ||
-    (availableCycles.length > 0 ? availableCycles[0].id : '');
-
+  // If a specific cycle was requested via prop or query param, show it directly;
+  // otherwise default to empty to display the proposals queue.
+  const defaultCycleId = initialCycleId || searchParams.get('cycleId') || '';
   const [selectedCycleId, setSelectedCycleId] = useState<string>(defaultCycleId);
 
-  // Sync if defaultCycleId changes
+  // Sync if prop/param changes
   React.useEffect(() => {
-    if (!selectedCycleId && availableCycles.length > 0) {
-      setSelectedCycleId(availableCycles[0].id);
+    const target = initialCycleId || searchParams.get('cycleId') || '';
+    if (target) {
+      setSelectedCycleId(target);
     }
-  }, [availableCycles, selectedCycleId]);
+  }, [initialCycleId, searchParams]);
+
+  // Filter cycles that have submitted proposals (status !== 'DRAFT')
+  const submittedProposals = useMemo(() => {
+    return availableCycles.filter((c: any) => c.proposal?.status && c.proposal.status !== 'DRAFT');
+  }, [availableCycles]);
+
+  // Queue Tabs: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'
+  const [queueTab, setQueueTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+
+  const pendingCount = useMemo(() => {
+    return submittedProposals.filter(
+      (c: any) =>
+        c.proposal?.status === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' ||
+        c.proposal?.status === 'SUBMITTED_TO_RECTOR',
+    ).length;
+  }, [submittedProposals]);
+
+  const approvedCount = useMemo(() => {
+    return submittedProposals.filter((c: any) => c.proposal?.status === 'APPROVED_BY_RECTOR')
+      .length;
+  }, [submittedProposals]);
+
+  const rejectedCount = useMemo(() => {
+    return submittedProposals.filter((c: any) => c.proposal?.status === 'REJECTED').length;
+  }, [submittedProposals]);
+
+  const filteredSubmittedProposals = useMemo(() => {
+    return submittedProposals.filter((c: any) => {
+      const status = c.proposal?.status;
+      if (queueTab === 'PENDING') {
+        return status === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' || status === 'SUBMITTED_TO_RECTOR';
+      }
+      if (queueTab === 'APPROVED') {
+        return status === 'APPROVED_BY_RECTOR';
+      }
+      if (queueTab === 'REJECTED') {
+        return status === 'REJECTED';
+      }
+      return true;
+    });
+  }, [submittedProposals, queueTab]);
 
   // Query proposal details for selected cycle
   const proposalQuery = useQuery({
@@ -86,13 +163,14 @@ export function FinalResultsView({
 
   const detail: CycleProposalDetail | undefined = proposalQuery.data;
 
-  // Search & Filters
+  // Search & Filters inside detail view
   const [searchTerm, setSearchTerm] = useState('');
 
   // Modals state
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
   const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
 
   // Custom Notes editing & persistence
   const [customNotes, setCustomNotes] = useState<Record<string, string>>({});
@@ -129,14 +207,17 @@ export function FinalResultsView({
     setEditingNoteCandidateId(null);
   };
 
-  const handleOpenApplicationForm = (candidateId: string) => {
-    if (!selectedCycleId) {
-      return;
-    }
-    window.open(
-      `/dashboard/admission-cycles/${selectedCycleId}/applications/${candidateId}`,
-      '_blank',
-    );
+  // Candidate Application Modal
+  const [selectedCandidateModal, setSelectedCandidateModal] = useState<{
+    id: string;
+    tab: 'LETTER' | 'CRITERIA';
+  } | null>(null);
+
+  const handleOpenApplicationForm = (
+    candidateId: string,
+    tab: 'LETTER' | 'CRITERIA' = 'LETTER',
+  ) => {
+    setSelectedCandidateModal({ id: candidateId, tab });
   };
 
   // User roles check
@@ -154,6 +235,9 @@ export function FinalResultsView({
     mutationFn: (notes: string) => forwardCycleProposal(selectedCycleId, { notes }),
     onSuccess: (data) => {
       queryClient.setQueryData(['program-cycles', selectedCycleId, 'proposal'], data);
+      void queryClient.invalidateQueries({
+        queryKey: ['program-cycles', 'list-for-final-results'],
+      });
       notification.success('Phòng Đào tạo đã xác nhận thẩm định và trình Ban Giám hiệu!');
       setIsForwardModalOpen(false);
     },
@@ -166,17 +250,19 @@ export function FinalResultsView({
     mutationFn: (input: any) => decideCycleProposal(selectedCycleId, input),
     onSuccess: (data) => {
       queryClient.setQueryData(['program-cycles', selectedCycleId, 'proposal'], data);
+      void queryClient.invalidateQueries({
+        queryKey: ['program-cycles', 'list-for-final-results'],
+      });
       notification.success(
         data.proposal.status === 'APPROVED_BY_RECTOR'
           ? 'Ban Giám hiệu đã phê duyệt danh sách trúng tuyển!'
           : 'Đã gửi yêu cầu điều chỉnh lại danh sách.',
       );
       setIsRectorModalOpen(false);
+      setIsRejectModalOpen(false);
     },
     onError: (err: any) => {
-      notification.error(
-        err.response?.data?.message || 'Lỗi khi lưu quyết định của Ban Giám hiệu.',
-      );
+      notification.error(err.response?.data?.message || 'Lỗi khi xử lý phê duyệt.');
     },
   });
 
@@ -184,6 +270,9 @@ export function FinalResultsView({
     mutationFn: () => publishCycleProposal(selectedCycleId),
     onSuccess: (data) => {
       queryClient.setQueryData(['program-cycles', selectedCycleId, 'proposal'], data);
+      void queryClient.invalidateQueries({
+        queryKey: ['program-cycles', 'list-for-final-results'],
+      });
       notification.success(
         'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
       );
@@ -193,7 +282,7 @@ export function FinalResultsView({
     },
   });
 
-  // Filter candidates
+  // Filter candidates in detail view
   const filteredCandidates = useMemo(() => {
     if (!detail) {
       return [];
@@ -217,32 +306,206 @@ export function FinalResultsView({
 
   const proposalStatus: CycleProposalStatus = detail?.proposal.status || 'DRAFT';
 
-  return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <ShieldCheck className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
-              Duyệt kết quả
-            </h1>
+  // =========================================================================
+  // VIEW 1: PROPOSAL QUEUE (Khi chưa chọn đợt cụ thể)
+  // =========================================================================
+  if (!selectedCycleId) {
+    return (
+      <div className="space-y-5">
+        {/* Compact Header */}
+        <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="bg-accent/10 text-accent grid size-8 place-items-center rounded-lg">
+              <ShieldCheck className="size-4" />
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-slate-900 sm:text-lg">
+                Duyệt danh sách chương trình
+              </h1>
+              <p className="text-xs text-slate-500">
+                Thẩm định và phê duyệt danh sách sinh viên trúng tuyển theo Điều 10 Quy định
+              </p>
+            </div>
           </div>
         </div>
 
-        {!hideCycleSelector && (
+        {/* Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setQueueTab('ALL')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              queueTab === 'ALL'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            Tất cả
+          </button>
+          <button
+            type="button"
+            onClick={() => setQueueTab('PENDING')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              queueTab === 'PENDING'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            Chờ phê duyệt
+          </button>
+          <button
+            type="button"
+            onClick={() => setQueueTab('APPROVED')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              queueTab === 'APPROVED'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            Đã phê duyệt
+          </button>
+          <button
+            type="button"
+            onClick={() => setQueueTab('REJECTED')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              queueTab === 'REJECTED'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            Yêu cầu điều chỉnh
+          </button>
+        </div>
+
+        {/* Proposals List Table */}
+        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+          {cyclesQuery.isLoading ? (
+            <div className="p-6">
+              <CardGridSkeleton count={3} />
+            </div>
+          ) : filteredSubmittedProposals.length === 0 ? (
+            <div className="p-12 text-center">
+              <Inbox className="mx-auto size-10 text-slate-300" />
+              <h3 className="mt-3 text-sm font-bold text-slate-800">
+                Chưa có đợt xét tuyển nào trong mục này
+              </h3>
+              <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                Chỉ các đợt xét tuyển đã được đơn vị đào tạo bấm &quot;Trình Phòng Đào tạo&quot; mới
+                xuất hiện tại đây để thẩm định và phê duyệt.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+                  <tr>
+                    <th className="px-4 py-3">Đợt xét tuyển & Năm học</th>
+                    <th className="px-4 py-3">Chương trình</th>
+                    <th className="px-3 py-3 text-center">Ứng viên đề xuất</th>
+                    <th className="px-4 py-3">Người trình / Ngày trình</th>
+                    <th className="px-4 py-3 text-center">Trạng thái</th>
+                    <th className="px-4 py-3 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredSubmittedProposals.map((cycle: any) => {
+                    const badge = getProposalStatusBadge(cycle.proposal?.status);
+                    const candidateCount = cycle.proposal?.proposedCandidateIds?.length ?? 0;
+                    return (
+                      <tr key={cycle.id} className="transition-colors hover:bg-slate-50/80">
+                        <td className="px-4 py-3.5">
+                          <span className="font-bold text-slate-900">{cycle.name}</span>
+                          <span className="mt-0.5 block text-[11px] text-slate-500">
+                            Năm học: {cycle.academicYear || '—'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 font-medium text-slate-700">
+                          {cycle.programName || cycle.programId}
+                        </td>
+                        <td className="px-3 py-3.5 text-center">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-[#1a428a]">
+                            <Users className="size-3" />
+                            {candidateCount}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600">
+                          <span className="font-medium text-slate-800">
+                            {cycle.proposal?.proposedBy?.name || 'Đơn vị xét tuyển'}
+                          </span>
+                          {cycle.proposal?.proposedAt ? (
+                            <span className="mt-0.5 block text-[11px] text-slate-400">
+                              {new Date(cycle.proposal.proposedAt).toLocaleDateString('vi-VN')}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="px-4 py-3.5 text-center">
+                          <span
+                            className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${badge.className}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <Button
+                            size="sm"
+                            onClick={() => setSelectedCycleId(cycle.id)}
+                            className="bg-accent hover:bg-accent-strong h-7.5 px-3 text-xs font-semibold text-white shadow-xs"
+                          >
+                            Xem & Thẩm định
+                            <ChevronRight className="ml-1 size-3.5" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // VIEW 2: PROPOSAL DETAIL & ACTION VIEW (Khi đang thẩm định 1 đợt cụ thể)
+  // =========================================================================
+  return (
+    <div className="space-y-5">
+      {/* Compact Page Header with Back Button */}
+      <div className="flex flex-col gap-3 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setSelectedCycleId('')}
+            className="hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 grid size-8 cursor-pointer place-items-center rounded-lg border shadow-2xs transition-colors"
+            title="Quay lại danh sách đề xuất"
+          >
+            <ArrowLeft className="size-4" />
+          </button>
+          <div>
+            <h1 className="text-base font-bold text-slate-900 sm:text-lg">
+              Thẩm định: {detail?.cycle.name || 'Đợt xét tuyển'}
+            </h1>
+            <p className="text-xs text-slate-500">
+              {detail?.cycle.programName || ''} · Chỉ tiêu:{' '}
+              <strong className="text-slate-700">{detail?.stats.quota ?? '—'}</strong> · Đề xuất:{' '}
+              <strong className="text-slate-700">
+                {detail?.stats.proposedCount ?? 0} sinh viên
+              </strong>
+            </p>
+          </div>
+        </div>
+
+        {!hideCycleSelector && submittedProposals.length > 1 && (
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold whitespace-nowrap text-slate-600">
-              Đợt xét tuyển:
-            </span>
+            <span className="text-xs font-medium text-slate-500">Chuyển đợt:</span>
             <select
               value={selectedCycleId}
               onChange={(e) => setSelectedCycleId(e.target.value)}
-              className="focus:border-accent min-w-[260px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none"
+              className="focus:border-accent rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none"
             >
-              {availableCycles.map((c: any) => (
+              {submittedProposals.map((c: any) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.academicYear})
                 </option>
@@ -255,18 +518,26 @@ export function FinalResultsView({
       {proposalQuery.isLoading ? (
         <CardGridSkeleton count={4} />
       ) : !detail ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <AlertCircle className="mx-auto size-10 text-slate-400" />
-          <h3 className="mt-3 text-base font-bold text-slate-800">
+          <h3 className="mt-3 text-sm font-bold text-slate-800">
             Không tìm thấy thông tin đợt xét tuyển
           </h3>
           <p className="mt-1 text-xs text-slate-500">Vui lòng chọn một đợt xét tuyển hợp lệ.</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSelectedCycleId('')}
+            className="mt-4 text-xs font-semibold"
+          >
+            ← Quay lại danh sách đề xuất
+          </Button>
         </div>
       ) : (
         <>
           {/* Quyết định của BGH nếu đã có */}
           {detail.proposal.rectorDecisionNo && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950">
               <div className="flex items-center gap-2.5">
                 <Award className="size-5 shrink-0 text-emerald-700" />
                 <div>
@@ -291,14 +562,14 @@ export function FinalResultsView({
           )}
 
           {/* Action Toolbar */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-            {/* Left: Export Buttons */}
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+            {/* Left: Export PDF */}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setIsPdfModalOpen(true)}
-                className="text-xs font-semibold"
+                className="h-8 text-xs font-semibold"
               >
                 <FileDown className="mr-1.5 size-4 text-rose-600" />
                 Xuất PDF
@@ -309,43 +580,65 @@ export function FinalResultsView({
             <div className="flex flex-wrap items-center gap-2">
               {/* Trạng thái dự thảo khi chưa trình */}
               {proposalStatus === 'DRAFT' && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600">
                   <Clock className="size-3.5 text-slate-400" />
                   Chờ đơn vị xét tuyển trình dự thảo
                 </span>
               )}
 
               {proposalStatus === 'REJECTED' && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-800">
                   <AlertCircle className="size-3.5 text-rose-600" />
                   Đã yêu cầu đơn vị điều chỉnh lại danh sách
                 </span>
               )}
 
-              {/* Step 2: Phòng Đào tạo forward */}
+              {/* Step 2: Phòng Đào tạo thẩm định và trình BGH HOẶC yêu cầu điều chỉnh */}
               {isAcademicAffairs && proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
-                <Button
-                  size="sm"
-                  onClick={() => setIsForwardModalOpen(true)}
-                  className="bg-indigo-600 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
-                >
-                  <FileCheck2 className="mr-1.5 size-4" />
-                  Thẩm định & Trình Ban Giám hiệu
-                </Button>
+                <>
+                  <Button
+                    size="sm"
+                    onClick={() => setIsForwardModalOpen(true)}
+                    className="h-8 bg-indigo-600 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                  >
+                    <FileCheck2 className="mr-1.5 size-4" />
+                    Thẩm định & Trình Ban Giám hiệu
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsRejectModalOpen(true)}
+                    className="h-8 border-rose-300 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
+                    Yêu cầu điều chỉnh
+                  </Button>
+                </>
               )}
 
-              {/* Step 3: Ban Giám hiệu decide */}
+              {/* Step 3: Ban Giám hiệu Phê duyệt (Ký QĐ) HOẶC yêu cầu điều chỉnh */}
               {isSchoolLeadership &&
                 (proposalStatus === 'SUBMITTED_TO_RECTOR' ||
                   proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS') && (
-                  <Button
-                    size="sm"
-                    onClick={() => setIsRectorModalOpen(true)}
-                    className="bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                  >
-                    <ShieldCheck className="mr-1.5 size-4" />
-                    Ban Giám hiệu Phê duyệt (Ký QĐ)
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      onClick={() => setIsRectorModalOpen(true)}
+                      className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                    >
+                      <ShieldCheck className="mr-1.5 size-4" />
+                      Ban Giám hiệu Phê duyệt (Ký QĐ)
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsRejectModalOpen(true)}
+                      className="h-8 border-rose-300 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
+                      Yêu cầu điều chỉnh
+                    </Button>
+                  </>
                 )}
 
               {/* Step 4: Publish results */}
@@ -356,7 +649,7 @@ export function FinalResultsView({
                     size="sm"
                     onClick={() => publishMutation.mutate()}
                     disabled={publishMutation.isPending}
-                    className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white shadow-xs"
+                    className="bg-accent hover:bg-accent-strong h-8 text-xs font-semibold text-white shadow-xs"
                   >
                     <Award className="mr-1.5 size-4" />
                     {publishMutation.isPending
@@ -368,9 +661,9 @@ export function FinalResultsView({
           </div>
 
           {/* Candidates Table */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
             {/* Table Filters */}
-            <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <FileText className="size-4 text-slate-500" />
                 <span className="text-xs font-bold tracking-wider text-slate-700 uppercase">
@@ -422,9 +715,9 @@ export function FinalResultsView({
                         <td className="px-3 py-3 font-mono font-medium text-slate-900">
                           <button
                             type="button"
-                            onClick={() => handleOpenApplicationForm(c.id)}
+                            onClick={() => handleOpenApplicationForm(c.id, 'LETTER')}
                             className="hover:text-accent cursor-pointer font-mono font-medium transition-colors hover:underline"
-                            title="Nhấn để xem hồ sơ / đơn đăng ký gốc của sinh viên"
+                            title="Nhấn để xem đơn xét tuyển (Phụ lục 1) của sinh viên"
                           >
                             {c.studentCode}
                           </button>
@@ -432,9 +725,9 @@ export function FinalResultsView({
                         <td className="px-4 py-3 font-bold text-slate-900">
                           <button
                             type="button"
-                            onClick={() => handleOpenApplicationForm(c.id)}
+                            onClick={() => handleOpenApplicationForm(c.id, 'LETTER')}
                             className="hover:text-accent cursor-pointer text-left font-bold transition-colors hover:underline"
-                            title="Nhấn để xem hồ sơ / đơn đăng ký gốc của sinh viên"
+                            title="Nhấn để xem đơn xét tuyển (Phụ lục 1) của sinh viên"
                           >
                             {c.name}
                           </button>
@@ -445,9 +738,9 @@ export function FinalResultsView({
                           {c.academicScore !== '—' ? (
                             <button
                               type="button"
-                              onClick={() => handleOpenApplicationForm(c.id)}
+                              onClick={() => handleOpenApplicationForm(c.id, 'CRITERIA')}
                               className="hover:text-accent group inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-900 transition-colors"
-                              title="Xem hồ sơ / đơn đăng ký đã nộp của sinh viên"
+                              title="Xem tiêu chí & minh chứng học tập đã nộp"
                             >
                               <span>{c.academicScore}</span>
                               <ExternalLink className="size-3 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -460,9 +753,9 @@ export function FinalResultsView({
                           {c.languageCert !== '—' ? (
                             <button
                               type="button"
-                              onClick={() => handleOpenApplicationForm(c.id)}
+                              onClick={() => handleOpenApplicationForm(c.id, 'CRITERIA')}
                               className="hover:text-accent group inline-flex max-w-[130px] cursor-pointer items-center gap-1 truncate font-medium text-slate-900 transition-colors"
-                              title={`Ngoại ngữ: ${c.languageCert} (Xem hồ sơ đã nộp)`}
+                              title={`Ngoại ngữ: ${c.languageCert} (Xem hồ sơ & minh chứng đã nộp)`}
                             >
                               <span className="truncate">{c.languageCert}</span>
                               <ExternalLink className="size-3 shrink-0 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -475,9 +768,9 @@ export function FinalResultsView({
                           {c.conductScore !== '—' ? (
                             <button
                               type="button"
-                              onClick={() => handleOpenApplicationForm(c.id)}
+                              onClick={() => handleOpenApplicationForm(c.id, 'CRITERIA')}
                               className="hover:text-accent group inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-900 transition-colors"
-                              title="Xem hồ sơ / đơn đăng ký đã nộp của sinh viên"
+                              title="Xem tiêu chí & minh chứng rèn luyện đã nộp"
                             >
                               <span>{c.conductScore}</span>
                               <ExternalLink className="size-3 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -490,9 +783,9 @@ export function FinalResultsView({
                           {c.researchAchievements !== '—' ? (
                             <button
                               type="button"
-                              onClick={() => handleOpenApplicationForm(c.id)}
+                              onClick={() => handleOpenApplicationForm(c.id, 'CRITERIA')}
                               className="hover:text-accent group inline-flex max-w-[190px] cursor-pointer items-center gap-1 truncate font-medium text-slate-900 transition-colors"
-                              title={`NCKH: ${c.researchAchievements} (Xem hồ sơ đã nộp)`}
+                              title={`NCKH: ${c.researchAchievements} (Xem hồ sơ & minh chứng đã nộp)`}
                             >
                               <span className="truncate">{c.researchAchievements}</span>
                               <ExternalLink className="size-3 shrink-0 text-slate-400 opacity-60 group-hover:opacity-100" />
@@ -516,13 +809,12 @@ export function FinalResultsView({
                                   }
                                 }}
                                 autoFocus
-                                placeholder="Nhập ghi chú..."
-                                className="focus:border-accent h-7 w-32 rounded border border-slate-300 bg-white px-2 text-xs text-slate-900 outline-none sm:w-44"
+                                className="focus:border-accent w-36 rounded border border-slate-300 px-1.5 py-0.5 text-xs text-slate-900 outline-none"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleSaveNote(c.id, tempNoteText)}
-                                className="rounded p-1 text-emerald-600 hover:bg-emerald-50"
+                                className="rounded p-0.5 text-emerald-600 hover:bg-emerald-50"
                                 title="Lưu ghi chú"
                               >
                                 <Check className="size-3.5" />
@@ -530,15 +822,15 @@ export function FinalResultsView({
                               <button
                                 type="button"
                                 onClick={() => setEditingNoteCandidateId(null)}
-                                className="rounded p-1 text-slate-400 hover:bg-slate-100"
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-100"
                                 title="Hủy"
                               >
                                 <X className="size-3.5" />
                               </button>
                             </div>
                           ) : (
-                            <div className="group flex items-center gap-1.5">
-                              <span className="max-w-[140px] truncate">
+                            <div className="group flex items-center justify-between gap-1.5">
+                              <span className="truncate text-xs text-slate-700">
                                 {customNotes[c.id] !== undefined
                                   ? customNotes[c.id] || '—'
                                   : c.note || '—'}
@@ -587,11 +879,26 @@ export function FinalResultsView({
             isPending={decideMutation.isPending}
           />
 
+          <RejectProposalModal
+            isOpen={isRejectModalOpen}
+            onClose={() => setIsRejectModalOpen(false)}
+            onSubmit={(notes) => decideMutation.mutate({ action: 'REJECT', notes })}
+            isPending={decideMutation.isPending}
+            roleName={isSchoolLeadership ? 'Ban Giám hiệu' : 'Phòng Đào tạo'}
+          />
+
           <ProposalAppendixPdfDialog
             isOpen={isPdfModalOpen}
             onClose={() => setIsPdfModalOpen(false)}
             detail={detail}
             candidates={candidatesWithCustomNotes}
+          />
+
+          <CandidateApplicationModal
+            isOpen={Boolean(selectedCandidateModal)}
+            onClose={() => setSelectedCandidateModal(null)}
+            candidateId={selectedCandidateModal?.id ?? null}
+            initialTab={selectedCandidateModal?.tab ?? 'LETTER'}
           />
         </>
       )}

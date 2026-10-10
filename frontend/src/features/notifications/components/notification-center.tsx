@@ -112,6 +112,17 @@ export function NotificationBell() {
       notif.type === 'STUDENT_REMOVED_FROM_CLASS'
     ) {
       router.push('/dashboard/my-class');
+    } else if (
+      notif.type === 'CYCLE_PROPOSAL_SUBMITTED' ||
+      notif.type === 'CYCLE_PROPOSAL_FORWARDED' ||
+      notif.type === 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR' ||
+      notif.type === 'CYCLE_PROPOSAL_REJECTED'
+    ) {
+      router.push(
+        notif.data?.cycleId
+          ? `/dashboard/final-results?cycleId=${notif.data.cycleId}`
+          : '/dashboard/final-results',
+      );
     } else if (notif.data?.cycleId) {
       router.push(`/dashboard/admission-cycles/${notif.data.cycleId}`);
     } else if (notif.data?.applicationId) {

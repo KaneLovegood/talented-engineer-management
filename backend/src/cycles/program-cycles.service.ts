@@ -2330,6 +2330,11 @@ export class ProgramCyclesService {
     } finally {
       await session.endSession();
     }
+    if (this.notificationsService) {
+      this.notificationsService
+        .notifyProposalSubmitted(cycleId, user.name, dto.notes)
+        .catch(() => {});
+    }
     return this.getCycleProposal(user, cycleId);
   }
 
@@ -2383,6 +2388,11 @@ export class ProgramCyclesService {
     } finally {
       await session.endSession();
     }
+    if (this.notificationsService) {
+      this.notificationsService
+        .notifyProposalForwarded(cycleId, user.name, dto.notes)
+        .catch(() => {});
+    }
     return this.getCycleProposal(user, cycleId);
   }
 
@@ -2391,11 +2401,24 @@ export class ProgramCyclesService {
     const isLeadership =
       user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    if (!isLeadership) {
+    const isAcademicAffairs =
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+
+    const isApprove = dto.action === RectorDecisionAction.APPROVE;
+
+    if (isApprove) {
+      if (!isLeadership) {
+        throw new ForbiddenException(
+          'Chỉ Ban Giám hiệu mới có quyền phê duyệt danh sách trúng tuyển.',
+        );
+      }
+    } else if (!isLeadership && !isAcademicAffairs) {
       throw new ForbiddenException(
-        'Chỉ Ban Giám hiệu mới có quyền phê duyệt danh sách trúng tuyển.',
+        'Chỉ Ban Giám hiệu hoặc Phòng Đào tạo mới có quyền yêu cầu điều chỉnh danh sách.',
       );
     }
+
     if (cycle.publishedAt || cycle.proposal?.publishedAt) {
       throw new BadRequestException({
         code: 'PROPOSAL_ALREADY_PUBLISHED',
@@ -2408,11 +2431,10 @@ export class ProgramCyclesService {
     ) {
       throw new BadRequestException({
         code: 'INVALID_PROPOSAL_STATUS',
-        message: 'Dự thảo chưa được trình lên Ban Giám hiệu.',
+        message: 'Dự thảo chưa được trình lên cấp phê duyệt.',
       });
     }
 
-    const isApprove = dto.action === RectorDecisionAction.APPROVE;
     if (isApprove && !dto.decisionNo?.trim()) {
       throw new BadRequestException({
         code: 'DECISION_NUMBER_REQUIRED',
@@ -2422,23 +2444,29 @@ export class ProgramCyclesService {
     if (!isApprove && !dto.notes?.trim()) {
       throw new BadRequestException({
         code: 'REJECTION_REASON_REQUIRED',
-        message: 'Vui lòng nhập lý do yêu cầu điều chỉnh hoặc chỉ đạo của Ban Giám hiệu.',
+        message: 'Vui lòng nhập lý do yêu cầu điều chỉnh hoặc chỉ đạo của cấp phê duyệt.',
       });
     }
 
     const updateFields: Record<string, any> = {
       'proposal.status': isApprove ? 'APPROVED_BY_RECTOR' : 'REJECTED',
-      'proposal.rectorReviewedByUserId': user.id,
-      'proposal.rectorReviewedAt': new Date(),
-      'proposal.rectorNotes': dto.notes?.trim() || null,
     };
 
-    if (isApprove) {
-      updateFields['proposal.rectorDecisionNo'] = dto.decisionNo!.trim();
-      updateFields['proposal.rectorDecisionDate'] = dto.decisionDate
-        ? new Date(dto.decisionDate)
-        : new Date();
-      updateFields['proposal.rectorSignerName'] = dto.signerName?.trim() || 'Hiệu trưởng';
+    if (isLeadership) {
+      updateFields['proposal.rectorReviewedByUserId'] = user.id;
+      updateFields['proposal.rectorReviewedAt'] = new Date();
+      updateFields['proposal.rectorNotes'] = dto.notes?.trim() || null;
+      if (isApprove) {
+        updateFields['proposal.rectorDecisionNo'] = dto.decisionNo!.trim();
+        updateFields['proposal.rectorDecisionDate'] = dto.decisionDate
+          ? new Date(dto.decisionDate)
+          : new Date();
+        updateFields['proposal.rectorSignerName'] = dto.signerName?.trim() || 'Hiệu trưởng';
+      }
+    } else if (isAcademicAffairs) {
+      updateFields['proposal.academicAffairsReviewedByUserId'] = user.id;
+      updateFields['proposal.academicAffairsReviewedAt'] = new Date();
+      updateFields['proposal.academicAffairsNotes'] = dto.notes?.trim() || null;
     }
 
     const session = await this.connection.startSession();
@@ -2465,6 +2493,10 @@ export class ProgramCyclesService {
     if (isApprove && this.notificationsService) {
       this.notificationsService
         .notifyProposalApprovedByRector(cycleId, dto.decisionNo!.trim(), dto.notes)
+        .catch(() => {});
+    } else if (!isApprove && this.notificationsService) {
+      this.notificationsService
+        .notifyProposalRejected(cycleId, user.name, dto.notes)
         .catch(() => {});
     }
     return this.getCycleProposal(user, cycleId);
