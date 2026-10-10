@@ -82,6 +82,13 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     name: 'Xóa chương trình đào tạo',
     description: 'Cho phép xóa chương trình đào tạo',
   },
+  {
+    code: 'PROGRAM_APPROVE',
+    resource: 'PROGRAM',
+    action: 'APPROVE',
+    name: 'Duyệt danh sách sinh viên trúng tuyển',
+    description: 'Cho phép duyệt danh sách sinh viên trúng tuyển của phòng đào tạo',
+  },
 
   // CRITERIA
   {
@@ -276,6 +283,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
   SYSTEM_ADMINISTRATOR: SYSTEM_PERMISSIONS.map((p) => p.code),
   SCHOOL_LEADERSHIP: [
     'PROGRAM_READ',
+    'PROGRAM_APPROVE',
     'CRITERIA_READ',
     'ACHIEVEMENT_READ',
     'PROGRAM_CYCLE_READ',
@@ -285,6 +293,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
   ],
   ACADEMIC_AFFAIRS_REPRESENTATIVE: [
     'PROGRAM_READ',
+    'PROGRAM_APPROVE',
     'CRITERIA_READ',
     'ACHIEVEMENT_READ',
     'PROGRAM_CYCLE_READ',

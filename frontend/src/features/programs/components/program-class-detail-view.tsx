@@ -17,6 +17,7 @@ import {
   Mail,
   Phone,
   RefreshCw,
+  RotateCcw,
   Search,
   UserMinus,
   Users,
@@ -70,6 +71,9 @@ export function ProgramClassDetailView() {
 
   // Search & Pagination states
   const [searchQuery, setSearchQuery] = useState('');
+  const [contactFilter, setContactFilter] = useState<
+    'ALL' | 'HAS_EMAIL' | 'NO_EMAIL' | 'HAS_PHONE' | 'NO_PHONE'
+  >('ALL');
   const [currentPage, setCurrentPage] = useState(1);
 
   // Queries
@@ -211,11 +215,29 @@ export function ProgramClassDetailView() {
     }
   };
 
+  const filteredStudents = useMemo(() => {
+    return students.filter((st) => {
+      if (contactFilter === 'HAS_EMAIL' && !st.institutionalEmail) {
+        return false;
+      }
+      if (contactFilter === 'NO_EMAIL' && Boolean(st.institutionalEmail)) {
+        return false;
+      }
+      if (contactFilter === 'HAS_PHONE' && !st.phone) {
+        return false;
+      }
+      if (contactFilter === 'NO_PHONE' && Boolean(st.phone)) {
+        return false;
+      }
+      return true;
+    });
+  }, [students, contactFilter]);
+
   const sortedStudents = useMemo(() => {
     if (!sortColumn) {
-      return students;
+      return filteredStudents;
     }
-    return [...students].sort((a, b) => {
+    return [...filteredStudents].sort((a, b) => {
       let valA = '';
       let valB = '';
       if (sortColumn === 'studentCode') {
@@ -237,7 +259,7 @@ export function ProgramClassDetailView() {
       const cmp = valA.localeCompare(valB, 'vi', { numeric: true, sensitivity: 'base' });
       return sortDirection === 'asc' ? cmp : -cmp;
     });
-  }, [students, sortColumn, sortDirection]);
+  }, [filteredStudents, sortColumn, sortDirection]);
 
   const renderSortIcon = (columnKey: string) => {
     if (sortColumn !== columnKey) {
@@ -414,12 +436,27 @@ export function ProgramClassDetailView() {
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
+              Bộ lọc danh sách sinh viên
             </span>
+            {(searchQuery.trim() !== '' || contactFilter !== 'ALL') && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setSearchQuery('');
+                  setContactFilter('ALL');
+                  setCurrentPage(1);
+                }}
+                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
+              >
+                <RotateCcw className="size-3" />
+                Xóa bộ lọc
+              </Button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="relative sm:col-span-2 lg:col-span-10">
+            <div className="relative sm:col-span-2 lg:col-span-6">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -435,6 +472,21 @@ export function ProgramClassDetailView() {
                 aria-label="Tìm kiếm sinh viên trong lớp"
                 className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
               />
+            </div>
+
+            <div className="lg:col-span-4">
+              <select
+                value={contactFilter}
+                onChange={(e) => setContactFilter(e.target.value as any)}
+                aria-label="Lọc theo thông tin liên lạc"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả thông tin liên lạc</option>
+                <option value="HAS_EMAIL">Đã có Email</option>
+                <option value="NO_EMAIL">Chưa có Email</option>
+                <option value="HAS_PHONE">Đã có Số điện thoại</option>
+                <option value="NO_PHONE">Chưa có Số điện thoại</option>
+              </select>
             </div>
 
             <div className="lg:col-span-2">

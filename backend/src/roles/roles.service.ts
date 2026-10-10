@@ -172,6 +172,18 @@ export class RolesService implements OnModuleInit {
             },
             { upsert: true },
           );
+
+          if (
+            Array.isArray(existingRole.permissions) &&
+            !existingRole.permissions.some((p) => p.permissionCode === permCode)
+          ) {
+            existingRole.permissions.push({
+              permissionCode: permCode,
+              scope: scope as RbacScope,
+              scopes: [scope as RbacScope],
+            });
+            await existingRole.save();
+          }
         }
       }
     }

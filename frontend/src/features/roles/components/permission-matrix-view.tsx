@@ -233,7 +233,7 @@ export function PermissionMatrixView() {
           label: val.label,
           description: val.description,
           actions:
-            key === 'PROGRAM_CYCLE'
+            key === 'PROGRAM_CYCLE' || key === 'PROGRAM'
               ? ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE']
               : ['READ', 'CREATE', 'UPDATE', 'DELETE'],
         });

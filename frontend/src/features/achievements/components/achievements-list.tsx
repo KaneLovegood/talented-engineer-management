@@ -10,6 +10,7 @@ import {
   MoreVertical,
   Paperclip,
   Pencil,
+  RotateCcw,
   Trash2,
   X,
 } from 'lucide-react';
@@ -135,6 +136,8 @@ function AchievementFileChips({
 
 interface ListProps {
   achievements: StudentAchievement[];
+  totalCount?: number;
+  onResetFilters?: () => void;
   busyId: string | null;
   uploads: Record<string, PendingEvidenceUpload>;
   onDelete: (id: string) => Promise<void>;
@@ -210,6 +213,36 @@ export function AchievementsList(props: ListProps) {
   };
 
   if (props.achievements.length === 0) {
+    if (props.totalCount !== undefined && props.totalCount > 0) {
+      return (
+        <div className="flex flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs sm:p-12">
+          <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
+            <FileCheck2 aria-hidden="true" className="text-accent size-8" />
+          </div>
+          <h2 className="mt-4 text-lg font-bold text-slate-900">
+            Không tìm thấy thành tích phù hợp
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-slate-500 sm:text-sm">
+            Không có thành tích nào khớp với bộ lọc và từ khóa tìm kiếm hiện tại của bạn.
+          </p>
+          {props.onResetFilters && (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={props.onResetFilters}
+                className="gap-1.5 rounded-lg border-slate-300 text-xs font-semibold text-slate-700"
+              >
+                <RotateCcw className="size-3.5" />
+                <span>Đặt lại bộ lọc</span>
+              </Button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="flex flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs sm:p-12">
         <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">

@@ -877,8 +877,13 @@ export function ProgramDetailView() {
                       variant="outline"
                       size="sm"
                       onClick={() => setIsProposalPdfModalOpen(true)}
-                      className="h-8.5 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:h-9"
-                      title="Xuất danh sách sinh viên trúng tuyển toàn chương trình"
+                      disabled={(proposalDetail?.candidates?.length ?? 0) === 0}
+                      className="h-8.5 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9"
+                      title={
+                        (proposalDetail?.candidates?.length ?? 0) === 0
+                          ? 'Chưa có sinh viên nào được đưa vào lớp để xuất danh sách'
+                          : 'Xuất danh sách sinh viên trúng tuyển toàn chương trình'
+                      }
                     >
                       <FileDown className="mr-1.5 size-3.5 text-rose-600" />
                       Xuất danh sách
@@ -904,7 +909,7 @@ export function ProgramDetailView() {
                       title={
                         proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED'
                           ? (proposalDetail?.candidates?.length ?? 0) === 0
-                            ? 'Chưa có ứng viên trong danh sách xét tuyển để gửi'
+                            ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
                             : 'Gửi danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo'
                           : 'Danh sách đã được gửi lên Phòng Đào tạo (Đang đợi duyệt)'
                       }

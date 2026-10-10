@@ -1345,7 +1345,8 @@ export class ProgramCyclesService {
     if (
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
       user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      Boolean(user.permissions?.includes('PROGRAM_APPROVE'))
     ) {
       return cycle;
     }
@@ -1939,6 +1940,33 @@ export class ProgramCyclesService {
 
     const proposedCandidateSet = new Set(cycle.proposal?.proposedCandidateIds ?? []);
 
+    const activeEnrollments =
+      studentIds.length && typeof this.enrollmentModel?.find === 'function'
+        ? await this.enrollmentModel
+            .find({
+              programId: cycle.programId,
+              status: 'ACTIVE',
+              classId: { $ne: null },
+              studentId: { $in: studentIds },
+            })
+            .lean()
+            .exec()
+        : [];
+    const enrollmentMap = new Map(activeEnrollments.map((e) => [String(e.studentId), e]));
+    const classIds = Array.from(
+      new Set(activeEnrollments.map((e) => String(e.classId)).filter(Boolean)),
+    );
+    const classes =
+      classIds.length > 0 && typeof this.connection?.collection === 'function'
+        ? await (typeof this.connection.collection('program_classes')?.find === 'function'
+            ? this.connection
+                .collection('program_classes')
+                .find({ _id: { $in: classIds } } as any)
+                .toArray()
+            : [])
+        : [];
+    const classMap = new Map(classes.map((c: any) => [String(c._id), c]));
+
     // Batch fetch legacy achievements for applications without embedded attachedAchievements
     const appIdsNeedingLegacy = currentAttempts
       .filter(
@@ -1947,7 +1975,7 @@ export class ProgramCyclesService {
       )
       .map((app) => app._id);
     const legacyAchievements =
-      appIdsNeedingLegacy.length > 0
+      appIdsNeedingLegacy.length > 0 && typeof this.applicationAchievementModel?.find === 'function'
         ? await this.applicationAchievementModel
             .find({ applicationId: { $in: appIdsNeedingLegacy } })
             .lean()
@@ -2122,10 +2150,12 @@ export class ProgramCyclesService {
         }
       }
 
+      const enrollment = enrollmentMap.get(String(app.studentId));
+      const assignedClass = enrollment?.classId ? classMap.get(String(enrollment.classId)) : null;
+      const isClassAssigned = app.status === 'CLASS_ASSIGNED' || Boolean(assignedClass);
+
       const isProposed =
-        proposedCandidateSet.size > 0
-          ? proposedCandidateSet.has(app._id)
-          : app.status === 'APPROVED' || app.status === 'CLASS_ASSIGNED';
+        proposedCandidateSet.size > 0 ? proposedCandidateSet.has(app._id) : isClassAssigned;
 
       return {
         id: app._id,
@@ -2138,7 +2168,12 @@ export class ProgramCyclesService {
           '—',
         name:
           student?.name || appForm.fullName || snapshot.fullName || snapshot.name || 'Sinh viên',
-        className: appForm.className || snapshot.className || '—',
+        className:
+          assignedClass?.code ||
+          assignedClass?.name ||
+          appForm.className ||
+          snapshot.className ||
+          '—',
         major: appForm.majorName || snapshot.majorName || program?.name || '—',
         academicScore: academicScore || '—',
         conductScore: conductScore || '—',
@@ -2156,7 +2191,9 @@ export class ProgramCyclesService {
     const filteredCandidates =
       cycle.proposal?.status && cycle.proposal.status !== 'DRAFT' && proposedCandidateSet.size > 0
         ? candidates.filter((c) => proposedCandidateSet.has(c.id))
-        : candidates;
+        : candidates.filter(
+            (c) => c.status === 'CLASS_ASSIGNED' || enrollmentMap.has(String(c.studentId)),
+          );
 
     filteredCandidates.sort((a, b) => {
       if (b.totalScore !== a.totalScore) {
@@ -2269,12 +2306,21 @@ export class ProgramCyclesService {
     }
     let candidateIds = dto.candidateIds;
     if (!candidateIds || candidateIds.length === 0) {
-      const apps = await this.applicationModel
-        .find({ evaluationCycleId: cycleId, status: { $in: ['APPROVED', 'CLASS_ASSIGNED'] } })
+      const classAssignedApps = await this.applicationModel
+        .find({ evaluationCycleId: cycleId, status: 'CLASS_ASSIGNED' })
         .select({ _id: 1 })
         .lean()
         .exec();
-      candidateIds = apps.map((a) => a._id);
+      if (classAssignedApps.length > 0) {
+        candidateIds = classAssignedApps.map((a) => a._id);
+      } else {
+        const approvedApps = await this.applicationModel
+          .find({ evaluationCycleId: cycleId, status: 'APPROVED' })
+          .select({ _id: 1 })
+          .lean()
+          .exec();
+        candidateIds = approvedApps.map((a) => a._id);
+      }
     } else {
       const validApps = await this.applicationModel
         .find({
@@ -2297,7 +2343,7 @@ export class ProgramCyclesService {
     if (candidateIds.length === 0) {
       throw new BadRequestException({
         code: 'PROPOSAL_NO_APPROVED_CANDIDATES',
-        message: 'Chưa có hồ sơ nào được duyệt đạt để lập dự thảo danh sách trúng tuyển.',
+        message: 'Chưa có sinh viên nào được xếp vào lớp để lập dự thảo danh sách trúng tuyển.',
       });
     }
 
@@ -2346,7 +2392,8 @@ export class ProgramCyclesService {
     const cycle = await this.requireCycleInReadScope(user, cycleId);
     const canForward =
       user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      Boolean(user.permissions?.includes('PROGRAM_APPROVE'));
     if (!canForward) {
       throw new ForbiddenException(
         'Chỉ đại diện Phòng Đào tạo mới có quyền thẩm định và trình Ban Giám hiệu.',
@@ -2403,7 +2450,8 @@ export class ProgramCyclesService {
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isAcademicAffairs =
       user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      Boolean(user.permissions?.includes('PROGRAM_APPROVE'));
 
     const isApprove = dto.action === RectorDecisionAction.APPROVE;
 

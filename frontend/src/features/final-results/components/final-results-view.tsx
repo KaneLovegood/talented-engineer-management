@@ -14,6 +14,7 @@ import {
   FileText,
   Inbox,
   Pencil,
+  RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -87,7 +88,7 @@ export function FinalResultsView({
 }: FinalResultsViewProps) {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { user, isSystemAdmin } = useRbac();
+  const { user, isSystemAdmin, hasPermission } = useRbac();
 
   // Load available cycles
   const cyclesQuery = useQuery({
@@ -120,6 +121,24 @@ export function FinalResultsView({
 
   // Queue Tabs: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'
   const [queueTab, setQueueTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [proposalSearchTerm, setProposalSearchTerm] = useState('');
+  const [proposalProgramFilter, setProposalProgramFilter] = useState('ALL');
+
+  // Candidate detail filters
+  const [searchTerm, setSearchTerm] = useState('');
+  const [candidateClassFilter, setCandidateClassFilter] = useState('ALL');
+  const [candidateMajorFilter, setCandidateMajorFilter] = useState('ALL');
+
+  const availableProposalPrograms = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of submittedProposals) {
+      const name = c.program?.name || c.programName;
+      if (name) {
+        set.add(name);
+      }
+    }
+    return Array.from(set).sort();
+  }, [submittedProposals]);
 
   const pendingCount = useMemo(() => {
     return submittedProposals.filter(
@@ -142,17 +161,43 @@ export function FinalResultsView({
     return submittedProposals.filter((c: any) => {
       const status = c.proposal?.status;
       if (queueTab === 'PENDING') {
-        return status === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' || status === 'SUBMITTED_TO_RECTOR';
+        if (status !== 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && status !== 'SUBMITTED_TO_RECTOR') {
+          return false;
+        }
+      } else if (queueTab === 'APPROVED') {
+        if (status !== 'APPROVED_BY_RECTOR') {
+          return false;
+        }
+      } else if (queueTab === 'REJECTED') {
+        if (status !== 'REJECTED') {
+          return false;
+        }
       }
-      if (queueTab === 'APPROVED') {
-        return status === 'APPROVED_BY_RECTOR';
+
+      const progName = c.program?.name || c.programName || '';
+      if (proposalProgramFilter !== 'ALL' && progName !== proposalProgramFilter) {
+        return false;
       }
-      if (queueTab === 'REJECTED') {
-        return status === 'REJECTED';
+
+      if (proposalSearchTerm.trim()) {
+        const q = proposalSearchTerm.toLowerCase().trim();
+        const cycleName = (c.name || '').toLowerCase();
+        const year = (c.academicYear || '').toLowerCase();
+        const prog = progName.toLowerCase();
+        const submitter = (c.proposal?.submittedBy || '').toLowerCase();
+        if (
+          !cycleName.includes(q) &&
+          !year.includes(q) &&
+          !prog.includes(q) &&
+          !submitter.includes(q)
+        ) {
+          return false;
+        }
       }
+
       return true;
     });
-  }, [submittedProposals, queueTab]);
+  }, [submittedProposals, queueTab, proposalProgramFilter, proposalSearchTerm]);
 
   // Query proposal details for selected cycle
   const proposalQuery = useQuery({
@@ -162,9 +207,6 @@ export function FinalResultsView({
   });
 
   const detail: CycleProposalDetail | undefined = proposalQuery.data;
-
-  // Search & Filters inside detail view
-  const [searchTerm, setSearchTerm] = useState('');
 
   // Modals state
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
@@ -223,7 +265,10 @@ export function FinalResultsView({
   // User roles check
   const roleCodes = user?.roleCodes ?? [];
   const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') || isSystemAdmin;
-  const isAcademicAffairs = roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') || isSystemAdmin;
+  const isAcademicAffairs =
+    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+    hasPermission('PROGRAM_APPROVE') ||
+    isSystemAdmin;
   const isFacultyRole =
     roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') ||
     roleCodes.includes('MAJOR_HEAD') ||
@@ -282,20 +327,53 @@ export function FinalResultsView({
     },
   });
 
+  const availableCandidateClasses = useMemo(() => {
+    if (!detail) {
+      return [];
+    }
+    const set = new Set<string>();
+    for (const c of detail.candidates) {
+      if (c.className) {
+        set.add(c.className);
+      }
+    }
+    return Array.from(set).sort();
+  }, [detail]);
+
+  const availableCandidateMajors = useMemo(() => {
+    if (!detail) {
+      return [];
+    }
+    const set = new Set<string>();
+    for (const c of detail.candidates) {
+      if (c.major) {
+        set.add(c.major);
+      }
+    }
+    return Array.from(set).sort();
+  }, [detail]);
+
   // Filter candidates in detail view
   const filteredCandidates = useMemo(() => {
     if (!detail) {
       return [];
     }
     return detail.candidates.filter((c) => {
+      if (candidateClassFilter !== 'ALL' && c.className !== candidateClassFilter) {
+        return false;
+      }
+      if (candidateMajorFilter !== 'ALL' && c.major !== candidateMajorFilter) {
+        return false;
+      }
       const matchSearch =
         !searchTerm.trim() ||
         c.studentCode.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
         c.name.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
-        c.className.toLowerCase().includes(searchTerm.toLowerCase().trim());
+        c.className.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
+        (c.major && c.major.toLowerCase().includes(searchTerm.toLowerCase().trim()));
       return matchSearch;
     });
-  }, [detail, searchTerm]);
+  }, [detail, searchTerm, candidateClassFilter, candidateMajorFilter]);
 
   const candidatesWithCustomNotes = useMemo(() => {
     return filteredCandidates.map((c) => ({
@@ -329,52 +407,101 @@ export function FinalResultsView({
           </div>
         </div>
 
-        {/* Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setQueueTab('ALL')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-              queueTab === 'ALL'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            Tất cả
-          </button>
-          <button
-            type="button"
-            onClick={() => setQueueTab('PENDING')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-              queueTab === 'PENDING'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            Chờ phê duyệt
-          </button>
-          <button
-            type="button"
-            onClick={() => setQueueTab('APPROVED')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-              queueTab === 'APPROVED'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            Đã phê duyệt
-          </button>
-          <button
-            type="button"
-            onClick={() => setQueueTab('REJECTED')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-              queueTab === 'REJECTED'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            Yêu cầu điều chỉnh
-          </button>
+        {/* Filter Bar */}
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setQueueTab('ALL')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  queueTab === 'ALL'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Tất cả ({submittedProposals.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueTab('PENDING')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  queueTab === 'PENDING'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Chờ phê duyệt ({pendingCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueTab('APPROVED')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  queueTab === 'APPROVED'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Đã phê duyệt ({approvedCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueTab('REJECTED')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  queueTab === 'REJECTED'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Yêu cầu điều chỉnh ({rejectedCount})
+              </button>
+            </div>
+
+            {(proposalSearchTerm.trim() ||
+              proposalProgramFilter !== 'ALL' ||
+              queueTab !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQueueTab('ALL');
+                  setProposalSearchTerm('');
+                  setProposalProgramFilter('ALL');
+                }}
+                className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
+              >
+                <RotateCcw className="size-3" /> Xóa bộ lọc
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-1 sm:grid-cols-2 lg:grid-cols-12">
+            <div className="relative sm:col-span-2 lg:col-span-8">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={proposalSearchTerm}
+                onChange={(e) => setProposalSearchTerm(e.target.value)}
+                placeholder="Tìm theo tên đợt, năm học, người trình..."
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
+              />
+            </div>
+            <div className="lg:col-span-4">
+              <select
+                value={proposalProgramFilter}
+                onChange={(e) => setProposalProgramFilter(e.target.value)}
+                aria-label="Lọc theo chương trình"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả chương trình</option>
+                {availableProposalPrograms.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
         {/* Proposals List Table */}
@@ -667,7 +794,8 @@ export function FinalResultsView({
               <div className="flex items-center gap-2">
                 <FileText className="size-4 text-slate-500" />
                 <span className="text-xs font-bold tracking-wider text-slate-700 uppercase">
-                  Danh sách sinh viên trúng tuyển
+                  Danh sách sinh viên trúng tuyển ({filteredCandidates.length} /{' '}
+                  {detail?.candidates.length ?? 0})
                 </span>
               </div>
 
@@ -679,9 +807,57 @@ export function FinalResultsView({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Tìm theo MSSV, Họ tên..."
-                    className="focus:border-accent h-8 w-64 rounded-lg border border-slate-300 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
+                    className="focus:border-accent h-8 w-56 rounded-lg border border-slate-300 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
                   />
                 </div>
+
+                {availableCandidateClasses.length > 0 && (
+                  <select
+                    value={candidateClassFilter}
+                    onChange={(e) => setCandidateClassFilter(e.target.value)}
+                    aria-label="Lọc theo lớp"
+                    className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none"
+                  >
+                    <option value="ALL">Tất cả lớp</option>
+                    {availableCandidateClasses.map((cls) => (
+                      <option key={cls} value={cls}>
+                        {cls}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {availableCandidateMajors.length > 0 && (
+                  <select
+                    value={candidateMajorFilter}
+                    onChange={(e) => setCandidateMajorFilter(e.target.value)}
+                    aria-label="Lọc theo ngành"
+                    className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none"
+                  >
+                    <option value="ALL">Tất cả ngành</option>
+                    {availableCandidateMajors.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {(searchTerm.trim() ||
+                  candidateClassFilter !== 'ALL' ||
+                  candidateMajorFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCandidateClassFilter('ALL');
+                      setCandidateMajorFilter('ALL');
+                    }}
+                    className="text-accent flex cursor-pointer items-center gap-1 px-1 text-xs font-medium hover:underline"
+                  >
+                    <RotateCcw className="size-3" /> Bỏ lọc
+                  </button>
+                )}
               </div>
             </div>
 

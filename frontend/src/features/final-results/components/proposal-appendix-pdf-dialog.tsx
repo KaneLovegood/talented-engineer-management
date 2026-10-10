@@ -64,7 +64,8 @@ export function ProposalAppendixPdfDialog({
   }, [candidates, rowsPerPage]);
 
   const handleExportPdf = async () => {
-    if (!printContainerRef.current) {
+    if (!printContainerRef.current || candidates.length === 0) {
+      notification.warning('Chưa có sinh viên nào được xếp vào lớp để xuất PDF.');
       return;
     }
     try {
@@ -126,8 +127,8 @@ export function ProposalAppendixPdfDialog({
             <Button
               size="sm"
               onClick={handleExportPdf}
-              disabled={isExporting}
-              className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white"
+              disabled={isExporting || candidates.length === 0}
+              className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isExporting ? (
                 <LoaderCircle className="mr-1 size-3.5 animate-spin" />
@@ -250,61 +251,73 @@ export function ProposalAppendixPdfDialog({
                     </tr>
                   </thead>
                   <tbody>
-                    {pageRows.map((row) => (
-                      <tr key={row.id}>
+                    {pageRows.length === 0 ? (
+                      <tr>
                         <td
-                          className="text-center"
-                          style={{ border: '1px solid black', padding: '5px 3px' }}
+                          colSpan={10}
+                          className="py-8 text-center text-slate-500 italic"
+                          style={{ border: '1px solid black' }}
                         >
-                          {row.stt}
-                        </td>
-                        <td
-                          className="text-center font-mono font-medium"
-                          style={{ border: '1px solid black', padding: '5px 4px' }}
-                        >
-                          {row.studentCode}
-                        </td>
-                        <td
-                          className="font-semibold"
-                          style={{ border: '1px solid black', padding: '5px 6px' }}
-                        >
-                          {row.name}
-                        </td>
-                        <td
-                          className="text-center"
-                          style={{ border: '1px solid black', padding: '5px 4px' }}
-                        >
-                          {row.className}
-                        </td>
-                        <td style={{ border: '1px solid black', padding: '5px 6px' }}>
-                          {row.major}
-                        </td>
-                        <td
-                          className="text-center"
-                          style={{ border: '1px solid black', padding: '5px 4px' }}
-                        >
-                          {row.academicScore}
-                        </td>
-                        <td
-                          className="text-center"
-                          style={{ border: '1px solid black', padding: '5px 4px' }}
-                        >
-                          {row.languageCert}
-                        </td>
-                        <td
-                          className="text-center"
-                          style={{ border: '1px solid black', padding: '5px 4px' }}
-                        >
-                          {row.conductScore}
-                        </td>
-                        <td style={{ border: '1px solid black', padding: '5px 4px' }}>
-                          {row.researchAchievements}
-                        </td>
-                        <td style={{ border: '1px solid black', padding: '5px 4px' }}>
-                          {row.note || ''}
+                          Chưa có sinh viên nào được xếp vào lớp trong danh sách này.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      pageRows.map((row) => (
+                        <tr key={row.id}>
+                          <td
+                            className="text-center"
+                            style={{ border: '1px solid black', padding: '5px 3px' }}
+                          >
+                            {row.stt}
+                          </td>
+                          <td
+                            className="text-center font-mono font-medium"
+                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                          >
+                            {row.studentCode}
+                          </td>
+                          <td
+                            className="font-semibold"
+                            style={{ border: '1px solid black', padding: '5px 6px' }}
+                          >
+                            {row.name}
+                          </td>
+                          <td
+                            className="text-center"
+                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                          >
+                            {row.className}
+                          </td>
+                          <td style={{ border: '1px solid black', padding: '5px 6px' }}>
+                            {row.major}
+                          </td>
+                          <td
+                            className="text-center"
+                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                          >
+                            {row.academicScore}
+                          </td>
+                          <td
+                            className="text-center"
+                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                          >
+                            {row.languageCert}
+                          </td>
+                          <td
+                            className="text-center"
+                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                          >
+                            {row.conductScore}
+                          </td>
+                          <td style={{ border: '1px solid black', padding: '5px 4px' }}>
+                            {row.researchAchievements}
+                          </td>
+                          <td style={{ border: '1px solid black', padding: '5px 4px' }}>
+                            {row.note || ''}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
 

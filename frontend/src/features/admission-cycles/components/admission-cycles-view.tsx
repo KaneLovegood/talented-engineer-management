@@ -51,6 +51,7 @@ export function AdmissionCyclesView() {
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
+  const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<AdmissionCycleStatus | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -68,6 +69,7 @@ export function AdmissionCyclesView() {
         cohort: selectedCohort === 'ALL' ? undefined : selectedCohort,
         limit: ITEMS_PER_PAGE,
         page,
+        programId: selectedProgram === 'ALL' ? undefined : selectedProgram,
         q: searchQuery.trim() || undefined,
         status: activeTab === 'ALL' ? undefined : activeTab,
         type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
@@ -105,7 +107,7 @@ export function AdmissionCyclesView() {
 
   React.useEffect(() => {
     setPage(1);
-  }, [searchQuery, selectedCohort, activeTab, selectedType]);
+  }, [searchQuery, selectedCohort, selectedProgram, activeTab, selectedType]);
 
   React.useEffect(() => {
     if (page > totalPages && totalPages > 0) {
@@ -114,12 +116,16 @@ export function AdmissionCyclesView() {
   }, [page, totalPages]);
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) || selectedCohort !== 'ALL' || selectedType !== 'ALL';
+    Boolean(searchQuery.trim()) ||
+    selectedCohort !== 'ALL' ||
+    selectedProgram !== 'ALL' ||
+    selectedType !== 'ALL';
 
   const handleResetFilters = () => {
     setPage(1);
     setSearchQuery('');
     setSelectedCohort('ALL');
+    setSelectedProgram('ALL');
     setSelectedType('ALL');
   };
 
@@ -189,7 +195,7 @@ export function AdmissionCyclesView() {
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
+              Bộ lọc đợt xét tuyển
             </span>
             {isFilterActive && (
               <Button
@@ -203,10 +209,9 @@ export function AdmissionCyclesView() {
               </Button>
             )}
           </div>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-4">
+            <div className="relative sm:col-span-2 lg:col-span-3">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -220,8 +225,25 @@ export function AdmissionCyclesView() {
               />
             </div>
 
+            {/* Program Select */}
+            <div className="lg:col-span-3">
+              <select
+                value={selectedProgram}
+                onChange={(e) => setSelectedProgram(e.target.value)}
+                aria-label="Lọc theo chương trình"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả chương trình</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Cohort Select */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-3">
               <select
                 value={selectedCohort}
                 onChange={(e) => setSelectedCohort(e.target.value)}
@@ -238,7 +260,7 @@ export function AdmissionCyclesView() {
             </div>
 
             {/* Cycle Type Select */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-3">
               <select
                 id="cycle-type-filter"
                 value={selectedType}

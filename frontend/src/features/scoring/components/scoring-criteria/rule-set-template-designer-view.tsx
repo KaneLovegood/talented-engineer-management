@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PenTool } from 'lucide-react';
 
 import { BackButton } from '@/components/ui/back-button';
+import { PageHeader } from '@/components/ui/page-header';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '@/features/admission-cycles/types/application-form-template.types';
 import { updateRuleSetFormTemplate } from '@/features/scoring/api/scoring.api';
@@ -60,24 +61,12 @@ export function RuleSetTemplateDesignerView({
 
   return (
     <Page>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <PenTool className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
-              Thiết kế Mẫu đơn xét tuyển
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {ruleSet.name} · Mẫu đơn dùng chung cho các đợt áp dụng bộ tiêu chí này
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <BackButton onClick={onExit} title="Quay lại chi tiết" />
-        </div>
-      </div>
+      <PageHeader
+        backButton={<BackButton onClick={onExit} title="Quay lại chi tiết" />}
+        icon={PenTool}
+        title="Thiết kế Mẫu đơn xét tuyển"
+        subtitle={`${ruleSet.name} · Mẫu đơn dùng chung cho các đợt áp dụng bộ tiêu chí này`}
+      />
 
       {templateQuery.isPending ? (
         <DetailSkeleton label="Đang tải mẫu đơn xét tuyển" />

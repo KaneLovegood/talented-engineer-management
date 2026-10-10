@@ -1135,4 +1135,89 @@ describe('ProgramCyclesService', () => {
       }),
     ).rejects.toThrow('Vui lòng nhập lý do yêu cầu điều chỉnh');
   });
+
+  it('getCycleProposal returns only candidates who have been placed into class when proposal is draft', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'app-submitted',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-submitted',
+        },
+        {
+          _id: 'app-approved-not-in-class',
+          result: 'PASSED',
+          status: 'APPROVED',
+          studentId: 'student-approved',
+        },
+        {
+          _id: 'app-class-assigned',
+          result: 'PASSED',
+          status: 'CLASS_ASSIGNED',
+          studentId: 'student-in-class',
+        },
+      ],
+      proposal: { status: 'DRAFT' },
+    });
+
+    const result = await service.getCycleProposal(manager, cycleId);
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0].id).toBe('app-class-assigned');
+  });
+
+  it('getCycleProposal returns empty candidates list when no students have been placed into class', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'app-submitted-1',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-1',
+        },
+        {
+          _id: 'app-submitted-2',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-2',
+        },
+      ],
+      proposal: { status: 'DRAFT' },
+    });
+
+    const result = await service.getCycleProposal(manager, cycleId);
+    expect(result.candidates).toHaveLength(0);
+  });
+
+  it('allows users with PROGRAM_APPROVE to forward proposal to rector and request adjustment', async () => {
+    const service = createService({
+      proposal: {
+        status: 'SUBMITTED_TO_ACADEMIC_AFFAIRS',
+      },
+    });
+
+    const userWithProgramApprove: AuthUser = {
+      createdAt: null,
+      email: 'approver@example.com',
+      facultyCodes: [],
+      id: 'approver-id',
+      institutionalCode: 'ap01',
+      majorCodes: [],
+      name: 'Training Approver',
+      permissions: ['PROGRAM_APPROVE'],
+      programIds: [],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+
+    const forwarded = await service.forwardCycleProposalToRector(userWithProgramApprove, cycleId, {
+      notes: 'Thẩm định đạt yêu cầu',
+    });
+    expect(forwarded).toBeDefined();
+
+    const adjusted = await service.decideCycleProposalByRector(userWithProgramApprove, cycleId, {
+      action: 'REJECT' as any,
+      notes: 'Yêu cầu rà soát lại chỉ tiêu',
+    });
+    expect(adjusted).toBeDefined();
+  });
 });

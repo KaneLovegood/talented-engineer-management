@@ -8,7 +8,6 @@ import {
   ArrowUp,
   ArrowUpDown,
   Award,
-  Check,
   CheckCircle2,
   Clock,
   Edit,
@@ -17,14 +16,11 @@ import {
   FileCheck,
   FileCheck2,
   FileText,
-  Filter,
   GraduationCap,
   Lock,
   Menu,
   MoreVertical,
   PenTool,
-  RotateCcw,
-  Search,
   ShieldCheck,
   UploadCloud,
   UserPlus,
@@ -67,6 +63,10 @@ import {
   getCycleProposal,
   publishCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
+import {
+  ApplicationsFilterCard,
+  type SortDimension,
+} from '@/features/admission-cycles/components/applications-filter-card';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { PaperApplicationDialog } from '@/features/admission-cycles/components/paper-application-dialog';
 import {
@@ -124,7 +124,6 @@ export function AdmissionCycleApplicationsView() {
   // (server-side qua API phân trang cursor). Người dùng chỉ chọn 1 chiều:
   // theo tên, tổng điểm hệ thống hoặc từng tiêu chí; tăng/giảm dần là 1 nút
   // đảo duy nhất, mặc định tăng dần. null = thứ tự mặc định (mới nhất trước).
-  type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | null;
   const [sortDimension, setSortDimension] = useState<SortDimension>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
@@ -138,7 +137,7 @@ export function AdmissionCycleApplicationsView() {
 
   // Chọn chiều sắp xếp/lọc. Chọn chiều khác thì reset về tăng dần (mặc định)
   // và xóa chọn tiêu chí cũ để không trộn 2 chiều.
-  const selectSortDimension = (dimension: Exclude<SortDimension, null>) => {
+  const selectSortDimension = (dimension: SortDimension) => {
     if (dimension !== 'criterion') {
       clearCriterionSelection();
     }
@@ -1381,257 +1380,24 @@ export function AdmissionCycleApplicationsView() {
         {activeCycleTab === 'APPLICATIONS' ? (
           <div className="space-y-6">
             {/* Filter Card */}
-            <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Bộ lọc tìm kiếm
-                </span>
-                {isFilterActive && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={handleResetFilters}
-                    className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
-                  >
-                    <RotateCcw className="size-3" />
-                    Xóa bộ lọc
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                {/* Search Input */}
-                <div className="relative w-full flex-1">
-                  <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
-                  />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm theo MSSV, họ tên sinh viên..."
-                    aria-label="Tìm kiếm hồ sơ sinh viên"
-                    className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                {/* Method Select */}
-                <div className="w-full shrink-0 sm:w-48">
-                  <select
-                    value={methodFilter}
-                    onChange={(e) => setMethodFilter(e.target.value)}
-                    aria-label="Lọc theo hình thức nộp"
-                    className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-                  >
-                    <option value="ALL">Tất cả hình thức</option>
-                    <option value="ONLINE">Trực tuyến</option>
-                    <option value="PAPER">Hồ sơ giấy</option>
-                  </select>
-                </div>
-
-                {/* Nút Lọc: mở menu sắp xếp theo tên / tổng điểm hệ thống
-                    tăng-giảm dần và lọc theo từng tiêu chí */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    type="button"
-                    aria-label="Mở menu lọc danh sách chờ duyệt"
-                    className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
-                      isFilterActive
-                        ? 'border-accent/40 bg-accent/5 text-accent'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Filter className="size-3.5" aria-hidden="true" />
-                    <span>Lọc</span>
-                    {activeFilterCount > 0 && (
-                      <span className="bg-accent grid min-w-5 place-items-center rounded-full px-1 py-0.5 text-[10px] leading-none font-bold text-white">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    side="bottom"
-                    align="end"
-                    className="max-h-[70vh] w-[480px] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain p-4"
-                  >
-                    {/* Menu lọc cân đối: 3 chiều dàn đều 3 cột + cụm tăng/giảm
-                        dần 2 nút chia đều 2 cột. Mũi tên ↑↓ trên tên cột của
-                        bảng cũng chỉnh cùng chiều này. */}
-                    <p className="text-fg-subtle px-1 pb-2 text-[11px] font-semibold tracking-wider uppercase">
-                      Sắp xếp / lọc theo
-                    </p>
-                    <div className="grid grid-cols-3 gap-2 px-1">
-                      {(
-                        [
-                          { dimension: 'name', label: 'Tên' },
-                          { dimension: 'score', label: 'Tổng điểm hệ thống' },
-                          { dimension: 'criterion', label: 'Từng tiêu chí' },
-                        ] as const
-                      ).map(({ dimension, label }) => {
-                        const isActive = sortDimension === dimension;
-                        return (
-                          <button
-                            key={dimension}
-                            type="button"
-                            onClick={() => {
-                              if (dimension === 'criterion') {
-                                setSortDimension('criterion');
-                                setSortDirection('asc');
-                                if (criterionFilterCode === 'ALL' && appraisalCriteria.length > 0) {
-                                  setCriterionFilterCode(appraisalCriteria[0].code);
-                                }
-                              } else {
-                                selectSortDimension(dimension);
-                              }
-                            }}
-                            aria-pressed={isActive}
-                            className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
-                              isActive
-                                ? 'border-accent bg-accent font-bold text-white'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                            }`}
-                          >
-                            {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                            <span className="truncate">{label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Cụm tăng/giảm dần 2 nút chia đều, mặc định tăng dần */}
-                    <p className="text-fg-subtle px-1 pt-3 pb-2 text-[11px] font-semibold tracking-wider uppercase">
-                      Thứ tự
-                    </p>
-                    <div
-                      className="grid grid-cols-2 gap-2 px-1"
-                      role="group"
-                      aria-label="Thứ tự sắp xếp"
-                    >
-                      {(
-                        [
-                          { value: 'asc', label: 'Tăng dần', Icon: ArrowUp },
-                          { value: 'desc', label: 'Giảm dần', Icon: ArrowDown },
-                        ] as const
-                      ).map(({ value, label, Icon }) => {
-                        const isActive = sortDirection === value && Boolean(sortDimension);
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            disabled={!sortDimension}
-                            onClick={() => setSortDirection(value)}
-                            title={
-                              sortDimension
-                                ? `Sắp xếp ${label.toLowerCase()}`
-                                : 'Chọn chiều sắp xếp trước'
-                            }
-                            aria-pressed={isActive}
-                            className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-40 ${
-                              isActive
-                                ? 'border-accent bg-accent font-bold text-white'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                            }`}
-                          >
-                            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                            <span>{label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Chọn tiêu chí (chips ngang) khi chiều là tiêu chí */}
-                    {sortDimension === 'criterion' && (
-                      <div className="mt-3 border-t border-slate-100 pt-3">
-                        <p className="text-fg-subtle px-1 pb-2 text-[11px] font-semibold tracking-wider uppercase">
-                          Tiêu chí
-                        </p>
-                        {appraisalCriteria.length === 0 ? (
-                          <p className="px-1 text-xs text-slate-400">
-                            {criteriaAppraisalQuery.isPending
-                              ? 'Đang tải tiêu chí...'
-                              : 'Chưa có tiêu chí trong đợt này'}
-                          </p>
-                        ) : (
-                          <div className="grid max-h-56 [scrollbar-gutter:stable] grid-cols-2 gap-2 overflow-y-auto overscroll-contain px-1">
-                            {/* Vùng cuộn riêng cho danh sách tiêu chí: cap đủ cao
-                                để thấy ~5 hàng, giữ rãnh thanh cuộn ổn định để
-                                không nhảy layout, chặn lan cuộn ra menu ngoài. */}
-                            {appraisalCriteria.map((criterion: any) => {
-                              const isActive = criterionFilterCode === criterion.code;
-                              return (
-                                <button
-                                  key={criterion.code}
-                                  type="button"
-                                  title={criterion.name}
-                                  onClick={() => setCriterionFilterCode(criterion.code)}
-                                  aria-pressed={isActive}
-                                  className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
-                                    isActive
-                                      ? 'border-accent bg-accent font-bold text-white'
-                                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                                  }`}
-                                >
-                                  {isActive && (
-                                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                                  )}
-                                  <span className="truncate">
-                                    {criterion.name}
-                                    {criterion.isMandatory ? ' *' : ''}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {isFilterActive && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <div className="flex items-center gap-2 px-1 pt-1">
-                          <button
-                            type="button"
-                            onClick={handleResetFilters}
-                            className="text-accent hover:bg-accent/5 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors"
-                          >
-                            <RotateCcw className="size-3.5" aria-hidden="true" />
-                            <span>Xóa bộ lọc</span>
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-
-              {/* Chip tiêu chí đang lọc */}
-              {criterionFilterCode !== 'ALL' && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-slate-500">Đang lọc:</span>
-                  <span className="bg-accent/10 text-accent inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold">
-                    {appraisalCriteria.find((c: any) => c.code === criterionFilterCode)?.name ??
-                      criterionFilterCode}
-                    <button
-                      type="button"
-                      aria-label="Xóa lọc theo tiêu chí"
-                      onClick={() => {
-                        clearCriterionSelection();
-                        setSortDimension(null);
-                        setSortDirection('asc');
-                      }}
-                      className="hover:bg-accent/20 grid size-4 cursor-pointer place-items-center rounded-full"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </button>
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    Lọc theo tiêu chí thực hiện ở máy chủ trên toàn bộ đợt.
-                  </span>
-                </div>
-              )}
-            </section>
+            <ApplicationsFilterCard
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              methodFilter={methodFilter}
+              onMethodChange={setMethodFilter}
+              sortDimension={sortDimension}
+              onSelectSortDimension={selectSortDimension}
+              sortDirection={sortDirection}
+              onSortDirectionChange={setSortDirection}
+              criteria={appraisalCriteria}
+              isCriteriaLoading={criteriaAppraisalQuery.isPending}
+              criterionFilterCode={criterionFilterCode}
+              onCriterionFilterCodeChange={setCriterionFilterCode}
+              onClearCriterionSelection={clearCriterionSelection}
+              isFilterActive={isFilterActive}
+              onResetFilters={handleResetFilters}
+              activeFilterCount={activeFilterCount}
+            />
 
             {/* Nút xác nhận nhanh toàn bộ hồ sơ đạt trong danh sách đang hiển thị */}
             {canApprove && bulkConfirmTargets.length > 0 && (

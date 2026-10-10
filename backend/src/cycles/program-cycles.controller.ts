@@ -15,7 +15,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { RequireAnyPermission, RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateCycleDto } from './dto/create-cycle.dto';
 import { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query.dto';
@@ -183,7 +183,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/proposal/forward-to-rector')
-  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  @RequireAnyPermission('PROGRAM_CYCLE_APPROVE', 'PROGRAM_APPROVE')
   forwardProposal(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,

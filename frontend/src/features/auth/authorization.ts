@@ -179,6 +179,12 @@ export function canAccessDashboardPath(
 
   // Pure RBAC for staff roles
   if (Array.isArray(userPermissions)) {
+    if (permission.path === '/dashboard/final-results') {
+      return (
+        userPermissions.includes('PROGRAM_CYCLE_READ') ||
+        userPermissions.includes('PROGRAM_APPROVE')
+      );
+    }
     return userPermissions.includes(permission.requiredPermission);
   }
 

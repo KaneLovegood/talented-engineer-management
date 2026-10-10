@@ -36,6 +36,24 @@ describe('dashboard page authorization', () => {
     ).toBe(true);
   });
 
+  it('allows access to final results with either PROGRAM_CYCLE_READ or PROGRAM_APPROVE', () => {
+    expect(
+      canAccessDashboardPath(['ACADEMIC_AFFAIRS_REPRESENTATIVE'], '/dashboard/final-results', [
+        'PROGRAM_APPROVE',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['ACADEMIC_AFFAIRS_REPRESENTATIVE'], '/dashboard/final-results', [
+        'PROGRAM_CYCLE_READ',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['ACADEMIC_AFFAIRS_REPRESENTATIVE'], '/dashboard/final-results', [
+        'PROGRAM_READ',
+      ]),
+    ).toBe(false);
+  });
+
   it('fails closed for an unregistered dashboard page', () => {
     expect(
       canAccessDashboardPath(['SYSTEM_ADMINISTRATOR'], '/dashboard/unregistered', ['USER_READ']),

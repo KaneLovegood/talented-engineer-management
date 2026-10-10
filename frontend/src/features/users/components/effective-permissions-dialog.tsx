@@ -1,8 +1,21 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Building2, GraduationCap, Lock, Mail, Shield, User as UserIcon, X } from 'lucide-react';
+import {
+  Building2,
+  ChevronDown,
+  GraduationCap,
+  Lock,
+  Mail,
+  RotateCcw,
+  Search,
+  Shield,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { userEffectivePermissionsQueryOptions } from '@/features/roles/hooks/roles.queries';
 
@@ -30,6 +43,41 @@ export function EffectivePermissionsDialog({
     ...userEffectivePermissionsQueryOptions(user?.id || ''),
     enabled: isOpen && Boolean(user?.id),
   });
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [scopeFilter, setScopeFilter] = useState('ALL');
+  const [actionFilter, setActionFilter] = useState('ALL');
+
+  const permissions = useMemo(() => data?.permissions ?? [], [data?.permissions]);
+
+  const availableActions = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of permissions) {
+      if (p.action) {
+        set.add(p.action);
+      }
+    }
+    return Array.from(set).sort();
+  }, [permissions]);
+
+  const filteredPermissions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return permissions.filter((p) => {
+      const matchesSearch =
+        !q || p.name.toLowerCase().includes(q) || p.permissionCode.toLowerCase().includes(q);
+      const matchesScope = scopeFilter === 'ALL' || p.scope === scopeFilter;
+      const matchesAction = actionFilter === 'ALL' || p.action === actionFilter;
+      return matchesSearch && matchesScope && matchesAction;
+    });
+  }, [permissions, searchQuery, scopeFilter, actionFilter]);
+
+  const isFiltered = Boolean(searchQuery.trim()) || scopeFilter !== 'ALL' || actionFilter !== 'ALL';
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setScopeFilter('ALL');
+    setActionFilter('ALL');
+  };
 
   if (!isOpen || !user) {
     return null;
@@ -119,19 +167,119 @@ export function EffectivePermissionsDialog({
             )}
           </div>
 
-          {/* Permissions Table */}
-          <div>
-            <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="text-xs font-bold tracking-wider text-slate-700 uppercase">
-                Danh sách quyền hạn được cấp ({data?.permissions?.length || 0})
-              </h3>
+          {/* Permissions Table & Filters */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-bold tracking-wider text-slate-700 uppercase">
+                  Danh sách quyền hạn được cấp
+                </h3>
+                {permissions.length > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {filteredPermissions.length === permissions.length
+                      ? `${permissions.length}`
+                      : `${filteredPermissions.length} / ${permissions.length}`}
+                  </span>
+                )}
+              </div>
+
+              {isFiltered && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetFilters}
+                  className="h-7 gap-1 px-2 text-[11px] font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <RotateCcw className="size-3" />
+                  <span>Đặt lại</span>
+                </Button>
+              )}
             </div>
+
+            {permissions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/50 p-2 text-xs">
+                {/* Search */}
+                <div className="relative min-w-[160px] flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm tên, mã quyền..."
+                    className="h-8 w-full rounded-md border border-slate-200 bg-white pr-7 pl-8 text-xs font-medium text-slate-700 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:text-slate-600"
+                      title="Xóa tìm kiếm"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Scope filter */}
+                <div className="relative w-36">
+                  <select
+                    value={scopeFilter}
+                    onChange={(e) => setScopeFilter(e.target.value)}
+                    className="h-8 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pr-7 pl-2.5 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20"
+                  >
+                    <option value="ALL">Tất cả phạm vi</option>
+                    <option value="ALL">Toàn trường</option>
+                    <option value="FACULTY">Theo Khoa</option>
+                    <option value="MAJOR">Theo Ngành</option>
+                    <option value="OWN">Cá nhân</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-slate-400" />
+                </div>
+
+                {/* Action filter */}
+                {availableActions.length > 0 && (
+                  <div className="relative w-32">
+                    <select
+                      value={actionFilter}
+                      onChange={(e) => setActionFilter(e.target.value)}
+                      className="h-8 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pr-7 pl-2.5 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20"
+                    >
+                      <option value="ALL">Tất cả hành động</option>
+                      {availableActions.map((action) => (
+                        <option key={action} value={action}>
+                          {action}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-slate-400" />
+                  </div>
+                )}
+              </div>
+            )}
 
             {isLoading ? (
               <TableSkeleton rows={5} />
-            ) : !data || data.permissions.length === 0 ? (
+            ) : permissions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
                 Vai trò này hiện chưa được cấu hình quyền hạn nào trong ma trận phân quyền.
+              </div>
+            ) : filteredPermissions.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                <p className="font-semibold text-slate-700">Không tìm thấy quyền hạn phù hợp</p>
+                <p className="mt-1 text-slate-400">
+                  Không có quyền nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={resetFilters}
+                  className="mt-3 h-7 gap-1 rounded-md text-xs font-medium text-slate-700"
+                >
+                  <RotateCcw className="size-3" />
+                  <span>Đặt lại bộ lọc</span>
+                </Button>
               </div>
             ) : (
               <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
@@ -144,7 +292,7 @@ export function EffectivePermissionsDialog({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.permissions.map((p) => {
+                    {filteredPermissions.map((p) => {
                       const scopeBadge = SCOPE_BADGES[p.scope] || SCOPE_BADGES.ALL;
                       return (
                         <tr key={p.permissionCode} className="bg-surface">
