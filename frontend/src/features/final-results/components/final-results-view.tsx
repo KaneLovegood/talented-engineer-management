@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Award,
+  Clock,
+  ExternalLink,
+  Eye,
   FileCheck2,
   FileDown,
-  FileSpreadsheet,
   FileText,
   Search,
-  Send,
   ShieldCheck,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -22,23 +23,21 @@ import {
   forwardCycleProposal,
   getCycleProposal,
   publishCycleProposal,
-  submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
+  type CycleProposalCandidate,
   type CycleProposalDetail,
   type CycleProposalStatus,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { CandidateEvidenceDialog } from '@/features/final-results/components/candidate-evidence-dialog';
 import {
   ForwardProposalModal,
   RectorDecisionModal,
-  SubmitProposalModal,
 } from '@/features/final-results/components/proposal-action-modals';
 import { ProposalAppendixPdfDialog } from '@/features/final-results/components/proposal-appendix-pdf-dialog';
-import { exportProposalAppendixExcel } from '@/features/final-results/utils/export-proposal-appendix';
 import { notification } from '@/lib/notification';
-import { cn } from '@/lib/utils';
 
 export interface FinalResultsViewProps {
   initialCycleId?: string;
@@ -89,13 +88,20 @@ export function FinalResultsView({
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterRecommendation, setFilterRecommendation] = useState<string>('ALL');
 
   // Modals state
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
-  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
+  const [evidenceModalState, setEvidenceModalState] = useState<{
+    candidate: CycleProposalCandidate | null;
+    category?: 'ACADEMIC' | 'TRAINING' | 'LANGUAGE' | 'RESEARCH' | 'OTHER' | null;
+    isOpen: boolean;
+  }>({
+    candidate: null,
+    category: null,
+    isOpen: false,
+  });
 
   // User roles check
   const roleCodes = user?.roleCodes ?? [];
@@ -108,18 +114,6 @@ export function FinalResultsView({
     isSystemAdmin;
 
   // Mutations
-  const submitMutation = useMutation({
-    mutationFn: (notes: string) => submitCycleProposal(selectedCycleId, { notes }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['program-cycles', selectedCycleId, 'proposal'], data);
-      notification.success('Đã trình Dự thảo danh sách trúng tuyển lên Phòng Đào tạo!');
-      setIsSubmitModalOpen(false);
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi gửi dự thảo.');
-    },
-  });
-
   const forwardMutation = useMutation({
     mutationFn: (notes: string) => forwardCycleProposal(selectedCycleId, { notes }),
     onSuccess: (data) => {
@@ -174,16 +168,9 @@ export function FinalResultsView({
         c.studentCode.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
         c.name.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
         c.className.toLowerCase().includes(searchTerm.toLowerCase().trim());
-
-      const matchFilter =
-        filterRecommendation === 'ALL' ||
-        (filterRecommendation === 'ADMITTED' && c.recommendationStatus === 'Trúng tuyển') ||
-        (filterRecommendation === 'RESERVED' && c.recommendationStatus === 'Dự bị') ||
-        (filterRecommendation === 'PROPOSED' && c.isProposed);
-
-      return matchSearch && matchFilter;
+      return matchSearch;
     });
-  }, [detail, searchTerm, filterRecommendation]);
+  }, [detail, searchTerm]);
 
   const proposalStatus: CycleProposalStatus = detail?.proposal.status || 'DRAFT';
 
@@ -273,29 +260,23 @@ export function FinalResultsView({
                 <FileDown className="mr-1.5 size-4 text-rose-600" />
                 Xuất PDF
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => exportProposalAppendixExcel(detail, filteredCandidates)}
-                className="text-xs font-semibold"
-              >
-                <FileSpreadsheet className="mr-1.5 size-4 text-emerald-600" />
-                Xuất Excel
-              </Button>
             </div>
 
             {/* Right: Workflow Action Buttons based on Role & State */}
             <div className="flex flex-wrap items-center gap-2">
-              {/* Step 1: Đơn vị đào tạo submit */}
-              {isFacultyRole && (proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') && (
-                <Button
-                  size="sm"
-                  onClick={() => setIsSubmitModalOpen(true)}
-                  className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white shadow-xs"
-                >
-                  <Send className="mr-1.5 size-4" />
-                  Trình Phòng Đào tạo
-                </Button>
+              {/* Trạng thái dự thảo khi chưa trình */}
+              {proposalStatus === 'DRAFT' && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                  <Clock className="size-3.5 text-slate-400" />
+                  Chờ đơn vị xét tuyển trình dự thảo
+                </span>
+              )}
+
+              {proposalStatus === 'REJECTED' && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800">
+                  <AlertCircle className="size-3.5 text-rose-600" />
+                  Đã yêu cầu đơn vị điều chỉnh lại danh sách
+                </span>
               )}
 
               {/* Step 2: Phòng Đào tạo forward */}
@@ -350,10 +331,7 @@ export function FinalResultsView({
               <div className="flex items-center gap-2">
                 <FileText className="size-4 text-slate-500" />
                 <span className="text-xs font-bold tracking-wider text-slate-700 uppercase">
-                  Bảng danh sách sinh viên đề xuất trúng tuyển
-                </span>
-                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                  {filteredCandidates.length} sinh viên
+                  Danh sách sinh viên trúng tuyển
                 </span>
               </div>
 
@@ -365,20 +343,9 @@ export function FinalResultsView({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Tìm theo MSSV, Họ tên..."
-                    className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
+                    className="focus:border-accent h-8 w-64 rounded-lg border border-slate-300 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
                   />
                 </div>
-
-                <select
-                  value={filterRecommendation}
-                  onChange={(e) => setFilterRecommendation(e.target.value)}
-                  className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 outline-none"
-                >
-                  <option value="ALL">Tất cả kết quả</option>
-                  <option value="ADMITTED">Trúng tuyển</option>
-                  <option value="RESERVED">Dự bị</option>
-                  <option value="PROPOSED">Có trong đề xuất</option>
-                </select>
               </div>
             </div>
 
@@ -387,7 +354,6 @@ export function FinalResultsView({
               <table className="w-full min-w-[900px] border-collapse text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-100/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                   <tr>
-                    <th className="w-12 px-3 py-3 text-center">STT</th>
                     <th className="px-3 py-3 font-mono">MSSV</th>
                     <th className="px-4 py-3">Họ và tên</th>
                     <th className="px-3 py-3">Lớp</th>
@@ -397,57 +363,143 @@ export function FinalResultsView({
                     <th className="px-3 py-3 text-center">Điểm RL</th>
                     <th className="px-3 py-3">Thành tích NCKH</th>
                     <th className="px-3 py-3 text-center">Tổng điểm</th>
-                    <th className="px-3 py-3 text-center">Kết quả đề xuất</th>
+                    <th className="w-28 px-3 py-3 text-center">Minh chứng</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredCandidates.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="py-12 text-center text-slate-400">
+                      <td colSpan={10} className="py-12 text-center text-slate-400">
                         Chưa có sinh viên nào phù hợp với bộ lọc hiện tại.
                       </td>
                     </tr>
                   ) : (
                     filteredCandidates.map((c) => (
-                      <tr
-                        key={c.id}
-                        className={cn(
-                          'transition-colors hover:bg-slate-50/80',
-                          c.recommendationStatus === 'Trúng tuyển' && 'bg-emerald-50/20',
-                        )}
-                      >
-                        <td className="px-3 py-3 text-center font-bold text-slate-600">{c.stt}</td>
+                      <tr key={c.id} className="transition-colors hover:bg-slate-50/80">
                         <td className="px-3 py-3 font-mono font-medium text-slate-900">
                           {c.studentCode}
                         </td>
-                        <td className="px-4 py-3 font-bold text-slate-900">{c.name}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvidenceModalState({
+                                candidate: c,
+                                category: null,
+                                isOpen: true,
+                              })
+                            }
+                            className="hover:text-accent cursor-pointer text-left transition-colors"
+                            title="Xem chi tiết minh chứng của sinh viên"
+                          >
+                            {c.name}
+                          </button>
+                        </td>
                         <td className="px-3 py-3 text-slate-600">{c.className}</td>
                         <td className="px-3 py-3 text-slate-600">{c.major}</td>
-                        <td className="px-3 py-3 text-center font-medium">{c.academicScore}</td>
-                        <td className="px-3 py-3 text-center">{c.languageCert}</td>
-                        <td className="px-3 py-3 text-center">{c.conductScore}</td>
-                        <td
-                          className="max-w-[200px] truncate px-3 py-3"
-                          title={c.researchAchievements}
-                        >
-                          {c.researchAchievements}
+                        <td className="px-3 py-3 text-center">
+                          {c.academicScore !== '—' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEvidenceModalState({
+                                  candidate: c,
+                                  category: 'ACADEMIC',
+                                  isOpen: true,
+                                })
+                              }
+                              className="hover:text-accent group inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-900 transition-colors"
+                              title="Nhấn để xem minh chứng Điểm học tập"
+                            >
+                              <span>{c.academicScore}</span>
+                              <ExternalLink className="size-3 text-slate-400 opacity-60 group-hover:opacity-100" />
+                            </button>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          {c.languageCert !== '—' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEvidenceModalState({
+                                  candidate: c,
+                                  category: 'LANGUAGE',
+                                  isOpen: true,
+                                })
+                              }
+                              className="hover:text-accent group inline-flex max-w-[130px] cursor-pointer items-center gap-1 truncate font-medium text-slate-900 transition-colors"
+                              title={`Ngoại ngữ: ${c.languageCert} (Nhấn để xem minh chứng)`}
+                            >
+                              <span className="truncate">{c.languageCert}</span>
+                              <ExternalLink className="size-3 shrink-0 text-slate-400 opacity-60 group-hover:opacity-100" />
+                            </button>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          {c.conductScore !== '—' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEvidenceModalState({
+                                  candidate: c,
+                                  category: 'TRAINING',
+                                  isOpen: true,
+                                })
+                              }
+                              className="hover:text-accent group inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-900 transition-colors"
+                              title="Nhấn để xem minh chứng Điểm rèn luyện"
+                            >
+                              <span>{c.conductScore}</span>
+                              <ExternalLink className="size-3 text-slate-400 opacity-60 group-hover:opacity-100" />
+                            </button>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="max-w-[200px] truncate px-3 py-3">
+                          {c.researchAchievements !== '—' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEvidenceModalState({
+                                  candidate: c,
+                                  category: 'RESEARCH',
+                                  isOpen: true,
+                                })
+                              }
+                              className="hover:text-accent group inline-flex max-w-[190px] cursor-pointer items-center gap-1 truncate font-medium text-slate-900 transition-colors"
+                              title={`NCKH: ${c.researchAchievements} (Nhấn để xem minh chứng)`}
+                            >
+                              <span className="truncate">{c.researchAchievements}</span>
+                              <ExternalLink className="size-3 shrink-0 text-slate-400 opacity-60 group-hover:opacity-100" />
+                            </button>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </td>
                         <td className="text-accent px-3 py-3 text-center font-bold">
                           {c.totalScore}
                         </td>
                         <td className="px-3 py-3 text-center">
-                          <span
-                            className={cn(
-                              'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                              c.recommendationStatus === 'Trúng tuyển'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : c.recommendationStatus === 'Dự bị'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-slate-100 text-slate-600',
-                            )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvidenceModalState({
+                                candidate: c,
+                                category: null,
+                                isOpen: true,
+                              })
+                            }
+                            className="hover:border-accent hover:text-accent inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors"
+                            title="Xem tất cả minh chứng của sinh viên"
                           >
-                            {c.recommendationStatus}
-                          </span>
+                            <Eye className="size-3.5" />
+                            <span>Minh chứng</span>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -458,14 +510,6 @@ export function FinalResultsView({
           </div>
 
           {/* Action Modals */}
-          <SubmitProposalModal
-            isOpen={isSubmitModalOpen}
-            onClose={() => setIsSubmitModalOpen(false)}
-            onSubmit={(notes) => submitMutation.mutate(notes)}
-            isPending={submitMutation.isPending}
-            candidateCount={detail.stats.proposedCount || detail.stats.approvedCount}
-          />
-
           <ForwardProposalModal
             isOpen={isForwardModalOpen}
             onClose={() => setIsForwardModalOpen(false)}
@@ -485,6 +529,15 @@ export function FinalResultsView({
             onClose={() => setIsPdfModalOpen(false)}
             detail={detail}
             candidates={filteredCandidates}
+          />
+
+          <CandidateEvidenceDialog
+            isOpen={evidenceModalState.isOpen}
+            candidate={evidenceModalState.candidate}
+            selectedCategory={evidenceModalState.category}
+            onClose={() =>
+              setEvidenceModalState({ isOpen: false, candidate: null, category: null })
+            }
           />
         </>
       )}

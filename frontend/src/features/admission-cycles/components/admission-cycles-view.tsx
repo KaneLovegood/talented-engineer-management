@@ -78,15 +78,21 @@ export function AdmissionCyclesView() {
   const programs = programsQuery.data ?? [];
   const programMap = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
 
-  const currentYear = new Date().getFullYear();
+  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
+  const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
+
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
-    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-      set.add(`K${y}`);
-    }
     for (const p of programs) {
       if (p.entryCohortCode) {
-        set.add(p.entryCohortCode.trim().toUpperCase());
+        const val = p.entryCohortCode.trim().toUpperCase();
+        set.add(val.startsWith('K') ? val : `K${val}`);
+      }
+    }
+    for (const c of cycles) {
+      const match = c.name?.match(/K\d+/i);
+      if (match) {
+        set.add(match[0].toUpperCase());
       }
     }
     return Array.from(set).sort((a, b) => {
@@ -94,10 +100,7 @@ export function AdmissionCyclesView() {
       const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
       return numB - numA;
     });
-  }, [programs, currentYear]);
-
-  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
-  const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
+  }, [programs, cycles]);
 
   React.useEffect(() => {
     setPage(1);

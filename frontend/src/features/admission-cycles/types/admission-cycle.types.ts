@@ -237,8 +237,25 @@ export const CYCLE_PROPOSAL_STATUS_LABELS: Record<CycleProposalStatus, string> =
   REJECTED: 'Yêu cầu điều chỉnh lại',
 };
 
+export interface CycleProposalCandidateAchievement {
+  category: 'ACADEMIC' | 'TRAINING' | 'LANGUAGE' | 'RESEARCH' | 'OTHER';
+  criterionCode?: string;
+  criterionName?: string;
+  files: Array<{
+    fileId: string;
+    originalName: string;
+    url: string;
+  }>;
+  id?: string;
+  score?: number;
+  sourceAchievementId?: string;
+  title: string;
+  value?: string;
+}
+
 export interface CycleProposalCandidate {
   academicScore: string;
+  achievements?: CycleProposalCandidateAchievement[];
   className: string;
   conductScore: string;
   id: string;

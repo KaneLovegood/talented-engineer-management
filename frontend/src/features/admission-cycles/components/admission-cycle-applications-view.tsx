@@ -25,6 +25,7 @@ import {
   PenTool,
   RotateCcw,
   Search,
+  Send,
   ShieldCheck,
   UploadCloud,
   UserPlus,
@@ -64,6 +65,9 @@ import type { StudyPlanData } from '@/features/achievements/types/achievement.ty
 import {
   admissionCycleErrorMessage,
   confirmPaperApplication,
+  getCycleProposal,
+  publishCycleProposal,
+  submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { PaperApplicationDialog } from '@/features/admission-cycles/components/paper-application-dialog';
@@ -80,7 +84,7 @@ import {
   isRosterCycleType,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { FinalResultsView } from '@/features/final-results/components/final-results-view';
+import { SubmitProposalModal } from '@/features/final-results/components/proposal-action-modals';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import {
   EVIDENCE_REVIEW_RESULT_KEY,
@@ -516,25 +520,56 @@ export function AdmissionCycleApplicationsView() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
 
-  const [activeCycleTab, setActiveCycleTab] = useState<
-    'APPLICATIONS' | 'CRITERIA_APPRAISAL' | 'FINAL_RESULTS'
-  >(() => {
-    if (tabParam === 'criteria') {
-      return 'CRITERIA_APPRAISAL';
-    }
-    if (tabParam === 'results' || tabParam === 'proposal') {
-      return 'FINAL_RESULTS';
-    }
-    return 'APPLICATIONS';
-  });
+  const [activeCycleTab, setActiveCycleTab] = useState<'APPLICATIONS' | 'CRITERIA_APPRAISAL'>(
+    () => {
+      if (tabParam === 'criteria') {
+        return 'CRITERIA_APPRAISAL';
+      }
+      return 'APPLICATIONS';
+    },
+  );
 
   useEffect(() => {
     if (tabParam === 'criteria') {
       setActiveCycleTab('CRITERIA_APPRAISAL');
-    } else if (tabParam === 'results' || tabParam === 'proposal') {
-      setActiveCycleTab('FINAL_RESULTS');
     }
   }, [tabParam]);
+
+  // Quy trình phê duyệt & công bố danh sách trúng tuyển theo quy chế
+  const proposalQuery = useQuery({
+    enabled: Boolean(cycleId),
+    queryKey: ['program-cycles', cycleId, 'proposal'],
+    queryFn: () => getCycleProposal(cycleId),
+  });
+
+  const proposalDetail = proposalQuery.data;
+  const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
+  const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
+
+  const submitProposalMutation = useMutation({
+    mutationFn: (notes: string) => submitCycleProposal(cycleId, { notes }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['program-cycles', cycleId, 'proposal'], data);
+      notification.success('Đã trình Dự thảo danh sách trúng tuyển lên Phòng Đào tạo!');
+      setIsSubmitProposalModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi gửi dự thảo danh sách.');
+    },
+  });
+
+  const publishProposalMutation = useMutation({
+    mutationFn: () => publishCycleProposal(cycleId),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['program-cycles', cycleId, 'proposal'], data);
+      notification.success(
+        'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
+      );
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi công bố kết quả.');
+    },
+  });
 
   const appTabParam = searchParams.get('appTab');
 
@@ -1171,6 +1206,63 @@ export function AdmissionCycleApplicationsView() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {/* Workflow: Trình Phòng Đào tạo / Trạng thái duyệt / Công bố */}
+            {canApprove && (proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') && (
+              <Button
+                size="sm"
+                onClick={() => setIsSubmitProposalModalOpen(true)}
+                className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white shadow-xs"
+              >
+                <Send className="mr-1.5 size-4" />
+                Trình Phòng Đào tạo
+              </Button>
+            )}
+
+            {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                <Clock className="size-3.5 text-amber-600" />
+                Đã trình P. Đào tạo
+              </span>
+            )}
+
+            {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800">
+                <Clock className="size-3.5 text-indigo-600" />
+                Đã trình BGH
+              </span>
+            )}
+
+            {proposalStatus === 'APPROVED_BY_RECTOR' && !proposalDetail?.proposal?.publishedAt && (
+              <div className="flex items-center gap-2">
+                {proposalDetail?.proposal?.rectorDecisionNo && (
+                  <span className="hidden items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 sm:inline-flex">
+                    <ShieldCheck className="size-3.5 text-emerald-600" />
+                    BGH đã duyệt ({proposalDetail.proposal.rectorDecisionNo})
+                  </span>
+                )}
+                {canApprove && (
+                  <Button
+                    size="sm"
+                    onClick={() => publishProposalMutation.mutate()}
+                    disabled={publishProposalMutation.isPending}
+                    className="bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                  >
+                    <Award className="mr-1.5 size-4" />
+                    {publishProposalMutation.isPending
+                      ? 'Đang công bố...'
+                      : 'Công bố kết quả trúng tuyển'}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {proposalDetail?.proposal?.publishedAt && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-900">
+                <CheckCircle2 className="size-3.5 text-emerald-700" />
+                Đã công bố trúng tuyển
+              </span>
+            )}
+
             <BackButton fallbackUrl="/dashboard/admission-cycles" />
 
             <DropdownMenu>
@@ -1205,6 +1297,50 @@ export function AdmissionCycleApplicationsView() {
             </DropdownMenu>
           </div>
         </div>
+
+        {/* Banner chỉ đạo điều chỉnh của BGH khi bị từ chối */}
+        {proposalStatus === 'REJECTED' && proposalDetail?.proposal?.rectorNotes && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
+            <AlertCircle className="size-4 shrink-0 text-rose-600" />
+            <div>
+              <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
+              <span>&quot;{proposalDetail.proposal.rectorNotes}&quot;</span>
+            </div>
+          </div>
+        )}
+
+        {/* Banner thông báo BGH đã duyệt khi chưa công bố */}
+        {proposalStatus === 'APPROVED_BY_RECTOR' && !proposalDetail?.proposal?.publishedAt && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="size-5 shrink-0 text-emerald-700" />
+              <div>
+                <strong>Ban Giám hiệu đã phê duyệt danh sách trúng tuyển:</strong> Số Quyết định{' '}
+                <span className="font-mono font-bold text-emerald-800">
+                  {proposalDetail?.proposal?.rectorDecisionNo || '—'}
+                </span>
+                {proposalDetail?.proposal?.rectorNotes && (
+                  <span className="mt-0.5 block text-emerald-800 italic">
+                    &quot;{proposalDetail.proposal.rectorNotes}&quot;
+                  </span>
+                )}
+              </div>
+            </div>
+            {canApprove && (
+              <Button
+                size="sm"
+                onClick={() => publishProposalMutation.mutate()}
+                disabled={publishProposalMutation.isPending}
+                className="bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+              >
+                <Award className="mr-1.5 size-4" />
+                {publishProposalMutation.isPending
+                  ? 'Đang công bố...'
+                  : 'Công bố kết quả trúng tuyển'}
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Tab Selection */}
         <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200">
@@ -1265,22 +1401,6 @@ export function AdmissionCycleApplicationsView() {
             <span>Duyệt theo tiêu chí</span>
             <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
               Bảng điểm
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveCycleTab('FINAL_RESULTS')}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-              activeCycleTab === 'FINAL_RESULTS'
-                ? 'border-accent text-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <ShieldCheck className="size-4" />
-            <span>Phê duyệt kết quả</span>
-            <span className="ml-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
-              Điều 10
             </span>
           </button>
         </div>
@@ -1973,10 +2093,8 @@ export function AdmissionCycleApplicationsView() {
               </div>
             )}
           </div>
-        ) : activeCycleTab === 'CRITERIA_APPRAISAL' ? (
-          <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
         ) : (
-          <FinalResultsView initialCycleId={cycleId} hideCycleSelector={true} />
+          <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
         )}
 
         {/* FULL EVALUATION & SCORING WORKSPACE OVERLAY */}
@@ -2545,6 +2663,16 @@ export function AdmissionCycleApplicationsView() {
             </div>
           </div>
         )}
+
+        <SubmitProposalModal
+          isOpen={isSubmitProposalModalOpen}
+          onClose={() => setIsSubmitProposalModalOpen(false)}
+          onSubmit={(notes) => submitProposalMutation.mutate(notes)}
+          isPending={submitProposalMutation.isPending}
+          candidateCount={
+            proposalDetail?.stats.proposedCount || proposalDetail?.stats.approvedCount || 0
+          }
+        />
       </div>
     </main>
   );

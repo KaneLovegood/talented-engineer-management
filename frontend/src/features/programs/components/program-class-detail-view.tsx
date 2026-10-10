@@ -8,7 +8,6 @@ import {
   ArrowUpDown,
   Bell,
   BellRing,
-  BookOpen,
   Calendar,
   CheckCircle,
   Clock,
@@ -372,7 +371,7 @@ export function ProgramClassDetailView() {
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
                       <Clock className="size-3.5 text-amber-600" />
-                      <span>Chưa công bố (Bản nháp)</span>
+                      <span>Đang xét duyệt</span>
                     </span>
                   )}
                 </div>
@@ -384,20 +383,12 @@ export function ProgramClassDetailView() {
           <div className="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between">
             {/* Metadata Chips */}
             <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-                <BookOpen className="size-3.5 text-slate-400" />
-                <span>{program.name}</span>
-                {!isCohortInProgramName && program.entryCohortCode && (
-                  <span className="text-slate-400">• Khóa {program.entryCohortCode}</span>
-                )}
-              </div>
-
               <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-slate-600">
                 <Users className="size-3.5 text-slate-400" />
                 <span>Sĩ số:</span>
                 <strong className="font-semibold text-slate-900">
                   {pagination?.total ?? students.length}
-                  {currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên chính thức
+                  {currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên
                 </strong>
               </div>
             </div>
@@ -413,7 +404,7 @@ export function ProgramClassDetailView() {
                     disabled={announceMutation.isPending || students.length === 0}
                     className="h-9 bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 sm:text-sm"
                   >
-                    <Bell className="mr-1.5 size-4" /> Chốt danh sách & Thông báo cho sinh viên
+                    <Bell className="mr-1.5 size-4" /> Công bố danh sách
                   </Button>
                 ) : (
                   <Button
@@ -1007,7 +998,7 @@ export function ProgramClassDetailView() {
           onClose={() => setIsAnnounceModalOpen(false)}
           onConfirm={() => announceMutation.mutate()}
           isLoading={announceMutation.isPending}
-          title="Chốt danh sách & Thông báo cho sinh viên"
+          title="Công bố danh sách"
           description={
             currentClass?.isAnnounced
               ? `Danh sách lớp đã được công bố trước đó. Bạn có chắc chắn muốn gửi lại thông báo cho tất cả ${pagination?.total ?? students.length} sinh viên trong lớp này không?`

@@ -1276,7 +1276,7 @@ export class AchievementsService implements OnModuleInit {
                 .lean()
                 .exec();
             }
-            if (!linkFiles || !linkFiles.length) {
+            if (!linkFiles?.length) {
               throw new BadRequestException({
                 code: 'CRITERION_EVIDENCE_REQUIRED',
                 criterionCode: criterion.code,
@@ -1296,7 +1296,7 @@ export class AchievementsService implements OnModuleInit {
                 .session(session)
                 .lean()
                 .exec();
-              if (!validFiles || !validFiles.length) {
+              if (!validFiles?.length) {
                 throw new BadRequestException({
                   code: 'CRITERION_EVIDENCE_REQUIRED',
                   criterionCode: criterion.code,
@@ -3680,7 +3680,7 @@ export class AchievementsService implements OnModuleInit {
    */
   private static normalizeCriterionCode(value: unknown): string | null {
     const raw = typeof value === 'string' ? value.trim().toUpperCase() : '';
-    return /^[A-Z0-9_]{1,64}$/.test(raw) ? raw : null;
+    return /^[A-Z0-9_-]{1,64}$/.test(raw) ? raw : null;
   }
 
   /**
@@ -3801,25 +3801,50 @@ export class AchievementsService implements OnModuleInit {
     >();
     const candidates = await this.applicationModel
       .find(coarseFilter)
-      .select({ _id: 1, studentId: 1, evaluationCycleId: 1, submittedAt: 1, scoreBreakdown: 1 })
+      .select({
+        _id: 1,
+        studentId: 1,
+        evaluationCycleId: 1,
+        submittedAt: 1,
+        scoreBreakdown: 1,
+        attachedAchievements: 1,
+        attachedAchievementsMigratedAt: 1,
+      })
       .lean()
       .exec();
     if (candidates.length === 0) {
       return { entries, scoreByAppId };
     }
-    const candidateIds = candidates.map((candidate: any) => candidate._id);
-    const links = await this.applicationAchievementModel
-      .find({ applicationId: { $in: candidateIds }, criterionCode })
-      .lean()
-      .exec();
     const linksByApplication = new Map<string, any[]>();
-    for (const link of links) {
-      const key = String((link as any).applicationId);
-      const bucket = linksByApplication.get(key);
-      if (bucket) {
-        bucket.push(link);
+    const unmigratedCandidateIds: string[] = [];
+
+    for (const candidate of candidates as any[]) {
+      if (isApplicationAchievementsMigrated(candidate)) {
+        const matchingItems = ((candidate.attachedAchievements ?? []) as any[])
+          .filter((item) => item.criterionCode === criterionCode)
+          .map((item) => ({
+            ...item,
+            applicationId: candidate._id,
+          }));
+        linksByApplication.set(String(candidate._id), matchingItems);
       } else {
-        linksByApplication.set(key, [link]);
+        unmigratedCandidateIds.push(candidate._id);
+      }
+    }
+
+    if (unmigratedCandidateIds.length > 0) {
+      const links = await this.applicationAchievementModel
+        .find({ applicationId: { $in: unmigratedCandidateIds }, criterionCode })
+        .lean()
+        .exec();
+      for (const link of links) {
+        const key = String((link as any).applicationId);
+        const bucket = linksByApplication.get(key);
+        if (bucket) {
+          bucket.push(link);
+        } else {
+          linksByApplication.set(key, [link]);
+        }
       }
     }
     // scoringRuleSetVersionId nằm trên cycle, không nằm trên application nên
@@ -4730,11 +4755,8 @@ export class AchievementsService implements OnModuleInit {
       criterionCode?: string;
     },
   ): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
-
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    const hasAdminRole = ADMIN_ROLE_CODES.some((r) => user.roleCodes?.includes(r));
+    if (!hasAdminRole) {
       throw new ForbiddenException('Bạn không có quyền xem danh sách thẩm định.');
     }
 
@@ -4743,6 +4765,7 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
 
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     if (!isSystemAdmin && !(await this.canReviewProgram(user, cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền truy cập đợt xét tuyển này.');
     }

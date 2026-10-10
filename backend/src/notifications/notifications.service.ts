@@ -432,6 +432,89 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
+  async notifyProposalApprovedByRector(
+    cycleId: string,
+    decisionNo: string,
+    notes?: string | null,
+  ): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    if (!program) {
+      return;
+    }
+    const reviewerUserIds = await this.findCoordinatorUserIds(cycle as any, program as any);
+    for (const userId of reviewerUserIds) {
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            programId: cycle.programId,
+            programName: program.name,
+            decisionNo,
+            notes,
+          },
+          message: `Ban Giám hiệu đã phê duyệt danh sách trúng tuyển đợt ${cycle.name} theo Quyết định số ${decisionNo}. Bạn có thể tiến hành công bố danh sách chính thức cho sinh viên.`,
+          recipientUserId: userId,
+          title: 'Ban Giám hiệu đã phê duyệt kết quả xét tuyển',
+          type: 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send proposal approved notification to reviewer ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
+  async notifyProposalPublishedToStudents(cycleId: string): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const proposedIds = (cycle as any).proposal?.proposedCandidateIds ?? [];
+    if (!proposedIds.length) {
+      return;
+    }
+    const applications = await this.applicationModel
+      .find({ _id: { $in: proposedIds } })
+      .select({ studentId: 1 })
+      .lean()
+      .exec();
+    const programName = (await this.getProgramName(cycle.programId)) ?? 'Kỹ sư Tài năng';
+    for (const app of applications) {
+      const student = await this.findStudentUserByStudentId(app.studentId);
+      if (!student) {
+        continue;
+      }
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            applicationId: (app as any)._id,
+            programName,
+          },
+          message: `Chúc mừng bạn đã trúng tuyển chương trình ${programName} trong đợt ${cycle.name}. Kết quả chính thức đã được công bố.`,
+          recipientUserId: student._id.toString(),
+          title: 'Kết quả trúng tuyển chính thức',
+          type: 'CYCLE_PROPOSAL_PUBLISHED',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send published notification to student ${student._id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
   // ─── Targeting helpers ─────────────────────────────────────────────
 
   private async findStudentUserIdsByMajorFaculty(

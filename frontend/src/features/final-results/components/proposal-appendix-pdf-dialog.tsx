@@ -56,7 +56,7 @@ export function ProposalAppendixPdfDialog({
     proposal.rectorSignerName || 'TS. Phan Hồng Hải',
   );
 
-  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('landscape');
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [rowsPerPage] = useState<number>(10);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -121,9 +121,9 @@ export function ProposalAppendixPdfDialog({
               variant="outline"
               size="sm"
               onClick={() => setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape')}
-              className="text-xs"
+              className="text-xs font-semibold"
             >
-              Khổ in: {orientation === 'landscape' ? 'Ngang (Khuyến nghị)' : 'Dọc'}
+              Khổ in: {orientation === 'portrait' ? 'Dọc A4 (Mặc định)' : 'Ngang'}
             </Button>
             <Button variant="outline" size="sm" onClick={handlePrint} className="text-xs">
               <Printer className="mr-1 size-3.5" />
@@ -210,35 +210,32 @@ export function ProposalAppendixPdfDialog({
                 <table className="my-3 w-full border-collapse text-[10pt]">
                   <thead>
                     <tr className="bg-slate-50 text-center font-bold">
-                      <th style={{ border: '1px solid black', padding: '6px 3px', width: '4%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 3px', width: '5%' }}>
                         STT
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '12%' }}>
                         MSSV
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '16%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '20%' }}>
                         Họ và tên
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '11%' }}>
                         Lớp
                       </th>
                       <th style={{ border: '1px solid black', padding: '6px 6px', width: '16%' }}>
                         Ngành / Chuyên ngành
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
                         Điểm học tập
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
                         Chứng chỉ ngoại ngữ
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
                         Điểm rèn luyện
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '11%' }}>
+                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '9%' }}>
                         Thành tích NCKH
-                      </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '11%' }}>
-                        Kết quả đề xuất
                       </th>
                     </tr>
                   </thead>
@@ -292,20 +289,6 @@ export function ProposalAppendixPdfDialog({
                         </td>
                         <td style={{ border: '1px solid black', padding: '5px 4px' }}>
                           {row.researchAchievements}
-                        </td>
-                        <td
-                          className="text-center font-medium"
-                          style={{ border: '1px solid black', padding: '5px 4px' }}
-                        >
-                          <span
-                            className={
-                              row.recommendationStatus === 'Trúng tuyển'
-                                ? 'font-bold text-emerald-800'
-                                : ''
-                            }
-                          >
-                            {row.recommendationStatus}
-                          </span>
                         </td>
                       </tr>
                     ))}

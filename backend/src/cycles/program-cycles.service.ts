@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -44,6 +45,7 @@ import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProgramsService } from '../programs/programs.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
@@ -130,6 +132,8 @@ export class ProgramCyclesService {
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     @InjectModel(EnrollmentProgressionHistoryEntity.name)
     private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -1935,6 +1939,27 @@ export class ProgramCyclesService {
 
     const proposedCandidateSet = new Set(cycle.proposal?.proposedCandidateIds ?? []);
 
+    // Batch fetch legacy achievements for applications without embedded attachedAchievements
+    const appIdsNeedingLegacy = currentAttempts
+      .filter(
+        (app: any) =>
+          !Array.isArray(app.attachedAchievements) || app.attachedAchievements.length === 0,
+      )
+      .map((app) => app._id);
+    const legacyAchievements =
+      appIdsNeedingLegacy.length > 0
+        ? await this.applicationAchievementModel
+            .find({ applicationId: { $in: appIdsNeedingLegacy } })
+            .lean()
+            .exec()
+        : [];
+    const legacyByAppId = new Map<string, any[]>();
+    for (const ach of legacyAchievements) {
+      const list = legacyByAppId.get(ach.applicationId) ?? [];
+      list.push(ach);
+      legacyByAppId.set(ach.applicationId, list);
+    }
+
     const candidates = currentAttempts.map((app) => {
       const student = studentMap.get(String(app.studentId));
       const appForm = (app.applicationForm as Record<string, any>) || {};
@@ -1956,12 +1981,113 @@ export class ProgramCyclesService {
       }
       score = Math.round(score * 100) / 100;
 
+      // Extract achievements and proofs from attachedAchievements or legacy applicationAchievementModel
+      const appAny = app as any;
+      const attached =
+        Array.isArray(appAny.attachedAchievements) && appAny.attachedAchievements.length > 0
+          ? appAny.attachedAchievements
+          : (legacyByAppId.get(app._id) ?? []);
+
+      const candidateAchievements: Array<{
+        category: 'ACADEMIC' | 'TRAINING' | 'LANGUAGE' | 'RESEARCH' | 'OTHER';
+        criterionCode?: string;
+        criterionName?: string;
+        files: Array<{ fileId: string; originalName: string; url: string }>;
+        id?: string;
+        score?: number;
+        sourceAchievementId?: string;
+        title: string;
+        value: string;
+      }> = [];
+
       let academicScore = String(appForm.academicResult || snapshot.gpa || '');
       let conductScore = String(appForm.trainingResult || snapshot.trainingPoints || '');
       let languageCert = String(appForm.languageResult || snapshot.languageCertificate || '');
       let researchAchievements = String(
         appForm.researchResult || snapshot.scientificResearch || '',
       );
+
+      for (const att of attached as any[]) {
+        const snap = (att.achievementSnapshot || att.snapshot || {}) as Record<string, any>;
+        const title = snap.title || att.achievementTypeName || 'Minh chứng';
+        const lowerTitle = title.toLowerCase();
+
+        let value = '';
+        if (snap.attributes && typeof snap.attributes === 'object') {
+          const vals = Object.values(snap.attributes).filter(
+            (v) => v !== null && v !== undefined && String(v).trim() !== '',
+          );
+          if (vals.length > 0) {
+            value = String(vals[0]);
+          }
+        }
+        if (!value && snap.numericValue !== null && snap.numericValue !== undefined) {
+          value = String(snap.numericValue);
+        }
+        if (!value && snap.textValue) {
+          value = String(snap.textValue);
+        }
+
+        const files = Array.isArray(snap.files)
+          ? snap.files.map((f: any) => ({
+              fileId: f.fileId,
+              originalName: f.originalName || 'Tệp đính kèm',
+              url: f.url || `/api/achievement-evidence/${f.fileId}/download`,
+            }))
+          : [];
+
+        let category: 'ACADEMIC' | 'TRAINING' | 'LANGUAGE' | 'RESEARCH' | 'OTHER' = 'OTHER';
+        if (
+          lowerTitle.includes('học tập') ||
+          lowerTitle.includes('học lực') ||
+          lowerTitle.includes('gpa') ||
+          lowerTitle.includes('tín chỉ')
+        ) {
+          category = 'ACADEMIC';
+          if (!academicScore || academicScore === '—') {
+            if (lowerTitle.includes('gpa') || lowerTitle.includes('học lực')) {
+              academicScore = value;
+            }
+          }
+        } else if (lowerTitle.includes('rèn luyện')) {
+          category = 'TRAINING';
+          if (!conductScore || conductScore === '—') {
+            conductScore = value;
+          }
+        } else if (
+          lowerTitle.includes('ngoại ngữ') ||
+          lowerTitle.includes('tiếng anh') ||
+          lowerTitle.includes('toeic') ||
+          lowerTitle.includes('ielts') ||
+          lowerTitle.includes('vstep')
+        ) {
+          category = 'LANGUAGE';
+          if (!languageCert || languageCert === '—') {
+            languageCert = value ? `${title} (${value})` : title;
+          }
+        } else if (
+          lowerTitle.includes('nghiên cứu') ||
+          lowerTitle.includes('nckh') ||
+          lowerTitle.includes('khoa học') ||
+          lowerTitle.includes('bài báo')
+        ) {
+          category = 'RESEARCH';
+          if (!researchAchievements || researchAchievements === '—') {
+            researchAchievements = value ? `${title}: ${value}` : title;
+          }
+        }
+
+        candidateAchievements.push({
+          category,
+          criterionCode: att.criterionCode,
+          criterionName: title,
+          files,
+          id: att.id || att._id,
+          sourceAchievementId: att.sourceAchievementId,
+          title,
+          value,
+        });
+      }
 
       if (Array.isArray(app.scoreBreakdown)) {
         for (const row of app.scoreBreakdown as any[]) {
@@ -2018,6 +2144,7 @@ export class ProgramCyclesService {
         conductScore: conductScore || '—',
         languageCert: languageCert || '—',
         researchAchievements: researchAchievements || '—',
+        achievements: candidateAchievements,
         totalScore: score,
         rank: app.rank ?? null,
         status: app.status,
@@ -2031,7 +2158,12 @@ export class ProgramCyclesService {
       };
     });
 
-    candidates.sort((a, b) => {
+    const filteredCandidates =
+      cycle.proposal?.status && cycle.proposal.status !== 'DRAFT' && proposedCandidateSet.size > 0
+        ? candidates.filter((c) => proposedCandidateSet.has(c.id))
+        : candidates;
+
+    filteredCandidates.sort((a, b) => {
       if (b.totalScore !== a.totalScore) {
         return b.totalScore - a.totalScore;
       }
@@ -2043,7 +2175,7 @@ export class ProgramCyclesService {
 
     const quota = cycle.quota ?? 0;
     let approvedRankCounter = 0;
-    const rankedCandidates = candidates.map((c, idx) => {
+    const rankedCandidates = filteredCandidates.map((c, idx) => {
       const stt = idx + 1;
       let recommendationStatus = 'Không trúng tuyển';
       if (c.status === 'APPROVED' || c.status === 'CLASS_ASSIGNED' || c.isProposed) {
@@ -2335,6 +2467,11 @@ export class ProgramCyclesService {
     } finally {
       await session.endSession();
     }
+    if (isApprove && this.notificationsService) {
+      this.notificationsService
+        .notifyProposalApprovedByRector(cycleId, dto.decisionNo!.trim(), dto.notes)
+        .catch(() => {});
+    }
     return this.getCycleProposal(user, cycleId);
   }
 
@@ -2401,6 +2538,9 @@ export class ProgramCyclesService {
       });
     } finally {
       await session.endSession();
+    }
+    if (this.notificationsService) {
+      this.notificationsService.notifyProposalPublishedToStudents(cycleId).catch(() => {});
     }
     return this.getCycleProposal(user, cycleId);
   }
