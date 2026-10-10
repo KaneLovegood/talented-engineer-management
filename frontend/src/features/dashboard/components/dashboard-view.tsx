@@ -12,6 +12,7 @@ import {
   FileCheck2,
   FileText,
   GraduationCap,
+  LayoutDashboard,
   type LucideIcon,
   Megaphone,
   Plus,
@@ -23,6 +24,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import {
   getAdmissionCycles,
   getMyApplications,
@@ -272,6 +274,12 @@ function StudentDashboardContent() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        <PageHeader
+          icon={LayoutDashboard}
+          title="Tổng quan xét tuyển"
+          subtitle="Theo dõi thông tin các đợt tuyển sinh KSTN đang mở và tiến độ hồ sơ của bạn"
+        />
+
         {/* SECTION 1: Active Admission Cycles for Student */}
         <section aria-labelledby="cycles-section-title" className="space-y-2">
           <div className="flex items-center justify-between">
@@ -673,44 +681,37 @@ function StaffDashboardContent() {
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="dashboard-title" className="space-y-8">
           {/* Top Title & Actions Bar */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1
-                id="dashboard-title"
-                className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10"
-              >
-                Tổng quan hệ thống
-              </h1>
-              <p className="text-fg-muted mt-1 text-sm leading-5">
-                Theo dõi dữ liệu thực tế chương trình KSTN, đợt xét tuyển và tiến độ hồ sơ sinh viên
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link href="/dashboard/applications">
-                <Button className="bg-accent hover:bg-accent-strong gap-2 rounded-xl px-4 py-2 font-semibold text-white shadow-xs">
-                  <FileCheck2 className="size-4" />
-                  <span>Thẩm định hồ sơ</span>
-                  {pendingReviewCount > 0 && (
-                    <span className="py-0.2 ml-1 rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-slate-900">
-                      {pendingReviewCount}
-                    </span>
-                  )}
-                </Button>
-              </Link>
-              {canCreateCycle && (
-                <Link href="/dashboard/cycles">
-                  <Button
-                    variant="outline"
-                    className="gap-2 rounded-xl border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                  >
-                    <Plus className="size-4" />
-                    <span>Đợt xét tuyển</span>
+          <PageHeader
+            icon={LayoutDashboard}
+            title="Tổng quan hệ thống"
+            subtitle="Theo dõi dữ liệu thực tế chương trình KSTN, đợt xét tuyển và tiến độ hồ sơ sinh viên"
+            actions={
+              <>
+                <Link href="/dashboard/applications">
+                  <Button className="bg-accent hover:bg-accent-strong h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs">
+                    <FileCheck2 className="size-3.5" />
+                    <span>Thẩm định hồ sơ</span>
+                    {pendingReviewCount > 0 && (
+                      <span className="ml-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+                        {pendingReviewCount}
+                      </span>
+                    )}
                   </Button>
                 </Link>
-              )}
-            </div>
-          </div>
+                {canCreateCycle && (
+                  <Link href="/dashboard/cycles">
+                    <Button
+                      variant="outline"
+                      className="h-8 gap-1.5 rounded-lg border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Đợt xét tuyển</span>
+                    </Button>
+                  </Link>
+                )}
+              </>
+            }
+          />
 
           {/* Metric Cards Grid */}
           <section

@@ -20,6 +20,7 @@ import { UserAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -100,51 +101,29 @@ export function CoordinatorDelegationView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <UserCheck className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Quản lý Người phụ trách
-              </h1>
-            </div>
-          </div>
-
-          {canCreateCoordinator && (
-            <Button
-              type="button"
-              onClick={() => setIsAddOpen(true)}
-              title="Thêm người phụ trách"
-              aria-label="Thêm người phụ trách"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <UserPlus className="size-5" />
-            </Button>
-          )}
-        </div>
+        {/* Page Header */}
+        <PageHeader
+          icon={UserCheck}
+          title="Quản lý Người phụ trách"
+          subtitle="Phân công và ủy quyền quản lý chương trình, tiêu chí xét tuyển KSTN"
+          actions={
+            canCreateCoordinator ? (
+              <Button
+                type="button"
+                onClick={() => setIsAddOpen(true)}
+                title="Thêm người phụ trách"
+                aria-label="Thêm người phụ trách"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+              >
+                <UserPlus className="size-3.5" />
+                <span>Thêm người phụ trách</span>
+              </Button>
+            ) : null
+          }
+        />
 
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
-            </span>
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={resetFilters}
-                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
-              >
-                <RotateCcw className="size-3" />
-                Xóa bộ lọc
-              </Button>
-            )}
-          </div>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
             <div className="relative sm:col-span-2 lg:col-span-8">

@@ -20,6 +20,7 @@ import React, { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -131,31 +132,26 @@ export function AdmissionCyclesView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <CalendarDays className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Đợt xét duyệt
-              </h1>
-            </div>
-          </div>
-
-          {hasCreatePermission && (
-            <Button
-              nativeButton={false}
-              render={<Link href="/dashboard/admission-cycles/new" />}
-              title="Tạo đợt xét duyệt"
-              aria-label="Tạo đợt xét duyệt"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <Plus className="size-5" />
-            </Button>
-          )}
-        </div>
+        {/* Page Header */}
+        <PageHeader
+          icon={CalendarDays}
+          title="Đợt xét tuyển KSTN"
+          subtitle="Quản lý kế hoạch, chỉ tiêu và thời hạn các đợt tuyển sinh Kỹ sư Tài năng"
+          actions={
+            hasCreatePermission ? (
+              <Button
+                nativeButton={false}
+                render={<Link href="/dashboard/admission-cycles/new" />}
+                title="Tạo đợt xét tuyển"
+                aria-label="Tạo đợt xét tuyển"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+              >
+                <Plus className="size-3.5" />
+                <span>Tạo đợt xét tuyển</span>
+              </Button>
+            ) : null
+          }
+        />
 
         {/* Top Navigation Tabs by cycle status */}
         <div

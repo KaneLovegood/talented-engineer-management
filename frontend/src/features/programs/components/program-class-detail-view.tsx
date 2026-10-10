@@ -29,6 +29,7 @@ import React, { useMemo, useState } from 'react';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
@@ -329,66 +330,37 @@ export function ProgramClassDetailView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
-        {/* Navigation Back Button */}
-        <div>
-          <BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />
-        </div>
-
-        {/* Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 lg:p-7">
-          {/* Top Section: Class Icon, Name, and Status Badges */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <div className="bg-accent/10 text-accent ring-accent/20 grid size-12 shrink-0 place-items-center rounded-xl ring-1 sm:size-14">
-                <GraduationCap className="size-6 sm:size-7" />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-[family-name:var(--font-hanken)] text-xl font-bold tracking-tight text-slate-900 sm:text-2xl lg:text-3xl">
-                    {currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
-                  </h1>
-                  {currentClass?.code &&
-                    currentClass.name &&
-                    currentClass.name !== currentClass.code && (
-                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
-                        {currentClass.code}
-                      </span>
-                    )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {currentClass?.isAnnounced && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                      <CheckCircle className="size-3.5 text-emerald-600" />
-                      <span>
-                        Đã công bố (
-                        {currentClass.announcedAt
-                          ? new Date(currentClass.announcedAt).toLocaleDateString('vi-VN')
-                          : 'Đã chốt'}
-                        )
-                      </span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Section: Quick Info / Chips on left & Actions on right */}
-          <div className="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between">
-            {/* Metadata Chips */}
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-slate-600">
-                <Users className="size-3.5 text-slate-400" />
-                <span>Sĩ số:</span>
-                <strong className="font-semibold text-slate-900">
-                  {pagination?.total ?? students.length}
-                  {currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên
-                </strong>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+        {/* Page Header */}
+        <PageHeader
+          backButton={<BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />}
+          icon={GraduationCap}
+          title={currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
+          subtitle={`${program.name} · Khoa ${program.facultyName || program.majorName || 'KSTN'} · Sĩ số: ${pagination?.total ?? students.length}${currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên`}
+          badge={
+            <>
+              {currentClass?.code &&
+                currentClass.name &&
+                currentClass.name !== currentClass.code && (
+                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
+                    {currentClass.code}
+                  </span>
+                )}
+              {currentClass?.isAnnounced && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                  <CheckCircle className="size-3.5 text-emerald-600" />
+                  <span>
+                    Đã công bố (
+                    {currentClass.announcedAt
+                      ? new Date(currentClass.announcedAt).toLocaleDateString('vi-VN')
+                      : 'Đã chốt'}
+                    )
+                  </span>
+                </span>
+              )}
+            </>
+          }
+          actions={
+            <>
               {canManageClasses &&
                 currentClass &&
                 (!currentClass.isAnnounced ? (
@@ -396,9 +368,9 @@ export function ProgramClassDetailView() {
                     type="button"
                     onClick={() => setIsAnnounceModalOpen(true)}
                     disabled={announceMutation.isPending || students.length === 0}
-                    className="h-9 bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 sm:text-sm"
+                    className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
                   >
-                    <Bell className="mr-1.5 size-4" /> Công bố danh sách
+                    <Bell className="mr-1.5 size-3.5" /> Công bố danh sách
                   </Button>
                 ) : (
                   <Button
@@ -406,7 +378,7 @@ export function ProgramClassDetailView() {
                     variant="outline"
                     onClick={() => setIsAnnounceModalOpen(true)}
                     disabled={announceMutation.isPending}
-                    className="h-9 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
+                    className="h-8 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     title="Gửi lại thông báo cho sinh viên"
                   >
                     <BellRing className="mr-1.5 size-3.5 text-slate-500" /> Gửi lại thông báo
@@ -418,9 +390,9 @@ export function ProgramClassDetailView() {
                   variant="outline"
                   onClick={() => void handleOpenExportPdf()}
                   disabled={isPreparingExport || students.length === 0}
-                  className="h-9 border-rose-200 bg-rose-50/70 px-3.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:text-sm"
+                  className="h-8 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100 hover:text-rose-800"
                 >
-                  <FileDown className="mr-1.5 size-4 text-rose-600" />
+                  <FileDown className="mr-1.5 size-3.5 text-rose-600" />
                   {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất PDF'}
                 </Button>
               )}
@@ -429,14 +401,14 @@ export function ProgramClassDetailView() {
                   type="button"
                   variant="outline"
                   onClick={() => setIsEditClassModalOpen(true)}
-                  className="h-9 border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:text-sm"
+                  className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
                 >
-                  <Edit className="mr-1.5 size-3.5 text-slate-600 sm:size-4" /> Tùy chỉnh thông tin
+                  <Edit className="mr-1.5 size-3.5 text-slate-600" /> Tùy chỉnh thông tin
                 </Button>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">

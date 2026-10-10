@@ -323,7 +323,7 @@ export function FinalResultsView({
                 Duyệt danh sách chương trình
               </h1>
               <p className="text-xs text-slate-500">
-                Thẩm định và phê duyệt danh sách sinh viên trúng tuyển theo Điều 10 Quy định
+                Thẩm định và phê duyệt danh sách sinh viên trúng tuyển chương trình KSTN
               </p>
             </div>
           </div>

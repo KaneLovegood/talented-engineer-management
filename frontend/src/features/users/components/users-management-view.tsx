@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -276,29 +277,25 @@ export function UsersManagementView() {
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-5">
-          {/* Page Header: Icon + Title + Button '+' */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-                <Users className="size-5" />
-              </div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Quản lý tài khoản
-              </h1>
-            </div>
-
-            {canCreateUser ? (
-              <Button
-                onClick={() => setIsCreateOpen(true)}
-                title="Thêm tài khoản mới"
-                aria-label="Thêm tài khoản mới"
-                className="bg-accent hover:bg-accent-strong flex h-10 items-center gap-2 rounded-xl px-3.5 font-semibold text-white shadow-xs transition-all hover:shadow-md active:scale-[0.98] sm:px-4"
-              >
-                <Plus className="size-5" />
-                <span className="hidden sm:inline">Thêm tài khoản</span>
-              </Button>
-            ) : null}
-          </div>
+          {/* Page Header */}
+          <PageHeader
+            icon={Users}
+            title="Quản lý tài khoản"
+            subtitle="Quản lý người dùng, gán vai trò và phân quyền hoạt động trong hệ thống"
+            actions={
+              canCreateUser ? (
+                <Button
+                  onClick={() => setIsCreateOpen(true)}
+                  title="Thêm tài khoản mới"
+                  aria-label="Thêm tài khoản mới"
+                  className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+                >
+                  <Plus className="size-3.5" />
+                  <span>Thêm tài khoản</span>
+                </Button>
+              ) : null
+            }
+          />
 
           {/* Filter Bar: 12-column grid layout, prevents squishing search or lonely wrapped item */}
           <div className="rounded-[14px] border border-[#E4E8EF] bg-white p-3.5 shadow-xs sm:p-4">

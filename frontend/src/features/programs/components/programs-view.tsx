@@ -32,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -237,29 +238,25 @@ export function ProgramsView() {
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <GraduationCap className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
-                Chương trình
-              </h1>
-            </div>
-          </div>
-          {canCreateProgram && (
-            <Button
-              nativeButton={false}
-              render={<Link href="/dashboard/programs/new" />}
-              title="Thêm chương trình"
-              aria-label="Thêm chương trình"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <Plus className="size-5" />
-            </Button>
-          )}
-        </div>
+        <PageHeader
+          icon={GraduationCap}
+          title="Chương trình KSTN"
+          subtitle="Quản lý danh sách và cấu hình các chương trình Kỹ sư Tài năng"
+          actions={
+            canCreateProgram ? (
+              <Button
+                nativeButton={false}
+                render={<Link href="/dashboard/programs/new" />}
+                title="Thêm chương trình"
+                aria-label="Thêm chương trình"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+              >
+                <Plus className="size-3.5" />
+                <span>Thêm chương trình</span>
+              </Button>
+            ) : null
+          }
+        />
 
         {/* Top Navigation Tabs by program status */}
         <div
@@ -295,23 +292,6 @@ export function ProgramsView() {
 
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-[0.03em] text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
-            </span>
-            {isFilterActive && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={handleResetFilters}
-                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
-              >
-                <RotateCcw className="size-3" />
-                Xóa bộ lọc
-              </Button>
-            )}
-          </div>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
             <div className="relative sm:col-span-2 lg:col-span-6">
