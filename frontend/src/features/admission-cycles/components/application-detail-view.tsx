@@ -38,6 +38,7 @@ import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import {
   getReviewerApplicationDetails,
+  getReviewerApplicationRevision,
   reviewApplicationAchievement,
   updateReviewerApplicationStatus,
   updateSingleCriterionScore,
@@ -115,7 +116,44 @@ export function ApplicationDetailView() {
     enabled: hasReadPermission && Boolean(applicationId),
     queryFn: () => getReviewerApplicationDetails(applicationId),
     queryKey: ['reviewer', 'application-detail', applicationId],
+    // Bản đang duyệt không tự bị thay nội dung do background refetch; chỉ đổi
+    // khi giảng viên bấm "Tải bản mới" có chủ đích.
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    staleTime: Number.POSITIVE_INFINITY,
   });
+
+  // Kênh phát hiện bản nộp mới: poll mỗi 10s khi tab hiển thị; kiểm tra ngay
+  // khi focus/reconnect. Không tự thay detail đang duyệt khi có bản mới.
+  const revisionQuery = useQuery({
+    enabled: hasReadPermission && Boolean(applicationId),
+    queryFn: () => getReviewerApplicationRevision(applicationId),
+    queryKey: ['reviewer', 'application-revision', applicationId],
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
+  });
+
+  // Revision của bản đang xem. Chỉ cập nhật khi bấm "Tải bản mới".
+  const [viewedSubmissionRevision, setViewedSubmissionRevision] = useState<number | null>(null);
+  const detail = detailQuery.data ?? null;
+  useEffect(() => {
+    if (
+      detail &&
+      viewedSubmissionRevision === null &&
+      typeof detail.submissionRevision === 'number'
+    ) {
+      setViewedSubmissionRevision(detail.submissionRevision);
+    }
+  }, [detail, viewedSubmissionRevision]);
+  const latestSubmissionRevision =
+    revisionQuery.data?.submissionRevision ?? (detail as any)?.submissionRevision ?? null;
+  const isStaleRevision =
+    viewedSubmissionRevision !== null &&
+    latestSubmissionRevision !== null &&
+    latestSubmissionRevision > viewedSubmissionRevision;
 
   const [showLetter, setShowLetter] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
@@ -191,7 +229,6 @@ export function ApplicationDetailView() {
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const [decisionHost, setDecisionHost] = useState<HTMLDivElement | null>(null);
 
-  const detail = detailQuery.data ?? null;
   const cycle = cycleQuery.data ?? null;
 
   const computedMap = useMemo(() => {
@@ -455,6 +492,7 @@ export function ApplicationDetailView() {
       // rồi mới chốt trạng thái hồ sơ (backend chỉ tạo thông báo in-app,
       // không gửi mail cho sinh viên trong khâu duyệt).
       // Chạy song song thay vì nối tiếp để giảm N round-trip còn ~1.
+      const guard = revisionGuard();
       await Promise.all(
         draftCodes.map((code: string) => {
           const item = submittedCriteria.find((c: any) => c.criterion.code === code);
@@ -470,6 +508,7 @@ export function ApplicationDetailView() {
             ach.sourceAchievementId,
             'NEEDS_SUPPLEMENT',
             lines.join('\n'),
+            guard,
           );
         }),
       );
@@ -479,6 +518,7 @@ export function ApplicationDetailView() {
         undefined,
         undefined,
         finishReason.trim() || reviewOutcome.reason || undefined,
+        guard,
       );
     },
     onSuccess: () => {
@@ -505,11 +545,19 @@ export function ApplicationDetailView() {
       router.push(`/dashboard/admission-cycles/${cycleId}/applications?appTab=decided`);
     },
     onError: (err) => {
+      if (isRevisionConflict(err)) {
+        handleRevisionConflict();
+        notification.error('Hồ sơ vừa thay đổi. Tải bản mới để tiếp tục duyệt.');
+        return;
+      }
       notification.error(admissionCycleErrorMessage(err));
     },
   });
 
   const handleFinishClick = () => {
+    if (guardStaleRevision()) {
+      return;
+    }
     // Các quyết định không đạt hoặc yêu cầu nộp lại cần được xác nhận trước khi chốt.
     if (reviewOutcome.decision !== 'APPROVED') {
       setShowFinishModal(true);
@@ -530,6 +578,80 @@ export function ApplicationDetailView() {
     });
   };
 
+  /** Revision client đã xem, gửi kèm mọi thao tác duyệt/chốt để chống ghi đè. */
+  const revisionGuard = () => ({
+    expectedReviewRevision: (detail as any)?.reviewRevision,
+    expectedSubmissionRevision: viewedSubmissionRevision ?? (detail as any)?.submissionRevision,
+  });
+
+  const isRevisionConflict = (err: unknown): boolean => {
+    const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+    return code === 'APPLICATION_SUBMISSION_CHANGED' || code === 'APPLICATION_REVIEW_CHANGED';
+  };
+
+  /** Lỗi mạng không được diễn giải là đang xem bản mới nhất. */
+  const revisionOnline = !revisionQuery.isError;
+
+  /** Chặn thao tác dựa trên bản cũ; lỗi 409 cũng kích hoạt cùng banner. */
+  const guardStaleRevision = (): boolean => {
+    if (isStaleRevision) {
+      notification.error('Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.');
+      return true;
+    }
+    return false;
+  };
+
+  const handleRevisionConflict = () => {
+    void revisionQuery.refetch();
+  };
+
+  /**
+   * Tải bản mới có chủ đích: chỉ lúc này detail mới bị thay. Giữ nháp cho dòng
+   * fingerprint không đổi, cảnh báo nháp ở dòng đã đổi thay vì tự gắn sang
+   * minh chứng mới.
+   */
+  const reloadNewRevision = async () => {
+    try {
+      const previousAchievements: any[] = (detail as any)?.achievements ?? [];
+      const previousFingerprint = new Map(
+        previousAchievements.map((ach: any) => [
+          String(ach.id),
+          String(ach.contentFingerprint ?? ''),
+        ]),
+      );
+      const fresh = await getReviewerApplicationDetails(applicationId);
+      queryClient.setQueryData(['reviewer', 'application-detail', applicationId], fresh);
+      const freshRevision =
+        typeof fresh?.submissionRevision === 'number' ? fresh.submissionRevision : null;
+      if (freshRevision !== null) {
+        setViewedSubmissionRevision(freshRevision);
+      }
+      const changedCriteria = new Set<string>();
+      for (const ach of (fresh?.achievements ?? []) as any[]) {
+        const previous = previousFingerprint.get(String(ach.id));
+        if (previous !== undefined && previous !== String(ach.contentFingerprint ?? '')) {
+          const criterion = (fresh?.criteria ?? []).find((c: any) => c.code === ach.criterionCode);
+          changedCriteria.add(criterion?.name ?? ach.criterionCode);
+        }
+      }
+      if (changedCriteria.size > 0) {
+        notification.warning(
+          `Bản mới đã thay đổi minh chứng ở: ${[...changedCriteria].join(', ')}. Kiểm tra lại nhận xét nháp trước khi duyệt.`,
+        );
+      } else {
+        notification.success('Đã tải bản mới nhất của hồ sơ.');
+      }
+      await queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'applications', cycleId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+    } catch {
+      notification.error('Không tải được bản mới. Vui lòng thử lại.');
+    }
+  };
+
   const handlePanelBack = () => {
     setPanelView('menu');
     setPendingDecision(null);
@@ -542,6 +664,9 @@ export function ApplicationDetailView() {
 
   const handleConfirmAccept = async () => {
     if (!selectedAch || !detail || !selectedCriterion) {
+      return;
+    }
+    if (guardStaleRevision()) {
       return;
     }
     setDecisionBusy('APPROVED');
@@ -558,6 +683,7 @@ export function ApplicationDetailView() {
         selectedAch.sourceAchievementId,
         'APPROVED',
         comment.trim() || undefined,
+        revisionGuard(),
       );
       notification.success('Đã duyệt minh chứng Đạt.');
       clearCurrentThreads();
@@ -566,6 +692,9 @@ export function ApplicationDetailView() {
       // xong xuống cuối kèm ký hiệu ✓ ở lần render kế tiếp.
       invalidateDetail();
     } catch (err) {
+      if (isRevisionConflict(err)) {
+        handleRevisionConflict();
+      }
       notification.error(getApiErrorMessage(err, { fallback: 'Không thể lưu kết quả thẩm định.' }));
     } finally {
       setDecisionBusy(null);
@@ -576,6 +705,9 @@ export function ApplicationDetailView() {
     if (!selectedAch || !detail || !comment.trim()) {
       return;
     }
+    if (guardStaleRevision()) {
+      return;
+    }
     setDecisionBusy('REJECTED');
     try {
       await reviewApplicationAchievement(
@@ -583,12 +715,16 @@ export function ApplicationDetailView() {
         selectedAch.sourceAchievementId,
         'REJECTED',
         comment.trim() || undefined,
+        revisionGuard(),
       );
       notification.success('Đã đánh dấu minh chứng Không đạt.');
       clearCurrentThreads();
       setPanelView('menu');
       invalidateDetail();
     } catch (err) {
+      if (isRevisionConflict(err)) {
+        handleRevisionConflict();
+      }
       notification.error(getApiErrorMessage(err, { fallback: 'Không thể lưu kết quả thẩm định.' }));
     } finally {
       setDecisionBusy(null);
@@ -597,6 +733,9 @@ export function ApplicationDetailView() {
 
   const handleConfirmSupplement = async () => {
     if (!selectedAch || !detail || !comment.trim()) {
+      return;
+    }
+    if (guardStaleRevision()) {
       return;
     }
     setDecisionBusy('NEEDS_SUPPLEMENT');
@@ -609,12 +748,16 @@ export function ApplicationDetailView() {
         selectedAch.sourceAchievementId,
         'NEEDS_SUPPLEMENT',
         [comment.trim(), ...fieldReasons].join('\n'),
+        revisionGuard(),
       );
       notification.success('Đã yêu cầu sinh viên nộp lại minh chứng.');
       clearCurrentThreads();
       setPanelView('menu');
       invalidateDetail();
     } catch (err) {
+      if (isRevisionConflict(err)) {
+        handleRevisionConflict();
+      }
       notification.error(getApiErrorMessage(err, { fallback: 'Không thể yêu cầu nộp lại.' }));
     } finally {
       setDecisionBusy(null);
@@ -899,12 +1042,14 @@ export function ApplicationDetailView() {
             )}
             <Button
               type="button"
-              disabled={!canFinishReview || finishReviewMutation.isPending}
+              disabled={!canFinishReview || isStaleRevision || finishReviewMutation.isPending}
               onClick={handleFinishClick}
               title={
-                hasCommentDrafts
-                  ? `Còn ${currentThreadsTotal} bình luận nháp — nhấn Xong để xem lại và gửi`
-                  : 'Hoàn tất thẩm định hồ sơ'
+                isStaleRevision
+                  ? 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.'
+                  : hasCommentDrafts
+                    ? `Còn ${currentThreadsTotal} bình luận nháp — nhấn Xong để xem lại và gửi`
+                    : 'Hoàn tất thẩm định hồ sơ'
               }
               className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-4 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -936,6 +1081,23 @@ export function ApplicationDetailView() {
         </div>
 
         {/* Body: danh sách thẻ tiêu chí, bấm Duyệt để mở form xét bên dưới. */}
+        {revisionOnline && isStaleRevision && (
+          <div
+            role="alert"
+            className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="font-medium">
+              Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.
+            </p>
+            <Button
+              type="button"
+              onClick={() => void reloadNewRevision()}
+              className="shrink-0 cursor-pointer bg-amber-600 font-semibold text-white hover:bg-amber-700"
+            >
+              Tải bản mới
+            </Button>
+          </div>
+        )}
         <div className="mt-4">
           <div>
             {/* Viewer tiêu chí */}
@@ -1028,6 +1190,14 @@ export function ApplicationDetailView() {
                             >
                               {reviewStatusNames[statusKey] || statusKey}
                             </span>
+                            {item.matchedAch?.isResubmitted === true && (
+                              <span
+                                title="Thành tích này đã được sinh viên nộp lại và đang chờ duyệt lại"
+                                className="rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-violet-800"
+                              >
+                                Nộp lại
+                              </span>
+                            )}
                             <span
                               title={
                                 item.reviewStatus === 'APPROVED'

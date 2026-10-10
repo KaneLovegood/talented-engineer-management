@@ -49,7 +49,7 @@ const cardClassName =
 
 const studentStatusDisplay: Record<string, { label: string; className: string }> = {
   PENDING: {
-    label: 'Đã nộp hồ sơ',
+    label: 'Chờ duyệt',
     className: 'bg-accent-soft text-accent border border-accent-line',
   },
   NEEDS_SUPPLEMENT: {

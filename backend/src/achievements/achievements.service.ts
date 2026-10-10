@@ -67,6 +67,19 @@ import type {
   StudentApplicationResponse,
 } from './achievement.types';
 import {
+  type EligibilityBlockedReasonCode,
+  isAdmissionCycleType,
+  resolveApplicationEligibility,
+} from './application-eligibility';
+import {
+  APPLICATION_NO_CHANGES,
+  APPLICATION_REVIEW_CHANGED,
+  APPLICATION_SUBMISSION_CHANGED,
+  fingerprintAchievementLine,
+  RESUBMISSION_CONFIRMATION_REQUIRED,
+  type SubmitApplicationPayload,
+} from './application-submission';
+import {
   allowedActionsForApplication,
   allowedDecisionsFrom,
   type ApplicationAllowedAction,
@@ -85,7 +98,9 @@ import {
 import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
+import type { ReviewAchievementDto } from './dto/review-achievement.dto';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
+import type { SubmitApplicationDto } from './dto/submit-application.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { UpdateAchievementTypeDto } from './dto/update-achievement-type.dto';
 import type {
@@ -118,6 +133,10 @@ import {
   ApplicationStatusTransitionEntity,
   type ApplicationStatusTransitionStatus,
 } from './schemas/application-status-transition.schema';
+import {
+  type ApplicationSubmissionDocument,
+  ApplicationSubmissionEntity,
+} from './schemas/application-submission.schema';
 import { type FileDocument, FileEntity } from './schemas/file.schema';
 import {
   type EvaluationCycleDocument,
@@ -127,6 +146,10 @@ import {
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from './schemas/student-achievement.schema';
+import {
+  type StudentSubmissionLockDocument,
+  StudentSubmissionLockEntity,
+} from './schemas/student-submission-lock.schema';
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
 
@@ -403,6 +426,10 @@ export class AchievementsService implements OnModuleInit {
     private readonly applicationModel: Model<ApplicationDocument>,
     @InjectModel(ApplicationAchievementEntity.name)
     private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
+    @InjectModel(ApplicationSubmissionEntity.name)
+    private readonly applicationSubmissionModel: Model<ApplicationSubmissionDocument>,
+    @InjectModel(StudentSubmissionLockEntity.name)
+    private readonly studentSubmissionLockModel: Model<StudentSubmissionLockDocument>,
     @InjectModel(ApplicationStatusTransitionEntity.name)
     private readonly applicationTransitionModel: Model<ApplicationStatusTransitionDocument>,
     @InjectModel(EvaluationCycleEntity.name)
@@ -704,6 +731,8 @@ export class AchievementsService implements OnModuleInit {
     const userFaculties = user.facultyCodes || [];
     const studentCohort = await this.resolveStudentCohort(user);
 
+    // Điều kiện hiển thị đợt ADMISSION: đúng ngành + khóa. Khoa không phải
+    // nhánh OR mở rộng quyền mà chỉ kiểm tra nhất quán sau khi khớp ngành.
     const conditions: any[] = [];
     if (userPrograms.length) {
       conditions.push({ _id: { $in: userPrograms } });
@@ -711,14 +740,6 @@ export class AchievementsService implements OnModuleInit {
     if (userMajors.length) {
       conditions.push({
         majorCode: { $in: userMajors },
-        ...(studentCohort
-          ? { entryCohortCode: { $regex: new RegExp(`^${studentCohort}$`, 'i') } }
-          : {}),
-      });
-    }
-    if (userFaculties.length) {
-      conditions.push({
-        facultyCode: { $in: userFaculties },
         ...(studentCohort
           ? { entryCohortCode: { $regex: new RegExp(`^${studentCohort}$`, 'i') } }
           : {}),
@@ -732,11 +753,22 @@ export class AchievementsService implements OnModuleInit {
 
     const programs = await this.programModel
       .find(programQuery)
-      .select({ _id: 1, name: 1, code: 1, facultyId: 1 })
+      .select({ _id: 1, name: 1, code: 1, facultyId: 1, facultyCode: 1, majorCode: 1 })
       .lean()
       .exec();
+    // Lọc nhất quán khoa/ngành trong bộ nhớ: chỉ giữ chương trình thuộc
+    // programIds trực tiếp, hoặc khớp ngành + khoa của user nhất quán với
+    // khoa của chương trình.
+    const eligiblePrograms = programs.filter(
+      (program: any) =>
+        userPrograms.includes(String(program._id)) ||
+        (userMajors.includes(program.majorCode) &&
+          (!userFaculties.length ||
+            !program.facultyCode ||
+            userFaculties.includes(program.facultyCode))),
+    );
 
-    const programIds = programs.map((program) => program._id);
+    const programIds = eligiblePrograms.map((program) => program._id);
     const now = new Date();
     const cycleQuery: any = {
       applicationEndAt: { $gte: now },
@@ -801,7 +833,9 @@ export class AchievementsService implements OnModuleInit {
       .find({ studentId: user.id })
       .sort({ evaluationCycleId: 1, attemptNumber: -1 })
       .exec();
-    return Promise.all(applications.map((application) => this.mapApplication(application)));
+    return Promise.all(
+      applications.map((application) => this.mapApplication(application, { user })),
+    );
   }
 
   async getMyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
@@ -809,6 +843,18 @@ export class AchievementsService implements OnModuleInit {
     const cycle = await this.loadCycleForStudent(user, cycleId, { allowSupplement: true });
     const application = await this.findCurrentApplication(cycle._id, user.id);
     if (!application) {
+      const program = await this.programModel.findById(cycle.programId).lean().exec();
+      const capability = await this.resolveStudentCapability(
+        user,
+        { _id: cycle._id, programId: cycle.programId, status: cycle.status, type: cycle.type },
+        null,
+        program
+          ? {
+              facultyCode: (program as any).facultyCode ?? null,
+              majorCode: (program as any).majorCode,
+            }
+          : null,
+      );
       return {
         id: null,
         cycleId: cycle._id,
@@ -821,14 +867,21 @@ export class AchievementsService implements OnModuleInit {
         updatedAt: null,
         resubmitCount: 0,
         lastResubmittedAt: null,
+        submissionRevision: 0,
+        reviewRevision: 0,
+        draftRevision: 0,
+        canSubmit: false,
+        canEdit: capability.canEdit,
+        blockedReasonCode: capability.blockedReasonCode,
         selections: [],
         applicationForm: null,
+        draft: null,
         paperReceivedAt: null,
         requiresCriteriaResubmission: false,
         submissionMethod: 'ONLINE',
       };
     }
-    return this.mapApplication(application);
+    return this.mapApplication(application, { user });
   }
 
   /**
@@ -851,7 +904,7 @@ export class AchievementsService implements OnModuleInit {
       allowClosed: true,
       allowSupplement: true,
     });
-    return this.mapApplication(application);
+    return this.mapApplication(application, { user });
   }
 
   async saveApplicationDraft(
@@ -886,6 +939,17 @@ export class AchievementsService implements OnModuleInit {
     if (existing && !this.isApplicationEditable(existing)) {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
     }
+    if (
+      existing &&
+      dto.expectedDraftRevision !== undefined &&
+      (existing as any).draftRevision !== undefined &&
+      (existing as any).draftRevision !== dto.expectedDraftRevision
+    ) {
+      throw new ConflictException({
+        code: APPLICATION_SUBMISSION_CHANGED,
+        message: 'Bản nháp vừa thay đổi ở nơi khác. Vui lòng tải lại trước khi lưu.',
+      });
+    }
     // A record already in review keeps its status while the student corrects it, so a
     // paused intake cannot downgrade it to a draft and lose the right to submit.
     const keepsProcessingStatus = RESUBMITTABLE_APPLICATION_STATUSES.includes(
@@ -908,6 +972,7 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.lockStudentSubmission(user.id, session);
         await this.lockCycleSubmission(
           cycle._id,
           {
@@ -937,6 +1002,8 @@ export class AchievementsService implements OnModuleInit {
                 studentId: user.id,
                 evaluationCycleId: cycle._id,
                 applicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,
+                draftApplicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,
+                draftSelections: selections.map((selection) => ({ ...selection })),
                 studyPlan: dto.studyPlan ? { ...dto.studyPlan } : null,
                 applicationPdfFileId: dto.applicationPdfFileId ?? null,
                 currentStepId: dto.currentStepId ?? 'personal-info',
@@ -948,18 +1015,18 @@ export class AchievementsService implements OnModuleInit {
             { session },
           );
         }
-        await this.replaceApplicationSelections(
-          applicationId,
-          user.id,
-          profile,
-          selections,
-          session,
-        );
+        // Lưu nháp tách khỏi bản nộp: chỉ ghi selection nháp + form nháp trên
+        // application và tăng draftRevision. application_achievements giữ bản
+        // đã nộp hiện hành nên lưu nháp không hủy quyết định và không thay
+        // đổi dữ liệu giảng viên đang xem.
         const draftUpdate = await this.applicationModel.updateOne(
           { _id: applicationId, status: existing?.status ?? draftStatus },
           {
             $set: {
               applicationForm: dto.applicationForm ?? existing?.applicationForm ?? null,
+              draftApplicationForm:
+                dto.applicationForm ?? (existing as any)?.draftApplicationForm ?? null,
+              draftSelections: selections.map((selection) => ({ ...selection })),
               studyPlan: dto.studyPlan ?? existing?.studyPlan ?? null,
               applicationPdfFileId:
                 dto.applicationPdfFileId ?? existing?.applicationPdfFileId ?? null,
@@ -969,6 +1036,7 @@ export class AchievementsService implements OnModuleInit {
               submissionMethod,
               updatedAt: new Date(),
             },
+            $inc: { draftRevision: 1 },
           },
           { session },
         );
@@ -980,10 +1048,14 @@ export class AchievementsService implements OnModuleInit {
       await session.endSession();
     }
     const saved = await this.applicationModel.findById(applicationId).lean().exec();
-    return this.mapApplication(saved!);
+    return this.mapApplication(saved!, { user });
   }
 
-  async submitApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
+  async submitApplication(
+    user: AuthUser,
+    cycleId: string,
+    dto: SubmitApplicationDto | SubmitApplicationPayload = {},
+  ): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
     const cycle = await this.loadCycleForStudent(user, cycleId, {
       allowSupplement: true,
@@ -1001,17 +1073,27 @@ export class AchievementsService implements OnModuleInit {
     if (!canSubmitApplication(application)) {
       throw new ConflictException({
         code: 'APPLICATION_NOT_SUBMITTABLE',
-        message:
-          application.status === 'REJECTED'
-            ? 'Hồ sơ không đạt. Vui lòng sử dụng chức năng "Xét tuyển lại" để tạo hồ sơ mới cho đợt này.'
-            : 'Hồ sơ này không còn ở trạng thái có thể nộp.',
+        message: 'Hồ sơ này không còn ở trạng thái có thể nộp.',
       });
     }
     const alreadySubmitted = hasSubmittedSuccessfullyFor(application);
     if (cycle.intakePaused && !alreadySubmitted) {
       throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
     }
-    const rawForm = (application.applicationForm ?? {}) as Record<string, unknown>;
+    // Nội dung nộp: bản nháp đang sửa nếu có, ngược lại suy ra từ bản đã nộp
+    // hiện hành (tương thích client cũ). Không tin danh sách ảnh hưởng do
+    // client tính; server tự diff bằng fingerprint trong transaction.
+    const draftSelections =
+      ((application as any).draftSelections as Array<{
+        achievementIds: string[];
+        criterionCode: string;
+      }> | null) ?? null;
+    const submissionSelections = draftSelections ?? (await this.linkSelectionsOf(application._id));
+    const rawForm = (
+      draftSelections
+        ? ((application as any).draftApplicationForm ?? application.applicationForm ?? {})
+        : (application.applicationForm ?? {})
+    ) as Record<string, unknown>;
     // Backward-compatible alias: canonical `cohort` (matches `students.cohort`),
     // legacy `cohortCode` kept. Resolve before validation so either is accepted.
     const resolvedCohort =
@@ -1047,11 +1129,13 @@ export class AchievementsService implements OnModuleInit {
     if (application.submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
       throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
     }
-    const links = await this.applicationAchievementModel
-      .find({ applicationId: application._id })
-      .lean()
-      .exec();
-    const selectedCodes = new Set(links.map((link) => link.criterionCode));
+    const normalizedSubmissionSelections = submissionSelections.map((selection) => ({
+      achievementIds: [...new Set(selection.achievementIds)],
+      criterionCode: selection.criterionCode.trim().toUpperCase(),
+    }));
+    const selectedCodes = new Set(
+      normalizedSubmissionSelections.map((selection) => selection.criterionCode),
+    );
     const missing = profile.filter((item) => item.isMandatory && !selectedCodes.has(item.code));
     if (missing.length) {
       throw new BadRequestException({
@@ -1061,6 +1145,7 @@ export class AchievementsService implements OnModuleInit {
       });
     }
 
+    let submittedRevision = (application as any).submissionRevision ?? 0;
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
@@ -1078,7 +1163,20 @@ export class AchievementsService implements OnModuleInit {
             message: 'Hồ sơ này không còn ở trạng thái có thể nộp.',
           });
         }
+        if (
+          dto.expectedSubmissionRevision !== undefined &&
+          ((lockedApplication as any).submissionRevision ?? 0) !== dto.expectedSubmissionRevision
+        ) {
+          throw new ConflictException({
+            code: APPLICATION_SUBMISSION_CHANGED,
+            message: 'Hồ sơ vừa có bản nộp mới. Vui lòng tải lại trước khi nộp.',
+          });
+        }
         const lockedAlreadySubmitted = hasSubmittedSuccessfullyFor(lockedApplication);
+        // Tuần tự hóa với xếp lớp theo studentId: chia sẻ khóa studentId với
+        // mọi đường xác nhận/xếp lớp trong transaction nên hai thao tác đồng
+        // thời ở hai đợt khác nhau không thể cùng thắng.
+        await this.lockStudentSubmission(user.id, session);
         await this.lockCycleSubmission(
           cycle._id,
           { hasSubmittedSuccessfully: lockedAlreadySubmitted, operation: 'SUBMIT' },
@@ -1103,7 +1201,46 @@ export class AchievementsService implements OnModuleInit {
           .lean()
           .exec();
 
-        const currentSelectedCodes = new Set(currentLinks.map((link) => link.criterionCode));
+        // Nội dung nộp trong transaction: bản nháp đã khóa, hoặc bản đã nộp
+        // hiện hành khi không còn nháp tách biệt (client cũ).
+        const lockedRawSelections = (
+          (lockedApplication as any).draftSelections as Array<{
+            achievementIds: string[];
+            criterionCode: string;
+          }> | null
+        )?.length
+          ? ((lockedApplication as any).draftSelections as Array<{
+              achievementIds: string[];
+              criterionCode: string;
+            }>)
+          : null;
+        const lockedSelections = (lockedRawSelections ?? []).map((selection) => ({
+          achievementIds: [...new Set(selection.achievementIds)],
+          criterionCode: selection.criterionCode.trim().toUpperCase(),
+        }));
+        const lockedSelectionSource =
+          lockedSelections.length > 0
+            ? lockedSelections
+            : (() => {
+                const grouped = new Map<string, string[]>();
+                for (const link of currentLinks) {
+                  const items = grouped.get(link.criterionCode) ?? [];
+                  items.push(link.sourceAchievementId);
+                  grouped.set(link.criterionCode, items);
+                }
+                return [...grouped].map(([criterionCode, achievementIds]) => ({
+                  achievementIds,
+                  criterionCode,
+                }));
+              })();
+        const submissionLines = await this.buildSubmissionLines(
+          user.id,
+          profile,
+          lockedSelectionSource,
+          session,
+        );
+
+        const currentSelectedCodes = new Set(submissionLines.map((link) => link.criterionCode));
         const txMissing = profile.filter(
           (item) => item.isMandatory && !currentSelectedCodes.has(item.code),
         );
@@ -1125,8 +1262,9 @@ export class AchievementsService implements OnModuleInit {
             : null;
         const policy = version?.scoringPolicy ?? 'LEGACY';
 
-        // Validate each declaration attached to the application
-        for (const link of currentLinks) {
+        // Validate each declaration being submitted (bản nháp đã khóa, không
+        // phải bản đã nộp cũ).
+        for (const link of submissionLines) {
           const criterion = profile.find((c) => c.code === link.criterionCode);
           if (!criterion) {
             throw new BadRequestException({
@@ -1263,34 +1401,289 @@ export class AchievementsService implements OnModuleInit {
             }
           }
         }
-        // Nộp lần đầu và nộp lại bổ sung đều chuyển về PENDING. submittedAt
-        // chỉ được ghi ở đây, trong transaction, nên commit thất bại không để
-        // lại bằng chứng nộp thành công.
-        const nextStatus: ApplicationStatus = 'PENDING';
-        // Hệ thống chấm ngay khi nộp: tổng điểm tự động được lưu cùng hồ sơ để
-        // danh sách của GV (cột HỆ THỐNG CHẤM) hiển thị đúng mà không cần mở
-        // chi tiết từng hồ sơ. Minh chứng đã qua validation ở trên nên ở đây
-        // chỉ cộng điểm, không chặn nộp khi không khớp quy tắc.
+        // Nộp lại có chọn lọc theo từng thành tích.
+        // - Dòng không đổi giữ ID, kết quả và nhận xét.
+        // - Dòng mới là PENDING; dòng bị thay đổi nội dung/minh chứng hoặc được
+        //   chủ động chọn duyệt lại là PENDING với nhãn Nộp lại.
+        // - Kết quả cũ mất hiệu lực trong bản mới nhưng còn lịch sử
+        //   (application_submissions); dòng bị bỏ khỏi hồ sơ không tính điểm
+        //   bản mới. Hủy hiệu lực chỉ xảy ra khi transaction này commit.
+        //
+        // Hệ thống chấm ngay khi nộp để danh sách của GV (cột HỆ THỐNG CHẤM)
+        // hiển thị đúng mà không cần mở chi tiết từng hồ sơ.
         const submitAutoTotal = profile.reduce((sum, criterion) => {
-          const matches = currentLinks.filter((link) => link.criterionCode === criterion.code);
+          const matches = submissionLines.filter((link) => link.criterionCode === criterion.code);
           return (
             sum + (Number(scoreCriterion(criterion as any, matches as any, policy).score) || 0)
           );
         }, 0);
-        // Nộp (kể cả nộp lại bổ sung) mở một vòng duyệt mới: xóa cờ
-        // NEEDS_SUPPLEMENT / APPROVED / REJECTED còn sót từ vòng trước để
-        // giảng viên duyệt lại từ đầu trên đúng tập minh chứng vừa nộp.
-        // Đặt sau mọi validation để hồ sơ nộp lỗi vẫn giữ nguyên cờ cũ.
-        await this.applicationAchievementModel.updateMany(
+        const currentRevision = (lockedApplication as any).submissionRevision ?? 0;
+        const nextRevision = currentRevision + 1;
+        const lineKey = (criterionCode: string, sourceAchievementId: string) =>
+          `${criterionCode}::${sourceAchievementId}`;
+        const previousByKey = new Map(
+          currentLinks.map((link) => [lineKey(link.criterionCode, link.sourceAchievementId), link]),
+        );
+        const fingerprintOfPrevious = (link: Record<string, any>): string | null => {
+          if (typeof link.contentFingerprint === 'string' && link.contentFingerprint) {
+            return link.contentFingerprint;
+          }
+          // Dữ liệu trước revision chưa có fingerprint: dựng lại từ snapshot
+          // đã lưu để không reset nhầm dòng không đổi.
+          const snapshot = (link.achievementSnapshot ?? {}) as Record<string, any>;
+          if (!snapshot || typeof snapshot !== 'object') {
+            return null;
+          }
+          try {
+            return fingerprintAchievementLine({
+              attributes: (snapshot.attributes ?? {}) as Record<string, unknown>,
+              criterionCode: link.criterionCode,
+              files: snapshot.files,
+              level: snapshot.level,
+              numericValue: snapshot.numericValue,
+              textValue: snapshot.textValue,
+            });
+          } catch {
+            return null;
+          }
+        };
+        const newKeys = new Set(
+          submissionLines.map((line) => lineKey(line.criterionCode, line.sourceAchievementId)),
+        );
+        const removedLinks = currentLinks.filter(
+          (link) => !newKeys.has(lineKey(link.criterionCode, link.sourceAchievementId)),
+        );
+        const changedKeys = new Set<string>();
+        for (const line of submissionLines) {
+          const key = lineKey(line.criterionCode, line.sourceAchievementId);
+          const previous = previousByKey.get(key);
+          if (!previous) {
+            changedKeys.add(key);
+            continue;
+          }
+          const previousFingerprint = fingerprintOfPrevious(previous);
+          if (!previousFingerprint || previousFingerprint !== line.contentFingerprint) {
+            changedKeys.add(key);
+          }
+        }
+        // ID chủ động yêu cầu duyệt lại phải thuộc hồ sơ; server không tin
+        // danh sách ảnh hưởng do client tính.
+        const explicitKeys = new Set<string>();
+        for (const rawId of dto.resubmitAchievementIds ?? []) {
+          const target =
+            currentLinks.find((link) => String(link._id) === rawId) ??
+            currentLinks.find((link) => link.sourceAchievementId === rawId);
+          if (!target) {
+            const inNewSubmission = submissionLines.some(
+              (line) => line.sourceAchievementId === rawId,
+            );
+            if (!inNewSubmission) {
+              throw new BadRequestException({
+                code: 'RESUBMIT_ACHIEVEMENT_NOT_FOUND',
+                message: 'Thành tích yêu cầu duyệt lại không thuộc hồ sơ này.',
+              });
+            }
+            continue;
+          }
+          const key = lineKey(target.criterionCode, target.sourceAchievementId);
+          if (newKeys.has(key)) {
+            explicitKeys.add(key);
+          }
+        }
+        const affectedKeys = new Set([...changedKeys, ...explicitKeys]);
+        const affectedDetails = [
+          ...[...affectedKeys].map((key) => {
+            const previous = previousByKey.get(key);
+            const [criterionCode] = key.split('::');
+            return {
+              criterionCode,
+              lineId: previous ? String(previous._id) : null,
+              previousReviewStatus: previous ? previous.reviewStatus : null,
+              sourceAchievementId: previous ? previous.sourceAchievementId : null,
+            };
+          }),
+          ...removedLinks.map((link) => ({
+            criterionCode: link.criterionCode,
+            lineId: String(link._id),
+            previousReviewStatus: link.reviewStatus,
+            sourceAchievementId: link.sourceAchievementId,
+          })),
+        ];
+        const invalidatedDetails = affectedDetails.filter(
+          (item) => item.previousReviewStatus && item.previousReviewStatus !== 'PENDING',
+        );
+        const invalidatesApplicationDecision =
+          lockedAlreadySubmitted &&
+          ['APPROVED', 'NEEDS_SUPPLEMENT', 'REJECTED'].includes(lockedApplication.status);
+        if (
+          lockedAlreadySubmitted &&
+          (invalidatedDetails.length > 0 || invalidatesApplicationDecision) &&
+          !dto.acknowledgeInvalidation
+        ) {
+          throw new ConflictException({
+            affectedAchievements: invalidatedDetails,
+            code: RESUBMISSION_CONFIRMATION_REQUIRED,
+            message:
+              'Kết quả duyệt trước của các thành tích này sẽ không còn hiệu lực sau khi nộp lại. Vui lòng xác nhận để tiếp tục.',
+          });
+        }
+        // Nộp lại không đổi dữ liệu và không chọn duyệt lại: không reset hồ
+        // sơ, không tăng revision/count, không gửi thông báo.
+        if (lockedAlreadySubmitted && affectedKeys.size === 0 && removedLinks.length === 0) {
+          throw new ConflictException({
+            code: APPLICATION_NO_CHANGES,
+            message: 'Hồ sơ không có thay đổi so với bản đã nộp. Không cần nộp lại.',
+          });
+        }
+        // Lưu revision snapshot bất biến trước khi thay thế (form, selections,
+        // minh chứng và quyết định). Nộp lần đầu chưa có bản đã nộp nên bỏ qua.
+        if (lockedAlreadySubmitted) {
+          try {
+            await this.applicationSubmissionModel.create(
+              [
+                {
+                  _id: uuidv7(),
+                  applicationId: lockedApplication._id,
+                  submissionRevision: currentRevision,
+                  isBaseline: false,
+                  applicationForm: lockedApplication.applicationForm ?? null,
+                  selections: (() => {
+                    const grouped = new Map<string, string[]>();
+                    for (const link of currentLinks) {
+                      const items = grouped.get(link.criterionCode) ?? [];
+                      items.push(link.sourceAchievementId);
+                      grouped.set(link.criterionCode, items);
+                    }
+                    return [...grouped].map(([criterionCode, achievementIds]) => ({
+                      achievementIds,
+                      criterionCode,
+                    }));
+                  })(),
+                  achievements: currentLinks.map((link) => ({
+                    lineId: String(link._id),
+                    sourceAchievementId: link.sourceAchievementId,
+                    criterionCode: link.criterionCode,
+                    achievementSnapshot: link.achievementSnapshot ?? {},
+                    contentFingerprint: fingerprintOfPrevious(link as Record<string, any>) ?? null,
+                    reviewStatus: link.reviewStatus,
+                    reviewerComment: link.reviewerComment ?? null,
+                  })),
+                  applicationStatus: lockedApplication.status,
+                  decisionReason: (lockedApplication as any).decisionReason ?? null,
+                  submittedAt: lockedApplication.submittedAt ?? null,
+                  submittedByUserId: user.id,
+                },
+              ],
+              { session },
+            );
+          } catch (error) {
+            // Hai request nộp đồng thời: bên thua báo bản mới để tải lại thay
+            // vì tạo revision/thông báo trùng.
+            if (this.isDuplicateKeyError(error)) {
+              throw new ConflictException({
+                code: APPLICATION_SUBMISSION_CHANGED,
+                message: 'Hồ sơ vừa có bản nộp mới. Vui lòng tải lại trước khi nộp.',
+              });
+            }
+            throw error;
+          }
+        }
+        const submittedForm = (
+          lockedRawSelections !== null
+            ? ((lockedApplication as any).draftApplicationForm ??
+              lockedApplication.applicationForm ??
+              {})
+            : (lockedApplication.applicationForm ?? {})
+        ) as Record<string, unknown>;
+        // Thay bản đã nộp hiện hành bằng nội dung vừa nộp; giữ ID dòng cho
+        // thành tích không đổi.
+        await this.applicationAchievementModel.deleteMany(
           { applicationId: lockedApplication._id },
-          { $set: { reviewStatus: 'PENDING', reviewerComment: null } },
           { session },
         );
+        const nextRows = submissionLines.map((line) => {
+          const key = lineKey(line.criterionCode, line.sourceAchievementId);
+          const previous = previousByKey.get(key);
+          const resetForReview = !previous || changedKeys.has(key) || explicitKeys.has(key);
+          if (!previous) {
+            return {
+              _id: uuidv7(),
+              applicationId: lockedApplication._id,
+              sourceAchievementId: line.sourceAchievementId,
+              criterionCode: line.criterionCode,
+              achievementSnapshot: line.achievementSnapshot,
+              contentFingerprint: line.contentFingerprint,
+              reviewStatus: 'PENDING',
+              reviewerComment: null,
+              isResubmitted: lockedAlreadySubmitted,
+              lastChangedSubmissionRevision: lockedAlreadySubmitted ? nextRevision : null,
+              reviewedSubmissionRevision: null,
+            };
+          }
+          if (resetForReview) {
+            return {
+              _id: previous._id,
+              applicationId: lockedApplication._id,
+              sourceAchievementId: line.sourceAchievementId,
+              criterionCode: line.criterionCode,
+              achievementSnapshot: line.achievementSnapshot,
+              contentFingerprint: line.contentFingerprint,
+              reviewStatus: 'PENDING',
+              reviewerComment: null,
+              isResubmitted: lockedAlreadySubmitted
+                ? true
+                : (previous as any).isResubmitted === true,
+              lastChangedSubmissionRevision: lockedAlreadySubmitted
+                ? nextRevision
+                : ((previous as any).lastChangedSubmissionRevision ?? null),
+              reviewedSubmissionRevision: null,
+            };
+          }
+          return {
+            _id: previous._id,
+            applicationId: lockedApplication._id,
+            sourceAchievementId: line.sourceAchievementId,
+            criterionCode: line.criterionCode,
+            achievementSnapshot: line.achievementSnapshot,
+            contentFingerprint: line.contentFingerprint,
+            reviewStatus: previous.reviewStatus,
+            reviewerComment: previous.reviewerComment ?? null,
+            isResubmitted: (previous as any).isResubmitted === true,
+            lastChangedSubmissionRevision: (previous as any).lastChangedSubmissionRevision ?? null,
+            reviewedSubmissionRevision:
+              previous.reviewStatus !== 'PENDING'
+                ? ((previous as any).reviewedSubmissionRevision ?? currentRevision)
+                : ((previous as any).reviewedSubmissionRevision ?? null),
+          };
+        });
+        if (nextRows.length) {
+          await this.applicationAchievementModel.insertMany(nextRows, { session });
+        }
+        // Nộp lần đầu và nộp lại đều chuyển về PENDING. submittedAt chỉ được
+        // ghi ở đây, trong transaction, nên commit thất bại không để lại bằng
+        // chứng nộp thành công. Trở về PENDING thì không giữ rank/result/điểm
+        // cuối và quyết định/nhận xét chung cũ như kết quả còn hiệu lực.
+        //
+        // Re-check phân lớp ngay trước commit: nếu xếp lớp thắng trước (đợt
+        // khác, đường không chia sẻ khóa) thì nộp bị từ chối; hồ sơ lịch sử
+        // vẫn hợp lệ. Không tự hủy hồ sơ đã nộp ở đợt khác.
+        if (isAdmissionCycleType(cycle.type)) {
+          const currentAssignment = await this.findCurrentClassAssignment(user.id, session);
+          if (currentAssignment) {
+            throw new ForbiddenException({
+              code: 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT',
+              message:
+                'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được.',
+            });
+          }
+        }
+        const nextStatus: ApplicationStatus = 'PENDING';
         const result = await this.applicationModel.findOneAndUpdate(
           {
             _id: lockedApplication._id,
             ...submissionPermissionFilter(),
             status: lockedApplication.status,
+            submissionRevision: currentRevision,
           },
           {
             $set: {
@@ -1302,38 +1695,59 @@ export class AchievementsService implements OnModuleInit {
               requiresCriteriaResubmission: false,
               status: nextStatus,
               currentStepId: null,
-              studentProfileSnapshot: lockedApplication.applicationForm,
+              applicationForm: submittedForm,
+              draftSelections: null,
+              draftApplicationForm: null,
+              studentProfileSnapshot: submittedForm,
               submittedAt: new Date(),
               totalScore: toDecimal128(Math.round(submitAutoTotal * 100) / 100),
+              scoreBreakdown: [],
+              rank: null,
+              decisionReason: null,
               // Hồ sơ từng nộp thành công rồi nộp lại (sửa + nộp lại, nộp lại
               // bổ sung) thì đánh dấu để giảng viên thấy nhãn "Nộp lại".
               // Nộp lần đầu giữ nguyên resubmitCount 0 / lastResubmittedAt null.
               ...(lockedAlreadySubmitted ? { lastResubmittedAt: new Date() } : {}),
             },
-            $inc: { resubmitCount: lockedAlreadySubmitted ? 1 : 0 },
+            $inc: {
+              resubmitCount: lockedAlreadySubmitted ? 1 : 0,
+              submissionRevision: 1,
+            },
           },
           { returnDocument: 'after', session },
         );
         if (!result) {
           throw new ConflictException({
-            code: 'APPLICATION_ALREADY_SUBMITTED',
-            message: 'Hồ sơ đã được nộp hoặc không còn quyền chỉnh sửa.',
+            code: APPLICATION_SUBMISSION_CHANGED,
+            message: 'Hồ sơ vừa thay đổi. Vui lòng tải lại trước khi nộp.',
           });
         }
+        submittedRevision = nextRevision;
       });
     } finally {
       await session.endSession();
     }
     const submitted = await this.applicationModel.findById(application._id).lean().exec();
     if (submitted?.status === 'PENDING') {
-      this.notificationsService.notifyApplicationSubmitted(application._id).catch((error) => {
-        this.logger.error(
-          `Failed to send application-submitted notification for application ${application._id}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      });
+      if (alreadySubmitted) {
+        this.notificationsService
+          .notifyApplicationResubmitted(application._id, submittedRevision)
+          .catch((error) => {
+            this.logger.error(
+              `Failed to send application-resubmitted notification for application ${application._id}`,
+              error instanceof Error ? error.stack : String(error),
+            );
+          });
+      } else {
+        this.notificationsService.notifyApplicationSubmitted(application._id).catch((error) => {
+          this.logger.error(
+            `Failed to send application-submitted notification for application ${application._id}`,
+            error instanceof Error ? error.stack : String(error),
+          );
+        });
+      }
     }
-    return this.mapApplication(submitted!);
+    return this.mapApplication(submitted!, { user });
   }
 
   async withdrawApplication(user: AuthUser, cycleId: string): Promise<null> {
@@ -1409,6 +1823,7 @@ export class AchievementsService implements OnModuleInit {
     let applicationId = '';
     try {
       await session.withTransaction(async () => {
+        await this.lockStudentSubmission(user.id, session);
         await this.lockCycleSubmission(
           cycle._id,
           { hasSubmittedSuccessfully: true, operation: 'REAPPLY' },
@@ -1482,6 +1897,9 @@ export class AchievementsService implements OnModuleInit {
             applicationId,
             reviewStatus: 'PENDING',
             reviewerComment: null,
+            isResubmitted: false,
+            lastChangedSubmissionRevision: null,
+            reviewedSubmissionRevision: null,
           }));
         if (clonedLinks.length) {
           await this.applicationAchievementModel.insertMany(clonedLinks, { session });
@@ -1501,7 +1919,7 @@ export class AchievementsService implements OnModuleInit {
       await session.endSession();
     }
     const created = await this.applicationModel.findById(applicationId).lean().exec();
-    return this.mapApplication(created!);
+    return this.mapApplication(created!, { user });
   }
 
   private isDuplicateKeyError(error: unknown): boolean {
@@ -2549,16 +2967,19 @@ export class AchievementsService implements OnModuleInit {
       }
       return cycle;
     }
-    if (
-      !user.programIds.includes(cycle.programId) &&
-      !user.majorCodes.includes(program.majorCode)
-    ) {
+    const inDirectProgram = user.programIds.includes(cycle.programId);
+    const inMajor = (user.majorCodes || []).includes(program.majorCode);
+    const facultyConsistent =
+      !(user.facultyCodes || []).length ||
+      !program.facultyCode ||
+      (user.facultyCodes || []).includes(program.facultyCode);
+    if ((!inDirectProgram && !inMajor) || (!inDirectProgram && !facultyConsistent)) {
       throw new ForbiddenException({
         code: 'CYCLE_NOT_ELIGIBLE',
         message: 'Bạn không thuộc ngành/chương trình của đợt xét duyệt này.',
       });
     }
-    if (!user.programIds.includes(cycle.programId)) {
+    if (!inDirectProgram) {
       const studentCohort = await this.resolveStudentCohort(user);
       if (studentCohort && program.entryCohortCode) {
         const normProgramCohort = this.normalizeCohort(program.entryCohortCode);
@@ -2574,6 +2995,20 @@ export class AchievementsService implements OnModuleInit {
             });
           }
         }
+      }
+    }
+    // Chỉ chặn đợt ADMISSION khi sinh viên hiện đang có phân lớp KSTN trong
+    // database (enrollment ACTIVE + classId trỏ lớp còn tồn tại). ACTIVE với
+    // classId null, lastClassId, lịch sử từng xếp lớp, application.status hay
+    // dữ liệu token đều không gây chặn. Hồ sơ lịch sử vẫn được xem.
+    if (isAdmissionCycleType(cycle.type)) {
+      const currentAssignment = await this.findCurrentClassAssignment(user.id);
+      if (currentAssignment) {
+        throw new ForbiddenException({
+          code: 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT',
+          message:
+            'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được.',
+        });
       }
     }
     if (options?.checkUniqueActiveProgramApplication) {
@@ -2647,9 +3082,10 @@ export class AchievementsService implements OnModuleInit {
 
   /**
    * A record can be corrected while it is a draft, while a supplement is awaited,
-   * or while it is submitted and awaiting review (students may add newly earned
-   * achievements and resubmit). A decided record never re-enters editing: it
-   * needs its own re-application.
+   * while it is submitted and awaiting review, or while it holds a decision that
+   * is still reopenable (approved / needs-supplement / rejected) inside a
+   * running cycle. A confirmed record (class assigned / continued / completed)
+   * never re-enters editing.
    */
   private isApplicationEditable(application: {
     requiresCriteriaResubmission?: boolean;
@@ -2658,8 +3094,158 @@ export class AchievementsService implements OnModuleInit {
     if (DRAFT_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)) {
       return true;
     }
-    // PENDING: hồ sơ đã nộp chờ duyệt được sửa + nộp lại.
-    return application.status === 'PENDING';
+    // PENDING: hồ sơ đã nộp chờ duyệt được sửa + nộp lại. APPROVED /
+    // NEEDS_SUPPLEMENT / REJECTED: được sửa + nộp lại trên cùng hồ sơ khi còn
+    // hạn và còn đủ điều kiện (guard deadline + guard phân lớp ở call-site).
+    return ['PENDING', 'APPROVED', 'NEEDS_SUPPLEMENT', 'REJECTED'].includes(application.status);
+  }
+
+  /**
+   * Phân lớp KSTN hiện hành của sinh viên: enrollment ACTIVE có classId trỏ tới
+   * lớp còn tồn tại trong database. Không dùng lastClassId, lịch sử từng xếp
+   * lớp, application.status hoặc dữ liệu token. Dữ liệu lịch sử không nhất
+   * quán (classId trỏ lớp đã xóa) không được coi là phân lớp hiện hành và được
+   * báo trong migration dry-run để xử lý theo nguồn phân lớp chuẩn.
+   */
+  private async findCurrentClassAssignment(
+    studentId: string,
+    session?: ClientSession,
+  ): Promise<{ classId: string; enrollmentId: string; programId: string } | null> {
+    const query = this.programEnrollmentModel.find({
+      classId: { $ne: null },
+      status: 'ACTIVE',
+      studentId,
+    });
+    if (session) {
+      query.session(session);
+    }
+    const enrollments = await query.lean().exec();
+    for (const enrollment of enrollments ?? []) {
+      const classId = enrollment.classId as string | null;
+      if (!classId) {
+        continue;
+      }
+      const programClass = await this.connection
+        .collection('program_classes')
+        .findOne({ _id: classId } as never);
+      if (programClass) {
+        return {
+          classId,
+          enrollmentId: String(enrollment._id),
+          programId: enrollment.programId as string,
+        };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Tuần tự hóa thao tác nộp ADMISSION và xếp lớp theo studentId trong
+   * transaction (tái sử dụng khóa nếu đã có). Chỉ đọc enrollment trong
+   * transaction không đủ chống hai thao tác đồng thời ở hai đợt khác nhau.
+   */
+  private async lockStudentSubmission(studentId: string, session: ClientSession): Promise<void> {
+    await this.studentSubmissionLockModel
+      .findOneAndUpdate(
+        { _id: studentId },
+        { $inc: { revision: 1 }, $setOnInsert: { _id: studentId } },
+        { session, upsert: true },
+      )
+      .exec();
+  }
+
+  /**
+   * Capability hiển thị cho frontend: quyền sửa/nộp do backend tính, tách
+   * quyền đọc lịch sử khỏi quyền ghi.
+   */
+  private async resolveStudentCapability(
+    user: AuthUser,
+    cycle: { _id: string; programId: string; status: string; type: string },
+    application: { status: string } | null,
+    program: { facultyCode?: string | null; majorCode: string } | null,
+  ): Promise<{
+    blockedReasonCode: EligibilityBlockedReasonCode | null;
+    canEdit: boolean;
+    canSubmit: boolean;
+  }> {
+    const now = Date.now();
+    const cycleDoc = await this.evaluationCycleModel.findById(cycle._id).lean().exec();
+    const cycleOpen =
+      cycleDoc?.status === 'IN_PROGRESS' &&
+      now >= new Date(cycleDoc.applicationStartAt).getTime() &&
+      now < new Date(cycleDoc.applicationEndAt).getTime();
+    if (isAdmissionCycleType(cycle.type)) {
+      const hasCurrentClassAssignment = Boolean(await this.findCurrentClassAssignment(user.id));
+      const programEligible =
+        user.programIds.includes(cycle.programId) ||
+        (user.majorCodes || []).includes(program?.majorCode ?? '');
+      const facultyConsistent =
+        !(user.facultyCodes || []).length ||
+        !program?.facultyCode ||
+        (user.facultyCodes || []).includes(program?.facultyCode ?? '');
+      return resolveApplicationEligibility({
+        cycleOpen,
+        cycleType: cycle.type,
+        facultyConsistent,
+        hasCurrentClassAssignment,
+        hasEditableApplication: Boolean(
+          application && this.isApplicationEditable(application) && cycleOpen,
+        ),
+        hasSubmittableApplication: Boolean(
+          application && canSubmitApplication(application) && cycleOpen,
+        ),
+        inRoster: false,
+        programEligible,
+      });
+    }
+    const rosterApplication = application
+      ? await this.applicationModel
+          .findOne({
+            enrollmentId: { $ne: null },
+            evaluationCycleId: cycle._id,
+            studentId: user.id,
+          })
+          .select({ _id: 1 })
+          .lean()
+          .exec()
+      : null;
+    return resolveApplicationEligibility({
+      cycleOpen,
+      cycleType: cycle.type,
+      facultyConsistent: true,
+      hasCurrentClassAssignment: false,
+      hasEditableApplication: Boolean(
+        application && this.isApplicationEditable(application) && cycleOpen,
+      ),
+      hasSubmittableApplication: Boolean(
+        application && canSubmitApplication(application) && cycleOpen,
+      ),
+      inRoster: Boolean(rosterApplication),
+      programEligible: true,
+    });
+  }
+
+  /**
+   * Revision hiện tại của hồ sơ đã nộp, cùng quyền với detail. Kênh phát hiện
+   * bản mới cho màn hình duyệt, không phụ thuộc gửi notification thành công.
+   */
+  async getApplicationRevision(
+    user: AuthUser,
+    id: string,
+  ): Promise<{ reviewRevision: number; submissionRevision: number; submittedAt: string | null }> {
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app || app.status === 'DRAFT') {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
+      throw new ForbiddenException('Bạn không có quyền truy cập hồ sơ này.');
+    }
+    return {
+      reviewRevision: (app as any).reviewRevision ?? 0,
+      submissionRevision: (app as any).submissionRevision ?? 0,
+      submittedAt: app.submittedAt ? new Date(app.submittedAt).toISOString() : null,
+    };
   }
 
   /**
@@ -2773,6 +3359,114 @@ export class AchievementsService implements OnModuleInit {
     return { profile, selections };
   }
 
+  /**
+   * Selections suy ra từ bản đã nộp hiện hành (dùng khi client chưa lưu nháp
+   * tách biệt). Không dùng riêng sourceAchievementId để so sánh nội dung.
+   */
+  private async linkSelectionsOf(
+    applicationId: string,
+  ): Promise<Array<{ achievementIds: string[]; criterionCode: string }>> {
+    const links = await this.applicationAchievementModel
+      .find({ applicationId })
+      .select({ criterionCode: 1, sourceAchievementId: 1 })
+      .lean()
+      .exec();
+    const grouped = new Map<string, string[]>();
+    for (const link of links ?? []) {
+      const items = grouped.get(link.criterionCode) ?? [];
+      items.push(link.sourceAchievementId);
+      grouped.set(link.criterionCode, items);
+    }
+    return [...grouped].map(([criterionCode, achievementIds]) => ({
+      achievementIds,
+      criterionCode,
+    }));
+  }
+
+  /**
+   * Dựng các dòng nộp từ selection nháp: snapshot khai báo + minh chứng hiện
+   * tại của sinh viên và fingerprint chuẩn hóa. Cùng sourceAchievementId nhưng
+   * nội dung/file khác nhau vẫn được nhận diện là thay đổi.
+   */
+  private async buildSubmissionLines(
+    studentId: string,
+    profile: EvaluationCriterionDocument[],
+    selections: Array<{ achievementIds: string[]; criterionCode: string }>,
+    session: ClientSession,
+  ): Promise<
+    Array<{
+      achievementSnapshot: Record<string, unknown>;
+      contentFingerprint: string;
+      criterionCode: string;
+      sourceAchievementId: string;
+    }>
+  > {
+    const criterionByCode = new Map(profile.map((criterion) => [criterion.code, criterion]));
+    const lines: Array<{
+      achievementSnapshot: Record<string, unknown>;
+      contentFingerprint: string;
+      criterionCode: string;
+      sourceAchievementId: string;
+    }> = [];
+    for (const selection of selections) {
+      const criterionCode = selection.criterionCode.trim().toUpperCase();
+      const criterion = criterionByCode.get(criterionCode);
+      for (const achievementId of [...new Set(selection.achievementIds)]) {
+        const achievement = await this.studentAchievementModel
+          .findOne({ _id: achievementId, studentId })
+          .session(session)
+          .lean()
+          .exec();
+        if (!achievement) {
+          throw new ConflictException('Thành tích vừa bị thay đổi.');
+        }
+        const links = await this.achievementFileModel
+          .find({ achievementId })
+          .session(session)
+          .lean()
+          .exec();
+        const files = await this.fileModel
+          .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
+          .session(session)
+          .lean()
+          .exec();
+        const achievementSnapshot = {
+          title: achievement.title,
+          issuer: achievement.issuer,
+          issuedDate: achievement.issuedDate,
+          numericValue: achievement.numericValue,
+          textValue: achievement.textValue,
+          level: achievement.level,
+          attributes: achievement.attributes,
+          attributesSchemaVersion: (achievement as any).attributesSchemaVersion ?? 1,
+          criterionInputSchema: (criterion as any)?.inputSchema ?? [],
+          achievementTypeId: achievement.achievementTypeId,
+          status: achievement.status,
+          files: files.map((file) => ({
+            fileId: file._id,
+            originalName: file.originalName,
+            url: `/api/achievements/files/${file._id}`,
+            checksum: file.checksum,
+          })),
+        };
+        lines.push({
+          achievementSnapshot,
+          contentFingerprint: fingerprintAchievementLine({
+            attributes: achievement.attributes as Record<string, unknown>,
+            criterionCode,
+            files: achievementSnapshot.files,
+            level: achievement.level,
+            numericValue: achievement.numericValue,
+            textValue: achievement.textValue,
+          }),
+          criterionCode,
+          sourceAchievementId: achievementId,
+        });
+      }
+    }
+    return lines;
+  }
+
   private async replaceApplicationSelections(
     applicationId: string,
     studentId: string,
@@ -2867,6 +3561,7 @@ export class AchievementsService implements OnModuleInit {
 
   private async mapApplication(
     application: Record<string, any>,
+    options?: { user?: AuthUser },
   ): Promise<StudentApplicationResponse> {
     const links = await this.applicationAchievementModel
       .find({ applicationId: application._id })
@@ -2984,11 +3679,38 @@ export class AchievementsService implements OnModuleInit {
           criterionCode: i.criterionCode,
           reviewStatus: i.reviewStatus,
           reviewerComment: i.reviewerComment ?? null,
+          isResubmitted: i.isResubmitted === true,
+          lastChangedSubmissionRevision: i.lastChangedSubmissionRevision ?? null,
+          reviewedSubmissionRevision: i.reviewedSubmissionRevision ?? null,
           score: critScore,
           snapshot: i.achievementSnapshot ?? {},
         })),
       };
     });
+
+    let capability: { blockedReasonCode: string | null; canEdit: boolean; canSubmit: boolean } = {
+      blockedReasonCode: null,
+      canEdit: false,
+      canSubmit: false,
+    };
+    if (options?.user && cycle) {
+      const resolved = await this.resolveStudentCapability(
+        options.user,
+        {
+          _id: String(application.evaluationCycleId),
+          programId: String(cycle.programId ?? program?._id ?? ''),
+          status: cycle.status,
+          type: cycle.type,
+        },
+        { status: application.status },
+        program ? { facultyCode: program.facultyCode ?? null, majorCode: program.majorCode } : null,
+      );
+      capability = {
+        blockedReasonCode: resolved.blockedReasonCode,
+        canEdit: resolved.canEdit,
+        canSubmit: resolved.canSubmit,
+      };
+    }
 
     const enrollment =
       application.enrollmentId ||
@@ -3045,6 +3767,12 @@ export class AchievementsService implements OnModuleInit {
       id: application._id,
       enrollment,
       applicationForm: application.applicationForm ?? null,
+      draft: application.draftSelections
+        ? {
+            applicationForm: application.draftApplicationForm ?? null,
+            selections: application.draftSelections,
+          }
+        : null,
       studyPlan: application.studyPlan ?? null,
       applicationPdfFileId: application.applicationPdfFileId ?? null,
       currentStepId: application.currentStepId ?? null,
@@ -3073,6 +3801,12 @@ export class AchievementsService implements OnModuleInit {
       lastResubmittedAt: application.lastResubmittedAt
         ? new Date(application.lastResubmittedAt).toISOString()
         : null,
+      submissionRevision: application.submissionRevision ?? 0,
+      reviewRevision: application.reviewRevision ?? 0,
+      draftRevision: application.draftRevision ?? 0,
+      canSubmit: capability.canSubmit,
+      canEdit: capability.canEdit,
+      blockedReasonCode: capability.blockedReasonCode,
       submissionMethod: application.submissionMethod ?? 'ONLINE',
       updatedAt: application.updatedAt ? new Date(application.updatedAt).toISOString() : null,
       selections,
@@ -4475,6 +5209,8 @@ export class AchievementsService implements OnModuleInit {
       decisionEffect: app.decisionEffect ?? null,
       requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
       submittedAt: app.submittedAt?.toISOString() ?? null,
+      submissionRevision: (app as any).submissionRevision ?? 0,
+      reviewRevision: (app as any).reviewRevision ?? 0,
       resubmitCount: app.resubmitCount ?? 0,
       lastResubmittedAt: app.lastResubmittedAt?.toISOString() ?? null,
       updatedAt: app.updatedAt?.toISOString() ?? null,
@@ -4498,6 +5234,10 @@ export class AchievementsService implements OnModuleInit {
           criterionCode: ach.criterionCode,
           reviewStatus: ach.reviewStatus,
           reviewerComment: ach.reviewerComment ?? null,
+          isResubmitted: (ach as any).isResubmitted === true,
+          contentFingerprint: (ach as any).contentFingerprint ?? null,
+          lastChangedSubmissionRevision: (ach as any).lastChangedSubmissionRevision ?? null,
+          reviewedSubmissionRevision: (ach as any).reviewedSubmissionRevision ?? null,
           achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
           snapshot: {
             ...snap,
@@ -5072,7 +5812,10 @@ export class AchievementsService implements OnModuleInit {
     user: AuthUser,
     id: string,
     achievementId: string,
-    dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
+    dto: ReviewAchievementDto & {
+      status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+      comment?: string;
+    },
   ): Promise<any> {
     const app = await this.applicationModel.findById(id).exec();
     if (!app) {
@@ -5083,6 +5826,10 @@ export class AchievementsService implements OnModuleInit {
     if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
     }
+    this.assertReviewRevisionMatch(app as Record<string, any>, {
+      expectedReviewRevision: dto.expectedReviewRevision,
+      expectedSubmissionRevision: dto.expectedSubmissionRevision,
+    });
     // Cho phép giảng viên chấm lại tiêu chí trên hồ sơ đã chốt (đồng bộ với
     // updateApplicationStatus vốn đã cho đổi trạng thái hồ sơ đã chốt). Mỗi lần
     // chấm lại vẫn ghi audit APPLICATION_ACHIEVEMENT_REVIEWED.
@@ -5107,7 +5854,17 @@ export class AchievementsService implements OnModuleInit {
         if (!currentApp) {
           throw new NotFoundException('Không tìm thấy hồ sơ.');
         }
+        // So revision client đã xem với revision hiện tại; không tự retry
+        // quyết định trên bản mới. Ghi bằng điều kiện nguyên tử: nếu có người
+        // khác (SV nộp lại / GV khác duyệt) thay đổi revision thì update bên
+        // dưới khớp 0 dòng và báo 409.
+        this.assertReviewRevisionMatch(currentApp as unknown as Record<string, any>, {
+          expectedReviewRevision: dto.expectedReviewRevision,
+          expectedSubmissionRevision: dto.expectedSubmissionRevision,
+        });
         this.assertReviewCanProceed(currentApp, cycle, true);
+        const seenSubmissionRevision = (currentApp as any).submissionRevision ?? 0;
+        const seenReviewRevision = (currentApp as any).reviewRevision ?? 0;
         await this.applicationAchievementModel.updateMany(
           {
             applicationId: id,
@@ -5122,6 +5879,29 @@ export class AchievementsService implements OnModuleInit {
           { session },
         );
 
+        const reviewChanged = matchedAchs.some(
+          (ach) =>
+            ach.reviewStatus !== dto.status ||
+            (ach.reviewerComment ?? null) !== (dto.comment || null),
+        );
+        if (reviewChanged) {
+          const guarded = await this.applicationModel.updateOne(
+            {
+              _id: id,
+              reviewRevision: seenReviewRevision,
+              submissionRevision: seenSubmissionRevision,
+            },
+            { $inc: { reviewRevision: 1 } },
+            { session },
+          );
+          if (guarded.matchedCount !== 1) {
+            throw new ConflictException({
+              code: APPLICATION_REVIEW_CHANGED,
+              message: 'Hồ sơ vừa thay đổi. Vui lòng tải bản mới trước khi duyệt.',
+            });
+          }
+        }
+
         for (const ach of matchedAchs) {
           await this.createSystemAdminReviewAudit(
             user,
@@ -5131,7 +5911,12 @@ export class AchievementsService implements OnModuleInit {
               beforeState: { reviewerComment: ach.reviewerComment, reviewStatus: ach.reviewStatus },
               entityId: ach._id,
               entityType: 'APPLICATION_ACHIEVEMENT',
-              metadata: { achievementId, applicationId: id },
+              metadata: {
+                achievementId,
+                applicationId: id,
+                reviewRevision: seenReviewRevision + (reviewChanged ? 1 : 0),
+                submissionRevision: seenSubmissionRevision,
+              },
             },
             session,
           );
@@ -5149,6 +5934,36 @@ export class AchievementsService implements OnModuleInit {
     };
   }
 
+  /**
+   * Guard chống ghi đè khi giảng viên duyệt/chốt trên bản cũ: so revision
+   * client đã xem với revision hiện tại, trả 409 khi dữ liệu cũ.
+   */
+  private assertReviewRevisionMatch(
+    application: Record<string, any>,
+    expected: { expectedReviewRevision?: number; expectedSubmissionRevision?: number },
+  ): void {
+    const submissionRevision = application.submissionRevision ?? 0;
+    const reviewRevision = application.reviewRevision ?? 0;
+    if (
+      expected.expectedSubmissionRevision !== undefined &&
+      expected.expectedSubmissionRevision !== submissionRevision
+    ) {
+      throw new ConflictException({
+        code: APPLICATION_SUBMISSION_CHANGED,
+        message: 'Sinh viên đã cập nhật hồ sơ. Vui lòng tải bản mới trước khi tiếp tục duyệt.',
+      });
+    }
+    if (
+      expected.expectedReviewRevision !== undefined &&
+      expected.expectedReviewRevision !== reviewRevision
+    ) {
+      throw new ConflictException({
+        code: APPLICATION_REVIEW_CHANGED,
+        message: 'Kết quả duyệt vừa thay đổi. Vui lòng tải bản mới trước khi tiếp tục.',
+      });
+    }
+  }
+
   async updateApplicationStatus(
     user: AuthUser,
     id: string,
@@ -5161,6 +5976,8 @@ export class AchievementsService implements OnModuleInit {
       /** Canonical total score, service resolves `totalScore ?? score`. */
       totalScore?: number;
       scoreBreakdown?: ScoreBreakdownRowDto[];
+      expectedSubmissionRevision?: number;
+      expectedReviewRevision?: number;
     },
   ): Promise<any> {
     const app = await this.applicationModel.findById(id).exec();
@@ -5172,6 +5989,10 @@ export class AchievementsService implements OnModuleInit {
     if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
     }
+    this.assertReviewRevisionMatch(app as unknown as Record<string, any>, {
+      expectedReviewRevision: dto.expectedReviewRevision,
+      expectedSubmissionRevision: dto.expectedSubmissionRevision,
+    });
     this.assertReviewCanProceed(app, cycle, true);
 
     const decisionReason = (dto.decisionReason ?? dto.reason)?.trim() || null;
@@ -5271,7 +6092,15 @@ export class AchievementsService implements OnModuleInit {
         if (!current) {
           throw new NotFoundException('Không tìm thấy hồ sơ.');
         }
+        // Guard bản cũ: giảng viên tải revision 1, SV nộp revision 2 rồi GV
+        // duyệt/chốt revision 1 phải bị 409 và không ghi quyết định.
+        this.assertReviewRevisionMatch(current as unknown as Record<string, any>, {
+          expectedReviewRevision: dto.expectedReviewRevision,
+          expectedSubmissionRevision: dto.expectedSubmissionRevision,
+        });
         this.assertReviewCanProceed(current, cycle, true);
+        const seenSubmissionRevision = (current as any).submissionRevision ?? 0;
+        const seenReviewRevision = (current as any).reviewRevision ?? 0;
         // Gửi trùng quyết định giống hệt thì no-op (chống bấm lặp), kể cả khi
         // bảng chuyển trạng thái không cho "chuyển" sang chính nó.
         if (current.status === dto.status && (current.decisionReason ?? null) === decisionReason) {
@@ -5386,7 +6215,33 @@ export class AchievementsService implements OnModuleInit {
           0,
         );
         current.totalScore = toDecimal128(explicitTotal ?? derivedTotal);
-        await current.save({ session });
+        // Ghi bằng điều kiện nguyên tử trên revision: hai giảng viên cùng chốt
+        // hoặc sinh viên nộp lại xen giữa thì bên sau bị 409, không ghi đè
+        // bản mới. reviewRevision tăng khi kết quả duyệt thay đổi.
+        const persisted = await this.applicationModel.updateOne(
+          {
+            _id: id,
+            reviewRevision: seenReviewRevision,
+            submissionRevision: seenSubmissionRevision,
+          },
+          {
+            $set: {
+              decisionEffect: current.decisionEffect,
+              decisionReason: current.decisionReason,
+              scoreBreakdown: current.scoreBreakdown,
+              status: current.status,
+              totalScore: current.totalScore,
+            },
+            $inc: { reviewRevision: decisionChanged ? 1 : 0 },
+          },
+          { session },
+        );
+        if (persisted.matchedCount !== 1) {
+          throw new ConflictException({
+            code: APPLICATION_REVIEW_CHANGED,
+            message: 'Hồ sơ vừa thay đổi. Vui lòng tải bản mới trước khi chốt.',
+          });
+        }
         if (decisionChanged) {
           await this.recordApplicationTransition(
             {
@@ -5397,11 +6252,15 @@ export class AchievementsService implements OnModuleInit {
               fromStatus: beforeState.status,
               reason: decisionReason,
               snapshot: {
-                after: this.snapshotApplicationState(current),
+                after: {
+                  ...this.snapshotApplicationState(current),
+                  submissionRevision: seenSubmissionRevision,
+                },
                 before: {
                   decisionEffect: beforeState.decisionEffect ?? null,
                   decisionReason: null,
                   status: beforeState.status,
+                  submissionRevision: seenSubmissionRevision,
                 },
               },
               toStatus: current.status,
@@ -5421,6 +6280,10 @@ export class AchievementsService implements OnModuleInit {
             beforeState,
             entityId: id,
             entityType: 'APPLICATION',
+            metadata: {
+              reviewRevision: seenReviewRevision + (decisionChanged ? 1 : 0),
+              submissionRevision: seenSubmissionRevision,
+            },
           },
           session,
         );
@@ -5578,6 +6441,7 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.lockStudentSubmission(app.studentId, session);
         await this.lockCycleReview(cycle._id, session);
         const current = await this.applicationModel.findById(id).session(session).exec();
         if (!current) {
@@ -5609,7 +6473,17 @@ export class AchievementsService implements OnModuleInit {
             applicationId: id,
             applicationVersion: await this.readCycleReviewRevision(cycle._id, session),
             fromStatus: 'APPROVED',
-            snapshot: { after: this.snapshotApplicationState(current), before, effect },
+            snapshot: {
+              after: {
+                ...this.snapshotApplicationState(current),
+                submissionRevision: (current as any).submissionRevision ?? 0,
+              },
+              before: {
+                ...before,
+                submissionRevision: (current as any).submissionRevision ?? 0,
+              },
+              effect,
+            },
             toStatus: target,
           },
           session,
@@ -5636,6 +6510,12 @@ export class AchievementsService implements OnModuleInit {
    * Xác nhận xếp lớp cho đợt xét tuyển: ghi danh + phân lớp (tái dùng logic
    * "Cho vào lớp"), cập nhật CLASS_ASSIGNED, enrollmentId và liên kết
    * admissionApplicationId trong cùng transaction.
+   *
+   * Tái trúng tuyển sau khi bị loại: enrollment REMOVED cũ giữ nguyên lịch sử,
+   * tạo enrollment ACTIVE mới liên kết hồ sơ/đợt mới; nếu đang có enrollment
+   * ACTIVE chưa có lớp thì tái sử dụng enrollment đó (ghi lịch sử nguồn tuyển
+   * sinh trước khi cập nhật liên kết). Bảo đảm một enrollment ACTIVE cho mỗi
+   * student/program (unique index) và kiểm tra sức chứa lớp trong transaction.
    */
   private async applyAdmissionConfirmation(
     current: ApplicationDocument,
@@ -5651,6 +6531,7 @@ export class AchievementsService implements OnModuleInit {
     let created = false;
     let beforeClassId: string | null = null;
     let afterClassId: string | null = null;
+    let previousAdmissionSource: Record<string, unknown> | null = null;
     if (existingEnrollment?.classId) {
       enrollmentId = String(existingEnrollment._id);
       beforeClassId = String(existingEnrollment.classId);
@@ -5658,29 +6539,50 @@ export class AchievementsService implements OnModuleInit {
       this.logger.log(
         `Application ${String(current._id)} already enrolled in class ${beforeClassId}, confirming without re-enroll.`,
       );
+      previousAdmissionSource = (await this.enrollmentsService.relinkAdmissionSource(
+        enrollmentId,
+        { admissionApplicationId: String(current._id), entryCycleId: cycle._id },
+        session,
+      )) as Record<string, unknown> | null;
     } else if (existingEnrollment) {
       enrollmentId = String(existingEnrollment._id);
       beforeClassId = null;
       const reassigned = await this.enrollmentsService.assignClassToUnassignedEnrollment(
         enrollmentId,
         String(cycle.programId),
+        session,
       );
       afterClassId = String((reassigned as { classId: string }).classId ?? '');
-    } else {
-      const createdEnrollments = (await this.enrollmentsService.applyAdmissionOutcomes(
-        [
-          {
-            cycleId: cycle._id,
-            decidedByUserId,
-            effectiveAt: new Date(),
-            programId: cycle.programId,
-            result: 'ADMITTED',
-            studentId: current.studentId,
-            type: 'ADMISSION',
-          },
-        ],
+      previousAdmissionSource = (await this.enrollmentsService.relinkAdmissionSource(
+        enrollmentId,
+        { admissionApplicationId: String(current._id), entryCycleId: cycle._id },
         session,
-      )) as Array<{ _id: unknown; classId: string }>;
+      )) as Record<string, unknown> | null;
+    } else {
+      let createdEnrollments: Array<{ _id: unknown; classId: string }>;
+      try {
+        createdEnrollments = (await this.enrollmentsService.applyAdmissionOutcomes(
+          [
+            {
+              cycleId: cycle._id,
+              decidedByUserId,
+              effectiveAt: new Date(),
+              programId: cycle.programId,
+              result: 'ADMITTED',
+              studentId: current.studentId,
+              type: 'ADMISSION',
+            },
+          ],
+          session,
+        )) as Array<{ _id: unknown; classId: string }>;
+      } catch (error) {
+        // Hai xác nhận đồng thời cho cùng SV: bên thua báo conflict để tải
+        // lại thay vì để lại hai enrollment ACTIVE.
+        if (this.isDuplicateKeyError(error)) {
+          throw new ConflictException({ code: 'APPLICATION_CONFIRMATION_CONFLICT' });
+        }
+        throw error;
+      }
       const createdEnrollment = createdEnrollments[0];
       if (!createdEnrollment) {
         throw new ConflictException({ code: 'APPLICATION_CONFIRMATION_FAILED' });
@@ -5688,12 +6590,12 @@ export class AchievementsService implements OnModuleInit {
       enrollmentId = String(createdEnrollment._id);
       created = true;
       afterClassId = String(createdEnrollment.classId ?? '');
+      await this.enrollmentsService.linkAdmissionApplication(
+        enrollmentId,
+        String(current._id),
+        session,
+      );
     }
-    await this.enrollmentsService.linkAdmissionApplication(
-      enrollmentId,
-      String(current._id),
-      session,
-    );
     current.enrollmentId = enrollmentId;
     return {
       afterClassId,
@@ -5701,6 +6603,7 @@ export class AchievementsService implements OnModuleInit {
       created,
       enrollmentId,
       kind: 'ADMISSION_ENROLLMENT',
+      previousAdmissionSource,
     };
   }
 
@@ -5827,6 +6730,22 @@ export class AchievementsService implements OnModuleInit {
         }
         const snapshot = (transition.snapshot ?? {}) as Record<string, unknown>;
         const before = (snapshot.before ?? {}) as Record<string, unknown>;
+        // Undo quyết định trước lần nộp lại bị từ chối: không phục hồi kết quả
+        // của bản cũ vào bản mới.
+        const decidedSubmissionRevision =
+          typeof before.submissionRevision === 'number' ? before.submissionRevision : null;
+        if (
+          transition.action === 'DECISION' &&
+          decidedSubmissionRevision !== null &&
+          (current as any).submissionRevision !== undefined &&
+          (current as any).submissionRevision !== decidedSubmissionRevision
+        ) {
+          throw new ConflictException({
+            code: 'APPLICATION_UNDO_STATE_CONFLICT',
+            message:
+              'Hồ sơ đã có bản nộp mới sau quyết định này. Không thể hoàn tác quyết định của bản cũ.',
+          });
+        }
         if (transition.action === 'CONFIRM_OUTCOME') {
           await this.reverseConfirmEffect(current, cycle, snapshot, session);
         } else if (transition.action === 'UNASSIGN_CLASS') {
@@ -5979,7 +6898,9 @@ export class AchievementsService implements OnModuleInit {
 
   /**
    * Đảo bước bỏ lớp khi hoàn tác: khôi phục lớp trước đó nếu còn hợp lệ và
-   * còn chỗ (kiểm tra trong restoreClassAssignment).
+   * còn chỗ (kiểm tra trong restoreClassAssignment). Hoàn tác bước bỏ lớp sau
+   * khi sinh viên đã tái nhập học phải trả conflict khi phục hồi gây hai phân
+   * lớp/enrollment ACTIVE; không được đảo enrollment mới.
    */
   private async reverseUnassignEffect(
     current: ApplicationDocument,
@@ -6008,6 +6929,24 @@ export class AchievementsService implements OnModuleInit {
       enrollment.programId !== cycle.programId
     ) {
       throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+    }
+    const competingAssignment = await this.programEnrollmentModel
+      .findOne({
+        _id: { $ne: enrollmentId },
+        classId: { $ne: null },
+        programId: cycle.programId,
+        status: 'ACTIVE',
+        studentId: current.studentId,
+      })
+      .session(session)
+      .lean()
+      .exec();
+    if (competingAssignment) {
+      throw new ConflictException({
+        code: 'APPLICATION_UNDO_STATE_CONFLICT',
+        message:
+          'Sinh viên đã có phân lớp mới sau thao tác này. Không thể hoàn tác vì sẽ gây trùng tư cách/phân lớp.',
+      });
     }
     await this.enrollmentsService.restoreClassAssignment(
       enrollmentId,
@@ -6040,33 +6979,69 @@ export class AchievementsService implements OnModuleInit {
     // SV từng bị Bỏ khỏi lớp vẫn còn enrollment ACTIVE với classId=null.
     // applyAdmissionOutcomes sẽ lọc bỏ (no-op im lặng) khiến nút báo thành công
     // nhưng nhãn Đã vào lớp không đổi, nên xếp lại lớp tường minh ở đây.
-    const existingEnrollment = await this.enrollmentsService.findActiveEnrollment(
-      app.studentId,
-      String(cycle.programId),
-    );
+    // Chạy trong transaction cùng khóa theo SV để tuần tự hóa với nộp đầu vào.
     let outcome: unknown;
-    if (existingEnrollment && existingEnrollment.classId) {
-      outcome = existingEnrollment;
-      this.logger.log(
-        `Application ${String(app._id)} already enrolled in class ${String(existingEnrollment.classId)}, skipping re-enroll.`,
-      );
-    } else if (existingEnrollment) {
-      outcome = await this.enrollmentsService.assignClassToUnassignedEnrollment(
-        String(existingEnrollment._id),
-        String(cycle.programId),
-      );
-    } else {
-      outcome = await this.enrollmentsService.applyAdmissionOutcomes([
-        {
-          cycleId: cycle._id,
-          decidedByUserId: user.id,
-          effectiveAt: new Date(),
-          programId: cycle.programId,
-          result: 'ADMITTED',
-          studentId: app.studentId,
-          type: 'ADMISSION',
-        },
-      ]);
+    const session = await this.connection.startSession();
+    try {
+      outcome = await session.withTransaction(async () => {
+        await this.lockStudentSubmission(app.studentId, session);
+        const existingEnrollment = await this.enrollmentsService.findActiveEnrollment(
+          app.studentId,
+          String(cycle.programId),
+          session,
+        );
+        if (existingEnrollment && (existingEnrollment as { classId?: string | null }).classId) {
+          this.logger.log(
+            `Application ${String(app._id)} already enrolled in class ${String((existingEnrollment as { classId?: string | null }).classId)}, skipping re-enroll.`,
+          );
+          return existingEnrollment;
+        }
+        if (existingEnrollment) {
+          const reassigned = await this.enrollmentsService.assignClassToUnassignedEnrollment(
+            String((existingEnrollment as { _id: unknown })._id),
+            String(cycle.programId),
+            session,
+          );
+          await this.enrollmentsService.relinkAdmissionSource(
+            String((existingEnrollment as { _id: unknown })._id),
+            { admissionApplicationId: String(app._id), entryCycleId: cycle._id },
+            session,
+          );
+          return reassigned;
+        }
+        try {
+          const created = (await this.enrollmentsService.applyAdmissionOutcomes(
+            [
+              {
+                cycleId: cycle._id,
+                decidedByUserId: user.id,
+                effectiveAt: new Date(),
+                programId: cycle.programId,
+                result: 'ADMITTED',
+                studentId: app.studentId,
+                type: 'ADMISSION',
+              },
+            ],
+            session,
+          )) as Array<{ _id: unknown }>;
+          const createdEnrollment = created[0] as { _id: unknown } | undefined;
+          if (createdEnrollment) {
+            await this.enrollmentsService.linkAdmissionApplication(
+              String(createdEnrollment._id),
+              String(app._id),
+              session,
+            );
+          }
+          return created;
+        } catch (error) {
+          if (this.isDuplicateKeyError(error)) {
+            throw new ConflictException({ code: 'APPLICATION_CONFIRMATION_CONFLICT' });
+          }
+          throw error;
+        }
+      });
+    } finally {
+      await session.endSession();
     }
 
     await this.createSystemAdminReviewAudit(user, {

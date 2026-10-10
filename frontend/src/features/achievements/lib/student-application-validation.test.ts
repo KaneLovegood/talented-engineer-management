@@ -122,6 +122,7 @@ describe('validateApplicationSteps', () => {
       missingFormFields: [],
       missingMandatoryCriteria: [],
       studyPlanComplete: true,
+      studyPlanDateErrors: [],
     });
   });
 
@@ -217,6 +218,7 @@ describe('validateApplicationSteps', () => {
       ],
       missingMandatoryCriteria: [],
       studyPlanComplete: false,
+      studyPlanDateErrors: [],
     });
   });
 });

@@ -133,6 +133,35 @@ export class ApplicationEntity {
   @Prop({ default: null, type: Date })
   lastResubmittedAt!: Date | null;
 
+  /**
+   * Tăng đúng một lần khi nộp thành công; không tăng khi lưu nháp hoặc duyệt.
+   * Client gửi `expectedSubmissionRevision` để chống ghi đè bản mới.
+   */
+  @Prop({ default: 0, min: 0, type: Number })
+  submissionRevision!: number;
+
+  /**
+   * Tăng khi kết quả duyệt thay đổi; dùng chống ghi đè giữa nhiều GV hoặc khi
+   * chốt kết quả (`expectedReviewRevision`).
+   */
+  @Prop({ default: 0, min: 0, type: Number })
+  reviewRevision!: number;
+
+  /** Chống tab sinh viên cũ ghi đè bản nháp mới (`expectedDraftRevision`). */
+  @Prop({ default: 0, min: 0, type: Number })
+  draftRevision!: number;
+
+  /**
+   * Selection nháp độc lập với bản đã nộp. `application_achievements` giữ bản
+   * đã nộp hiện hành để lưu nháp không hủy quyết định và không thay đổi dữ
+   * liệu giảng viên đang xem.
+   */
+  @Prop({ default: null, type: Object })
+  draftSelections!: Array<{ achievementIds: string[]; criterionCode: string }> | null;
+
+  @Prop({ default: null, type: Object })
+  draftApplicationForm!: Record<string, unknown> | null;
+
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;
 

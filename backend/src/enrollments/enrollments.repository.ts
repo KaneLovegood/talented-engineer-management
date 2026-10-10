@@ -263,12 +263,24 @@ export class EnrollmentsRepository {
     return updated;
   }
 
-  /** Marks an enrollment as removed from the program without touching its class or cohort. */
+  /**
+   * Loại khỏi chương trình: gỡ classId hiện hành nguyên tử, bảo lưu lịch sử
+   * lớp vào lastClassId. REMOVED giữ classId null nên không bao giờ bị coi là
+   * phân lớp hiện hành.
+   */
   removeEnrollment(enrollmentId: string, session?: ClientSession) {
     return this.enrollmentModel
       .findOneAndUpdate(
         { _id: enrollmentId, status: 'ACTIVE' },
-        { $set: { status: 'REMOVED' } },
+        [
+          {
+            $set: {
+              classId: null,
+              lastClassId: { $ifNull: ['$lastClassId', '$classId'] },
+              status: 'REMOVED',
+            },
+          },
+        ],
         { returnDocument: 'after', session },
       )
       .exec();
@@ -340,6 +352,43 @@ export class EnrollmentsRepository {
         { session },
       )
       .exec();
+  }
+
+  /**
+   * Tái sử dụng enrollment ACTIVE chưa có lớp cho lần trúng tuyển mới: ghi
+   * lịch sử nguồn tuyển sinh cũ (trả về cho caller lưu vào transition
+   * snapshot) trước khi cập nhật liên kết admissionApplicationId/đợt hiện hành.
+   */
+  async relinkAdmissionSource(
+    enrollmentId: string,
+    source: { admissionApplicationId: string | null; entryCycleId: string },
+    session: ClientSession,
+  ): Promise<{ admissionApplicationId: string | null; entryCycleId: string } | null> {
+    const previous = await this.enrollmentModel
+      .findOne({ _id: enrollmentId, status: 'ACTIVE' })
+      .session(session)
+      .select({ admissionApplicationId: 1, entryCycleId: 1 })
+      .lean()
+      .exec();
+    if (!previous) {
+      throw new ConflictException({ code: 'ENROLLMENT_NOT_ACTIVE' });
+    }
+    await this.enrollmentModel
+      .updateOne(
+        { _id: enrollmentId, status: 'ACTIVE' },
+        {
+          $set: {
+            admissionApplicationId: source.admissionApplicationId,
+            entryCycleId: source.entryCycleId,
+          },
+        },
+        { session },
+      )
+      .exec();
+    return {
+      admissionApplicationId: (previous.admissionApplicationId as string | null) ?? null,
+      entryCycleId: previous.entryCycleId as string,
+    };
   }
 
   /** Xóa enrollment do bước xác nhận tạo ra khi hoàn tác (chỉ khi còn ACTIVE). */

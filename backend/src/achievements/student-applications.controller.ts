@@ -17,6 +17,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import type { ActiveCycleResponse, StudentApplicationResponse } from './achievement.types';
 import { AchievementsService } from './achievements.service';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
+import { SubmitApplicationDto } from './dto/submit-application.dto';
 
 @ApiTags('Student Applications')
 @ApiBearerAuth('bearer-auth')
@@ -82,8 +83,9 @@ export class StudentApplicationsController {
   submit(
     @CurrentUser() user: AuthUser,
     @Param('cycleId', new ParseUUIDPipe({ version: '7' })) cycleId: string,
+    @Body() dto?: SubmitApplicationDto,
   ): Promise<StudentApplicationResponse> {
-    return this.achievementsService.submitApplication(user, cycleId);
+    return this.achievementsService.submitApplication(user, cycleId, dto ?? {});
   }
 
   @Post('applications/:cycleId/reapply')

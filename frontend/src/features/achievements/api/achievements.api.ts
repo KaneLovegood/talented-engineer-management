@@ -7,9 +7,11 @@ import type {
   AiAchievementBatch,
   AiAchievementBatchItem,
   ApplicationFormPrefillResponse,
+  ApplicationRevision,
   StudentAchievement,
   StudentApplication,
   StudyPlanData,
+  SubmitApplicationInput,
   SubmittedAchievementInput,
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
@@ -62,14 +64,20 @@ export async function saveApplicationDraft(
     applicationPdfFileId?: string;
     selections: StudentApplication['selections'];
     submissionMethod?: 'ONLINE' | 'PAPER';
+    expectedDraftRevision?: number;
   },
 ): Promise<StudentApplication> {
   return (await apiClient.put<StudentApplication>(`/student/applications/${cycleId}/draft`, input))
     .data;
 }
 
-export async function submitApplication(cycleId: string): Promise<StudentApplication> {
-  return (await apiClient.post<StudentApplication>(`/student/applications/${cycleId}/submit`)).data;
+export async function submitApplication(
+  cycleId: string,
+  input?: SubmitApplicationInput,
+): Promise<StudentApplication> {
+  return (
+    await apiClient.post<StudentApplication>(`/student/applications/${cycleId}/submit`, input ?? {})
+  ).data;
 }
 
 export async function reapplyApplication(cycleId: string): Promise<StudentApplication> {
@@ -398,16 +406,27 @@ export async function getReviewerApplicationDetails(id: string): Promise<any> {
   return (await apiClient.get<any>(`/reviewer/applications/${id}`)).data;
 }
 
+/**
+ * Revision hiện tại của hồ sơ đã nộp. Màn hình duyệt poll endpoint này để
+ * phát hiện bản nộp mới mà không tự thay detail đang xem.
+ */
+export async function getReviewerApplicationRevision(id: string): Promise<ApplicationRevision> {
+  return (await apiClient.get<ApplicationRevision>(`/reviewer/applications/${id}/revision`)).data;
+}
+
 export async function reviewApplicationAchievement(
   id: string,
   achievementId: string,
   status: string,
   comment?: string,
+  revision?: { expectedSubmissionRevision?: number; expectedReviewRevision?: number },
 ): Promise<any> {
   return (
     await apiClient.put<any>(`/reviewer/applications/${id}/achievements/${achievementId}/review`, {
       status,
       comment,
+      expectedSubmissionRevision: revision?.expectedSubmissionRevision,
+      expectedReviewRevision: revision?.expectedReviewRevision,
     })
   ).data;
 }
@@ -454,6 +473,7 @@ export async function updateReviewerApplicationStatus(
   score?: number,
   scoreBreakdown?: Array<Record<string, unknown>>,
   reason?: string,
+  revision?: { expectedSubmissionRevision?: number; expectedReviewRevision?: number },
 ): Promise<any> {
   return (
     await apiClient.put<any>(`/reviewer/applications/${id}/status`, {
@@ -461,6 +481,8 @@ export async function updateReviewerApplicationStatus(
       status,
       score,
       scoreBreakdown,
+      expectedSubmissionRevision: revision?.expectedSubmissionRevision,
+      expectedReviewRevision: revision?.expectedReviewRevision,
     })
   ).data;
 }

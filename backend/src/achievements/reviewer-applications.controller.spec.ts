@@ -26,6 +26,7 @@ describe('ReviewerApplicationsController', () => {
       listApplicationsForReviewer: jest.fn(),
       getReviewerApplicationStats: jest.fn(),
       getApplicationDetails: jest.fn(),
+      getApplicationRevision: jest.fn(),
       updateAchievementReviewStatus: jest.fn(),
       updateApplicationStatus: jest.fn(),
       confirmApplicationOutcome: jest.fn(),
@@ -148,6 +149,18 @@ describe('ReviewerApplicationsController', () => {
     expect(service.getApplicationDetails).toHaveBeenCalledWith(user, 'app-1');
   });
 
+  it('should get application revision with the same read permission as detail', async () => {
+    const mockRevision = {
+      reviewRevision: 2,
+      submissionRevision: 3,
+      submittedAt: '2026-10-10T00:00:00.000Z',
+    };
+    service.getApplicationRevision.mockResolvedValue(mockRevision);
+    const res = await controller.getRevision(user, 'app-1');
+    expect(res).toEqual(mockRevision);
+    expect(service.getApplicationRevision).toHaveBeenCalledWith(user, 'app-1');
+  });
+
   it('should review individual achievement', async () => {
     const mockResult = { achievementId: 'ach-1', status: 'APPROVED', comment: 'Valid' };
     service.updateAchievementReviewStatus.mockResolvedValue(mockResult);
@@ -197,6 +210,9 @@ describe('ReviewerApplicationsController', () => {
       expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_READ' })]),
     );
     expect(permsFor(controller.getById)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_READ' })]),
+    );
+    expect(permsFor(controller.getRevision)).toEqual(
       expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_READ' })]),
     );
     expect(permsFor(controller.reviewAchievement)).toEqual(

@@ -253,6 +253,104 @@ export class NotificationsService implements OnModuleInit {
     await Promise.all(promises);
   }
 
+  /**
+   * Chống thông báo trùng theo (type, application, revision, recipient).
+   * Request nộp lặp không được tạo revision/thông báo trùng.
+   */
+  private async hasSubmissionNotification(
+    type: 'APPLICATION_SUBMITTED' | 'APPLICATION_RESUBMITTED',
+    recipientUserId: string,
+    applicationId: string,
+    submissionRevision?: number,
+  ): Promise<boolean> {
+    const filter: Record<string, unknown> = {
+      recipientUserId,
+      type,
+      'data.applicationId': applicationId,
+    };
+    if (submissionRevision !== undefined) {
+      filter['data.submissionRevision'] = submissionRevision;
+    }
+    const existing = await this.notificationModel.findOne(filter).select({ _id: 1 }).lean().exec();
+    return Boolean(existing);
+  }
+
+  /**
+   * Thông báo nộp lại: phân biệt với nộp mới, nội dung "Sinh viên đã cập nhật
+   * hồ sơ" kèm applicationId + submissionRevision, không chứa minh chứng nhạy
+   * cảm. Gửi sau commit; kênh revision trên màn hình duyệt mới là cơ chế bảo
+   * đảm nhận biết, không phụ thuộc gửi notification thành công.
+   */
+  async notifyApplicationResubmitted(
+    applicationId: string,
+    submissionRevision: number,
+  ): Promise<void> {
+    const app = await this.applicationModel.findById(applicationId).lean().exec();
+    if (!app) {
+      return;
+    }
+
+    const cycle = await this.cycleModel.findById(app.evaluationCycleId).lean().exec();
+    if (!cycle) {
+      this.logger.warn(
+        `notifyApplicationResubmitted: cycle not found for application ${applicationId}`,
+      );
+      return;
+    }
+
+    const program = await this.programModel
+      .findById(cycle.programId)
+      .select({ facultyCode: 1, majorCode: 1, name: 1 })
+      .lean()
+      .exec();
+
+    if (!program) {
+      return;
+    }
+
+    const coordinatorIds = await this.findCoordinatorUserIds(cycle, program);
+    if (coordinatorIds.length === 0) {
+      return;
+    }
+
+    const promises = coordinatorIds.map(async (userId) => {
+      try {
+        if (
+          await this.hasSubmissionNotification(
+            'APPLICATION_RESUBMITTED',
+            userId,
+            app._id,
+            submissionRevision,
+          )
+        ) {
+          return;
+        }
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            applicationId: app._id,
+            cycleId: cycle._id,
+            cycleName: cycle.name,
+            programName: program.name,
+            studentId: app.studentId,
+            submissionRevision,
+          },
+          message: `Sinh viên đã cập nhật hồ sơ trong đợt "${cycle.name}" (bản nộp ${submissionRevision}).`,
+          recipientUserId: userId,
+          title: 'Hồ sơ có cập nhật cần thẩm định lại',
+          type: 'APPLICATION_RESUBMITTED',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send application-resubmitted notification to coordinator ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    });
+
+    await Promise.all(promises);
+  }
+
   async notifyApplicationApproved(applicationId: string, score: number): Promise<void> {
     const app = await this.applicationModel.findById(applicationId).lean().exec();
     if (!app) {
@@ -634,6 +732,8 @@ export class NotificationsService implements OnModuleInit {
         return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #b45309; background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 9999px; margin-bottom: 16px;">Cần bổ sung minh chứng</span>';
       case 'APPLICATION_SUBMITTED':
         return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #1d4ed8; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; margin-bottom: 16px;">Hồ sơ mới</span>';
+      case 'APPLICATION_RESUBMITTED':
+        return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #92400e; background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 9999px; margin-bottom: 16px;">Hồ sơ cập nhật</span>';
       case 'CYCLE_OPENED':
         return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #1d4ed8; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; margin-bottom: 16px;">Đợt tuyển sinh mới</span>';
       case 'STUDENT_ADDED_TO_CLASS':

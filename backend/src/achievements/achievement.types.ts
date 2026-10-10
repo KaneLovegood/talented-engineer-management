@@ -202,6 +202,16 @@ export interface StudentApplicationResponse {
   resubmitCount: number;
   /** Thời điểm nộp lại gần nhất (null khi chưa từng nộp lại). */
   lastResubmittedAt: string | null;
+  /** Tăng đúng một lần khi nộp thành công; 0 với dữ liệu trước revision. */
+  submissionRevision: number;
+  /** Tăng khi kết quả duyệt thay đổi; client duyệt gửi kèm để chống ghi đè. */
+  reviewRevision: number;
+  /** Chống tab cũ ghi đè bản nháp mới. */
+  draftRevision: number;
+  /** Quyền nộp/sửa do backend tính; frontend không tự suy luận. */
+  canSubmit: boolean;
+  canEdit: boolean;
+  blockedReasonCode: string | null;
   selections: Array<{
     criterionCode: string;
     achievementIds: string[];
@@ -212,6 +222,14 @@ export interface StudentApplicationResponse {
     items?: Array<Record<string, unknown>>;
   }>;
   applicationForm: Record<string, unknown> | null;
+  /**
+   * Bản nháp đang sửa, tách khỏi kết quả bản đã nộp. Null khi chưa từng lưu
+   * nháp sau lần nộp gần nhất.
+   */
+  draft: {
+    applicationForm: Record<string, unknown> | null;
+    selections: Array<{ achievementIds: string[]; criterionCode: string }>;
+  } | null;
   studyPlan?: Record<string, unknown> | null;
   applicationPdfFileId?: string | null;
   currentStepId?: string | null;

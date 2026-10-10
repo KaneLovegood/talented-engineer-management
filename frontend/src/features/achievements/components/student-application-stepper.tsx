@@ -16,7 +16,6 @@ import {
   NotebookPen,
   Pencil,
   Printer,
-  RotateCcw,
   Save,
   Send,
   User,
@@ -29,7 +28,6 @@ import { Button } from '@/components/ui/button';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import {
-  reapplyApplication,
   saveApplicationDraft,
   submitApplication,
   uploadAchievementAttachment,
@@ -55,9 +53,19 @@ import {
   myApplicationQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { preferApplicationAchievementSnapshots } from '@/features/achievements/lib/application-achievement-snapshots';
+import {
+  describeResubmissionImpact,
+  invalidatedImpactLines,
+  type ResubmissionImpactLine,
+} from '@/features/achievements/lib/application-resubmission';
 import { includeHistoricalApplicationCriteria } from '@/features/achievements/lib/historical-application-criteria';
 import { applyEmptyFormDefaults } from '@/features/achievements/lib/student-application-prefill';
-import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
+import {
+  achievementResubmitBadge,
+  blockedReasonMessage,
+  deriveStudentApplicationState,
+  resubmissionBadge,
+} from '@/features/achievements/lib/student-application-state';
 import {
   type ApplicationValidationIssue,
   findBlockingIssueForStep,
@@ -65,7 +73,6 @@ import {
   validateApplicationSteps,
 } from '@/features/achievements/lib/student-application-validation';
 import {
-  canShowRejectedReapplyAction,
   shouldShowApplicationCriteriaPanel,
   shouldValidateApplicationStep,
 } from '@/features/achievements/lib/student-application-view-policy';
@@ -74,10 +81,12 @@ import type {
   StudentAchievement,
   StudentApplication,
   StudyPlanData,
+  SubmitApplicationInput,
 } from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
+import { criterionReviewStatusLabel } from '@/features/admission-cycles/lib/review-status-vocabulary';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -416,6 +425,11 @@ export function StudentApplicationStepper({
   // Sinh viên sửa hồ sơ ĐÃ nộp để nộp lại: mặc định vẫn chỉ xem, chỉ mở
   // sửa khi bấm nút "Chỉnh sửa hồ sơ" (giảng viên sẽ thấy nhãn "Nộp lại").
   const [editingSubmitted, setEditingSubmitted] = useState(false);
+  // Thành tích đã có kết quả được chủ động chọn duyệt lại (kể cả không sửa).
+  const [explicitResubmitIds, setExplicitResubmitIds] = useState<string[]>([]);
+  // Modal xác nhận trước nộp khi có kết quả duyệt bị mất hiệu lực.
+  const [showResubmitConfirm, setShowResubmitConfirm] = useState(false);
+  const [confirmImpact, setConfirmImpact] = useState<ResubmissionImpactLine[]>([]);
 
   useEffect(() => {
     if (initialTab) {
@@ -486,10 +500,10 @@ export function StudentApplicationStepper({
   // Opening a past attempt is read-only no matter what its status allows.
   const isDraftRecord = application?.status === 'DRAFT';
   const baseReadOnly = viewState ? viewState.readOnly || (isHistory && !isDraftRecord) : false;
-  // Hồ sơ đã nộp chờ duyệt được mở sửa để nộp lại (VD: thêm thành tích mới
-  // đạt được sau lúc nộp). Mặc định vẫn chỉ xem cho tới khi bấm sửa.
+  // Hồ sơ đã nộp (chờ duyệt/bổ sung/đạt/không đạt) được mở sửa để nộp lại trên
+  // cùng hồ sơ khi backend cho phép. Mặc định vẫn chỉ xem cho tới khi bấm sửa.
   const canEditSubmitted = Boolean(
-    viewState && viewState.mode === 'SUBMITTED' && !viewState.cycleClosed && !isHistory,
+    viewState?.canEdit && !isHistory && viewState?.hasSubmittedSuccessfully,
   );
   const readOnly = baseReadOnly && !(canEditSubmitted && editingSubmitted);
 
@@ -555,6 +569,7 @@ export function StudentApplicationStepper({
       return saveApplicationDraft(cycleId, {
         ...applicationPayload,
         currentStepId,
+        expectedDraftRevision: application?.draftRevision,
       });
     },
     onSuccess: (savedApp) => {
@@ -572,13 +587,18 @@ export function StudentApplicationStepper({
   const submitMutation = useMutation({
     // The draft is saved first on purpose: the submit endpoint only records the
     // intake moment, it does not carry the form data.
-    mutationFn: async (pdfFileId?: string) => {
-      await saveApplicationDraft(cycleId, {
+    mutationFn: async (input?: { pdfFileId?: string } & SubmitApplicationInput) => {
+      const savedApp = await saveApplicationDraft(cycleId, {
         ...applicationPayload,
         currentStepId: 'review-submit',
-        applicationPdfFileId: pdfFileId ?? applicationPayload.applicationPdfFileId,
+        applicationPdfFileId: input?.pdfFileId ?? applicationPayload.applicationPdfFileId,
+        expectedDraftRevision: application?.draftRevision,
       });
-      return submitApplication(cycleId);
+      return submitApplication(cycleId, {
+        expectedSubmissionRevision: savedApp.submissionRevision,
+        resubmitAchievementIds: input?.resubmitAchievementIds,
+        acknowledgeInvalidation: input?.acknowledgeInvalidation,
+      });
     },
     onSuccess: (submittedApp) => {
       if (draftCacheKey) {
@@ -594,46 +614,12 @@ export function StudentApplicationStepper({
     },
   });
 
-  const reapplyMutation = useMutation({
-    mutationFn: () => reapplyApplication(cycleId),
-    onSuccess: async (created) => {
-      if (draftCacheKey) {
-        try {
-          localStorage.removeItem(draftCacheKey);
-        } catch {}
-      }
-      // The new draft has a new id; the rejected record stays in the history list.
-      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), created);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() }),
-        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycles() }),
-        onApplicationChanged(),
-      ]);
-      notification.success(
-        'Đã tạo hồ sơ xét tuyển lại. Bạn có thể cập nhật và nộp khi đợt nhận hồ sơ.',
-      );
-      setActiveTab('APPLY_STEPPER');
-      dispatch({ application: created, type: 'initialize' });
-      dispatch({ step: 1, type: 'step' });
-    },
-    onError: (error) => {
-      if (isReapplyConflict(error)) {
-        void queryClient.invalidateQueries({
-          queryKey: achievementQueryKeys.currentApplication(cycleId),
-        });
-      }
-      notification.error(getApiErrorMessage(error, { fallback: 'Không thể xét tuyển lại.' }));
-    },
-  });
-
-  const isReapplyConflict = (error: unknown): boolean => {
-    const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
-    return code === 'APPLICATION_REAPPLY_CONFLICT' || code === 'APPLICATION_REAPPLY_LIMIT_REACHED';
-  };
-
   const isIntakePausedError = (error: unknown): boolean =>
     (error as { response?: { data?: { code?: string } } })?.response?.data?.code ===
     'CYCLE_INTAKE_PAUSED';
+
+  const apiErrorCode = (error: unknown): string | undefined =>
+    (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
 
   /** A paused cycle needs a fresh read; the student's typing stays untouched. */
   const refreshAfterIntakePause = () => {
@@ -641,6 +627,18 @@ export function StudentApplicationStepper({
     void queryClient.invalidateQueries({
       queryKey: achievementQueryKeys.currentApplication(cycleId),
     });
+  };
+
+  /** Conflict revision: tải lại có kiểm soát, không tự gửi lại quyết định. */
+  const refreshAfterSubmitConflict = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycle(cycleId) }),
+      queryClient.invalidateQueries({
+        queryKey: achievementQueryKeys.currentApplication(cycleId),
+      }),
+      queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() }),
+    ]);
+    await onApplicationChanged();
   };
 
   // Sync application state. Only a successful query may seed the form: a failed
@@ -941,12 +939,13 @@ export function StudentApplicationStepper({
   const isIntakePaused = Boolean(cycle?.intakePaused && cycle?.status === 'IN_PROGRESS');
   const missingMandatory = validation.missingMandatoryCriteria;
 
-  // Rời khỏi hồ sơ đã nộp (sang bổ sung / duyệt / lịch sử) thì tắt chế độ sửa.
+  // Rời khỏi hồ sơ đã nộp (sang bổ sung / duyệt / lịch sử) hoặc mất quyền sửa
+  // thì tắt chế độ sửa.
   useEffect(() => {
-    if (editingSubmitted && application?.status !== 'PENDING') {
+    if (editingSubmitted && (!canEditSubmitted || application?.status === 'DRAFT')) {
       setEditingSubmitted(false);
     }
-  }, [application?.status, editingSubmitted]);
+  }, [application?.status, canEditSubmitted, editingSubmitted]);
 
   // An incomplete personal profile only gates a first submission, never access
   // to a record that already reached intake.
@@ -1002,6 +1001,7 @@ export function StudentApplicationStepper({
       void saveApplicationDraft(cycleId, {
         ...applicationPayload,
         currentStepId: nextStepId,
+        expectedDraftRevision: application?.draftRevision,
       })
         .then((savedApp) => {
           queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
@@ -1061,6 +1061,29 @@ export function StudentApplicationStepper({
       return;
     }
 
+    // Nộp lại có quyết định trước đó bị mất hiệu lực: liệt kê đúng thành tích
+    // ảnh hưởng để sinh viên xác nhận, thay vì reset toàn bộ âm thầm.
+    if (application && submitted) {
+      const preview = describeResubmissionImpact({
+        application,
+        draftSelections: payloadSelections,
+        explicitResubmitIds,
+      });
+      if (invalidatedImpactLines(preview).length > 0) {
+        setConfirmImpact(preview);
+        setShowResubmitConfirm(true);
+        return;
+      }
+    }
+
+    await runSubmit();
+  }
+
+  async function runSubmit(acknowledgeInvalidation = false) {
+    if (busy) {
+      return;
+    }
+    setShowResubmitConfirm(false);
     setIsSubmittingApplication(true);
     dispatch({ message: null, type: 'message' });
 
@@ -1087,9 +1110,14 @@ export function StudentApplicationStepper({
     }
 
     try {
-      const submittedApp = await submitMutation.mutateAsync(generatedPdfFileId);
+      const submittedApp = await submitMutation.mutateAsync({
+        pdfFileId: generatedPdfFileId,
+        resubmitAchievementIds: explicitResubmitIds.length > 0 ? explicitResubmitIds : undefined,
+        acknowledgeInvalidation: acknowledgeInvalidation || undefined,
+      });
       const wasEditingSubmitted = editingSubmitted;
       setEditingSubmitted(false);
+      setExplicitResubmitIds([]);
       dispatch({ step: 4, type: 'step' });
       await onApplicationChanged();
       notification.success(
@@ -1104,6 +1132,51 @@ export function StudentApplicationStepper({
     } catch (error: unknown) {
       const response = (error as { response?: { data?: Record<string, unknown> } })?.response?.data;
       const code = response?.code as string | undefined;
+      // Conflict revision: tải lại dữ liệu có kiểm soát, không tự gửi lại.
+      if (code === 'APPLICATION_SUBMISSION_CHANGED' || code === 'APPLICATION_REVIEW_CHANGED') {
+        await refreshAfterSubmitConflict();
+        const conflictText =
+          'Hồ sơ vừa thay đổi ở nơi khác. Đã tải lại bản mới nhất, vui lòng kiểm tra rồi nộp lại.';
+        dispatch({ message: { error: true, text: conflictText }, type: 'message' });
+        notification.error(conflictText);
+        return;
+      }
+      // Server yêu cầu xác nhận hủy hiệu lực: mở modal với danh sách server trả.
+      if (code === 'RESUBMISSION_CONFIRMATION_REQUIRED') {
+        const serverImpact = (
+          (response?.affectedAchievements as Array<Record<string, unknown>>) ?? []
+        ).map((item) => ({
+          criterionCode: String(item.criterionCode ?? ''),
+          criterionName: cycle?.criteria.find((c) => c.code === item.criterionCode)?.name,
+          kind: 'CHANGED' as const,
+          previousReviewStatus: String(item.previousReviewStatus ?? 'PENDING'),
+          sourceAchievementId: String(item.sourceAchievementId ?? ''),
+        }));
+        setConfirmImpact(serverImpact);
+        setShowResubmitConfirm(true);
+        return;
+      }
+      if (code === 'APPLICATION_NO_CHANGES') {
+        await queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(cycleId),
+        });
+        notification.info('Hồ sơ không có thay đổi so với bản đã nộp. Không cần nộp lại.');
+        return;
+      }
+      if (code === 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT') {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycles() }),
+          queryClient.invalidateQueries({
+            queryKey: achievementQueryKeys.currentApplication(cycleId),
+          }),
+        ]);
+        const blockedText =
+          blockedReasonMessage('ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT') ??
+          'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào.';
+        dispatch({ message: { error: true, text: blockedText }, type: 'message' });
+        notification.error(blockedText);
+        return;
+      }
       const errorText = getApiErrorMessage(error, {
         fallback: 'Không thể nộp hồ sơ. Vui lòng kiểm tra lại.',
       });
@@ -1135,14 +1208,33 @@ export function StudentApplicationStepper({
   }
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
-  const isSubmitting =
-    isSubmittingApplication || submitMutation.isPending || reapplyMutation.isPending;
+  const isSubmitting = isSubmittingApplication || submitMutation.isPending;
   const busy = isSubmitting || saveDraftMutation.isPending;
 
   if (applicationQuery.isError) {
+    const queryErrorCode = apiErrorCode(applicationQuery.error);
+    const blockedText =
+      queryErrorCode === 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT'
+        ? (blockedReasonMessage(queryErrorCode) ?? 'Không thể nộp hồ sơ đợt này.')
+        : null;
     return (
       <div className="border-danger-soft bg-danger-soft text-danger rounded-xl border p-4 text-sm">
-        Không tải được hồ sơ. Vui lòng tải lại trang.
+        <p>{blockedText ?? 'Không tải được hồ sơ. Vui lòng tải lại trang.'}</p>
+        {blockedText && (
+          <p className="mt-1 text-xs opacity-80">Hồ sơ lịch sử vẫn xem được ở mục Hồ sơ của tôi.</p>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3 cursor-pointer border-slate-300"
+          onClick={() => {
+            void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycles() });
+            void applicationQuery.refetch();
+          }}
+        >
+          Tải lại
+        </Button>
       </div>
     );
   }
@@ -1159,13 +1251,11 @@ export function StudentApplicationStepper({
 
   const mandatoryCount = cycle.criteria.filter((item) => item.isMandatory).length;
   const cycleClosed = viewState.cycleClosed;
-  const canReapply = canShowRejectedReapplyAction({
-    canReapply: viewState.canReapply,
-    cycleClosed,
-    isHistory,
-  });
   const isIntakeBlocked = viewState.isIntakeBlocked;
   const isRejected = viewState.mode === 'REJECTED';
+  // Hồ sơ không đạt nộp lại trên cùng hồ sơ khi backend cho phép (thay cho
+  // luồng tạo attempt mới).
+  const canReapplyPanel = isRejected && canEditSubmitted && !editingSubmitted;
   const isSupplementMode = viewState.mode === 'SUPPLEMENT';
   const requiresCriteriaResubmission = viewState.mode === 'CRITERIA_RESUBMISSION';
   const submitted = viewState.hasSubmittedSuccessfully;
@@ -1273,29 +1363,13 @@ export function StudentApplicationStepper({
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
                     {isRejected ? (
-                      <>
-                        <Button
-                          variant="outline"
-                          onClick={() => setActiveTab('APPLY_STEPPER')}
-                          className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
-                        >
-                          <Eye className="text-accent mr-1.5 size-4" /> Xem kết quả hồ sơ
-                        </Button>
-                        {canReapply && (
-                          <Button
-                            disabled={reapplyMutation.isPending}
-                            onClick={() => reapplyMutation.mutate()}
-                            className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
-                          >
-                            {reapplyMutation.isPending ? (
-                              <LoaderCircle className="mr-1.5 size-4 animate-spin" />
-                            ) : (
-                              <RotateCcw className="mr-1.5 size-4" />
-                            )}
-                            Xét tuyển lại
-                          </Button>
-                        )}
-                      </>
+                      <Button
+                        variant="outline"
+                        onClick={() => setActiveTab('APPLY_STEPPER')}
+                        className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
+                      >
+                        <Eye className="text-accent mr-1.5 size-4" /> Xem kết quả hồ sơ
+                      </Button>
                     ) : (
                       <Button
                         onClick={() => {
@@ -1347,6 +1421,22 @@ export function StudentApplicationStepper({
 
         {/* Page Body */}
         <div className="p-6 sm:p-7">
+          {viewState.blockedReasonCode && blockedReasonMessage(viewState.blockedReasonCode) && (
+            <div
+              role="alert"
+              className="mb-6 rounded-xl border border-slate-300 bg-slate-100 p-4 text-slate-800 shadow-xs"
+            >
+              <div className="flex items-start gap-3">
+                <AlertCircle className="mt-0.5 size-5 shrink-0 text-slate-500" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-slate-900">Không thể nộp hồ sơ đợt này</h4>
+                  <p className="text-xs leading-relaxed text-slate-700">
+                    {blockedReasonMessage(viewState.blockedReasonCode)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           {requiresCriteriaResubmission && !cycleClosed && (
             <div
               role="alert"
@@ -1656,24 +1746,23 @@ export function StudentApplicationStepper({
                         <strong>Nhận xét từ Hội đồng:</strong> {application.reviewerComment}
                       </div>
                     )}
-                    {canReapply && (
+                    {canReapplyPanel && (
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           size="sm"
-                          disabled={reapplyMutation.isPending}
-                          onClick={() => reapplyMutation.mutate()}
+                          onClick={() => {
+                            setEditingSubmitted(true);
+                            dispatch({ step: 2, type: 'step' });
+                            scrollToStepperTop();
+                          }}
                           className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
                         >
-                          {reapplyMutation.isPending ? (
-                            <LoaderCircle className="mr-1.5 size-4 animate-spin" />
-                          ) : (
-                            <RotateCcw className="mr-1.5 size-4" />
-                          )}
-                          Xét tuyển lại đợt này
+                          <Pencil className="mr-1.5 size-4" />
+                          Chỉnh sửa & nộp lại hồ sơ
                         </Button>
                         <span className="text-xs text-rose-700">
-                          (Nhấn để làm mới hồ sơ và nộp lại)
+                          (Nộp lại trên cùng hồ sơ, kết quả cũ được giữ trong lịch sử)
                         </span>
                       </div>
                     )}
@@ -1862,6 +1951,19 @@ export function StudentApplicationStepper({
                     </div>
                   )}
                   {/* Xem lại tiêu chí & thành tích đã khai báo (chỉ đọc, gọn trong khung cuộn) */}
+                  {editingSubmitted && submitted && application && (
+                    <SubmittedReviewPanel
+                      application={application}
+                      selectedExplicitIds={explicitResubmitIds}
+                      onToggleExplicit={(id) =>
+                        setExplicitResubmitIds((previous) =>
+                          previous.includes(id)
+                            ? previous.filter((item) => item !== id)
+                            : [...previous, id],
+                        )
+                      }
+                    />
+                  )}
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                       <div>
@@ -2078,6 +2180,11 @@ export function StudentApplicationStepper({
                           />
                           {viewState.statusPresentation.label}
                         </span>
+                        {resubmissionBadge(application) && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                            {resubmissionBadge(application)}
+                          </span>
+                        )}
                       </div>
                       {application?.submissionMethod === 'PAPER' && (
                         <div className="text-xs text-slate-500">
@@ -2213,7 +2320,174 @@ export function StudentApplicationStepper({
 
         {/* File Preview Modal for PDF */}
         <FilePreviewModal file={pdfPreviewFile} onClose={() => setPdfPreviewFile(null)} />
+
+        {/* Modal xác nhận nộp lại: liệt kê đúng thành tích mất hiệu lực */}
+        {showResubmitConfirm && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xác nhận nộp lại hồ sơ"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+            onClick={() => setShowResubmitConfirm(false)}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <h3 className="text-base font-bold text-slate-900">Xác nhận nộp lại hồ sơ</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                Kết quả duyệt trước của các thành tích này sẽ không còn hiệu lực sau khi nộp lại.
+                Thành tích chuyển về Chờ duyệt và cần được giảng viên duyệt lại.
+              </p>
+              <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                {invalidatedImpactLines(confirmImpact).map((line) => (
+                  <li
+                    key={`${line.criterionCode}::${line.sourceAchievementId}`}
+                    className="flex items-start justify-between gap-2"
+                  >
+                    <span className="font-medium text-slate-800">
+                      {line.title ?? line.sourceAchievementId}
+                      <span className="ml-1.5 text-xs font-normal text-slate-500">
+                        ({line.criterionName ?? line.criterionCode})
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                      {line.previousReviewStatus === 'APPROVED'
+                        ? 'Đạt sẽ bị hủy hiệu lực'
+                        : criterionReviewStatusLabel(line.previousReviewStatus ?? '')}
+                    </span>
+                  </li>
+                ))}
+                {invalidatedImpactLines(confirmImpact).length === 0 && (
+                  <li className="text-xs text-slate-500">
+                    Không có kết quả duyệt nào bị ảnh hưởng.
+                  </li>
+                )}
+              </ul>
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowResubmitConfirm(false)}
+                  className="cursor-pointer border-slate-300"
+                >
+                  Hủy, giữ kết quả cũ
+                </Button>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runSubmit(true)}
+                  className="cursor-pointer bg-blue-700 font-semibold text-white hover:bg-blue-800"
+                >
+                  {isSubmitting ? (
+                    <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+                  ) : (
+                    <Send className="mr-1.5 size-4" />
+                  )}
+                  Xác nhận nộp lại
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Kết quả bản đã nộp (tách khỏi bản nháp đang sửa): hiển thị trạng thái/nhận
+ * xét cho mọi kết quả và cho chọn "Nộp lại để duyệt" với thành tích đã có kết
+ * quả, kể cả không sửa nội dung. Sửa nội dung/minh chứng tự được server đánh
+ * dấu ảnh hưởng bằng fingerprint.
+ */
+function SubmittedReviewPanel({
+  application,
+  onToggleExplicit,
+  selectedExplicitIds,
+}: {
+  application: StudentApplication;
+  onToggleExplicit: (id: string) => void;
+  selectedExplicitIds: string[];
+}) {
+  const lines = (application.selections ?? []).flatMap((selection) =>
+    ((selection.items ?? []) as Array<Record<string, unknown>>).map((item) => ({
+      criterionCode: selection.criterionCode,
+      criterionName: selection.criterionName ?? selection.criterionCode,
+      id: String(item.id ?? item.sourceAchievementId ?? ''),
+      isResubmitted: item.isResubmitted === true,
+      reviewStatus: String(item.reviewStatus ?? 'PENDING'),
+      reviewerComment:
+        typeof item.reviewerComment === 'string' ? (item.reviewerComment as string) : null,
+      sourceAchievementId: String(item.sourceAchievementId ?? ''),
+      title: (() => {
+        const snapshot = item.snapshot as Record<string, unknown> | undefined;
+        return typeof snapshot?.title === 'string' ? (snapshot.title as string) : undefined;
+      })(),
+    })),
+  );
+  if (lines.length === 0) {
+    return null;
+  }
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+      <h4 className="text-xs font-bold text-slate-900">Kết quả bản đã nộp</h4>
+      <p className="mt-0.5 text-[11px] text-slate-500">
+        Bản nháp đang sửa hiển thị ở các bước trên. Kết quả dưới đây chỉ thay đổi sau khi nộp lại
+        thành công — nhấn Hủy sẽ không mất kết quả.
+      </p>
+      {application.decisionReason && (
+        <p className="mt-2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-700">
+          <strong>Nhận xét chung:</strong> {application.decisionReason}
+        </p>
+      )}
+      <ul className="mt-2 space-y-1.5">
+        {lines.map((line) => {
+          const badge = achievementResubmitBadge({
+            isResubmitted: line.isResubmitted,
+            reviewStatus: line.reviewStatus,
+          });
+          const decided = line.reviewStatus !== 'PENDING';
+          const checked = selectedExplicitIds.includes(line.id);
+          return (
+            <li
+              key={`${line.criterionCode}::${line.sourceAchievementId}`}
+              className="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-white p-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <span className="font-semibold text-slate-800">
+                  {line.title ?? line.sourceAchievementId}
+                </span>
+                <span className="ml-1.5 text-slate-500">({line.criterionName})</span>
+                <span className="ml-1.5 font-medium text-slate-600">
+                  · {criterionReviewStatusLabel(line.reviewStatus)}
+                </span>
+                {badge && (
+                  <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                    {badge}
+                  </span>
+                )}
+                {line.reviewerComment && (
+                  <p className="mt-1 text-slate-600">
+                    <strong>Nhận xét:</strong> {line.reviewerComment}
+                  </p>
+                )}
+              </div>
+              {decided && (
+                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 font-medium text-blue-800">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggleExplicit(line.id)}
+                    className="size-4 cursor-pointer accent-blue-700"
+                  />
+                  Nộp lại để duyệt
+                </label>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

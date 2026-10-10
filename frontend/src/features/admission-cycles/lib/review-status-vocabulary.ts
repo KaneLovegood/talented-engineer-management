@@ -6,7 +6,7 @@
  * hiển thị cùng một chữ và không thể lệch nhau nữa. Muốn đổi cách gọi (vd
  * "Đạt" thành "Hợp lệ") thì chỉ sửa một chỗ này.
  *
- * Nhãn phía sinh viên (vd "Đã nộp hồ sơ", "Hồ sơ không đạt") cố ý giữ riêng
+ * Nhãn phía sinh viên (vd "Chờ duyệt", "Hồ sơ không đạt") cố ý giữ riêng
  * theo góc nhìn sinh viên, không dùng chung module này.
  */
 export const APPLICATION_STATUS_LABELS: Record<string, string> = {

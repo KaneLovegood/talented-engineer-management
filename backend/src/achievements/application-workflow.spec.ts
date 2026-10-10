@@ -2,6 +2,7 @@ import {
   canStartAnotherAttempt,
   canSubmitApplication,
   hasSubmittedSuccessfully,
+  IN_PLACE_RESUBMITTABLE_STATUSES,
   isValidSubmittedAt,
   MAX_APPLICATION_ATTEMPTS_PER_CYCLE,
   RESUBMITTABLE_APPLICATION_STATUSES,
@@ -80,8 +81,20 @@ describe('resubmittable statuses', () => {
     );
   });
 
-  it('keeps decided records unsubmittable', () => {
-    for (const status of ['APPROVED', 'REJECTED', 'CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED']) {
+  it('allows resubmission of decided records on the same application', () => {
+    // APPROVED/NEEDS_SUPPLEMENT/REJECTED được sửa/nộp lại trên cùng hồ sơ khi
+    // còn hạn và còn đủ điều kiện; cùng hồ sơ về PENDING, lịch sử còn nguyên.
+    for (const status of ['APPROVED', 'NEEDS_SUPPLEMENT', 'REJECTED']) {
+      expect(canSubmitApplication({ status })).toBe(true);
+    }
+    expect(IN_PLACE_RESUBMITTABLE_STATUSES).toEqual(
+      expect.arrayContaining(['APPROVED', 'NEEDS_SUPPLEMENT', 'REJECTED', 'PENDING']),
+    );
+  });
+
+  it('keeps confirmed records unsubmittable', () => {
+    // CLASS_ASSIGNED/CONTINUED/COMPLETED không thuộc tập SV được tự mở lại.
+    for (const status of ['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED']) {
       expect(canSubmitApplication({ status })).toBe(false);
     }
   });

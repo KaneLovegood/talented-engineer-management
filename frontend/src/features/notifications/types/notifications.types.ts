@@ -7,6 +7,7 @@ export interface SupplementDetail {
 export interface NotificationData {
   cycleId?: string;
   applicationId?: string;
+  submissionRevision?: number;
   classId?: string;
   className?: string;
   classCode?: string;
@@ -28,6 +29,7 @@ export interface NotificationResponse {
   type:
     | 'CYCLE_OPENED'
     | 'APPLICATION_SUBMITTED'
+    | 'APPLICATION_RESUBMITTED'
     | 'APPLICATION_APPROVED'
     | 'APPLICATION_NEEDS_SUPPLEMENT'
     | 'PASSWORD_RESET'

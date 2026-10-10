@@ -2468,7 +2468,7 @@ function StudentApplicationsView() {
                                   : stClass
                               }`}
                             >
-                              {app.status === 'PENDING' ? 'Đã nộp hồ sơ' : st}
+                              {app.status === 'PENDING' ? 'Chờ duyệt' : st}
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-center">

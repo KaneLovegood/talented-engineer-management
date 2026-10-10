@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
+import { ReviewAchievementDto } from './dto/review-achievement.dto';
 import { UndoApplicationTransitionDto } from './dto/undo-application-transition.dto';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
 
@@ -107,6 +108,19 @@ export class ReviewerApplicationsController {
     return this.achievementsService.getApplicationDetails(user, id);
   }
 
+  /**
+   * Revision hiện tại của hồ sơ đã nộp, cùng quyền với detail. Frontend poll
+   * endpoint này để phát hiện bản nộp mới mà không tự thay detail đang duyệt.
+   */
+  @Get(':id/revision')
+  @RequirePermission('PROGRAM_CYCLE_READ')
+  getRevision(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ): Promise<{ reviewRevision: number; submissionRevision: number; submittedAt: string | null }> {
+    return this.achievementsService.getApplicationRevision(user, id);
+  }
+
   @Put(':id/criteria/:criterionCode/score')
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   updateCriterionScore(
@@ -125,7 +139,7 @@ export class ReviewerApplicationsController {
     @Param('id') id: string,
     @Param('achievementId') achievementId: string,
     @Body()
-    dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
+    dto: ReviewAchievementDto,
   ): Promise<any> {
     return this.achievementsService.updateAchievementReviewStatus(user, id, achievementId, dto);
   }

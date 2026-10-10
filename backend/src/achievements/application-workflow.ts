@@ -21,16 +21,29 @@ export const RESUBMITTABLE_APPLICATION_STATUSES: readonly ApplicationStatus[] = 
   'NEEDS_SUPPLEMENT',
 ];
 
+/**
+ * Hồ sơ được nộp lại trên cùng bản ghi khi còn hạn và còn đủ điều kiện:
+ * PENDING, NEEDS_SUPPLEMENT, APPROVED và REJECTED đều về PENDING sau khi nộp
+ * lại thành công. CLASS_ASSIGNED/CONTINUED/COMPLETED không được tự mở lại.
+ */
+export const IN_PLACE_RESUBMITTABLE_STATUSES: readonly ApplicationStatus[] = [
+  'PENDING',
+  'NEEDS_SUPPLEMENT',
+  'APPROVED',
+  'REJECTED',
+];
+
 export function canSubmitApplication(application: {
   requiresCriteriaResubmission?: boolean;
   status: string;
 }): boolean {
-  // Nháp, chờ bổ sung và đã nộp chờ duyệt đều được nộp/nộp lại. Hồ sơ nộp
-  // lại (đã từng nộp thành công) được backend đánh dấu resubmitCount để
-  // giảng viên thấy nhãn "Nộp lại"; nộp lần đầu giữ nguyên resubmitCount 0.
+  // Nháp, chờ bổ sung, chờ duyệt và cả hồ sơ đã có kết luận (đạt/không đạt)
+  // đều được nộp/nộp lại trên cùng hồ sơ khi còn hạn. Hồ sơ nộp lại (đã từng
+  // nộp thành công) được backend đánh dấu resubmitCount để giảng viên thấy
+  // nhãn "Nộp lại"; nộp lần đầu giữ nguyên resubmitCount 0.
   return (
     application.status === 'DRAFT' ||
-    RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)
+    IN_PLACE_RESUBMITTABLE_STATUSES.includes(application.status as ApplicationStatus)
   );
 }
 

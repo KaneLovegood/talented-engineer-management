@@ -240,6 +240,14 @@ export class EnrollmentsService {
     return this.repository.linkAdmissionApplication(enrollmentId, applicationId, session);
   }
 
+  relinkAdmissionSource(
+    enrollmentId: string,
+    source: { admissionApplicationId: string | null; entryCycleId: string },
+    session: ClientSession,
+  ) {
+    return this.repository.relinkAdmissionSource(enrollmentId, source, session);
+  }
+
   deleteCreatedEnrollment(enrollmentId: string, applicationId: string, session: ClientSession) {
     return this.repository.deleteCreatedEnrollment(enrollmentId, applicationId, session);
   }

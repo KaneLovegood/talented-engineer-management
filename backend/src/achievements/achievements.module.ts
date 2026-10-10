@@ -71,6 +71,10 @@ import {
   ApplicationStatusTransitionEntity,
   ApplicationStatusTransitionSchema,
 } from './schemas/application-status-transition.schema';
+import {
+  ApplicationSubmissionEntity,
+  ApplicationSubmissionSchema,
+} from './schemas/application-submission.schema';
 import { FileEntity, FileSchema } from './schemas/file.schema';
 import { LanguageEntity, LanguageSchema } from './schemas/language.schema';
 import {
@@ -90,6 +94,10 @@ import {
   StudentAchievementEntity,
   StudentAchievementSchema,
 } from './schemas/student-achievement.schema';
+import {
+  StudentSubmissionLockEntity,
+  StudentSubmissionLockSchema,
+} from './schemas/student-submission-lock.schema';
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
 import { LanguageNormalizationService } from './services/language-normalization.service';
@@ -110,6 +118,8 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: ApplicationEntity.name, schema: ApplicationSchema },
       { name: ApplicationStatusTransitionEntity.name, schema: ApplicationStatusTransitionSchema },
       { name: ApplicationAchievementEntity.name, schema: ApplicationAchievementSchema },
+      { name: ApplicationSubmissionEntity.name, schema: ApplicationSubmissionSchema },
+      { name: StudentSubmissionLockEntity.name, schema: StudentSubmissionLockSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },

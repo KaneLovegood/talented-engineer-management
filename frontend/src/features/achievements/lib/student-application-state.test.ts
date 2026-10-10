@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
+import {
+  achievementResubmitBadge,
+  blockedReasonMessage,
+  deriveStudentApplicationState,
+  resubmissionBadge,
+} from '@/features/achievements/lib/student-application-state';
 import type {
   ActiveCycle,
   StudentApplication,
@@ -33,16 +38,19 @@ function application(overrides: Partial<StudentApplication> = {}): StudentApplic
     attemptNumber: 1,
     canReapply: false,
     cycleId: 'cycle-1',
+    draftRevision: 0,
     hasSubmittedSuccessfully: false,
     id: 'app-1',
     lastResubmittedAt: null,
     paperReceivedAt: null,
     requiresCriteriaResubmission: false,
     resubmitCount: 0,
+    reviewRevision: 0,
     selections: [],
     sourceApplicationId: null,
     status: 'DRAFT',
     submissionMethod: 'ONLINE',
+    submissionRevision: 0,
     submittedAt: null,
     updatedAt: null,
     ...overrides,
@@ -121,10 +129,54 @@ describe('deriveStudentApplicationState', () => {
     expect(state).toMatchObject({ isIntakeBlocked: false, readOnly: false });
   });
 
-  it('does not unlock a record just because it was submitted', () => {
+  it('lets a submitted record be corrected and resubmitted while awaiting review', () => {
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' })).readOnly,
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it('defers to backend capability when present, even for decided records', () => {
+    const approved = application({
+      blockedReasonCode: null,
+      canEdit: true,
+      canSubmit: true,
+      hasSubmittedSuccessfully: true,
+      status: 'APPROVED',
+    });
+    expect(derive(approved)).toMatchObject({ canEdit: true, canSubmit: true, readOnly: false });
+
+    const assigned = application({
+      blockedReasonCode: null,
+      canEdit: false,
+      canSubmit: false,
+      hasSubmittedSuccessfully: true,
+      status: 'CLASS_ASSIGNED',
+    });
+    expect(derive(assigned)).toMatchObject({ canEdit: false, canSubmit: false, readOnly: true });
+
+    const blocked = application({
+      blockedReasonCode: 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT',
+      canEdit: false,
+      canSubmit: false,
+      status: 'APPROVED',
+    });
+    expect(derive(blocked).blockedReasonCode).toBe('ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT');
+    expect(blockedReasonMessage(derive(blocked).blockedReasonCode)).toContain('đang có lớp KSTN');
+  });
+
+  it('shows the resubmission badge only after a successful resubmit', () => {
+    expect(resubmissionBadge(null)).toBeNull();
+    expect(resubmissionBadge(application({ resubmitCount: 0, status: 'PENDING' }))).toBeNull();
+    expect(
+      resubmissionBadge(
+        application({ hasSubmittedSuccessfully: true, resubmitCount: 1, status: 'PENDING' }),
+      ),
+    ).toBe('Nộp lại');
+    expect(achievementResubmitBadge({ isResubmitted: true, reviewStatus: 'PENDING' })).toBe(
+      'Nộp lại',
+    );
+    expect(achievementResubmitBadge({ isResubmitted: false, reviewStatus: 'PENDING' })).toBeNull();
+    expect(achievementResubmitBadge({ isResubmitted: true, reviewStatus: 'APPROVED' })).toBeNull();
   });
 
   it('treats a closed or elapsed cycle as read-only and never as a pause', () => {
@@ -183,7 +235,7 @@ describe('deriveStudentApplicationState', () => {
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' })).statusPresentation
         .label,
-    ).toBe('Đã nộp hồ sơ');
+    ).toBe('Chờ duyệt');
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'APPROVED' })).statusPresentation
         .label,

@@ -29,7 +29,18 @@ describe('AchievementsService Logic', () => {
   let applicationModel: any;
   let applicationTransitionModel: any;
   let programModel: any;
+  let programEnrollmentModel: any;
+  let studentSubmissionLockModel: any;
+  let applicationSubmissionModel: any;
   let session: any;
+
+  const chain = (value: unknown) => ({
+    exec: jest.fn().mockResolvedValue(value),
+    lean: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    session: jest.fn().mockReturnThis(),
+    sort: jest.fn().mockReturnThis(),
+  });
 
   beforeEach(() => {
     authUserModel = {
@@ -39,8 +50,28 @@ describe('AchievementsService Logic', () => {
       findById: jest.fn(),
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     };
+    programEnrollmentModel = {
+      aggregate: jest.fn().mockReturnValue(chain([])),
+      find: jest.fn().mockReturnValue(chain([])),
+      findById: jest.fn().mockReturnValue(chain(null)),
+      findOne: jest.fn().mockReturnValue(chain(null)),
+      updateOne: jest
+        .fn()
+        .mockReturnValue({ exec: jest.fn().mockResolvedValue({ matchedCount: 1 }) }),
+    };
+    studentSubmissionLockModel = {
+      findOneAndUpdate: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ _id: 'student-1', revision: 1 }),
+      }),
+    };
+    applicationSubmissionModel = {
+      create: jest.fn().mockResolvedValue([]),
+    };
     applicationModel = {
       countDocuments: jest.fn(),
+      create: jest.fn().mockResolvedValue([]),
+      deleteMany: jest.fn(),
+      deleteOne: jest.fn(),
       distinct: jest.fn().mockResolvedValue([]),
       exists: jest.fn().mockResolvedValue(false),
       find: jest.fn().mockReturnValue({
@@ -52,9 +83,16 @@ describe('AchievementsService Logic', () => {
       }),
       findById: jest.fn(),
       findOne: jest.fn(),
+      findOneAndUpdate: jest.fn().mockReturnValue(chain(null)),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     };
     applicationAchievementModel = {
       countDocuments: jest.fn().mockResolvedValue(0),
+      deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
+      find: jest.fn().mockReturnValue(chain([])),
+      insertMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     };
     applicationTransitionModel = {
       create: jest.fn().mockResolvedValue([{ _id: 'transition-1' }]),
@@ -73,11 +111,13 @@ describe('AchievementsService Logic', () => {
     achievementFileModel = {
       countDocuments: jest.fn(),
       exists: jest.fn().mockReturnValue({ session: jest.fn().mockResolvedValue(true) }),
+      find: jest.fn().mockReturnValue(chain([])),
     };
     programModel = {
       findById: jest.fn(),
     };
     fileModel = {
+      find: jest.fn().mockReturnValue(chain([])),
       findById: jest.fn(),
     };
 
@@ -89,6 +129,9 @@ describe('AchievementsService Logic', () => {
       withTransaction: jest.fn(async (callback: () => Promise<void>) => callback()),
     };
     const connection = {
+      collection: jest.fn().mockReturnValue({
+        findOne: jest.fn().mockResolvedValue(null),
+      }),
       model: jest.fn().mockReturnValue(authUserModel),
       startSession: jest.fn().mockResolvedValue(session),
     };
@@ -102,6 +145,8 @@ describe('AchievementsService Logic', () => {
       {} as never,
       applicationModel as never,
       applicationAchievementModel as never,
+      applicationSubmissionModel as never,
+      studentSubmissionLockModel as never,
       applicationTransitionModel as never,
       evaluationCycleModel as never,
       programModel as never,
@@ -121,10 +166,11 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      programEnrollmentModel as never,
       {
         notifyApplicationNeedsSupplement: jest.fn(),
         notifyApplicationSubmitted: jest.fn(),
+        notifyApplicationResubmitted: jest.fn(),
         notifyApplicationApproved: jest.fn(),
       } as never,
       {
@@ -132,6 +178,9 @@ describe('AchievementsService Logic', () => {
         findActiveEnrollment: jest.fn(),
         applyAdmissionOutcomes: jest.fn(),
         applyRosterOutcome: jest.fn(),
+        assignClassToUnassignedEnrollment: jest.fn(),
+        linkAdmissionApplication: jest.fn(),
+        relinkAdmissionSource: jest.fn(),
       } as never,
     );
     jest.spyOn(service as any, 'readCycleReviewRevision').mockResolvedValue(1);
@@ -1671,7 +1720,7 @@ describe('AchievementsService Logic', () => {
 
       await service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' });
 
-      expect(application.save).toHaveBeenCalled();
+      expect(applicationModel.updateOne).toHaveBeenCalled();
       expect(application.status).toBe('REJECTED');
     });
 
@@ -1810,7 +1859,7 @@ describe('AchievementsService Logic', () => {
 
       await service.updateApplicationStatus(reviewer, 'application-1', { status: 'REJECTED' });
 
-      expect(application.save).toHaveBeenCalled();
+      expect(applicationModel.updateOne).toHaveBeenCalled();
       expect(application).toMatchObject({ status: 'REJECTED' });
     });
 
@@ -1943,7 +1992,7 @@ describe('AchievementsService Logic', () => {
         { status: 'APPROVED' },
       );
       expect(enrollments.applyAdmissionOutcomes).not.toHaveBeenCalled();
-      expect(current.save).toHaveBeenCalled();
+      expect(applicationModel.updateOne).toHaveBeenCalled();
     });
 
     it('enrolls an approved application through the explicit enroll step', async () => {
@@ -1976,9 +2025,10 @@ describe('AchievementsService Logic', () => {
         { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
         'application-1',
       );
-      expect(enrollments.applyAdmissionOutcomes).toHaveBeenCalledWith([
-        expect.objectContaining({ studentId: 'student-1', programId: 'program-1' }),
-      ]);
+      expect(enrollments.applyAdmissionOutcomes).toHaveBeenCalledWith(
+        [expect.objectContaining({ studentId: 'student-1', programId: 'program-1' })],
+        expect.anything(),
+      );
       expect(result).toMatchObject({ applicationId: 'application-1', enrolled: true });
     });
 
@@ -2007,6 +2057,7 @@ describe('AchievementsService Logic', () => {
         findActiveEnrollment: jest
           .fn()
           .mockResolvedValue({ _id: 'enrollment-1', classId: null, status: 'ACTIVE' }),
+        relinkAdmissionSource: jest.fn().mockResolvedValue(null),
       };
       (service as any).enrollmentsService = enrollments;
       (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
@@ -2017,6 +2068,7 @@ describe('AchievementsService Logic', () => {
       expect(enrollments.assignClassToUnassignedEnrollment).toHaveBeenCalledWith(
         'enrollment-1',
         'program-1',
+        expect.anything(),
       );
       expect(enrollments.applyAdmissionOutcomes).not.toHaveBeenCalled();
       expect(result).toMatchObject({ applicationId: 'application-1', enrolled: true });
@@ -2524,6 +2576,20 @@ describe('AchievementsService Logic', () => {
       };
       (service as any).studentAchievementModel = {
         find: jest.fn().mockReturnValue(makeChain([])),
+        findOne: jest.fn().mockReturnValue(
+          makeChain({
+            _id: 'ach-1',
+            achievementTypeId: 'type-gpa',
+            attributes: {},
+            issuedDate: '2024-01-01',
+            issuer: 'IUH',
+            level: null,
+            numericValue: null,
+            status: 'PENDING',
+            textValue: null,
+            title: 'Bảng điểm',
+          }),
+        ),
       };
 
       await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
@@ -2560,6 +2626,20 @@ describe('AchievementsService Logic', () => {
       };
       (service as any).studentAchievementModel = {
         find: jest.fn().mockReturnValue(makeChain([])),
+        findOne: jest.fn().mockReturnValue(
+          makeChain({
+            _id: 'ach-1',
+            achievementTypeId: 'type-gpa',
+            attributes: { gpa: 3.5 },
+            issuedDate: '2024-01-01',
+            issuer: 'IUH',
+            level: null,
+            numericValue: 3.5,
+            status: 'PENDING',
+            textValue: null,
+            title: 'Bảng điểm',
+          }),
+        ),
       };
       (service as any).achievementFileModel = {
         find: jest.fn().mockReturnValue(makeChain([])),
@@ -2599,6 +2679,20 @@ describe('AchievementsService Logic', () => {
       };
       (service as any).studentAchievementModel = {
         find: jest.fn().mockReturnValue(makeChain([])),
+        findOne: jest.fn().mockReturnValue(
+          makeChain({
+            _id: 'ach-1',
+            achievementTypeId: 'type-gpa',
+            attributes: { gpa: 1.0 },
+            issuedDate: '2024-01-01',
+            issuer: 'IUH',
+            level: null,
+            numericValue: 1.0,
+            status: 'PENDING',
+            textValue: null,
+            title: 'Bảng điểm',
+          }),
+        ),
       };
       (service as any).achievementFileModel = {
         find: jest.fn().mockReturnValue(makeChain([{ fileId: 'file-1' }])),
@@ -2824,7 +2918,7 @@ describe('AchievementsService Logic', () => {
       });
     });
 
-    it('refuses to resubmit a rejected record and points to re-application', async () => {
+    it('lets a rejected record resubmit on the same application instead of forcing re-application', async () => {
       applicationModel.findOne.mockReturnValue(
         queryChain({
           _id: 'app-1',
@@ -2834,8 +2928,10 @@ describe('AchievementsService Logic', () => {
         }),
       );
 
+      // Vượt qua cổng quyền nộp trên cùng hồ sơ (không còn APPLICATION_NOT_SUBMITTABLE),
+      // dừng ở bước validate nội dung đơn.
       await expect(service.submitApplication(student, 'cycle-1')).rejects.toMatchObject({
-        response: { code: 'APPLICATION_NOT_SUBMITTABLE' },
+        response: { code: 'APPLICATION_FORM_INCOMPLETE' },
       });
     });
 
@@ -3046,8 +3142,32 @@ describe('AchievementsService Logic', () => {
       expect(deleteOne).not.toHaveBeenCalled();
     });
 
-    it.each(['APPROVED', 'REJECTED', 'CLASS_ASSIGNED'])(
-      'does not submit a decided %s record',
+    it.each(['APPROVED', 'REJECTED'])(
+      'lets a decided %s record resubmit on the same application',
+      async (status) => {
+        applicationModel.findOneAndUpdate = jest.fn();
+        applicationModel.findOne.mockReturnValue(
+          queryChain({
+            _id: 'app-1',
+            applicationForm: {},
+            attemptNumber: 1,
+            requiresCriteriaResubmission: false,
+            status,
+            submissionMethod: 'ONLINE',
+            submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+          }),
+        );
+
+        // Vượt qua cổng quyền nộp, dừng ở validate nội dung đơn.
+        await expect(service.submitApplication(student, 'cycle-1')).rejects.toMatchObject({
+          response: { code: 'APPLICATION_FORM_INCOMPLETE' },
+        });
+        expect(applicationModel.findOneAndUpdate).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'])(
+      'does not submit a confirmed %s record',
       async (status) => {
         applicationModel.findOneAndUpdate = jest.fn();
         applicationModel.findOne.mockReturnValue(
@@ -3091,7 +3211,197 @@ describe('AchievementsService Logic', () => {
       expect(applicationModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
 
-    it('counts a corrected resubmission and resets evidence flags for a fresh review', async () => {
+    it('counts a corrected resubmission and resets only the changed lines', async () => {
+      const validForm = {
+        className: 'DHHTTT18A',
+        cohortCode: 'K18',
+        commitmentAccepted: true,
+        dateOfBirth: '2004-01-01',
+        facultyName: 'Công nghệ thông tin',
+        fullName: 'Student',
+        majorName: 'Kỹ thuật phần mềm',
+        studentCode: '22684551',
+      };
+      const submittedLinks = [
+        {
+          _id: 'line-a',
+          applicationId: 'app-1',
+          criterionCode: 'GPA',
+          sourceAchievementId: 'ach-a',
+          achievementSnapshot: {
+            attributes: { gpa: 3.5 },
+            files: [{ checksum: 'aaa', fileId: 'file-a' }],
+            level: null,
+            numericValue: 3.5,
+            textValue: null,
+          },
+          contentFingerprint: null,
+          reviewStatus: 'APPROVED',
+          reviewerComment: 'Đạt',
+        },
+        {
+          _id: 'line-b',
+          applicationId: 'app-1',
+          criterionCode: 'ENG',
+          sourceAchievementId: 'ach-b',
+          achievementSnapshot: {
+            attributes: {},
+            files: [{ checksum: 'bbb', fileId: 'file-b' }],
+            level: null,
+            numericValue: null,
+            textValue: null,
+          },
+          contentFingerprint: null,
+          reviewStatus: 'PENDING',
+          reviewerComment: null,
+        },
+      ];
+      const lockedApp = {
+        _id: 'app-1',
+        studentId: 'student-1',
+        evaluationCycleId: 'cycle-1',
+        applicationForm: validForm,
+        draftApplicationForm: validForm,
+        // Bản nháp sửa nội dung dòng A (gpa đổi) và thêm dòng C.
+        draftSelections: [
+          { criterionCode: 'GPA', achievementIds: ['ach-a'] },
+          { criterionCode: 'ENG', achievementIds: ['ach-b'] },
+          { criterionCode: 'RES', achievementIds: ['ach-c'] },
+        ],
+        attemptNumber: 1,
+        requiresCriteriaResubmission: false,
+        status: 'PENDING',
+        submissionMethod: 'ONLINE',
+        submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+        resubmitCount: 0,
+        submissionRevision: 1,
+      };
+      const draftAchievements: Record<string, any> = {
+        'ach-a': {
+          _id: 'ach-a',
+          title: 'Bảng điểm',
+          issuer: 'IUH',
+          issuedDate: '2024-01-01',
+          numericValue: 3.7,
+          textValue: null,
+          level: null,
+          attributes: { gpa: 3.7 },
+          attributesSchemaVersion: 1,
+          achievementTypeId: 'type-gpa',
+          status: 'PENDING',
+        },
+        'ach-b': {
+          _id: 'ach-b',
+          title: 'Chứng chỉ',
+          issuer: 'IELTS',
+          issuedDate: '2024-01-01',
+          numericValue: null,
+          textValue: null,
+          level: null,
+          attributes: {},
+          attributesSchemaVersion: 1,
+          achievementTypeId: 'type-eng',
+          status: 'PENDING',
+        },
+        'ach-c': {
+          _id: 'ach-c',
+          title: 'Giải thưởng',
+          issuer: 'BTC',
+          issuedDate: '2024-01-01',
+          numericValue: null,
+          textValue: null,
+          level: null,
+          attributes: {},
+          attributesSchemaVersion: 1,
+          achievementTypeId: 'type-res',
+          status: 'PENDING',
+        },
+      };
+      applicationModel.findOne.mockReturnValue(queryChain(lockedApp));
+      (service as any).applicationAchievementModel.find = jest
+        .fn()
+        .mockReturnValue(queryChain(submittedLinks));
+      const deleteMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
+      (service as any).applicationAchievementModel.deleteMany = deleteMany;
+      const inserted: Array<Record<string, any>> = [];
+      (service as any).applicationAchievementModel.insertMany = jest
+        .fn()
+        .mockImplementation(async (rows: Array<Record<string, unknown>>) => {
+          inserted.push(...rows);
+          return rows;
+        });
+      (service as any).studentAchievementModel = {
+        countDocuments: jest.fn(),
+        findOne: jest.fn((filter: { _id: string }) => queryChain(draftAchievements[filter._id])),
+      };
+      const filesByAchievement: Record<string, Array<Record<string, unknown>>> = {
+        'ach-a': [{ fileId: 'file-a' }],
+        'ach-b': [{ fileId: 'file-b' }],
+        'ach-c': [{ fileId: 'file-c' }],
+      };
+      const fileDocs: Record<string, Record<string, unknown>> = {
+        'file-a': { _id: 'file-a', checksum: 'aaa', uploadedByUserId: 'student-1' },
+        'file-b': { _id: 'file-b', checksum: 'bbb', uploadedByUserId: 'student-1' },
+        'file-c': { _id: 'file-c', checksum: 'ccc', uploadedByUserId: 'student-1' },
+      };
+      (service as any).achievementFileModel = {
+        find: jest.fn((filter: { achievementId: string }) =>
+          queryChain(filesByAchievement[filter.achievementId] ?? []),
+        ),
+      };
+      (service as any).fileModel = {
+        find: jest.fn((filter: { _id: { $in: string[] } }) =>
+          queryChain((filter._id?.$in ?? []).map((id: string) => fileDocs[id]).filter(Boolean)),
+        ),
+      };
+      jest
+        .spyOn(service as any, 'getCycleCriteria')
+        .mockResolvedValue([{ code: 'ENG' }, { code: 'GPA' }, { code: 'RES' }]);
+      const findOneAndUpdate = jest
+        .fn()
+        .mockResolvedValue({ ...lockedApp, status: 'PENDING', resubmitCount: 1 });
+      applicationModel.findOneAndUpdate = findOneAndUpdate;
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue(queryChain(null)),
+      };
+      const notifyResubmitted = jest.fn().mockResolvedValue(undefined);
+      const notifySubmitted = jest.fn().mockResolvedValue(undefined);
+      (service as any).notificationsService.notifyApplicationResubmitted = notifyResubmitted;
+      (service as any).notificationsService.notifyApplicationSubmitted = notifySubmitted;
+      applicationModel.findById.mockReturnValue(
+        queryChain({ ...lockedApp, status: 'PENDING', submissionRevision: 2 }),
+      );
+      jest.spyOn(service as any, 'mapApplication').mockResolvedValue({ id: 'app-1' });
+
+      await service.submitApplication(student, 'cycle-1', { acknowledgeInvalidation: true });
+
+      // Dòng A đổi nội dung: reset PENDING + nhãn Nộp lại, giữ ID dòng.
+      const lineA = inserted.find((row) => row.sourceAchievementId === 'ach-a');
+      expect(lineA).toMatchObject({
+        _id: 'line-a',
+        reviewStatus: 'PENDING',
+        reviewerComment: null,
+        isResubmitted: true,
+      });
+      // Dòng B không đổi: giữ kết quả và nhận xét (PENDING sẵn có).
+      const lineB = inserted.find((row) => row.sourceAchievementId === 'ach-b');
+      expect(lineB).toMatchObject({ _id: 'line-b', reviewStatus: 'PENDING' });
+      // Dòng C mới: PENDING.
+      const lineC = inserted.find((row) => row.sourceAchievementId === 'ach-c');
+      expect(lineC).toMatchObject({ reviewStatus: 'PENDING', isResubmitted: true });
+      expect(deleteMany).toHaveBeenCalledWith({ applicationId: 'app-1' }, { session });
+      const [, update] = findOneAndUpdate.mock.calls[0] as [
+        unknown,
+        { $set: Record<string, unknown>; $inc: Record<string, number> },
+      ];
+      expect(update.$set.status).toBe('PENDING');
+      expect(update.$inc).toEqual({ resubmitCount: 1, submissionRevision: 1 });
+      expect(update.$set.lastResubmittedAt).toBeInstanceOf(Date);
+      expect(notifyResubmitted).toHaveBeenCalledWith('app-1', 2);
+      expect(notifySubmitted).not.toHaveBeenCalled();
+    });
+
+    it('requires confirmation when resubmission invalidates prior decisions', async () => {
       const validForm = {
         className: 'DHHTTT18A',
         cohortCode: 'K18',
@@ -3107,43 +3417,133 @@ describe('AchievementsService Logic', () => {
         studentId: 'student-1',
         evaluationCycleId: 'cycle-1',
         applicationForm: validForm,
+        draftApplicationForm: validForm,
+        draftSelections: [{ criterionCode: 'GPA', achievementIds: ['ach-a'] }],
         attemptNumber: 1,
-        requiresCriteriaResubmission: false,
+        status: 'APPROVED',
+        submissionMethod: 'ONLINE',
+        submittedAt: new Date('2026-01-01T00:00:00.000Z'),
+        submissionRevision: 1,
+      };
+      applicationModel.findOne.mockReturnValue(queryChain(lockedApp));
+      (service as any).applicationAchievementModel.find = jest.fn().mockReturnValue(
+        queryChain([
+          {
+            _id: 'line-a',
+            applicationId: 'app-1',
+            criterionCode: 'GPA',
+            sourceAchievementId: 'ach-a',
+            achievementSnapshot: { attributes: { gpa: 3.5 }, files: [] },
+            reviewStatus: 'APPROVED',
+            reviewerComment: 'Đạt',
+          },
+        ]),
+      );
+      (service as any).studentAchievementModel = {
+        countDocuments: jest.fn(),
+        findOne: jest.fn(() =>
+          queryChain({
+            _id: 'ach-a',
+            title: 'Bảng điểm',
+            issuer: 'IUH',
+            issuedDate: '2024-01-01',
+            numericValue: 3.9,
+            textValue: null,
+            level: null,
+            attributes: { gpa: 3.9 },
+            achievementTypeId: 'type-gpa',
+            status: 'PENDING',
+          }),
+        ),
+      };
+      (service as any).achievementFileModel = {
+        find: jest.fn(() => queryChain([{ fileId: 'file-a' }])),
+      };
+      (service as any).fileModel = {
+        find: jest.fn(() =>
+          queryChain([{ _id: 'file-a', checksum: 'x', uploadedByUserId: 'student-1' }]),
+        ),
+      };
+      jest.spyOn(service as any, 'getCycleCriteria').mockResolvedValue([{ code: 'GPA' }]);
+
+      await expect(service.submitApplication(student, 'cycle-1')).rejects.toMatchObject({
+        response: { code: 'RESUBMISSION_CONFIRMATION_REQUIRED' },
+      });
+    });
+
+    it('rejects a resubmission without changes and without explicit review requests', async () => {
+      const validForm = {
+        className: 'DHHTTT18A',
+        cohortCode: 'K18',
+        commitmentAccepted: true,
+        dateOfBirth: '2004-01-01',
+        facultyName: 'Công nghệ thông tin',
+        fullName: 'Student',
+        majorName: 'Kỹ thuật phần mềm',
+        studentCode: '22684551',
+      };
+      const unchanged = {
+        _id: 'line-a',
+        applicationId: 'app-1',
+        criterionCode: 'GPA',
+        sourceAchievementId: 'ach-a',
+        achievementSnapshot: {
+          attributes: { gpa: 3.5 },
+          files: [{ checksum: 'bbb', fileId: 'file-b' }],
+          level: null,
+          numericValue: 3.5,
+          textValue: null,
+        },
+        reviewStatus: 'PENDING',
+        reviewerComment: null,
+      };
+      const lockedApp = {
+        _id: 'app-1',
+        studentId: 'student-1',
+        evaluationCycleId: 'cycle-1',
+        applicationForm: validForm,
+        draftApplicationForm: validForm,
+        draftSelections: [{ criterionCode: 'GPA', achievementIds: ['ach-a'] }],
+        attemptNumber: 1,
         status: 'PENDING',
         submissionMethod: 'ONLINE',
         submittedAt: new Date('2026-01-01T00:00:00.000Z'),
-        resubmitCount: 0,
+        submissionRevision: 1,
       };
       applicationModel.findOne.mockReturnValue(queryChain(lockedApp));
-      const updateMany = jest.fn().mockResolvedValue({ modifiedCount: 1 });
-      applicationAchievementModel.updateMany = updateMany;
-      const findOneAndUpdate = jest
+      (service as any).applicationAchievementModel.find = jest
         .fn()
-        .mockResolvedValue({ ...lockedApp, status: 'PENDING', resubmitCount: 1 });
-      applicationModel.findOneAndUpdate = findOneAndUpdate;
-      applicationAchievementModel.find = jest.fn().mockReturnValue(queryChain([]));
-      (service as any).ruleSetVersionModel = {
-        findById: jest.fn().mockReturnValue(queryChain(null)),
+        .mockReturnValue(queryChain([unchanged]));
+      (service as any).studentAchievementModel = {
+        countDocuments: jest.fn(),
+        findOne: jest.fn(() =>
+          queryChain({
+            _id: 'ach-a',
+            title: 'Bảng điểm',
+            issuer: 'IUH',
+            issuedDate: '2024-01-01',
+            numericValue: 3.5,
+            textValue: null,
+            level: null,
+            attributes: { gpa: 3.5 },
+            achievementTypeId: 'type-gpa',
+            status: 'PENDING',
+          }),
+        ),
       };
-      (service as any).notificationsService.notifyApplicationSubmitted = jest
-        .fn()
-        .mockResolvedValue(undefined);
-      jest.spyOn(service as any, 'mapApplication').mockResolvedValue({ id: 'app-1' });
+      (service as any).achievementFileModel = {
+        find: jest.fn(() => queryChain([{ fileId: 'file-b' }])),
+      };
+      (service as any).fileModel = {
+        find: jest.fn(() =>
+          queryChain([{ _id: 'file-b', checksum: 'bbb', uploadedByUserId: 'student-1' }]),
+        ),
+      };
+      jest.spyOn(service as any, 'getCycleCriteria').mockResolvedValue([{ code: 'GPA' }]);
 
-      await service.submitApplication(student, 'cycle-1');
-
-      expect(updateMany).toHaveBeenCalledWith(
-        { applicationId: 'app-1' },
-        { $set: { reviewStatus: 'PENDING', reviewerComment: null } },
-        { session },
-      );
-      const [, update] = findOneAndUpdate.mock.calls[0] as [
-        unknown,
-        { $set: Record<string, unknown>; $inc: Record<string, number> },
-      ];
-      expect(update.$set.status).toBe('PENDING');
-      expect(update.$inc).toEqual({ resubmitCount: 1 });
-      expect(update.$set.lastResubmittedAt).toBeInstanceOf(Date);
+      await expect(service.submitApplication(student, 'cycle-1')).rejects.toMatchObject({
+        response: { code: 'APPLICATION_NO_CHANGES' },
+      });
     });
 
     it('keeps an in-review record in its own status and preserves the submitted mark', async () => {
@@ -3649,6 +4049,11 @@ describe('AchievementsService Logic', () => {
             status: 'ACTIVE',
           }),
         }),
+        findOne: jest.fn().mockReturnValue({
+          session: jest.fn().mockReturnThis(),
+          lean: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue(null),
+        }),
       };
       const enrollments = {
         restoreClassAssignment: jest.fn().mockResolvedValue({}),
@@ -3701,6 +4106,11 @@ describe('AchievementsService Logic', () => {
             studentId: 'student-1',
             status: 'ACTIVE',
           }),
+        }),
+        findOne: jest.fn().mockReturnValue({
+          session: jest.fn().mockReturnThis(),
+          lean: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue(null),
         }),
       };
       const capacityError = new ConflictException({
