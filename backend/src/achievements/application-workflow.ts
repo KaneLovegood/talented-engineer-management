@@ -25,23 +25,22 @@ export function canSubmitApplication(application: {
   requiresCriteriaResubmission?: boolean;
   status: string;
 }): boolean {
-  if (application.status === 'DRAFT' || application.status === 'NEEDS_SUPPLEMENT') {
-    return true;
-  }
+  // Nháp, chờ bổ sung và đã nộp chờ duyệt đều được nộp/nộp lại. Hồ sơ nộp
+  // lại (đã từng nộp thành công) được backend đánh dấu resubmitCount để
+  // giảng viên thấy nhãn "Nộp lại"; nộp lần đầu giữ nguyên resubmitCount 0.
   return (
-    RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus) &&
-    application.requiresCriteriaResubmission === true
+    application.status === 'DRAFT' ||
+    RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)
   );
 }
 
-export function submissionPermissionFilter(application: {
-  requiresCriteriaResubmission?: boolean;
-  status: string;
-}): { requiresCriteriaResubmission?: true } {
-  return application.status !== 'NEEDS_SUPPLEMENT' &&
-    RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)
-    ? { requiresCriteriaResubmission: true }
-    : {};
+/**
+ * Ràng buộc phụ khi chốt nộp trong transaction. Hiện mọi trạng thái được
+ * nộp đều chốt trực tiếp nên luôn trả về rỗng; giữ hàm để call-site và test
+ * không phải sửa khi chính sách siết lại trong tương lai.
+ */
+export function submissionPermissionFilter(): { requiresCriteriaResubmission?: true } {
+  return {};
 }
 
 export type ApplicationSubmissionEvidence = {

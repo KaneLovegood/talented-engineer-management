@@ -35,8 +35,10 @@ function application(overrides: Partial<StudentApplication> = {}): StudentApplic
     cycleId: 'cycle-1',
     hasSubmittedSuccessfully: false,
     id: 'app-1',
+    lastResubmittedAt: null,
     paperReceivedAt: null,
     requiresCriteriaResubmission: false,
+    resubmitCount: 0,
     selections: [],
     sourceApplicationId: null,
     status: 'DRAFT',
@@ -86,6 +88,12 @@ describe('deriveStudentApplicationState', () => {
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' })),
     ).toMatchObject({ initialStep: 4, mode: 'SUBMITTED' });
+  });
+
+  it('opens a supplement request on step 2 so criteria can be corrected', () => {
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'NEEDS_SUPPLEMENT' })),
+    ).toMatchObject({ initialStep: 2, mode: 'SUPPLEMENT' });
   });
 
   it('never lets a criteria flag alone mean the record reached intake', () => {

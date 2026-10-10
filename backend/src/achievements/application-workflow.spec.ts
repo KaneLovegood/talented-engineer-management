@@ -1,5 +1,6 @@
 import {
   canStartAnotherAttempt,
+  canSubmitApplication,
   hasSubmittedSuccessfully,
   isValidSubmittedAt,
   MAX_APPLICATION_ATTEMPTS_PER_CYCLE,
@@ -64,14 +65,24 @@ describe('resubmittable statuses', () => {
     );
   });
 
-  it('only persists the criteria-resubmission predicate for statuses that require it', () => {
-    expect(submissionPermissionFilter({ status: 'DRAFT' })).toEqual({});
-    expect(submissionPermissionFilter({ status: 'NEEDS_SUPPLEMENT' })).toEqual({});
-    expect(
-      submissionPermissionFilter({
-        requiresCriteriaResubmission: true,
-        status: 'PENDING',
-      }),
-    ).toEqual({ requiresCriteriaResubmission: true });
+  it('lets a submitted record be corrected and resubmitted without extra flags', () => {
+    expect(submissionPermissionFilter()).toEqual({});
+  });
+
+  it('allows submitting drafts, supplements and submitted records awaiting review', () => {
+    expect(canSubmitApplication({ status: 'DRAFT' })).toBe(true);
+    expect(canSubmitApplication({ status: 'NEEDS_SUPPLEMENT' })).toBe(true);
+    // Sinh viên được sửa hồ sơ đã nộp (VD: thêm thành tích mới) rồi nộp lại;
+    // backend đánh dấu resubmitCount để giảng viên thấy nhãn "Nộp lại".
+    expect(canSubmitApplication({ status: 'PENDING' })).toBe(true);
+    expect(canSubmitApplication({ status: 'PENDING', requiresCriteriaResubmission: true })).toBe(
+      true,
+    );
+  });
+
+  it('keeps decided records unsubmittable', () => {
+    for (const status of ['APPROVED', 'REJECTED', 'CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED']) {
+      expect(canSubmitApplication({ status })).toBe(false);
+    }
   });
 });

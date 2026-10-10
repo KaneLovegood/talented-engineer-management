@@ -195,6 +195,13 @@ export interface StudentApplication {
   hasSubmittedSuccessfully: boolean;
   /** False once the cycle's single re-application has already been used. */
   canReapply: boolean;
+  /**
+   * Số lần hồ sơ đã nộp bị sửa rồi nộp lại (0 với hồ sơ nộp mới).
+   * Giảng viên dùng cờ này để hiện nhãn "Nộp lại".
+   */
+  resubmitCount: number;
+  /** Thời điểm nộp lại gần nhất (null khi chưa từng nộp lại). */
+  lastResubmittedAt: string | null;
   currentStepId?: string | null;
   lastSavedAt?: string | null;
   submittedAt: string | null;

@@ -252,21 +252,9 @@ function StudentDashboardContent() {
   });
 
   const now = Date.now();
-  const openUnappliedCycles = cycles.filter((cycle) => {
+  const openCycles = cycles.filter((cycle) => {
     const isExpired = cycle.isExpired || now > new Date(cycle.applicationEndAt).getTime();
-    if (isExpired) {
-      return false;
-    }
-    const app = applications.find((a) => a.cycleId === cycle.id);
-    // If student has no application, the cycle is open
-    if (!app) {
-      return true;
-    }
-    // If student's application was REJECTED, the cycle re-appears so they can re-apply
-    if (app.status === 'REJECTED') {
-      return true;
-    }
-    return false;
+    return !isExpired;
   });
 
   return (
@@ -293,7 +281,7 @@ function StudentDashboardContent() {
             </Link>
           </div>
 
-          {openUnappliedCycles.length === 0 ? (
+          {openCycles.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <CalendarDays className="mx-auto mb-2 size-10 text-slate-400" />
               <p className="text-sm font-semibold text-slate-700">
@@ -305,7 +293,7 @@ function StudentDashboardContent() {
             </div>
           ) : (
             <div className="space-y-3">
-              {openUnappliedCycles.map((cycle) => (
+              {openCycles.map((cycle) => (
                 <article
                   key={cycle.id}
                   className="rounded-xl border border-[#EAEAEA] bg-white p-5 transition-all hover:border-slate-300 hover:bg-[#FBFBFA]/60 sm:p-6"

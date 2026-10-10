@@ -122,6 +122,17 @@ export class ApplicationEntity {
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
 
+  /**
+   * Số lần sinh viên sửa hồ sơ ĐÃ nộp rồi nộp lại (kể cả nộp lại bổ sung).
+   * Nộp lần đầu luôn là 0; giảng viên dùng cờ này để hiện nhãn "Nộp lại".
+   */
+  @Prop({ default: 0, min: 0, type: Number })
+  resubmitCount!: number;
+
+  /** Lần nộp lại gần nhất (null khi chưa từng nộp lại). */
+  @Prop({ default: null, type: Date })
+  lastResubmittedAt!: Date | null;
+
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;
 

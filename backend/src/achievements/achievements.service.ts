@@ -819,6 +819,8 @@ export class AchievementsService implements OnModuleInit {
         hasSubmittedSuccessfully: false,
         submittedAt: null,
         updatedAt: null,
+        resubmitCount: 0,
+        lastResubmittedAt: null,
         selections: [],
         applicationForm: null,
         paperReceivedAt: null,
@@ -1275,10 +1277,19 @@ export class AchievementsService implements OnModuleInit {
             sum + (Number(scoreCriterion(criterion as any, matches as any, policy).score) || 0)
           );
         }, 0);
+        // Nộp (kể cả nộp lại bổ sung) mở một vòng duyệt mới: xóa cờ
+        // NEEDS_SUPPLEMENT / APPROVED / REJECTED còn sót từ vòng trước để
+        // giảng viên duyệt lại từ đầu trên đúng tập minh chứng vừa nộp.
+        // Đặt sau mọi validation để hồ sơ nộp lỗi vẫn giữ nguyên cờ cũ.
+        await this.applicationAchievementModel.updateMany(
+          { applicationId: lockedApplication._id },
+          { $set: { reviewStatus: 'PENDING', reviewerComment: null } },
+          { session },
+        );
         const result = await this.applicationModel.findOneAndUpdate(
           {
             _id: lockedApplication._id,
-            ...submissionPermissionFilter(lockedApplication),
+            ...submissionPermissionFilter(),
             status: lockedApplication.status,
           },
           {
@@ -1294,7 +1305,12 @@ export class AchievementsService implements OnModuleInit {
               studentProfileSnapshot: lockedApplication.applicationForm,
               submittedAt: new Date(),
               totalScore: toDecimal128(Math.round(submitAutoTotal * 100) / 100),
+              // Hồ sơ từng nộp thành công rồi nộp lại (sửa + nộp lại, nộp lại
+              // bổ sung) thì đánh dấu để giảng viên thấy nhãn "Nộp lại".
+              // Nộp lần đầu giữ nguyên resubmitCount 0 / lastResubmittedAt null.
+              ...(lockedAlreadySubmitted ? { lastResubmittedAt: new Date() } : {}),
             },
+            $inc: { resubmitCount: lockedAlreadySubmitted ? 1 : 0 },
           },
           { returnDocument: 'after', session },
         );
@@ -2631,8 +2647,9 @@ export class AchievementsService implements OnModuleInit {
 
   /**
    * A record can be corrected while it is a draft, while a supplement is awaited,
-   * or while it is in review and the reviewer asked for changed criteria. A
-   * decided record never re-enters editing: it needs its own re-application.
+   * or while it is submitted and awaiting review (students may add newly earned
+   * achievements and resubmit). A decided record never re-enters editing: it
+   * needs its own re-application.
    */
   private isApplicationEditable(application: {
     requiresCriteriaResubmission?: boolean;
@@ -2641,10 +2658,8 @@ export class AchievementsService implements OnModuleInit {
     if (DRAFT_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)) {
       return true;
     }
-    return (
-      RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus) &&
-      application.requiresCriteriaResubmission === true
-    );
+    // PENDING: hồ sơ đã nộp chờ duyệt được sửa + nộp lại.
+    return application.status === 'PENDING';
   }
 
   /**
@@ -2765,6 +2780,27 @@ export class AchievementsService implements OnModuleInit {
     selections: Array<{ criterionCode: string; achievementIds: string[] }>,
     session: ClientSession,
   ): Promise<void> {
+    // Lưu nháp xóa/tạo lại toàn bộ links, nên phải mang theo kết luận review
+    // của giảng viên cho các minh chứng KHÔNG bị sinh viên thay đổi. Nếu
+    // không, chỉ một lần bấm "Lưu nháp" (kể cả auto-save khi chuyển bước)
+    // cũng đủ xóa cờ NEEDS_SUPPLEMENT + nhận xét, khiến nhãn "Cần bổ sung"
+    // phía sinh viên biến mất dù giảng viên chưa duyệt lại.
+    const previousLinks = await this.applicationAchievementModel
+      .find({ applicationId })
+      .select({ criterionCode: 1, reviewerComment: 1, reviewStatus: 1, sourceAchievementId: 1 })
+      .session(session)
+      .lean()
+      .exec();
+    const previousReviewByKey = new Map(
+      (previousLinks ?? []).map((link) => [
+        `${link.criterionCode}::${link.sourceAchievementId}`,
+        {
+          reviewStatus: link.reviewStatus as
+            'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT',
+          reviewerComment: (link.reviewerComment as string | null) ?? null,
+        },
+      ]),
+    );
     await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
     const rows: Array<Record<string, unknown>> = [];
     const criterionByCode = new Map(profile.map((criterion) => [criterion.code, criterion]));
@@ -2813,7 +2849,14 @@ export class AchievementsService implements OnModuleInit {
               checksum: file.checksum,
             })),
           },
-          reviewStatus: 'PENDING',
+          // Minh chứng mới (hoặc bị đổi sang tiêu chí khác) luôn chờ duyệt
+          // lại từ đầu; minh chứng giữ nguyên được giữ kết luận cũ.
+          reviewStatus:
+            previousReviewByKey.get(`${selection.criterionCode}::${achievementId}`)?.reviewStatus ??
+            'PENDING',
+          reviewerComment:
+            previousReviewByKey.get(`${selection.criterionCode}::${achievementId}`)
+              ?.reviewerComment ?? null,
         });
       }
     }
@@ -3026,6 +3069,10 @@ export class AchievementsService implements OnModuleInit {
       canReapply: application.status === 'REJECTED' && canStartAnotherAttempt(attemptNumber),
       requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
       submittedAt: application.submittedAt ? new Date(application.submittedAt).toISOString() : null,
+      resubmitCount: application.resubmitCount ?? 0,
+      lastResubmittedAt: application.lastResubmittedAt
+        ? new Date(application.lastResubmittedAt).toISOString()
+        : null,
       submissionMethod: application.submissionMethod ?? 'ONLINE',
       updatedAt: application.updatedAt ? new Date(application.updatedAt).toISOString() : null,
       selections,
@@ -4273,6 +4320,8 @@ export class AchievementsService implements OnModuleInit {
         rank: app.rank,
         requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
         submittedAt: app.submittedAt?.toISOString() ?? null,
+        resubmitCount: app.resubmitCount ?? 0,
+        lastResubmittedAt: app.lastResubmittedAt?.toISOString() ?? null,
         updatedAt: app.updatedAt?.toISOString() ?? null,
       });
     }
@@ -4426,6 +4475,8 @@ export class AchievementsService implements OnModuleInit {
       decisionEffect: app.decisionEffect ?? null,
       requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
       submittedAt: app.submittedAt?.toISOString() ?? null,
+      resubmitCount: app.resubmitCount ?? 0,
+      lastResubmittedAt: app.lastResubmittedAt?.toISOString() ?? null,
       updatedAt: app.updatedAt?.toISOString() ?? null,
       criteria: criteria.map((c) => ({
         id: c._id,
@@ -6058,6 +6109,7 @@ export class AchievementsService implements OnModuleInit {
       applicationId,
       supplementAchievements.map((item) => ({
         comment: item.reviewerComment ?? null,
+        criterionCode: item.criterionCode,
         criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
       })),
     );

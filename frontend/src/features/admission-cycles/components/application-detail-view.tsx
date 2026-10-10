@@ -884,6 +884,19 @@ export function ApplicationDetailView() {
                 ? progressPill.label
                 : statusDisplayNames[detail.status] || detail.status}
             </span>
+            {(detail.resubmitCount ?? 0) > 0 && (
+              <span
+                title={`Sinh viên đã sửa và nộp lại hồ sơ này ${detail.resubmitCount} lần${
+                  detail.lastResubmittedAt
+                    ? `, lần cuối lúc ${formatDateTime(detail.lastResubmittedAt)}`
+                    : ''
+                }.`}
+                className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-800"
+              >
+                Hồ sơ nộp lại
+                {(detail.resubmitCount ?? 0) > 1 ? ` (lần ${detail.resubmitCount})` : ''}
+              </span>
+            )}
             <Button
               type="button"
               disabled={!canFinishReview || finishReviewMutation.isPending}

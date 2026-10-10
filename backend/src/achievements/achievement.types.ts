@@ -195,6 +195,13 @@ export interface StudentApplicationResponse {
   canReapply: boolean;
   submittedAt: string | null;
   updatedAt: string | null;
+  /**
+   * Số lần hồ sơ đã nộp bị sửa rồi nộp lại (0 với hồ sơ nộp mới).
+   * Giảng viên dùng cờ này để hiện nhãn "Nộp lại".
+   */
+  resubmitCount: number;
+  /** Thời điểm nộp lại gần nhất (null khi chưa từng nộp lại). */
+  lastResubmittedAt: string | null;
   selections: Array<{
     criterionCode: string;
     achievementIds: string[];

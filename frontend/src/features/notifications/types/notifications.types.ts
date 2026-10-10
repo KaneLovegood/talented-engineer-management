@@ -1,3 +1,9 @@
+export interface SupplementDetail {
+  criterionCode?: string;
+  criterionName: string;
+  comment?: string | null;
+}
+
 export interface NotificationData {
   cycleId?: string;
   applicationId?: string;
@@ -12,6 +18,8 @@ export interface NotificationData {
   programName?: string;
   cycleName?: string;
   studentName?: string;
+  supplementItems?: string[];
+  supplementDetails?: SupplementDetail[];
   [key: string]: unknown;
 }
 

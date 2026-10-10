@@ -298,7 +298,7 @@ export class NotificationsService implements OnModuleInit {
 
   async notifyApplicationNeedsSupplement(
     applicationId: string,
-    items: Array<{ criterionName: string; comment?: string | null }>,
+    items: Array<{ criterionCode?: string; criterionName: string; comment?: string | null }>,
   ): Promise<void> {
     const app = await this.applicationModel.findById(applicationId).lean().exec();
     if (!app) {
@@ -331,6 +331,11 @@ export class NotificationsService implements OnModuleInit {
           applicationId: app._id,
           cycleId: app.evaluationCycleId,
           programName,
+          supplementDetails: items.map((item) => ({
+            comment: item.comment ?? null,
+            criterionCode: item.criterionCode ?? null,
+            criterionName: item.criterionName,
+          })),
           supplementItems: items.map((item) => item.criterionName),
         },
         message,

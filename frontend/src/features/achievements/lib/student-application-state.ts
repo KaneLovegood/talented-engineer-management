@@ -246,7 +246,8 @@ function isModeEditable(mode: StudentApplicationMode, needsCriteriaResubmission:
 
 function resolveInitialStep(mode: StudentApplicationMode): 1 | 2 | 4 {
   switch (mode) {
-    case 'CRITERIA_RESUBMISSION': {
+    case 'CRITERIA_RESUBMISSION':
+    case 'SUPPLEMENT': {
       return 2;
     }
     case 'DRAFT':

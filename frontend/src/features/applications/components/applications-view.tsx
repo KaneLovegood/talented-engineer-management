@@ -2483,6 +2483,20 @@ function StudentApplicationsView() {
                               >
                                 <Edit className="mr-1.5 size-3.5" /> Tiếp tục nộp hồ sơ
                               </Button>
+                            ) : app.status === 'NEEDS_SUPPLEMENT' ? (
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  const targetId = app.id ?? app.cycleId;
+                                  router.push(
+                                    `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
+                                  );
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                className="h-8 animate-pulse bg-orange-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-orange-700"
+                              >
+                                <FileText className="mr-1.5 size-3.5" /> Bổ sung hồ sơ
+                              </Button>
                             ) : (
                               <Button
                                 size="sm"

@@ -1657,17 +1657,35 @@ export function AdmissionCycleApplicationsView() {
                           : totalScoreValue;
 
                         return (
-                          <tr key={app.id} className="bg-surface">
+                          <tr
+                            key={app.id}
+                            onClick={() => {
+                              router.push(
+                                `/dashboard/admission-cycles/${cycleId}/applications/${app.id}`,
+                              );
+                            }}
+                            title={`Mở trang chấm chi tiết của ${app.studentName || 'sinh viên'}`}
+                            className="bg-surface cursor-pointer transition-colors hover:bg-slate-50"
+                          >
                             {/* STT */}
                             <td className="px-3 py-3.5 text-center font-mono text-xs text-slate-400">
                               {index + 1}
                             </td>
 
-                            {/* Sinh viên */}
+                            {/* Sinh viên (bấm tên để mở trang chấm chi tiết) */}
                             <td className="px-4 py-3.5 text-left">
-                              <div className="font-semibold text-slate-900">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  router.push(
+                                    `/dashboard/admission-cycles/${cycleId}/applications/${app.id}`,
+                                  );
+                                }}
+                                title={`Mở trang chấm chi tiết của ${app.studentName || 'sinh viên'}`}
+                                className="hover:text-accent cursor-pointer text-left font-semibold text-slate-900 transition-colors hover:underline"
+                              >
                                 {app.studentName || 'Sinh viên'}
-                              </div>
+                              </button>
                               <div className="font-mono text-xs text-slate-500">
                                 {app.studentCode && app.studentCode !== '—'
                                   ? `MSSV: ${app.studentCode}`
@@ -1823,6 +1841,19 @@ export function AdmissionCycleApplicationsView() {
                                   {app.requiresCriteriaResubmission && (
                                     <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
                                       Cần nộp lại tiêu chí
+                                    </span>
+                                  )}
+                                  {(app.resubmitCount ?? 0) > 0 && (
+                                    <span
+                                      title={`Sinh viên đã sửa và nộp lại hồ sơ này ${app.resubmitCount} lần${
+                                        app.lastResubmittedAt
+                                          ? `, lần cuối lúc ${formatDateTime(app.lastResubmittedAt)}`
+                                          : ''
+                                      }.`}
+                                      className="rounded border border-violet-200 bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-800"
+                                    >
+                                      Nộp lại
+                                      {(app.resubmitCount ?? 0) > 1 ? ` ×${app.resubmitCount}` : ''}
                                     </span>
                                   )}
                                 </div>
@@ -2255,6 +2286,21 @@ export function AdmissionCycleApplicationsView() {
                           >
                             {statusDisplayNames[detail?.status] || detail?.status}
                           </span>
+                          {(detail?.resubmitCount ?? 0) > 0 && (
+                            <span
+                              title={`Sinh viên đã sửa và nộp lại hồ sơ này ${detail?.resubmitCount} lần${
+                                detail?.lastResubmittedAt
+                                  ? `, lần cuối lúc ${formatDateTime(detail.lastResubmittedAt)}`
+                                  : ''
+                              }.`}
+                              className="ml-2 inline-block rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800"
+                            >
+                              Hồ sơ nộp lại
+                              {(detail?.resubmitCount ?? 0) > 1
+                                ? ` (lần ${detail?.resubmitCount})`
+                                : ''}
+                            </span>
+                          )}
                         </div>
 
                         {detail?.status === 'APPROVED' &&
