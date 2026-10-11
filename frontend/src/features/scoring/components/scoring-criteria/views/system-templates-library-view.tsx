@@ -4,13 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
   CheckCircle2,
+  ClipboardList,
   Copy,
   Eye,
   MoreVertical,
   Plus,
   Power,
   RotateCcw,
-  Search,
   Trash2,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
@@ -25,6 +25,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { FilterCard } from '@/components/ui/filter-card';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   activateRuleSet,
@@ -212,105 +214,75 @@ export function SystemTemplatesLibraryView({
   return (
     <Page>
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <BookOpen className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-              Thư viện mẫu
-            </h1>
-          </div>
-        </div>
-        {canManageSystemTemplates && (
-          <Button
-            type="button"
-            onClick={onCreateSystemTemplate}
-            title="Tạo mẫu hệ thống mới"
-            aria-label="Tạo mẫu hệ thống mới"
-            className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-          >
-            <Plus className="size-5" />
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        icon={ClipboardList}
+        title="Tiêu chí đánh giá"
+        subtitle="Quản lý danh sách và cấu hình các bộ tiêu chí đánh giá Kỹ sư Tài năng"
+        actions={
+          canManageSystemTemplates ? (
+            <Button
+              type="button"
+              onClick={onCreateSystemTemplate}
+              title="Tạo mẫu hệ thống mới"
+              aria-label="Tạo mẫu hệ thống mới"
+              className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+            >
+              <Plus className="size-3.5" />
+              <span>Tạo mẫu hệ thống</span>
+            </Button>
+          ) : null
+        }
+      />
 
       {topNav}
 
       {/* Filter Card */}
-      <section className="mt-6 rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-            Bộ lọc tìm kiếm
-          </span>
-          {isFilterActive && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleResetFilters}
-              className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
-            >
-              <RotateCcw className="size-3" />
-              Xóa bộ lọc
-            </Button>
-          )}
+      <FilterCard
+        className="mt-6"
+        isFiltered={isFilterActive}
+        onReset={handleResetFilters}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Tìm theo tên mẫu, mã mẫu hoặc mô tả..."
+        searchAriaLabel="Tìm kiếm bộ tiêu chí mẫu"
+        searchClassName={canManageSystemTemplates ? 'lg:col-span-6' : 'lg:col-span-9'}
+      >
+        {/* Kind Select */}
+        <div className="lg:col-span-3">
+          <select
+            value={selectedKind}
+            onChange={(e) =>
+              setSelectedKind(e.target.value as 'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION')
+            }
+            aria-label="Lọc theo loại quy trình"
+            className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 px-3 text-xs transition-colors focus:bg-white focus:outline-none"
+          >
+            <option value="ALL">Tất cả loại quy trình</option>
+            <option value="ADMISSION">Xét tuyển KSTN</option>
+            <option value="PROMOTION">Sàng lọc KSTN</option>
+            <option value="COMPLETION">Tốt nghiệp KSTN</option>
+          </select>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-          {/* Search Input */}
-          <div className="relative sm:col-span-2 lg:col-span-6">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo tên mẫu, mã mẫu hoặc mô tả..."
-              aria-label="Tìm kiếm bộ tiêu chí mẫu"
-              className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          {/* Kind Select */}
+        {/* Status Select (Admin only) */}
+        {canManageSystemTemplates && (
           <div className="lg:col-span-3">
             <select
-              value={selectedKind}
+              value={selectedStatus}
               onChange={(e) =>
-                setSelectedKind(e.target.value as 'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION')
+                setSelectedStatus(e.target.value as 'ALL' | 'PUBLISHED' | 'DRAFT' | 'INACTIVE')
               }
-              aria-label="Lọc theo loại quy trình"
+              aria-label="Lọc theo trạng thái"
               className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 px-3 text-xs transition-colors focus:bg-white focus:outline-none"
             >
-              <option value="ALL">Tất cả loại quy trình</option>
-              <option value="ADMISSION">Xét tuyển KSTN</option>
-              <option value="PROMOTION">Sàng lọc KSTN</option>
-              <option value="COMPLETION">Tốt nghiệp KSTN</option>
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="PUBLISHED">Đang hoạt động</option>
+              <option value="DRAFT">Bản nháp</option>
+              <option value="INACTIVE">Dừng hoạt động</option>
             </select>
           </div>
-
-          {/* Status Select (Admin only) */}
-          {canManageSystemTemplates && (
-            <div className="lg:col-span-3">
-              <select
-                value={selectedStatus}
-                onChange={(e) =>
-                  setSelectedStatus(e.target.value as 'ALL' | 'PUBLISHED' | 'DRAFT' | 'INACTIVE')
-                }
-                aria-label="Lọc theo trạng thái"
-                className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 px-3 text-xs transition-colors focus:bg-white focus:outline-none"
-              >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="PUBLISHED">Đang hoạt động</option>
-                <option value="DRAFT">Bản nháp</option>
-                <option value="INACTIVE">Dừng hoạt động</option>
-              </select>
-            </div>
-          )}
-        </div>
-      </section>
+        )}
+      </FilterCard>
 
       {/* Loading Skeleton */}
       {isLoading && <TableSkeleton className="mt-6" label="Đang tải thư viện mẫu..." rows={4} />}

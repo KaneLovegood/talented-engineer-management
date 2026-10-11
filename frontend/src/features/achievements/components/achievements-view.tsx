@@ -7,9 +7,12 @@ import {
   ChevronDown,
   FileBadge,
   Filter,
+  GraduationCap,
+  Paperclip,
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -63,13 +66,30 @@ export function AchievementsView() {
   const achievementTypes = achievementTypesQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [yearFilter, setYearFilter] = useState('ALL');
+  const [evidenceFilter, setEvidenceFilter] = useState('ALL');
   const [issuedFrom, setIssuedFrom] = useState('');
   const [issuedTo, setIssuedTo] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const evidenceSaver = useSaveAchievement();
 
-  const activeFiltersCount = (typeFilter !== 'ALL' ? 1 : 0) + (issuedFrom || issuedTo ? 1 : 0);
+  const activeFiltersCount =
+    (searchQuery.trim() ? 1 : 0) +
+    (typeFilter !== 'ALL' ? 1 : 0) +
+    (yearFilter !== 'ALL' ? 1 : 0) +
+    (evidenceFilter !== 'ALL' ? 1 : 0) +
+    (issuedFrom || issuedTo ? 1 : 0);
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setTypeFilter('ALL');
+    setYearFilter('ALL');
+    setEvidenceFilter('ALL');
+    setIssuedFrom('');
+    setIssuedTo('');
+  };
 
   const updateMutation = useMutation({
     mutationFn: ({ id, input }: { id: string; input: AchievementInput }) =>
@@ -130,14 +150,30 @@ export function AchievementsView() {
   const filteredAchievements = useMemo(
     () =>
       achievements.filter((achievement) => {
-        const issuedDate = achievement.issuedDate.slice(0, 10);
-        return (
-          (typeFilter === 'ALL' || achievement.achievementType.id === typeFilter) &&
-          (!issuedFrom || issuedDate >= issuedFrom) &&
-          (!issuedTo || issuedDate <= issuedTo)
-        );
+        const issuedDate = achievement.issuedDate ? achievement.issuedDate.slice(0, 10) : '';
+        const matchesType = typeFilter === 'ALL' || achievement.achievementType?.id === typeFilter;
+        const matchesDate =
+          (!issuedFrom || issuedDate >= issuedFrom) && (!issuedTo || issuedDate <= issuedTo);
+
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+          !q ||
+          (achievement.title && achievement.title.toLowerCase().includes(q)) ||
+          (achievement.achievementType?.name &&
+            achievement.achievementType.name.toLowerCase().includes(q)) ||
+          (achievement.issuer && achievement.issuer.toLowerCase().includes(q));
+
+        const matchesYear =
+          yearFilter === 'ALL' || String(achievement.achievementYear ?? 1) === yearFilter;
+
+        const matchesEvidence =
+          evidenceFilter === 'ALL' ||
+          (evidenceFilter === 'HAS_EVIDENCE' && (achievement.evidence?.length ?? 0) > 0) ||
+          (evidenceFilter === 'NO_EVIDENCE' && (achievement.evidence?.length ?? 0) === 0);
+
+        return matchesType && matchesDate && matchesSearch && matchesYear && matchesEvidence;
       }),
-    [achievements, issuedFrom, issuedTo, typeFilter],
+    [achievements, issuedFrom, issuedTo, typeFilter, searchQuery, yearFilter, evidenceFilter],
   );
 
   async function save(input: AchievementInput, id?: string) {
@@ -252,7 +288,29 @@ export function AchievementsView() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Search input */}
+              <div className="relative w-48 sm:w-64">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm thành tích, đơn vị..."
+                  className="h-9 w-full rounded-[9px] border border-[#E4E8EF] bg-white pr-7 pl-8.5 text-xs font-medium text-slate-700 shadow-xs transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:text-slate-600"
+                    title="Xóa tìm kiếm"
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
+              </div>
+
               <Button
                 type="button"
                 variant="outline"
@@ -295,6 +353,22 @@ export function AchievementsView() {
           {activeFiltersCount > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-slate-500">Đang lọc theo:</span>
+              {searchQuery.trim() && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                  <span>Từ khóa:</span>
+                  <strong className="font-semibold text-blue-900">
+                    &quot;{searchQuery.trim()}&quot;
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="ml-0.5 grid size-3.5 place-items-center rounded-full text-blue-600 hover:bg-blue-200"
+                    title="Bỏ tìm kiếm"
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                </span>
+              )}
               {typeFilter !== 'ALL' && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
                   <span>Loại:</span>
@@ -306,6 +380,36 @@ export function AchievementsView() {
                     onClick={() => setTypeFilter('ALL')}
                     className="ml-0.5 grid size-3.5 place-items-center rounded-full text-blue-600 hover:bg-blue-200"
                     title="Bỏ lọc loại thành tích"
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                </span>
+              )}
+              {yearFilter !== 'ALL' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                  <span>Năm KSTN:</span>
+                  <strong className="font-semibold text-blue-900">Năm {yearFilter}</strong>
+                  <button
+                    type="button"
+                    onClick={() => setYearFilter('ALL')}
+                    className="ml-0.5 grid size-3.5 place-items-center rounded-full text-blue-600 hover:bg-blue-200"
+                    title="Bỏ lọc năm KSTN"
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                </span>
+              )}
+              {evidenceFilter !== 'ALL' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                  <span>Minh chứng:</span>
+                  <strong className="font-semibold text-blue-900">
+                    {evidenceFilter === 'HAS_EVIDENCE' ? 'Có minh chứng' : 'Chưa có minh chứng'}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setEvidenceFilter('ALL')}
+                    className="ml-0.5 grid size-3.5 place-items-center rounded-full text-blue-600 hover:bg-blue-200"
+                    title="Bỏ lọc minh chứng"
                   >
                     <X className="size-2.5" />
                   </button>
@@ -333,11 +437,7 @@ export function AchievementsView() {
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setTypeFilter('ALL');
-                  setIssuedFrom('');
-                  setIssuedTo('');
-                }}
+                onClick={handleResetFilters}
                 className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline"
               >
                 Xóa tất cả bộ lọc
@@ -348,7 +448,7 @@ export function AchievementsView() {
           {/* Collapsible Modern Filter Panel */}
           {isFilterOpen && (
             <div className="animate-in fade-in mb-4 rounded-[14px] border border-[#E4E8EF] bg-white p-3.5 shadow-xs duration-150 sm:p-4">
-              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {/* 1. Loại thành tích */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
@@ -372,11 +472,54 @@ export function AchievementsView() {
                   </div>
                 </div>
 
-                {/* 2. Từ ngày */}
+                {/* 2. Năm KSTN */}
+                <div>
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <GraduationCap className="size-3.5 text-slate-400" />
+                    <span>Năm KSTN</span>
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={yearFilter}
+                      onChange={(event) => setYearFilter(event.target.value)}
+                      className="h-10 w-full cursor-pointer appearance-none truncate rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                    >
+                      <option value="ALL">Tất cả các năm</option>
+                      <option value="1">Năm 1</option>
+                      <option value="2">Năm 2</option>
+                      <option value="3">Năm 3</option>
+                      <option value="4">Năm 4</option>
+                      <option value="5">Năm 5</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+                  </div>
+                </div>
+
+                {/* 3. Tệp minh chứng */}
+                <div>
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <Paperclip className="size-3.5 text-slate-400" />
+                    <span>Minh chứng</span>
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={evidenceFilter}
+                      onChange={(event) => setEvidenceFilter(event.target.value)}
+                      className="h-10 w-full cursor-pointer appearance-none truncate rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                    >
+                      <option value="ALL">Tất cả</option>
+                      <option value="HAS_EVIDENCE">Có tệp đính kèm</option>
+                      <option value="NO_EVIDENCE">Chưa có tệp</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+                  </div>
+                </div>
+
+                {/* 4. Từ ngày */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <Calendar className="size-3.5 text-slate-400" />
-                    <span>Từ ngày</span>
+                    <span>Từ ngày cấp</span>
                   </label>
                   <DateInput
                     value={issuedFrom}
@@ -386,11 +529,11 @@ export function AchievementsView() {
                   />
                 </div>
 
-                {/* 3. Đến ngày */}
+                {/* 6. Đến ngày */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <Calendar className="size-3.5 text-slate-400" />
-                    <span>Đến ngày</span>
+                    <span>Đến ngày cấp</span>
                   </label>
                   <DateInput
                     value={issuedTo}
@@ -413,11 +556,7 @@ export function AchievementsView() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => {
-                      setTypeFilter('ALL');
-                      setIssuedFrom('');
-                      setIssuedTo('');
-                    }}
+                    onClick={handleResetFilters}
                     className="h-8 gap-1.5 rounded-[7px] text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                   >
                     <RotateCcw className="size-3.5" />
@@ -448,6 +587,8 @@ export function AchievementsView() {
           ) : (
             <AchievementsList
               achievements={filteredAchievements}
+              totalCount={achievements.length}
+              onResetFilters={handleResetFilters}
               busyId={busyId}
               uploads={evidenceSaver.uploads}
               onDelete={remove}

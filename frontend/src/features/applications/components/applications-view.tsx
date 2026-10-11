@@ -23,6 +23,7 @@ import {
   Printer,
   Search,
   Sparkles,
+  Trash2,
   X,
   XCircle,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   type ApplicationReviewDecision,
@@ -42,6 +44,7 @@ import {
   reviewApplicationAchievement,
   type ReviewerApplicationsPageResult,
   updateReviewerApplicationStatus,
+  withdrawApplication,
 } from '@/features/achievements/api/achievements.api';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
@@ -71,6 +74,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
 import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
 import { useDebounce } from '@/hooks/use-debounce';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { cn, formatDate } from '@/lib/utils';
 
@@ -2267,6 +2271,7 @@ function StudentApplicationsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const { user } = useRbac();
   const cycleIdParam = searchParams.get('cycleId');
   const idParam = searchParams.get('id');
 
@@ -2285,6 +2290,37 @@ function StudentApplicationsView() {
     cycleId: cycleIdParam,
     id: idParam,
     isPending: isPendingApps,
+  });
+
+  const [withdrawTargetCycleId, setWithdrawTargetCycleId] = useState<string | null>(null);
+
+  const withdrawDraftMutation = useMutation({
+    mutationFn: (targetCycleId: string) => withdrawApplication(targetCycleId),
+    onSuccess: async (_, targetCycleId) => {
+      if (typeof window !== 'undefined') {
+        try {
+          if (user?.id) {
+            localStorage.removeItem(`kstn_app_draft_${targetCycleId}_${user.id}`);
+          }
+          localStorage.removeItem(`kstn_app_draft_${targetCycleId}_anon`);
+        } catch {}
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.applications(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(targetCycleId),
+        }),
+      ]);
+      notification.success('Đã hủy bản nháp hồ sơ xét tuyển.');
+      setWithdrawTargetCycleId(null);
+    },
+    onError: (error) => {
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể hủy bản nháp. Vui lòng thử lại sau.' }),
+      );
+    },
   });
 
   const handleBackToList = () => {
@@ -2473,16 +2509,28 @@ function StudentApplicationsView() {
                           </td>
                           <td className="px-4 py-3.5 text-center">
                             {app.status === 'DRAFT' ? (
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
-                                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                                }}
-                                className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-2xs"
-                              >
-                                <Edit className="mr-1.5 size-3.5" /> Tiếp tục nộp hồ sơ
-                              </Button>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-2xs"
+                                >
+                                  <Edit className="mr-1.5 size-3.5" /> Tiếp tục nộp
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setWithdrawTargetCycleId(app.cycleId)}
+                                  disabled={withdrawDraftMutation.isPending}
+                                  className="h-8 border-rose-200 px-2.5 text-xs font-semibold text-rose-600 shadow-2xs hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                                  title="Hủy bản nháp này"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
                             ) : app.status === 'NEEDS_SUPPLEMENT' ? (
                               <Button
                                 size="sm"
@@ -2523,6 +2571,23 @@ function StudentApplicationsView() {
             </div>
           )}
         </section>
+
+        {/* Confirmation Modal for Withdrawing Draft */}
+        <ConfirmationModal
+          isOpen={Boolean(withdrawTargetCycleId)}
+          onClose={() => setWithdrawTargetCycleId(null)}
+          onConfirm={() => {
+            if (withdrawTargetCycleId) {
+              withdrawDraftMutation.mutate(withdrawTargetCycleId);
+            }
+          }}
+          isLoading={withdrawDraftMutation.isPending}
+          variant="destructive"
+          title="Xác nhận hủy bản nháp hồ sơ"
+          description="Bạn có chắc chắn muốn hủy bản nháp hồ sơ xét tuyển này không? Dữ liệu bạn đang điền cho đợt tuyển sinh này sẽ bị xóa. Các thành tích và minh chứng cá nhân trong kho của bạn vẫn được giữ nguyên an toàn."
+          confirmText="Hủy bản nháp"
+          cancelText="Giữ lại"
+        />
       </div>
     </main>
   );

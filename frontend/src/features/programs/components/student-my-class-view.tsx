@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { myClassQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -36,16 +37,25 @@ export function StudentMyClassView() {
   return (
     <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Page Title */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
-              <UsersRound className="text-accent size-7 shrink-0 sm:size-8" />
-              <span>Lớp của tôi</span>
-            </h1>
-            <p className="mt-1 text-xs text-slate-600 sm:text-sm">Thông tin lớp Kỹ Sư Tài Năng</p>
-          </div>
-        </div>
+        {/* Page Header */}
+        <PageHeader
+          icon={UsersRound}
+          title="Lớp học của tôi"
+          subtitle="Thông tin lớp sinh hoạt KSTN, ban cán sự và chương trình đào tạo"
+          actions={
+            myClass ? (
+              <Link href="/dashboard/my-class/members">
+                <Button
+                  variant="outline"
+                  className="h-8 gap-1.5 border-slate-300 px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                >
+                  <Users className="size-3.5" />
+                  <span>Bạn cùng lớp</span>
+                </Button>
+              </Link>
+            ) : null
+          }
+        />
 
         {/* Class Enrollment Status Section */}
         <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">

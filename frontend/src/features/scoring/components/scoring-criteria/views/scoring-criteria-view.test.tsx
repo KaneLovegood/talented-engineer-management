@@ -75,11 +75,13 @@ vi.mock('@/features/scoring/api/scoring.api', async (importOriginal) => ({
 
 vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
   criteriaQueryOptions: () => ({ queryKey: ['criteria'] }),
+  ruleSetFormTemplateQueryOptions: () => ({ queryKey: ['rule-set-form-template'] }),
   ruleSetQueryOptions: () => ({ queryKey: ['rule-set'] }),
   ruleSetsQueryOptions: () => ({ queryKey: ['rule-sets'] }),
   scoringQueryKeys: {
     all: ['scoring'],
     criteria: (id: string) => ['criteria', id],
+    ruleSetFormTemplate: (id: string) => ['rule-set-form-template', id],
     ruleSetsRoot: () => ['rule-sets'],
     systemTemplates: () => ['system-templates'],
     systemTemplatesManagement: () => ['system-templates-management'],

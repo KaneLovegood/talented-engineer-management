@@ -123,6 +123,8 @@ import {
   type ApplicationDocument,
   ApplicationEntity,
   type ApplicationStatus,
+  type AttachedAchievement,
+  isApplicationAchievementsMigrated,
 } from './schemas/application.schema';
 import {
   type ApplicationAchievementDocument,
@@ -514,6 +516,82 @@ export class AchievementsService implements OnModuleInit {
         },
       })),
     );
+    await this.backfillUnmigratedApplications();
+  }
+
+  private async backfillUnmigratedApplications(): Promise<void> {
+    try {
+      if (typeof this.applicationModel?.find !== 'function') {
+        return;
+      }
+      const unmigratedApps = await this.applicationModel
+        .find({
+          $or: [
+            { attachedAchievementsMigratedAt: null },
+            { attachedAchievementsMigratedAt: { $exists: false } },
+            { attachedAchievements: { $exists: false } },
+          ],
+        })
+        .lean()
+        .exec();
+
+      if (!unmigratedApps || unmigratedApps.length === 0) {
+        return;
+      }
+
+      this.logger.log(
+        `Phát hiện ${unmigratedApps.length} hồ sơ chưa migrate attachedAchievements. Đang tự động backfill...`,
+      );
+
+      const appIds = unmigratedApps.map((a) => a._id);
+      const legacyItems = ((await this.applicationAchievementModel
+        .find({ applicationId: { $in: appIds } })
+        .lean()
+        .exec()) || []) as any[];
+
+      const legacyByAppId = new Map<string, any[]>();
+      for (const item of legacyItems) {
+        const list = legacyByAppId.get(item.applicationId) || [];
+        list.push(item);
+        legacyByAppId.set(item.applicationId, list);
+      }
+
+      for (const app of unmigratedApps) {
+        const items = legacyByAppId.get(app._id) || [];
+        const seenPairs = new Set<string>();
+        const attachedRows: any[] = [];
+        for (const item of items) {
+          const pairKey = `${item.criterionCode}_${item.sourceAchievementId}`;
+          if (seenPairs.has(pairKey)) {
+            continue;
+          }
+          seenPairs.add(pairKey);
+          attachedRows.push({
+            _id: String(item._id ?? uuidv7()),
+            sourceAchievementId: String(item.sourceAchievementId),
+            criterionCode: String(item.criterionCode),
+            achievementSnapshot: (item.achievementSnapshot ?? {}) as Record<string, unknown>,
+            reviewStatus: item.reviewStatus ?? 'PENDING',
+            reviewerComment: item.reviewerComment ?? null,
+            createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+          });
+        }
+
+        await this.applicationModel.updateOne(
+          { _id: app._id },
+          {
+            $set: {
+              attachedAchievements: attachedRows,
+              attachedAchievementsMigratedAt: new Date(),
+            },
+          },
+        );
+      }
+
+      this.logger.log(`Tự động backfill thành công ${unmigratedApps.length} hồ sơ.`);
+    } catch (err) {
+      this.logger.error('Lỗi khi tự động backfill hồ sơ chưa migrate attachedAchievements:', err);
+    }
   }
 
   async listTypes(user: AuthUser): Promise<AchievementTypeResponse[]> {
@@ -1010,6 +1088,8 @@ export class AchievementsService implements OnModuleInit {
                 lastSavedAt: new Date(),
                 status: draftStatus,
                 submissionMethod,
+                attachedAchievements: [],
+                attachedAchievementsMigratedAt: new Date(),
               },
             ],
             { session },
@@ -1088,7 +1168,7 @@ export class AchievementsService implements OnModuleInit {
         achievementIds: string[];
         criterionCode: string;
       }> | null) ?? null;
-    const submissionSelections = draftSelections ?? (await this.linkSelectionsOf(application._id));
+    const submissionSelections = draftSelections ?? (await this.linkSelectionsOf(application));
     const rawForm = (
       draftSelections
         ? ((application as any).draftApplicationForm ?? application.applicationForm ?? {})
@@ -1195,11 +1275,13 @@ export class AchievementsService implements OnModuleInit {
             message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại hồ sơ.',
           });
         }
-        const currentLinks = await this.applicationAchievementModel
-          .find({ applicationId: lockedApplication._id })
-          .session(session)
-          .lean()
-          .exec();
+        const currentLinks = isApplicationAchievementsMigrated(lockedApplication)
+          ? ((lockedApplication.attachedAchievements ?? []) as any[])
+          : await this.applicationAchievementModel
+              .find({ applicationId: lockedApplication._id })
+              .session(session)
+              .lean()
+              .exec();
 
         // Nội dung nộp trong transaction: bản nháp đã khóa, hoặc bản đã nộp
         // hiện hành khi không còn nháp tách biệt (client cũ).
@@ -1261,6 +1343,53 @@ export class AchievementsService implements OnModuleInit {
                 .exec()
             : null;
         const policy = version?.scoringPolicy ?? 'LEGACY';
+
+        // Pre-fetch files for ONLINE submissions in batch to eliminate N+1 queries
+        const linkAchievementFilesBySourceId = new Map<string, Array<{ fileId: string }>>();
+        const validFileIdSet = new Set<string>();
+
+        if (
+          lockedApplication.submissionMethod === 'ONLINE' &&
+          typeof this.achievementFileModel?.find === 'function'
+        ) {
+          const allSourceIds = [
+            ...new Set(
+              submissionLines
+                .map((l: any) => l.sourceAchievementId)
+                .filter((id: any): id is string => Boolean(id)),
+            ),
+          ];
+          if (allSourceIds.length > 0) {
+            const allLinkFiles = await this.achievementFileModel
+              .find({ achievementId: { $in: allSourceIds }, deletedAt: null })
+              .session(session)
+              .lean()
+              .exec();
+
+            for (const lf of allLinkFiles || []) {
+              const list = linkAchievementFilesBySourceId.get(lf.achievementId) || [];
+              list.push(lf as any);
+              linkAchievementFilesBySourceId.set(lf.achievementId, list);
+            }
+
+            const allFileIds = [...new Set((allLinkFiles || []).map((lf: any) => lf.fileId))];
+            if (allFileIds.length > 0) {
+              const validFiles = await this.fileModel
+                .find({
+                  _id: { $in: allFileIds },
+                  deletedAt: null,
+                  $or: [{ uploadedByUserId: user.id }, { uploadedBy: user.id }],
+                })
+                .session(session)
+                .lean()
+                .exec();
+
+              for (const vf of validFiles || []) {
+                validFileIdSet.add(vf._id);
+              }
+            }
+          }
+        }
 
         // Validate each declaration being submitted (bản nháp đã khóa, không
         // phải bản đã nộp cũ).
@@ -1355,12 +1484,15 @@ export class AchievementsService implements OnModuleInit {
 
           // 2. Evidence file check for ONLINE submissions
           if (lockedApplication.submissionMethod === 'ONLINE') {
-            const linkFiles = await this.achievementFileModel
-              .find({ achievementId: link.sourceAchievementId, deletedAt: null })
-              .session(session)
-              .lean()
-              .exec();
-            if (!linkFiles.length) {
+            let linkFiles = linkAchievementFilesBySourceId.get(link.sourceAchievementId);
+            if (!linkFiles) {
+              linkFiles = await this.achievementFileModel
+                .find({ achievementId: link.sourceAchievementId, deletedAt: null })
+                .session(session)
+                .lean()
+                .exec();
+            }
+            if (!linkFiles?.length) {
               throw new BadRequestException({
                 code: 'CRITERION_EVIDENCE_REQUIRED',
                 criterionCode: criterion.code,
@@ -1368,23 +1500,26 @@ export class AchievementsService implements OnModuleInit {
                 message: `Tiêu chí "${criterion.name}" chưa có tệp minh chứng hợp lệ.`,
               });
             }
-            const fileIds = linkFiles.map((f) => f.fileId);
-            const validFiles = await this.fileModel
-              .find({
-                _id: { $in: fileIds },
-                deletedAt: null,
-                $or: [{ uploadedByUserId: user.id }, { uploadedBy: user.id }],
-              })
-              .session(session)
-              .lean()
-              .exec();
-            if (!validFiles.length) {
-              throw new BadRequestException({
-                code: 'CRITERION_EVIDENCE_REQUIRED',
-                criterionCode: criterion.code,
-                criterionName: criterion.name,
-                message: `Tệp minh chứng của tiêu chí "${criterion.name}" không hợp lệ hoặc không thuộc về sinh viên.`,
-              });
+            const fileIds = linkFiles.map((f: any) => f.fileId);
+            const hasValidFile = fileIds.some((fId: string) => validFileIdSet.has(fId));
+            if (!hasValidFile) {
+              const validFiles = await this.fileModel
+                .find({
+                  _id: { $in: fileIds },
+                  deletedAt: null,
+                  $or: [{ uploadedByUserId: user.id }, { uploadedBy: user.id }],
+                })
+                .session(session)
+                .lean()
+                .exec();
+              if (!validFiles?.length) {
+                throw new BadRequestException({
+                  code: 'CRITERION_EVIDENCE_REQUIRED',
+                  criterionCode: criterion.code,
+                  criterionName: criterion.name,
+                  message: `Tệp minh chứng của tiêu chí "${criterion.name}" không hợp lệ hoặc không thuộc về sinh viên.`,
+                });
+              }
             }
           }
 
@@ -1659,6 +1794,34 @@ export class AchievementsService implements OnModuleInit {
         if (nextRows.length) {
           await this.applicationAchievementModel.insertMany(nextRows, { session });
         }
+        // Dual-write biểu diễn nhúng (dev): đồng bộ attachedAchievements để
+        // các đường đọc migrated thấy đúng bản vừa nộp; backfill luôn cho hồ
+        // sơ chưa migrate để hai biểu diễn hội tụ (nội dung đồng nhất).
+        {
+          const attachedRows = nextRows.map((row) => {
+            const { applicationId: _applicationId, ...rest } = row as Record<string, unknown>;
+            const key = lineKey(
+              String((rest as any).criterionCode),
+              String((rest as any).sourceAchievementId),
+            );
+            const previous = previousByKey.get(key) as { createdAt?: unknown } | undefined;
+            return {
+              ...rest,
+              createdAt: previous?.createdAt instanceof Date ? previous.createdAt : new Date(),
+            };
+          });
+          await this.applicationModel.updateOne(
+            { _id: lockedApplication._id },
+            {
+              $set: {
+                attachedAchievements: attachedRows,
+                attachedAchievementsMigratedAt:
+                  (lockedApplication as any).attachedAchievementsMigratedAt ?? new Date(),
+              },
+            },
+            { session },
+          );
+        }
         // Nộp lần đầu và nộp lại đều chuyển về PENDING. submittedAt chỉ được
         // ghi ở đây, trong transaction, nên commit thất bại không để lại bằng
         // chứng nộp thành công. Trở về PENDING thì không giữ rank/result/điểm
@@ -1820,7 +1983,7 @@ export class AchievementsService implements OnModuleInit {
     const nextAttemptNumber = sourceAttemptNumber + 1;
     const criteria = await this.getCycleCriteria(cycle);
     const session = await this.connection.startSession();
-    let applicationId = '';
+    const applicationId = uuidv7();
     try {
       await session.withTransaction(async () => {
         await this.lockStudentSubmission(user.id, session);
@@ -1854,7 +2017,27 @@ export class AchievementsService implements OnModuleInit {
           });
         }
 
-        applicationId = uuidv7();
+        const currentCodes = new Set(criteria.map((criterion) => criterion.code));
+        const sourceLinks = isApplicationAchievementsMigrated(source)
+          ? ((source.attachedAchievements ?? []) as any[])
+          : await this.applicationAchievementModel
+              .find({ applicationId: source._id })
+              .session(session)
+              .lean()
+              .exec();
+        const clonedLinks = sourceLinks
+          .filter((link: any) => currentCodes.has(link.criterionCode))
+          .map(({ _id, applicationId: _previousId, ...link }: any) => ({
+            ...link,
+            _id: uuidv7(),
+            applicationId,
+            reviewStatus: 'PENDING' as const,
+            reviewerComment: null,
+            isResubmitted: false,
+            lastChangedSubmissionRevision: null,
+            reviewedSubmissionRevision: null,
+          }));
+
         await this.applicationModel.create(
           [
             {
@@ -1878,29 +2061,16 @@ export class AchievementsService implements OnModuleInit {
               studyPlan: source.studyPlan ?? null,
               submissionMethod: source.submissionMethod ?? 'ONLINE',
               submittedAt: null,
+              attachedAchievements: clonedLinks.map(({ applicationId: _appId, ...item }: any) => ({
+                ...item,
+                createdAt: new Date(),
+              })),
+              attachedAchievementsMigratedAt: new Date(),
             },
           ],
           { session },
         );
 
-        const currentCodes = new Set(criteria.map((criterion) => criterion.code));
-        const sourceLinks = await this.applicationAchievementModel
-          .find({ applicationId: source._id })
-          .session(session)
-          .lean()
-          .exec();
-        const clonedLinks = sourceLinks
-          .filter((link) => currentCodes.has(link.criterionCode))
-          .map(({ _id, applicationId: _previousId, ...link }) => ({
-            ...link,
-            _id: uuidv7(),
-            applicationId,
-            reviewStatus: 'PENDING',
-            reviewerComment: null,
-            isResubmitted: false,
-            lastChangedSubmissionRevision: null,
-            reviewedSubmissionRevision: null,
-          }));
         if (clonedLinks.length) {
           await this.applicationAchievementModel.insertMany(clonedLinks, { session });
         }
@@ -2043,20 +2213,11 @@ export class AchievementsService implements OnModuleInit {
     dto: CreateAchievementDto,
     options: {
       attachmentId: string;
-      sourceFlow: AchievementSourceFlow;
-      aiJobId: string | null;
+      sourceFlow?: AchievementSourceFlow;
+      aiJobId?: string | null;
     },
   ): Promise<StudentAchievementResponse> {
     this.assertStudent(user);
-    if (options.aiJobId) {
-      const existing = await this.studentAchievementModel
-        .findOne({ aiJobId: options.aiJobId, studentId: user.id })
-        .lean()
-        .exec();
-      if (existing) {
-        return this.getOwnedResponse(user.id, existing._id);
-      }
-    }
 
     const [type, attachment] = await Promise.all([
       this.requireType(dto.achievementTypeId),
@@ -2145,7 +2306,6 @@ export class AchievementsService implements OnModuleInit {
           [
             {
               _id: achievementId,
-              aiJobId: options.aiJobId,
               achievementTypeId: type._id,
               attributes: attrs,
               attributesSchemaVersion: schemaVersion,
@@ -2154,7 +2314,7 @@ export class AchievementsService implements OnModuleInit {
               issuer: resolvedIssuer,
               level: resolvedLevel,
               numericValue: resolvedNumeric,
-              sourceFlow: options.sourceFlow,
+              sourceFlow: 'MANUAL',
               status: 'PENDING',
               studentId: user.id,
               submittedAt,
@@ -2185,26 +2345,12 @@ export class AchievementsService implements OnModuleInit {
               action: 'CREATE',
               newStatus: 'PENDING',
               previousStatus: null,
-              reason:
-                options.sourceFlow === 'AI_ASSISTED'
-                  ? 'Sinh viên xác nhận dữ liệu trích xuất.'
-                  : 'Sinh viên khai báo và nộp trực tiếp.',
+              reason: 'Sinh viên khai báo và nộp trực tiếp.',
             },
           ],
           { session },
         );
       });
-    } catch (error) {
-      if (options.aiJobId && (error as { code?: number }).code === 11000) {
-        const existing = await this.studentAchievementModel
-          .findOne({ aiJobId: options.aiJobId, studentId: user.id })
-          .lean()
-          .exec();
-        if (existing) {
-          return this.getOwnedResponse(user.id, existing._id);
-        }
-      }
-      throw error;
     } finally {
       await session.endSession();
     }
@@ -2558,13 +2704,31 @@ export class AchievementsService implements OnModuleInit {
             role === 'FACULTY_ADMINISTRATOR',
         )
       ) {
-        const links = await this.applicationAchievementModel
-          .find({ $or: [{ sourceAchievementId: achievement._id }, { 'files.fileId': fileId }] })
-          .select({ applicationId: 1 })
-          .lean()
-          .exec();
+        const [links, embeddedApps] = await Promise.all([
+          this.applicationAchievementModel
+            .find({ $or: [{ sourceAchievementId: achievement._id }, { 'files.fileId': fileId }] })
+            .select({ applicationId: 1 })
+            .lean()
+            .exec(),
+          this.applicationModel
+            .find({
+              $or: [
+                { 'attachedAchievements.sourceAchievementId': achievement._id },
+                { 'attachedAchievements.achievementSnapshot.files.fileId': fileId },
+              ],
+            })
+            .select({ _id: 1 })
+            .lean()
+            .exec(),
+        ]);
+        const matchedAppIds = [
+          ...new Set([
+            ...links.map((item) => item.applicationId),
+            ...embeddedApps.map((item) => String(item._id)),
+          ]),
+        ];
         const applications = await this.applicationModel
-          .find({ _id: { $in: links.map((item) => item.applicationId) } })
+          .find({ _id: { $in: matchedAppIds } })
           .select({ evaluationCycleId: 1 })
           .lean()
           .exec();
@@ -2734,7 +2898,7 @@ export class AchievementsService implements OnModuleInit {
     }
     const typeIds = [...new Set(achievements.map((item) => item.achievementTypeId))];
     const achievementIds = achievements.map((item) => item._id);
-    const [types, links, applicationLinks] = await Promise.all([
+    const [types, links, applicationLinks, lockedAppsWithEmbedded] = await Promise.all([
       this.achievementTypeModel
         .find({ _id: { $in: typeIds } })
         .lean()
@@ -2748,21 +2912,38 @@ export class AchievementsService implements OnModuleInit {
         .select({ sourceAchievementId: 1, applicationId: 1 })
         .lean()
         .exec(),
+      this.applicationModel
+        .find({
+          'attachedAchievements.sourceAchievementId': { $in: achievementIds },
+          status: { $in: LOCKING_APPLICATION_STATUSES },
+        })
+        .select({ 'attachedAchievements.sourceAchievementId': 1 })
+        .lean()
+        .exec(),
     ]);
-    const lockingApplications = await this.applicationModel
-      .find({
-        _id: { $in: applicationLinks.map((link) => link.applicationId) },
-        status: { $in: LOCKING_APPLICATION_STATUSES },
-      })
-      .select({ _id: 1 })
-      .lean()
-      .exec();
+    const candidateAppIds = applicationLinks.map((link) => link.applicationId);
+    const lockingApplications =
+      candidateAppIds.length > 0
+        ? await this.applicationModel
+            .find({
+              _id: { $in: candidateAppIds },
+              status: { $in: LOCKING_APPLICATION_STATUSES },
+            })
+            .select({ _id: 1 })
+            .lean()
+            .exec()
+        : [];
     const lockingApplicationIds = new Set(lockingApplications.map((item) => item._id));
-    const lockedIds = new Set(
-      applicationLinks
+    const lockedIds = new Set([
+      ...applicationLinks
         .filter((link) => lockingApplicationIds.has(link.applicationId))
         .map((link) => link.sourceAchievementId),
-    );
+      ...lockedAppsWithEmbedded.flatMap((app: any) =>
+        (app.attachedAchievements ?? [])
+          .filter((att: any) => achievementIds.includes(att.sourceAchievementId))
+          .map((att: any) => att.sourceAchievementId),
+      ),
+    ]);
     const files = await this.fileModel
       .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
       .lean()
@@ -3364,13 +3545,15 @@ export class AchievementsService implements OnModuleInit {
    * tách biệt). Không dùng riêng sourceAchievementId để so sánh nội dung.
    */
   private async linkSelectionsOf(
-    applicationId: string,
+    application: Record<string, any>,
   ): Promise<Array<{ achievementIds: string[]; criterionCode: string }>> {
-    const links = await this.applicationAchievementModel
-      .find({ applicationId })
-      .select({ criterionCode: 1, sourceAchievementId: 1 })
-      .lean()
-      .exec();
+    const links = isApplicationAchievementsMigrated(application)
+      ? ((application.attachedAchievements ?? []) as any[])
+      : await this.applicationAchievementModel
+          .find({ applicationId: application._id })
+          .select({ criterionCode: 1, sourceAchievementId: 1 })
+          .lean()
+          .exec();
     const grouped = new Map<string, string[]>();
     for (const link of links ?? []) {
       const items = grouped.get(link.criterionCode) ?? [];
@@ -3474,100 +3657,186 @@ export class AchievementsService implements OnModuleInit {
     selections: Array<{ criterionCode: string; achievementIds: string[] }>,
     session: ClientSession,
   ): Promise<void> {
-    // Lưu nháp xóa/tạo lại toàn bộ links, nên phải mang theo kết luận review
-    // của giảng viên cho các minh chứng KHÔNG bị sinh viên thay đổi. Nếu
-    // không, chỉ một lần bấm "Lưu nháp" (kể cả auto-save khi chuyển bước)
-    // cũng đủ xóa cờ NEEDS_SUPPLEMENT + nhận xét, khiến nhãn "Cần bổ sung"
-    // phía sinh viên biến mất dù giảng viên chưa duyệt lại.
-    const previousLinks = await this.applicationAchievementModel
-      .find({ applicationId })
-      .select({ criterionCode: 1, reviewerComment: 1, reviewStatus: 1, sourceAchievementId: 1 })
+    const existingApp = await this.applicationModel
+      .findById(applicationId)
+      .select({ attachedAchievements: 1 })
       .session(session)
       .lean()
       .exec();
-    const previousReviewByKey = new Map(
-      (previousLinks ?? []).map((link) => [
-        `${link.criterionCode}::${link.sourceAchievementId}`,
-        {
-          reviewStatus: link.reviewStatus as
-            'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT',
-          reviewerComment: (link.reviewerComment as string | null) ?? null,
-        },
-      ]),
-    );
-    await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
+    const existingById = new Map<string, AttachedAchievement>();
+    for (const item of (existingApp?.attachedAchievements ?? []) as AttachedAchievement[]) {
+      existingById.set(`${item.criterionCode}_${item.sourceAchievementId}`, item);
+    }
+
     const rows: Array<Record<string, unknown>> = [];
+    const attachedRows: AttachedAchievement[] = [];
     const criterionByCode = new Map(profile.map((criterion) => [criterion.code, criterion]));
+
+    // Batch fetch achievements and files upfront to eliminate N+1 queries
+    const allAchievementIds = [
+      ...new Set(selections.flatMap((s) => s.achievementIds).filter(Boolean)),
+    ];
+    let achievementMap = new Map<string, any>();
+    const linksByAchievementId = new Map<string, any[]>();
+    let fileMap = new Map<string, any>();
+
+    if (allAchievementIds.length > 0 && typeof this.studentAchievementModel.find === 'function') {
+      const [achievements, allLinks] = await Promise.all([
+        this.studentAchievementModel
+          .find({ _id: { $in: allAchievementIds }, studentId })
+          .session(session)
+          .lean()
+          .exec(),
+        this.achievementFileModel
+          .find({ achievementId: { $in: allAchievementIds } })
+          .session(session)
+          .lean()
+          .exec(),
+      ]);
+
+      achievementMap = new Map((achievements || []).map((a: any) => [a._id, a]));
+      for (const link of allLinks || []) {
+        const list = linksByAchievementId.get(link.achievementId) || [];
+        list.push(link);
+        linksByAchievementId.set(link.achievementId, list);
+      }
+
+      const allFileIds = [...new Set((allLinks || []).map((l: any) => l.fileId))];
+      const files = allFileIds.length
+        ? await this.fileModel
+            .find({ _id: { $in: allFileIds }, deletedAt: null })
+            .session(session)
+            .lean()
+            .exec()
+        : [];
+
+      fileMap = new Map((files || []).map((f: any) => [f._id, f]));
+    }
+
     for (const selection of selections) {
       const criterion = criterionByCode.get(selection.criterionCode);
       for (const achievementId of selection.achievementIds) {
-        const achievement = await this.studentAchievementModel
-          .findOne({ _id: achievementId, studentId })
-          .session(session)
-          .lean()
-          .exec();
+        let achievement = achievementMap.get(achievementId);
+        if (!achievement) {
+          achievement = await this.studentAchievementModel
+            .findOne({ _id: achievementId, studentId })
+            .session(session)
+            .lean()
+            .exec();
+        }
         if (!achievement) {
           throw new ConflictException('Thành tích vừa bị thay đổi.');
         }
-        const links = await this.achievementFileModel
-          .find({ achievementId })
-          .session(session)
-          .lean()
-          .exec();
-        const files = await this.fileModel
-          .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
-          .session(session)
-          .lean()
-          .exec();
+
+        let links = linksByAchievementId.get(achievementId);
+        if (!links) {
+          links = await this.achievementFileModel
+            .find({ achievementId })
+            .session(session)
+            .lean()
+            .exec();
+        }
+        const fileIds = (links || []).map((link: any) => link.fileId);
+        let files = fileIds.map((fId: string) => fileMap.get(fId)).filter(Boolean);
+        if (files.length === 0 && fileIds.length > 0) {
+          files = await this.fileModel
+            .find({ _id: { $in: fileIds }, deletedAt: null })
+            .session(session)
+            .lean()
+            .exec();
+        }
+        const pairKey = `${selection.criterionCode}_${achievementId}`;
+        const prev = existingById.get(pairKey);
+        const rowId = prev?._id ?? uuidv7();
+        const snapshot = {
+          title: achievement.title,
+          issuer: achievement.issuer,
+          issuedDate: achievement.issuedDate,
+          numericValue: achievement.numericValue,
+          textValue: achievement.textValue,
+          level: achievement.level,
+          attributes: achievement.attributes,
+          attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
+          criterionInputSchema: criterion?.inputSchema ?? [],
+          achievementTypeId: achievement.achievementTypeId,
+          status: achievement.status,
+          files: files.map((file) => ({
+            fileId: file._id,
+            originalName: file.originalName,
+            url: `/api/achievements/files/${file._id}`,
+            checksum: file.checksum,
+          })),
+        };
+
+        const attachedItem: AttachedAchievement = {
+          _id: rowId,
+          sourceAchievementId: achievementId,
+          criterionCode: selection.criterionCode,
+          achievementSnapshot: snapshot,
+          reviewStatus: 'PENDING',
+          reviewerComment: null,
+          contentFingerprint: null,
+          isResubmitted: false,
+          lastChangedSubmissionRevision: null,
+          reviewedSubmissionRevision: null,
+          createdAt: prev?.createdAt ? new Date(prev.createdAt) : new Date(),
+        };
+        attachedRows.push(attachedItem);
+
         rows.push({
-          _id: uuidv7(),
+          _id: rowId,
           applicationId,
           sourceAchievementId: achievementId,
           criterionCode: selection.criterionCode,
-          achievementSnapshot: {
-            title: achievement.title,
-            issuer: achievement.issuer,
-            issuedDate: achievement.issuedDate,
-            numericValue: achievement.numericValue,
-            textValue: achievement.textValue,
-            level: achievement.level,
-            attributes: achievement.attributes,
-            attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
-            criterionInputSchema: criterion?.inputSchema ?? [],
-            achievementTypeId: achievement.achievementTypeId,
-            status: achievement.status,
-            files: files.map((file) => ({
-              fileId: file._id,
-              originalName: file.originalName,
-              url: `/api/achievements/files/${file._id}`,
-              checksum: file.checksum,
-            })),
-          },
-          // Minh chứng mới (hoặc bị đổi sang tiêu chí khác) luôn chờ duyệt
-          // lại từ đầu; minh chứng giữ nguyên được giữ kết luận cũ.
-          reviewStatus:
-            previousReviewByKey.get(`${selection.criterionCode}::${achievementId}`)?.reviewStatus ??
-            'PENDING',
-          reviewerComment:
-            previousReviewByKey.get(`${selection.criterionCode}::${achievementId}`)
-              ?.reviewerComment ?? null,
+          achievementSnapshot: snapshot,
+          reviewStatus: 'PENDING',
+          reviewerComment: null,
+          createdAt: attachedItem.createdAt,
         });
       }
     }
+
+    // Dual-write to applicationAchievementModel for backward compatibility
+    await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
     if (rows.length) {
       await this.applicationAchievementModel.insertMany(rows, { session });
     }
+
+    // Embed directly in application document
+    await this.applicationModel.updateOne(
+      { _id: applicationId },
+      {
+        $set: {
+          attachedAchievements: attachedRows,
+          attachedAchievementsMigratedAt: new Date(),
+        },
+      },
+      { session },
+    );
   }
 
   private async mapApplication(
     application: Record<string, any>,
     options?: { user?: AuthUser },
   ): Promise<StudentApplicationResponse> {
-    const links = await this.applicationAchievementModel
-      .find({ applicationId: application._id })
-      .sort({ criterionCode: 1, createdAt: 1 })
-      .lean()
-      .exec();
+    let links: any[];
+    if (isApplicationAchievementsMigrated(application)) {
+      links = [...(application.attachedAchievements ?? [])].sort((a: any, b: any) => {
+        const c = String(a.criterionCode).localeCompare(String(b.criterionCode));
+        if (c !== 0) {
+          return c;
+        }
+        const da = new Date(a.createdAt ?? 0).getTime();
+        const db = new Date(b.createdAt ?? 0).getTime();
+        return da - db;
+      });
+    } else {
+      links = await this.applicationAchievementModel
+        .find({ applicationId: application._id })
+        .sort({ criterionCode: 1, createdAt: 1 })
+        .lean()
+        .exec();
+    }
     const grouped = new Map<string, any[]>();
     for (const link of links) {
       const items = grouped.get(link.criterionCode) ?? [];
@@ -4051,6 +4320,7 @@ export class AchievementsService implements OnModuleInit {
       paperFormReferenceCount,
       appPdfReferenceCount,
       appAchievementRefCount,
+      appAttachedRefCount,
     ] = await Promise.all([
       this.achievementFileModel.countDocuments({ fileId, deletedAt: null }),
       this.applicationModel.countDocuments({ paperFormFileId: fileId }),
@@ -4058,12 +4328,16 @@ export class AchievementsService implements OnModuleInit {
       this.applicationAchievementModel.countDocuments({
         'achievementSnapshot.files.fileId': fileId,
       }),
+      this.applicationModel.countDocuments({
+        'attachedAchievements.achievementSnapshot.files.fileId': fileId,
+      }),
     ]);
     if (
       achievementReferenceCount > 0 ||
       paperFormReferenceCount > 0 ||
       appPdfReferenceCount > 0 ||
-      appAchievementRefCount > 0
+      appAchievementRefCount > 0 ||
+      appAttachedRefCount > 0
     ) {
       return;
     }
@@ -4245,7 +4519,7 @@ export class AchievementsService implements OnModuleInit {
    */
   private static normalizeCriterionCode(value: unknown): string | null {
     const raw = typeof value === 'string' ? value.trim().toUpperCase() : '';
-    return /^[A-Z0-9_]{1,64}$/.test(raw) ? raw : null;
+    return /^[A-Z0-9_-]{1,64}$/.test(raw) ? raw : null;
   }
 
   /**
@@ -4366,25 +4640,50 @@ export class AchievementsService implements OnModuleInit {
     >();
     const candidates = await this.applicationModel
       .find(coarseFilter)
-      .select({ _id: 1, studentId: 1, evaluationCycleId: 1, submittedAt: 1, scoreBreakdown: 1 })
+      .select({
+        _id: 1,
+        studentId: 1,
+        evaluationCycleId: 1,
+        submittedAt: 1,
+        scoreBreakdown: 1,
+        attachedAchievements: 1,
+        attachedAchievementsMigratedAt: 1,
+      })
       .lean()
       .exec();
     if (candidates.length === 0) {
       return { entries, scoreByAppId };
     }
-    const candidateIds = candidates.map((candidate: any) => candidate._id);
-    const links = await this.applicationAchievementModel
-      .find({ applicationId: { $in: candidateIds }, criterionCode })
-      .lean()
-      .exec();
     const linksByApplication = new Map<string, any[]>();
-    for (const link of links) {
-      const key = String((link as any).applicationId);
-      const bucket = linksByApplication.get(key);
-      if (bucket) {
-        bucket.push(link);
+    const unmigratedCandidateIds: string[] = [];
+
+    for (const candidate of candidates as any[]) {
+      if (isApplicationAchievementsMigrated(candidate)) {
+        const matchingItems = ((candidate.attachedAchievements ?? []) as any[])
+          .filter((item) => item.criterionCode === criterionCode)
+          .map((item) => ({
+            ...item,
+            applicationId: candidate._id,
+          }));
+        linksByApplication.set(String(candidate._id), matchingItems);
       } else {
-        linksByApplication.set(key, [link]);
+        unmigratedCandidateIds.push(candidate._id);
+      }
+    }
+
+    if (unmigratedCandidateIds.length > 0) {
+      const links = await this.applicationAchievementModel
+        .find({ applicationId: { $in: unmigratedCandidateIds }, criterionCode })
+        .lean()
+        .exec();
+      for (const link of links) {
+        const key = String((link as any).applicationId);
+        const bucket = linksByApplication.get(key);
+        if (bucket) {
+          bucket.push(link);
+        } else {
+          linksByApplication.set(key, [link]);
+        }
       }
     }
     // scoringRuleSetVersionId nằm trên cycle, không nằm trên application nên
@@ -4887,9 +5186,17 @@ export class AchievementsService implements OnModuleInit {
     // lại tổng điểm tự động cho các hồ sơ nộp trước khi hệ thống lưu điểm lúc
     // nộp (stored totalScore = 0). Chỉ đọc, không ghi.
     const linksByApplication = new Map<string, any[]>();
-    if (applications.length > 0) {
+    const unmigratedAppIds: string[] = [];
+    for (const app of applications) {
+      if (isApplicationAchievementsMigrated(app)) {
+        linksByApplication.set(String(app._id), (app.attachedAchievements ?? []) as any[]);
+      } else {
+        unmigratedAppIds.push(String(app._id));
+      }
+    }
+    if (unmigratedAppIds.length > 0) {
       const allLinks = await this.applicationAchievementModel
-        .find({ applicationId: { $in: applications.map((app) => app._id) } })
+        .find({ applicationId: { $in: unmigratedAppIds } })
         .lean()
         .exec();
       for (const link of allLinks) {
@@ -4909,16 +5216,27 @@ export class AchievementsService implements OnModuleInit {
     // Bỏ khỏi lớp chỉ set classId=null (giữ ACTIVE) nên phải lọc classId ở đây.
     const enrolledKeys = new Set<string>();
     if (applications.length > 0) {
-      const listedCycles = await this.evaluationCycleModel
-        .find({
-          _id: { $in: compactIdStrings(applications.map((app) => app.evaluationCycleId)) },
-        })
-        .select({ programId: 1 })
-        .lean()
-        .exec();
-      const programByCycle = new Map<string, string>(
-        listedCycles.map((item: any) => [String(item._id), String(item.programId)]),
-      );
+      const programByCycle = new Map<string, string>();
+      const missingCycleIds: string[] = [];
+      for (const app of applications) {
+        const cId = String(app.evaluationCycleId);
+        const cached = cyclesCache.get(cId);
+        if (cached?.programId) {
+          programByCycle.set(cId, String(cached.programId));
+        } else if (!cached && !missingCycleIds.includes(cId)) {
+          missingCycleIds.push(cId);
+        }
+      }
+      if (missingCycleIds.length > 0) {
+        const fetchedCycles = await this.evaluationCycleModel
+          .find({ _id: { $in: missingCycleIds } })
+          .select({ programId: 1 })
+          .lean()
+          .exec();
+        for (const item of fetchedCycles) {
+          programByCycle.set(String((item as any)._id), String((item as any).programId));
+        }
+      }
       const studentIdsByProgram = new Map<string, Set<string>>();
       for (const app of applications) {
         const programId = programByCycle.get(String(app.evaluationCycleId));
@@ -4932,9 +5250,25 @@ export class AchievementsService implements OnModuleInit {
         }
         bucket.add(String(app.studentId));
       }
-      for (const [programId, studentIds] of studentIdsByProgram) {
+
+      const orConditions = Array.from(studentIdsByProgram.entries()).map(
+        ([programId, studentIds]) => ({
+          programId,
+          studentId: { $in: Array.from(studentIds) },
+        }),
+      );
+
+      if (
+        this.programEnrollmentModel &&
+        typeof this.programEnrollmentModel.find === 'function' &&
+        orConditions.length > 0
+      ) {
         const actives = await this.programEnrollmentModel
-          .find({ programId, status: 'ACTIVE', studentId: { $in: [...studentIds] } })
+          .find(
+            orConditions.length === 1
+              ? { status: 'ACTIVE', ...orConditions[0] }
+              : { status: 'ACTIVE', $or: orConditions },
+          )
           .select({ classId: 1, programId: 1, studentId: 1 })
           .lean()
           .exec();
@@ -5135,16 +5469,20 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Hồ sơ không tồn tại.');
     }
 
+    let scopedCycle: any = null;
     if (!isSystemAdmin) {
-      const scopedCycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      scopedCycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
       if (!scopedCycle || !(await this.canReviewProgram(user, scopedCycle.programId))) {
         throw new ForbiddenException('Bạn không có quyền truy cập hồ sơ này.');
       }
     }
 
     const student = await this.authUserModel.findById(app.studentId).exec();
-    const achievements = await this.applicationAchievementModel.find({ applicationId: id }).exec();
-    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    const achievements = isApplicationAchievementsMigrated(app)
+      ? ([...(app.attachedAchievements ?? [])] as any[])
+      : await this.applicationAchievementModel.find({ applicationId: id }).exec();
+    const cycle =
+      scopedCycle ?? (await this.evaluationCycleModel.findById(app.evaluationCycleId).exec());
     let criteria: any[] = [];
     if (cycle?.scoringRuleSetVersionId) {
       criteria = await this.criterionModel
@@ -5169,7 +5507,11 @@ export class AchievementsService implements OnModuleInit {
     const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
     const storedTotal = fromDecimal128(app.totalScore as never);
     const computedBreakdown: any[] = cycle?.scoringRuleSetVersionId
-      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
+      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW', {
+          app,
+          criteria,
+          achievements,
+        })
       : [];
     let displayTotalScore = storedTotal;
     if (!hasManualScore && !(storedTotal > 0) && computedBreakdown.length > 0) {
@@ -5262,11 +5604,8 @@ export class AchievementsService implements OnModuleInit {
       criterionCode?: string;
     },
   ): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
-
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    const hasAdminRole = ADMIN_ROLE_CODES.some((r) => user.roleCodes?.includes(r));
+    if (!hasAdminRole) {
       throw new ForbiddenException('Bạn không có quyền xem danh sách thẩm định.');
     }
 
@@ -5275,6 +5614,7 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
 
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     if (!isSystemAdmin && !(await this.canReviewProgram(user, cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền truy cập đợt xét tuyển này.');
     }
@@ -5347,11 +5687,27 @@ export class AchievementsService implements OnModuleInit {
       .exec();
     const studentMap = new Map(students.map((s) => [s._id.toString(), s]));
 
-    const appIds = applications.map((a) => a._id);
-    const allAchievements = await this.applicationAchievementModel
-      .find({ applicationId: { $in: appIds } })
-      .lean()
-      .exec();
+    const allAchievements: any[] = [];
+    const unmigratedAppIds: string[] = [];
+    for (const a of applications) {
+      if (isApplicationAchievementsMigrated(a)) {
+        for (const item of (a as any).attachedAchievements ?? []) {
+          allAchievements.push({
+            ...((item as any).toObject ? (item as any).toObject() : item),
+            applicationId: (a as any)._id,
+          });
+        }
+      } else {
+        unmigratedAppIds.push((a as any)._id);
+      }
+    }
+    if (unmigratedAppIds.length > 0) {
+      const legacyItems = await this.applicationAchievementModel
+        .find({ applicationId: { $in: unmigratedAppIds } })
+        .lean()
+        .exec();
+      allAchievements.push(...legacyItems);
+    }
 
     const achTypeIds = allAchievements
       .map((a) => (a.achievementSnapshot as any)?.achievementTypeId)
@@ -5379,6 +5735,16 @@ export class AchievementsService implements OnModuleInit {
       achsByAppId.set(ach.applicationId, list);
     }
 
+    let scoringPolicy: 'LEGACY' | 'SUBMITTED_ONLY' = 'LEGACY';
+    if (cycle.scoringRuleSetVersionId && typeof this.ruleSetVersionModel?.findById === 'function') {
+      const versionDoc = await this.ruleSetVersionModel
+        .findById(cycle.scoringRuleSetVersionId)
+        .lean()
+        .exec();
+      scoringPolicy = ((versionDoc as any)?.scoringPolicy ?? 'LEGACY') as
+        'LEGACY' | 'SUBMITTED_ONLY';
+    }
+
     const rows: any[] = [];
     for (const app of applications) {
       const student = studentMap.get(app.studentId);
@@ -5391,6 +5757,12 @@ export class AchievementsService implements OnModuleInit {
             app._id,
             cycle.scoringRuleSetVersionId,
             'PREVIEW',
+            {
+              app,
+              criteria,
+              achievements: appAchs,
+              policy: scoringPolicy,
+            },
           );
         } catch {
           computedScores = [];
@@ -5713,6 +6085,7 @@ export class AchievementsService implements OnModuleInit {
           applicationId,
           cycle.scoringRuleSetVersionId,
           'PREVIEW',
+          { app, criteria },
         );
       } catch {
         computedScores = [];
@@ -5835,12 +6208,19 @@ export class AchievementsService implements OnModuleInit {
     // chấm lại vẫn ghi audit APPLICATION_ACHIEVEMENT_REVIEWED.
     this.assertReviewCanProceed(app, cycle, true);
 
-    const matchedAchs = await this.applicationAchievementModel
-      .find({
-        applicationId: id,
-        $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
-      })
-      .exec();
+    let matchedAchs: any[];
+    if (isApplicationAchievementsMigrated(app)) {
+      matchedAchs = ((app.attachedAchievements ?? []) as any[]).filter(
+        (a: any) => a._id === achievementId || a.sourceAchievementId === achievementId,
+      );
+    } else {
+      matchedAchs = await this.applicationAchievementModel
+        .find({
+          applicationId: id,
+          $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
+        })
+        .exec();
+    }
 
     if (!matchedAchs || matchedAchs.length === 0) {
       throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
@@ -5878,6 +6258,62 @@ export class AchievementsService implements OnModuleInit {
           },
           { session },
         );
+        if (typeof this.applicationModel?.updateOne === 'function') {
+          if (isApplicationAchievementsMigrated(currentApp)) {
+            await this.applicationModel.updateOne(
+              { _id: id },
+              {
+                $set: {
+                  'attachedAchievements.$[elem].reviewStatus': dto.status,
+                  'attachedAchievements.$[elem].reviewerComment': dto.comment || null,
+                },
+              },
+              {
+                arrayFilters: [
+                  {
+                    $or: [
+                      { 'elem._id': achievementId },
+                      { 'elem.sourceAchievementId': achievementId },
+                    ],
+                  },
+                ],
+                session,
+              },
+            );
+          } else {
+            // Unmigrated application: backfill attachedAchievements from legacy applicationAchievementModel
+            const legacyQuery = this.applicationAchievementModel.find({ applicationId: id });
+            if (typeof (legacyQuery as any).session === 'function') {
+              (legacyQuery as any).session(session);
+            }
+            const legacyItems = ((await legacyQuery.exec()) || []) as any[];
+            const attachedRows = legacyItems.map((item: any) => ({
+              _id: String(item._id),
+              sourceAchievementId: String(item.sourceAchievementId),
+              criterionCode: String(item.criterionCode),
+              achievementSnapshot: (item.achievementSnapshot ?? {}) as Record<string, unknown>,
+              reviewStatus:
+                item._id === achievementId || item.sourceAchievementId === achievementId
+                  ? dto.status
+                  : (item.reviewStatus ?? 'PENDING'),
+              reviewerComment:
+                item._id === achievementId || item.sourceAchievementId === achievementId
+                  ? dto.comment || null
+                  : (item.reviewerComment ?? null),
+              createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+            }));
+            await this.applicationModel.updateOne(
+              { _id: id },
+              {
+                $set: {
+                  attachedAchievements: attachedRows,
+                  attachedAchievementsMigratedAt: new Date(),
+                },
+              },
+              { session },
+            );
+          }
+        }
 
         const reviewChanged = matchedAchs.some(
           (ach) =>
@@ -6021,10 +6457,9 @@ export class AchievementsService implements OnModuleInit {
           .exec();
 
         if (mandatoryCriteria.length > 0) {
-          const achievements = await this.applicationAchievementModel
-            .find({ applicationId: id })
-            .lean()
-            .exec();
+          const achievements = isApplicationAchievementsMigrated(app)
+            ? ((app.attachedAchievements ?? []) as any[])
+            : await this.applicationAchievementModel.find({ applicationId: id }).lean().exec();
 
           for (const crit of mandatoryCriteria) {
             const matched = achievements.find((a) => a.criterionCode === crit.code);
@@ -6130,11 +6565,13 @@ export class AchievementsService implements OnModuleInit {
             .session(session)
             .lean()
             .exec();
-          const reviewed = await this.applicationAchievementModel
-            .find({ applicationId: id })
-            .session(session)
-            .lean()
-            .exec();
+          const reviewed = isApplicationAchievementsMigrated(current)
+            ? ((current.attachedAchievements ?? []) as any[])
+            : await this.applicationAchievementModel
+                .find({ applicationId: id })
+                .session(session)
+                .lean()
+                .exec();
           const unapproved = mandatory.find(
             (criterion) =>
               !reviewed.some(
@@ -6180,7 +6617,9 @@ export class AchievementsService implements OnModuleInit {
           }
         }
         const calculatedScores = cycle.scoringRuleSetVersionId
-          ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'FINAL')
+          ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'FINAL', {
+              app: current,
+            })
           : [];
         const manualScores = (dto.scoreBreakdown ?? []).filter(
           (item) => item.isAutoScored === false,
@@ -6294,7 +6733,7 @@ export class AchievementsService implements OnModuleInit {
 
     if (decisionChanged && dto.status === 'APPROVED') {
       const score = scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0);
-      this.notificationsService.notifyApplicationApproved(id, score).catch((error) => {
+      this.notificationsService?.notifyApplicationApproved(id, score)?.catch((error) => {
         this.logger.error(
           `Failed to send application-approved notification for application ${id}`,
           error instanceof Error ? error.stack : String(error),
@@ -6314,6 +6753,17 @@ export class AchievementsService implements OnModuleInit {
           error instanceof Error ? error.stack : String(error),
         );
       });
+    }
+
+    if (decisionChanged && dto.status === 'REJECTED') {
+      this.notificationsService
+        ?.notifyApplicationRejected(id, dto.decisionReason)
+        ?.catch((error) => {
+          this.logger.error(
+            `Failed to send application-rejected notification for application ${id}`,
+            error instanceof Error ? error.stack : String(error),
+          );
+        });
     }
 
     return this.getApplicationDetails(user, id);
@@ -7059,11 +7509,28 @@ export class AchievementsService implements OnModuleInit {
     ruleSetVersionId: string | undefined,
     applicationId: string,
   ): Promise<void> {
-    const supplementAchievements = await this.applicationAchievementModel
-      .find({ applicationId, reviewStatus: 'NEEDS_SUPPLEMENT' })
-      .select({ criterionCode: 1, reviewerComment: 1 })
-      .lean()
-      .exec();
+    const appQuery = this.applicationModel?.findById?.(applicationId);
+    const app = appQuery?.select
+      ? await appQuery
+          .select({ attachedAchievements: 1, attachedAchievementsMigratedAt: 1 })
+          .lean()
+          .exec()
+      : null;
+    let supplementAchievements: Array<{ criterionCode: string; reviewerComment?: string | null }>;
+    if (isApplicationAchievementsMigrated(app)) {
+      supplementAchievements = ((app?.attachedAchievements ?? []) as any[])
+        .filter((item) => item.reviewStatus === 'NEEDS_SUPPLEMENT')
+        .map((item) => ({
+          criterionCode: item.criterionCode,
+          reviewerComment: item.reviewerComment,
+        }));
+    } else {
+      supplementAchievements = await this.applicationAchievementModel
+        .find({ applicationId, reviewStatus: 'NEEDS_SUPPLEMENT' })
+        .select({ criterionCode: 1, reviewerComment: 1 })
+        .lean()
+        .exec();
+    }
     const nameByCode = new Map<string, string>();
     if (ruleSetVersionId && supplementAchievements.length > 0) {
       const criteria = await this.criterionModel
@@ -7094,26 +7561,66 @@ export class AchievementsService implements OnModuleInit {
     applicationId: string,
     versionId: string,
     mode: CriterionScoreMode,
+    options?: {
+      app?: any;
+      criteria?: any[];
+      achievements?: any[];
+      policy?: 'LEGACY' | 'SUBMITTED_ONLY';
+    },
   ): Promise<any[]> {
-    const version =
-      versionId && typeof this.ruleSetVersionModel?.findById === 'function'
-        ? await this.ruleSetVersionModel.findById(versionId).lean().exec()
-        : null;
-    const policy = (version as any)?.scoringPolicy ?? 'LEGACY';
+    let policy: 'LEGACY' | 'SUBMITTED_ONLY' | undefined = options?.policy;
+    if (!policy) {
+      const version =
+        versionId && typeof this.ruleSetVersionModel?.findById === 'function'
+          ? await this.ruleSetVersionModel.findById(versionId).lean().exec()
+          : null;
+      policy = ((version as any)?.scoringPolicy ?? 'LEGACY') as 'LEGACY' | 'SUBMITTED_ONLY';
+    }
 
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: versionId })
-      .lean()
-      .exec();
+    let criteria: any[] = options?.criteria ?? [];
+    if (!criteria.length) {
+      criteria = await this.criterionModel
+        .find({ scoringRuleSetVersionId: versionId })
+        .lean()
+        .exec();
+    }
     if (!criteria.length) {
       return [];
     }
-    const achievements = await this.applicationAchievementModel
-      .find(
-        mode === 'FINAL' ? { applicationId, reviewStatus: 'APPROVED' as const } : { applicationId },
-      )
-      .lean()
-      .exec();
+
+    let achievements: any[];
+    if (options?.achievements && Array.isArray(options.achievements)) {
+      achievements =
+        mode === 'FINAL'
+          ? options.achievements.filter((a) => a.reviewStatus === 'APPROVED')
+          : options.achievements;
+    } else {
+      let app = options?.app;
+      if (!app && typeof this.applicationModel?.findById === 'function') {
+        const appQuery = this.applicationModel.findById(applicationId);
+        app = appQuery?.select
+          ? await appQuery
+              .select({ attachedAchievements: 1, attachedAchievementsMigratedAt: 1 })
+              .lean()
+              .exec()
+          : null;
+      }
+
+      if (isApplicationAchievementsMigrated(app)) {
+        achievements = ((app?.attachedAchievements ?? []) as any[]).filter((achievement) =>
+          mode === 'FINAL' ? achievement.reviewStatus === 'APPROVED' : true,
+        );
+      } else {
+        achievements = await this.applicationAchievementModel
+          .find(
+            mode === 'FINAL'
+              ? { applicationId, reviewStatus: 'APPROVED' as const }
+              : { applicationId },
+          )
+          .lean()
+          .exec();
+      }
+    }
 
     const targetCriteria =
       policy === 'SUBMITTED_ONLY'
@@ -7308,5 +7815,139 @@ export class AchievementsService implements OnModuleInit {
       return;
     }
     await this.auditModel.create(audit);
+  }
+
+  /**
+   * Reconciles embedded applications.attachedAchievements with legacy application_achievements collection.
+   * Compares attached item counts, IDs, criterionCodes, and review statuses.
+   * In non-dry-run mode, repairs any detected drift using transactions.
+   */
+  async reconcileApplicationAttachedAchievements(
+    options: {
+      cycleId?: string;
+      dryRun?: boolean;
+      limit?: number;
+    } = { dryRun: true },
+  ): Promise<{
+    authoritativeSource: string;
+    totalApplicationsChecked: number;
+    inSyncCount: number;
+    driftedCount: number;
+    repairedCount: number;
+    discrepancies: Array<{
+      applicationId: string;
+      issue: string;
+      attachedCount: number;
+      legacyCount: number;
+    }>;
+  }> {
+    const filter: Record<string, unknown> = {
+      attachedAchievementsMigratedAt: { $ne: null },
+    };
+    if (options.cycleId) {
+      filter.evaluationCycleId = options.cycleId;
+    }
+
+    const query = this.applicationModel.find(filter);
+    if (options.limit && options.limit > 0) {
+      query.limit(options.limit);
+    }
+    const applications = await query.lean().exec();
+    const appIds = applications.map((a) => a._id);
+
+    const legacyRows = appIds.length
+      ? await this.applicationAchievementModel
+          .find({ applicationId: { $in: appIds } })
+          .lean()
+          .exec()
+      : [];
+
+    const legacyByAppId = new Map<string, ApplicationAchievementDocument[]>();
+    for (const row of legacyRows) {
+      const list = legacyByAppId.get(row.applicationId) || [];
+      list.push(row as any);
+      legacyByAppId.set(row.applicationId, list);
+    }
+
+    const discrepancies: Array<{
+      applicationId: string;
+      issue: string;
+      attachedCount: number;
+      legacyCount: number;
+    }> = [];
+
+    let inSyncCount = 0;
+    let repairedCount = 0;
+
+    for (const app of applications) {
+      const attached = (app.attachedAchievements ?? []) as AttachedAchievement[];
+      const legacy = legacyByAppId.get(app._id) ?? [];
+
+      const countMismatch = attached.length !== legacy.length;
+      let statusMismatch = false;
+
+      if (!countMismatch) {
+        const legacyMap = new Map(legacy.map((l) => [l._id, l]));
+        for (const item of attached) {
+          const match = legacyMap.get(item._id);
+          if (!match || match.reviewStatus !== item.reviewStatus) {
+            statusMismatch = true;
+            break;
+          }
+        }
+      }
+
+      if (countMismatch || statusMismatch) {
+        discrepancies.push({
+          applicationId: app._id,
+          issue: countMismatch ? 'COUNT_MISMATCH' : 'REVIEW_STATUS_MISMATCH',
+          attachedCount: attached.length,
+          legacyCount: legacy.length,
+        });
+
+        if (!options.dryRun) {
+          const session = await this.connection.startSession();
+          try {
+            await session.withTransaction(async () => {
+              await this.applicationAchievementModel.deleteMany(
+                { applicationId: app._id },
+                { session },
+              );
+              if (attached.length > 0) {
+                const rowsToInsert = attached.map((item) => ({
+                  _id: item._id,
+                  applicationId: app._id,
+                  sourceAchievementId: item.sourceAchievementId,
+                  criterionCode: item.criterionCode,
+                  achievementSnapshot: item.achievementSnapshot,
+                  reviewStatus: item.reviewStatus,
+                  reviewerComment: item.reviewerComment,
+                  createdAt: item.createdAt,
+                }));
+                await this.applicationAchievementModel.insertMany(rowsToInsert, { session });
+              }
+            });
+            repairedCount++;
+          } finally {
+            await session.endSession();
+          }
+        }
+      } else {
+        inSyncCount++;
+      }
+    }
+
+    this.logger?.log(
+      `Application attached achievements reconciliation completed: total=${applications.length}, inSync=${inSyncCount}, drifted=${discrepancies.length}, repaired=${repairedCount}, dryRun=${Boolean(options.dryRun)}`,
+    );
+
+    return {
+      totalApplicationsChecked: applications.length,
+      inSyncCount,
+      driftedCount: discrepancies.length,
+      repairedCount,
+      authoritativeSource: 'EMBEDDED_APPLICATION_SNAPSHOT',
+      discrepancies,
+    };
   }
 }

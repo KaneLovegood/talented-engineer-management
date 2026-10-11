@@ -9,7 +9,7 @@ export class ScoringRuleSetVersionEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, ref: 'ScoringRuleSetEntity', required: true, type: String })
+  @Prop({ ref: 'ScoringRuleSetEntity', required: true, type: String })
   scoringRuleSetId!: string;
 
   @Prop({ min: 1, required: true })

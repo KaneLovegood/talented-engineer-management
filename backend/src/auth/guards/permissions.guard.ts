@@ -55,23 +55,36 @@ export class PermissionsGuard implements CanActivate {
     const resourceContext = this.extractResourceContext(request);
 
     for (const req of requiredPermissions) {
-      const parts = req.permission.split('_');
-      const resource = parts[0] ?? 'GENERAL';
-      const action = parts.slice(1).join('_') ?? 'READ';
+      const candidates = req.anyOf && req.anyOf.length > 0 ? req.anyOf : [req.permission];
+      let allowed = false;
+      let lastReason: string | undefined;
 
-      const result = await this.authEngine.evaluate({
-        action,
-        context: resourceContext,
-        ownershipRequired: req.scopeRequired === 'OWN',
-        permissionCode: req.permission,
-        resource,
-        user,
-      });
+      for (const perm of candidates) {
+        const parts = perm.split('_');
+        const resource = parts[0] ?? 'GENERAL';
+        const action = parts.slice(1).join('_') ?? 'READ';
 
-      if (!result.allowed) {
+        const result = await this.authEngine.evaluate({
+          action,
+          context: resourceContext,
+          ownershipRequired: req.scopeRequired === 'OWN',
+          permissionCode: perm,
+          resource,
+          user,
+        });
+
+        if (result.allowed) {
+          allowed = true;
+          break;
+        } else {
+          lastReason = result.reason;
+        }
+      }
+
+      if (!allowed) {
         throw new ForbiddenException(
-          result.reason ??
-            `Bạn không có quyền thực hiện thao tác này (yêu cầu: ${req.permission}).`,
+          lastReason ??
+            `Bạn không có quyền thực hiện thao tác này (yêu cầu: ${candidates.join(' hoặc ')}).`,
         );
       }
     }
@@ -96,6 +109,10 @@ export class PermissionsGuard implements CanActivate {
         (isProgramEndpoint ? params.code : undefined) ||
         query.programCode ||
         body.programCode) as string | undefined,
+      programId: (params.programId ||
+        (isProgramEndpoint ? params.id : undefined) ||
+        query.programId ||
+        body.programId) as string | undefined,
       ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as
         string | undefined,
       studentId: (params.studentId || query.studentId || body.studentId) as string | undefined,

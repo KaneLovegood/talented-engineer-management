@@ -309,4 +309,237 @@ describe('AuthorizationEngineService', () => {
     expect(otherRes.allowed).toBe(false);
     expect(otherRes.reason).toContain('Ownership Policy');
   });
+
+  it('should resolve hierarchical scope when context provides programId', async () => {
+    mockProgramModel.findById = jest.fn().mockReturnValue({
+      lean: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'prog-se-18',
+          code: 'KSTN-SE-K18',
+          majorCode: 'SE',
+          facultyCode: 'FIT',
+        }),
+      }),
+    });
+
+    const majorHead: AuthUser = {
+      id: 'mh-se',
+      name: 'Major Head SE',
+      email: 'mh.se@iuh.edu.vn',
+      institutionalCode: 'MH01',
+      roleCodes: ['MAJOR_HEAD'],
+      facultyCodes: ['FIT'],
+      majorCodes: ['SE'],
+      programIds: [],
+      createdAt: null,
+    };
+
+    const resAllowed = await service.evaluate({
+      user: majorHead,
+      permissionCode: 'PROGRAM_UPDATE',
+      resource: 'PROGRAM',
+      action: 'UPDATE',
+      context: { programId: 'prog-se-18' },
+    });
+    expect(resAllowed.allowed).toBe(true);
+
+    const otherMajorHead: AuthUser = {
+      id: 'mh-cs',
+      name: 'Major Head CS',
+      email: 'mh.cs@iuh.edu.vn',
+      institutionalCode: 'MH02',
+      roleCodes: ['MAJOR_HEAD'],
+      facultyCodes: ['FIT'],
+      majorCodes: ['CS'],
+      programIds: [],
+      createdAt: null,
+    };
+
+    const resDenied = await service.evaluate({
+      user: otherMajorHead,
+      permissionCode: 'PROGRAM_UPDATE',
+      resource: 'PROGRAM',
+      action: 'UPDATE',
+      context: { programId: 'prog-se-18' },
+    });
+    expect(resDenied.allowed).toBe(false);
+    expect(resDenied.reason).toContain('Hierarchical Scope');
+  });
+
+  describe('resolveBasePermissions with embedded permissions', () => {
+    it('returns embedded permissions directly for migrated roles without querying role_permissions', async () => {
+      const user: AuthUser = {
+        id: 'user-1',
+        name: 'Staff Member',
+        email: 'staff@iuh.edu.vn',
+        institutionalCode: 'ST01',
+        roleCodes: ['FACULTY_ADMINISTRATOR'],
+        facultyCodes: ['FIT'],
+        majorCodes: [],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            {
+              code: 'FACULTY_ADMINISTRATOR',
+              permissionsConfigured: true,
+              permissionsMigratedAt: new Date(),
+              permissions: [{ permissionCode: 'USER_READ', scope: 'ALL', scopes: ['ALL'] }],
+            },
+          ]),
+        }),
+      });
+
+      const perms = await service.resolveBasePermissions(user);
+
+      expect(perms).toEqual(['USER_READ']);
+      expect(mockRolePermissionModel.find).not.toHaveBeenCalled();
+    });
+
+    it('never falls back to legacy or static defaults when migrated role has permissions: [] (revocation preserved)', async () => {
+      const user: AuthUser = {
+        id: 'mh-user',
+        name: 'Major Head Revoked',
+        email: 'revoked@iuh.edu.vn',
+        institutionalCode: 'MH09',
+        roleCodes: ['MAJOR_HEAD'],
+        facultyCodes: ['FIT'],
+        majorCodes: ['SE'],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            {
+              code: 'MAJOR_HEAD',
+              permissionsConfigured: true,
+              permissionsMigratedAt: new Date(),
+              permissions: [], // explicitly empty/revoked
+            },
+          ]),
+        }),
+      });
+
+      const perms = await service.resolveBasePermissions(user);
+
+      // Must be empty: no static default fallback, no legacy query
+      expect(perms).toEqual([]);
+      expect(mockRolePermissionModel.find).not.toHaveBeenCalled();
+    });
+
+    it('falls back to legacy rolePermissionModel when role is unmigrated (permissionsMigratedAt is null)', async () => {
+      const user: AuthUser = {
+        id: 'legacy-user',
+        name: 'Legacy User',
+        email: 'legacy@iuh.edu.vn',
+        institutionalCode: 'LG01',
+        roleCodes: ['FACULTY_LEADERSHIP_REPRESENTATIVE'],
+        facultyCodes: ['FIT'],
+        majorCodes: [],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            {
+              code: 'FACULTY_LEADERSHIP_REPRESENTATIVE',
+              permissionsConfigured: true,
+              permissionsMigratedAt: null,
+              permissions: undefined,
+            },
+          ]),
+        }),
+      });
+
+      mockRolePermissionModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            {
+              roleCode: 'FACULTY_LEADERSHIP_REPRESENTATIVE',
+              permissionCode: 'LEGACY_ACTION',
+              scope: 'ALL',
+            },
+          ]),
+        }),
+      });
+
+      const perms = await service.resolveBasePermissions(user);
+
+      expect(perms).toEqual(['LEGACY_ACTION']);
+      expect(mockRolePermissionModel.find).toHaveBeenCalledWith({
+        roleCode: 'FACULTY_LEADERSHIP_REPRESENTATIVE',
+      });
+    });
+
+    it('aggregates embedded permissions from multiple assigned roles', async () => {
+      const user: AuthUser = {
+        id: 'multi-role-user',
+        name: 'Multi Role User',
+        email: 'multi@iuh.edu.vn',
+        institutionalCode: 'MR01',
+        roleCodes: ['ACADEMIC_AFFAIRS_REPRESENTATIVE', 'SCHOOL_LEADERSHIP'],
+        facultyCodes: ['FIT'],
+        majorCodes: [],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            {
+              code: 'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+              permissionsConfigured: true,
+              permissionsMigratedAt: new Date(),
+              permissions: [{ permissionCode: 'PERM_1', scope: 'ALL', scopes: ['ALL'] }],
+            },
+            {
+              code: 'SCHOOL_LEADERSHIP',
+              permissionsConfigured: true,
+              permissionsMigratedAt: new Date(),
+              permissions: [{ permissionCode: 'PERM_2', scope: 'FACULTY', scopes: ['FACULTY'] }],
+            },
+          ]),
+        }),
+      });
+
+      const perms = await service.resolveBasePermissions(user);
+
+      expect(perms).toContain('PERM_1');
+      expect(perms).toContain('PERM_2');
+      expect(mockRolePermissionModel.find).not.toHaveBeenCalled();
+    });
+
+    it('always includes base permissions for SYSTEM_ADMINISTRATOR', async () => {
+      const user: AuthUser = {
+        id: 'admin-user',
+        name: 'Sys Admin',
+        email: 'admin@iuh.edu.vn',
+        institutionalCode: 'SA01',
+        roleCodes: ['SYSTEM_ADMINISTRATOR'],
+        facultyCodes: [],
+        majorCodes: [],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      });
+
+      const perms = await service.resolveBasePermissions(user);
+
+      expect(perms).toContain('USER_READ');
+      expect(perms).toContain('ROLE_UPDATE');
+    });
+  });
 });

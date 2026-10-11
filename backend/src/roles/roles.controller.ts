@@ -80,4 +80,10 @@ export class RolesController {
   ) {
     return this.rolesService.updateRolePermissions(code, dto, user);
   }
+
+  @Post('reconcile')
+  @RequirePermission('ROLE_UPDATE')
+  reconcileRolePermissions(@Body() dto?: { dryRun?: boolean }) {
+    return this.rolesService.reconcileRolePermissions({ dryRun: dto?.dryRun ?? true });
+  }
 }

@@ -15,7 +15,7 @@ export const ACHIEVEMENT_STATUSES = [
 
 export type AchievementStatus = (typeof ACHIEVEMENT_STATUSES)[number];
 
-export const ACHIEVEMENT_SOURCE_FLOWS = ['MANUAL', 'AI_ASSISTED'] as const;
+export const ACHIEVEMENT_SOURCE_FLOWS = ['MANUAL'] as const;
 export type AchievementSourceFlow = (typeof ACHIEVEMENT_SOURCE_FLOWS)[number];
 
 export const ATTRIBUTE_FIELD_TYPES = [

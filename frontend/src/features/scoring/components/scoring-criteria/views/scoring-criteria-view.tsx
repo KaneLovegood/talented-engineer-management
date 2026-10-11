@@ -38,6 +38,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PageHeader } from '@/components/ui/page-header';
 import { DetailSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -484,72 +485,70 @@ function EvaluationCriteriaManageView({
 
   return (
     <Page>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <HeaderIcon className="size-5" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
-                {selectedRuleSet?.name ||
-                  (isSystemTemplate ? 'Mẫu tiêu chí hệ thống' : 'Chi tiết bộ tiêu chí')}
-              </h1>
-              {selectedRuleSet?.entryCohortCode && (
-                <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                  {selectedRuleSet.entryCohortCode}
-                </span>
-              )}
-              {versions.length > 1 ? (
-                <select
-                  value={selectedVersionId}
-                  onChange={(e) => setSelectedVersionId(e.target.value)}
-                  className="focus:border-accent h-7 cursor-pointer rounded-md border border-slate-200 bg-white px-2 font-mono text-xs font-semibold text-slate-700 shadow-2xs outline-none"
-                  aria-label="Chọn phiên bản"
-                >
-                  {versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      v{v.versionNumber} ({versionStatusLabel(v)})
-                    </option>
-                  ))}
-                </select>
-              ) : selectedVersion ? (
-                <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                  v{selectedVersion.versionNumber}
-                </span>
-              ) : null}
-              {selectedVersion && (
+      <PageHeader
+        backButton={onExit ? <BackButton onClick={onExit} title="Quay lại danh sách" /> : undefined}
+        icon={HeaderIcon}
+        title={
+          selectedRuleSet?.name ||
+          (isSystemTemplate ? 'Mẫu tiêu chí hệ thống' : 'Chi tiết bộ tiêu chí')
+        }
+        badge={
+          <>
+            {selectedRuleSet?.entryCohortCode && (
+              <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                {selectedRuleSet.entryCohortCode}
+              </span>
+            )}
+            {versions.length > 1 ? (
+              <select
+                value={selectedVersionId}
+                onChange={(e) => setSelectedVersionId(e.target.value)}
+                className="focus:border-accent h-7 cursor-pointer rounded-md border border-slate-200 bg-white px-2 font-mono text-xs font-semibold text-slate-700 shadow-2xs outline-none"
+                aria-label="Chọn phiên bản"
+              >
+                {versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    v{v.versionNumber} ({versionStatusLabel(v)})
+                  </option>
+                ))}
+              </select>
+            ) : selectedVersion ? (
+              <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                v{selectedVersion.versionNumber}
+              </span>
+            ) : null}
+            {selectedVersion && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  selectedVersion.status === 'ARCHIVED'
+                    ? 'border-slate-200 bg-slate-100 text-slate-600'
+                    : selectedVersion.status === 'PUBLISHED'
+                      ? 'border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                      : selectedVersion.status === 'DRAFT'
+                        ? 'border-amber-200/80 bg-amber-50 text-amber-700'
+                        : 'border-rose-200/80 bg-rose-50 text-rose-700'
+                }`}
+              >
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`size-1.5 rounded-full ${
                     selectedVersion.status === 'ARCHIVED'
-                      ? 'border-slate-200 bg-slate-100 text-slate-600'
+                      ? 'bg-slate-400'
                       : selectedVersion.status === 'PUBLISHED'
-                        ? 'border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                        ? 'bg-emerald-500'
                         : selectedVersion.status === 'DRAFT'
-                          ? 'border-amber-200/80 bg-amber-50 text-amber-700'
-                          : 'border-rose-200/80 bg-rose-50 text-rose-700'
+                          ? 'bg-amber-500'
+                          : 'bg-rose-500'
                   }`}
-                >
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      selectedVersion.status === 'ARCHIVED'
-                        ? 'bg-slate-400'
-                        : selectedVersion.status === 'PUBLISHED'
-                          ? 'bg-emerald-500'
-                          : selectedVersion.status === 'DRAFT'
-                            ? 'bg-amber-500'
-                            : 'bg-rose-500'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {versionStatusLabel(selectedVersion)}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isEditing ? (
+                  aria-hidden="true"
+                />
+                {versionStatusLabel(selectedVersion)}
+              </span>
+            )}
+          </>
+        }
+        subtitle={selectedRuleSet?.description}
+        actions={
+          isEditing ? (
             <>
               <SimpleTooltip content="Hủy" side="bottom">
                 <Button
@@ -583,8 +582,6 @@ function EvaluationCriteriaManageView({
             </>
           ) : (
             <>
-              {onExit && <BackButton onClick={onExit} title="Quay lại danh sách" />}
-
               {!isSystemTemplate && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -667,9 +664,9 @@ function EvaluationCriteriaManageView({
                 </DropdownMenu>
               )}
             </>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       {visibleMessage && (
         <div

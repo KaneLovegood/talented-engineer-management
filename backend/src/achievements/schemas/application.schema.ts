@@ -25,6 +25,64 @@ export interface ApplicationDecisionEffect {
   appliedAt: Date;
 }
 
+export const ATTACHED_ACHIEVEMENT_REVIEW_STATUSES = [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'NEEDS_SUPPLEMENT',
+] as const;
+export type AttachedAchievementReviewStatus = (typeof ATTACHED_ACHIEVEMENT_REVIEW_STATUSES)[number];
+
+@Schema({ _id: false })
+export class AttachedAchievement {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ required: true, type: String })
+  sourceAchievementId!: string;
+
+  @Prop({ required: true, trim: true, uppercase: true, type: String })
+  criterionCode!: string;
+
+  @Prop({ default: {}, required: true, type: Object })
+  achievementSnapshot!: Record<string, unknown>;
+
+  @Prop({
+    default: 'PENDING',
+    enum: [...ATTACHED_ACHIEVEMENT_REVIEW_STATUSES],
+    required: true,
+    type: String,
+  })
+  reviewStatus!: AttachedAchievementReviewStatus;
+
+  @Prop({ default: null, trim: true, type: String })
+  reviewerComment!: string | null;
+
+  /**
+   * Hash nội dung khai báo + fileId/checksum đã chuẩn hóa của bản đã nộp hiện
+   * hành. Bỏ URL tạm, thứ tự file, trạng thái/nhận xét review, timestamp.
+   */
+  @Prop({ default: null, type: String })
+  contentFingerprint!: string | null;
+
+  /** Dòng đang chờ duyệt lại sau một lần nộp lại (hiển thị nhãn Nộp lại). */
+  @Prop({ default: false, type: Boolean })
+  isResubmitted!: boolean;
+
+  /** submissionRevision đã làm dòng này chuyển về chờ duyệt. */
+  @Prop({ default: null, min: 0, type: Number })
+  lastChangedSubmissionRevision!: number | null;
+
+  /** submissionRevision của bản đã được duyệt gần nhất trên dòng này. */
+  @Prop({ default: null, min: 0, type: Number })
+  reviewedSubmissionRevision!: number | null;
+
+  @Prop({ default: () => new Date(), type: Date })
+  createdAt!: Date;
+}
+
+export const AttachedAchievementSchema = SchemaFactory.createForClass(AttachedAchievement);
+
 @Schema({ collection: 'applications', timestamps: true, versionKey: false })
 export class ApplicationEntity {
   @Prop({ default: uuidv7, type: String })
@@ -33,7 +91,7 @@ export class ApplicationEntity {
   @Prop({ index: true, required: true, type: String })
   studentId!: string;
 
-  @Prop({ index: true, ref: 'EvaluationCycleEntity', required: true, type: String })
+  @Prop({ ref: 'EvaluationCycleEntity', required: true, type: String })
   evaluationCycleId!: string;
 
   /**
@@ -48,7 +106,7 @@ export class ApplicationEntity {
    * rejection creates a new record with the next number instead of reopening the
    * rejected one, so the current attempt is always the highest number.
    */
-  @Prop({ default: 1, index: true, min: 1, required: true, type: Number })
+  @Prop({ default: 1, min: 1, required: true, type: Number })
   attemptNumber!: number;
 
   /** Application this record was copied from, when it is a re-application. */
@@ -165,6 +223,12 @@ export class ApplicationEntity {
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;
 
+  @Prop({ type: [AttachedAchievementSchema], default: undefined })
+  attachedAchievements?: AttachedAchievement[];
+
+  @Prop({ type: Date, default: null })
+  attachedAchievementsMigratedAt?: Date | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -201,3 +265,21 @@ ApplicationSchema.index({
   _id: 1,
 });
 ApplicationSchema.index({ evaluationCycleId: 1, studentId: 1, status: 1 });
+ApplicationSchema.index({ 'attachedAchievements.sourceAchievementId': 1, status: 1 });
+
+/**
+ * Checks whether an application has been explicitly migrated to embedded attachedAchievements.
+ * Differentiates unmigrated applications from applications with an intentional empty attachedAchievements array.
+ */
+export function isApplicationAchievementsMigrated(
+  app?: {
+    attachedAchievementsMigratedAt?: Date | null;
+    attachedAchievements?: unknown;
+  } | null,
+): boolean {
+  return Boolean(
+    app?.attachedAchievementsMigratedAt !== null &&
+    app?.attachedAchievementsMigratedAt !== undefined &&
+    Array.isArray(app?.attachedAchievements),
+  );
+}

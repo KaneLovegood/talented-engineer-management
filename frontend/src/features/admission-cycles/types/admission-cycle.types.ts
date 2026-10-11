@@ -221,3 +221,118 @@ export interface ConfirmPaperApplicationInput {
   note?: string;
   paperFormAttachmentId?: string;
 }
+
+export type CycleProposalStatus =
+  | 'DRAFT'
+  | 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
+  | 'SUBMITTED_TO_RECTOR'
+  | 'APPROVED_BY_RECTOR'
+  | 'REJECTED';
+
+export const CYCLE_PROPOSAL_STATUS_LABELS: Record<CycleProposalStatus, string> = {
+  DRAFT: 'Dự thảo (Chưa trình)',
+  SUBMITTED_TO_ACADEMIC_AFFAIRS: 'Chờ P. Đào tạo thẩm định',
+  SUBMITTED_TO_RECTOR: 'Chờ Ban Giám hiệu phê duyệt',
+  APPROVED_BY_RECTOR: 'Ban Giám hiệu đã phê duyệt',
+  REJECTED: 'Yêu cầu điều chỉnh lại',
+};
+
+export interface CycleProposalCandidateAchievement {
+  category: 'ACADEMIC' | 'TRAINING' | 'LANGUAGE' | 'RESEARCH' | 'OTHER';
+  criterionCode?: string;
+  criterionName?: string;
+  files: Array<{
+    fileId: string;
+    originalName: string;
+    url: string;
+  }>;
+  id?: string;
+  score?: number;
+  sourceAchievementId?: string;
+  title: string;
+  value?: string;
+}
+
+export interface CycleProposalCandidate {
+  academicScore: string;
+  achievements?: CycleProposalCandidateAchievement[];
+  className: string;
+  conductScore: string;
+  id: string;
+  isProposed: boolean;
+  languageCert: string;
+  major: string;
+  name: string;
+  note: string;
+  rank: number | null;
+  recommendationStatus: string;
+  researchAchievements: string;
+  status: string;
+  stt: number;
+  studentCode: string;
+  studentId: string;
+  totalScore: number;
+}
+
+export interface CycleProposalUserSummary {
+  email?: string;
+  name: string;
+}
+
+export interface CycleProposalDetail {
+  candidates: CycleProposalCandidate[];
+  cycle: {
+    academicYear: string;
+    facultyName: string;
+    id: string;
+    name: string;
+    programId: string;
+    programName: string;
+    publishedAt: string | null;
+    quota: number | null;
+    roundNumber: number;
+    status: AdmissionCycleStatus;
+    type: AdmissionCycleType;
+  };
+  proposal: {
+    academicAffairsNotes: string | null;
+    academicAffairsReviewedAt: string | null;
+    academicAffairsReviewedBy: CycleProposalUserSummary | null;
+    proposalNotes: string | null;
+    proposedAt: string | null;
+    proposedBy: CycleProposalUserSummary | null;
+    proposedCandidateIds: string[];
+    publishedAt: string | null;
+    publishedBy: CycleProposalUserSummary | null;
+    rectorDecisionDate: string | null;
+    rectorDecisionNo: string | null;
+    rectorNotes: string | null;
+    rectorReviewedAt: string | null;
+    rectorReviewedBy: CycleProposalUserSummary | null;
+    rectorSignerName: string | null;
+    status: CycleProposalStatus;
+  };
+  stats: {
+    approvedCount: number;
+    proposedCount: number;
+    quota: number | null;
+    totalCandidates: number;
+  };
+}
+
+export interface SubmitCycleProposalInput {
+  candidateIds?: string[];
+  notes?: string;
+}
+
+export interface ForwardCycleProposalInput {
+  notes?: string;
+}
+
+export interface DecideCycleProposalInput {
+  action: 'APPROVE' | 'REJECT';
+  decisionDate?: string;
+  decisionNo?: string;
+  notes?: string;
+  signerName?: string;
+}

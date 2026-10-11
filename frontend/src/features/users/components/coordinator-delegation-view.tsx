@@ -20,6 +20,7 @@ import { UserAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -35,6 +36,9 @@ export function CoordinatorDelegationView() {
   const { canCreate, canUpdate, canDelete, canRead } = useRbac();
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [selectedMajor, setSelectedMajor] = useState<string>('ALL');
+  const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
+  const [selectedDelegation, setSelectedDelegation] = useState<string>('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [assigningCoordinator, setAssigningCoordinator] = useState<CoordinatorDelegation | null>(
     null,
@@ -66,6 +70,34 @@ export function CoordinatorDelegationView() {
     },
   });
 
+  const availableMajors = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of coordinators) {
+      if (c.majorCodes) {
+        for (const m of c.majorCodes) {
+          if (m) {
+            set.add(m);
+          }
+        }
+      }
+    }
+    return Array.from(set).sort();
+  }, [coordinators]);
+
+  const availablePrograms = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of coordinators) {
+      if (c.assignedPrograms) {
+        for (const p of c.assignedPrograms) {
+          if (p.id) {
+            map.set(p.id, p.name || p.code);
+          }
+        }
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [coordinators]);
+
   const filteredCoordinators = useMemo(() => {
     return coordinators.filter((c) => {
       const matchSearch =
@@ -80,15 +112,39 @@ export function CoordinatorDelegationView() {
         (selectedStatus === 'BUSY' && c.status === 'BUSY') ||
         (selectedStatus === 'DISABLED' && (c.status === 'DISABLED' || c.status !== 'ACTIVE'));
 
-      return matchSearch && matchStatus;
-    });
-  }, [coordinators, search, selectedStatus]);
+      const matchMajor =
+        selectedMajor === 'ALL' || (c.majorCodes && c.majorCodes.includes(selectedMajor));
 
-  const hasActiveFilters = Boolean(search.trim() || selectedStatus !== 'ALL');
+      const matchProgram =
+        selectedProgram === 'ALL' ||
+        (c.assignedPrograms && c.assignedPrograms.some((p) => p.id === selectedProgram));
+
+      const matchDelegation =
+        selectedDelegation === 'ALL' ||
+        (selectedDelegation === 'ASSIGNED' &&
+          c.delegatedRuleSets &&
+          c.delegatedRuleSets.length > 0) ||
+        (selectedDelegation === 'UNASSIGNED' &&
+          (!c.delegatedRuleSets || c.delegatedRuleSets.length === 0));
+
+      return matchSearch && matchStatus && matchMajor && matchProgram && matchDelegation;
+    });
+  }, [coordinators, search, selectedStatus, selectedMajor, selectedProgram, selectedDelegation]);
+
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+    selectedStatus !== 'ALL' ||
+    selectedMajor !== 'ALL' ||
+    selectedProgram !== 'ALL' ||
+    selectedDelegation !== 'ALL',
+  );
 
   const resetFilters = () => {
     setSearch('');
     setSelectedStatus('ALL');
+    setSelectedMajor('ALL');
+    setSelectedProgram('ALL');
+    setSelectedDelegation('ALL');
   };
 
   if (!canReadCoordinator) {
@@ -100,37 +156,32 @@ export function CoordinatorDelegationView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <UserCheck className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Quản lý Người phụ trách
-              </h1>
-            </div>
-          </div>
-
-          {canCreateCoordinator && (
-            <Button
-              type="button"
-              onClick={() => setIsAddOpen(true)}
-              title="Thêm người phụ trách"
-              aria-label="Thêm người phụ trách"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <UserPlus className="size-5" />
-            </Button>
-          )}
-        </div>
+        {/* Page Header */}
+        <PageHeader
+          icon={UserCheck}
+          title="Quản lý Người phụ trách"
+          subtitle="Phân công và ủy quyền quản lý chương trình, tiêu chí xét tuyển KSTN"
+          actions={
+            canCreateCoordinator ? (
+              <Button
+                type="button"
+                onClick={() => setIsAddOpen(true)}
+                title="Thêm người phụ trách"
+                aria-label="Thêm người phụ trách"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+              >
+                <UserPlus className="size-3.5" />
+                <span>Thêm người phụ trách</span>
+              </Button>
+            ) : null
+          }
+        />
 
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
+              Bộ lọc người phụ trách
             </span>
             {hasActiveFilters && (
               <Button
@@ -144,10 +195,9 @@ export function CoordinatorDelegationView() {
               </Button>
             )}
           </div>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-8">
+            <div className="relative sm:col-span-2 lg:col-span-4">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -156,14 +206,14 @@ export function CoordinatorDelegationView() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm kiếm người phụ trách theo tên, mã định danh hoặc email..."
+                placeholder="Tìm theo tên, mã định danh, email..."
                 aria-label="Tìm kiếm người phụ trách"
                 className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
               />
             </div>
 
             {/* Status Select */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-2">
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
@@ -174,6 +224,54 @@ export function CoordinatorDelegationView() {
                 <option value="ACTIVE">Hoạt động (Xanh)</option>
                 <option value="BUSY">Đang bận (Đỏ)</option>
                 <option value="DISABLED">Ngưng hoạt động (Xám)</option>
+              </select>
+            </div>
+
+            {/* Major Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedMajor}
+                onChange={(e) => setSelectedMajor(e.target.value)}
+                aria-label="Lọc theo ngành"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả ngành</option>
+                {availableMajors.map((m) => (
+                  <option key={m} value={m}>
+                    Ngành {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Program Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedProgram}
+                onChange={(e) => setSelectedProgram(e.target.value)}
+                aria-label="Lọc theo chương trình"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả chương trình</option>
+                {availablePrograms.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Delegation Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedDelegation}
+                onChange={(e) => setSelectedDelegation(e.target.value)}
+                aria-label="Lọc theo ủy quyền"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả ủy quyền</option>
+                <option value="ASSIGNED">Đã có bộ tiêu chí</option>
+                <option value="UNASSIGNED">Chưa có bộ tiêu chí</option>
               </select>
             </div>
           </div>

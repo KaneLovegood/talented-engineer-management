@@ -10,7 +10,7 @@ export class EvaluationCriterionEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, ref: 'ScoringRuleSetVersionEntity', required: true, type: String })
+  @Prop({ ref: 'ScoringRuleSetVersionEntity', required: true, type: String })
   scoringRuleSetVersionId!: string;
 
   @Prop({ required: true, trim: true, uppercase: true })
