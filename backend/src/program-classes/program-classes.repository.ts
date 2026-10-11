@@ -167,7 +167,14 @@ export class ProgramClassesRepository {
       return;
     }
     const candidates = await this.applicationModel
-      .find({ evaluationCycleId: entryCycleId, status: 'CLASS_ASSIGNED', studentId })
+      .find({
+        evaluationCycleId: entryCycleId,
+        studentId,
+        $or: [
+          { status: 'APPROVED', outcomeStatus: 'CLASS_ASSIGNED' },
+          { status: 'CLASS_ASSIGNED' },
+        ],
+      })
       .sort({ attemptNumber: -1 })
       .session(session)
       .lean()
@@ -197,8 +204,8 @@ export class ProgramClassesRepository {
     }
     const updated = await this.applicationModel
       .updateOne(
-        { _id: chosen._id, status: 'CLASS_ASSIGNED' },
-        { $set: { status: 'APPROVED' } },
+        { _id: chosen._id, status: chosen.status },
+        { $set: { status: 'APPROVED', outcomeStatus: null } },
         { session },
       )
       .exec();
@@ -213,19 +220,20 @@ export class ProgramClassesRepository {
           actorUserId,
           applicationId: String(chosen._id),
           applicationVersion: null,
-          fromStatus: 'CLASS_ASSIGNED',
+          fromStatus: chosen.status,
           reason: null,
           revertedByTransitionId: null,
           revertsTransitionId: null,
           snapshot: {
-            after: { status: 'APPROVED' },
+            after: { status: 'APPROVED', outcomeStatus: null },
             before: {
               decisionEffect: (chosen as { decisionEffect?: unknown }).decisionEffect ?? null,
               decisionReason: (chosen as { decisionReason?: unknown }).decisionReason ?? null,
               enrollmentId: (chosen as { enrollmentId?: unknown }).enrollmentId ?? enrollmentId,
               result: (chosen as { result?: unknown }).result ?? null,
               scoreBreakdown: (chosen as { scoreBreakdown?: unknown }).scoreBreakdown ?? [],
-              status: 'CLASS_ASSIGNED',
+              status: chosen.status,
+              outcomeStatus: 'CLASS_ASSIGNED',
               totalScore: String(
                 (chosen as { totalScore?: unknown }).totalScore?.toString?.() ?? '0',
               ),

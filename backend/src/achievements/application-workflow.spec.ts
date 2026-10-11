@@ -62,7 +62,7 @@ describe('attempt ceiling', () => {
 describe('resubmittable statuses', () => {
   it('covers only in-progress statuses that may be corrected and sent again', () => {
     expect([...RESUBMITTABLE_APPLICATION_STATUSES].sort()).toEqual(
-      ['NEEDS_SUPPLEMENT', 'PENDING'].sort(),
+      ['NEEDS_SUPPLEMENT', 'PENDING', 'REJECTED'].sort(),
     );
   });
 
@@ -81,15 +81,12 @@ describe('resubmittable statuses', () => {
     );
   });
 
-  it('allows resubmission of decided records on the same application', () => {
-    // APPROVED/NEEDS_SUPPLEMENT/REJECTED được sửa/nộp lại trên cùng hồ sơ khi
-    // còn hạn và còn đủ điều kiện; cùng hồ sơ về PENDING, lịch sử còn nguyên.
-    for (const status of ['APPROVED', 'NEEDS_SUPPLEMENT', 'REJECTED']) {
+  it('allows correction of rejected and supplement records but not approved records', () => {
+    for (const status of ['NEEDS_SUPPLEMENT', 'REJECTED']) {
       expect(canSubmitApplication({ status })).toBe(true);
     }
-    expect(IN_PLACE_RESUBMITTABLE_STATUSES).toEqual(
-      expect.arrayContaining(['APPROVED', 'NEEDS_SUPPLEMENT', 'REJECTED', 'PENDING']),
-    );
+    expect(canSubmitApplication({ status: 'APPROVED' })).toBe(false);
+    expect(IN_PLACE_RESUBMITTABLE_STATUSES).toEqual(['PENDING', 'NEEDS_SUPPLEMENT', 'REJECTED']);
   });
 
   it('keeps confirmed records unsubmittable', () => {

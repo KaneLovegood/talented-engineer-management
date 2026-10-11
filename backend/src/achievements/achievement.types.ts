@@ -184,6 +184,7 @@ export interface StudentApplicationResponse {
   totalScore?: number;
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: string;
+  outcomeStatus?: 'CLASS_ASSIGNED' | 'CONTINUED' | 'COMPLETED' | null;
   decisionReason?: string | null;
   attemptNumber: number;
   sourceApplicationId: string | null;

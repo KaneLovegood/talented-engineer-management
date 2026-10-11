@@ -19,6 +19,7 @@ export const SUBMITTED_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
 export const RESUBMITTABLE_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   'PENDING',
   'NEEDS_SUPPLEMENT',
+  'REJECTED',
 ];
 
 /**
@@ -29,7 +30,6 @@ export const RESUBMITTABLE_APPLICATION_STATUSES: readonly ApplicationStatus[] = 
 export const IN_PLACE_RESUBMITTABLE_STATUSES: readonly ApplicationStatus[] = [
   'PENDING',
   'NEEDS_SUPPLEMENT',
-  'APPROVED',
   'REJECTED',
 ];
 

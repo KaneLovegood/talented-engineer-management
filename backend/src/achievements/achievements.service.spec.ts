@@ -188,6 +188,36 @@ describe('AchievementsService Logic', () => {
     jest.spyOn(service as any, 'readCycleReviewRevision').mockResolvedValue(1);
   });
 
+  describe('review write protection', () => {
+    it('does not change a source achievement approved in a submitted application', async () => {
+      applicationAchievementModel.find.mockReturnValue(
+        chain([
+          {
+            applicationId: 'app-1',
+            reviewStatus: 'APPROVED',
+            sourceAchievementId: 'achievement-1',
+          },
+        ]),
+      );
+      applicationModel.find.mockReturnValue(
+        chain([
+          {
+            _id: 'app-1',
+            attachedAchievements: [],
+            status: 'PENDING',
+          },
+        ]),
+      );
+      await expect(
+        (AchievementsService.prototype as any).assertAchievementLinkedApplicationsWritable.call(
+          service,
+          'achievement-1',
+          session,
+        ),
+      ).rejects.toMatchObject({ response: { code: 'APPROVED_ACHIEVEMENT_IMMUTABLE' } });
+    });
+  });
+
   describe('getAdmissionCycles', () => {
     it('filters programs by student cohort derived from MSSV', async () => {
       const k18Student: AuthUser = {
@@ -1543,7 +1573,7 @@ describe('AchievementsService Logic', () => {
       expect(application.save).not.toHaveBeenCalled();
     });
 
-    it('audits a System Administrator application decision without a reason', async () => {
+    it('requires a reason before a System Administrator rejects an application', async () => {
       const auditModel = { create: jest.fn().mockResolvedValue(undefined) };
       const application = {
         evaluationCycleId: 'cycle-1',
@@ -1561,21 +1591,10 @@ describe('AchievementsService Logic', () => {
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
-      await service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' });
-
-      expect(auditModel.create).toHaveBeenCalledWith(
-        [
-          expect.objectContaining({
-            action: 'APPLICATION_DECISION_UPDATED',
-            actorRole: 'SYSTEM_ADMINISTRATOR',
-            actorUserId: systemAdmin.id,
-            entityId: 'application-1',
-            entityType: 'APPLICATION',
-            reason: null,
-          }),
-        ],
-        { session },
-      );
+      await expect(
+        service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' }),
+      ).rejects.toMatchObject({ response: { code: 'APPLICATION_DECISION_REASON_REQUIRED' } });
+      expect(auditModel.create).not.toHaveBeenCalled();
     });
 
     it('calculates FINAL scores before persisting a reviewer decision', async () => {
@@ -1609,7 +1628,10 @@ describe('AchievementsService Logic', () => {
         .spyOn(service as any, 'calculateCriterionScores')
         .mockResolvedValue([]);
 
-      await service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' });
+      await service.updateApplicationStatus(systemAdmin, 'application-1', {
+        status: 'REJECTED',
+        reason: 'Không đạt',
+      });
 
       expect(calculateCriterionScores).toHaveBeenCalledWith(
         'application-1',
@@ -1657,6 +1679,7 @@ describe('AchievementsService Logic', () => {
 
       await service.updateApplicationStatus(systemAdmin, 'application-1', {
         status: 'REJECTED',
+        reason: 'Không đạt',
         scoreBreakdown: [{ criterionCode: 'GPA', isAutoScored: false, score: 3 }],
       });
 
@@ -1699,7 +1722,10 @@ describe('AchievementsService Logic', () => {
       };
 
       await expect(
-        service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' }),
+        service.updateApplicationStatus(systemAdmin, 'application-1', {
+          status: 'REJECTED',
+          reason: 'Không đạt',
+        }),
       ).rejects.toMatchObject({
         response: { code: 'REJECTED_REQUIRES_MANDATORY_FAILURE' },
       });
@@ -1737,7 +1763,10 @@ describe('AchievementsService Logic', () => {
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
       jest.spyOn(service as any, 'calculateCriterionScores').mockResolvedValue([]);
 
-      await service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' });
+      await service.updateApplicationStatus(systemAdmin, 'application-1', {
+        status: 'REJECTED',
+        reason: 'Không đạt',
+      });
 
       expect(applicationModel.updateOne).toHaveBeenCalled();
       expect(application.status).toBe('REJECTED');
@@ -1820,7 +1849,10 @@ describe('AchievementsService Logic', () => {
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
-      await service.updateApplicationStatus(reviewer, 'application-1', { status: 'REJECTED' });
+      await service.updateApplicationStatus(reviewer, 'application-1', {
+        status: 'REJECTED',
+        reason: 'Không đạt',
+      });
 
       expect(application).toMatchObject({ status: 'REJECTED' });
     });
@@ -1850,7 +1882,7 @@ describe('AchievementsService Logic', () => {
         service.updateApplicationStatus(
           { ...reviewer, majorCodes: ['SE'], programIds: [], roleCodes: ['MAJOR_HEAD'] },
           'application-1',
-          { status: 'REJECTED' },
+          { status: 'REJECTED', reason: 'Không đạt' },
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
@@ -1876,7 +1908,10 @@ describe('AchievementsService Logic', () => {
       (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
-      await service.updateApplicationStatus(reviewer, 'application-1', { status: 'REJECTED' });
+      await service.updateApplicationStatus(reviewer, 'application-1', {
+        status: 'REJECTED',
+        reason: 'Không đạt',
+      });
 
       expect(applicationModel.updateOne).toHaveBeenCalled();
       expect(application).toMatchObject({ status: 'REJECTED' });
@@ -2160,7 +2195,7 @@ describe('AchievementsService Logic', () => {
         find: jest
           .fn()
           .mockReturnValueOnce(query([{ criterionCode: 'GPA', reviewStatus: 'APPROVED' }]))
-          .mockReturnValueOnce(query([{ criterionCode: 'GPA', reviewStatus: 'REJECTED' }])),
+          .mockReturnValue(query([{ criterionCode: 'GPA', reviewStatus: 'REJECTED' }])),
       };
       await expect(
         service.updateApplicationStatus(
@@ -2275,13 +2310,14 @@ describe('AchievementsService Logic', () => {
           expect.objectContaining({ enrollmentId: 'enrollment-1', result: outcome }),
           session,
         );
-        expect(current.status).toBe(status);
+        expect(current.status).toBe('APPROVED');
+        expect(current.outcomeStatus).toBe(status);
         expect(applicationTransitionModel.create).toHaveBeenCalledWith(
           [
             expect.objectContaining({
               action: 'CONFIRM_OUTCOME',
               fromStatus: 'APPROVED',
-              toStatus: status,
+              toStatus: 'APPROVED',
             }),
           ],
           { session },
@@ -2356,7 +2392,7 @@ describe('AchievementsService Logic', () => {
         service.updateApplicationStatus(
           { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
           'application-1',
-          { status: 'NEEDS_SUPPLEMENT' },
+          { status: 'NEEDS_SUPPLEMENT', reason: 'Cần bổ sung' },
         ),
       ).rejects.toMatchObject({
         response: { code: 'APPLICATION_TRANSITION_NOT_ALLOWED' },
@@ -2837,7 +2873,7 @@ describe('AchievementsService Logic', () => {
 
       applicationModel.findOne.mockReturnValue(rejected(1));
       await expect(service.getMyApplication(student, 'cycle-1')).resolves.toMatchObject({
-        canReapply: true,
+        canReapply: false,
         hasSubmittedSuccessfully: true,
       });
 
@@ -3163,7 +3199,7 @@ describe('AchievementsService Logic', () => {
       expect(deleteOne).not.toHaveBeenCalled();
     });
 
-    it.each(['APPROVED', 'REJECTED'])(
+    it.each(['REJECTED'])(
       'lets a decided %s record resubmit on the same application',
       async (status) => {
         applicationModel.findOneAndUpdate = jest.fn();
@@ -3186,6 +3222,13 @@ describe('AchievementsService Logic', () => {
         expect(applicationModel.findOneAndUpdate).not.toHaveBeenCalled();
       },
     );
+
+    it('does not resubmit an approved application', async () => {
+      applicationModel.findOne.mockReturnValue(queryChain({ _id: 'app-1', status: 'APPROVED' }));
+      await expect(service.submitApplication(student, 'cycle-1')).rejects.toMatchObject({
+        response: { code: 'APPLICATION_NOT_SUBMITTABLE' },
+      });
+    });
 
     it.each(['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'])(
       'does not submit a confirmed %s record',
@@ -3257,8 +3300,8 @@ describe('AchievementsService Logic', () => {
             textValue: null,
           },
           contentFingerprint: null,
-          reviewStatus: 'APPROVED',
-          reviewerComment: 'Đạt',
+          reviewStatus: 'REJECTED',
+          reviewerComment: 'Không đạt',
         },
         {
           _id: 'line-b',
@@ -3422,7 +3465,7 @@ describe('AchievementsService Logic', () => {
       expect(notifySubmitted).not.toHaveBeenCalled();
     });
 
-    it('requires confirmation when resubmission invalidates prior decisions', async () => {
+    it('prevents resubmission from changing an approved achievement', async () => {
       const validForm = {
         className: 'DHHTTT18A',
         cohortCode: 'K18',
@@ -3441,7 +3484,7 @@ describe('AchievementsService Logic', () => {
         draftApplicationForm: validForm,
         draftSelections: [{ criterionCode: 'GPA', achievementIds: ['ach-a'] }],
         attemptNumber: 1,
-        status: 'APPROVED',
+        status: 'REJECTED',
         submissionMethod: 'ONLINE',
         submittedAt: new Date('2026-01-01T00:00:00.000Z'),
         submissionRevision: 1,
@@ -3488,7 +3531,7 @@ describe('AchievementsService Logic', () => {
       jest.spyOn(service as any, 'getCycleCriteria').mockResolvedValue([{ code: 'GPA' }]);
 
       await expect(service.submitApplication(student, 'cycle-1')).rejects.toMatchObject({
-        response: { code: 'RESUBMISSION_CONFIRMATION_REQUIRED' },
+        response: { code: 'APPROVED_ACHIEVEMENT_IMMUTABLE' },
       });
     });
 

@@ -1870,6 +1870,10 @@ export function StudentApplicationStepper({
                           cycleId={cycleId}
                           achievements={effectiveAchievements}
                           disabled={readOnly || !criterion.requiresStudentSelection}
+                          immutableIds={(application?.selections ?? [])
+                            .flatMap((selection) => selection.items ?? [])
+                            .filter((item) => item.reviewStatus === 'APPROVED')
+                            .map((item) => String(item.sourceAchievementId ?? ''))}
                           selectedIds={selections[criterion.code] ?? []}
                           isExpanded={Boolean(expandedCriteria[criterion.code])}
                           onToggleExpand={() =>
@@ -2213,6 +2217,15 @@ export function StudentApplicationStepper({
                           />
                           {viewState.statusPresentation.label}
                         </span>
+                        {application?.outcomeStatus && (
+                          <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                            {application.outcomeStatus === 'CLASS_ASSIGNED'
+                              ? 'Đã xếp lớp'
+                              : application.outcomeStatus === 'CONTINUED'
+                                ? 'Tiếp tục học'
+                                : 'Đã hoàn thành'}
+                          </span>
+                        )}
                         {resubmissionBadge(application) && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                             {resubmissionBadge(application)}
@@ -2237,6 +2250,19 @@ export function StudentApplicationStepper({
                       )}
                     </div>
                   )}
+
+                  {(application?.status === 'REJECTED' ||
+                    application?.status === 'NEEDS_SUPPLEMENT') &&
+                    application.decisionReason && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                        <strong>
+                          {application.status === 'REJECTED'
+                            ? 'Lý do từ chối:'
+                            : 'Nội dung cần bổ sung:'}
+                        </strong>{' '}
+                        {application.decisionReason}
+                      </div>
+                    )}
 
                   {isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission && (
                     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
@@ -2507,7 +2533,8 @@ function SubmittedReviewPanel({
             isResubmitted: line.isResubmitted,
             reviewStatus: line.reviewStatus,
           });
-          const decided = line.reviewStatus !== 'PENDING';
+          const decided =
+            line.reviewStatus === 'REJECTED' || line.reviewStatus === 'NEEDS_SUPPLEMENT';
           const checked = selectedExplicitIds.includes(line.id);
           return (
             <li

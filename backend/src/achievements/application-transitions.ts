@@ -89,10 +89,11 @@ export function allowedActionsForApplication(input: {
   cycleType: string;
   hasUndoableTransition: boolean;
   status: string;
+  outcomeStatus?: string | null;
 }): ApplicationAllowedAction[] {
-  const { hasUndoableTransition, status } = input;
+  const { hasUndoableTransition, outcomeStatus, status } = input;
   const actions = new Set<ApplicationAllowedAction>();
-  const decisions = allowedDecisionsFrom(status);
+  const decisions = outcomeStatus ? null : allowedDecisionsFrom(status);
   if (decisions) {
     for (const decision of decisions) {
       if (decision === 'APPROVED') {
@@ -104,7 +105,7 @@ export function allowedActionsForApplication(input: {
       }
     }
   }
-  if (status === 'APPROVED') {
+  if (status === 'APPROVED' && !outcomeStatus) {
     actions.add('CONFIRM_OUTCOME');
   }
   if (hasUndoableTransition) {

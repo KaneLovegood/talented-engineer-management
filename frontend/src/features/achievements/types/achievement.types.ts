@@ -161,6 +161,7 @@ export const APPLICATION_STATUSES = [
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export type ApplicationOutcomeStatus = 'CLASS_ASSIGNED' | 'CONTINUED' | 'COMPLETED';
 
 /** Mã lỗi nghiệp vụ cho luồng nộp/nộp lại/duyệt có revision. */
 export type ApplicationSubmissionErrorCode =
@@ -231,6 +232,7 @@ export interface StudentApplication {
   totalScore?: number;
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: ApplicationStatus;
+  outcomeStatus?: ApplicationOutcomeStatus | null;
   decisionReason?: string | null;
   /** Evaluation round inside the cycle. 0 means the student never applied. */
   attemptNumber: number;

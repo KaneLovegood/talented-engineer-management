@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -93,7 +94,12 @@ export class StudentApplicationsController {
     @CurrentUser() user: AuthUser,
     @Param('cycleId', new ParseUUIDPipe({ version: '7' })) cycleId: string,
   ): Promise<StudentApplicationResponse> {
-    return this.achievementsService.reapplyApplication(user, cycleId);
+    void user;
+    void cycleId;
+    throw new ConflictException({
+      code: 'APPLICATION_REAPPLY_DISABLED',
+      message: 'Vui lòng sửa hồ sơ hiện tại và chọn Nộp lại.',
+    });
   }
 
   @Delete('applications/:cycleId')

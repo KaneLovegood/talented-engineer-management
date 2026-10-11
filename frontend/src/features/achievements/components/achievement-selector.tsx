@@ -510,6 +510,7 @@ export function AchievementSelector({
   criterion,
   cycleId,
   disabled,
+  immutableIds = [],
   selectedIds,
   onChange,
   isExpanded: isExpandedProp,
@@ -521,6 +522,7 @@ export function AchievementSelector({
   criterion: ActiveCycleCriterion;
   cycleId: string;
   disabled: boolean;
+  immutableIds?: string[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
   isExpanded?: boolean;
@@ -628,6 +630,13 @@ export function AchievementSelector({
 
   const toggleSelect = (id: string) => {
     if (disabled) {
+      return;
+    }
+    if (
+      immutableIds.includes(id) ||
+      (singleSelect && selectedIds.some((selectedId) => immutableIds.includes(selectedId)))
+    ) {
+      notification.error('Thành tích đã duyệt đạt không thể thay đổi.');
       return;
     }
     const ach = achievements.find((item) => item.id === id);
@@ -973,7 +982,9 @@ export function AchievementSelector({
                               <input
                                 type={singleSelect ? 'radio' : 'checkbox'}
                                 name={`criterion-${criterion.code}`}
-                                disabled={disabled || isBelowFloor}
+                                disabled={
+                                  disabled || isBelowFloor || immutableIds.includes(achievement.id)
+                                }
                                 checked={selected && !isBelowFloor}
                                 onChange={() => {
                                   if (isBelowFloor) {
@@ -982,7 +993,7 @@ export function AchievementSelector({
                                   toggleSelect(achievement.id);
                                 }}
                                 className={`accent-accent size-4 ${singleSelect ? '' : 'rounded'} ${
-                                  disabled || isBelowFloor
+                                  disabled || isBelowFloor || immutableIds.includes(achievement.id)
                                     ? 'cursor-not-allowed opacity-40'
                                     : 'cursor-pointer'
                                 }`}

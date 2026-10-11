@@ -2154,7 +2154,10 @@ export class ProgramCyclesService {
 
       const enrollment = enrollmentMap.get(String(app.studentId));
       const assignedClass = enrollment?.classId ? classMap.get(String(enrollment.classId)) : null;
-      const isClassAssigned = app.status === 'CLASS_ASSIGNED' || Boolean(assignedClass);
+      const isClassAssigned =
+        app.outcomeStatus === 'CLASS_ASSIGNED' ||
+        app.status === 'CLASS_ASSIGNED' ||
+        Boolean(assignedClass);
 
       const isProposed =
         proposedCandidateSet.size > 0 ? proposedCandidateSet.has(app._id) : isClassAssigned;
@@ -2185,6 +2188,7 @@ export class ProgramCyclesService {
         totalScore: score,
         rank: app.rank ?? null,
         status: app.status,
+        outcomeStatus: app.outcomeStatus ?? null,
         isProposed,
         note: String((appForm as any)?.note || (appForm as any)?.notes || '') || '',
       };
@@ -2194,7 +2198,10 @@ export class ProgramCyclesService {
       cycle.proposal?.status && cycle.proposal.status !== 'DRAFT' && proposedCandidateSet.size > 0
         ? candidates.filter((c) => proposedCandidateSet.has(c.id))
         : candidates.filter(
-            (c) => c.status === 'CLASS_ASSIGNED' || enrollmentMap.has(String(c.studentId)),
+            (c) =>
+              c.outcomeStatus === 'CLASS_ASSIGNED' ||
+              c.status === 'CLASS_ASSIGNED' ||
+              enrollmentMap.has(String(c.studentId)),
           );
 
     filteredCandidates.sort((a, b) => {

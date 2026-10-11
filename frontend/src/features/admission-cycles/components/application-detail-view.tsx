@@ -491,27 +491,29 @@ export function ApplicationDetailView() {
       // Lưu các bình luận nháp thành yêu cầu nộp lại từng tiêu chí trước,
       // rồi mới chốt trạng thái hồ sơ (backend chỉ tạo thông báo in-app,
       // không gửi mail cho sinh viên trong khâu duyệt).
-      // Chạy song song thay vì nối tiếp để giảm N round-trip còn ~1.
-      const guard = revisionGuard();
-      await Promise.all(
-        draftCodes.map((code: string) => {
-          const item = submittedCriteria.find((c: any) => c.criterion.code === code);
-          const ach = item?.matchedAch;
-          if (!ach) {
-            return Promise.resolve();
-          }
-          const lines = (fieldThreads[code] ?? []).map(
-            (t) => `[Trường "${t.fieldLabel}"]: ${t.text}`,
-          );
-          return reviewApplicationAchievement(
-            applicationId,
-            ach.sourceAchievementId,
-            'NEEDS_SUPPLEMENT',
-            lines.join('\n'),
-            guard,
-          );
-        }),
-      );
+      let guard = revisionGuard();
+      for (const code of draftCodes) {
+        const item = submittedCriteria.find((c: any) => c.criterion.code === code);
+        const ach = item?.matchedAch;
+        if (!ach) {
+          continue;
+        }
+        const lines = (fieldThreads[code] ?? []).map(
+          (t) => `[Trường "${t.fieldLabel}"]: ${t.text}`,
+        );
+        await reviewApplicationAchievement(
+          applicationId,
+          ach.sourceAchievementId,
+          'NEEDS_SUPPLEMENT',
+          lines.join('\n'),
+          guard,
+        );
+        const latest = await getReviewerApplicationRevision(applicationId);
+        guard = {
+          expectedReviewRevision: latest.reviewRevision,
+          expectedSubmissionRevision: latest.submissionRevision,
+        };
+      }
       return updateReviewerApplicationStatus(
         applicationId,
         reviewOutcome.decision,
@@ -1767,7 +1769,9 @@ export function ApplicationDetailView() {
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={decisionBusy !== null}
+                          disabled={
+                            decisionBusy !== null || selectedAch?.reviewStatus === 'APPROVED'
+                          }
                           onClick={() => handleMenuDecision('APPROVED')}
                           className="h-10 border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800"
                         >
@@ -1776,7 +1780,9 @@ export function ApplicationDetailView() {
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={decisionBusy !== null}
+                          disabled={
+                            decisionBusy !== null || selectedAch?.reviewStatus === 'APPROVED'
+                          }
                           onClick={() => {
                             setComment('');
                             setPanelView('supplement');
@@ -1788,7 +1794,9 @@ export function ApplicationDetailView() {
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={decisionBusy !== null}
+                          disabled={
+                            decisionBusy !== null || selectedAch?.reviewStatus === 'APPROVED'
+                          }
                           onClick={() => handleMenuDecision('REJECTED')}
                           className="h-10 border-rose-300 text-rose-800 hover:bg-rose-50 hover:text-rose-800"
                         >

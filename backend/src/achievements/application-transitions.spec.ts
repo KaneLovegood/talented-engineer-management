@@ -54,6 +54,16 @@ describe('application-transitions', () => {
   });
 
   describe('allowedActionsForApplication', () => {
+    it('treats a confirmed outcome as decided while status stays APPROVED', () => {
+      expect(
+        allowedActionsForApplication({
+          cycleType: 'ADMISSION',
+          hasUndoableTransition: true,
+          status: 'APPROVED',
+          outcomeStatus: 'CLASS_ASSIGNED',
+        }),
+      ).toEqual(['UNDO']);
+    });
     it('offers decisions for pending applications without undo', () => {
       expect(
         allowedActionsForApplication({

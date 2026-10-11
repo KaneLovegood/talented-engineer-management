@@ -10,6 +10,7 @@ export const APPLICATION_STATUSES = [
   'NEEDS_SUPPLEMENT',
   'APPROVED',
   'REJECTED',
+  // Legacy persisted values are retained for migration/rollback compatibility.
   'CLASS_ASSIGNED',
   'CONTINUED',
   'COMPLETED',
@@ -121,6 +122,9 @@ export class ApplicationEntity {
     type: String,
   })
   status!: ApplicationStatus;
+
+  @Prop({ default: null, enum: ['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'], type: String })
+  outcomeStatus!: 'CLASS_ASSIGNED' | 'CONTINUED' | 'COMPLETED' | null;
 
   /**
    * totalScore: Decimal128 persistence, DTO/response luôn number qua mapper

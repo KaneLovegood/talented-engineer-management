@@ -1722,6 +1722,9 @@ export function AdmissionCycleApplicationsView() {
                                     }`}
                                   >
                                     {statusDisplayNames[app.status] || app.status}
+                                    {app.outcomeStatus
+                                      ? ` · ${statusDisplayNames[app.outcomeStatus] || app.outcomeStatus}`
+                                      : ''}
                                   </span>
                                   {app.requiresCriteriaResubmission && (
                                     <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
@@ -2170,6 +2173,9 @@ export function AdmissionCycleApplicationsView() {
                             }`}
                           >
                             {statusDisplayNames[detail?.status] || detail?.status}
+                            {detail?.outcomeStatus
+                              ? ` · ${statusDisplayNames[detail.outcomeStatus] || detail.outcomeStatus}`
+                              : ''}
                           </span>
                           {(detail?.resubmitCount ?? 0) > 0 && (
                             <span

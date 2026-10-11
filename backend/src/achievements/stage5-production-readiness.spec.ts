@@ -315,6 +315,13 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
 
       achievementsService = {
         applicationModel: mockAppModel,
+        applicationAchievementModel: {
+          find: jest.fn().mockReturnValue({
+            session: jest.fn().mockReturnThis(),
+            lean: jest.fn().mockReturnThis(),
+            exec: jest.fn().mockResolvedValue([]),
+          }),
+        },
         evaluationCycleModel: mockCycleModel,
         criterionModel: mockCriterionModel,
         connection: mockConnection,
