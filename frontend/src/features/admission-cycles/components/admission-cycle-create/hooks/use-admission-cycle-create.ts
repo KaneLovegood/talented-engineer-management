@@ -1,0 +1,298 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+
+import {
+  admissionCycleErrorMessage,
+  createAdmissionCycle,
+} from '@/features/admission-cycles/api/admission-cycles.api';
+import {
+  admissionCycleQueryKeys,
+  cycleCreationOptionsQueryOptions,
+} from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import {
+  type AdmissionCycleType,
+  type CreateAdmissionCycleInput,
+  type CycleCreationOption,
+  type CycleCriteriaVersionOption,
+  isRosterCycleType,
+  REVIEW_CYCLE_TYPE_LABELS,
+} from '@/features/admission-cycles/types/admission-cycle.types';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { notification } from '@/lib/notification';
+import { toLocalDatetimeString } from '@/lib/utils';
+
+import {
+  buildAutoCycleName,
+  getDefaultAcademicYear,
+  getSmartEligibleYear,
+} from '../lib/cycle-create-utils';
+
+export function useAdmissionCycleCreate() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const paramProgramId = searchParams.get('programId') ?? '';
+  const queryClient = useQueryClient();
+  const { canCreate } = useRbac();
+  const hasCreatePermission = canCreate('ADMISSION_CYCLE');
+
+  const [type, setType] = useState<AdmissionCycleType>('ADMISSION');
+  const [academicYear] = useState(getDefaultAcademicYear);
+
+  const {
+    data: options = [],
+    isLoading: isLoadingOptions,
+    isFetching: isFetchingOptions,
+    refetch: refetchOptions,
+  } = useQuery(cycleCreationOptionsQueryOptions({ academicYear, type }, hasCreatePermission));
+
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+  const isRefreshing = isFetchingOptions || isManualRefreshing;
+
+  const [programId, setProgramId] = useState(paramProgramId);
+  const [scoringRuleSetVersionId, setScoringRuleSetVersionId] = useState('');
+  const [name, setName] = useState('');
+  const [isNameCustomized, setIsNameCustomized] = useState(false);
+  const [description, setDescription] = useState('');
+  const [quota, setQuota] = useState<string>('');
+  const [allowPaperSubmission, setAllowPaperSubmission] = useState(true);
+  const [criteriaSearch, setCriteriaSearch] = useState('');
+  const [inspectingVersion, setInspectingVersion] = useState<CycleCriteriaVersionOption | null>(
+    null,
+  );
+
+  // Default dates: đợt diễn ra trong 14 ngày
+  const [startDate, setStartDate] = useState(() => toLocalDatetimeString(new Date()));
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return toLocalDatetimeString(d);
+  });
+
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const selectedProgram = options.find((opt) => opt.id === programId);
+  const availableVersions = selectedProgram?.scoringRuleSetVersions ?? [];
+  const isRosterCycle = isRosterCycleType(type);
+  const programQuota = selectedProgram?.targetStudentCount ?? null;
+  const isQuotaBelowProgram =
+    programQuota !== null &&
+    quota !== '' &&
+    !Number.isNaN(Number(quota)) &&
+    Number(quota) < programQuota;
+
+  const filteredVersions = useMemo(() => {
+    if (!criteriaSearch.trim()) {
+      return availableVersions;
+    }
+    const query = criteriaSearch.toLowerCase();
+    return availableVersions.filter(
+      (v) =>
+        v.name.toLowerCase().includes(query) || `v${v.versionNumber}`.toLowerCase().includes(query),
+    );
+  }, [availableVersions, criteriaSearch]);
+
+  const scoringCreateHref = useMemo(() => {
+    if (!selectedProgram) {
+      return '/dashboard/scoring';
+    }
+    return `/dashboard/scoring?${new URLSearchParams({
+      action: 'create',
+      templateKind: type,
+      cohort: selectedProgram.entryCohortCode?.replace(/^K/i, '') ?? '',
+      name: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type]} - ${selectedProgram.name}`,
+      description: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type].toLowerCase()} áp dụng cho ${selectedProgram.name}.`,
+    }).toString()}`;
+  }, [selectedProgram, type]);
+
+  useEffect(() => {
+    if (paramProgramId && !programId) {
+      setProgramId(paramProgramId);
+    }
+  }, [paramProgramId, programId]);
+
+  useEffect(() => {
+    if (
+      scoringRuleSetVersionId &&
+      !availableVersions.some((version) => version.id === scoringRuleSetVersionId)
+    ) {
+      setScoringRuleSetVersionId('');
+    }
+  }, [availableVersions, scoringRuleSetVersionId]);
+
+  useEffect(() => {
+    if (selectedProgram && !name && !isNameCustomized) {
+      setName(buildAutoCycleName(selectedProgram, type, getSmartEligibleYear(selectedProgram)));
+    }
+  }, [selectedProgram, name, type, isNameCustomized]);
+
+  useEffect(() => {
+    if (selectedProgram && !quota) {
+      const configuredQuota = selectedProgram.targetStudentCount ?? null;
+      if (configuredQuota) {
+        setQuota(String(configuredQuota));
+      }
+    }
+  }, [selectedProgram, quota]);
+
+  const createMutation = useMutation({
+    mutationFn: createAdmissionCycle,
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success('Đã tạo đợt xét duyệt thành công.');
+      router.push(`/dashboard/admission-cycles/${created.id}`);
+      router.refresh();
+    },
+    onError: (error) => {
+      const msg = admissionCycleErrorMessage(error);
+      setErrorMessage(msg);
+      notification.error(msg);
+    },
+  });
+
+  const handleRefreshOptions = async () => {
+    setIsManualRefreshing(true);
+    try {
+      const [refetchResult] = await Promise.all([
+        refetchOptions(),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
+
+      const updatedOptions = (refetchResult?.data as CycleCreationOption[] | undefined) ?? options;
+      const currentProg = updatedOptions.find((opt) => opt.id === programId);
+      const count = currentProg?.scoringRuleSetVersions?.length ?? 0;
+
+      if (count > 0) {
+        notification.success(`Đã làm mới: Tìm thấy ${count} bộ tiêu chí phù hợp.`);
+      } else {
+        notification.info('Đã làm mới dữ liệu. Chưa có bộ tiêu chí mới nào được công bố.');
+      }
+    } catch {
+      notification.error('Không thể làm mới danh sách. Vui lòng thử lại.');
+    } finally {
+      setIsManualRefreshing(false);
+    }
+  };
+
+  function handleTypeChange(nextType: AdmissionCycleType) {
+    setType(nextType);
+    setScoringRuleSetVersionId('');
+    setName('');
+    setIsNameCustomized(false);
+    setCriteriaSearch('');
+    setErrorMessage(null);
+  }
+
+  function handleProgramChange(nextProgramId: string) {
+    setProgramId(nextProgramId);
+    setScoringRuleSetVersionId('');
+    setName('');
+    setIsNameCustomized(false);
+    setCriteriaSearch('');
+    const prog = options.find((opt) => opt.id === nextProgramId);
+    if (prog) {
+      const configuredQuota = prog.targetStudentCount ?? null;
+      if (configuredQuota) {
+        setQuota(String(configuredQuota));
+      }
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    if (!programId) {
+      setErrorMessage('Vui lòng chọn chương trình học.');
+      return;
+    }
+    if (!scoringRuleSetVersionId) {
+      setErrorMessage('Vui lòng chọn bộ tiêu chí phù hợp với loại đợt xét duyệt.');
+      return;
+    }
+    if (!name.trim()) {
+      setErrorMessage('Vui lòng nhập tên đợt xét duyệt.');
+      return;
+    }
+
+    const start = new Date(startDate).getTime();
+    const end = new Date(endDate).getTime();
+
+    if (isNaN(start) || isNaN(end)) {
+      setErrorMessage('Vui lòng kiểm tra lại khung thời gian.');
+      return;
+    }
+    if (start >= end) {
+      setErrorMessage('Thời gian bắt đầu phải trước thời gian kết thúc.');
+      return;
+    }
+
+    const payload: CreateAdmissionCycleInput = {
+      academicYear: academicYear.trim(),
+      allowPaperSubmission,
+      applicationEndAt: new Date(endDate).toISOString(),
+      applicationStartAt: new Date(startDate).toISOString(),
+      description: description.trim() || undefined,
+      minimumRequiredScore: undefined,
+      name: name.trim(),
+      programId,
+      reviewEndAt: new Date(endDate).toISOString(),
+      reviewStartAt: new Date(startDate).toISOString(),
+      scoringRuleSetVersionId,
+      type,
+      ...(isRosterCycle
+        ? {}
+        : {
+            eligibleUniversityYear: getSmartEligibleYear(selectedProgram),
+            quota: quota ? Number(quota) : undefined,
+          }),
+    };
+
+    createMutation.mutate(payload);
+  }
+
+  return {
+    academicYear,
+    allowPaperSubmission,
+    availableVersions,
+    createMutation,
+    criteriaSearch,
+    description,
+    endDate,
+    errorMessage,
+    filteredVersions,
+    handleProgramChange,
+    handleRefreshOptions,
+    handleSubmit,
+    handleTypeChange,
+    hasCreatePermission,
+    inspectingVersion,
+    isLoadingOptions,
+    isQuotaBelowProgram,
+    isRefreshing,
+    isRosterCycle,
+    name,
+    options,
+    programId,
+    programQuota,
+    scoringCreateHref,
+    scoringRuleSetVersionId,
+    selectedProgram,
+    setAllowPaperSubmission,
+    setCriteriaSearch,
+    setDescription,
+    setEndDate,
+    setInspectingVersion,
+    setName,
+    setIsNameCustomized,
+    setQuota,
+    setScoringRuleSetVersionId,
+    setStartDate,
+    startDate,
+    type,
+  };
+}
+
+export type AdmissionCycleCreateForm = ReturnType<typeof useAdmissionCycleCreate>;

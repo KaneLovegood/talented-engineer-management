@@ -1,0 +1,345 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+
+import {
+  getReviewerApplicationDetails,
+  updateReviewerApplicationStatus,
+  type ApplicationReviewDecision,
+} from '@/features/achievements/api/achievements.api';
+import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
+import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { isRosterCycleType } from '@/features/admission-cycles/types/admission-cycle.types';
+import { EVIDENCE_REVIEW_RESULT_KEY } from '@/features/scoring/utils/evidence-review-tab';
+import { notification } from '@/lib/notification';
+
+interface UseApplicationEvaluationParams {
+  applications: any[];
+  canApprove: boolean;
+  cycle: any;
+  cycleId: string;
+}
+
+export function useApplicationEvaluation({
+  applications,
+  canApprove,
+  cycle,
+  cycleId,
+}: UseApplicationEvaluationParams) {
+  const queryClient = useQueryClient();
+
+  // Evaluation & Scoring Workspace State
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+
+  const {
+    data: detail = null,
+    isPending: isPendingDetail,
+    isError: isErrorDetail,
+    error: detailError,
+    refetch: refetchDetail,
+  } = useQuery({
+    enabled: Boolean(selectedAppId),
+    queryFn: () => getReviewerApplicationDetails(selectedAppId!),
+    queryKey: ['reviewer', 'application-detail', selectedAppId],
+  });
+
+  const isRosterCycle = cycle ? isRosterCycleType(cycle.type) : false;
+  const isEvaluated = detail?.status === 'APPROVED' || detail?.status === 'REJECTED';
+  const [isAdjusting, setIsAdjusting] = useState(false);
+  // Cán bộ tiếp tục xử lý theo allowedActions kể cả khi đợt hết hạn/ENDED;
+  // chỉ sinh viên bị chặn. Vì đây là giao diện cán bộ nên không khóa theo đợt.
+  const isReadOnly = (isEvaluated && !isAdjusting) || !canApprove;
+
+  const [localReviewStatuses, setLocalReviewStatuses] = useState<Record<string, string>>({});
+  const [appStatus, setAppStatus] = useState<string>('');
+  const [decisionReason, setDecisionReason] = useState<string>('');
+  const [autoScoring, setAutoScoring] = useState<Record<string, boolean>>({});
+  const [manualScores, setManualScores] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setIsAdjusting(false);
+    setDecisionReason('');
+  }, [selectedAppId]);
+
+  useEffect(() => {
+    if (detail) {
+      if (
+        detail.status === 'APPROVED' ||
+        detail.status === 'REJECTED' ||
+        detail.status === 'NEEDS_SUPPLEMENT'
+      ) {
+        setAppStatus(detail.status);
+      } else {
+        setAppStatus('');
+      }
+
+      const statuses: Record<string, string> = {};
+      detail.achievements?.forEach((ach: any) => {
+        statuses[ach.sourceAchievementId] = ach.reviewStatus ?? 'PENDING';
+      });
+      setLocalReviewStatuses(statuses);
+      setDecisionReason(detail.decisionReason ?? '');
+
+      const autoMap: Record<string, boolean> = {};
+      const scoreMap: Record<string, number> = {};
+
+      detail.criteria?.forEach((crit: any) => {
+        const existing = detail.scoreBreakdown?.find((b: any) => b.criterionCode === crit.code);
+        if (existing) {
+          autoMap[crit.code] = existing.isAutoScored !== false;
+          scoreMap[crit.code] = Number(existing.score);
+        } else {
+          autoMap[crit.code] = true;
+          scoreMap[crit.code] = 0;
+        }
+      });
+
+      setAutoScoring(autoMap);
+      setManualScores(scoreMap);
+    }
+  }, [detail]);
+
+  // Tab thẩm định minh chứng (mở ở tab trình duyệt mới) ghi kết quả vào
+  // localStorage; tab này tải lại chi tiết khi quay lại hoặc nhận sự kiện để
+  // trạng thái từng tiêu chí trong danh sách đổi theo ngay.
+  useEffect(() => {
+    if (!selectedAppId) {
+      return;
+    }
+    const refreshDetail = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'application-detail', selectedAppId],
+      });
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === EVIDENCE_REVIEW_RESULT_KEY) {
+        refreshDetail();
+      }
+    };
+    window.addEventListener('focus', refreshDetail);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('focus', refreshDetail);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [queryClient, selectedAppId]);
+
+  const scoringDetails = useMemo(() => {
+    if (!detail?.criteria) {
+      return { items: [], totalScore: 0 };
+    }
+
+    let totalScoreSum = 0;
+    const computedMap = new Map<string, any>();
+    for (const row of (detail as any).computedBreakdown ?? []) {
+      computedMap.set(row.criterionCode, row);
+    }
+
+    const items = detail.criteria.map((crit: any) => {
+      const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
+      const isAuto = autoScoring[crit.code] !== false;
+
+      const computedRow = computedMap.get(crit.code);
+      const autoScore = computedRow ? Number(computedRow.score ?? 0) : 0;
+      const isDisqualified = Boolean(computedRow?.disqualified);
+
+      const manualScoreVal = manualScores[crit.code];
+      const activeScore = isAuto
+        ? autoScore
+        : typeof manualScoreVal === 'number'
+          ? manualScoreVal
+          : autoScore;
+
+      totalScoreSum += Number(activeScore || 0);
+
+      return {
+        activeScore: Math.round(activeScore * 100) / 100,
+        autoScore: Math.round(autoScore * 100) / 100,
+        criterion: crit,
+        isAuto,
+        isDisqualified,
+        matchedAch,
+        evidenceReviewStatus: computedRow?.evidenceReviewStatus ?? null,
+        details: computedRow?.details ?? {
+          explanation: computedRow?.evaluationExplanation,
+        },
+      };
+    });
+
+    const finalTotal = Math.round(totalScoreSum * 100) / 100;
+    return { items, totalScore: finalTotal };
+  }, [detail, autoScoring, manualScores, localReviewStatuses]);
+
+  const mandatoryCriteria = useMemo(() => {
+    if (!detail?.criteria) {
+      return [];
+    }
+    return detail.criteria.filter((c: any) => c.isMandatory);
+  }, [detail?.criteria]);
+
+  const pendingMandatoryCriteria = useMemo(() => {
+    if (!detail?.criteria) {
+      return [];
+    }
+    return detail.criteria.filter((crit: any) => {
+      if (!crit.isMandatory) {
+        return false;
+      }
+      const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
+      if (!matchedAch) {
+        return true;
+      }
+      const st =
+        localReviewStatuses[matchedAch.sourceAchievementId] || matchedAch.reviewStatus || 'PENDING';
+      return st === 'PENDING';
+    });
+  }, [detail?.criteria, detail?.achievements, localReviewStatuses]);
+
+  const hasUnreviewedMandatory = pendingMandatoryCriteria.length > 0;
+
+  const hasFailedMandatory = useMemo(() => {
+    if (!detail?.criteria) {
+      return false;
+    }
+    return mandatoryCriteria.some((crit: any) => {
+      const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
+      if (!matchedAch) {
+        return true;
+      }
+      const st =
+        localReviewStatuses[matchedAch.sourceAchievementId] || matchedAch.reviewStatus || 'PENDING';
+      return st === 'REJECTED' || st === 'NEEDS_SUPPLEMENT';
+    });
+  }, [mandatoryCriteria, detail?.achievements, localReviewStatuses]);
+
+  // Hồ sơ tóm tắt của dòng đang duyệt (fallback khi detail thiếu trường).
+  const selectedAppSummary = useMemo(
+    () => applications.find((a: any) => a.id === selectedAppId) ?? null,
+    [applications, selectedAppId],
+  );
+
+  // Workspace chỉ liệt kê tiêu chí sinh viên đã nộp (nộp gì có đó).
+  // Tiêu chí bắt buộc còn thiếu vẫn giữ lại để GV thấy lý do chặn phê duyệt.
+  const visibleReviewCriteria = useMemo(() => {
+    if (!detail?.criteria) {
+      return [];
+    }
+    const submittedCodes = new Set((detail.achievements ?? []).map((a: any) => a.criterionCode));
+    return detail.criteria.filter((crit: any) => submittedCodes.has(crit.code) || crit.isMandatory);
+  }, [detail?.achievements, detail?.criteria]);
+
+  // Mutations
+  const updateAppStatusMutation = useMutation({
+    mutationFn: ({
+      appId,
+      reason,
+      status,
+      score,
+      scoreBreakdown,
+    }: {
+      appId: string;
+      reason?: string;
+      status: ApplicationReviewDecision;
+      score?: number;
+      scoreBreakdown?: Array<Record<string, unknown>>;
+    }) => updateReviewerApplicationStatus(appId, status, score, scoreBreakdown, reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'application-detail', selectedAppId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'applications', cycleId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+      notification.success('Đã lưu quyết định phê duyệt hồ sơ thành công!');
+      setIsAdjusting(false);
+      setSelectedAppId(null);
+    },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
+    },
+  });
+
+  const handleSaveEvaluation = () => {
+    if (!detail || isReadOnly) {
+      return;
+    }
+    if (appStatus === 'APPROVED' && hasUnreviewedMandatory) {
+      notification.error(
+        `Vui lòng thẩm định tất cả các tiêu chí bắt buộc trước khi phê duyệt đạt (còn ${pendingMandatoryCriteria.length} tiêu chí chưa thẩm định).`,
+      );
+      return;
+    }
+    if (appStatus !== 'APPROVED' && appStatus !== 'REJECTED' && appStatus !== 'NEEDS_SUPPLEMENT') {
+      notification.error('Vui lòng chọn quyết định phê duyệt (Đạt, Không đạt hoặc Cần bổ sung).');
+      return;
+    }
+    if (appStatus === 'APPROVED' && hasFailedMandatory) {
+      notification.error(
+        'Không thể phê duyệt Đạt do có tiêu chí bắt buộc không đạt hoặc thiếu minh chứng.',
+      );
+      return;
+    }
+    if (appStatus === 'APPROVED' && detail?.status === 'DRAFT') {
+      notification.error('Không thể duyệt đạt hồ sơ chưa được nộp.');
+      return;
+    }
+    if (
+      isRosterCycle &&
+      (appStatus === 'REJECTED' || appStatus === 'NEEDS_SUPPLEMENT') &&
+      !decisionReason.trim()
+    ) {
+      notification.error('Vui lòng nhập lý do cho quyết định không đạt hoặc cần bổ sung.');
+      return;
+    }
+
+    const scoreBreakdown = scoringDetails.items
+      .filter((item: any) => !item.isAuto)
+      .map((item: any) => ({
+        criterionCode: item.criterion.code,
+        criterionName: item.criterion.name,
+        score: item.activeScore,
+        isAutoScored: false,
+      }));
+
+    updateAppStatusMutation.mutate({
+      appId: detail.id,
+      reason: decisionReason.trim() || undefined,
+      status: appStatus as ApplicationReviewDecision,
+      score: scoringDetails.totalScore,
+      scoreBreakdown,
+    });
+  };
+
+  return {
+    appStatus,
+    decisionReason,
+    detail,
+    detailError,
+    handleSaveEvaluation,
+    hasFailedMandatory,
+    hasUnreviewedMandatory,
+    isAdjusting,
+    isErrorDetail,
+    isEvaluated,
+    isPendingDetail,
+    isReadOnly,
+    isRosterCycle,
+    localReviewStatuses,
+    mandatoryCriteria,
+    pendingMandatoryCriteria,
+    refetchDetail,
+    scoringDetails,
+    selectedAppId,
+    selectedAppSummary,
+    setAppStatus,
+    setDecisionReason,
+    setIsAdjusting,
+    setSelectedAppId,
+    updateAppStatusMutation,
+    visibleReviewCriteria,
+  };
+}
+
+export type ApplicationEvaluation = ReturnType<typeof useApplicationEvaluation>;
