@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  CalendarRange,
   ChevronUp,
   Clock,
   Download,
@@ -28,6 +29,7 @@ import React, { useEffect, useMemo, useReducer, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
+import { PageHeader } from '@/components/ui/page-header';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import {
   reapplyApplication,
@@ -196,6 +198,7 @@ export interface StudentApplicationStepperProps {
    * attempt of the cycle, which is the only one that may be edited or submitted.
    */
   applicationId?: string;
+  backButton?: React.ReactNode;
   cycleId: string;
   initialTab?: 'CRITERIA_INFO' | 'APPLY_STEPPER';
   onApplicationChanged: () => Promise<void>;
@@ -372,6 +375,7 @@ export const STEP_LABEL_BY_ID: Record<string, string> = {
 
 export function StudentApplicationStepper({
   applicationId,
+  backButton,
   cycleId,
   achievements,
   initialTab = 'CRITERIA_INFO',
@@ -1089,144 +1093,184 @@ export function StudentApplicationStepper({
   const isViewingSubmitted = submitted && !isSupplementMode && !requiresCriteriaResubmission;
   const submissionDate = application?.submittedAt || application?.updatedAt;
 
-  return (
-    <div className="animate-in fade-in space-y-4 duration-150">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        {/* Page Header */}
-        <div className="border-b border-slate-200 bg-slate-50/70 p-6 sm:p-7">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              {isIntakePaused && (
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <IntakePausedBadge />
-                </div>
-              )}
+  const statusHeaderAction = submitted ? (
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      {application?.submissionMethod === 'PAPER' && (
+        <span className="text-xs text-slate-500">
+          Hình thức nộp: <strong className="text-slate-700">Hồ sơ giấy tại Khoa</strong>
+          {application.paperReceivedAt && (
+            <>
+              {' ('}
+              <strong className="text-slate-700">
+                Đã tiếp nhận ngày{' '}
+                {new Date(application.paperReceivedAt).toLocaleDateString('vi-VN')}
+              </strong>
+              {')'}
+            </>
+          )}
+        </span>
+      )}
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold text-slate-500">Trạng thái hồ sơ:</span>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${viewState.statusPresentation.badgeClassName}`}
+        >
+          <span className={`size-1.5 rounded-full ${viewState.statusPresentation.dotClassName}`} />
+          {viewState.statusPresentation.label}
+        </span>
+      </div>
+    </div>
+  ) : null;
 
-              <h2
-                id="cycle-page-title"
-                className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900"
-              >
-                {cycle.name}
-              </h2>
-
-              {isViewingSubmitted ? (
-                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-                  <Calendar className="size-3.5 text-slate-400" />
-                  <span>
-                    Ngày nộp:{' '}
-                    <strong className="text-slate-700">
-                      {submissionDate
-                        ? new Intl.DateTimeFormat('vi-VN', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          }).format(new Date(submissionDate))
-                        : '—'}
-                    </strong>
-                  </span>
-                </p>
-              ) : (
-                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-                  <Clock className="size-3.5 text-slate-400" />
-                  <span>
-                    Thời gian nhận hồ sơ:{' '}
-                    <strong className="text-slate-700">
-                      {new Intl.DateTimeFormat('vi-VN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(cycle.applicationStartAt))}{' '}
-                      —{' '}
-                      {new Intl.DateTimeFormat('vi-VN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(cycle.applicationEndAt))}
-                    </strong>
-                  </span>
-                </p>
-              )}
-            </div>
-
-            {/* Top-Right Action Area */}
-            {(profileQuery.isLoading || activeTab === 'CRITERIA_INFO') && (
-              <div className="flex shrink-0 items-center gap-3">
-                {profileQuery.isLoading ? (
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {isRejected ? (
-                      <>
-                        <Button
-                          variant="outline"
-                          onClick={() => setActiveTab('APPLY_STEPPER')}
-                          className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
-                        >
-                          <Eye className="text-accent mr-1.5 size-4" /> Xem kết quả hồ sơ
-                        </Button>
-                        {canReapply && (
-                          <Button
-                            disabled={reapplyMutation.isPending}
-                            onClick={() => reapplyMutation.mutate()}
-                            className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
-                          >
-                            {reapplyMutation.isPending ? (
-                              <LoaderCircle className="mr-1.5 size-4 animate-spin" />
-                            ) : (
-                              <RotateCcw className="mr-1.5 size-4" />
-                            )}
-                            Xét tuyển lại
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      <Button
-                        onClick={() => {
-                          if (submitted && !isSupplementMode && !requiresCriteriaResubmission) {
-                            router.push(
-                              `/dashboard/applications?id=${encodeURIComponent(application?.id || cycleId)}&cycleId=${encodeURIComponent(cycleId)}`,
-                            );
-                            return;
-                          }
-                          setActiveTab('APPLY_STEPPER');
-                        }}
-                        className={`cursor-pointer font-semibold text-white shadow-xs ${
-                          requiresCriteriaResubmission
-                            ? 'bg-orange-600 hover:bg-orange-700'
-                            : isSupplementMode
-                              ? 'bg-orange-600 hover:bg-orange-700'
-                              : 'bg-accent hover:bg-accent-strong'
-                        }`}
-                      >
-                        {requiresCriteriaResubmission ? (
-                          <>
-                            <FileText className="mr-2 size-4" /> Cập nhật tiêu chí & Nộp lại
-                          </>
-                        ) : isSupplementMode ? (
-                          <>
-                            <FileText className="mr-2 size-4" /> Bổ sung hồ sơ
-                          </>
-                        ) : submitted ? (
-                          <>
-                            <Send className="mr-2 size-4" /> Xem hồ sơ đã nộp
-                          </>
-                        ) : application?.id ? (
-                          <>
-                            <Send className="mr-2 size-4" /> Tiếp tục nộp hồ sơ
-                          </>
-                        ) : (
-                          <>
-                            <Send className="mr-2 size-4" /> Nộp hồ sơ xét tuyển
-                          </>
-                        )}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
+  const stepperTopActions =
+    statusHeaderAction || (isRejected && canReapply) ? (
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        {statusHeaderAction}
+        {isRejected && canReapply && (
+          <Button
+            size="sm"
+            disabled={reapplyMutation.isPending}
+            onClick={() => reapplyMutation.mutate()}
+            className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
+          >
+            {reapplyMutation.isPending ? (
+              <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+            ) : (
+              <RotateCcw className="mr-1.5 size-4" />
             )}
-          </div>
-        </div>
+            Xét tuyển lại
+          </Button>
+        )}
+      </div>
+    ) : undefined;
 
+  const topActions = profileQuery.isLoading ? (
+    <div className="flex items-center gap-2 text-xs text-slate-400">
+      <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
+    </div>
+  ) : activeTab === 'CRITERIA_INFO' ? (
+    <div className="flex shrink-0 flex-wrap items-center gap-3">
+      {statusHeaderAction}
+      <div className="flex flex-wrap items-center gap-2">
+        {isRejected ? (
+          <>
+            <Button
+              variant="outline"
+              onClick={() => setActiveTab('APPLY_STEPPER')}
+              className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
+            >
+              <Eye className="text-accent mr-1.5 size-4" /> Xem kết quả hồ sơ
+            </Button>
+            {canReapply && (
+              <Button
+                disabled={reapplyMutation.isPending}
+                onClick={() => reapplyMutation.mutate()}
+                className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
+              >
+                {reapplyMutation.isPending ? (
+                  <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+                ) : (
+                  <RotateCcw className="mr-1.5 size-4" />
+                )}
+                Xét tuyển lại
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button
+            onClick={() => {
+              if (submitted && !isSupplementMode && !requiresCriteriaResubmission) {
+                router.push(
+                  `/dashboard/applications?id=${encodeURIComponent(application?.id || cycleId)}&cycleId=${encodeURIComponent(cycleId)}`,
+                );
+                return;
+              }
+              setActiveTab('APPLY_STEPPER');
+            }}
+            className={`cursor-pointer font-semibold text-white shadow-xs ${
+              requiresCriteriaResubmission
+                ? 'bg-orange-600 hover:bg-orange-700'
+                : isSupplementMode
+                  ? 'bg-orange-600 hover:bg-orange-700'
+                  : 'bg-accent hover:bg-accent-strong'
+            }`}
+          >
+            {requiresCriteriaResubmission ? (
+              <>
+                <FileText className="mr-2 size-4" /> Cập nhật tiêu chí & Nộp lại
+              </>
+            ) : isSupplementMode ? (
+              <>
+                <FileText className="mr-2 size-4" /> Bổ sung hồ sơ
+              </>
+            ) : submitted ? (
+              <>
+                <Send className="mr-2 size-4" /> Xem hồ sơ đã nộp
+              </>
+            ) : application?.id ? (
+              <>
+                <Send className="mr-2 size-4" /> Tiếp tục nộp hồ sơ
+              </>
+            ) : (
+              <>
+                <Send className="mr-2 size-4" /> Nộp hồ sơ xét tuyển
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+    </div>
+  ) : (
+    stepperTopActions
+  );
+
+  return (
+    <div className="animate-in fade-in space-y-6 duration-150">
+      <PageHeader
+        backButton={backButton}
+        icon={CalendarRange}
+        title={cycle.name}
+        badge={isIntakePaused ? <IntakePausedBadge /> : undefined}
+        subtitle={
+          isViewingSubmitted ? (
+            <span className="flex items-center gap-1.5">
+              <Calendar className="size-3.5 text-slate-400" />
+              <span>
+                Ngày nộp:{' '}
+                <strong className="text-slate-700">
+                  {submissionDate
+                    ? new Intl.DateTimeFormat('vi-VN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(submissionDate))
+                    : '—'}
+                </strong>
+              </span>
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5">
+              <Clock className="size-3.5 text-slate-400" />
+              <span>
+                Thời gian nhận hồ sơ:{' '}
+                <strong className="text-slate-700">
+                  {new Intl.DateTimeFormat('vi-VN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(new Date(cycle.applicationStartAt))}{' '}
+                  —{' '}
+                  {new Intl.DateTimeFormat('vi-VN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(new Date(cycle.applicationEndAt))}
+                </strong>
+              </span>
+            </span>
+          )
+        }
+        actions={topActions}
+      />
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {/* Page Body */}
         <div className="p-6 sm:p-7">
           {requiresCriteriaResubmission && !cycleClosed && (
@@ -1679,7 +1723,7 @@ export function StudentApplicationStepper({
                         </h4>
                         <p className="mt-0.5 text-[11px] text-slate-500">
                           Xem lại các minh chứng đã chọn cho từng tiêu chí trước khi nộp hồ sơ cho
-                          giảng viên duyệt. Muốn thay đổi, bấm Quay lại bước Chọn thành tích.
+                          giảng viên duyệt.
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1743,7 +1787,7 @@ export function StudentApplicationStepper({
 
                   {/* PDF Download / Print Toolbar */}
                   <div className="shadow-3xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-                    <div>
+                    <div className="min-w-0">
                       <h4 className="text-xs font-bold text-slate-900">
                         {previewDoc === 'LETTER'
                           ? 'Xem trước Đơn xin xét tuyển'
@@ -1752,11 +1796,11 @@ export function StudentApplicationStepper({
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         {previewDoc === 'LETTER'
                           ? 'Kiểm tra lại Đơn xin xét tuyển trước khi nộp hồ sơ cho giảng viên duyệt.'
-                          : 'Kiểm tra lại Bản Kế hoạch học tập trước khi nộp hồ sơ cho giảng viên duyệt.'}
+                          : 'Kiểm tra lại Kế hoạch học tập trước khi nộp hồ sơ cho giảng viên duyệt.'}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <div
                         role="group"
                         aria-label="Chọn tài liệu xem trước"
@@ -1871,41 +1915,6 @@ export function StudentApplicationStepper({
                       />
                     </div>
                   </div>
-
-                  {/* Trạng thái hồ sơ */}
-                  {submitted && (
-                    <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-xs font-semibold text-slate-500">
-                          Trạng thái hồ sơ:
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${viewState.statusPresentation.badgeClassName}`}
-                        >
-                          <span
-                            className={`size-1.5 rounded-full ${viewState.statusPresentation.dotClassName}`}
-                          />
-                          {viewState.statusPresentation.label}
-                        </span>
-                      </div>
-                      {application?.submissionMethod === 'PAPER' && (
-                        <div className="text-xs text-slate-500">
-                          Hình thức nộp:{' '}
-                          <strong className="text-slate-700">Hồ sơ giấy tại Khoa</strong>
-                          {application.paperReceivedAt && (
-                            <>
-                              {' ('}
-                              <strong className="text-slate-700">
-                                Đã tiếp nhận ngày{' '}
-                                {new Date(application.paperReceivedAt).toLocaleDateString('vi-VN')}
-                              </strong>
-                              {')'}
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
 
                   {isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission && (
                     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">

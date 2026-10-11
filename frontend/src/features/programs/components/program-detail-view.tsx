@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  Award,
   CalendarPlus,
   CheckCircle,
   Clock,
@@ -48,6 +49,7 @@ import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import {
   getCycleProposal,
+  publishCycleProposal,
   submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
@@ -257,6 +259,37 @@ export function ProgramDetailView() {
     },
     onError: (err: any) => {
       notification.error(err.response?.data?.message || 'Lỗi khi gửi lên Phòng Đào tạo.');
+    },
+  });
+
+  const publishProposalMutation = useMutation({
+    mutationFn: () => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (!targetCycleId) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để công bố.');
+      }
+      return publishCycleProposal(targetCycleId);
+    },
+    onSuccess: (data) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (targetCycleId) {
+        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
+        void queryClient.invalidateQueries({
+          queryKey: ['program-cycles', targetCycleId, 'proposal'],
+        });
+      }
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['program-cycles', 'list-for-final-results'],
+      });
+      notification.success(
+        'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
+      );
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi công bố kết quả trúng tuyển.');
     },
   });
 
@@ -800,6 +833,12 @@ export function ProgramDetailView() {
         {/* Page Header */}
         <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
+            {!isEditing && (
+              <BackButton
+                fallbackUrl="/dashboard/programs"
+                title="Quay lại danh sách chương trình"
+              />
+            )}
             <div className="bg-accent/10 text-accent grid size-8 shrink-0 place-items-center rounded-lg">
               <GraduationCap className="size-4" />
             </div>
@@ -890,38 +929,65 @@ export function ProgramDetailView() {
                     </Button>
                   )}
 
-                  {/* Nút Gửi danh sách lên phòng đào tạo */}
-                  {!isStudent && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setIsSubmitProposalModalOpen(true)}
-                      disabled={
-                        submitProposalMutation.isPending ||
-                        (proposalDetail?.candidates?.length ?? 0) === 0 ||
-                        (proposalStatus !== 'DRAFT' && proposalStatus !== 'REJECTED')
-                      }
-                      className={
-                        proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED'
-                          ? 'bg-accent hover:bg-accent-strong h-8.5 px-3 text-xs font-semibold text-white shadow-2xs sm:h-9'
-                          : 'h-8.5 cursor-not-allowed border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-500 shadow-2xs sm:h-9'
-                      }
-                      title={
-                        proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED'
-                          ? (proposalDetail?.candidates?.length ?? 0) === 0
-                            ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
-                            : 'Gửi danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo'
-                          : 'Danh sách đã được gửi lên Phòng Đào tạo (Đang đợi duyệt)'
-                      }
-                    >
-                      <Send className="mr-1.5 size-4" />
-                      Gửi danh sách lên phòng đào tạo
-                    </Button>
-                  )}
+                  {/* Nút Gửi danh sách lên phòng đào tạo hoặc Công bố Quyết định trúng tuyển khi đã duyệt */}
+                  {!isStudent &&
+                    (proposalStatus === 'APPROVED_BY_RECTOR' ? (
+                      !proposalDetail?.proposal?.publishedAt ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => publishProposalMutation.mutate()}
+                          disabled={publishProposalMutation.isPending}
+                          className="bg-accent hover:bg-accent-strong h-8.5 px-3 text-xs font-semibold text-white shadow-2xs sm:h-9"
+                          title="Công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên"
+                        >
+                          <Award className="mr-1.5 size-4" />
+                          {publishProposalMutation.isPending
+                            ? 'Đang công bố...'
+                            : 'Công bố Quyết định trúng tuyển'}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled
+                          className="h-8.5 cursor-not-allowed border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 shadow-2xs sm:h-9"
+                          title="Quyết định trúng tuyển đã được công bố chính thức"
+                        >
+                          <CheckCircle className="mr-1.5 size-4 text-emerald-600" />
+                          Đã công bố quyết định
+                        </Button>
+                      )
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setIsSubmitProposalModalOpen(true)}
+                        disabled={
+                          submitProposalMutation.isPending ||
+                          (proposalDetail?.candidates?.length ?? 0) === 0 ||
+                          (proposalStatus !== 'DRAFT' && proposalStatus !== 'REJECTED')
+                        }
+                        className={
+                          proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED'
+                            ? 'bg-accent hover:bg-accent-strong h-8.5 px-3 text-xs font-semibold text-white shadow-2xs sm:h-9'
+                            : 'h-8.5 cursor-not-allowed border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-500 shadow-2xs sm:h-9'
+                        }
+                        title={
+                          proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED'
+                            ? (proposalDetail?.candidates?.length ?? 0) === 0
+                              ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
+                              : 'Gửi danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo'
+                            : 'Danh sách đã được gửi lên Phòng Đào tạo (Đang đợi duyệt)'
+                        }
+                      >
+                        <Send className="mr-1.5 size-4" />
+                        Gửi danh sách lên phòng đào tạo
+                      </Button>
+                    ))}
                 </>
               )}
 
-              <BackButton key="btn-view-back" fallbackUrl="/dashboard/programs" />
               {hasAnyAction && (
                 <DropdownMenu>
                   <DropdownMenuTrigger

@@ -58,91 +58,83 @@ export function StudentMyClassView() {
         />
 
         {/* Class Enrollment Status Section */}
-        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Users className="text-accent size-5" />
-            Thông tin lớp sinh hoạt KSTN
-          </h2>
-
-          {myClass && enrolledProgram ? (
-            <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">{myClass.name}</h3>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Chương trình: <strong>{enrolledProgram.name}</strong> • Khóa{' '}
-                    <strong>{enrolledProgram.entryCohortCode}</strong>
-                  </p>
-                </div>
-
-                <Link href="/dashboard/my-class/members">
-                  <Button
-                    type="button"
-                    className="bg-accent hover:bg-accent-strong shrink-0 text-xs text-white"
-                  >
-                    <ExternalLink className="mr-1.5 size-3.5" /> Xem lớp
-                  </Button>
-                </Link>
+        {myClass && enrolledProgram ? (
+          <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">{myClass.name}</h3>
+                <p className="mt-1 text-xs text-slate-600">
+                  Chương trình: <strong>{enrolledProgram.name}</strong> • Khóa{' '}
+                  <strong>{enrolledProgram.entryCohortCode}</strong>
+                </p>
               </div>
-            </div>
-          ) : myClassQuery.data?.removedInfo ? (
-            <div className="flex flex-col gap-4 rounded-xl border border-rose-200 bg-rose-50/70 p-5 text-xs text-rose-900 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <Info className="mt-0.5 size-5 shrink-0 text-rose-600" />
-                <div>
-                  <p className="text-sm font-bold text-rose-900">
-                    Bạn đã bị người phụ trách loại khỏi lớp{' '}
-                    {myClassQuery.data.removedInfo.className}
-                  </p>
-                  <p className="mt-1 text-rose-700">
-                    Bạn hiện không còn trong danh sách lớp học Kỹ Sư Tài Năng thuộc chương trình{' '}
-                    {myClassQuery.data.removedInfo.programName}. Bạn có thể theo dõi và đăng ký lại
-                    các đợt xét tuyển đang mở.
-                  </p>
-                </div>
-              </div>
-              <Link href="/dashboard/cycles">
+
+              <Link href="/dashboard/my-class/members">
                 <Button
-                  variant="outline"
-                  className="shrink-0 border-rose-300 text-xs text-rose-800 hover:bg-rose-100"
+                  type="button"
+                  className="bg-accent hover:bg-accent-strong shrink-0 text-xs text-white"
                 >
-                  Xem các đợt xét tuyển
+                  <ExternalLink className="mr-1.5 size-3.5" /> Xem lớp
                 </Button>
               </Link>
             </div>
-          ) : enrolledProgram ? (
-            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
-              <Info className="mt-0.5 size-5 shrink-0 text-amber-700" />
+          </div>
+        ) : myClassQuery.data?.removedInfo ? (
+          <div className="flex flex-col gap-4 rounded-xl border border-rose-200 bg-rose-50/70 p-5 text-xs text-rose-900 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <Info className="mt-0.5 size-5 shrink-0 text-rose-600" />
               <div>
-                <p className="text-sm font-bold">
-                  Bạn đã trúng tuyển chương trình {enrolledProgram.name}
+                <p className="text-sm font-bold text-rose-900">
+                  Bạn đã bị người phụ trách loại khỏi lớp {myClassQuery.data.removedInfo.className}
                 </p>
-                <p className="mt-1">
-                  Hiện tại bạn chưa được xếp vào lớp học cụ thể. Khoa sẽ phân lớp và cập nhật thông
-                  tin tại đây trong thời gian sớm nhất.
+                <p className="mt-1 text-rose-700">
+                  Bạn hiện không còn trong danh sách lớp học Kỹ Sư Tài Năng thuộc chương trình{' '}
+                  {myClassQuery.data.removedInfo.programName}. Bạn có thể theo dõi và đăng ký lại
+                  các đợt xét tuyển đang mở.
                 </p>
               </div>
             </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-              <GraduationCap className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">
-                Chưa có thông tin trúng tuyển chính thức
+            <Link href="/dashboard/cycles">
+              <Button
+                variant="outline"
+                className="shrink-0 border-rose-300 text-xs text-rose-800 hover:bg-rose-100"
+              >
+                Xem các đợt xét tuyển
+              </Button>
+            </Link>
+          </div>
+        ) : enrolledProgram ? (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
+            <Info className="mt-0.5 size-5 shrink-0 text-amber-700" />
+            <div>
+              <p className="text-sm font-bold">
+                Bạn đã trúng tuyển chương trình {enrolledProgram.name}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Chức năng lớp học KSTN chỉ hiển thị khi bạn đã có kết quả trúng tuyển chính thức từ
-                các đợt xét tuyển.
+              <p className="mt-1">
+                Hiện tại bạn chưa được xếp vào lớp học cụ thể. Khoa sẽ phân lớp và cập nhật thông
+                tin tại đây trong thời gian sớm nhất.
               </p>
-              <div className="mt-4">
-                <Link href="/dashboard/cycles">
-                  <Button variant="outline" className="text-xs">
-                    Xem các đợt xét tuyển KSTN
-                  </Button>
-                </Link>
-              </div>
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs">
+            <GraduationCap className="mx-auto size-8 text-slate-400" />
+            <p className="mt-2 text-sm font-semibold text-slate-700">
+              Chưa có thông tin trúng tuyển chính thức
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Chức năng lớp học KSTN chỉ hiển thị khi bạn đã có kết quả trúng tuyển chính thức từ
+              các đợt xét tuyển.
+            </p>
+            <div className="mt-4">
+              <Link href="/dashboard/cycles">
+                <Button variant="outline" className="text-xs">
+                  Xem các đợt xét tuyển KSTN
+                </Button>
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );

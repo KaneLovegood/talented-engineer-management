@@ -4,12 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowUpDown,
   Award,
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   ExternalLink,
-  FileCheck2,
   FileDown,
   FileText,
   Inbox,
@@ -18,19 +20,17 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Users,
   X,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import {
   decideCycleProposal,
-  forwardCycleProposal,
   getCycleProposal,
-  publishCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
   type CycleProposalDetail,
@@ -40,11 +40,11 @@ import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { CandidateApplicationModal } from '@/features/final-results/components/candidate-application-modal';
 import {
-  ForwardProposalModal,
   RectorDecisionModal,
   RejectProposalModal,
 } from '@/features/final-results/components/proposal-action-modals';
 import { ProposalAppendixPdfDialog } from '@/features/final-results/components/proposal-appendix-pdf-dialog';
+import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { notification } from '@/lib/notification';
 
 export interface FinalResultsViewProps {
@@ -55,18 +55,14 @@ export interface FinalResultsViewProps {
 function getProposalStatusBadge(status?: string) {
   switch (status) {
     case 'SUBMITTED_TO_ACADEMIC_AFFAIRS':
-      return {
-        label: 'Chờ P. Đào tạo thẩm định',
-        className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
-      };
     case 'SUBMITTED_TO_RECTOR':
       return {
-        label: 'Chờ BGH phê duyệt',
+        label: 'Đang chờ phê duyệt',
         className: 'border-amber-200 bg-amber-50 text-amber-800',
       };
     case 'APPROVED_BY_RECTOR':
       return {
-        label: 'BGH đã phê duyệt',
+        label: 'Đã phê duyệt',
         className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
       };
     case 'REJECTED':
@@ -101,6 +97,15 @@ export function FinalResultsView({
 
   const availableCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
 
+  const programsQuery = useQuery(programsQueryOptions());
+  const programMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of programsQuery.data ?? []) {
+      map.set(p.id, p.name);
+    }
+    return map;
+  }, [programsQuery.data]);
+
   // If a specific cycle was requested via prop or query param, show it directly;
   // otherwise default to empty to display the proposals queue.
   const defaultCycleId = initialCycleId || searchParams.get('cycleId') || '';
@@ -132,13 +137,13 @@ export function FinalResultsView({
   const availableProposalPrograms = useMemo(() => {
     const set = new Set<string>();
     for (const c of submittedProposals) {
-      const name = c.program?.name || c.programName;
+      const name = programMap.get(c.programId) || c.program?.name || c.programName;
       if (name) {
         set.add(name);
       }
     }
     return Array.from(set).sort();
-  }, [submittedProposals]);
+  }, [submittedProposals, programMap]);
 
   const pendingCount = useMemo(() => {
     return submittedProposals.filter(
@@ -174,7 +179,7 @@ export function FinalResultsView({
         }
       }
 
-      const progName = c.program?.name || c.programName || '';
+      const progName = programMap.get(c.programId) || c.program?.name || c.programName || '';
       if (proposalProgramFilter !== 'ALL' && progName !== proposalProgramFilter) {
         return false;
       }
@@ -197,7 +202,53 @@ export function FinalResultsView({
 
       return true;
     });
-  }, [submittedProposals, queueTab, proposalProgramFilter, proposalSearchTerm]);
+  }, [submittedProposals, queueTab, proposalProgramFilter, proposalSearchTerm, programMap]);
+
+  type ProposalSortField = 'name' | 'program' | 'date' | 'status';
+  const [proposalSortField, setProposalSortField] = useState<ProposalSortField>('date');
+  const [proposalSortDirection, setProposalSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const handleProposalSort = (field: ProposalSortField) => {
+    if (proposalSortField === field) {
+      setProposalSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setProposalSortField(field);
+      setProposalSortDirection('asc');
+    }
+  };
+
+  const renderProposalSortIcon = (field: ProposalSortField) => {
+    if (proposalSortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return proposalSortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedSubmittedProposals = useMemo(() => {
+    return [...filteredSubmittedProposals].sort((a: any, b: any) => {
+      let cmp = 0;
+      if (proposalSortField === 'name') {
+        cmp = (a.name || '').localeCompare(b.name || '', 'vi');
+      } else if (proposalSortField === 'program') {
+        const pA = programMap.get(a.programId) || a.program?.name || a.programName || '';
+        const pB = programMap.get(b.programId) || b.program?.name || b.programName || '';
+        cmp = pA.localeCompare(pB, 'vi');
+      } else if (proposalSortField === 'date') {
+        const dA = a.proposal?.proposedAt ? new Date(a.proposal.proposedAt).getTime() : 0;
+        const dB = b.proposal?.proposedAt ? new Date(b.proposal.proposedAt).getTime() : 0;
+        cmp = dA - dB;
+      } else if (proposalSortField === 'status') {
+        cmp = (a.proposal?.status || '').localeCompare(b.proposal?.status || '');
+      }
+      return proposalSortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredSubmittedProposals, proposalSortField, proposalSortDirection, programMap]);
 
   // Query proposal details for selected cycle
   const proposalQuery = useQuery({
@@ -210,7 +261,6 @@ export function FinalResultsView({
 
   // Modals state
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
-  const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
 
@@ -276,21 +326,6 @@ export function FinalResultsView({
     isSystemAdmin;
 
   // Mutations
-  const forwardMutation = useMutation({
-    mutationFn: (notes: string) => forwardCycleProposal(selectedCycleId, { notes }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['program-cycles', selectedCycleId, 'proposal'], data);
-      void queryClient.invalidateQueries({
-        queryKey: ['program-cycles', 'list-for-final-results'],
-      });
-      notification.success('Phòng Đào tạo đã xác nhận thẩm định và trình Ban Giám hiệu!');
-      setIsForwardModalOpen(false);
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi trình Ban Giám hiệu.');
-    },
-  });
-
   const decideMutation = useMutation({
     mutationFn: (input: any) => decideCycleProposal(selectedCycleId, input),
     onSuccess: (data) => {
@@ -308,22 +343,6 @@ export function FinalResultsView({
     },
     onError: (err: any) => {
       notification.error(err.response?.data?.message || 'Lỗi khi xử lý phê duyệt.');
-    },
-  });
-
-  const publishMutation = useMutation({
-    mutationFn: () => publishCycleProposal(selectedCycleId),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['program-cycles', selectedCycleId, 'proposal'], data);
-      void queryClient.invalidateQueries({
-        queryKey: ['program-cycles', 'list-for-final-results'],
-      });
-      notification.success(
-        'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
-      );
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi công bố kết quả.');
     },
   });
 
@@ -382,6 +401,57 @@ export function FinalResultsView({
     }));
   }, [filteredCandidates, customNotes]);
 
+  type CandidateSortField =
+    'studentCode' | 'name' | 'className' | 'major' | 'gpa' | 'languageScore' | 'drl' | 'totalScore';
+  const [candidateSortField, setCandidateSortField] = useState<CandidateSortField>('totalScore');
+  const [candidateSortDirection, setCandidateSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const handleCandidateSort = (field: CandidateSortField) => {
+    if (candidateSortField === field) {
+      setCandidateSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setCandidateSortField(field);
+      setCandidateSortDirection('asc');
+    }
+  };
+
+  const renderCandidateSortIcon = (field: CandidateSortField) => {
+    if (candidateSortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return candidateSortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedCandidates = useMemo(() => {
+    return [...filteredCandidates].sort((a: any, b: any) => {
+      let cmp = 0;
+      if (candidateSortField === 'studentCode') {
+        cmp = (a.studentCode || '').localeCompare(b.studentCode || '');
+      } else if (candidateSortField === 'name') {
+        cmp = (a.name || '').localeCompare(b.name || '', 'vi');
+      } else if (candidateSortField === 'className') {
+        cmp = (a.className || '').localeCompare(b.className || '');
+      } else if (candidateSortField === 'major') {
+        cmp = (a.major || '').localeCompare(b.major || '', 'vi');
+      } else if (candidateSortField === 'gpa') {
+        cmp = (a.gpa || 0) - (b.gpa || 0);
+      } else if (candidateSortField === 'languageScore') {
+        cmp = (a.languageScore || 0) - (b.languageScore || 0);
+      } else if (candidateSortField === 'drl') {
+        cmp = (a.drl || 0) - (b.drl || 0);
+      } else if (candidateSortField === 'totalScore') {
+        cmp = (a.totalScore || 0) - (b.totalScore || 0);
+      }
+      return candidateSortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredCandidates, candidateSortField, candidateSortDirection]);
+
   const proposalStatus: CycleProposalStatus = detail?.proposal.status || 'DRAFT';
 
   // =========================================================================
@@ -391,21 +461,11 @@ export function FinalResultsView({
     return (
       <div className="space-y-5">
         {/* Compact Header */}
-        <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="bg-accent/10 text-accent grid size-8 place-items-center rounded-lg">
-              <ShieldCheck className="size-4" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-slate-900 sm:text-lg">
-                Duyệt danh sách chương trình
-              </h1>
-              <p className="text-xs text-slate-500">
-                Thẩm định và phê duyệt danh sách sinh viên trúng tuyển chương trình KSTN
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          icon={ShieldCheck}
+          title="Duyệt danh sách chương trình"
+          subtitle="Thẩm định và phê duyệt danh sách sinh viên trúng tuyển chương trình KSTN"
+        />
 
         {/* Filter Bar */}
         <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
@@ -506,7 +566,7 @@ export function FinalResultsView({
 
         {/* Proposals List Table */}
         <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-          {cyclesQuery.isLoading ? (
+          {cyclesQuery.isLoading || programsQuery.isLoading ? (
             <div className="p-6">
               <CardGridSkeleton count={3} />
             </div>
@@ -526,18 +586,41 @@ export function FinalResultsView({
               <table className="w-full min-w-[760px] border-collapse text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                   <tr>
-                    <th className="px-4 py-3">Đợt xét tuyển & Năm học</th>
-                    <th className="px-4 py-3">Chương trình</th>
-                    <th className="px-3 py-3 text-center">Ứng viên đề xuất</th>
-                    <th className="px-4 py-3">Người trình / Ngày trình</th>
-                    <th className="px-4 py-3 text-center">Trạng thái</th>
+                    <th
+                      onClick={() => handleProposalSort('name')}
+                      className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
+                    >
+                      Đợt xét tuyển & Năm học {renderProposalSortIcon('name')}
+                    </th>
+                    <th
+                      onClick={() => handleProposalSort('program')}
+                      className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
+                    >
+                      Chương trình {renderProposalSortIcon('program')}
+                    </th>
+                    <th
+                      onClick={() => handleProposalSort('date')}
+                      className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
+                    >
+                      Người trình / Ngày trình {renderProposalSortIcon('date')}
+                    </th>
+                    <th
+                      onClick={() => handleProposalSort('status')}
+                      className="group cursor-pointer px-4 py-3 text-center select-none hover:bg-slate-200/60"
+                    >
+                      Trạng thái {renderProposalSortIcon('status')}
+                    </th>
                     <th className="px-4 py-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredSubmittedProposals.map((cycle: any) => {
+                  {sortedSubmittedProposals.map((cycle: any) => {
                     const badge = getProposalStatusBadge(cycle.proposal?.status);
-                    const candidateCount = cycle.proposal?.proposedCandidateIds?.length ?? 0;
+                    const programName =
+                      programMap.get(cycle.programId) ||
+                      cycle.program?.name ||
+                      cycle.programName ||
+                      '—';
                     return (
                       <tr key={cycle.id} className="transition-colors hover:bg-slate-50/80">
                         <td className="px-4 py-3.5">
@@ -546,15 +629,7 @@ export function FinalResultsView({
                             Năm học: {cycle.academicYear || '—'}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 font-medium text-slate-700">
-                          {cycle.programName || cycle.programId}
-                        </td>
-                        <td className="px-3 py-3.5 text-center">
-                          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-[#1a428a]">
-                            <Users className="size-3" />
-                            {candidateCount}
-                          </span>
-                        </td>
+                        <td className="px-4 py-3.5 font-medium text-slate-700">{programName}</td>
                         <td className="px-4 py-3.5 text-slate-600">
                           <span className="font-medium text-slate-800">
                             {cycle.proposal?.proposedBy?.name || 'Đơn vị xét tuyển'}
@@ -578,7 +653,7 @@ export function FinalResultsView({
                             onClick={() => setSelectedCycleId(cycle.id)}
                             className="bg-accent hover:bg-accent-strong h-7.5 px-3 text-xs font-semibold text-white shadow-xs"
                           >
-                            Xem & Thẩm định
+                            Xem & phê duyệt
                             <ChevronRight className="ml-1 size-3.5" />
                           </Button>
                         </td>
@@ -612,7 +687,7 @@ export function FinalResultsView({
           </button>
           <div>
             <h1 className="text-base font-bold text-slate-900 sm:text-lg">
-              Thẩm định: {detail?.cycle.name || 'Đợt xét tuyển'}
+              {detail?.cycle.name || 'Đợt xét tuyển'}
             </h1>
             <p className="text-xs text-slate-500">
               {detail?.cycle.programName || ''} · Chỉ tiêu:{' '}
@@ -720,42 +795,21 @@ export function FinalResultsView({
                 </span>
               )}
 
-              {/* Step 2: Phòng Đào tạo thẩm định và trình BGH HOẶC yêu cầu điều chỉnh */}
-              {isAcademicAffairs && proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => setIsForwardModalOpen(true)}
-                    className="h-8 bg-indigo-600 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
-                  >
-                    <FileCheck2 className="mr-1.5 size-4" />
-                    Thẩm định & Trình Ban Giám hiệu
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setIsRejectModalOpen(true)}
-                    className="h-8 border-rose-300 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                  >
-                    <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
-                    Yêu cầu điều chỉnh
-                  </Button>
-                </>
-              )}
-
-              {/* Step 3: Ban Giám hiệu Phê duyệt (Ký QĐ) HOẶC yêu cầu điều chỉnh */}
-              {isSchoolLeadership &&
+              {/* Phê duyệt danh sách HOẶC yêu cầu điều chỉnh */}
+              {(isSchoolLeadership || isAcademicAffairs) &&
                 (proposalStatus === 'SUBMITTED_TO_RECTOR' ||
                   proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS') && (
                   <>
-                    <Button
-                      size="sm"
-                      onClick={() => setIsRectorModalOpen(true)}
-                      className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                    >
-                      <ShieldCheck className="mr-1.5 size-4" />
-                      Ban Giám hiệu Phê duyệt (Ký QĐ)
-                    </Button>
+                    {isSchoolLeadership && (
+                      <Button
+                        size="sm"
+                        onClick={() => setIsRectorModalOpen(true)}
+                        className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                      >
+                        <ShieldCheck className="mr-1.5 size-4" />
+                        Phê duyệt danh sách
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -766,23 +820,6 @@ export function FinalResultsView({
                       Yêu cầu điều chỉnh
                     </Button>
                   </>
-                )}
-
-              {/* Step 4: Publish results */}
-              {(isSchoolLeadership || isAcademicAffairs || isFacultyRole) &&
-                proposalStatus === 'APPROVED_BY_RECTOR' &&
-                !detail.proposal.publishedAt && (
-                  <Button
-                    size="sm"
-                    onClick={() => publishMutation.mutate()}
-                    disabled={publishMutation.isPending}
-                    className="bg-accent hover:bg-accent-strong h-8 text-xs font-semibold text-white shadow-xs"
-                  >
-                    <Award className="mr-1.5 size-4" />
-                    {publishMutation.isPending
-                      ? 'Đang công bố...'
-                      : 'Công bố Quyết định trúng tuyển'}
-                  </Button>
                 )}
             </div>
           </div>
@@ -866,27 +903,67 @@ export function FinalResultsView({
               <table className="w-full min-w-[900px] border-collapse text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-100/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                   <tr>
-                    <th className="px-3 py-3 font-mono">MSSV</th>
-                    <th className="px-4 py-3">Họ và tên</th>
-                    <th className="px-3 py-3">Lớp</th>
-                    <th className="px-3 py-3">Ngành</th>
-                    <th className="px-3 py-3 text-center">Điểm học tập</th>
-                    <th className="px-3 py-3 text-center">Ngoại ngữ</th>
-                    <th className="px-3 py-3 text-center">Điểm RL</th>
+                    <th
+                      onClick={() => handleCandidateSort('studentCode')}
+                      className="group cursor-pointer px-3 py-3 font-mono select-none hover:bg-slate-200/60"
+                    >
+                      MSSV {renderCandidateSortIcon('studentCode')}
+                    </th>
+                    <th
+                      onClick={() => handleCandidateSort('name')}
+                      className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
+                    >
+                      Họ và tên {renderCandidateSortIcon('name')}
+                    </th>
+                    <th
+                      onClick={() => handleCandidateSort('className')}
+                      className="group cursor-pointer px-3 py-3 select-none hover:bg-slate-200/60"
+                    >
+                      Lớp {renderCandidateSortIcon('className')}
+                    </th>
+                    <th
+                      onClick={() => handleCandidateSort('major')}
+                      className="group cursor-pointer px-3 py-3 select-none hover:bg-slate-200/60"
+                    >
+                      Ngành {renderCandidateSortIcon('major')}
+                    </th>
+                    <th
+                      onClick={() => handleCandidateSort('gpa')}
+                      className="group cursor-pointer px-3 py-3 text-center select-none hover:bg-slate-200/60"
+                    >
+                      Điểm học tập {renderCandidateSortIcon('gpa')}
+                    </th>
+                    <th
+                      onClick={() => handleCandidateSort('languageScore')}
+                      className="group cursor-pointer px-3 py-3 text-center select-none hover:bg-slate-200/60"
+                    >
+                      Ngoại ngữ {renderCandidateSortIcon('languageScore')}
+                    </th>
+                    <th
+                      onClick={() => handleCandidateSort('drl')}
+                      className="group cursor-pointer px-3 py-3 text-center select-none hover:bg-slate-200/60"
+                    >
+                      Điểm RL {renderCandidateSortIcon('drl')}
+                    </th>
                     <th className="px-3 py-3">Thành tích NCKH</th>
                     <th className="px-3 py-3">Ghi chú</th>
-                    <th className="px-3 py-3 text-center">Tổng điểm</th>
+                    <th
+                      onClick={() => handleCandidateSort('totalScore')}
+                      className="group cursor-pointer px-3 py-3 text-center select-none hover:bg-slate-200/60"
+                    >
+                      Tổng điểm {renderCandidateSortIcon('totalScore')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredCandidates.length === 0 ? (
+                  {sortedCandidates.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="py-12 text-center text-slate-400">
                         Chưa có sinh viên nào phù hợp với bộ lọc hiện tại.
                       </td>
                     </tr>
                   ) : (
-                    filteredCandidates.map((c) => (
+                    sortedCandidates.map((c) => (
                       <tr key={c.id} className="transition-colors hover:bg-slate-50/80">
                         <td className="px-3 py-3 font-mono font-medium text-slate-900">
                           <button
@@ -1041,13 +1118,6 @@ export function FinalResultsView({
           </div>
 
           {/* Action Modals */}
-          <ForwardProposalModal
-            isOpen={isForwardModalOpen}
-            onClose={() => setIsForwardModalOpen(false)}
-            onSubmit={(notes) => forwardMutation.mutate(notes)}
-            isPending={forwardMutation.isPending}
-          />
-
           <RectorDecisionModal
             isOpen={isRectorModalOpen}
             onClose={() => setIsRectorModalOpen(false)}

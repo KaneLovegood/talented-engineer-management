@@ -34,6 +34,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   type ApplicationReviewDecision,
@@ -776,16 +777,11 @@ function ApplicationsContent() {
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="applications-title" className="space-y-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1
-                id="applications-title"
-                className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10"
-              >
-                Danh sách hồ sơ ứng tuyển
-              </h1>
-            </div>
-          </div>
+          <PageHeader
+            icon={FileUser}
+            title={<span id="applications-title">Danh sách hồ sơ ứng tuyển</span>}
+            subtitle="Thẩm định, đối soát và đánh giá hồ sơ sinh viên đăng ký chương trình KSTN"
+          />
 
           {/* Filter Bar */}
           <section
@@ -2267,6 +2263,41 @@ function CriterionEvidenceItem({
   );
 }
 
+const studentStatusDisplay: Record<string, { label: string; className: string }> = {
+  PENDING: {
+    label: 'Chờ duyệt',
+    className: 'border-accent-line bg-accent-soft text-accent border',
+  },
+  APPROVED: {
+    label: 'Đã duyệt',
+    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  },
+  CLASS_ASSIGNED: {
+    label: 'Đã duyệt',
+    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  },
+  CONTINUED: {
+    label: 'Đã duyệt',
+    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  },
+  COMPLETED: {
+    label: 'Đã duyệt',
+    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  },
+  REJECTED: {
+    label: 'Bị từ chối',
+    className: 'bg-rose-50 text-rose-800 border border-rose-200',
+  },
+  NEEDS_SUPPLEMENT: {
+    label: 'Cần bổ sung',
+    className: 'bg-orange-50 text-orange-800 border border-orange-200',
+  },
+  DRAFT: {
+    label: 'Bản nháp',
+    className: 'bg-slate-100 text-slate-700 border border-slate-200',
+  },
+};
+
 function StudentApplicationsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -2332,16 +2363,14 @@ function StudentApplicationsView() {
   if (target.kind === 'CURRENT' || target.kind === 'HISTORY') {
     return (
       <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
-        <div className="mx-auto max-w-[1440px] space-y-4 px-4 pt-20 sm:px-6 lg:px-8">
-          <div className="flex justify-end">
-            <BackButton onClick={handleBackToList} title="Quay lại danh sách hồ sơ" />
-          </div>
+        <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           <StudentApplicationStepper
             key={target.kind === 'HISTORY' ? target.applicationId : `current:${target.cycleId}`}
             applicationId={target.kind === 'HISTORY' ? target.applicationId : undefined}
             cycleId={target.cycleId}
             achievements={achievements}
             initialTab="APPLY_STEPPER"
+            backButton={<BackButton onClick={handleBackToList} title="Quay lại danh sách hồ sơ" />}
             onApplicationChanged={async () => {
               await queryClient.invalidateQueries({
                 queryKey: achievementQueryKeys.applications(),
@@ -2377,24 +2406,23 @@ function StudentApplicationsView() {
     <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
-              <FileUser className="text-accent size-7 shrink-0 sm:size-8" />
-              <span>Hồ sơ xét tuyển</span>
-            </h1>
-            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Theo dõi chi tiết các hồ sơ đăng ký chương trình Kỹ sư tài năng, tiến độ thẩm định
-              minh chứng và điểm số đánh giá từ Hội đồng.
-            </p>
-          </div>
-
-          <Link href="/dashboard/cycles">
-            <Button className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs font-semibold text-white shadow-xs">
-              <FileCheck2 className="mr-1.5 size-4" /> Nộp hồ sơ xét tuyển mới
+        <PageHeader
+          icon={FileUser}
+          title="Hồ sơ xét tuyển"
+          subtitle="Theo dõi chi tiết các hồ sơ đăng ký chương trình Kỹ sư tài năng, tiến độ thẩm định minh chứng và điểm số đánh giá từ Hội đồng."
+          actions={
+            <Button
+              nativeButton={false}
+              render={<Link href="/dashboard/cycles" />}
+              title="Nộp hồ sơ xét tuyển mới"
+              aria-label="Nộp hồ sơ xét tuyển mới"
+              className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+            >
+              <FileCheck2 className="size-3.5" />
+              <span>Nộp hồ sơ xét tuyển mới</span>
             </Button>
-          </Link>
-        </div>
+          }
+        />
 
         {/* Applications List Table */}
         <section className="border-line-strong/40 flex flex-1 flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
@@ -2454,8 +2482,10 @@ function StudentApplicationsView() {
                             'Chương trình Kỹ sư Tài năng';
                       const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
 
-                      const st = statusDisplayNames[app.status] || app.status;
-                      const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
+                      const statusInfo = studentStatusDisplay[app.status] || {
+                        label: app.status,
+                        className: 'bg-slate-100 text-slate-700 border border-slate-200',
+                      };
 
                       const hasScore =
                         (app.status === 'APPROVED' ||
@@ -2498,13 +2528,9 @@ function StudentApplicationsView() {
                           </td>
                           <td className="px-4 py-3.5 text-center">
                             <span
-                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                app.status === 'PENDING'
-                                  ? 'border-accent-line bg-accent-soft text-accent border'
-                                  : stClass
-                              }`}
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusInfo.className}`}
                             >
-                              {app.status === 'PENDING' ? 'Đã nộp hồ sơ' : st}
+                              {statusInfo.label}
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-center">

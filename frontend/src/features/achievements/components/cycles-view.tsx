@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
+import { PageHeader } from '@/components/ui/page-header';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleList } from '@/features/achievements/components/admission-cycle-list';
 import {
@@ -115,27 +116,24 @@ export function CyclesView() {
   return (
     <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
-                <CalendarRange className="text-accent size-7 shrink-0 sm:size-8" />
-                <span>Đợt xét tuyển</span>
-              </h1>
-            </div>
-          </div>
-          {selectedCycleId && (
-            <div className="shrink-0">
-              <BackButton onClick={handleBack} title="Quay lại danh sách đợt xét tuyển" />
-            </div>
-          )}
-        </div>
+        {!selectedCycleId && (
+          <PageHeader
+            icon={CalendarRange}
+            title="Đợt xét tuyển"
+            subtitle="Theo dõi thông tin và tham gia các đợt tuyển sinh KSTN đang mở"
+          />
+        )}
 
         <div ref={applicationSection.targetRef} className="flex flex-1 flex-col">
           {applicationSection.isActivated ? (
             <AdmissionCycleList
               achievements={achievements}
               selectedCycleId={selectedCycleId}
+              backButton={
+                selectedCycleId ? (
+                  <BackButton onClick={handleBack} title="Quay lại danh sách đợt xét tuyển" />
+                ) : undefined
+              }
               onSelectCycleId={(id) => {
                 setSelectedCycleId(id);
                 if (id) {

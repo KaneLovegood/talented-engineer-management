@@ -3212,12 +3212,19 @@ export class AchievementsService implements OnModuleInit {
       };
     });
 
+    const isCyclePublished = Boolean(cycle?.publishedAt || cycle?.proposal?.publishedAt);
+    const isAppPublished = Boolean(application.publishedAt);
+    const isAdmissionCycle =
+      !cycle?.type || cycle.type === 'ADMISSION' || cycle.type === 'SUPPLEMENTARY_RECRUITMENT';
+    const isPublished = !isAdmissionCycle || isCyclePublished || isAppPublished;
+
     const enrollment =
-      application.enrollmentId ||
-      application.status === 'APPROVED' ||
-      application.status === 'CLASS_ASSIGNED' ||
-      application.status === 'CONTINUED' ||
-      application.status === 'COMPLETED'
+      isPublished &&
+      (application.enrollmentId ||
+        application.status === 'APPROVED' ||
+        application.status === 'CLASS_ASSIGNED' ||
+        application.status === 'CONTINUED' ||
+        application.status === 'COMPLETED')
         ? ((
             await this.programEnrollmentModel.aggregate<{
               id: string;

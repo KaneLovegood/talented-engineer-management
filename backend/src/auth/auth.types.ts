@@ -16,8 +16,8 @@ export function isRoleCode(value: unknown): value is RoleCode {
 }
 
 export interface AuthUserRecord {
-  avatarStorageKey?: string;
-  avatarUrl?: string;
+  avatarStorageKey?: string | null;
+  avatarUrl?: string | null;
   createdAt?: string;
   /** @deprecated Alias of `institutionalEmail` — prefer the canonical field. */
   email: string;

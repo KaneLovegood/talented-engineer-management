@@ -21,7 +21,7 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 const uppercase = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 
-export class CreateProgramClassDto {
+export class CreateProgramInitialClassDto {
   @Transform(uppercase)
   @IsString()
   @Length(2, 50)
@@ -33,14 +33,16 @@ export class CreateProgramClassDto {
   capacity!: number;
 }
 
+export type CreateProgramClassDto = CreateProgramInitialClassDto;
+
 export class CreateProgramDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(26)
-  @ArrayUnique((programClass: CreateProgramClassDto) => programClass.code)
+  @ArrayUnique((programClass: CreateProgramInitialClassDto) => programClass.code)
   @ValidateNested({ each: true })
-  @Type(() => CreateProgramClassDto)
-  classes!: CreateProgramClassDto[];
+  @Type(() => CreateProgramInitialClassDto)
+  classes!: CreateProgramInitialClassDto[];
 
   @Transform(uppercase)
   @IsString()
