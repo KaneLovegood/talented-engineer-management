@@ -1,12 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileBadge } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import {
   createAchievement,
@@ -249,31 +251,25 @@ export function DeclareAchievementView() {
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {/* Header Navigation */}
-        <div className="mb-6 flex items-center justify-between">
-          <BackButton
-            fallbackUrl={returnHref}
-            title={
-              isCriterionDeclare ? 'Quay lại hồ sơ xét tuyển' : 'Quay lại danh sách thành tích'
-            }
-          />
-        </div>
-
-        {/* Page Titles */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
-              {targetCriterion ? `Khai báo: ${targetCriterion.name}` : 'Khai báo thành tích mới'}
-            </h1>
-            <p className="text-fg-muted mt-1 max-w-2xl text-sm">
-              {targetCriterion?.description ||
-                targetCriterion?.condition ||
-                'Nhập thông tin theo các thành tích của bạn và kèm theo minh chứng đính kèm.'}
-            </p>
-          </div>
-        </div>
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        <PageHeader
+          icon={FileBadge}
+          title={targetCriterion ? `Khai báo: ${targetCriterion.name}` : 'Khai báo thành tích mới'}
+          subtitle={
+            targetCriterion?.description ||
+            targetCriterion?.condition ||
+            'Nhập thông tin theo các thành tích của bạn và kèm theo minh chứng đính kèm.'
+          }
+          backButton={
+            <BackButton
+              fallbackUrl={returnHref}
+              title={
+                isCriterionDeclare ? 'Quay lại hồ sơ xét tuyển' : 'Quay lại danh sách thành tích'
+              }
+            />
+          }
+        />
 
         {renderContent()}
       </div>

@@ -21,6 +21,7 @@ import { useMemo, useState } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { DateInput, isoToDisplay } from '@/components/ui/date-input';
+import { PageHeader } from '@/components/ui/page-header';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import {
   deleteAchievement,
@@ -229,30 +230,26 @@ export function AchievementsView() {
   return (
     <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Page Title & Declare Button */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
-              <FileBadge className="text-accent size-7 shrink-0 sm:size-8" />
-              <span>Quản lý thành tích cá nhân</span>
-            </h1>
-            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Xem, chỉnh sửa, xóa và quản lý các thành tích học thuật của bạn.
-            </p>
-          </div>
-          {canCreateAchievement ? (
-            <Link href="/dashboard/achievements/declare">
+        {/* Page Header */}
+        <PageHeader
+          icon={FileBadge}
+          title="Quản lý thành tích cá nhân"
+          subtitle="Xem, chỉnh sửa, xóa và quản lý các thành tích học thuật của bạn."
+          actions={
+            canCreateAchievement ? (
               <Button
-                type="button"
+                nativeButton={false}
+                render={<Link href="/dashboard/achievements/declare" />}
                 title="Khai báo thành tích mới"
                 aria-label="Khai báo thành tích mới"
-                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
               >
-                <Plus className="size-5" />
+                <Plus className="size-3.5" />
+                <span>Khai báo thành tích</span>
               </Button>
-            </Link>
-          ) : null}
-        </div>
+            ) : null
+          }
+        />
 
         {/* Edit Achievement Form in-place */}
         {editing && (
@@ -277,17 +274,6 @@ export function AchievementsView() {
         <section aria-labelledby="achievement-list-title" className="flex flex-1 flex-col">
           {/* Header row: Title & Actions */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <h2 id="achievement-list-title" className="text-lg font-bold text-slate-900">
-                Danh sách đã khai báo
-              </h2>
-              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-                {filteredAchievements.length === achievements.length
-                  ? `${achievements.length} thành tích`
-                  : `${filteredAchievements.length} / ${achievements.length} thành tích`}
-              </span>
-            </div>
-
             <div className="flex flex-wrap items-center gap-2">
               {/* Search input */}
               <div className="relative w-48 sm:w-64">

@@ -61,7 +61,6 @@ import {
   admissionCycleErrorMessage,
   confirmPaperApplication,
   getCycleProposal,
-  publishCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
   ApplicationsFilterCard,
@@ -540,19 +539,6 @@ export function AdmissionCycleApplicationsView() {
 
   const proposalDetail = proposalQuery.data;
   const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
-
-  const publishProposalMutation = useMutation({
-    mutationFn: () => publishCycleProposal(cycleId),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['program-cycles', cycleId, 'proposal'], data);
-      notification.success(
-        'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
-      );
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi công bố kết quả.');
-    },
-  });
 
   const appTabParam = searchParams.get('appTab');
 
@@ -1175,21 +1161,40 @@ export function AdmissionCycleApplicationsView() {
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 shrink-0 place-items-center rounded-xl">
-              <Users className="size-5" />
+        <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <BackButton
+              fallbackUrl="/dashboard/admission-cycles"
+              title="Quay lại danh sách đợt xét tuyển"
+            />
+            <div className="bg-accent/10 text-accent grid size-8 shrink-0 place-items-center rounded-lg">
+              <Users className="size-4" />
             </div>
             <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Hồ sơ xét tuyển
-              </h1>
-              <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{cycle.name}</p>
+              <h1 className="text-base font-bold text-slate-900 sm:text-lg">Hồ sơ xét tuyển</h1>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                <span>{cycle.name}</span>
+                {cycle.programId && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <Link
+                      href={`/dashboard/programs/${cycle.programId}`}
+                      className="text-accent hover:text-accent-strong inline-flex items-center gap-1 font-semibold hover:underline"
+                    >
+                      <GraduationCap className="size-3.5" />
+                      <span>
+                        {program?.name ? `Chương trình ${program.name}` : 'Xem chương trình KSTN'}
+                      </span>
+                      <ExternalLink className="size-3" />
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {/* Workflow: Trình Phòng Đào tạo / Trạng thái duyệt / Công bố */}
+            {/* Workflow: Trình Phòng Đào tạo / Trạng thái duyệt */}
             {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
                 <Clock className="size-3.5 text-amber-600" />
@@ -1204,29 +1209,14 @@ export function AdmissionCycleApplicationsView() {
               </span>
             )}
 
-            {proposalStatus === 'APPROVED_BY_RECTOR' && !proposalDetail?.proposal?.publishedAt && (
-              <div className="flex items-center gap-2">
-                {proposalDetail?.proposal?.rectorDecisionNo && (
-                  <span className="hidden items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 sm:inline-flex">
-                    <ShieldCheck className="size-3.5 text-emerald-600" />
-                    BGH đã duyệt ({proposalDetail.proposal.rectorDecisionNo})
-                  </span>
-                )}
-                {canApprove && (
-                  <Button
-                    size="sm"
-                    onClick={() => publishProposalMutation.mutate()}
-                    disabled={publishProposalMutation.isPending}
-                    className="bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                  >
-                    <Award className="mr-1.5 size-4" />
-                    {publishProposalMutation.isPending
-                      ? 'Đang công bố...'
-                      : 'Công bố kết quả trúng tuyển'}
-                  </Button>
-                )}
-              </div>
-            )}
+            {proposalStatus === 'APPROVED_BY_RECTOR' &&
+              !proposalDetail?.proposal?.publishedAt &&
+              proposalDetail?.proposal?.rectorDecisionNo && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                  <ShieldCheck className="size-3.5 text-emerald-600" />
+                  BGH đã duyệt ({proposalDetail.proposal.rectorDecisionNo})
+                </span>
+              )}
 
             {proposalDetail?.proposal?.publishedAt && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-900">
@@ -1234,8 +1224,6 @@ export function AdmissionCycleApplicationsView() {
                 Đã công bố trúng tuyển
               </span>
             )}
-
-            <BackButton fallbackUrl="/dashboard/admission-cycles" />
 
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -1253,6 +1241,15 @@ export function AdmissionCycleApplicationsView() {
                   <Eye className="size-4" aria-hidden="true" />
                   <span>Chi tiết đợt</span>
                 </DropdownMenuItem>
+
+                {cycle.programId && (
+                  <DropdownMenuItem
+                    onClick={() => router.push(`/dashboard/programs/${cycle.programId}`)}
+                  >
+                    <GraduationCap className="size-4" aria-hidden="true" />
+                    <span>Xem chương trình KSTN</span>
+                  </DropdownMenuItem>
+                )}
 
                 {cycle.allowPaperSubmission && hasUpdatePermission && (
                   <DropdownMenuItem
@@ -1278,39 +1275,6 @@ export function AdmissionCycleApplicationsView() {
               <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
               <span>&quot;{proposalDetail.proposal.rectorNotes}&quot;</span>
             </div>
-          </div>
-        )}
-
-        {/* Banner thông báo BGH đã duyệt khi chưa công bố */}
-        {proposalStatus === 'APPROVED_BY_RECTOR' && !proposalDetail?.proposal?.publishedAt && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="size-5 shrink-0 text-emerald-700" />
-              <div>
-                <strong>Ban Giám hiệu đã phê duyệt danh sách trúng tuyển:</strong> Số Quyết định{' '}
-                <span className="font-mono font-bold text-emerald-800">
-                  {proposalDetail?.proposal?.rectorDecisionNo || '—'}
-                </span>
-                {proposalDetail?.proposal?.rectorNotes && (
-                  <span className="mt-0.5 block text-emerald-800 italic">
-                    &quot;{proposalDetail.proposal.rectorNotes}&quot;
-                  </span>
-                )}
-              </div>
-            </div>
-            {canApprove && (
-              <Button
-                size="sm"
-                onClick={() => publishProposalMutation.mutate()}
-                disabled={publishProposalMutation.isPending}
-                className="bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-              >
-                <Award className="mr-1.5 size-4" />
-                {publishProposalMutation.isPending
-                  ? 'Đang công bố...'
-                  : 'Công bố kết quả trúng tuyển'}
-              </Button>
-            )}
           </div>
         )}
 
@@ -1371,9 +1335,6 @@ export function AdmissionCycleApplicationsView() {
           >
             <Award className="size-4" />
             <span>Duyệt theo tiêu chí</span>
-            <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-              Bảng điểm
-            </span>
           </button>
         </div>
 

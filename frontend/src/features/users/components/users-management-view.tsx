@@ -2,12 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
+  ArrowUpDown,
   Building2,
   ChevronDown,
+  ChevronUp,
   Edit2,
   GraduationCap,
   Plus,
+  RotateCcw,
   Search,
   Shield,
   Users,
@@ -129,7 +131,7 @@ export function UsersManagementView() {
   const [selectedRole, setSelectedRole] = useState<RoleCode>(defaultRole);
   const [selectedFaculty, setSelectedFaculty] = useState<string>(defaultFaculty);
   const [selectedMajor, setSelectedMajor] = useState<string>(defaultMajor);
-  const [selectedStatus, setSelectedStatus] = useState<UserStatus>('ACTIVE');
+  const [selectedStatus, setSelectedStatus] = useState<UserStatus | 'ALL'>('ACTIVE');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
@@ -254,7 +256,7 @@ export function UsersManagementView() {
       page,
       role: currentRole,
       search: search.trim() || undefined,
-      status: selectedStatus,
+      status: selectedStatus === 'ALL' ? undefined : selectedStatus,
     }),
   );
 
@@ -268,6 +270,77 @@ export function UsersManagementView() {
   }, []);
 
   const { items = [], pagination } = usersQuery.data ?? {};
+
+  const isFilterActive =
+    Boolean(search.trim()) ||
+    selectedStatus !== 'ACTIVE' ||
+    selectedRole !== defaultRole ||
+    (isAllScopeUser && selectedFaculty !== defaultFaculty) ||
+    (isAllScopeUser && selectedMajor !== defaultMajor);
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setSelectedRole(defaultRole);
+    setSelectedFaculty(defaultFaculty);
+    setSelectedMajor(defaultMajor);
+    setSelectedStatus('ACTIVE');
+    setPage(1);
+  };
+
+  type UserSortField = 'code' | 'name' | 'role' | 'status';
+  const [sortField, setSortField] = useState<UserSortField>('code');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleSort = (field: UserSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (field: UserSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedItems = useMemo(() => {
+    if (!items.length) {
+      return [];
+    }
+    const list = [...items];
+    list.sort((a, b) => {
+      let comparison = 0;
+      switch (sortField) {
+        case 'code':
+          comparison = (a.institutionalCode || '').localeCompare(b.institutionalCode || '', 'vi');
+          break;
+        case 'name':
+          comparison = (a.name || '').localeCompare(b.name || '', 'vi');
+          break;
+        case 'role': {
+          const labelA = ROLE_LABELS[a.role] || a.role;
+          const labelB = ROLE_LABELS[b.role] || b.role;
+          comparison = labelA.localeCompare(labelB, 'vi');
+          break;
+        }
+        case 'status':
+          comparison = (a.status || '').localeCompare(b.status || '', 'vi');
+          break;
+      }
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+    return list;
+  }, [items, sortField, sortDirection]);
 
   if (!canReadUsers) {
     return <AccessDeniedView />;
@@ -297,12 +370,84 @@ export function UsersManagementView() {
             }
           />
 
-          {/* Filter Bar: 12-column grid layout, prevents squishing search or lonely wrapped item */}
-          <div className="rounded-[14px] border border-[#E4E8EF] bg-white p-3.5 shadow-xs sm:p-4">
-            <div className="grid grid-cols-1 items-center gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
-              {/* Search Input: spans 4 cols on desktop */}
-              <div className="relative min-w-0 sm:col-span-2 lg:col-span-4">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+          {/* Filter Bar: Unified card layout */}
+          <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+            {/* Status Pills & Reset */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStatus('ALL');
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    selectedStatus === 'ALL'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Tất cả</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStatus('ACTIVE');
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    selectedStatus === 'ACTIVE'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      selectedStatus === 'ACTIVE' ? 'bg-white' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span>Đang hoạt động</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStatus('DISABLED');
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    selectedStatus === 'DISABLED'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      selectedStatus === 'DISABLED' ? 'bg-white' : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>Đã khóa</span>
+                </button>
+              </div>
+
+              {isFilterActive && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
+                >
+                  <RotateCcw className="size-3" />
+                  <span>Đặt lại</span>
+                </button>
+              )}
+            </div>
+
+            {/* Search & Scoped Selects */}
+            <div className="grid grid-cols-1 items-center gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
+              {/* Search Input: spans 6 cols on desktop */}
+              <div className="relative min-w-0 sm:col-span-2 lg:col-span-6">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Tìm kiếm theo tên, mã định danh hoặc email..."
@@ -311,7 +456,7 @@ export function UsersManagementView() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="h-10 w-full rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-9 pl-9 text-xs text-slate-800 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                  className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs text-slate-800 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300"
                 />
                 {search && (
                   <button
@@ -320,23 +465,23 @@ export function UsersManagementView() {
                       setSearch('');
                       setPage(1);
                     }}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
-                    <X className="size-4" />
+                    <X className="size-3.5" />
                   </button>
                 )}
               </div>
 
-              {/* 1. Role Select: 2 cols */}
+              {/* Role Select: 2 cols */}
               <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
-                <Shield className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+                <Shield className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
                 <select
                   value={currentRole}
                   onChange={(e) => {
                     setSelectedRole(e.target.value as RoleCode);
                     setPage(1);
                   }}
-                  className="h-10 w-full cursor-pointer appearance-none rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-9 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                  className="focus:border-accent h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300"
                 >
                   {allowedRoles.map((r) => (
                     <option key={r} value={r}>
@@ -347,10 +492,10 @@ export function UsersManagementView() {
                 <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
               </div>
 
-              {/* 2. Faculty Select (Khoa): 2 cols */}
+              {/* Faculty Select: 2 cols */}
               <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
                 <Building2
-                  className={`pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 ${
+                  className={`pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 ${
                     isFacultySelectDisabled ? 'text-slate-300' : 'text-slate-400'
                   }`}
                 />
@@ -368,10 +513,10 @@ export function UsersManagementView() {
                     }
                     setPage(1);
                   }}
-                  className={`h-10 w-full appearance-none rounded-[9px] border border-[#E4E8EF] pr-8 pl-9 text-xs font-medium transition-colors outline-none ${
+                  className={`h-9 w-full appearance-none rounded-lg border border-slate-200 pr-8 pl-8 text-xs font-medium transition-colors outline-none ${
                     isFacultySelectDisabled
                       ? 'cursor-not-allowed bg-slate-100/80 text-slate-400'
-                      : 'cursor-pointer bg-[#F6F8FB] text-slate-700 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20'
+                      : 'focus:border-accent cursor-pointer bg-white text-slate-700 hover:border-slate-300'
                   }`}
                   title={facultySelectTitle}
                 >
@@ -392,10 +537,10 @@ export function UsersManagementView() {
                 />
               </div>
 
-              {/* 3. Major Select (Ngành): 2 cols */}
+              {/* Major Select: 2 cols */}
               <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
                 <GraduationCap
-                  className={`pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 ${
+                  className={`pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 ${
                     isMajorSelectDisabled ? 'text-slate-300' : 'text-slate-400'
                   }`}
                 />
@@ -406,10 +551,10 @@ export function UsersManagementView() {
                     setSelectedMajor(e.target.value);
                     setPage(1);
                   }}
-                  className={`h-10 w-full appearance-none rounded-[9px] border border-[#E4E8EF] pr-8 pl-9 text-xs font-medium transition-colors outline-none ${
+                  className={`h-9 w-full appearance-none rounded-lg border border-slate-200 pr-8 pl-8 text-xs font-medium transition-colors outline-none ${
                     isMajorSelectDisabled
                       ? 'cursor-not-allowed bg-slate-100/80 text-slate-400'
-                      : 'cursor-pointer bg-[#F6F8FB] text-slate-700 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20'
+                      : 'focus:border-accent cursor-pointer bg-white text-slate-700 hover:border-slate-300'
                   }`}
                   title={majorSelectTitle}
                 >
@@ -431,25 +576,8 @@ export function UsersManagementView() {
                   }`}
                 />
               </div>
-
-              {/* 4. Status Select (Trạng thái): 2 cols */}
-              <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
-                <Activity className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => {
-                    setSelectedStatus(e.target.value as UserStatus);
-                    setPage(1);
-                  }}
-                  className="h-10 w-full cursor-pointer appearance-none rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-9 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option value="ACTIVE">Hoạt động</option>
-                  <option value="DISABLED">Đã khóa</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-              </div>
             </div>
-          </div>
+          </section>
 
           {/* Table Card: Rounded 14px, fixed max-height (560px), sticky header */}
           <div className="overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs">
@@ -470,16 +598,52 @@ export function UsersManagementView() {
                 <table className="w-full min-w-[860px] text-left text-sm">
                   <thead className="sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
                     <tr>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Mã định danh</th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Người dùng</th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Vai trò</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('code')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Mã định danh</span>
+                          {renderSortIcon('code')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('name')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Người dùng</span>
+                          {renderSortIcon('name')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('role')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Vai trò</span>
+                          {renderSortIcon('role')}
+                        </button>
+                      </th>
                       <th className="px-6 py-3.5 whitespace-nowrap">Phạm vi gán</th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Trạng thái</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('status')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Trạng thái</span>
+                          {renderSortIcon('status')}
+                        </button>
+                      </th>
                       <th className="px-6 py-3.5 text-right whitespace-nowrap">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {items.map((item) => {
+                    {sortedItems.map((item) => {
                       const roleConfig = ROLE_BADGE_CONFIG[item.role] ?? {
                         badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
                         dotStyle: 'bg-slate-400',

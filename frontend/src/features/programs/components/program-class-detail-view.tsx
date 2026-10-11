@@ -6,12 +6,15 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Award,
   Bell,
   BellRing,
   Calendar,
   CheckCircle,
+  Clock,
   Edit,
   Eye,
+  FileCheck,
   FileDown,
   GraduationCap,
   Mail,
@@ -19,6 +22,9 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
   UserMinus,
   Users,
   X,
@@ -33,8 +39,26 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
-import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import {
+  decideCycleProposal,
+  forwardCycleProposal,
+  getCycleProposal,
+  publishCycleProposal,
+  submitCycleProposal,
+} from '@/features/admission-cycles/api/admission-cycles.api';
+import {
+  admissionCycleQueryKeys,
+  admissionCyclesQueryOptions,
+} from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import type { CycleProposalCandidate } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { CandidateApplicationModal } from '@/features/final-results/components/candidate-application-modal';
+import {
+  ForwardProposalModal,
+  RectorDecisionModal,
+  RejectProposalModal,
+  SubmitProposalModal,
+} from '@/features/final-results/components/proposal-action-modals';
 import {
   announceProgramClass,
   fetchAllClassStudents,
@@ -68,6 +92,18 @@ export function ProgramClassDetailView() {
   const { canRead, canUpdate, user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+  const roleCodes = user?.roleCodes ?? [];
+  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') || isSystemAdmin;
+  const isAcademicAffairs =
+    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+    user?.permissions?.includes('PROGRAM_APPROVE') ||
+    isSystemAdmin;
+  const isFacultyRole =
+    roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') ||
+    roleCodes.includes('MAJOR_HEAD') ||
+    roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
+    roleCodes.includes('FACULTY_ADMINISTRATOR') ||
+    isSystemAdmin;
 
   // Search & Pagination states
   const [searchQuery, setSearchQuery] = useState('');
@@ -87,6 +123,41 @@ export function ProgramClassDetailView() {
   const classes = classesQuery.data ?? [];
   const currentClass = classes.find((c) => c.id === classId);
   const otherClasses = classes.filter((c) => c.id !== classId);
+
+  // Cycles for this program & Proposal Query
+  const cyclesQuery = useQuery(
+    admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id)),
+  );
+  const programCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
+  const activeAdmissionCycle = useMemo(() => {
+    return (
+      programCycles.find(
+        (c) => c.type === 'ADMISSION' && (c.status === 'IN_PROGRESS' || c.status === 'DRAFT'),
+      ) ??
+      programCycles.find((c) => c.type === 'ADMISSION') ??
+      programCycles[0] ??
+      null
+    );
+  }, [programCycles]);
+  const primaryCycle = activeAdmissionCycle;
+
+  const proposalQuery = useQuery({
+    enabled: Boolean(primaryCycle?.id),
+    queryKey: ['program-cycles', primaryCycle?.id, 'proposal'],
+    queryFn: () => getCycleProposal(primaryCycle!.id),
+  });
+  const proposalDetail = proposalQuery.data;
+  const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
+
+  const candidateByStudentCodeMap = useMemo(() => {
+    const map = new Map<string, CycleProposalCandidate>();
+    for (const cand of proposalDetail?.candidates ?? []) {
+      if (cand.studentCode) {
+        map.set(cand.studentCode, cand);
+      }
+    }
+    return map;
+  }, [proposalDetail?.candidates]);
 
   const studentsData = studentsQuery.data;
   const students = studentsData?.items ?? [];
@@ -123,6 +194,123 @@ export function ProgramClassDetailView() {
   const [studentToEdit, setStudentToEdit] = useState<ClassStudent | null>(null);
   const [studentToMove, setStudentToMove] = useState<ClassStudent | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<ClassStudent | null>(null);
+
+  // Proposal Modals
+  const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
+  const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
+  const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [selectedCandidateModal, setSelectedCandidateModal] = useState<{
+    id: string;
+    tab: 'LETTER' | 'CRITERIA';
+  } | null>(null);
+
+  // Proposal Action Mutations
+  const submitProposalMutation = useMutation({
+    mutationFn: (notes: string) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (!targetCycleId) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để gửi.');
+      }
+      return submitCycleProposal(targetCycleId, { notes });
+    },
+    onSuccess: (data) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (targetCycleId) {
+        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
+        void queryClient.invalidateQueries({
+          queryKey: ['program-cycles', targetCycleId, 'proposal'],
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success('Đã gửi danh sách sinh viên toàn chương trình lên Phòng Đào tạo!');
+      setIsSubmitProposalModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi gửi lên Phòng Đào tạo.');
+    },
+  });
+
+  const forwardMutation = useMutation({
+    mutationFn: (notes: string) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (!targetCycleId) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để trình.');
+      }
+      return forwardCycleProposal(targetCycleId, { notes });
+    },
+    onSuccess: (data) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (targetCycleId) {
+        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
+        void queryClient.invalidateQueries({
+          queryKey: ['program-cycles', targetCycleId, 'proposal'],
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success('Phòng Đào tạo đã thẩm định và trình Ban Giám hiệu phê duyệt!');
+      setIsForwardModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi trình Ban Giám hiệu.');
+    },
+  });
+
+  const decideMutation = useMutation({
+    mutationFn: (input: any) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (!targetCycleId) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để xử lý.');
+      }
+      return decideCycleProposal(targetCycleId, input);
+    },
+    onSuccess: (data) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (targetCycleId) {
+        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
+        void queryClient.invalidateQueries({
+          queryKey: ['program-cycles', targetCycleId, 'proposal'],
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success(
+        data.proposal.status === 'APPROVED_BY_RECTOR'
+          ? 'Ban Giám hiệu đã phê duyệt danh sách trúng tuyển!'
+          : 'Đã gửi yêu cầu điều chỉnh lại danh sách.',
+      );
+      setIsRectorModalOpen(false);
+      setIsRejectModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi xử lý phê duyệt.');
+    },
+  });
+
+  const publishProposalMutation = useMutation({
+    mutationFn: () => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (!targetCycleId) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để công bố.');
+      }
+      return publishCycleProposal(targetCycleId);
+    },
+    onSuccess: (data) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (targetCycleId) {
+        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
+        void queryClient.invalidateQueries({
+          queryKey: ['program-cycles', targetCycleId, 'proposal'],
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success(
+        'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
+      );
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi công bố kết quả.');
+    },
+  });
 
   // Sorting state for students table
   const [sortColumn, setSortColumn] = useState<string | null>(null);
@@ -367,11 +555,43 @@ export function ProgramClassDetailView() {
                     {currentClass.code}
                   </span>
                 )}
+              {primaryCycle && proposalDetail && (
+                <>
+                  {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                      <Clock className="size-3 text-amber-600" />
+                      <span>Chờ PĐT thẩm định</span>
+                    </span>
+                  )}
+                  {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                      <Clock className="size-3 text-amber-600" />
+                      <span>Chờ BGH phê duyệt</span>
+                    </span>
+                  )}
+                  {proposalStatus === 'APPROVED_BY_RECTOR' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                      <CheckCircle className="size-3 text-emerald-600" />
+                      <span>
+                        {proposalDetail.proposal.publishedAt
+                          ? 'Đã công bố chính thức'
+                          : 'BGH đã phê duyệt'}
+                      </span>
+                    </span>
+                  )}
+                  {proposalStatus === 'REJECTED' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                      <AlertCircle className="size-3 text-rose-600" />
+                      <span>Yêu cầu điều chỉnh</span>
+                    </span>
+                  )}
+                </>
+              )}
               {currentClass?.isAnnounced && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                   <CheckCircle className="size-3.5 text-emerald-600" />
                   <span>
-                    Đã công bố (
+                    Đã công bố lớp (
                     {currentClass.announcedAt
                       ? new Date(currentClass.announcedAt).toLocaleDateString('vi-VN')
                       : 'Đã chốt'}
@@ -383,29 +603,169 @@ export function ProgramClassDetailView() {
           }
           actions={
             <>
-              {canManageClasses &&
-                currentClass &&
-                (!currentClass.isAnnounced ? (
-                  <Button
-                    type="button"
-                    onClick={() => setIsAnnounceModalOpen(true)}
-                    disabled={announceMutation.isPending || students.length === 0}
-                    className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                  >
-                    <Bell className="mr-1.5 size-3.5" /> Công bố danh sách
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsAnnounceModalOpen(true)}
-                    disabled={announceMutation.isPending}
-                    className="h-8 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    title="Gửi lại thông báo cho sinh viên"
-                  >
-                    <BellRing className="mr-1.5 size-3.5 text-slate-500" /> Gửi lại thông báo
-                  </Button>
-                ))}
+              {!isStudent && (
+                <>
+                  {/* Ban Giám hiệu */}
+                  {isSchoolLeadership && (
+                    <>
+                      {(proposalStatus === 'SUBMITTED_TO_RECTOR' ||
+                        proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS') && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => setIsRectorModalOpen(true)}
+                            className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                            title="Ban Giám hiệu phê duyệt danh sách trúng tuyển chính thức"
+                          >
+                            <ShieldCheck className="mr-1.5 size-4" />
+                            Phê duyệt danh sách
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setIsRejectModalOpen(true)}
+                            className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100"
+                            title="Yêu cầu điều chỉnh lại danh sách"
+                          >
+                            <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
+                            Yêu cầu điều chỉnh
+                          </Button>
+                        </>
+                      )}
+                      {proposalStatus === 'APPROVED_BY_RECTOR' &&
+                        (!proposalDetail?.proposal?.publishedAt ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => publishProposalMutation.mutate()}
+                            disabled={publishProposalMutation.isPending}
+                            className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-xs"
+                            title="Công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên"
+                          >
+                            <Award className="mr-1.5 size-4" />
+                            {publishProposalMutation.isPending
+                              ? 'Đang công bố...'
+                              : 'Công bố Quyết định trúng tuyển'}
+                          </Button>
+                        ) : null)}
+                    </>
+                  )}
+
+                  {/* Phòng Đào tạo (nếu không phải BGH) */}
+                  {isAcademicAffairs && !isSchoolLeadership && (
+                    <>
+                      {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => setIsForwardModalOpen(true)}
+                            className="h-8 bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                            title="Phòng Đào tạo thẩm định và trình Ban Giám hiệu phê duyệt"
+                          >
+                            <FileCheck className="mr-1.5 size-4" />
+                            Trình BGH phê duyệt
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setIsRejectModalOpen(true)}
+                            className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100"
+                            title="Yêu cầu điều chỉnh lại danh sách"
+                          >
+                            <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
+                            Yêu cầu điều chỉnh
+                          </Button>
+                        </>
+                      )}
+                      {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled
+                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
+                          title="Đã trình Ban Giám hiệu, đang chờ BGH phê duyệt"
+                        >
+                          <Clock className="mr-1.5 size-4 text-amber-600" />
+                          Đã trình BGH (Chờ duyệt)
+                        </Button>
+                      )}
+                      {proposalStatus === 'APPROVED_BY_RECTOR' &&
+                        (!proposalDetail?.proposal?.publishedAt ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => publishProposalMutation.mutate()}
+                            disabled={publishProposalMutation.isPending}
+                            className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-xs"
+                            title="Công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên"
+                          >
+                            <Award className="mr-1.5 size-4" />
+                            {publishProposalMutation.isPending
+                              ? 'Đang công bố...'
+                              : 'Công bố Quyết định trúng tuyển'}
+                          </Button>
+                        ) : null)}
+                    </>
+                  )}
+
+                  {/* Khoa / Quản lý lớp */}
+                  {canManageClasses && !isSchoolLeadership && !isAcademicAffairs && (
+                    <>
+                      {(proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setIsSubmitProposalModalOpen(true)}
+                          disabled={
+                            submitProposalMutation.isPending ||
+                            (proposalDetail?.candidates?.length ?? 0) === 0
+                          }
+                          className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-xs"
+                          title={
+                            (proposalDetail?.candidates?.length ?? 0) === 0
+                              ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
+                              : 'Gửi danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo'
+                          }
+                        >
+                          <Send className="mr-1.5 size-4" />
+                          Gửi danh sách lên PĐT
+                        </Button>
+                      )}
+                    </>
+                  )}
+
+                  {/* Nút Công bố danh sách lớp học (sau khi BGH phê duyệt hoặc cho phép) */}
+                  {canManageClasses &&
+                    currentClass &&
+                    (proposalStatus === 'APPROVED_BY_RECTOR' || currentClass.isAnnounced) &&
+                    (!currentClass.isAnnounced ? (
+                      <Button
+                        type="button"
+                        onClick={() => setIsAnnounceModalOpen(true)}
+                        disabled={announceMutation.isPending || students.length === 0}
+                        className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                      >
+                        <Bell className="mr-1.5 size-3.5" /> Công bố danh sách lớp
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setIsAnnounceModalOpen(true)}
+                        disabled={announceMutation.isPending}
+                        className="h-8 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        title="Gửi lại thông báo cho sinh viên"
+                      >
+                        <BellRing className="mr-1.5 size-3.5 text-slate-500" /> Gửi lại thông báo
+                      </Button>
+                    ))}
+                </>
+              )}
+
               {currentClass && (
                 <Button
                   type="button"
@@ -431,6 +791,52 @@ export function ProgramClassDetailView() {
             </>
           }
         />
+
+        {/* Thông báo lý do điều chỉnh hoặc quyết định phê duyệt */}
+        {proposalDetail && proposalStatus === 'REJECTED' && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-900 shadow-2xs">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+            <div>
+              <strong className="font-semibold">Yêu cầu điều chỉnh danh sách trúng tuyển:</strong>
+              <p className="mt-0.5 leading-relaxed text-slate-700">
+                {proposalDetail.proposal.rectorNotes ||
+                  proposalDetail.proposal.academicAffairsNotes ||
+                  'Vui lòng rà soát và cập nhật lại danh sách sinh viên theo ý kiến chỉ đạo.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {proposalDetail &&
+          proposalStatus === 'APPROVED_BY_RECTOR' &&
+          proposalDetail.proposal.rectorDecisionNo && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950 shadow-2xs">
+              <div className="flex items-center gap-2.5">
+                <Award className="size-4.5 shrink-0 text-emerald-700" />
+                <div>
+                  <strong>Quyết định phê duyệt của Ban Giám hiệu:</strong> Số{' '}
+                  <span className="font-mono font-bold text-emerald-800">
+                    {proposalDetail.proposal.rectorDecisionNo}
+                  </span>{' '}
+                  • Người ký:{' '}
+                  <strong>{proposalDetail.proposal.rectorSignerName || 'Hiệu trưởng'}</strong>
+                  {proposalDetail.proposal.rectorDecisionDate
+                    ? ` (${new Date(proposalDetail.proposal.rectorDecisionDate).toLocaleDateString('vi-VN')})`
+                    : ''}
+                  {proposalDetail.proposal.rectorNotes && (
+                    <span className="mt-0.5 block text-emerald-800 italic">
+                      &quot;{proposalDetail.proposal.rectorNotes}&quot;
+                    </span>
+                  )}
+                </div>
+              </div>
+              {proposalDetail.proposal.publishedAt && (
+                <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                  Đã công bố chính thức
+                </span>
+              )}
+            </div>
+          )}
 
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
@@ -575,15 +981,42 @@ export function ProgramClassDetailView() {
                 <tbody className="divide-y divide-slate-100">
                   {sortedStudents.map((st, idx) => {
                     const stt = ((pagination?.page ?? 1) - 1) * (pagination?.limit ?? 20) + idx + 1;
+                    const candidate = candidateByStudentCodeMap.get(st.studentCode);
 
                     return (
                       <tr key={st.id} className="bg-surface">
                         <td className="px-4 py-3 font-semibold text-slate-500">{stt}</td>
                         <td className="px-4 py-3 font-mono font-bold text-slate-900">
-                          {st.studentCode}
+                          {candidate ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedCandidateModal({ id: candidate.id, tab: 'LETTER' })
+                              }
+                              className="text-accent cursor-pointer font-mono font-bold hover:underline"
+                              title="Xem hồ sơ ứng viên"
+                            >
+                              {st.studentCode}
+                            </button>
+                          ) : (
+                            st.studentCode
+                          )}
                         </td>
                         <td className="px-4 py-3">
-                          <span className="font-semibold text-slate-900">{st.name}</span>
+                          {candidate ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedCandidateModal({ id: candidate.id, tab: 'LETTER' })
+                              }
+                              className="hover:text-accent cursor-pointer text-left font-semibold text-slate-900 hover:underline"
+                              title="Xem hồ sơ ứng viên"
+                            >
+                              {st.name}
+                            </button>
+                          ) : (
+                            <span className="font-semibold text-slate-900">{st.name}</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-slate-600">
                           {st.institutionalEmail ? (
@@ -617,7 +1050,13 @@ export function ProgramClassDetailView() {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
-                              onClick={() => setSelectedStudentForView(st)}
+                              onClick={() => {
+                                if (candidate) {
+                                  setSelectedCandidateModal({ id: candidate.id, tab: 'LETTER' });
+                                } else {
+                                  setSelectedStudentForView(st);
+                                }
+                              }}
                               title="Xem hồ sơ"
                               aria-label={`Xem hồ sơ sinh viên ${st.name}`}
                               className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
@@ -1036,6 +1475,50 @@ export function ProgramClassDetailView() {
             students={exportStudentsList}
           />
         )}
+
+        {/* Candidate Full Application Dossier Modal */}
+        <CandidateApplicationModal
+          isOpen={Boolean(selectedCandidateModal)}
+          candidateId={selectedCandidateModal?.id ?? null}
+          initialTab={selectedCandidateModal?.tab ?? 'LETTER'}
+          onClose={() => setSelectedCandidateModal(null)}
+        />
+
+        {/* Submit Proposal Modal for the entire program */}
+        {(activeAdmissionCycle || primaryCycle) && (
+          <SubmitProposalModal
+            isOpen={isSubmitProposalModalOpen}
+            onClose={() => setIsSubmitProposalModalOpen(false)}
+            candidateCount={proposalDetail?.candidates?.length ?? 0}
+            onSubmit={(notes) => submitProposalMutation.mutate(notes)}
+            isPending={submitProposalMutation.isPending}
+          />
+        )}
+
+        {/* Rector Decision Modal for BGH approval */}
+        <RectorDecisionModal
+          isOpen={isRectorModalOpen}
+          onClose={() => setIsRectorModalOpen(false)}
+          onSubmit={(input) => decideMutation.mutate(input)}
+          isPending={decideMutation.isPending}
+        />
+
+        {/* Reject Proposal Modal */}
+        <RejectProposalModal
+          isOpen={isRejectModalOpen}
+          onClose={() => setIsRejectModalOpen(false)}
+          onSubmit={(notes) => decideMutation.mutate({ action: 'REJECT', notes })}
+          isPending={decideMutation.isPending}
+          roleName={isSchoolLeadership ? 'Ban Giám hiệu' : 'Phòng Đào tạo'}
+        />
+
+        {/* Forward Proposal Modal for Academic Affairs */}
+        <ForwardProposalModal
+          isOpen={isForwardModalOpen}
+          onClose={() => setIsForwardModalOpen(false)}
+          onSubmit={(notes) => forwardMutation.mutate(notes)}
+          isPending={forwardMutation.isPending}
+        />
       </div>
     </main>
   );

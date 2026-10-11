@@ -548,6 +548,51 @@ describe('ProgramClassesService', () => {
     expect(result.enrollmentId).toBe('enrollment-1');
   });
 
+  it('hides enrollment and program from student when admission cycle is not published yet in getMyClass', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        entryCycleId: 'cycle-1',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      isEnrollmentPublished: jest.fn().mockResolvedValue(false),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.getMyClass(student);
+
+    expect(result).toEqual({
+      class: null,
+      enrollmentId: null,
+      program: null,
+    });
+  });
+
+  it('hides classes from student in listClasses when admission cycle is not published yet', async () => {
+    const repository = {
+      findProgram: jest.fn().mockResolvedValue({ _id: 'program-1' }),
+      findActiveEnrollmentForStudent: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: 'class-1',
+        entryCycleId: 'cycle-1',
+        programId: 'program-1',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      isEnrollmentPublished: jest.fn().mockResolvedValue(false),
+      listClasses: jest.fn().mockResolvedValue([{ _id: 'class-1', isAnnounced: true }]),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.listClasses(student, 'program-1');
+
+    expect(result).toEqual([]);
+    expect(repository.listClasses).not.toHaveBeenCalled();
+  });
+
   it('returns null class and program when the student has no active enrollment', async () => {
     const repository = { findActiveEnrollment: jest.fn().mockResolvedValue(null) };
     const service = new ProgramClassesService(repository as never);
@@ -640,6 +685,26 @@ describe('ProgramClassesService', () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).not.toHaveProperty('institutionalEmail');
     expect(result.items[0]).not.toHaveProperty('phone');
+  });
+
+  it('returns empty items in listMyClassMembers when admission cycle is not published yet', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        entryCycleId: 'cycle-1',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      isEnrollmentPublished: jest.fn().mockResolvedValue(false),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.listMyClassMembers(student, {});
+
+    expect(result.items).toEqual([]);
+    expect(result.pagination.total).toBe(0);
   });
 
   it('enforces privacy for the student viewer themselves in listMyClassMembers', async () => {

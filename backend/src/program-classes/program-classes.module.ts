@@ -6,6 +6,10 @@ import {
   ApplicationStatusTransitionEntity,
   ApplicationStatusTransitionSchema,
 } from '../achievements/schemas/application-status-transition.schema';
+import {
+  EvaluationCycleEntity,
+  EvaluationCycleSchema,
+} from '../achievements/schemas/program-cycle.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { StudentEntity, StudentSchema } from '../auth/schemas/student.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
@@ -34,6 +38,7 @@ import { StudentProfilesController } from './student-profiles.controller';
       },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
+      { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: ProgramClassEntity.name, schema: ProgramClassSchema },
       { name: ProgramEnrollmentEntity.name, schema: ProgramEnrollmentSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },

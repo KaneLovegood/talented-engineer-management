@@ -9,7 +9,13 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
@@ -142,11 +148,30 @@ export class MinioStorageService implements OnModuleInit {
 
       const response = await this.s3Client.send(command);
       if (!response.Body) {
-        throw new Error(`Empty body returned from MinIO for key: ${storageKey}`);
+        throw new NotFoundException(`Empty body returned from MinIO for key: ${storageKey}`);
       }
 
       return response.Body as Readable;
     } catch (error) {
+      const err = error as {
+        name?: string;
+        $metadata?: { httpStatusCode?: number };
+        message?: string;
+      };
+      if (
+        error instanceof NotFoundException ||
+        err.name === 'NoSuchKey' ||
+        err.name === 'NotFound' ||
+        err.$metadata?.httpStatusCode === 404
+      ) {
+        if (!(error instanceof NotFoundException)) {
+          this.logger.warn(`MinIO object not found (bucket="${this.bucket}", key="${storageKey}")`);
+        }
+        throw error instanceof NotFoundException
+          ? error
+          : new NotFoundException(`Tệp không tồn tại trong hệ thống lưu trữ: ${storageKey}`);
+      }
+
       this.logger.error(
         `MinIO download failed (endpoint=${this.endpoint}, bucket="${this.bucket}", key="${storageKey}"): ${(error as Error).message}`,
         (error as Error).stack,

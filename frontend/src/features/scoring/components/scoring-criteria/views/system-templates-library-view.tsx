@@ -2,8 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpDown,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   Copy,
   Eye,
@@ -11,6 +14,7 @@ import {
   Plus,
   Power,
   RotateCcw,
+  Search,
   Trash2,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
@@ -25,7 +29,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { FilterCard } from '@/components/ui/filter-card';
 import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -166,6 +169,52 @@ export function SystemTemplatesLibraryView({
     });
   }, [rawTemplates, selectedKind, selectedStatus, canManageSystemTemplates, searchQuery]);
 
+  type TemplateSortField = 'code' | 'name' | 'kind' | 'count' | 'version' | 'status';
+  const [sortField, setSortField] = useState<TemplateSortField>('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleSort = (field: TemplateSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (field: TemplateSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedTemplates = useMemo(() => {
+    return [...filteredTemplates].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'code') {
+        cmp = (a.templateCode ?? a.id).localeCompare(b.templateCode ?? b.id, 'vi');
+      } else if (sortField === 'name') {
+        cmp = a.name.localeCompare(b.name, 'vi');
+      } else if (sortField === 'kind') {
+        cmp = a.templateKind.localeCompare(b.templateKind);
+      } else if (sortField === 'count') {
+        cmp = (a.criterionCount ?? 0) - (b.criterionCount ?? 0);
+      } else if (sortField === 'version') {
+        cmp = (a.latestVersion?.versionNumber ?? 0) - (b.latestVersion?.versionNumber ?? 0);
+      } else if (sortField === 'status') {
+        cmp = getTemplateStatus(a).localeCompare(getTemplateStatus(b));
+      }
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredTemplates, sortField, sortDirection]);
+
   const activateMutation = useMutation({
     mutationFn: (id: string) => activateRuleSet(id),
     onSuccess: async () => {
@@ -234,55 +283,77 @@ export function SystemTemplatesLibraryView({
         }
       />
 
-      {topNav}
-
-      {/* Filter Card */}
-      <FilterCard
-        className="mt-6"
-        isFiltered={isFilterActive}
-        onReset={handleResetFilters}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Tìm theo tên mẫu, mã mẫu hoặc mô tả..."
-        searchAriaLabel="Tìm kiếm bộ tiêu chí mẫu"
-        searchClassName={canManageSystemTemplates ? 'lg:col-span-6' : 'lg:col-span-9'}
-      >
-        {/* Kind Select */}
-        <div className="lg:col-span-3">
-          <select
-            value={selectedKind}
-            onChange={(e) =>
-              setSelectedKind(e.target.value as 'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION')
-            }
-            aria-label="Lọc theo loại quy trình"
-            className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 px-3 text-xs transition-colors focus:bg-white focus:outline-none"
-          >
-            <option value="ALL">Tất cả loại quy trình</option>
-            <option value="ADMISSION">Xét tuyển KSTN</option>
-            <option value="PROMOTION">Sàng lọc KSTN</option>
-            <option value="COMPLETION">Tốt nghiệp KSTN</option>
-          </select>
+      {/* Unified Filter Card */}
+      <section className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {topNav}
+          {isFilterActive && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
+            >
+              <RotateCcw className="size-3" /> Xóa bộ lọc
+            </button>
+          )}
         </div>
 
-        {/* Status Select (Admin only) */}
-        {canManageSystemTemplates && (
+        <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Search Input */}
+          <div
+            className={`relative sm:col-span-2 ${canManageSystemTemplates ? 'lg:col-span-6' : 'lg:col-span-9'}`}
+          >
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm theo tên mẫu, mã mẫu hoặc mô tả..."
+              aria-label="Tìm kiếm bộ tiêu chí mẫu"
+              className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
+            />
+          </div>
+
+          {/* Kind Select */}
           <div className="lg:col-span-3">
             <select
-              value={selectedStatus}
+              value={selectedKind}
               onChange={(e) =>
-                setSelectedStatus(e.target.value as 'ALL' | 'PUBLISHED' | 'DRAFT' | 'INACTIVE')
+                setSelectedKind(e.target.value as 'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION')
               }
-              aria-label="Lọc theo trạng thái"
-              className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 px-3 text-xs transition-colors focus:bg-white focus:outline-none"
+              aria-label="Lọc theo loại quy trình"
+              className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
             >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="PUBLISHED">Đang hoạt động</option>
-              <option value="DRAFT">Bản nháp</option>
-              <option value="INACTIVE">Dừng hoạt động</option>
+              <option value="ALL">Tất cả loại quy trình</option>
+              <option value="ADMISSION">Xét tuyển KSTN</option>
+              <option value="PROMOTION">Sàng lọc KSTN</option>
+              <option value="COMPLETION">Tốt nghiệp KSTN</option>
             </select>
           </div>
-        )}
-      </FilterCard>
+
+          {/* Status Select (Admin only) */}
+          {canManageSystemTemplates && (
+            <div className="lg:col-span-3">
+              <select
+                value={selectedStatus}
+                onChange={(e) =>
+                  setSelectedStatus(e.target.value as 'ALL' | 'PUBLISHED' | 'DRAFT' | 'INACTIVE')
+                }
+                aria-label="Lọc theo trạng thái"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="PUBLISHED">Đang hoạt động</option>
+                <option value="DRAFT">Bản nháp</option>
+                <option value="INACTIVE">Dừng hoạt động</option>
+              </select>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Loading Skeleton */}
       {isLoading && <TableSkeleton className="mt-6" label="Đang tải thư viện mẫu..." rows={4} />}
@@ -294,23 +365,47 @@ export function SystemTemplatesLibraryView({
             <table className="w-full min-w-[800px] border-collapse text-left text-xs sm:text-sm">
               <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                 <tr>
-                  <th scope="col" className="px-4 py-3">
-                    Mã mẫu
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('code')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Mã mẫu {renderSortIcon('code')}
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    Tên bộ tiêu chí mẫu
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('name')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Tên bộ tiêu chí mẫu {renderSortIcon('name')}
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    Loại quy trình
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('kind')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Loại quy trình {renderSortIcon('kind')}
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    Số tiêu chí
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('count')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Số tiêu chí {renderSortIcon('count')}
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    Phiên bản
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('version')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Phiên bản {renderSortIcon('version')}
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    Trạng thái
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('status')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Trạng thái {renderSortIcon('status')}
                   </th>
                   <th scope="col" className="px-4 py-3 text-right">
                     Thao tác
@@ -318,7 +413,7 @@ export function SystemTemplatesLibraryView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-normal">
-                {filteredTemplates.map((template) => {
+                {sortedTemplates.map((template) => {
                   const status = getTemplateStatus(template);
                   const badgeConfig = getStatusBadgeConfig(status);
                   const kindConfig = TEMPLATE_KIND_LABELS[template.templateKind] ?? {

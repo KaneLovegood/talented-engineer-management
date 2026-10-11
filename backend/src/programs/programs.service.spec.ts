@@ -8,7 +8,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
 import type { AuthUser } from '../auth/auth.types';
-import { CreateProgramClassDto, type CreateProgramDto } from './dto/create-program.dto';
+import { type CreateProgramDto, CreateProgramInitialClassDto } from './dto/create-program.dto';
 import type { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';
 
@@ -44,13 +44,15 @@ const systemAdmin: AuthUser = {
 describe('ProgramsService createProgram', () => {
   it('requires a positive integer capacity for every initial class', async () => {
     await expect(
-      validate(plainToInstance(CreateProgramClassDto, { code: 'KTPM18NHOM1' })),
+      validate(plainToInstance(CreateProgramInitialClassDto, { code: 'KTPM18NHOM1' })),
     ).resolves.not.toHaveLength(0);
     await expect(
-      validate(plainToInstance(CreateProgramClassDto, { capacity: 0, code: 'KTPM18NHOM1' })),
+      validate(plainToInstance(CreateProgramInitialClassDto, { capacity: 0, code: 'KTPM18NHOM1' })),
     ).resolves.not.toHaveLength(0);
     await expect(
-      validate(plainToInstance(CreateProgramClassDto, { capacity: 25, code: 'KTPM18NHOM1' })),
+      validate(
+        plainToInstance(CreateProgramInitialClassDto, { capacity: 25, code: 'KTPM18NHOM1' }),
+      ),
     ).resolves.toHaveLength(0);
   });
 
