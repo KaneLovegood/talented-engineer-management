@@ -467,18 +467,23 @@ export class ProgramClassesService {
       }
       return { class: null, enrollmentId: null, program: null };
     }
-    const isPublished = await this.repository.isEnrollmentPublished?.(enrollment);
-    if (isPublished === false) {
-      return { class: null, enrollmentId: null, program: null };
+    let programClass: ProgramClassRecord | null = null;
+    if (enrollment.classId && typeof this.repository.findClass === 'function') {
+      programClass = (await this.repository.findClass(enrollment.classId)) ?? null;
     }
-    const [program, programClass] = await Promise.all([
-      this.repository.findProgram(enrollment.programId),
-      enrollment.classId ? this.repository.findClass(enrollment.classId) : Promise.resolve(null),
-    ]);
+    const isClassAnnounced = Boolean(programClass?.isAnnounced);
+
+    if (!isClassAnnounced) {
+      const isPublished = await this.repository.isEnrollmentPublished?.(enrollment);
+      if (isPublished === false) {
+        return { class: null, enrollmentId: null, program: null };
+      }
+    }
+
+    const program = await this.repository.findProgram(enrollment.programId);
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình của bạn.');
     }
-    const isClassAnnounced = Boolean(programClass?.isAnnounced);
     return {
       class:
         programClass && isClassAnnounced && programClass.programId === program._id

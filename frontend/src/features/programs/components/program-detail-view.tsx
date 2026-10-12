@@ -11,7 +11,6 @@ import {
   Edit,
   ExternalLink,
   FileCheck,
-  FileDown,
   GraduationCap,
   Info,
   Lightbulb,
@@ -54,7 +53,6 @@ import {
   decideCycleProposal,
   forwardCycleProposal,
   getCycleProposal,
-  publishCycleProposal,
   submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
@@ -68,7 +66,6 @@ import {
   RejectProposalModal,
   SubmitProposalModal,
 } from '@/features/final-results/components/proposal-action-modals';
-import { ProposalAppendixPdfDialog } from '@/features/final-results/components/proposal-appendix-pdf-dialog';
 import {
   createProgramClass,
   deleteProgram,
@@ -254,7 +251,6 @@ export function ProgramDetailView() {
 
   const proposalDetail = proposalQuery.data;
   const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
-  const [isProposalPdfModalOpen, setIsProposalPdfModalOpen] = useState(false);
   const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
   const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
@@ -343,37 +339,6 @@ export function ProgramDetailView() {
     },
     onError: (err: any) => {
       notification.error(err.response?.data?.message || 'Lỗi khi gửi lên Phòng Đào tạo.');
-    },
-  });
-
-  const publishProposalMutation = useMutation({
-    mutationFn: () => {
-      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
-      if (!targetCycleId) {
-        throw new Error('Chưa có đợt xét tuyển liên kết để công bố.');
-      }
-      return publishCycleProposal(targetCycleId);
-    },
-    onSuccess: (data) => {
-      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
-      if (targetCycleId) {
-        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
-        void queryClient.invalidateQueries({
-          queryKey: ['program-cycles', targetCycleId, 'proposal'],
-        });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: admissionCycleQueryKeys.all,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['program-cycles', 'list-for-final-results'],
-      });
-      notification.success(
-        'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
-      );
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi công bố kết quả trúng tuyển.');
     },
   });
 
@@ -964,14 +929,6 @@ export function ProgramDetailView() {
                         <span>Chờ BGH phê duyệt</span>
                       </span>
                     )}
-                    {proposalStatus === 'APPROVED_BY_RECTOR' && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                        <CheckCircle className="size-3 text-emerald-600" />
-                        <span>
-                          {proposalDetail.proposal.publishedAt ? 'Đã công bố' : 'Đã phê duyệt'}
-                        </span>
-                      </span>
-                    )}
                     {proposalStatus === 'REJECTED' && (
                       <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                         <AlertCircle className="size-3 text-rose-600" />
@@ -998,26 +955,6 @@ export function ProgramDetailView() {
               {/* Thao tác đề xuất / duyệt trúng tuyển theo vai trò */}
               {activeAdmissionCycle && (
                 <>
-                  {/* Nút Xuất danh sách */}
-                  {proposalDetail && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setIsProposalPdfModalOpen(true)}
-                      disabled={(proposalDetail?.candidates?.length ?? 0) === 0}
-                      className="h-8.5 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9"
-                      title={
-                        (proposalDetail?.candidates?.length ?? 0) === 0
-                          ? 'Chưa có sinh viên nào được đưa vào lớp để xuất danh sách'
-                          : 'Xuất danh sách sinh viên trúng tuyển toàn chương trình'
-                      }
-                    >
-                      <FileDown className="mr-1.5 size-3.5 text-rose-600" />
-                      Xuất danh sách
-                    </Button>
-                  )}
-
                   {!isStudent && (
                     <>
                       {/* Ban Giám hiệu */}
@@ -1049,33 +986,6 @@ export function ProgramDetailView() {
                               </Button>
                             </>
                           )}
-                          {proposalStatus === 'APPROVED_BY_RECTOR' &&
-                            (!proposalDetail?.proposal?.publishedAt ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => publishProposalMutation.mutate()}
-                                disabled={publishProposalMutation.isPending}
-                                className="bg-accent hover:bg-accent-strong h-8.5 px-3 text-xs font-semibold text-white shadow-2xs sm:h-9"
-                                title="Công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên"
-                              >
-                                <Award className="mr-1.5 size-4" />
-                                {publishProposalMutation.isPending
-                                  ? 'Đang công bố...'
-                                  : 'Công bố Quyết định trúng tuyển'}
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled
-                                className="h-8.5 cursor-not-allowed border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 shadow-2xs sm:h-9"
-                                title="Quyết định trúng tuyển đã được công bố chính thức"
-                              >
-                                <CheckCircle className="mr-1.5 size-4 text-emerald-600" />
-                                Đã công bố quyết định
-                              </Button>
-                            ))}
                         </>
                       )}
 
@@ -1119,33 +1029,6 @@ export function ProgramDetailView() {
                               Đã trình BGH (Chờ duyệt)
                             </Button>
                           )}
-                          {proposalStatus === 'APPROVED_BY_RECTOR' &&
-                            (!proposalDetail?.proposal?.publishedAt ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => publishProposalMutation.mutate()}
-                                disabled={publishProposalMutation.isPending}
-                                className="bg-accent hover:bg-accent-strong h-8.5 px-3 text-xs font-semibold text-white shadow-2xs sm:h-9"
-                                title="Công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên"
-                              >
-                                <Award className="mr-1.5 size-4" />
-                                {publishProposalMutation.isPending
-                                  ? 'Đang công bố...'
-                                  : 'Công bố Quyết định trúng tuyển'}
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled
-                                className="h-8.5 cursor-not-allowed border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 shadow-2xs sm:h-9"
-                                title="Quyết định trúng tuyển đã được công bố chính thức"
-                              >
-                                <CheckCircle className="mr-1.5 size-4 text-emerald-600" />
-                                Đã công bố quyết định
-                              </Button>
-                            ))}
                         </>
                       )}
 
@@ -2405,15 +2288,6 @@ export function ProgramDetailView() {
           coordinators={availableCoordinators}
           majorName={selectedMajorName}
         />
-
-        {/* Program Proposal PDF Export */}
-        {proposalDetail && (
-          <ProposalAppendixPdfDialog
-            isOpen={isProposalPdfModalOpen}
-            onClose={() => setIsProposalPdfModalOpen(false)}
-            detail={proposalDetail}
-          />
-        )}
 
         {/* Submit Proposal Modal for the entire program */}
         {(activeAdmissionCycle || primaryCycle) && (
