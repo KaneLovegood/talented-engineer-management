@@ -1,57 +1,12 @@
+'use client';
+
 import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
-import { applyEmptyFormDefaults } from '@/features/achievements/lib/student-application-prefill';
 import type {
-  StudentAchievement,
-  StudentApplication,
-  StudyPlanData,
-} from '@/features/achievements/types/achievement.types';
-
-export type ApplicationStep = 1 | 2 | 3 | 4;
-
-export interface ApplicationScreenState {
-  applicationForm: Partial<ApplicationFormData>;
-  studyPlan: StudyPlanData;
-  initialized: boolean;
-  message: { error: boolean; text: string } | null;
-  selections: Record<string, string[]>;
-  step: ApplicationStep;
-  submissionMethod: 'ONLINE' | 'PAPER';
-}
-
-export interface StudentApplicationStepperProps {
-  achievements: StudentAchievement[];
-  /**
-   * Opens one exact attempt read-only. Without it the screen loads the current
-   * attempt of the cycle, which is the only one that may be edited or submitted.
-   */
-  applicationId?: string;
-  cycleId: string;
-  initialTab?: 'CRITERIA_INFO' | 'APPLY_STEPPER';
-  onApplicationChanged: () => Promise<void>;
-}
-
-export interface CachedApplicationDraft {
-  applicationForm?: Partial<ApplicationFormData>;
-  selections?: Record<string, string[]>;
-  step?: ApplicationStep;
-  studyPlan?: StudyPlanData;
-  submissionMethod?: 'ONLINE' | 'PAPER';
-  savedAt?: number;
-}
-
-export type ApplicationScreenAction =
-  | {
-      application: StudentApplication;
-      cachedDraft?: CachedApplicationDraft | null;
-      type: 'initialize';
-    }
-  | { criterionCode: string; ids: string[]; type: 'select' }
-  | { criterionCode: string; ids: string[]; type: 'merge_select' }
-  | { field: keyof ApplicationFormData; type: 'form_field'; value: unknown }
-  | { form: Partial<ApplicationFormData>; type: 'form_prefill' }
-  | { plan: StudyPlanData; type: 'study_plan' }
-  | { message: ApplicationScreenState['message']; type: 'message' }
-  | { step: ApplicationStep; type: 'step' };
+  ApplicationScreenAction,
+  ApplicationScreenState,
+  ApplicationStep,
+} from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
+import { applyEmptyFormDefaults } from '@/features/achievements/lib/student-application-prefill';
 
 export const initialScreenState: ApplicationScreenState = {
   applicationForm: {},
@@ -92,12 +47,12 @@ export function applicationScreenReducer(
         ? { ...serverSelections, ...cached.selections }
         : serverSelections;
 
-      const basePlan: StudyPlanData = {
+      const basePlan = {
         ...state.studyPlan,
         ...(serverPlan ?? {}),
         items: Array.isArray(serverPlan?.items) ? serverPlan.items : [],
       };
-      const mergedPlan: StudyPlanData = cached?.studyPlan
+      const mergedPlan = cached?.studyPlan
         ? {
             ...basePlan,
             ...cached.studyPlan,
@@ -170,31 +125,3 @@ export function applicationScreenReducer(
       return { ...state, step: Math.max(1, Math.min(4, action.step)) as ApplicationStep };
   }
 }
-
-export const STEP_LABELS = [
-  'Xác nhận thông tin',
-  'Chọn thành tích',
-  'Kế hoạch học tập',
-  'Kiểm tra và nộp',
-];
-
-export const STEP_ID_BY_NUMBER: Record<ApplicationStep, string> = {
-  1: 'personal-info',
-  2: 'achievements',
-  3: 'study-plan',
-  4: 'review-submit',
-};
-
-export const STEP_NUMBER_BY_ID: Record<string, ApplicationStep> = {
-  'personal-info': 1,
-  achievements: 2,
-  'study-plan': 3,
-  'review-submit': 4,
-};
-
-export const STEP_LABEL_BY_ID: Record<string, string> = {
-  'personal-info': 'Xác nhận thông tin',
-  achievements: 'Chọn thành tích',
-  'study-plan': 'Kế hoạch học tập',
-  'review-submit': 'Kiểm tra và nộp',
-};

@@ -1,0 +1,330 @@
+'use client';
+
+import {
+  Eye,
+  FileCheck,
+  FileText,
+  GraduationCap,
+  MoreVertical,
+  PenTool,
+  UserPlus,
+} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  statusClassNames,
+  statusDisplayNames,
+} from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import {
+  getCriterionScoreValueFor,
+  getCriterionSubmissionFor,
+  resolveCriterionAttributeText,
+} from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { criterionReviewStatusLabel } from '@/features/admission-cycles/lib/review-status-vocabulary';
+import { formatDateTime } from '@/lib/utils';
+
+interface CycleApplicationRowProps {
+  app: any;
+  canConfirmApp: (app: any) => boolean;
+  confirmActionLabel: string;
+  criterionDisplayFields: any[];
+  criterionSubmissionByAppId: Map<string, any>;
+  cycleId: string;
+  hasUpdatePermission: boolean;
+  index: number;
+  isCriterionMode: boolean;
+  loadingDocId: string | null;
+  onConfirmOutcome: (app: any) => void;
+  onOpenLetter: (app: any) => void;
+  onOpenPaperDialog: (studentCode: string) => void;
+  onOpenPlan: (app: any) => void;
+  onReceiptConfirm: (app: any) => void;
+  selectedCriterion: any;
+}
+
+// Một dòng hồ sơ trong bảng danh sách (không đổi UI).
+export function CycleApplicationRow({
+  app,
+  canConfirmApp,
+  confirmActionLabel,
+  criterionDisplayFields,
+  criterionSubmissionByAppId,
+  cycleId,
+  hasUpdatePermission,
+  index,
+  isCriterionMode,
+  loadingDocId,
+  onConfirmOutcome,
+  onOpenLetter,
+  onOpenPaperDialog,
+  onOpenPlan,
+  onReceiptConfirm,
+  selectedCriterion,
+}: CycleApplicationRowProps) {
+  const router = useRouter();
+
+  const isPaper = app.submissionMethod === 'PAPER';
+  const isPaperReceived = Boolean(app.paperReceivedAt);
+  const criterionSubmission = isCriterionMode
+    ? getCriterionSubmissionFor(criterionSubmissionByAppId, app)
+    : null;
+  const criterionScoreValue = isCriterionMode
+    ? getCriterionScoreValueFor(criterionSubmissionByAppId, app)
+    : null;
+  const totalScoreValue =
+    ((app as any).score !== undefined &&
+      (app as any).score !== null &&
+      !isNaN(Number((app as any).score))) ||
+    ((app as any).totalScore !== undefined &&
+      (app as any).totalScore !== null &&
+      !isNaN(Number((app as any).totalScore)))
+      ? Number((app as any).score ?? (app as any).totalScore).toFixed(2)
+      : null;
+  const scoreValue = isCriterionMode
+    ? criterionScoreValue !== null && criterionScoreValue !== undefined
+      ? Number(criterionScoreValue).toFixed(2)
+      : null
+    : totalScoreValue;
+
+  return (
+    <tr className="bg-surface">
+      {/* STT */}
+      <td className="px-3 py-3.5 text-center font-mono text-xs text-slate-400">{index + 1}</td>
+
+      {/* Sinh viên */}
+      <td className="px-4 py-3.5 text-left">
+        <div className="font-semibold text-slate-900">{app.studentName || 'Sinh viên'}</div>
+        <div className="font-mono text-xs text-slate-500">
+          {app.studentCode && app.studentCode !== '—' ? `MSSV: ${app.studentCode}` : app.studentId}
+        </div>
+      </td>
+
+      {/* Hình thức nộp */}
+      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+        {isPaper ? (
+          <div className="inline-flex flex-col items-center gap-0.5">
+            <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+              Hồ sơ giấy
+            </span>
+            <span className="text-[10px] text-slate-500">
+              {isPaperReceived ? '(Đã nhận)' : '(Chờ nộp)'}
+            </span>
+          </div>
+        ) : (
+          <span className="rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800">
+            Trực tuyến
+          </span>
+        )}
+      </td>
+
+      {/* Thời điểm nộp */}
+      <td className="px-4 py-3.5 text-center text-xs whitespace-nowrap text-slate-600">
+        {formatDateTime(app.submittedAt)}
+      </td>
+
+      {/* Các trường đã nộp của tiêu chí đang lọc */}
+      {isCriterionMode &&
+        (criterionDisplayFields.length > 0 ? (
+          criterionDisplayFields.map((field: any) => {
+            const fCode = field?.code || field?.key || '';
+            const raw = criterionSubmission?.attributes?.[fCode] ?? null;
+            let text = resolveCriterionAttributeText(raw);
+            if (text === '—' && criterionSubmission?.attributes) {
+              // Fallback không phân biệt hoa/thường cho mã field.
+              const lower = String(fCode).trim().toLowerCase();
+              for (const [k, v] of Object.entries(criterionSubmission.attributes)) {
+                if (k && k.toLowerCase() === lower) {
+                  text = resolveCriterionAttributeText(v);
+                  break;
+                }
+              }
+            }
+            if (
+              text === '—' &&
+              criterionSubmission?.numericValue !== null &&
+              criterionSubmission?.numericValue !== undefined
+            ) {
+              const num = criterionSubmission.numericValue;
+              text = Number.isInteger(num) ? String(num) : Number(num).toFixed(2);
+            }
+            // Ưu tiên hiển thị label của option (vd: loại chứng chỉ).
+            const matchedOption = (field?.options ?? []).find(
+              (opt: any) =>
+                String(opt?.value ?? '').toLowerCase() === String(raw ?? '').toLowerCase(),
+            );
+            if (matchedOption?.label) {
+              text = matchedOption.label;
+            }
+            return (
+              <td
+                key={fCode}
+                className="max-w-[220px] px-4 py-3.5 text-center text-xs font-medium text-slate-800"
+                title={text}
+              >
+                <span className="block truncate">{text}</span>
+              </td>
+            );
+          })
+        ) : (
+          <td className="max-w-[260px] px-4 py-3.5 text-center text-xs text-slate-700">
+            <span
+              className="block truncate font-medium"
+              title={criterionSubmission?.title || 'Đã nộp'}
+            >
+              {criterionSubmission?.title ||
+                ((app as any).criterionAttributes &&
+                Object.values((app as any).criterionAttributes)[0]
+                  ? String(Object.values((app as any).criterionAttributes)[0])
+                  : 'Đã nộp')}
+            </span>
+            {(app as any).criterionFileCount > 0 ||
+            (criterionSubmission?.files?.length ?? 0) > 0 ? (
+              <span className="mt-0.5 block text-[10px] text-slate-400">
+                {`${
+                  (app as any).criterionFileCount ?? criterionSubmission?.files?.length ?? 0
+                } tệp minh chứng`}
+              </span>
+            ) : null}
+          </td>
+        ))}
+
+      {/* Điểm tổng kết / điểm tiêu chí khi đang lọc */}
+      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+        {scoreValue !== null ? (
+          <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
+            {scoreValue}
+          </span>
+        ) : (
+          <span className="text-slate-400">—</span>
+        )}
+      </td>
+
+      {/* Trạng thái: khi lọc theo tiêu chí thì hiện trạng thái
+          của tiêu chí đang lọc; mặc định hiện trạng thái hồ sơ. */}
+      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+        {isCriterionMode ? (
+          <span
+            className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
+              const st =
+                criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING';
+              if (st === 'APPROVED') {
+                return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
+              }
+              if (st === 'NEEDS_SUPPLEMENT') {
+                return 'border border-amber-200 bg-amber-50 text-amber-700';
+              }
+              if (st === 'REJECTED') {
+                return 'border border-rose-200 bg-rose-50 text-rose-700';
+              }
+              return 'border border-blue-200 bg-blue-50 text-blue-700';
+            })()}`}
+          >
+            {criterionReviewStatusLabel(
+              criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING',
+            )}
+          </span>
+        ) : (
+          <div className="inline-flex flex-col items-center gap-1">
+            <span
+              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                statusClassNames[app.status] ||
+                'border border-slate-200 bg-slate-100 text-slate-600'
+              }`}
+            >
+              {statusDisplayNames[app.status] || app.status}
+            </span>
+            {app.requiresCriteriaResubmission && (
+              <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                Cần nộp lại tiêu chí
+              </span>
+            )}
+          </div>
+        )}
+      </td>
+
+      {/* Thao tác: gom thành menu 3 chấm */}
+      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+        <div className="flex justify-center">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              type="button"
+              onClick={(e) => e.stopPropagation()}
+              title="Thao tác"
+              aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
+              className="text-accent hover:bg-accent/5 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors data-[state=open]:bg-slate-100"
+            >
+              <MoreVertical className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="bottom" align="end" className="w-56">
+              <DropdownMenuItem
+                onClick={() => {
+                  router.push(`/dashboard/admission-cycles/${cycleId}/applications/${app.id}`);
+                }}
+              >
+                <Eye className="text-accent size-3.5" />
+                <span>Xem chi tiết hồ sơ</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={loadingDocId === app.id}
+                onClick={() => void onOpenLetter(app)}
+              >
+                <FileText className="text-accent size-3.5" />
+                <span>Xem đơn xét tuyển</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={loadingDocId === app.id}
+                onClick={() => void onOpenPlan(app)}
+              >
+                <GraduationCap className="size-3.5 text-emerald-600" />
+                <span>Xem kế hoạch học tập</span>
+              </DropdownMenuItem>
+
+              {canConfirmApp(app) && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => onConfirmOutcome(app)}>
+                    <UserPlus className="size-3.5 text-emerald-600" />
+                    <span>{confirmActionLabel}</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              {isPaper && !isPaperReceived && hasUpdatePermission && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => onReceiptConfirm(app)}>
+                    <FileCheck className="size-3.5 text-amber-600" />
+                    <span>Xác nhận tiếp nhận đơn giấy</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              {app.requiresCriteriaResubmission && hasUpdatePermission && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => {
+                      onOpenPaperDialog(
+                        app.studentCode && app.studentCode !== '—' ? app.studentCode : '',
+                      );
+                    }}
+                  >
+                    <PenTool className="size-3.5 text-orange-600" />
+                    <span>Cập nhật đơn giấy</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </td>
+    </tr>
+  );
+}

@@ -1,176 +1,168 @@
-import { useMutation } from '@tanstack/react-query';
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import type { Dispatch, SetStateAction } from 'react';
 
 import {
   saveApplicationDraft,
-  submitApplication,
   uploadAchievementAttachment,
-  withdrawApplication,
 } from '@/features/achievements/api/achievements.api';
+import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
+import {
+  scrollToStepperTop,
+  STEP_ID_BY_NUMBER,
+} from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
+import type {
+  ApplicationScreenAction,
+  ApplicationStep,
+} from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
 import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
 import {
   describeResubmissionImpact,
   invalidatedImpactLines,
+  type ResubmissionImpactLine,
 } from '@/features/achievements/lib/application-resubmission';
 import { blockedReasonMessage } from '@/features/achievements/lib/student-application-state';
-import { findFirstBlockingIssue } from '@/features/achievements/lib/student-application-validation';
-import type { SubmitApplicationInput } from '@/features/achievements/types/achievement.types';
+import {
+  type ApplicationValidationIssue,
+  findBlockingIssueForStep,
+  findFirstBlockingIssue,
+} from '@/features/achievements/lib/student-application-validation';
+import { shouldValidateApplicationStep } from '@/features/achievements/lib/student-application-view-policy';
+import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
-import { STEP_ID_BY_NUMBER } from '../lib/step-definitions';
-import type { StudentApplicationScreenData } from './use-student-application-data';
-
-export const isIntakePausedError = (error: unknown): boolean =>
-  (error as { response?: { data?: { code?: string } } })?.response?.data?.code ===
-  'CYCLE_INTAKE_PAUSED';
-
-export const apiErrorCode = (error: unknown): string | undefined =>
-  (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
-
-export interface UseStudentApplicationSubmitInput extends StudentApplicationScreenData {
+interface UseStepperSubmitArgs {
+  application: any;
+  applicationForm: Partial<ApplicationFormData>;
+  applicationPayload: {
+    applicationForm: Record<string, unknown>;
+    applicationPdfFileId?: string;
+    selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+    studyPlan: StudyPlanData;
+    submissionMethod: 'ONLINE' | 'PAPER';
+  };
+  cycle: any;
+  cycleId: string;
+  dispatch: Dispatch<ApplicationScreenAction>;
+  editingSubmitted: boolean;
+  explicitResubmitIds: string[];
+  isIntakeBlocked: boolean;
+  isSubmittingApplication: boolean;
   onApplicationChanged: () => Promise<void>;
+  payloadSelections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  readOnly: boolean;
+  refreshAfterIntakePause: () => void;
+  refreshAfterSubmitConflict: () => Promise<void>;
+  saveDraftPending: boolean;
+  setConfirmImpact: (value: ResubmissionImpactLine[]) => void;
+  setEditingSubmitted: (value: boolean) => void;
+  setExpandedCriteria: Dispatch<SetStateAction<Record<string, boolean>>>;
+  setIsExportingPdf: (value: boolean) => void;
+  setIsSubmittingApplication: (value: boolean) => void;
+  setShowFormErrors: (value: boolean) => void;
+  setShowResubmitConfirm: (value: boolean) => void;
+  setExplicitResubmitIds: (value: string[]) => void;
+  step: ApplicationStep;
+  submitMutation: {
+    isPending: boolean;
+    mutateAsync: (input?: {
+      pdfFileId?: string;
+      resubmitAchievementIds?: string[];
+      acknowledgeInvalidation?: boolean;
+    }) => Promise<any>;
+  };
+  submitted: boolean;
+  validation: Parameters<typeof findBlockingIssueForStep>[0];
 }
 
-export function useStudentApplicationSubmit(data: UseStudentApplicationSubmitInput) {
-  const {
-    application,
-    applicationPayload,
-    cycle,
-    cycleId,
-    dispatch,
-    draftCacheKey,
-    editingSubmitted,
-    explicitResubmitIds,
-    isIntakeBlocked,
-    onApplicationChanged,
-    payloadSelections,
-    queryClient,
-    readOnly,
-    reportBlockingIssue,
-    router,
-    scrollToStepperTop,
-    setConfirmImpact,
-    setEditingSubmitted,
-    setExpandedCriteria,
-    setExplicitResubmitIds,
-    setIsExportingPdf,
-    setIsSubmittingApplication,
-    setLastSavedAt,
-    setShowFormErrors,
-    setShowResubmitConfirm,
-    setShowWithdrawConfirm,
-    step,
-    submitted,
-    user,
-    validation,
-    applicationForm,
-  } = data;
+// Điều hướng bước + nộp hồ sơ + xuất PDF, tách từ student-application-stepper.tsx.
+export function useStepperSubmit({
+  application,
+  applicationForm,
+  applicationPayload,
+  cycle,
+  cycleId,
+  dispatch,
+  editingSubmitted,
+  explicitResubmitIds,
+  isIntakeBlocked,
+  isSubmittingApplication,
+  onApplicationChanged,
+  payloadSelections,
+  readOnly,
+  refreshAfterIntakePause,
+  refreshAfterSubmitConflict,
+  saveDraftPending,
+  setConfirmImpact,
+  setEditingSubmitted,
+  setExpandedCriteria,
+  setExplicitResubmitIds,
+  setIsExportingPdf,
+  setIsSubmittingApplication,
+  setShowFormErrors,
+  setShowResubmitConfirm,
+  step,
+  submitMutation,
+  submitted,
+  validation,
+}: UseStepperSubmitArgs) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
-  const saveDraftMutation = useMutation({
-    mutationFn: async () => {
-      const currentStepId = STEP_ID_BY_NUMBER[step];
-      return saveApplicationDraft(cycleId, {
-        ...applicationPayload,
-        currentStepId,
-        expectedDraftRevision: application?.draftRevision,
-      });
-    },
-    onSuccess: (savedApp) => {
-      const savedTime = savedApp.lastSavedAt || new Date().toISOString();
-      setLastSavedAt(savedTime);
-      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
-      notification.success('Đã lưu nháp hồ sơ thành công.');
-    },
-    onError: (error) => {
-      notification.error(getApiErrorMessage(error, { fallback: 'Không thể lưu nháp hồ sơ.' }));
-    },
-  });
-
-  const submitMutation = useMutation({
-    // The draft is saved first on purpose: the submit endpoint only records the
-    // intake moment, it does not carry the form data.
-    mutationFn: async (input?: { pdfFileId?: string } & SubmitApplicationInput) => {
-      const savedApp = await saveApplicationDraft(cycleId, {
-        ...applicationPayload,
-        currentStepId: 'review-submit',
-        applicationPdfFileId: input?.pdfFileId ?? applicationPayload.applicationPdfFileId,
-        expectedDraftRevision: application?.draftRevision,
-      });
-      return submitApplication(cycleId, {
-        expectedSubmissionRevision: savedApp.submissionRevision,
-        resubmitAchievementIds: input?.resubmitAchievementIds,
-        acknowledgeInvalidation: input?.acknowledgeInvalidation,
-      });
-    },
-    onSuccess: (submittedApp) => {
-      if (draftCacheKey) {
-        try {
-          localStorage.removeItem(draftCacheKey);
-        } catch {}
-      }
-      try {
-        localStorage.removeItem(`kstn_last_active_cycle_${user?.id ?? 'me'}`);
-      } catch {}
-      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), submittedApp);
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
-    },
-  });
-
-  const withdrawMutation = useMutation({
-    mutationFn: () => withdrawApplication(cycleId),
-    onSuccess: async () => {
-      if (draftCacheKey && typeof window !== 'undefined') {
-        try {
-          localStorage.removeItem(draftCacheKey);
-        } catch {}
-      }
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: achievementQueryKeys.currentApplication(cycleId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: achievementQueryKeys.applications(),
-        }),
-      ]);
-      notification.success('Đã hủy bản nháp hồ sơ xét tuyển thành công.');
-      setShowWithdrawConfirm(false);
-      if (onApplicationChanged) {
-        await onApplicationChanged();
-      }
-      router.push('/dashboard/applications');
-    },
-    onError: (error) => {
-      notification.error(
-        getApiErrorMessage(error, { fallback: 'Không thể hủy bản nháp. Vui lòng thử lại sau.' }),
-      );
-    },
-  });
-
-  /** A paused cycle needs a fresh read; the student's typing stays untouched. */
-  const refreshAfterIntakePause = () => {
-    void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycle(cycleId) });
-    void queryClient.invalidateQueries({
-      queryKey: achievementQueryKeys.currentApplication(cycleId),
-    });
-  };
-
-  /** Conflict revision: tải lại có kiểm soát, không tự gửi lại quyết định. */
-  const refreshAfterSubmitConflict = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycle(cycleId) }),
-      queryClient.invalidateQueries({
-        queryKey: achievementQueryKeys.currentApplication(cycleId),
-      }),
-      queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() }),
-    ]);
-    await onApplicationChanged();
-  };
-
-  const isSubmittingApplication = data.isSubmittingApplication;
   const isSubmitting = isSubmittingApplication || submitMutation.isPending;
-  const busy = isSubmitting || saveDraftMutation.isPending;
+  const busy = isSubmitting || saveDraftPending;
+
+  /** Sends the student to the step that blocks them and reveals the relevant criterion. */
+  const reportBlockingIssue = (issue: ApplicationValidationIssue) => {
+    dispatch({ message: { error: true, text: issue.message }, type: 'message' });
+    dispatch({ step: issue.step, type: 'step' });
+    if (issue.criterionCode) {
+      setExpandedCriteria((previous) => ({ ...previous, [issue.criterionCode!]: true }));
+    }
+    if (issue.step === 1 || issue.step === 3) {
+      setShowFormErrors(true);
+    }
+    notification.error(issue.message);
+    scrollToStepperTop();
+  };
+
+  const handleNext = () => {
+    if (step === 4) {
+      return;
+    }
+    // Only the step being left is checked here.
+    const issue = shouldValidateApplicationStep({ readOnly })
+      ? findBlockingIssueForStep(validation, step)
+      : null;
+    if (issue) {
+      reportBlockingIssue(issue);
+      return;
+    }
+    setShowFormErrors(false);
+    const nextStep = (step + 1) as ApplicationStep;
+    dispatch({ step: nextStep, type: 'step' });
+    scrollToStepperTop();
+
+    if (!readOnly && application?.id && application.status === 'DRAFT') {
+      const nextStepId = STEP_ID_BY_NUMBER[nextStep];
+      void saveApplicationDraft(cycleId, {
+        ...applicationPayload,
+        currentStepId: nextStepId,
+        expectedDraftRevision: application?.draftRevision,
+      })
+        .then((savedApp) => {
+          queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
+          void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
+        })
+        .catch(() => {
+          // Bỏ qua lỗi ngầm khi tự động đồng bộ bước
+        });
+    }
+  };
 
   const handleExportPdf = async () => {
     try {
@@ -184,12 +176,16 @@ export function useStudentApplicationSubmit(data: UseStudentApplicationSubmitInp
       );
       download();
       notification.success('Đã xuất và tải xuống file PDF hồ sơ xét tuyển.');
-    } catch {
+    } catch (err) {
       notification.error('Không thể xuất file PDF. Vui lòng thử lại hoặc dùng nút In hồ sơ.');
     } finally {
       setIsExportingPdf(false);
     }
   };
+
+  const isIntakePausedError = (error: unknown): boolean =>
+    (error as { response?: { data?: { code?: string } } })?.response?.data?.code ===
+    'CYCLE_INTAKE_PAUSED';
 
   async function handleSubmit() {
     if (busy) {
@@ -306,7 +302,7 @@ export function useStudentApplicationSubmit(data: UseStudentApplicationSubmitInp
           (response?.affectedAchievements as Array<Record<string, unknown>>) ?? []
         ).map((item) => ({
           criterionCode: String(item.criterionCode ?? ''),
-          criterionName: cycle?.criteria.find((c) => c.code === item.criterionCode)?.name,
+          criterionName: cycle?.criteria.find((c: any) => c.code === item.criterionCode)?.name,
           kind: 'CHANGED' as const,
           previousReviewStatus: String(item.previousReviewStatus ?? 'PENDING'),
           sourceAchievementId: String(item.sourceAchievementId ?? ''),
@@ -369,15 +365,12 @@ export function useStudentApplicationSubmit(data: UseStudentApplicationSubmitInp
   return {
     busy,
     handleExportPdf,
+    handleNext,
     handleSubmit,
     isSubmitting,
-    refreshAfterIntakePause,
-    refreshAfterSubmitConflict,
+    reportBlockingIssue,
     runSubmit,
-    saveDraftMutation,
-    submitMutation,
-    withdrawMutation,
   };
 }
 
-export type StudentApplicationSubmit = ReturnType<typeof useStudentApplicationSubmit>;
+export type StepperSubmit = ReturnType<typeof useStepperSubmit>;

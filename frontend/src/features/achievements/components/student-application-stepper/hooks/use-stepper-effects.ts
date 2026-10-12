@@ -1,7 +1,23 @@
-import { useEffect, useRef } from 'react';
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { type Dispatch, type SetStateAction, useEffect, useRef } from 'react';
 
 import { isAchievementMatchingCriterion } from '@/features/achievements/components/achievement-selector';
+import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
+import { STEP_NUMBER_BY_ID } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
+import { collectPrefillDefaults } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
+import type {
+  ApplicationScreenAction,
+  ApplicationStep,
+  CachedApplicationDraft,
+} from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
 import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
+import type {
+  ApplicationFormPrefillResponse,
+  StudentAchievement,
+  StudyPlanData,
+} from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import {
   consumePendingCriterionSelections,
@@ -9,50 +25,82 @@ import {
 } from '@/features/scoring/utils/criterion-preview';
 import { notification } from '@/lib/notification';
 
-import { collectPrefillDefaults } from '../lib/prefill-snapshot';
-import { type CachedApplicationDraft, STEP_NUMBER_BY_ID } from '../lib/step-definitions';
-import type { StudentApplicationScreenData } from './use-student-application-data';
+interface UseStepperEffectsArgs {
+  activeTab: 'CRITERIA_INFO' | 'APPLY_STEPPER';
+  application: any;
+  applicationForm: Partial<ApplicationFormData>;
+  applicationQueryIsSuccess: boolean;
+  canEditSubmitted: boolean;
+  cycle: any;
+  cycleId: string;
+  dispatch: Dispatch<ApplicationScreenAction>;
+  draftCacheKey: string | null;
+  editingSubmitted: boolean;
+  isHistory: boolean;
+  prefill: ApplicationFormPrefillResponse | null;
+  profileIsLoading: boolean;
+  readOnly: boolean;
+  screenInitialized: boolean;
+  selections: Record<string, string[]>;
+  setActiveTab: (tab: 'CRITERIA_INFO' | 'APPLY_STEPPER') => void;
+  setEditingSubmitted: (value: boolean) => void;
+  setExpandedCriteria: Dispatch<SetStateAction<Record<string, boolean>>>;
+  step: ApplicationStep;
+  studentProfile: {
+    className?: string | null;
+    cohort?: string | null;
+    dateOfBirth?: string | null;
+    name?: string | null;
+    phone?: string | null;
+    placeOfBirth?: string | null;
+    specialization?: string | null;
+    studentCode?: string | null;
+  } | null;
+  studyPlan: StudyPlanData;
+  submissionMethod: 'ONLINE' | 'PAPER';
+  viewInitialStep?: ApplicationStep;
+  viewProfileBlocked?: boolean;
+  effectiveAchievements: StudentAchievement[];
+  applicationCriteria: any[];
+}
 
-export function useStudentApplicationEffects(data: StudentApplicationScreenData) {
-  const {
-    activeTab,
-    application,
-    applicationCriteria,
-    applicationForm,
-    applicationQuery,
-    canEditSubmitted,
-    cycleId,
-    dispatch,
-    draftCacheKey,
-    editingSubmitted,
-    effectiveAchievements,
-    initialTab,
-    isHistory,
-    prefill,
-    profileQuery,
-    queryClient,
-    readOnly,
-    screen,
-    selections,
-    setActiveTab,
-    setEditingSubmitted,
-    setExpandedCriteria,
-    studentProfile,
-    studyPlan,
-    cycle,
-    viewState,
-  } = data;
-
-  useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
-    }
-  }, [initialTab, setActiveTab]);
+// Toàn bộ useEffect đồng bộ trạng thái màn hình, tách từ
+// student-application-stepper.tsx (không đổi logic).
+export function useStepperEffects({
+  activeTab,
+  application,
+  applicationCriteria,
+  applicationForm,
+  applicationQueryIsSuccess,
+  canEditSubmitted,
+  cycle,
+  cycleId,
+  dispatch,
+  draftCacheKey,
+  editingSubmitted,
+  effectiveAchievements,
+  isHistory,
+  prefill,
+  profileIsLoading,
+  readOnly,
+  screenInitialized,
+  selections,
+  setActiveTab,
+  setEditingSubmitted,
+  setExpandedCriteria,
+  step,
+  studentProfile,
+  studyPlan,
+  submissionMethod,
+  viewInitialStep,
+  viewProfileBlocked,
+}: UseStepperEffectsArgs) {
+  const queryClient = useQueryClient();
 
   // Sync application state. Only a successful query may seed the form: a failed
   // one must not manufacture a fake draft.
   useEffect(() => {
-    if (screen.initialized || !applicationQuery.isSuccess || !application) {
+    if (!screenInitialized || !applicationQueryIsSuccess || !application) {
       return;
     }
     let cachedDraft: CachedApplicationDraft | null = null;
@@ -107,18 +155,18 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
             application.currentStepId &&
             STEP_NUMBER_BY_ID[application.currentStepId]
           ? STEP_NUMBER_BY_ID[application.currentStepId]
-          : (viewState?.initialStep ?? 1);
+          : (viewInitialStep ?? 1);
     dispatch({ step: initialStep, type: 'step' });
     // Hồ sơ cần bổ sung mở sẵn các tiêu chí bị giảng viên đánh dấu để sinh
     // viên thấy ngay nhận xét và nộp lại minh chứng mới.
     if (!isHistory && application.status === 'NEEDS_SUPPLEMENT') {
       const supplementCodes = (application.selections ?? [])
-        .filter((selection) =>
+        .filter((selection: any) =>
           ((selection.items ?? []) as Array<Record<string, unknown>>).some(
             (item) => item.reviewStatus === 'NEEDS_SUPPLEMENT',
           ),
         )
-        .map((selection) => selection.criterionCode);
+        .map((selection: any): string => selection.criterionCode);
       if (supplementCodes.length > 0) {
         setExpandedCriteria((previous) => {
           const next = { ...previous };
@@ -136,16 +184,16 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
     // `initialStep` is derived from the status the record was initialized from.
   }, [
     application,
-    applicationQuery.isSuccess,
+    applicationQueryIsSuccess,
     cycleId,
     dispatch,
     draftCacheKey,
     isHistory,
     queryClient,
     readOnly,
-    screen.initialized,
+    screenInitialized,
     setExpandedCriteria,
-    viewState?.initialStep,
+    viewInitialStep,
   ]);
 
   // Tiêu chí cần bổ sung chỉ giữ đúng 1 minh chứng và tự động tick minh
@@ -153,7 +201,7 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
   // minh chứng mới (lựa chọn thủ công của sinh viên được tôn trọng).
   const seenSupplementCandidateIds = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!screen.initialized || isHistory || readOnly) {
+    if (!screenInitialized || isHistory || readOnly) {
       return;
     }
     if (application?.status !== 'NEEDS_SUPPLEMENT' || effectiveAchievements.length === 0) {
@@ -163,14 +211,14 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
       const time = new Date(value ?? '').getTime();
       return Number.isNaN(time) ? 0 : time;
     };
-    const supplementCodes = new Set(
+    const supplementCodes = new Set<string>(
       (application?.selections ?? [])
-        .filter((selection) =>
+        .filter((selection: any) =>
           ((selection.items ?? []) as Array<Record<string, unknown>>).some(
             (item) => item.reviewStatus === 'NEEDS_SUPPLEMENT',
           ),
         )
-        .map((selection) => selection.criterionCode),
+        .map((selection: any): string => selection.criterionCode),
     );
     if (supplementCodes.size === 0) {
       return;
@@ -210,14 +258,14 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
     effectiveAchievements,
     isHistory,
     readOnly,
-    screen.initialized,
+    screenInitialized,
     selections,
   ]);
 
   // Tự động lưu cache nháp trên trình duyệt (client-side cache) khi người dùng đang điền hồ sơ.
   // Giúp bảo lưu thông tin khi chuyển tab, chuyển trang hoặc vô tình reload mà chưa bấm Lưu nháp.
   useEffect(() => {
-    if (!draftCacheKey || !screen.initialized || readOnly || isHistory) {
+    if (!draftCacheKey || !screenInitialized || readOnly || isHistory) {
       return;
     }
     if (application?.status && application.status !== 'DRAFT') {
@@ -227,11 +275,11 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
       return;
     }
     const payload: CachedApplicationDraft = {
-      applicationForm: screen.applicationForm,
-      selections: screen.selections,
-      step: screen.step,
-      studyPlan: screen.studyPlan,
-      submissionMethod: screen.submissionMethod,
+      applicationForm: applicationForm as Partial<ApplicationFormData>,
+      selections,
+      step,
+      studyPlan,
+      submissionMethod,
       savedAt: Date.now(),
     };
     try {
@@ -241,21 +289,21 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
     }
   }, [
     application?.status,
+    applicationForm,
     draftCacheKey,
     isHistory,
     readOnly,
-    screen.applicationForm,
-    screen.initialized,
-    screen.selections,
-    screen.step,
-    screen.studyPlan,
-    screen.submissionMethod,
+    screenInitialized,
+    selections,
+    step,
+    studyPlan,
+    submissionMethod,
   ]);
 
   // Tab nộp minh chứng báo về qua localStorage marker: gộp id mới tạo vào đúng
   // tiêu chí (cộng thêm, không xóa lựa chọn hiện có) rồi tải lại kho thành tích.
   useEffect(() => {
-    if (!screen.initialized || isHistory) {
+    if (!screenInitialized || isHistory) {
       return;
     }
     const consumeMarkers = () => {
@@ -297,11 +345,11 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('focus', consumeMarkers);
     };
-  }, [cycleId, dispatch, isHistory, queryClient, screen.initialized, selections]);
+  }, [cycleId, dispatch, isHistory, queryClient, screenInitialized, selections]);
 
   // Apply prefill once prefill data arrives and if fields are not filled
   useEffect(() => {
-    if (!screen.initialized || readOnly) {
+    if (!screenInitialized || readOnly) {
       return;
     }
     const defaults = collectPrefillDefaults({ prefill, studentProfile });
@@ -311,11 +359,11 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
     if (Object.keys(defaults).length > 0) {
       dispatch({ form: defaults, type: 'form_prefill' });
     }
-  }, [applicationForm, dispatch, prefill, readOnly, screen.initialized, studentProfile]);
+  }, [applicationForm, dispatch, prefill, readOnly, screenInitialized, studentProfile]);
 
   // Apply study plan defaults if not filled
   useEffect(() => {
-    if (!cycle || !screen.initialized || readOnly) {
+    if (!cycle || !screenInitialized || readOnly) {
       return;
     }
     if (studyPlan.programName && studyPlan.academicYear && studyPlan.items.length > 0) {
@@ -345,7 +393,7 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
       },
       type: 'study_plan',
     });
-  }, [cycle, dispatch, readOnly, screen.initialized, studentProfile, studyPlan]);
+  }, [cycle, dispatch, readOnly, screenInitialized, studentProfile, studyPlan]);
 
   // Rời khỏi hồ sơ đã nộp (sang bổ sung / duyệt / lịch sử) hoặc mất quyền sửa
   // thì tắt chế độ sửa.
@@ -358,13 +406,10 @@ export function useStudentApplicationEffects(data: StudentApplicationScreenData)
   // An incomplete personal profile only gates a first submission, never access
   // to a record that already reached intake.
   useEffect(() => {
-    if (
-      !profileQuery.isLoading &&
-      viewState?.profileBlocked &&
-      !readOnly &&
-      activeTab === 'APPLY_STEPPER'
-    ) {
+    if (!profileIsLoading && viewProfileBlocked && !readOnly && activeTab === 'APPLY_STEPPER') {
       setActiveTab('CRITERIA_INFO');
     }
-  }, [activeTab, profileQuery.isLoading, readOnly, setActiveTab, viewState?.profileBlocked]);
+  }, [activeTab, profileIsLoading, readOnly, setActiveTab, viewProfileBlocked]);
 }
+
+export type StepperEffects = ReturnType<typeof useStepperEffects>;
