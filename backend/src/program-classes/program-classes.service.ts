@@ -89,6 +89,7 @@ interface ProgramClassesRepositoryPort {
   findProfile(studentId: string): Promise<ProfileRecord | null>;
   findProgram(programId: string): Promise<ProgramRecord | undefined>;
   findStudent(studentId: string): Promise<StudentRecord | null>;
+  isEnrollmentPublished?(enrollment: EnrollmentRecord): Promise<boolean>;
   listClassEnrollments(
     classId: string,
     page: number,
@@ -151,6 +152,10 @@ export class ProgramClassesService {
     if (user.roleCodes.includes('STUDENT')) {
       const enrollment = await this.repository.findActiveEnrollmentForStudent(programId, user.id);
       if (!enrollment?.classId) {
+        return [];
+      }
+      const isPublished = await this.repository.isEnrollmentPublished?.(enrollment);
+      if (isPublished === false) {
         return [];
       }
       const classes = await this.repository.listClasses(programId);
@@ -462,14 +467,23 @@ export class ProgramClassesService {
       }
       return { class: null, enrollmentId: null, program: null };
     }
-    const [program, programClass] = await Promise.all([
-      this.repository.findProgram(enrollment.programId),
-      enrollment.classId ? this.repository.findClass(enrollment.classId) : Promise.resolve(null),
-    ]);
+    let programClass: ProgramClassRecord | null = null;
+    if (enrollment.classId && typeof this.repository.findClass === 'function') {
+      programClass = (await this.repository.findClass(enrollment.classId)) ?? null;
+    }
+    const isClassAnnounced = Boolean(programClass?.isAnnounced);
+
+    if (!isClassAnnounced) {
+      const isPublished = await this.repository.isEnrollmentPublished?.(enrollment);
+      if (isPublished === false) {
+        return { class: null, enrollmentId: null, program: null };
+      }
+    }
+
+    const program = await this.repository.findProgram(enrollment.programId);
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình của bạn.');
     }
-    const isClassAnnounced = Boolean(programClass?.isAnnounced);
     return {
       class:
         programClass && isClassAnnounced && programClass.programId === program._id
@@ -556,6 +570,10 @@ export class ProgramClassesService {
     if (!enrollment?.classId) {
       return { items: [], pagination: emptyPagination };
     }
+    const isPublished = await this.repository.isEnrollmentPublished?.(enrollment);
+    if (isPublished === false) {
+      return { items: [], pagination: emptyPagination };
+    }
     const programClass = await this.repository.findClass(enrollment.classId);
     if (!programClass?.isAnnounced) {
       return { items: [], pagination: emptyPagination };
@@ -598,6 +616,10 @@ export class ProgramClassesService {
     if (user.roleCodes.includes('STUDENT')) {
       const enrollment = await this.repository.findActiveEnrollmentForStudent(program._id, user.id);
       if (enrollment?.classId !== programClass._id) {
+        throw new ForbiddenException('Bạn chỉ có thể xem lớp của mình.');
+      }
+      const isPublished = await this.repository.isEnrollmentPublished?.(enrollment);
+      if (isPublished === false) {
         throw new ForbiddenException('Bạn chỉ có thể xem lớp của mình.');
       }
       return;

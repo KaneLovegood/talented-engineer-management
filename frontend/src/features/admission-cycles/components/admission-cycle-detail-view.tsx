@@ -411,14 +411,20 @@ export function AdmissionCycleDetailView({
     <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1360px] space-y-5 px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
-              <Calendar className="size-4.5 sm:size-5" />
+        <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            {!isEditing && (
+              <BackButton
+                fallbackUrl="/dashboard/admission-cycles"
+                title="Quay lại danh sách đợt xét tuyển"
+              />
+            )}
+            <div className="bg-accent/10 text-accent grid size-8 shrink-0 place-items-center rounded-lg">
+              <Calendar className="size-4" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
+                <h1 className="text-base font-bold text-slate-900 sm:text-lg">
                   {isEditing ? 'Chỉnh sửa đợt xét duyệt' : 'Chi tiết đợt xét duyệt'}
                 </h1>
                 {isEditing ? (
@@ -467,8 +473,6 @@ export function AdmissionCycleDetailView({
 
           {!isEditing ? (
             <div key="view-mode-actions" className="flex shrink-0 items-center gap-2">
-              <BackButton key="btn-view-back" fallbackUrl="/dashboard/admission-cycles" />
-
               <DropdownMenu>
                 <DropdownMenuTrigger
                   type="button"
@@ -608,25 +612,45 @@ export function AdmissionCycleDetailView({
                           isRosterCycle ? 'min-w-0 sm:col-span-1' : 'min-w-0 sm:col-span-2'
                         }
                       >
-                        <label
-                          className="block text-xs font-semibold text-slate-700 uppercase"
-                          htmlFor="cycle-program"
-                        >
-                          ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
-                        </label>
+                        <div className="flex items-center justify-between">
+                          <label
+                            className="block text-xs font-semibold text-slate-700 uppercase"
+                            htmlFor="cycle-program"
+                          >
+                            ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
+                          </label>
+                          {cycle.programId && (
+                            <Link
+                              href={`/dashboard/programs/${cycle.programId}`}
+                              className="text-accent hover:text-accent-strong inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+                            >
+                              <span>Đi đến chương trình</span>
+                              <ExternalLink className="size-3" />
+                            </Link>
+                          )}
+                        </div>
                         <div
                           title={
                             program
                               ? `${program.name} (${program.entryCohortCode})`
                               : cycle.programId
                           }
-                          className="bg-bg mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800"
+                          className="bg-bg mt-1.5 flex h-10 min-w-0 items-center justify-between rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800"
                         >
                           <span className="truncate">
                             {program
                               ? `${program.name} (${program.entryCohortCode})`
                               : cycle.programId}
                           </span>
+                          {cycle.programId && (
+                            <Link
+                              href={`/dashboard/programs/${cycle.programId}`}
+                              className="text-accent hover:text-accent-strong ml-2 shrink-0 p-1"
+                              title="Đi đến chương trình KSTN"
+                            >
+                              <ExternalLink className="size-3.5" />
+                            </Link>
+                          )}
                         </div>
                       </div>
 

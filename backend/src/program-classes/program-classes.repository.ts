@@ -11,6 +11,10 @@ import {
   type ApplicationStatusTransitionDocument,
   ApplicationStatusTransitionEntity,
 } from '../achievements/schemas/application-status-transition.schema';
+import {
+  type EvaluationCycleDocument,
+  EvaluationCycleEntity,
+} from '../achievements/schemas/program-cycle.schema';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
@@ -44,6 +48,9 @@ export class ProgramClassesRepository {
     @Optional()
     @InjectModel(ApplicationStatusTransitionEntity.name)
     private readonly applicationTransitionModel?: Model<ApplicationStatusTransitionDocument>,
+    @Optional()
+    @InjectModel(EvaluationCycleEntity.name)
+    private readonly cycleModel?: Model<EvaluationCycleDocument>,
   ) {}
 
   private async withAllocation<T>(programId: string, work: (session: ClientSession) => Promise<T>) {
@@ -77,6 +84,13 @@ export class ProgramClassesRepository {
 
   findEnrollment(enrollmentId: string) {
     return this.enrollmentModel.findById(enrollmentId).exec();
+  }
+
+  findCycle(cycleId: string) {
+    if (!this.cycleModel) {
+      return null;
+    }
+    return this.cycleModel.findById(cycleId).select('_id publishedAt proposal').lean().exec();
   }
 
   findActiveEnrollmentForStudent(programId: string, studentId: string) {
@@ -335,6 +349,68 @@ export class ProgramClassesRepository {
 
   findActiveEnrollment(studentId: string) {
     return this.enrollmentModel.findOne({ status: 'ACTIVE', studentId }).lean().exec();
+  }
+
+  async isEnrollmentPublished(enrollment: {
+    admissionApplicationId?: string | null;
+    classId?: string | null;
+    entryCycleId?: string | null;
+    studentId?: string;
+  }): Promise<boolean> {
+    if (enrollment.classId) {
+      const cls = await this.findClass(enrollment.classId);
+      if (cls && (cls as { isAnnounced?: boolean }).isAnnounced) {
+        return true;
+      }
+    }
+
+    if (!enrollment.entryCycleId) {
+      return true;
+    }
+    let cycle: {
+      publishedAt?: Date | null;
+      proposal?: { publishedAt?: Date | null };
+      type?: string;
+    } | null = null;
+
+    if (this.cycleModel) {
+      cycle = await this.cycleModel
+        .findById(enrollment.entryCycleId)
+        .select('publishedAt proposal.publishedAt type')
+        .lean()
+        .exec();
+    } else if (typeof this.connection?.collection === 'function') {
+      cycle = (await this.connection
+        .collection('program_cycles')
+        .findOne({ _id: enrollment.entryCycleId } as never, {
+          projection: { publishedAt: 1, 'proposal.publishedAt': 1, type: 1 },
+        })) as typeof cycle;
+    }
+
+    if (!cycle) {
+      return true;
+    }
+
+    const isCyclePublished = Boolean(cycle.publishedAt || cycle.proposal?.publishedAt);
+    if (!isCyclePublished) {
+      return false;
+    }
+
+    if (this.applicationModel && enrollment.studentId) {
+      const appFilter = enrollment.admissionApplicationId
+        ? { _id: enrollment.admissionApplicationId }
+        : { evaluationCycleId: enrollment.entryCycleId, studentId: enrollment.studentId };
+      const app = await this.applicationModel
+        .findOne(appFilter)
+        .select('publishedAt')
+        .lean()
+        .exec();
+      if (app && app.publishedAt === null) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   findLatestRemovedEnrollment(studentId: string) {

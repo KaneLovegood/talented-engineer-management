@@ -5,6 +5,7 @@ import { CalendarX2, Clock, GraduationCap } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
@@ -25,6 +26,7 @@ import { myProfileQueryOptions } from '@/features/programs/hooks/programs.querie
 
 interface AdmissionCycleListProps {
   achievements: StudentAchievement[];
+  backButton?: React.ReactNode;
   onApplicationChanged: () => Promise<void>;
   selectedCycleId?: string | null;
   onSelectCycleId?: (id: string | null) => void;
@@ -32,6 +34,7 @@ interface AdmissionCycleListProps {
 
 export function AdmissionCycleList({
   achievements,
+  backButton,
   onApplicationChanged,
   selectedCycleId: externalSelectedCycleId,
   onSelectCycleId,
@@ -99,6 +102,14 @@ export function AdmissionCycleList({
         cycleId={selectedCycleId}
         achievements={achievements}
         initialTab={initialStepperTab}
+        backButton={
+          backButton ?? (
+            <BackButton
+              onClick={() => setSelectedCycleId(null)}
+              title="Quay lại danh sách đợt xét tuyển"
+            />
+          )
+        }
         onApplicationChanged={onApplicationChanged}
       />
     );
@@ -336,7 +347,7 @@ export function AdmissionCycleList({
                     <div className="flex flex-col items-start gap-1 sm:items-end">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                         <span className="size-1.5 rounded-full bg-rose-500" />
-                        {viewState.canEdit ? 'Cần chỉnh sửa' : 'Hồ sơ không đạt'}
+                        {viewState.canReapply ? 'Cần chỉnh sửa' : 'Bị từ chối'}
                       </span>
                       {app?.decisionReason && (
                         <span

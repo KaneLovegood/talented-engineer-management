@@ -63,23 +63,23 @@ const studentStatusDisplay: Record<string, { label: string; className: string }>
     className: 'bg-warn-soft text-warn border bg-warn-soft',
   },
   APPROVED: {
-    label: 'Đã duyệt đạt',
+    label: 'Đã duyệt',
     className: 'bg-ok-soft text-ok border bg-ok-soft',
   },
   REJECTED: {
-    label: 'Không đạt',
+    label: 'Bị từ chối',
     className: 'bg-danger-soft text-red-600 border bg-danger-soft',
   },
   CLASS_ASSIGNED: {
-    label: 'Đã xếp lớp',
+    label: 'Đã duyệt',
     className: 'bg-ok-soft text-ok border bg-ok-soft',
   },
   CONTINUED: {
-    label: 'Tiếp tục học',
+    label: 'Đã duyệt',
     className: 'bg-ok-soft text-ok border bg-ok-soft',
   },
   COMPLETED: {
-    label: 'Hoàn thành',
+    label: 'Đã duyệt',
     className: 'bg-ok-soft text-ok border bg-ok-soft',
   },
   DRAFT: {
@@ -87,6 +87,14 @@ const studentStatusDisplay: Record<string, { label: string; className: string }>
     className: 'bg-slate-100 text-slate-700 border border-slate-200',
   },
 };
+
+const STUDENT_STATUS_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'ALL', label: 'Tất cả trạng thái' },
+  { value: 'PENDING', label: 'Chờ duyệt' },
+  { value: 'APPROVED', label: 'Đã duyệt' },
+  { value: 'REJECTED', label: 'Bị từ chối' },
+  { value: 'NEEDS_SUPPLEMENT', label: 'Cần bổ sung' },
+];
 
 interface DonutChartProps {
   approved: number;
@@ -277,7 +285,11 @@ function StudentDashboardContent() {
       const matchesSearch =
         !q || cycleName.includes(q) || programName.includes(q) || facultyName.includes(q);
 
-      const matchesStatus = appStatusFilter === 'ALL' || app.status === appStatusFilter;
+      const matchesStatus =
+        appStatusFilter === 'ALL' ||
+        (appStatusFilter === 'APPROVED'
+          ? ['APPROVED', 'CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'].includes(app.status)
+          : app.status === appStatusFilter);
 
       return matchesSearch && matchesStatus;
     });
@@ -467,10 +479,9 @@ function StudentDashboardContent() {
                     onChange={(e) => setAppStatusFilter(e.target.value)}
                     className="h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-slate-50/50 pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
                   >
-                    <option value="ALL">Tất cả trạng thái</option>
-                    {Object.entries(studentStatusDisplay).map(([key, config]) => (
-                      <option key={key} value={key}>
-                        {config.label}
+                    {STUDENT_STATUS_FILTER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
                     ))}
                   </select>

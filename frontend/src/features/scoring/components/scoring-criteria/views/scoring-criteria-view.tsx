@@ -1165,7 +1165,7 @@ export function ScoringCriteriaView() {
 
   const mainTabNav = (
     <div
-      className="border-line-strong flex overflow-x-auto border-b"
+      className="flex flex-wrap items-center gap-1.5"
       aria-label="Danh sách bộ tiêu chí"
       role="tablist"
     >
@@ -1179,14 +1179,14 @@ export function ScoringCriteriaView() {
             role="tab"
             aria-selected={isSelected}
             onClick={() => handleMainTabChange(mainTab.key)}
-            className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
               isSelected
-                ? 'border-accent text-accent'
-                : 'text-fg-subtle hover:text-fg border-transparent'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Icon className="size-4" aria-hidden="true" />
-            {mainTab.label}
+            <Icon className="size-3.5" aria-hidden="true" />
+            <span>{mainTab.label}</span>
           </button>
         );
       })}

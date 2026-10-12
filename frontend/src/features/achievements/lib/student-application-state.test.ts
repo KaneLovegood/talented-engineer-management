@@ -227,11 +227,11 @@ describe('deriveStudentApplicationState', () => {
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'NEEDS_SUPPLEMENT' }))
         .statusPresentation.label,
-    ).toBe('Cần bổ sung hồ sơ');
+    ).toBe('Cần bổ sung');
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'REJECTED' })).statusPresentation
         .label,
-    ).toBe('Hồ sơ không đạt');
+    ).toBe('Bị từ chối');
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'PENDING' })).statusPresentation
         .label,
@@ -239,11 +239,11 @@ describe('deriveStudentApplicationState', () => {
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'APPROVED' })).statusPresentation
         .label,
-    ).toBe('Đã duyệt đạt');
+    ).toBe('Đã duyệt');
     expect(
       derive(application({ hasSubmittedSuccessfully: true, status: 'CLASS_ASSIGNED' }))
         .statusPresentation.label,
-    ).toBe('Đã xếp lớp');
+    ).toBe('Đã duyệt');
     expect(derive(application(), { status: 'ENDED' }).statusPresentation.label).toBe('Đã kết thúc');
   });
 

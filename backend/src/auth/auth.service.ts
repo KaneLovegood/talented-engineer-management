@@ -288,8 +288,28 @@ export class AuthService {
     const mimeType = mimeMap[ext] ?? 'image/jpeg';
 
     if (this.minioStorageService.isEnabled()) {
-      const stream = await this.minioStorageService.getFileStream(user.avatarStorageKey);
-      return { mimeType, stream };
+      try {
+        const stream = await this.minioStorageService.getFileStream(user.avatarStorageKey);
+        return { mimeType, stream };
+      } catch (error) {
+        if (error instanceof NotFoundException) {
+          const localPath = join(
+            process.cwd(),
+            'uploads',
+            'avatars',
+            user.avatarStorageKey.replace(/^avatars\//, ''),
+          );
+          if (existsSync(localPath)) {
+            return { mimeType, stream: createReadStream(localPath) };
+          }
+
+          await this.usersRepository.updateUser(userId, {
+            avatarStorageKey: null,
+            avatarUrl: null,
+          });
+        }
+        throw error;
+      }
     }
 
     const localPath = join(
@@ -299,6 +319,10 @@ export class AuthService {
       user.avatarStorageKey.replace(/^avatars\//, ''),
     );
     if (!existsSync(localPath)) {
+      await this.usersRepository.updateUser(userId, {
+        avatarStorageKey: null,
+        avatarUrl: null,
+      });
       throw new NotFoundException('Không tìm thấy tệp ảnh đại diện.');
     }
 

@@ -57,22 +57,22 @@ const PRESENTED_STATUS_PRESENTATION: Record<PresentedStatus, StatusPresentation>
   APPROVED: {
     badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
     dotClassName: 'bg-emerald-500',
-    label: 'Đã duyệt đạt',
+    label: 'Đã duyệt',
   },
   CLASS_ASSIGNED: {
-    badgeClassName: 'border border-teal-200 bg-teal-50 text-teal-700',
-    dotClassName: 'bg-teal-500',
-    label: 'Đã xếp lớp',
+    badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClassName: 'bg-emerald-500',
+    label: 'Đã duyệt',
   },
   COMPLETED: {
-    badgeClassName: 'border border-indigo-200 bg-indigo-50 text-indigo-700',
-    dotClassName: 'bg-indigo-500',
-    label: 'Hoàn thành',
+    badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClassName: 'bg-emerald-500',
+    label: 'Đã duyệt',
   },
   CONTINUED: {
-    badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
-    dotClassName: 'bg-blue-500',
-    label: 'Tiếp tục học',
+    badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClassName: 'bg-emerald-500',
+    label: 'Đã duyệt',
   },
   DRAFT: {
     badgeClassName: 'border border-amber-200 bg-amber-50 text-amber-700',
@@ -87,7 +87,7 @@ const PRESENTED_STATUS_PRESENTATION: Record<PresentedStatus, StatusPresentation>
   NEEDS_SUPPLEMENT: {
     badgeClassName: 'border border-orange-300 bg-orange-50 text-orange-700',
     dotClassName: 'animate-pulse bg-orange-500',
-    label: 'Cần bổ sung hồ sơ',
+    label: 'Cần bổ sung',
   },
   PENDING: {
     badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
@@ -97,7 +97,7 @@ const PRESENTED_STATUS_PRESENTATION: Record<PresentedStatus, StatusPresentation>
   REJECTED: {
     badgeClassName: 'border border-rose-200 bg-rose-50 text-rose-700',
     dotClassName: 'bg-rose-500',
-    label: 'Hồ sơ không đạt',
+    label: 'Bị từ chối',
   },
 };
 
