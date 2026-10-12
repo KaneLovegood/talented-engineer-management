@@ -345,9 +345,17 @@ export class ProgramClassesRepository {
 
   async isEnrollmentPublished(enrollment: {
     admissionApplicationId?: string | null;
+    classId?: string | null;
     entryCycleId?: string | null;
     studentId?: string;
   }): Promise<boolean> {
+    if (enrollment.classId) {
+      const cls = await this.findClass(enrollment.classId);
+      if (cls && (cls as { isAnnounced?: boolean }).isAnnounced) {
+        return true;
+      }
+    }
+
     if (!enrollment.entryCycleId) {
       return true;
     }

@@ -548,6 +548,45 @@ describe('ProgramClassesService', () => {
     expect(result.enrollmentId).toBe('enrollment-1');
   });
 
+  it('shows class to student when class is announced even if admission cycle proposal is not published yet in getMyClass', async () => {
+    const repository = {
+      findActiveEnrollment: jest.fn().mockResolvedValue({
+        _id: 'enrollment-1',
+        classId: '01991f90-5f6b-7000-8000-000000000002',
+        entryCycleId: 'cycle-1',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+        status: 'ACTIVE',
+        studentId: student.id,
+      }),
+      findClass: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000002',
+        capacity: 40,
+        code: 'SE18A',
+        isAnnounced: true,
+        name: 'Lop SE18A',
+        programId: '01991f90-5f6b-7000-8000-000000000001',
+      }),
+      findProgram: jest.fn().mockResolvedValue({
+        _id: '01991f90-5f6b-7000-8000-000000000001',
+        code: 'FIT_SE_K18',
+        entryCohortCode: 'K18',
+        name: 'Ky su tai nang K18',
+      }),
+      isEnrollmentPublished: jest.fn().mockResolvedValue(false),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.getMyClass(student);
+
+    expect(result.class).toEqual({
+      code: 'SE18A',
+      id: '01991f90-5f6b-7000-8000-000000000002',
+      name: 'Lop SE18A',
+    });
+    expect(result.isAnnounced).toBe(true);
+    expect(result.program?.name).toBe('Ky su tai nang K18');
+  });
+
   it('hides enrollment and program from student when admission cycle is not published yet in getMyClass', async () => {
     const repository = {
       findActiveEnrollment: jest.fn().mockResolvedValue({

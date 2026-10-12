@@ -6,7 +6,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  Award,
   Bell,
   BellRing,
   Calendar,
@@ -43,7 +42,6 @@ import {
   decideCycleProposal,
   forwardCycleProposal,
   getCycleProposal,
-  publishCycleProposal,
   submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
@@ -286,32 +284,6 @@ export function ProgramClassDetailView() {
     },
   });
 
-  const publishProposalMutation = useMutation({
-    mutationFn: () => {
-      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
-      if (!targetCycleId) {
-        throw new Error('Chưa có đợt xét tuyển liên kết để công bố.');
-      }
-      return publishCycleProposal(targetCycleId);
-    },
-    onSuccess: (data) => {
-      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
-      if (targetCycleId) {
-        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
-        void queryClient.invalidateQueries({
-          queryKey: ['program-cycles', targetCycleId, 'proposal'],
-        });
-      }
-      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
-      notification.success(
-        'Đã công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên!',
-      );
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi công bố kết quả.');
-    },
-  });
-
   // Sorting state for students table
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -548,13 +520,6 @@ export function ProgramClassDetailView() {
           subtitle={`${program.name} · Khoa ${program.facultyName || program.majorName || 'KSTN'} · Sĩ số: ${pagination?.total ?? students.length}${currentClass?.capacity ? ` / ${currentClass.capacity}` : ''} sinh viên`}
           badge={
             <>
-              {currentClass?.code &&
-                currentClass.name &&
-                currentClass.name !== currentClass.code && (
-                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
-                    {currentClass.code}
-                  </span>
-                )}
               {primaryCycle && proposalDetail && (
                 <>
                   {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
@@ -634,22 +599,6 @@ export function ProgramClassDetailView() {
                           </Button>
                         </>
                       )}
-                      {proposalStatus === 'APPROVED_BY_RECTOR' &&
-                        (!proposalDetail?.proposal?.publishedAt ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => publishProposalMutation.mutate()}
-                            disabled={publishProposalMutation.isPending}
-                            className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-xs"
-                            title="Công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên"
-                          >
-                            <Award className="mr-1.5 size-4" />
-                            {publishProposalMutation.isPending
-                              ? 'Đang công bố...'
-                              : 'Công bố Quyết định trúng tuyển'}
-                          </Button>
-                        ) : null)}
                     </>
                   )}
 
@@ -693,22 +642,6 @@ export function ProgramClassDetailView() {
                           Đã trình BGH (Chờ duyệt)
                         </Button>
                       )}
-                      {proposalStatus === 'APPROVED_BY_RECTOR' &&
-                        (!proposalDetail?.proposal?.publishedAt ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => publishProposalMutation.mutate()}
-                            disabled={publishProposalMutation.isPending}
-                            className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-xs"
-                            title="Công bố Quyết định và kết quả trúng tuyển chính thức cho sinh viên"
-                          >
-                            <Award className="mr-1.5 size-4" />
-                            {publishProposalMutation.isPending
-                              ? 'Đang công bố...'
-                              : 'Công bố Quyết định trúng tuyển'}
-                          </Button>
-                        ) : null)}
                     </>
                   )}
 
@@ -775,7 +708,7 @@ export function ProgramClassDetailView() {
                   className="h-8 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100 hover:text-rose-800"
                 >
                   <FileDown className="mr-1.5 size-3.5 text-rose-600" />
-                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất PDF'}
+                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất danh sách lớp'}
                 </Button>
               )}
               {canManageClasses && currentClass && (
@@ -807,44 +740,10 @@ export function ProgramClassDetailView() {
           </div>
         )}
 
-        {proposalDetail &&
-          proposalStatus === 'APPROVED_BY_RECTOR' &&
-          proposalDetail.proposal.rectorDecisionNo && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950 shadow-2xs">
-              <div className="flex items-center gap-2.5">
-                <Award className="size-4.5 shrink-0 text-emerald-700" />
-                <div>
-                  <strong>Quyết định phê duyệt của Ban Giám hiệu:</strong> Số{' '}
-                  <span className="font-mono font-bold text-emerald-800">
-                    {proposalDetail.proposal.rectorDecisionNo}
-                  </span>{' '}
-                  • Người ký:{' '}
-                  <strong>{proposalDetail.proposal.rectorSignerName || 'Hiệu trưởng'}</strong>
-                  {proposalDetail.proposal.rectorDecisionDate
-                    ? ` (${new Date(proposalDetail.proposal.rectorDecisionDate).toLocaleDateString('vi-VN')})`
-                    : ''}
-                  {proposalDetail.proposal.rectorNotes && (
-                    <span className="mt-0.5 block text-emerald-800 italic">
-                      &quot;{proposalDetail.proposal.rectorNotes}&quot;
-                    </span>
-                  )}
-                </div>
-              </div>
-              {proposalDetail.proposal.publishedAt && (
-                <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
-                  Đã công bố chính thức
-                </span>
-              )}
-            </div>
-          )}
-
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc danh sách sinh viên
-            </span>
-            {(searchQuery.trim() !== '' || contactFilter !== 'ALL') && (
+          {(searchQuery.trim() !== '' || contactFilter !== 'ALL') && (
+            <div className="mb-3 flex items-center justify-end">
               <Button
                 type="button"
                 variant="ghost"
@@ -858,8 +757,8 @@ export function ProgramClassDetailView() {
                 <RotateCcw className="size-3" />
                 Xóa bộ lọc
               </Button>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             <div className="relative sm:col-span-2 lg:col-span-6">
