@@ -99,9 +99,7 @@ export function ProposalQueueView({ data }: ProposalQueueViewProps) {
             </button>
           </div>
 
-          {(proposalSearchTerm.trim() ||
-            proposalProgramFilter !== 'ALL' ||
-            queueTab !== 'ALL') && (
+          {(proposalSearchTerm.trim() || proposalProgramFilter !== 'ALL' || queueTab !== 'ALL') && (
             <button
               type="button"
               onClick={() => {

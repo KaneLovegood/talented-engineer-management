@@ -114,8 +114,8 @@ export function ApplicationsTable({
       {canApprove && bulkConfirmTargets.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
           <p className="text-xs text-emerald-900">
-            Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ Đạt nhưng chưa xác nhận trong
-            danh sách đang hiển thị. Xác nhận tất cả cùng lúc.
+            Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ Đạt nhưng chưa xác nhận trong danh
+            sách đang hiển thị. Xác nhận tất cả cùng lúc.
           </p>
           <button
             type="button"
@@ -142,8 +142,8 @@ export function ApplicationsTable({
               : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ hiển
-            thị tại đây.
+            Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ hiển thị
+            tại đây.
           </p>
         </div>
       ) : (
@@ -310,9 +310,7 @@ export function ApplicationsTable({
                             if (text === '—' && criterionSubmission?.attributes) {
                               // Fallback không phân biệt hoa/thường cho mã field.
                               const lower = String(fCode).trim().toLowerCase();
-                              for (const [k, v] of Object.entries(
-                                criterionSubmission.attributes,
-                              )) {
+                              for (const [k, v] of Object.entries(criterionSubmission.attributes)) {
                                 if (k && k.toLowerCase() === lower) {
                                   text = resolveCriterionAttributeText(v);
                                   break;
@@ -521,8 +519,8 @@ export function ApplicationsTable({
           {/* Table Bottom Summary + cursor pagination */}
           <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Hiển thị <span className="font-semibold text-slate-900">{visibleApps.length}</span>{' '}
-              / <span className="font-semibold text-slate-900">{tabTotal}</span> hồ sơ
+              Hiển thị <span className="font-semibold text-slate-900">{visibleApps.length}</span> /{' '}
+              <span className="font-semibold text-slate-900">{tabTotal}</span> hồ sơ
             </span>
             {hasNextPage && (
               <button

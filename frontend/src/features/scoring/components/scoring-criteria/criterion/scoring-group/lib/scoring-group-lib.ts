@@ -1,6 +1,6 @@
+import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import type { ScoringGroup, ScoringMethod, TierRule } from '@/features/scoring/types/scoring.types';
 import { appendOtherTierIfNeeded } from '@/features/scoring/utils/criterion-scoring';
-import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 
 export const scoringGroupFieldClass =
   'h-8.5 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-800 focus:ring-1 focus:ring-slate-800/10';

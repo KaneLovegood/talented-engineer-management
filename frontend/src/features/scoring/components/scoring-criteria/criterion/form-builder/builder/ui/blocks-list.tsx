@@ -2,6 +2,7 @@
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import type {
+  CriterionFormBlock,
   CriterionFormLayout,
   CriterionQuestionBlock,
   CriterionSectionBlock,
@@ -25,7 +26,7 @@ interface BuilderBlocksListProps {
   showIndicator: boolean;
   dropIndex: number | null;
   onUpdateField: (f: AchievementAttributeField) => void;
-  onUpdateBlock: (b: import('@/features/scoring/types/scoring.types').CriterionFormBlock) => void;
+  onUpdateBlock: (b: CriterionFormBlock) => void;
   onUpdateScoringGroup: (g: ScoringGroup) => void;
   onRemoveScoringGroup: (fieldKey: string) => void;
   onDuplicate: (b: CriterionQuestionBlock) => void;

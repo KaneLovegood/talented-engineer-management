@@ -11,7 +11,6 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import { AchievementsService } from '../achievements/achievements.service';
 import { hasSubmittedSuccessfully } from '../achievements/application-workflow';
 import {
   type AchievementFileDocument,
@@ -34,6 +33,8 @@ import {
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from '../achievements/schemas/student-achievement.schema';
+import { AchievementFileStorageService } from '../achievements/services/achievement-file-storage.service';
+import { ApplicationLookupService } from '../achievements/services/application-lookup.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
@@ -127,7 +128,8 @@ export class ProgramCyclesService {
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly programsService: ProgramsService,
-    private readonly achievementsService: AchievementsService,
+    private readonly applicationLookups: ApplicationLookupService,
+    private readonly fileStorage: AchievementFileStorageService,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     @InjectModel(EnrollmentProgressionHistoryEntity.name)
@@ -940,7 +942,7 @@ export class ProgramCyclesService {
     } finally {
       await session.endSession();
     }
-    await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
+    await this.fileStorage.removeUnreferencedFiles(paperFormFileIds);
     return null;
   }
 
@@ -1037,7 +1039,7 @@ export class ProgramCyclesService {
       throw new NotFoundException('Không tìm thấy sinh viên.');
     }
     const student = this.toAuthUser(studentRecord);
-    await this.achievementsService.loadCycleForStudent(student, cycleId);
+    await this.applicationLookups.loadCycleForStudent(student, cycleId);
     const paperFormFileId = dto.paperFormFileId ?? dto.paperFormAttachmentId;
     if (paperFormFileId) {
       await this.requireAttachment(paperFormFileId);

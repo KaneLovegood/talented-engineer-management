@@ -2,9 +2,12 @@
 
 import { useMemo } from 'react';
 
+import {
+  type FieldThread,
+  isActionableItem,
+  isDoneItem,
+} from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
 import { resolveApplicationReviewOutcome } from '@/features/admission-cycles/lib/application-review-outcome';
-import type { FieldThread } from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
-import { isActionableItem, isDoneItem } from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
 
 export function useApplicationReviewDerived(
   detail: any,

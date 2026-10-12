@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { type Dispatch, type SetStateAction, useMemo, useState } from 'react';
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import type {
@@ -10,14 +10,14 @@ import type {
   ScoringGroup,
 } from '@/features/scoring/types/scoring.types';
 
-import { generateBlockId, normalizeFormLayout, slugifyKey } from '../form-layout.adapter';
+import { generateBlockId, normalizeFormLayout, slugifyKey } from '../../form-layout.adapter';
 
 export function useBuilderQuestions(
   fields: AchievementAttributeField[],
-  setFields: React.Dispatch<React.SetStateAction<AchievementAttributeField[]>>,
+  setFields: Dispatch<SetStateAction<AchievementAttributeField[]>>,
   scoringGroups: ScoringGroup[],
-  setScoringGroups: React.Dispatch<React.SetStateAction<ScoringGroup[]>>,
-  setFormLayout: React.Dispatch<React.SetStateAction<CriterionFormLayout>>,
+  setScoringGroups: Dispatch<SetStateAction<ScoringGroup[]>>,
+  setFormLayout: Dispatch<SetStateAction<CriterionFormLayout>>,
   setActiveBlockId: (id: string | null) => void,
   activeBlockId: string | null,
   setPendingDeleteBlock: (

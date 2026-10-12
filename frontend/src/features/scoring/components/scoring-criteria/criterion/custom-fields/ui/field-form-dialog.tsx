@@ -4,8 +4,8 @@ import { X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
-import { FIELD_TYPE_LABELS } from '../lib/field-key-utils';
 import type { CustomFieldsFormState } from '../hooks/use-custom-fields-state';
+import { FIELD_TYPE_LABELS } from '../lib/field-key-utils';
 
 const fieldClass =
   'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm font-normal text-fg outline-none transition hover:border-slate-400/80 focus:border-accent focus:ring-1 focus:ring-accent/25';
@@ -45,10 +45,7 @@ export function FieldFormDialog({ formState, isEditing, onClose, onSave }: Field
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
     >
-      <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
-        onClick={onClose}
-      />
+      <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={onClose} />
       <div className="border-line-strong relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl">
         <div className="border-line flex items-center justify-between border-b px-5 py-4">
           <h3 className="text-fg text-base font-bold">
@@ -89,9 +86,7 @@ export function FieldFormDialog({ formState, isEditing, onClose, onSave }: Field
           </div>
           {fieldType === 'select' && (
             <div>
-              <label className={labelClass}>
-                DANH SÁCH LỰA CHỌN (cách nhau bởi dấu phẩy) *
-              </label>
+              <label className={labelClass}>DANH SÁCH LỰA CHỌN (cách nhau bởi dấu phẩy) *</label>
               <textarea
                 rows={3}
                 value={fieldOptionsText}

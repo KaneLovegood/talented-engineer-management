@@ -2,9 +2,9 @@
 
 import { Download, Eye, FileText, LoaderCircle, Pencil } from 'lucide-react';
 
-import { InlineThreadBox } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/inline-thread-box';
-import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import { PEN_CURSOR } from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
+import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
+import { InlineThreadBox } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/inline-thread-box';
 
 interface CriterionDetailProps {
   activeAnnotateField: { key: string; label: string } | null;
@@ -99,9 +99,7 @@ export function CriterionDetail(props: CriterionDetailProps) {
                     className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"
                   >
                     <span className="font-medium text-slate-500">{key}:</span>
-                    <span className="text-right font-semibold text-slate-800">
-                      {String(value)}
-                    </span>
+                    <span className="text-right font-semibold text-slate-800">{String(value)}</span>
                   </div>
                 ))}
                 {Object.keys(formAttributes).length === 0 && (

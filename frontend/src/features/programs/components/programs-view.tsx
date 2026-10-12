@@ -22,29 +22,216 @@ import {
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
+import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { updateProgramStatus } from '@/features/programs/api/programs.api';
+import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
+import {
+  paginatedProgramsQueryOptions,
+  programCreationOptionsQueryOptions,
+  programQueryKeys,
+} from '@/features/programs/hooks/programs.queries';
+import type { ProgramSummary } from '@/features/programs/types/programs.types';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification } from '@/lib/notification';
 
-import { useProgramsView } from './programs-view/hooks/use-programs-view';
-import { programTabs } from './programs-view/lib/programs-view-constants';
-import { ProgramsEmptyState } from './programs-view/ui/programs-empty-state';
+// Quy ước mã khóa: entryYear = ENTRY_COHORT_YEAR_BASE + N với mã K<N>
+// (đồng bộ với parseEntryCohortCode ở backend).
+const ENTRY_COHORT_YEAR_BASE = 2004;
+
+const programTabs = [
+  { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
+  { icon: FileText, key: 'draft', label: 'Bản nháp' },
+  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
+  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động' },
+] as const;
+
+type ProgramTabKey = (typeof programTabs)[number]['key'];
+
+const emptyStateTitles: Record<ProgramTabKey, string> = {
+  all: 'Chưa có chương trình nào',
+  active: 'Chưa có chương trình đang hoạt động nào',
+  draft: 'Chưa có chương trình bản nháp nào',
+  inactive: 'Chưa có chương trình ngừng hoạt động nào',
+};
+
+const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE' | undefined> = {
+  all: undefined,
+  active: 'ACTIVE',
+  draft: 'DRAFT',
+  inactive: 'INACTIVE',
+};
 
 export function ProgramsView() {
-  const vm = useProgramsView();
-  const {
-    canCreateProgram,
-    error,
-    hasReadPermission,
-    isLoading,
-    programs,
-    programsQuery,
-    setFilters,
-    setPage,
-    tab,
-  } = vm;
+  const { user, isSystemAdmin, canCreate, canRead, canUpdate, canDelete } = useRbac();
+  const isSystemAdministrator = isSystemAdmin;
+  const userDefaultFacultyCode = user?.facultyCodes?.[0] ?? 'FIT';
+  const canCreateProgram = canCreate('PROGRAM');
+  const hasReadPermission = canRead('PROGRAM');
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const canEditProgram = (program: ProgramSummary) =>
+    canUpdate('PROGRAM', { facultyCode: program.facultyCode, majorCode: program.majorCode });
+  const canDeleteProgram = (program: ProgramSummary) =>
+    canDelete('PROGRAM', { facultyCode: program.facultyCode, majorCode: program.majorCode });
+  const canCreateCycle = (program: ProgramSummary) =>
+    canCreate('PROGRAM_CYCLE', {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+    }) || canCreate('PROGRAM', { facultyCode: program.facultyCode, majorCode: program.majorCode });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) =>
+      updateProgramStatus(id, status),
+    onError: (error) => {
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể cập nhật trạng thái chương trình.' }),
+      );
+    },
+    onSuccess: (_, variables) => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success(
+        variables.status === 'ACTIVE'
+          ? 'Đã kích hoạt chương trình thành công.'
+          : 'Đã tạm dừng chương trình thành công.',
+      );
+    },
+  });
+
+  const [{ cohort, faculty, q: query, tab, year }, setFilters] = useQueryStates({
+    cohort: parseAsString.withDefault('ALL'),
+    faculty: parseAsString.withDefault('ALL'),
+    q: parseAsString.withDefault(''),
+    tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault('all'),
+    year: parseAsString.withDefault('ALL'),
+  });
+
+  const activeStatusFilter = programTabStatuses[tab];
+
+  const effectiveFacultyFilter = isSystemAdministrator ? faculty : userDefaultFacultyCode;
+
+  const creationOptionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled: canCreateProgram,
+  });
+
+  const ITEMS_PER_PAGE = 20;
+  const [page, setPage] = useState(1);
+
+  const programsQuery = useQuery(
+    paginatedProgramsQueryOptions({
+      cohort: cohort !== 'ALL' ? cohort : undefined,
+      facultyCode: effectiveFacultyFilter !== 'ALL' ? effectiveFacultyFilter : undefined,
+      limit: ITEMS_PER_PAGE,
+      page,
+      q: query.trim() || undefined,
+      status: activeStatusFilter,
+      year: year !== 'ALL' ? year : undefined,
+    }),
+  );
+  const programs = useMemo<ProgramSummary[]>(
+    () => programsQuery.data?.items ?? [],
+    [programsQuery.data?.items],
+  );
+  const totalPages = programsQuery.data?.pagination?.totalPages ?? 1;
+  const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
+  const isLoading = programsQuery.isPending;
+
+  const facultiesOptions = useMemo(() => {
+    const map = new Map<string, string>();
+
+    if (creationOptionsQuery.data?.faculties) {
+      for (const f of creationOptionsQuery.data.faculties) {
+        map.set(f.code, f.name);
+      }
+    }
+
+    for (const p of programs) {
+      if (p.facultyCode && p.facultyName) {
+        map.set(p.facultyCode, p.facultyName);
+      }
+    }
+
+    return Array.from(map.entries())
+      .map(([code, name]) => ({ code, name }))
+      .toSorted((first, second) => first.name.localeCompare(second.name, 'vi'));
+  }, [creationOptionsQuery.data, programs]);
+
+  const currentYear = new Date().getFullYear();
+  const cohortOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
+      const cohortNumber = y - ENTRY_COHORT_YEAR_BASE;
+      if (cohortNumber > 0) {
+        set.add(`K${cohortNumber}`);
+      }
+    }
+    for (const p of programs) {
+      if (p.entryCohortCode) {
+        set.add(p.entryCohortCode.trim().toUpperCase());
+      }
+    }
+    return Array.from(set).sort((a, b) => {
+      const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+      const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+      return numB - numA;
+    });
+  }, [programs, currentYear]);
+
+  const academicYearOptions = useMemo(() => {
+    const set = new Set<number>();
+    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
+      set.add(y);
+    }
+    for (const p of programs) {
+      if (p.entryYear > 0) {
+        set.add(p.entryYear);
+      }
+    }
+    return Array.from(set).sort((a, b) => b - a);
+  }, [programs, currentYear]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [cohort, effectiveFacultyFilter, query, year, tab]);
+
+  useEffect(() => {
+    if (page > totalPages && totalPages > 0) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
+
+  const isFilterActive =
+    Boolean(query.trim()) ||
+    (isSystemAdministrator && faculty !== 'ALL') ||
+    cohort !== 'ALL' ||
+    year !== 'ALL';
+
+  const handleResetFilters = () => {
+    setPage(1);
+    void setFilters({
+      cohort: 'ALL',
+      faculty: 'ALL',
+      q: null,
+      year: 'ALL',
+    });
+  };
 
   type ProgramSortField = 'code' | 'name' | 'major' | 'cohort' | 'status';
   const [sortField, setSortField] = useState<ProgramSortField>('code');
@@ -541,7 +728,42 @@ export function ProgramsView() {
         )}
 
         {/* Empty State */}
-        {!isLoading && programs.length === 0 && <ProgramsEmptyState vm={vm} />}
+        {!isLoading && programs.length === 0 && (
+          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
+            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
+              <GraduationCap aria-hidden="true" className="size-6" />
+            </span>
+            <h2 className="font-heading mt-4 text-lg font-semibold text-slate-900">
+              {isFilterActive ? 'Không có chương trình phù hợp' : emptyStateTitles[tab]}
+            </h2>
+            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
+              {isFilterActive
+                ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
+                : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
+            </p>
+            {isFilterActive ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="size-3.5" />
+                Xóa bộ lọc
+              </Button>
+            ) : canCreateProgram ? (
+              <div className="mt-4">
+                <Button
+                  nativeButton={false}
+                  render={<Link href="/dashboard/programs/new" />}
+                  className="bg-accent hover:bg-accent-strong text-white"
+                >
+                  <Plus className="mr-1.5 size-4" /> Thêm chương trình ngay
+                </Button>
+              </div>
+            ) : null}
+          </section>
+        )}
       </div>
     </main>
   );

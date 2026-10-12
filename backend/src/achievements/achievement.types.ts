@@ -1,3 +1,5 @@
+import type { Readable } from 'node:stream';
+
 import type {
   CreditRegulationConfigResponse,
   CriterionScoringConfig,
@@ -94,6 +96,18 @@ export interface AchievementAttachmentResponse {
   mimeType: string;
   sizeBytes: number;
   duplicate?: boolean;
+}
+
+export interface UploadedFile {
+  path: string;
+  originalname: string;
+  size: number;
+}
+
+export interface EvidenceDownload {
+  stream: Readable;
+  mimeType: string;
+  originalName: string;
 }
 
 export interface StudentAchievementResponse {

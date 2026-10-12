@@ -1,6 +1,7 @@
 import type { CanvasBlockType } from '@/features/admission-cycles/types/application-form-template.types';
 
-export const LEGACY_ACHIEVEMENT_KEYS = 'academicResult|languageResult|trainingResult|researchResult';
+export const LEGACY_ACHIEVEMENT_KEYS =
+  'academicResult|languageResult|trainingResult|researchResult';
 
 /** Các khối trường thành tích nhận gán tiêu chí bằng kéo-thả. */
 export const CRITERION_ASSIGNABLE_BLOCK_TYPES: CanvasBlockType[] = [

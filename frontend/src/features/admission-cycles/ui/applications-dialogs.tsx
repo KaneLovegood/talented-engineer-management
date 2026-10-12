@@ -171,9 +171,7 @@ export function ApplicationsDialogs({
                   <h3 className="text-sm font-bold text-slate-900">
                     Đơn xin xét tuyển — {viewingLetterApp.studentName}
                   </h3>
-                  <p className="text-[11px] text-slate-500">
-                    MSSV: {viewingLetterApp.studentCode}
-                  </p>
+                  <p className="text-[11px] text-slate-500">MSSV: {viewingLetterApp.studentCode}</p>
                 </div>
               </div>
               <button

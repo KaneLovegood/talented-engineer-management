@@ -6,10 +6,6 @@ export {
   getAchievementTypes,
   updateAchievementType,
 } from './achievement-types.api';
-export {
-  getCycleCriteriaAppraisal,
-  updateSingleCriterionScore,
-} from './criteria-appraisal.api';
 export type {
   CriteriaAppraisalCriterion,
   CriteriaAppraisalPageQuery,
@@ -17,25 +13,26 @@ export type {
   CriteriaAppraisalRow,
   CriterionSubmissionItem,
 } from './criteria-appraisal.api';
+export { getCycleCriteriaAppraisal, updateSingleCriterionScore } from './criteria-appraisal.api';
+export type {
+  ApplicationAllowedAction,
+  ApplicationReviewDecision,
+  ReviewerApplicationsPageQuery,
+  ReviewerApplicationsPageResult,
+  ReviewerApplicationStats,
+  UndoableApplicationTransition,
+} from './reviewer-applications.api';
 export {
   confirmReviewerApplication,
   enrollReviewerApplication,
   getReviewerApplicationDetails,
   getReviewerApplicationRevision,
   getReviewerApplications,
-  getReviewerApplicationStats,
   getReviewerApplicationsPage,
+  getReviewerApplicationStats,
   reviewApplicationAchievement,
   undoReviewerApplicationTransition,
   updateReviewerApplicationStatus,
-} from './reviewer-applications.api';
-export type {
-  ApplicationAllowedAction,
-  ApplicationReviewDecision,
-  ReviewerApplicationStats,
-  ReviewerApplicationsPageQuery,
-  ReviewerApplicationsPageResult,
-  UndoableApplicationTransition,
 } from './reviewer-applications.api';
 export {
   createAchievement,

@@ -10,7 +10,10 @@ import {
   updateCriterionTemplate,
 } from '@/features/scoring/api/scoring.api';
 import { slugifyKey } from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
-import { criterionTemplatesQueryOptions, scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
+import {
+  criterionTemplatesQueryOptions,
+  scoringQueryKeys,
+} from '@/features/scoring/hooks/scoring.queries';
 import type {
   CreateCriterionTemplateInput,
   CriterionTemplateResponse,

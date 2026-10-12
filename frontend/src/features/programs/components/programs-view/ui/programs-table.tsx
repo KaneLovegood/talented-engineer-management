@@ -24,7 +24,7 @@ import { ProgramStatusBadge } from '@/features/programs/components/program-form-
 import { notification } from '@/lib/notification';
 
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
-import { ITEMS_PER_PAGE, formatCohortLabel } from '../lib/programs-view-constants';
+import { formatCohortLabel, ITEMS_PER_PAGE } from '../lib/programs-view-constants';
 
 export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
   const {
@@ -219,10 +219,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
                                   )
                                 }
                               >
-                                <CalendarPlus
-                                  className="text-primary size-4"
-                                  aria-hidden="true"
-                                />
+                                <CalendarPlus className="text-primary size-4" aria-hidden="true" />
                                 <span>Thêm đợt xét duyệt</span>
                               </DropdownMenuItem>
                             )}

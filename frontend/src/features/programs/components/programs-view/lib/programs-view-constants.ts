@@ -20,17 +20,19 @@ export const emptyStateTitles: Record<ProgramTabKey, string> = {
   inactive: 'Chưa có chương trình ngừng hoạt động nào',
 };
 
-export const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE' | undefined> =
-  {
-    all: undefined,
-    active: 'ACTIVE',
-    draft: 'DRAFT',
-    inactive: 'INACTIVE',
-  };
+export const programTabStatuses: Record<
+  ProgramTabKey,
+  'DRAFT' | 'ACTIVE' | 'INACTIVE' | undefined
+> = {
+  all: undefined,
+  active: 'ACTIVE',
+  draft: 'DRAFT',
+  inactive: 'INACTIVE',
+};
 
 export const ITEMS_PER_PAGE = 20;
 
-export function buildCohortOptions(programs: { entryCohortCode?: string }[]): string[] {
+export function buildCohortOptions(programs: Array<{ entryCohortCode?: string }>): string[] {
   const currentYear = new Date().getFullYear();
   const set = new Set<string>();
   for (let y = currentYear + 1; y >= currentYear - 5; y--) {
@@ -51,7 +53,7 @@ export function buildCohortOptions(programs: { entryCohortCode?: string }[]): st
   });
 }
 
-export function buildAcademicYearOptions(programs: { entryYear?: number }[]): number[] {
+export function buildAcademicYearOptions(programs: Array<{ entryYear?: number }>): number[] {
   const currentYear = new Date().getFullYear();
   const set = new Set<number>();
   for (let y = currentYear + 1; y >= currentYear - 5; y--) {

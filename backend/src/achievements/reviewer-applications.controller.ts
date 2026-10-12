@@ -6,17 +6,35 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { AchievementsService } from './achievements.service';
 import { ReviewAchievementDto } from './dto/review-achievement.dto';
 import { UndoApplicationTransitionDto } from './dto/undo-application-transition.dto';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
+import { ApplicationMaintenanceService } from './services/application-maintenance.service';
+import { CriteriaAppraisalService } from './services/criteria-appraisal.service';
+import { ReviewAchievementService } from './services/review-achievement.service';
+import { ReviewConfirmService } from './services/review-confirm.service';
+import { ReviewDecisionService } from './services/review-decision.service';
+import { ReviewScoreService } from './services/review-score.service';
+import { ReviewUndoService } from './services/review-undo.service';
+import { ReviewerApplicationsService } from './services/reviewer-applications.service';
+import { ReviewerScopeService } from './services/reviewer-scope.service';
 
 @ApiTags('Reviewer Applications')
 @ApiBearerAuth('bearer-auth')
 @Controller('reviewer/applications')
 @Roles(...ADMIN_ROLE_CODES)
 export class ReviewerApplicationsController {
-  constructor(private readonly achievementsService: AchievementsService) {}
+  constructor(
+    private readonly reviewerApplications: ReviewerApplicationsService,
+    private readonly reviewerScope: ReviewerScopeService,
+    private readonly criteriaAppraisal: CriteriaAppraisalService,
+    private readonly reviewScores: ReviewScoreService,
+    private readonly reviewAchievements: ReviewAchievementService,
+    private readonly reviewDecisions: ReviewDecisionService,
+    private readonly reviewConfirms: ReviewConfirmService,
+    private readonly reviewUndos: ReviewUndoService,
+    private readonly maintenance: ApplicationMaintenanceService,
+  ) {}
 
   @Get()
   @RequirePermission('PROGRAM_CYCLE_READ')
@@ -35,7 +53,7 @@ export class ReviewerApplicationsController {
     @Query('criterionCode') criterionCode?: string,
     @Query('criterionStatus') criterionStatus?: string,
   ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
-    return this.achievementsService.listApplicationsForReviewer(user, {
+    return this.reviewerApplications.listApplicationsForReviewer(user, {
       criterionCode,
       criterionStatus,
       cursor,
@@ -64,7 +82,7 @@ export class ReviewerApplicationsController {
     byStatus: Record<string, number>;
     byCycle: Array<{ cycleId: string; count: number }>;
   }> {
-    return this.achievementsService.getReviewerApplicationStats(user, { cycleId, programId });
+    return this.reviewerScope.getReviewerApplicationStats(user, { cycleId, programId });
   }
 
   @Get('cycle/:cycleId/criteria-appraisal')
@@ -86,7 +104,7 @@ export class ReviewerApplicationsController {
       .map((id) => id.trim())
       .filter((id) => id.length > 0)
       .slice(0, 500);
-    return this.achievementsService.getCriteriaAppraisalForReviewer(
+    return this.criteriaAppraisal.getCriteriaAppraisalForReviewer(
       user,
       cycleId,
       ids.length > 0 ? ids : undefined,
@@ -105,7 +123,7 @@ export class ReviewerApplicationsController {
   @Get(':id')
   @RequirePermission('PROGRAM_CYCLE_READ')
   getById(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
-    return this.achievementsService.getApplicationDetails(user, id);
+    return this.reviewerApplications.getApplicationDetails(user, id);
   }
 
   /**
@@ -118,7 +136,7 @@ export class ReviewerApplicationsController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ): Promise<{ reviewRevision: number; submissionRevision: number; submittedAt: string | null }> {
-    return this.achievementsService.getApplicationRevision(user, id);
+    return this.reviewerApplications.getApplicationRevision(user, id);
   }
 
   @Put(':id/criteria/:criterionCode/score')
@@ -129,7 +147,7 @@ export class ReviewerApplicationsController {
     @Param('criterionCode') criterionCode: string,
     @Body() dto: { score?: number; isAutoScored: boolean },
   ): Promise<any> {
-    return this.achievementsService.updateSingleCriterionScore(user, id, criterionCode, dto);
+    return this.reviewScores.updateSingleCriterionScore(user, id, criterionCode, dto);
   }
 
   @Put(':id/achievements/:achievementId/review')
@@ -141,7 +159,7 @@ export class ReviewerApplicationsController {
     @Body()
     dto: ReviewAchievementDto,
   ): Promise<any> {
-    return this.achievementsService.updateAchievementReviewStatus(user, id, achievementId, dto);
+    return this.reviewAchievements.updateAchievementReviewStatus(user, id, achievementId, dto);
   }
 
   @Put(':id/status')
@@ -151,7 +169,7 @@ export class ReviewerApplicationsController {
     @Param('id') id: string,
     @Body() dto: UpdateApplicationDecisionDto,
   ): Promise<any> {
-    return this.achievementsService.updateApplicationStatus(user, id, dto);
+    return this.reviewDecisions.updateApplicationStatus(user, id, dto);
   }
 
   @Post('reconcile')
@@ -159,7 +177,7 @@ export class ReviewerApplicationsController {
   reconcileApplicationAttachedAchievements(
     @Body() dto?: { dryRun?: boolean; limit?: number },
   ): Promise<any> {
-    return this.achievementsService.reconcileApplicationAttachedAchievements({
+    return this.maintenance.reconcileApplicationAttachedAchievements({
       dryRun: dto?.dryRun ?? true,
       limit: dto?.limit,
     });
@@ -168,13 +186,13 @@ export class ReviewerApplicationsController {
   @Post(':id/enroll')
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   enroll(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
-    return this.achievementsService.enrollApplication(user, id);
+    return this.reviewConfirms.enrollApplication(user, id);
   }
 
   @Post(':id/confirm-outcome')
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   confirmOutcome(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
-    return this.achievementsService.confirmApplicationOutcome(user, id);
+    return this.reviewConfirms.confirmApplicationOutcome(user, id);
   }
 
   @Post(':id/undo')
@@ -184,6 +202,6 @@ export class ReviewerApplicationsController {
     @Param('id') id: string,
     @Body() dto: UndoApplicationTransitionDto,
   ): Promise<any> {
-    return this.achievementsService.undoApplicationTransition(user, id, dto);
+    return this.reviewUndos.undoApplicationTransition(user, id, dto);
   }
 }

@@ -4,11 +4,11 @@ import { Award, CheckCircle2, FileText, ListChecks } from 'lucide-react';
 
 import { EmptyState } from '@/components/ui/empty-state';
 import {
+  type FieldThread,
   isDoneItem,
   reviewStatusClass,
   reviewStatusNames,
 } from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
-import type { FieldThread } from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
 import { formatDateTime } from '@/lib/utils';
 
 interface CriteriaListProps {

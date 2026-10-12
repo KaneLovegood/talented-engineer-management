@@ -1,10 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
-import {
-  assertAuthUser,
-  type AuthResponse,
-  type AuthUser,
-} from '@/features/auth/types/auth.types';
+import { assertAuthUser, type AuthResponse, type AuthUser } from '@/features/auth/types/auth.types';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
@@ -76,7 +72,10 @@ export function setAuthenticated(user: AuthUser, broadcast = false): void {
   }
 }
 
-export function setUnauthenticated(eventType?: 'logout' | 'session-expired', broadcast = false): void {
+export function setUnauthenticated(
+  eventType?: 'logout' | 'session-expired',
+  broadcast = false,
+): void {
   useAuthSessionStore.getState().setUnauthenticated();
 
   if (eventType && broadcast) {

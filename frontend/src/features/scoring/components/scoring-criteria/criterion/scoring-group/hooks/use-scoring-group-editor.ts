@@ -3,10 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
-import type {
-  ScoringGroup,
-  ScoringMethod,
-} from '@/features/scoring/types/scoring.types';
+import type { ScoringGroup, ScoringMethod } from '@/features/scoring/types/scoring.types';
 import { notification } from '@/lib/notification';
 
 import {

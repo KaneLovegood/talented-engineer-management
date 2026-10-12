@@ -1,10 +1,10 @@
 import type { AuthUser } from '../auth/auth.types';
 import { AchievementTypesController } from './achievement-types.controller';
-import type { AchievementsService } from './achievements.service';
+import type { AchievementTypeService } from './services/achievement-type.service';
 
 describe('AchievementTypesController', () => {
   let controller: AchievementTypesController;
-  let service: jest.Mocked<AchievementsService>;
+  let service: jest.Mocked<AchievementTypeService>;
 
   const user: AuthUser = {
     id: 'user-1',
@@ -25,7 +25,7 @@ describe('AchievementTypesController', () => {
       createType: jest.fn(),
       updateType: jest.fn(),
       publishTypeSchema: jest.fn(),
-    } as unknown as jest.Mocked<AchievementsService>;
+    } as unknown as jest.Mocked<AchievementTypeService>;
 
     controller = new AchievementTypesController(service);
   });

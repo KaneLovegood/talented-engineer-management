@@ -69,8 +69,7 @@ export const DEFAULT_CANVAS_BLOCKS: CanvasDocumentBlock[] = [
     id: 'blk-header-split',
     type: 'TWO_COLUMNS',
     leftTitle: '<strong>BỘ CÔNG THƯƠNG</strong>',
-    leftContent:
-      '<strong>TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP<br/>THÀNH PHỐ HỒ CHÍ MINH</strong>',
+    leftContent: '<strong>TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP<br/>THÀNH PHỐ HỒ CHÍ MINH</strong>',
     leftAlign: 'center',
     rightTitle: '<strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong>',
     rightContent: '<strong>Độc lập - Tự do - Hạnh phúc</strong>',

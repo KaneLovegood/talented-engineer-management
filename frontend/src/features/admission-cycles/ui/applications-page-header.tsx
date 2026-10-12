@@ -6,11 +6,11 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  FileCheck,
   Menu,
   ShieldCheck,
   UserPlus,
   Users,
-  FileCheck,
 } from 'lucide-react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -21,7 +21,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { AppListTab, CycleWorkspaceTab } from '@/features/admission-cycles/hooks/use-applications-filters';
+import type {
+  AppListTab,
+  CycleWorkspaceTab,
+} from '@/features/admission-cycles/hooks/use-applications-filters';
 
 interface ApplicationsPageHeaderProps {
   activeCycleTab: CycleWorkspaceTab;

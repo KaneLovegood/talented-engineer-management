@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
 import {
+  type ApplicationReviewDecision,
   getReviewerApplicationDetails,
   updateReviewerApplicationStatus,
-  type ApplicationReviewDecision,
 } from '@/features/achievements/api/achievements.api';
 import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';

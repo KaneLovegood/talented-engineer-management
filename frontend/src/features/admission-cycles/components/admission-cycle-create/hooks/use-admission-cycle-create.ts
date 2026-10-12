@@ -277,6 +277,7 @@ export function useAdmissionCycleCreate() {
     options,
     programId,
     programQuota,
+    quota,
     scoringCreateHref,
     scoringRuleSetVersionId,
     selectedProgram,

@@ -153,11 +153,7 @@ export async function reviewApplicationAchievement(
 export type ApplicationReviewDecision = 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
 
 export type ApplicationAllowedAction =
-  | 'DECIDE_APPROVED'
-  | 'DECIDE_NEEDS_SUPPLEMENT'
-  | 'DECIDE_REJECTED'
-  | 'CONFIRM_OUTCOME'
-  | 'UNDO';
+  'DECIDE_APPROVED' | 'DECIDE_NEEDS_SUPPLEMENT' | 'DECIDE_REJECTED' | 'CONFIRM_OUTCOME' | 'UNDO';
 
 export interface UndoableApplicationTransition {
   action: string;

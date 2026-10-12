@@ -24,14 +24,11 @@ export function fillCriterionPlaceholders(
   if (!templateHtml) {
     return '';
   }
-  return templateHtml.replace(
-    /\{\{\s*criterion\s*:\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,
-    (match, code) => {
-      const raw = String(code);
-      const val = values[raw] ?? values[raw.toUpperCase()] ?? values[raw.toLowerCase()];
-      return val !== undefined && val !== null && val !== '' ? val : match;
-    },
-  );
+  return templateHtml.replace(/\{\{\s*criterion\s*:\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, code) => {
+    const raw = String(code);
+    const val = values[raw] ?? values[raw.toUpperCase()] ?? values[raw.toLowerCase()];
+    return val !== undefined && val !== null && val !== '' ? val : match;
+  });
 }
 
 /** List criterion codes currently assigned in a template (`{{criterion:CODE}}`). */

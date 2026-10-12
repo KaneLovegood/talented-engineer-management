@@ -244,7 +244,9 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
                     className="bg-accent hover:bg-accent-strong h-8 text-xs font-semibold text-white shadow-xs"
                   >
                     <Award className="mr-1.5 size-4" />
-                    {publishMutation.isPending ? 'Đang công bố...' : 'Công bố Quyết định trúng tuyển'}
+                    {publishMutation.isPending
+                      ? 'Đang công bố...'
+                      : 'Công bố Quyết định trúng tuyển'}
                   </Button>
                 )}
             </div>

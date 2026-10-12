@@ -1,9 +1,10 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
+import type { PreviewFile } from '@/components/ui/file-preview-modal';
 import {
   getReviewerApplicationRevision,
   reviewApplicationAchievement,
@@ -12,7 +13,6 @@ import {
 } from '@/features/achievements/api/achievements.api';
 import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import type { PreviewFile } from '@/components/ui/file-preview-modal';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
@@ -24,7 +24,10 @@ interface CriterionReviewActionsArgs {
   cycleId: string;
   detail: any;
   draftCodes: string[];
-  fieldThreads: Record<string, Array<{ fieldKey: string; fieldLabel: string; text: string; at: number }>>;
+  fieldThreads: Record<
+    string,
+    Array<{ fieldKey: string; fieldLabel: string; text: string; at: number }>
+  >;
   guardStaleRevision: () => boolean;
   handleRevisionConflict: () => void;
   invalidateDetail: () => void;
@@ -33,13 +36,22 @@ interface CriterionReviewActionsArgs {
   needsSupplementFinish: boolean;
   onClearCurrentThreads: () => void;
   rejectedOptionalList: Array<{ code: string; name: string }>;
-  reviewOutcome: { canFinish: boolean; decision: 'APPROVED' | 'NEEDS_SUPPLEMENT' | 'REJECTED'; reason: string };
-  revisionGuard: () => { expectedReviewRevision: unknown; expectedSubmissionRevision: unknown };
+  reviewOutcome: {
+    canFinish: boolean;
+    decision: 'APPROVED' | 'NEEDS_SUPPLEMENT' | 'REJECTED';
+    reason: string;
+  };
+  revisionGuard: () => {
+    expectedReviewRevision?: number;
+    expectedSubmissionRevision?: number;
+  };
   selectedAch: any;
   selectedCode: string | null;
   selectedCriterion: any;
   setFieldThreads: React.Dispatch<
-    React.SetStateAction<Record<string, Array<{ fieldKey: string; fieldLabel: string; text: string; at: number }>>>
+    React.SetStateAction<
+      Record<string, Array<{ fieldKey: string; fieldLabel: string; text: string; at: number }>>
+    >
   >;
 }
 
@@ -104,7 +116,6 @@ export function useCriterionReviewActions(args: CriterionReviewActionsArgs) {
       return;
     }
     setComment(selectedAch.reviewerComment ?? '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCode, selectedAch]);
 
   const finishReviewMutation = useMutation({
@@ -117,9 +128,7 @@ export function useCriterionReviewActions(args: CriterionReviewActionsArgs) {
         const item = (detail?.criteria ?? [])
           .map((crit: any) => ({
             criterion: crit,
-            matchedAch: (detail.achievements ?? []).find(
-              (a: any) => a.criterionCode === crit.code,
-            ),
+            matchedAch: (detail.achievements ?? []).find((a: any) => a.criterionCode === crit.code),
           }))
           .find((c: any) => c.criterion.code === code);
         const ach = item?.matchedAch;

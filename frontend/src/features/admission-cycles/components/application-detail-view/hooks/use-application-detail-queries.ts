@@ -7,8 +7,10 @@ import {
   getReviewerApplicationDetails,
   getReviewerApplicationRevision,
 } from '@/features/achievements/api/achievements.api';
-import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import { admissionCycleQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import {
+  admissionCycleQueryKeys,
+  admissionCycleQueryOptions,
+} from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { notification } from '@/lib/notification';
 
 export function useApplicationDetailQueries(
@@ -78,7 +80,10 @@ export function useApplicationDetailQueries(
   };
 
   /** Revision client đã xem, gửi kèm mọi thao tác duyệt/chốt để chống ghi đè. */
-  const revisionGuard = () => ({
+  const revisionGuard = (): {
+    expectedReviewRevision?: number;
+    expectedSubmissionRevision?: number;
+  } => ({
     expectedReviewRevision: (detail as any)?.reviewRevision,
     expectedSubmissionRevision: viewedSubmissionRevision ?? (detail as any)?.submissionRevision,
   });

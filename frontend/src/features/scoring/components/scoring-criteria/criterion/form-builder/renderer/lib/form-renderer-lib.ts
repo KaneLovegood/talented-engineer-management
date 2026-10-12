@@ -113,7 +113,10 @@ export function toSelectedList(currentValue: unknown): string[] {
   return [String(currentValue)];
 }
 
-export function findOtherItem(selectedList: string[], options: string[] | undefined): string | undefined {
+export function findOtherItem(
+  selectedList: string[],
+  options: string[] | undefined,
+): string | undefined {
   return selectedList.find(
     (v) =>
       String(v).startsWith('Khác') ||
@@ -137,10 +140,7 @@ export function isOtherSelectedForValue(
   );
 }
 
-export function extractOtherText(
-  raw: string,
-  options: string[] | undefined,
-): string {
+export function extractOtherText(raw: string, options: string[] | undefined): string {
   if (raw.startsWith('Khác: ')) {
     return raw.slice(6);
   }

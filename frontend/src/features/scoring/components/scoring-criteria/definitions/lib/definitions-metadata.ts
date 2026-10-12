@@ -74,14 +74,24 @@ export function getFieldTypeLabel(type: AttributeFieldType): string {
 }
 
 export function getScoringMethodLabel(method: string): string {
-  if (method === 'TIERS') return 'Mức điểm cố định';
-  if (method === 'MATRIX') return 'Bảng tra 2 điều kiện';
-  if (method === 'LINEAR') return 'Mức điểm tăng/giảm';
+  if (method === 'TIERS') {
+    return 'Mức điểm cố định';
+  }
+  if (method === 'MATRIX') {
+    return 'Bảng tra 2 điều kiện';
+  }
+  if (method === 'LINEAR') {
+    return 'Mức điểm tăng/giảm';
+  }
   return method;
 }
 
 export function getScoringMethodShortLabel(method: string): string {
-  if (method === 'TIERS') return 'Cố định';
-  if (method === 'MATRIX') return 'Bảng tra';
+  if (method === 'TIERS') {
+    return 'Cố định';
+  }
+  if (method === 'MATRIX') {
+    return 'Bảng tra';
+  }
   return 'Tăng/giảm';
 }

@@ -81,9 +81,7 @@ export function CustomFieldsTable({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <span className="font-semibold text-slate-900">{field.label}</span>
-                        <span className="font-mono text-[10px] text-slate-400">
-                          ({field.key})
-                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">({field.key})</span>
                       </div>
                       {field.placeholder ? (
                         <div
@@ -152,9 +150,7 @@ export function CustomFieldsTable({
                             >
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setExpandedFieldKey(isExpanded ? null : field.key)
-                                }
+                                onClick={() => setExpandedFieldKey(isExpanded ? null : field.key)}
                                 className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition ${
                                   isExpanded
                                     ? 'border-slate-900 bg-slate-900 text-white'

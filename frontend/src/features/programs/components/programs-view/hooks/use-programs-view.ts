@@ -16,8 +16,12 @@ import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
-import { ITEMS_PER_PAGE, buildAcademicYearOptions, buildCohortOptions } from '../lib/programs-view-constants';
-import { programTabStatuses } from '../lib/programs-view-constants';
+import {
+  buildAcademicYearOptions,
+  buildCohortOptions,
+  ITEMS_PER_PAGE,
+  programTabStatuses,
+} from '../lib/programs-view-constants';
 
 export function useProgramsView() {
   const { user, isSystemAdmin, canCreate, canRead, canUpdate, canDelete } = useRbac();

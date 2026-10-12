@@ -7,12 +7,13 @@ import type { AchievementAttributeField } from '@/features/achievements/types/ac
 import type {
   CriterionFormBlock,
   CriterionFormLayout,
+  CriterionQuestionBlock,
   ScoringGroup,
 } from '@/features/scoring/types/scoring.types';
 import { openCriterionPreviewTab } from '@/features/scoring/utils/criterion-preview';
 
-import { useBuilderActiveBlock, useBuilderQuestions } from './builder/hooks/use-builder-questions';
 import { useBuilderDragAndDrop } from './builder/hooks/use-builder-dnd';
+import { useBuilderActiveBlock, useBuilderQuestions } from './builder/hooks/use-builder-questions';
 import { BuilderBlocksList } from './builder/ui/blocks-list';
 import { BuilderTitleCard } from './builder/ui/title-card';
 import { CriterionFormHeader } from './criterion-form-header';

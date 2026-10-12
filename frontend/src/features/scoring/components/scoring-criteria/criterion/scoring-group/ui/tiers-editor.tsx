@@ -5,10 +5,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import { NumberInput } from '@/features/scoring/components/shared/criterion-form-fields';
 import type { TierRule } from '@/features/scoring/types/scoring.types';
-import {
-  isOtherOptionValue,
-  OTHER_OPTION_VALUE,
-} from '@/features/scoring/utils/criterion-scoring';
+import { isOtherOptionValue, OTHER_OPTION_VALUE } from '@/features/scoring/utils/criterion-scoring';
 
 import { detectTierMode, formatTierDescription, type TierMode } from '../lib/scoring-group-lib';
 

@@ -8,12 +8,9 @@ import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../../enrollments/schemas/program-enrollment.schema';
-import { type ProgramDocument } from '../../programs/schemas/program.schema';
 import { type MajorDocument, MajorEntity } from '../../programs/schemas/major.schema';
-import {
-  type NotificationDocument,
-  NotificationEntity,
-} from '../notification.schema';
+import { type ProgramDocument } from '../../programs/schemas/program.schema';
+import { type NotificationDocument, NotificationEntity } from '../notification.schema';
 
 @Injectable()
 export class NotificationTargetingService {

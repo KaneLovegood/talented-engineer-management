@@ -17,27 +17,25 @@ import type { ResubmissionImpactLine } from '@/features/achievements/lib/applica
 import { includeHistoricalApplicationCriteria } from '@/features/achievements/lib/historical-application-criteria';
 import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
 import {
+  type ApplicationValidationIssue,
   findBlockingIssueForStep,
   validateApplicationSteps,
-  type ApplicationValidationIssue,
 } from '@/features/achievements/lib/student-application-validation';
 import { shouldValidateApplicationStep } from '@/features/achievements/lib/student-application-view-policy';
-import type {
-  StudentAchievement,
-} from '@/features/achievements/types/achievement.types';
+import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { notification } from '@/lib/notification';
 
 import { achievementFromSnapshot } from '../lib/prefill-snapshot';
-import { buildSupplementGroups } from '../lib/supplement-groups';
 import {
   applicationScreenReducer,
+  type ApplicationStep,
   initialScreenState,
   STEP_ID_BY_NUMBER,
-  type ApplicationStep,
   type StudentApplicationStepperProps,
 } from '../lib/step-definitions';
+import { buildSupplementGroups } from '../lib/supplement-groups';
 
 export interface UseStudentApplicationDataInput {
   achievements: StudentApplicationStepperProps['achievements'];

@@ -1,6 +1,15 @@
 'use client';
 
-import { Briefcase, Building2, ExternalLink, Layers, Mail, Sparkles, User, Shield } from 'lucide-react';
+import {
+  Briefcase,
+  Building2,
+  ExternalLink,
+  Layers,
+  Mail,
+  Shield,
+  Sparkles,
+  User,
+} from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';

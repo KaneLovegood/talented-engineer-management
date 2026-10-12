@@ -10,8 +10,8 @@ import type {
 import { exportClassAppendixPdf } from '@/features/programs/utils/export-class-appendix-pdf';
 import { notification } from '@/lib/notification';
 
-import type { AppendixStudentRow } from '../lib/appendix-rows';
 import {
+  type AppendixStudentRow,
   buildAppendixFileName,
   buildAppendixRows,
   buildDefaultFacultyName,

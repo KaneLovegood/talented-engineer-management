@@ -3,7 +3,10 @@ import type { ClientSession } from 'mongoose';
 
 import { AppController } from '../app.controller';
 import { RolesService } from '../roles/roles.service';
-import { AchievementsService } from './achievements.service';
+import { assertReviewRevisionMatch } from './lib/review-guards';
+import { ApplicationLockService } from './services/application-lock.service';
+import { ApplicationMaintenanceService } from './services/application-maintenance.service';
+import { ReviewDecisionService } from './services/review-decision.service';
 
 describe('Stage 5 — Production Readiness, Concurrency & Observability', () => {
   describe('1. RBAC Dual-Write Failure & Transaction Abort Safety', () => {
@@ -164,20 +167,11 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         }),
       };
 
-      achievementsService = {
-        applicationModel: mockAppModel,
-        applicationAchievementModel: mockAppAchievementModel,
-        connection: mockConnection,
-        logger: {
-          log: jest.fn(),
-          warn: jest.fn(),
-          error: jest.fn(),
-        },
-      };
-      achievementsService.reconcileApplicationAttachedAchievements =
-        AchievementsService.prototype.reconcileApplicationAttachedAchievements.bind(
-          achievementsService,
-        );
+      achievementsService = new ApplicationMaintenanceService(
+        mockAppModel as never,
+        mockAppAchievementModel as never,
+        mockConnection as never,
+      );
     });
 
     it('dryRun reports authoritativeSource: EMBEDDED_APPLICATION_SNAPSHOT without mutating records', async () => {
@@ -313,6 +307,9 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         }),
       };
 
+      const getApplicationDetails = jest
+        .fn()
+        .mockResolvedValue({ id: 'app-id', status: 'APPROVED' });
       achievementsService = {
         applicationModel: mockAppModel,
         applicationAchievementModel: {
@@ -328,18 +325,39 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         canReviewProgram: jest.fn().mockResolvedValue(true),
         assertReviewCanProceed: jest.fn(),
         calculateCriterionScores: jest.fn().mockResolvedValue([]),
-        getApplicationDetails: jest.fn().mockResolvedValue({ id: 'app-id', status: 'APPROVED' }),
+        getApplicationDetails,
       };
 
       // Bind private lockCycleReview and public updateApplicationStatus
       achievementsService.lockCycleReview = (
-        AchievementsService.prototype as any
+        ApplicationLockService.prototype as any
       ).lockCycleReview.bind(achievementsService);
-      achievementsService.assertReviewRevisionMatch = (
-        AchievementsService.prototype as any
-      ).assertReviewRevisionMatch.bind(achievementsService);
+      achievementsService.assertReviewRevisionMatch = assertReviewRevisionMatch;
+      const calculateCriterionScores = jest.fn().mockResolvedValue([]);
+      achievementsService.reviewDecisions = new ReviewDecisionService(
+        mockAppModel as never,
+        achievementsService.applicationAchievementModel as never,
+        mockCycleModel as never,
+        mockCriterionModel as never,
+        mockConnection as never,
+        {} as never,
+        { canReviewProgram: jest.fn().mockResolvedValue(true) } as never,
+        { calculateCriterionScores } as never,
+        new ApplicationLockService({} as never, mockCycleModel as never),
+        {
+          createSystemAdminReviewAudit: jest.fn().mockResolvedValue(undefined),
+          recordApplicationTransition: jest.fn().mockResolvedValue({}),
+          snapshotApplicationState: jest.fn().mockReturnValue({}),
+        } as never,
+        {
+          getApplicationDetails,
+        } as never,
+      );
+      achievementsService.calculateCriterionScores = calculateCriterionScores;
       achievementsService.updateApplicationStatus =
-        AchievementsService.prototype.updateApplicationStatus.bind(achievementsService);
+        achievementsService.reviewDecisions.updateApplicationStatus.bind(
+          achievementsService.reviewDecisions,
+        );
     });
 
     it('lockCycleReview acquires exclusive write lock by incrementing reviewRevision under transaction session', async () => {

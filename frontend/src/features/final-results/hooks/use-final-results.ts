@@ -3,9 +3,9 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import {
-  getCycleProposal,
-  forwardCycleProposal,
   decideCycleProposal,
+  forwardCycleProposal,
+  getCycleProposal,
   publishCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import type {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import { type ChangeEvent, useState } from 'react';
 
 import {
   confirmReviewerApplication,
@@ -145,7 +145,7 @@ export function useApplicationsActions({ cycleId }: UseApplicationsActionsParams
     },
   });
 
-  async function handleConfirmScanUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleConfirmScanUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) {
       return;

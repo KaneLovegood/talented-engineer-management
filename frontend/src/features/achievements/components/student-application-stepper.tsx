@@ -17,6 +17,7 @@ import {
   NotebookPen,
   Pencil,
   Printer,
+  RotateCcw,
   Save,
   Send,
   Trash2,
@@ -32,6 +33,7 @@ import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview
 import { PageHeader } from '@/components/ui/page-header';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import {
+  reapplyApplication,
   saveApplicationDraft,
   submitApplication,
   uploadAchievementAttachment,
@@ -78,6 +80,7 @@ import {
   validateApplicationSteps,
 } from '@/features/achievements/lib/student-application-validation';
 import {
+  canShowRejectedReapplyAction,
   shouldShowApplicationCriteriaPanel,
   shouldValidateApplicationStep,
 } from '@/features/achievements/lib/student-application-view-policy';
@@ -654,6 +657,43 @@ export function StudentApplicationStepper({
   const isIntakePausedError = (error: unknown): boolean =>
     (error as { response?: { data?: { code?: string } } })?.response?.data?.code ===
     'CYCLE_INTAKE_PAUSED';
+
+  const isReapplyConflict = (error: unknown): boolean => {
+    const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+    return code === 'APPLICATION_REAPPLY_CONFLICT' || code === 'APPLICATION_REAPPLY_LIMIT_REACHED';
+  };
+
+  const reapplyMutation = useMutation({
+    mutationFn: () => reapplyApplication(cycleId),
+    onSuccess: async (created) => {
+      if (draftCacheKey) {
+        try {
+          localStorage.removeItem(draftCacheKey);
+        } catch {}
+      }
+      // The new draft has a new id; the rejected record stays in the history list.
+      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), created);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() }),
+        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.cycles() }),
+        onApplicationChanged(),
+      ]);
+      notification.success(
+        'Đã tạo hồ sơ xét tuyển lại. Bạn có thể cập nhật và nộp khi đợt nhận hồ sơ.',
+      );
+      setActiveTab('APPLY_STEPPER');
+      dispatch({ application: created, type: 'initialize' });
+      dispatch({ step: 1, type: 'step' });
+    },
+    onError: (error) => {
+      if (isReapplyConflict(error)) {
+        void queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(cycleId),
+        });
+      }
+      notification.error(getApiErrorMessage(error, { fallback: 'Không thể xét tuyển lại.' }));
+    },
+  });
 
   const apiErrorCode = (error: unknown): string | undefined =>
     (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
@@ -1288,6 +1328,11 @@ export function StudentApplicationStepper({
 
   const mandatoryCount = cycle.criteria.filter((item) => item.isMandatory).length;
   const cycleClosed = viewState.cycleClosed;
+  const canReapply = canShowRejectedReapplyAction({
+    canReapply: viewState.canReapply,
+    cycleClosed,
+    isHistory,
+  });
   const isIntakeBlocked = viewState.isIntakeBlocked;
   const isRejected = viewState.mode === 'REJECTED';
   // Hồ sơ không đạt nộp lại trên cùng hồ sơ khi backend cho phép (thay cho

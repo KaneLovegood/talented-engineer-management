@@ -161,9 +161,7 @@ export function ApplicationEvaluationOverlay({
           ) : (
             <div className="min-h-0 flex-1 scrollbar-thin space-y-3 overflow-y-auto py-0.5 pr-1">
               {visibleReviewCriteria.map((crit: any) => {
-                const item = scoringDetails.items.find(
-                  (i: any) => i.criterion.code === crit.code,
-                );
+                const item = scoringDetails.items.find((i: any) => i.criterion.code === crit.code);
                 const matchedAch = item?.matchedAch;
                 const currentStatus =
                   (matchedAch && localReviewStatuses[matchedAch.sourceAchievementId]) ||
@@ -274,11 +272,11 @@ export function ApplicationEvaluationOverlay({
               })}
 
               <p className="px-1 text-[11px] leading-relaxed text-slate-500">
-                Bấm <strong className="text-slate-700">Xem form</strong> để mở biểu mẫu sinh viên
-                đã nộp trong tab mới và chốt
+                Bấm <strong className="text-slate-700">Xem form</strong> để mở biểu mẫu sinh viên đã
+                nộp trong tab mới và chốt
                 <strong className="text-slate-700"> Đạt / Cần bổ sung</strong>. Quay lại tab này,
-                trạng thái từng tiêu chí sẽ tự cập nhật; cuối cùng bấm duyệt ở cuối màn hình để
-                hoàn tất.
+                trạng thái từng tiêu chí sẽ tự cập nhật; cuối cùng bấm duyệt ở cuối màn hình để hoàn
+                tất.
               </p>
             </div>
           )}
@@ -335,8 +333,7 @@ export function ApplicationEvaluationOverlay({
                     disabled={
                       isSavePending ||
                       !appStatus ||
-                      (appStatus === 'APPROVED' &&
-                        (hasUnreviewedMandatory || hasFailedMandatory))
+                      (appStatus === 'APPROVED' && (hasUnreviewedMandatory || hasFailedMandatory))
                     }
                     className="bg-accent hover:bg-accent-strong h-10 w-full cursor-pointer text-xs font-semibold text-nowrap text-white shadow-2xs disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                   >
@@ -384,9 +381,7 @@ export function ApplicationEvaluationOverlay({
                         className="ml-2 inline-block rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800"
                       >
                         Hồ sơ nộp lại
-                        {(detail?.resubmitCount ?? 0) > 1
-                          ? ` (lần ${detail?.resubmitCount})`
-                          : ''}
+                        {(detail?.resubmitCount ?? 0) > 1 ? ` (lần ${detail?.resubmitCount})` : ''}
                       </span>
                     )}
                   </div>

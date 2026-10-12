@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-import { AchievementsService } from '../achievements/achievements.service';
+import { AchievementFileStorageService } from '../achievements/services/achievement-file-storage.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
 import type { DeleteProgramDto } from './dto/delete-program.dto';
@@ -45,7 +45,7 @@ function getClassCodePrefix(majorName: string): string {
 export class ProgramsService {
   constructor(
     private readonly programsRepository: ProgramsRepository,
-    private readonly achievementsService: AchievementsService,
+    private readonly fileStorage: AchievementFileStorageService,
     private readonly deletionService: ProgramDeletionService,
   ) {}
 
@@ -507,7 +507,7 @@ export class ProgramsService {
       user,
       dto.adminReason,
     );
-    await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
+    await this.fileStorage.removeUnreferencedFiles(paperFormFileIds);
     return { message: 'Đã xóa chương trình thành công.' };
   }
 

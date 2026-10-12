@@ -68,34 +68,40 @@ export function useFieldThreadDrafts(applicationId: string) {
     });
   }, []);
 
-  const saveThread = useCallback((code: string, field: { key: string; label: string }, text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      return;
-    }
-    setFieldThreads((prev) => ({
-      ...prev,
-      [code]: [
-        ...(prev[code] ?? []),
-        { fieldKey: field.key, fieldLabel: field.label, text: trimmed, at: Date.now() },
-      ],
-    }));
-  }, []);
+  const saveThread = useCallback(
+    (code: string, field: { key: string; label: string }, text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return;
+      }
+      setFieldThreads((prev) => ({
+        ...prev,
+        [code]: [
+          ...(prev[code] ?? []),
+          { fieldKey: field.key, fieldLabel: field.label, text: trimmed, at: Date.now() },
+        ],
+      }));
+    },
+    [],
+  );
 
   /** Xóa bình luận inline của 1 trường/tệp (index trong danh sách của trường đó). */
-  const deleteFieldThreadAt = useCallback((code: string, fieldKey: string, indexInField: number) => {
-    let seen = -1;
-    setFieldThreads((prev) => ({
-      ...prev,
-      [code]: (prev[code] ?? []).filter((t) => {
-        if (t.fieldKey !== fieldKey) {
-          return true;
-        }
-        seen += 1;
-        return seen !== indexInField;
-      }),
-    }));
-  }, []);
+  const deleteFieldThreadAt = useCallback(
+    (code: string, fieldKey: string, indexInField: number) => {
+      let seen = -1;
+      setFieldThreads((prev) => ({
+        ...prev,
+        [code]: (prev[code] ?? []).filter((t) => {
+          if (t.fieldKey !== fieldKey) {
+            return true;
+          }
+          seen += 1;
+          return seen !== indexInField;
+        }),
+      }));
+    },
+    [],
+  );
 
   const deleteThreadAt = useCallback((code: string, index: number) => {
     setFieldThreads((prev) => ({

@@ -2,7 +2,10 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
-import { tableColumnOf, type TableSortColumn } from '@/features/admission-cycles/lib/applications-view-helpers';
+import {
+  tableColumnOf,
+  type TableSortColumn,
+} from '@/features/admission-cycles/lib/applications-view-helpers';
 
 // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt (gộp toàn bộ hồ sơ
 // đã có quyết định/xác nhận).

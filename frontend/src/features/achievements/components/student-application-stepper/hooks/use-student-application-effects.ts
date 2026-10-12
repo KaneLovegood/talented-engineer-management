@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
 import { isAchievementMatchingCriterion } from '@/features/achievements/components/achievement-selector';
+import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import {
   consumePendingCriterionSelections,
@@ -10,7 +10,7 @@ import {
 import { notification } from '@/lib/notification';
 
 import { collectPrefillDefaults } from '../lib/prefill-snapshot';
-import { STEP_NUMBER_BY_ID, type CachedApplicationDraft } from '../lib/step-definitions';
+import { type CachedApplicationDraft, STEP_NUMBER_BY_ID } from '../lib/step-definitions';
 import type { StudentApplicationScreenData } from './use-student-application-data';
 
 export function useStudentApplicationEffects(data: StudentApplicationScreenData) {

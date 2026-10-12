@@ -1,5 +1,9 @@
 'use client';
 
+import { Download, Eye, FileDown, LoaderCircle, Printer, Settings2, Table, X } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+
 import type { AppendixDialogModel } from '../hooks/use-appendix-dialog';
 
 interface AppendixDialogHeaderProps {
@@ -34,8 +38,7 @@ export function AppendixDialogHeader({ vm, onClose }: AppendixDialogHeaderProps)
             <span className="font-semibold text-white">
               {currentClass.name || currentClass.code}
             </span>{' '}
-            • Sĩ số: {studentRows.length} sinh viên • Khổ in:{' '}
-            {isLandscape ? 'A4 Ngang' : 'A4 Dọc'}
+            • Sĩ số: {studentRows.length} sinh viên • Khổ in: {isLandscape ? 'A4 Ngang' : 'A4 Dọc'}
           </p>
         </div>
       </div>

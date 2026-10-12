@@ -304,7 +304,8 @@ export function useApplicationsList({
   // Các hồ sơ đạt điều kiện để xác nhận hàng loạt (theo tab + bộ lọc đang
   // hiển thị).
   const bulkConfirmTargets = useMemo(
-    () => visibleApps.filter((app: any) => canConfirmApplication(app, readyForClassIds, canApprove)),
+    () =>
+      visibleApps.filter((app: any) => canConfirmApplication(app, readyForClassIds, canApprove)),
     [visibleApps, readyForClassIds, canApprove],
   );
 

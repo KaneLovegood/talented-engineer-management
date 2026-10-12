@@ -581,7 +581,10 @@ export function ApplicationDetailView() {
   };
 
   /** Revision client đã xem, gửi kèm mọi thao tác duyệt/chốt để chống ghi đè. */
-  const revisionGuard = () => ({
+  const revisionGuard = (): {
+    expectedReviewRevision?: number;
+    expectedSubmissionRevision?: number;
+  } => ({
     expectedReviewRevision: (detail as any)?.reviewRevision,
     expectedSubmissionRevision: viewedSubmissionRevision ?? (detail as any)?.submissionRevision,
   });

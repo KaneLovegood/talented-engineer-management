@@ -1,7 +1,4 @@
-import type {
-  ClassStudent,
-  ProgramClass,
-} from '@/features/programs/types/programs.types';
+import type { ClassStudent, ProgramClass } from '@/features/programs/types/programs.types';
 
 export interface AppendixStudentRow {
   academicScore: string;
