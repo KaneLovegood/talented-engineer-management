@@ -100,7 +100,7 @@ export function useStepperEffects({
   // Sync application state. Only a successful query may seed the form: a failed
   // one must not manufacture a fake draft.
   useEffect(() => {
-    if (!screenInitialized || !applicationQueryIsSuccess || !application) {
+    if (!applicationQueryIsSuccess || !application) {
       return;
     }
     let cachedDraft: CachedApplicationDraft | null = null;
@@ -191,7 +191,6 @@ export function useStepperEffects({
     isHistory,
     queryClient,
     readOnly,
-    screenInitialized,
     setExpandedCriteria,
     viewInitialStep,
   ]);

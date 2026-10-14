@@ -10,25 +10,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { statusDisplayNames } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { formatDateTime } from '@/lib/utils';
 
 interface DetailHeaderProps {
   canFinishReview: boolean;
-  currentThreadsTotal: number;
   cycleId: string;
   cycleName: string;
   deductedPoints: number;
   detail: any;
   finishPending: boolean;
   fullName: string;
-  hasCommentDrafts: boolean;
   isStaleRevision: boolean;
   onFinishClick: () => void;
   onShowLetter: () => void;
   onShowPlan: () => void;
   previewTotalScore: number;
-  progressPill: { className: string; label: string } | null;
+  progressPill?: { className: string; label: string } | null;
   studentMetaParts: string[];
   validTotalScore: number;
 }
@@ -36,20 +33,17 @@ interface DetailHeaderProps {
 // Header hồ sơ + banner bản cũ, tách từ application-detail-view.tsx.
 export function DetailHeader({
   canFinishReview,
-  currentThreadsTotal,
   cycleId,
   cycleName,
   deductedPoints,
   detail,
   finishPending,
   fullName,
-  hasCommentDrafts,
   isStaleRevision,
   onFinishClick,
   onShowLetter,
   onShowPlan,
   previewTotalScore,
-  progressPill,
   studentMetaParts,
   validTotalScore,
 }: DetailHeaderProps) {
@@ -91,18 +85,7 @@ export function DetailHeader({
               Tạm trừ {deductedPoints.toFixed(2)}đ
             </span>
           ) : null}
-          <span
-            title={
-              progressPill
-                ? 'Trạng thái tổng hợp theo kết quả duyệt từng tiêu chí'
-                : 'Trạng thái hồ sơ'
-            }
-            className={`inline-flex items-center rounded-lg border px-2 py-1 text-xs font-semibold ${
-              progressPill ? progressPill.className : 'border-amber-200 bg-amber-50 text-amber-800'
-            }`}
-          >
-            {progressPill ? progressPill.label : statusDisplayNames[detail.status] || detail.status}
-          </span>
+
           {(detail.resubmitCount ?? 0) > 0 && (
             <span
               title={`Sinh viên đã sửa và nộp lại hồ sơ này ${detail.resubmitCount} lần${
@@ -123,9 +106,7 @@ export function DetailHeader({
             title={
               isStaleRevision
                 ? 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.'
-                : hasCommentDrafts
-                  ? `Còn ${currentThreadsTotal} bình luận nháp — nhấn Xong để xem lại và gửi`
-                  : 'Hoàn tất thẩm định hồ sơ'
+                : 'Hoàn tất thẩm định hồ sơ'
             }
             className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-4 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
           >

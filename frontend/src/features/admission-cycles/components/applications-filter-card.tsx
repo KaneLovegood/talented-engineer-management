@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Check, Filter, RotateCcw, Search, X } from 'lucide-react';
+import { Check, Filter, RotateCcw, Search, X } from 'lucide-react';
 import React from 'react';
 
 import {
@@ -10,17 +10,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | null;
+export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
 
 export interface CriterionFilterItem {
   code: string;
   name: string;
   isMandatory?: boolean;
-}
-
-export interface SortDimensionOption {
-  dimension: Exclude<SortDimension, null>;
-  label: string;
 }
 
 export interface ApplicationsFilterCardProps {
@@ -34,8 +29,6 @@ export interface ApplicationsFilterCardProps {
 
   sortDimension: SortDimension;
   onSelectSortDimension: (dimension: SortDimension) => void;
-  sortDirection: 'asc' | 'desc';
-  onSortDirectionChange: (direction: 'asc' | 'desc') => void;
 
   criteria?: CriterionFilterItem[];
   isCriteriaLoading?: boolean;
@@ -47,16 +40,9 @@ export interface ApplicationsFilterCardProps {
   onResetFilters: () => void;
   activeFilterCount?: number;
 
-  sortDimensions?: SortDimensionOption[];
   criterionScopeNotice?: string;
   className?: string;
 }
-
-const DEFAULT_SORT_DIMENSIONS: SortDimensionOption[] = [
-  { dimension: 'name', label: 'Tên' },
-  { dimension: 'score', label: 'Tổng điểm hệ thống' },
-  { dimension: 'criterion', label: 'Từng tiêu chí' },
-];
 
 export function ApplicationsFilterCard({
   searchQuery,
@@ -67,8 +53,6 @@ export function ApplicationsFilterCard({
   showMethodFilter = true,
   sortDimension,
   onSelectSortDimension,
-  sortDirection,
-  onSortDirectionChange,
   criteria = [],
   isCriteriaLoading = false,
   criterionFilterCode = 'ALL',
@@ -77,7 +61,6 @@ export function ApplicationsFilterCard({
   isFilterActive,
   onResetFilters,
   activeFilterCount,
-  sortDimensions = DEFAULT_SORT_DIMENSIONS,
   criterionScopeNotice = 'Lọc theo tiêu chí thực hiện ở máy chủ trên toàn bộ đợt.',
   className = '',
 }: ApplicationsFilterCardProps) {
@@ -122,7 +105,8 @@ export function ApplicationsFilterCard({
           </div>
         )}
 
-        {/* Nút Lọc: mở menu sắp xếp theo tên / tổng điểm hệ thống tăng-giảm dần và lọc theo từng tiêu chí */}
+        {/* Nút Lọc: chọn sắp xếp + show thẳng danh sách tiêu chí để lọc.
+            Thứ tự tăng/giảm dần chỉnh bằng mũi tên trên tiêu đề cột. */}
         <DropdownMenu>
           <DropdownMenuTrigger
             type="button"
@@ -146,114 +130,62 @@ export function ApplicationsFilterCard({
             align="end"
             className="max-h-[70vh] w-[480px] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain p-4"
           >
-            <p className="text-fg-subtle px-1 pb-2 text-[11px] font-semibold tracking-wider uppercase">
-              Sắp xếp / lọc theo
-            </p>
-            <div className="grid grid-cols-3 gap-2 px-1">
-              {sortDimensions.map(({ dimension, label }) => {
-                const isActive = sortDimension === dimension;
+            {/* Một lưới đều nhau: Tổng điểm luôn đứng đầu, tiếp theo là
+              các tiêu chí của đợt. Sắp xếp theo tên chỉnh bằng mũi tên trên
+              cột Sinh viên nên không cần nút riêng. */}
+            <div className="grid grid-cols-2 gap-2 px-1">
+              <button
+                type="button"
+                onClick={() => onSelectSortDimension('score')}
+                aria-pressed={sortDimension === 'score'}
+                title="Xem tổng điểm hệ thống của toàn đợt"
+                className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
+                  sortDimension === 'score'
+                    ? 'border-accent bg-accent font-bold text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {sortDimension === 'score' && (
+                  <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate">Tổng điểm hệ thống</span>
+              </button>
+              {criteria.map((criterion) => {
+                const isActive = criterionFilterCode === criterion.code;
                 return (
                   <button
-                    key={dimension}
+                    key={criterion.code}
                     type="button"
+                    title={criterion.name}
                     onClick={() => {
-                      if (dimension === 'criterion') {
-                        onSelectSortDimension('criterion');
-                        onSortDirectionChange('asc');
-                        if (criterionFilterCode === 'ALL' && criteria.length > 0) {
-                          onCriterionFilterCodeChange?.(criteria[0].code);
-                        }
+                      if (isActive) {
+                        onClearCriterionSelection?.();
+                        onSelectSortDimension(null);
                       } else {
-                        onSelectSortDimension(dimension);
+                        onSelectSortDimension('criterion');
+                        onCriterionFilterCodeChange?.(criterion.code);
                       }
                     }}
                     aria-pressed={isActive}
-                    className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
+                    className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
                       isActive
                         ? 'border-accent bg-accent font-bold text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                    <span className="truncate">{label}</span>
+                    <span className="truncate">
+                      {criterion.name}
+                      {criterion.isMandatory ? ' *' : ''}
+                    </span>
                   </button>
                 );
               })}
             </div>
-
-            {/* Cụm tăng/giảm dần 2 nút chia đều */}
-            <p className="text-fg-subtle px-1 pt-3 pb-2 text-[11px] font-semibold tracking-wider uppercase">
-              Thứ tự
-            </p>
-            <div className="grid grid-cols-2 gap-2 px-1" role="group" aria-label="Thứ tự sắp xếp">
-              {(
-                [
-                  { value: 'asc', label: 'Tăng dần', Icon: ArrowUp },
-                  { value: 'desc', label: 'Giảm dần', Icon: ArrowDown },
-                ] as const
-              ).map(({ value, label, Icon }) => {
-                const isActive = sortDirection === value && Boolean(sortDimension);
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    disabled={!sortDimension}
-                    onClick={() => onSortDirectionChange(value)}
-                    title={
-                      sortDimension ? `Sắp xếp ${label.toLowerCase()}` : 'Chọn chiều sắp xếp trước'
-                    }
-                    aria-pressed={isActive}
-                    className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-40 ${
-                      isActive
-                        ? 'border-accent bg-accent font-bold text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Chọn tiêu chí khi chiều là tiêu chí */}
-            {sortDimension === 'criterion' && (
-              <div className="mt-3 border-t border-slate-100 pt-3">
-                <p className="text-fg-subtle px-1 pb-2 text-[11px] font-semibold tracking-wider uppercase">
-                  Tiêu chí
-                </p>
-                {criteria.length === 0 ? (
-                  <p className="px-1 text-xs text-slate-400">
-                    {isCriteriaLoading ? 'Đang tải tiêu chí...' : 'Chưa có tiêu chí trong đợt này'}
-                  </p>
-                ) : (
-                  <div className="grid max-h-56 [scrollbar-gutter:stable] grid-cols-2 gap-2 overflow-y-auto overscroll-contain px-1">
-                    {criteria.map((criterion) => {
-                      const isActive = criterionFilterCode === criterion.code;
-                      return (
-                        <button
-                          key={criterion.code}
-                          type="button"
-                          title={criterion.name}
-                          onClick={() => onCriterionFilterCodeChange?.(criterion.code)}
-                          aria-pressed={isActive}
-                          className={`inline-flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
-                            isActive
-                              ? 'border-accent bg-accent font-bold text-white'
-                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                          }`}
-                        >
-                          {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                          <span className="truncate">
-                            {criterion.name}
-                            {criterion.isMandatory ? ' *' : ''}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+            {criteria.length === 0 && (
+              <p className="px-1 pt-2 text-xs text-slate-400">
+                {isCriteriaLoading ? 'Đang tải tiêu chí...' : 'Chưa có tiêu chí trong đợt này'}
+              </p>
             )}
 
             {isFilterActive && (
@@ -287,7 +219,6 @@ export function ApplicationsFilterCard({
               onClick={() => {
                 onClearCriterionSelection?.();
                 onSelectSortDimension(null);
-                onSortDirectionChange('asc');
               }}
               className="hover:bg-accent/20 grid size-4 cursor-pointer place-items-center rounded-full"
             >

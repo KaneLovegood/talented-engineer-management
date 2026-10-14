@@ -6,6 +6,8 @@ import { ADMIN_ROLE_CODES } from '../../auth/admin-roles.constants';
 import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import {
+  attrSortValueOf,
+  compareSortValues,
   CRITERION_REVIEW_STATUSES,
   DECIDED_APPLICATION_STATUSES,
   decodePageCursor,
@@ -45,6 +47,8 @@ export interface ResolvedListFilter {
   order: 'asc' | 'desc';
   paginated: boolean;
   sortBy: string;
+  /** Mã trường thuộc tính đang sort (`attr:<key>`), null nếu không sort attr. */
+  sortAttrKey: string | null;
 }
 
 export type ListFilterResult =
@@ -52,8 +56,9 @@ export type ListFilterResult =
 
 /**
  * Truy vấn danh sách hồ sơ cho cán bộ: dựng filter (trạng thái, tìm kiếm,
- * scope quyền, tiêu chí) và phân trang keyset theo 3 chiến lược sort
- * (điểm tiêu chí / tên / DB index). Được ReviewerApplicationsService gọi.
+ * scope quyền, tiêu chí) và phân trang keyset theo các chiến lược sort
+ * (điểm tiêu chí / giá trị thuộc tính / tên / DB index). Được
+ * ReviewerApplicationsService gọi.
  */
 @Injectable()
 export class ReviewerListQueryService {
@@ -145,12 +150,18 @@ export class ReviewerListQueryService {
     // filter/sort/pagination lên API, database dùng index để lọc/sort và chỉ
     // trả về một trang (20–100 records). Sort luôn kèm _id tie-breaker để
     // record không bị trùng/mất giữa các trang khi nhiều hồ sơ cùng giá trị.
+    // Sort theo giá trị thuộc tính (`attr:<key>`, vd `attr:GPA`) yêu cầu đang
+    // lọc đúng tiêu chí đó; ngược lại rơi về mặc định như sortBy lạ.
+    const attrKeyMatch = /^attr:([A-Za-z0-9_.-]{1,64})$/.exec(query.sortBy ?? '');
+    const sortAttrKey = attrKeyMatch && criterionCode ? attrKeyMatch[1] : null;
     const sortBy =
       query.sortBy === 'totalScore' || query.sortBy === 'name' || query.sortBy === 'status'
         ? query.sortBy
         : query.sortBy === 'criterionScore' && criterionCode
           ? 'criterionScore'
-          : 'submittedAt';
+          : sortAttrKey
+            ? 'criterionAttr'
+            : 'submittedAt';
     const order =
       query.order === 'asc' || query.order === 'desc'
         ? query.order
@@ -210,6 +221,7 @@ export class ReviewerListQueryService {
       limitParam,
       order,
       paginated,
+      sortAttrKey,
       sortBy,
     };
   }
@@ -223,6 +235,7 @@ export class ReviewerListQueryService {
   }> {
     const {
       criterionCode,
+      criterionDetailsByAppId,
       criterionScores,
       dir,
       filter,
@@ -230,38 +243,56 @@ export class ReviewerListQueryService {
       limitParam,
       order,
       paginated,
+      sortAttrKey,
       sortBy,
     } = resolved;
     let applications: any[] = [];
     let pagination: { nextCursor: string | null; hasMore: boolean; total: number } | null = null;
 
-    if (sortBy === 'criterionScore' && criterionCode && criterionScores) {
-      // Điểm từng tiêu chí là giá trị tính toán (auto/manual) nên không sort
-      // bằng DB index được: sort ở server trên tập candidate đã lọc thô bằng
-      // DB, cắt đúng 1 trang theo keyset (score, _id), FE chỉ nhận 1 trang.
-      const scored = [...criterionScores.entries()].map(([id, state]) => ({
-        id,
-        score: state.score,
-      }));
-      const compareScored = (a: { id: string; score: number }, b: { id: string; score: number }) =>
-        (order === 'asc' ? a.score - b.score : b.score - a.score) ||
-        (order === 'asc' ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id));
-      const sorted = scored.sort(compareScored);
+    if (
+      (sortBy === 'criterionScore' || sortBy === 'criterionAttr') &&
+      criterionCode &&
+      criterionScores
+    ) {
+      // Điểm / giá trị thuộc tính từng tiêu chí là giá trị tính toán nên không
+      // sort bằng DB index được: sort ở server trên tập candidate đã lọc thô
+      // bằng DB, cắt đúng 1 trang theo keyset, FE chỉ nhận 1 trang. Giá trị
+      // thiếu xếp cuối mọi hướng sort; _id làm khóa phụ.
+      const isAttrSort = sortBy === 'criterionAttr' && criterionDetailsByAppId && sortAttrKey;
+      const scored: Array<{ id: string; sortValue: unknown }> = isAttrSort
+        ? [...criterionDetailsByAppId.entries()].map(([id, details]) => ({
+            id,
+            sortValue: attrSortValueOf(details.attributes, sortAttrKey),
+          }))
+        : [...criterionScores.entries()].map(([id, state]) => ({
+            id,
+            sortValue: state.score,
+          }));
+      const sorted = scored.sort((a, b) => compareSortValues(a, b, order));
       let start = 0;
       if (query.cursor) {
         const decoded = decodePageCursor(query.cursor);
         if (decoded) {
-          const cursorScore = Number(decoded.v);
-          if (!Number.isNaN(cursorScore)) {
-            const found = sorted.findIndex((candidate) => {
-              const compared =
-                (order === 'asc' ? candidate.score - cursorScore : cursorScore - candidate.score) ||
-                (order === 'asc'
-                  ? candidate.id.localeCompare(decoded.id)
-                  : decoded.id.localeCompare(candidate.id));
-              return compared > 0;
-            });
+          if (isAttrSort) {
+            const cursorEntry = { id: decoded.id, sortValue: decoded.v };
+            const found = sorted.findIndex(
+              (candidate) => compareSortValues(candidate, cursorEntry, order) > 0,
+            );
             start = found === -1 ? sorted.length : found;
+          } else {
+            const cursorScore = Number(decoded.v);
+            if (!Number.isNaN(cursorScore)) {
+              const found = sorted.findIndex((candidate) => {
+                const candidateScore = Number((candidate as { sortValue: unknown }).sortValue);
+                const compared =
+                  (order === 'asc' ? candidateScore - cursorScore : cursorScore - candidateScore) ||
+                  (order === 'asc'
+                    ? candidate.id.localeCompare(decoded.id)
+                    : decoded.id.localeCompare(candidate.id));
+                return compared > 0;
+              });
+              start = found === -1 ? sorted.length : found;
+            }
           }
         }
       }
@@ -285,7 +316,7 @@ export class ReviewerListQueryService {
         const last = pageSlice.length > 0 ? pageSlice[pageSlice.length - 1] : null;
         pagination = {
           hasMore,
-          nextCursor: hasMore && last ? encodePageCursor({ id: last.id, v: last.score }) : null,
+          nextCursor: hasMore && last ? encodePageCursor({ id: last.id, v: last.sortValue }) : null,
           total,
         };
       }

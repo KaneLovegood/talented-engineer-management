@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import type { PreviewFile } from '@/components/ui/file-preview-modal';
 import {
   getReviewerApplicationDetails,
-  getReviewerApplicationRevision,
   reviewApplicationAchievement,
   updateReviewerApplicationStatus,
   updateSingleCriterionScore,
@@ -22,16 +21,11 @@ import { notification } from '@/lib/notification';
 interface UseReviewActionsArgs {
   applicationId: string;
   autoScore: number;
-  clearCurrentThreads: () => void;
-  currentThreads: Array<{ fieldKey: string; fieldLabel: string; text: string }>;
   cycleId: string;
   detail: any;
-  draftCodes: string[];
-  fieldThreads: Record<string, Array<{ fieldKey: string; fieldLabel: string; text: string }>>;
   isStaleRevision: boolean;
   maxScore: number;
   needsSupplementFinish: boolean;
-  onFinishSuccess: () => void;
   rejectedOptionalList: Array<{ code: string; name: string }>;
   reviewOutcome: { canFinish: boolean; decision: ApplicationReviewDecision; reason?: string };
   revisionQuery: { refetch: () => void };
@@ -40,7 +34,6 @@ interface UseReviewActionsArgs {
   selectedCriterion: any;
   selectedMatchedAch: any;
   setViewedSubmissionRevision: (value: number | null) => void;
-  submittedCriteria: any[];
   viewedSubmissionRevision: number | null;
 }
 
@@ -48,16 +41,11 @@ interface UseReviewActionsArgs {
 export function useReviewActions({
   applicationId,
   autoScore,
-  clearCurrentThreads,
-  currentThreads,
   cycleId,
   detail,
-  draftCodes,
-  fieldThreads,
   isStaleRevision,
   maxScore,
   needsSupplementFinish,
-  onFinishSuccess,
   rejectedOptionalList,
   reviewOutcome,
   revisionQuery,
@@ -66,7 +54,6 @@ export function useReviewActions({
   selectedCriterion,
   selectedMatchedAch,
   setViewedSubmissionRevision,
-  submittedCriteria,
   viewedSubmissionRevision,
 }: UseReviewActionsArgs) {
   const queryClient = useQueryClient();
@@ -76,25 +63,13 @@ export function useReviewActions({
   const [decisionBusy, setDecisionBusy] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [isLoadingFileId, setIsLoadingFileId] = useState<string | null>(null);
-  const [commentMode, setCommentMode] = useState(false);
-  const [activeAnnotateField, setActiveAnnotateField] = useState<{
-    key: string;
-    label: string;
-  } | null>(null);
-  const [composerText, setComposerText] = useState('');
   const [panelView, setPanelView] = useState<'menu' | 'accept' | 'supplement' | 'reject'>('menu');
   const [acceptScore, setAcceptScore] = useState(0);
-  const [pendingDecision, setPendingDecision] = useState<'APPROVED' | 'REJECTED' | null>(null);
   const [showFinishModal, setShowFinishModal] = useState(false);
-  const [finishReason, setFinishReason] = useState('');
 
   // Đồng bộ ghi chú + chế độ điểm mỗi khi đổi tiêu chí hoặc dữ liệu mới về.
   useEffect(() => {
-    setCommentMode(false);
     setPanelView('menu');
-    setPendingDecision(null);
-    setActiveAnnotateField(null);
-    setComposerText('');
     if (!selectedMatchedAch) {
       setComment('');
       return;
@@ -141,11 +116,7 @@ export function useReviewActions({
     void revisionQuery.refetch();
   };
 
-  /**
-   * Tải bản mới có chủ đích: chỉ lúc này detail mới bị thay. Giữ nháp cho dòng
-   * fingerprint không đổi, cảnh báo nháp ở dòng đã đổi thay vì tự gắn sang
-   * minh chứng mới.
-   */
+  /** Tải bản mới có chủ đích và chỉ ra các tiêu chí đã thay đổi minh chứng. */
   const reloadNewRevision = async () => {
     try {
       const previousAchievements: any[] = (detail as any)?.achievements ?? [];
@@ -172,7 +143,7 @@ export function useReviewActions({
       }
       if (changedCriteria.size > 0) {
         notification.warning(
-          `Bản mới đã thay đổi minh chứng ở: ${[...changedCriteria].join(', ')}. Kiểm tra lại nhận xét nháp trước khi duyệt.`,
+          `Bản mới đã thay đổi minh chứng ở: ${[...changedCriteria].join(', ')}. Kiểm tra lại minh chứng trước khi duyệt.`,
         );
       } else {
         notification.success('Đã tải bản mới nhất của hồ sơ.');
@@ -190,44 +161,18 @@ export function useReviewActions({
 
   const finishReviewMutation = useMutation({
     mutationFn: async () => {
-      // Lưu các bình luận nháp thành yêu cầu nộp lại từng tiêu chí trước,
-      // rồi mới chốt trạng thái hồ sơ (backend chỉ tạo thông báo in-app,
-      // không gửi mail cho sinh viên trong khâu duyệt).
-      let guard = revisionGuard();
-      for (const code of draftCodes) {
-        const item = submittedCriteria.find((c: any) => c.criterion.code === code);
-        const ach = item?.matchedAch;
-        if (!ach) {
-          continue;
-        }
-        const lines = (fieldThreads[code] ?? []).map(
-          (t) => `[Trường "${t.fieldLabel}"]: ${t.text}`,
-        );
-        await reviewApplicationAchievement(
-          applicationId,
-          ach.sourceAchievementId,
-          'NEEDS_SUPPLEMENT',
-          lines.join('\n'),
-          guard,
-        );
-        const latest = await getReviewerApplicationRevision(applicationId);
-        guard = {
-          expectedReviewRevision: latest.reviewRevision,
-          expectedSubmissionRevision: latest.submissionRevision,
-        };
-      }
+      const guard = revisionGuard();
       return updateReviewerApplicationStatus(
         applicationId,
         reviewOutcome.decision,
         undefined,
         undefined,
-        finishReason.trim() || reviewOutcome.reason || undefined,
+        reviewOutcome.reason || undefined,
         guard,
       );
     },
     onSuccess: () => {
       setShowFinishModal(false);
-      onFinishSuccess();
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', applicationId],
       });
@@ -272,12 +217,6 @@ export function useReviewActions({
 
   const handlePanelBack = () => {
     setPanelView('menu');
-    setPendingDecision(null);
-    if (commentMode) {
-      setCommentMode(false);
-      setActiveAnnotateField(null);
-      setComposerText('');
-    }
   };
 
   const handleConfirmAccept = async () => {
@@ -304,7 +243,6 @@ export function useReviewActions({
         revisionGuard(),
       );
       notification.success('Đã duyệt minh chứng Đạt.');
-      clearCurrentThreads();
       setPanelView('menu');
       // Ở yên tại chỗ: giữ nguyên tiêu chí đang xem, dropdown tự đẩy mục vừa
       // xong xuống cuối kèm ký hiệu ✓ ở lần render kế tiếp.
@@ -336,7 +274,6 @@ export function useReviewActions({
         revisionGuard(),
       );
       notification.success('Đã đánh dấu minh chứng Không đạt.');
-      clearCurrentThreads();
       setPanelView('menu');
       invalidateDetail();
     } catch (err) {
@@ -358,18 +295,14 @@ export function useReviewActions({
     }
     setDecisionBusy('NEEDS_SUPPLEMENT');
     try {
-      const fieldReasons = currentThreads.map(
-        (thread) => `[Trường "${thread.fieldLabel}"]: ${thread.text}`,
-      );
       await reviewApplicationAchievement(
         detail.id,
         selectedAch.sourceAchievementId,
         'NEEDS_SUPPLEMENT',
-        [comment.trim(), ...fieldReasons].join('\n'),
+        comment.trim(),
         revisionGuard(),
       );
       notification.success('Đã yêu cầu sinh viên nộp lại minh chứng.');
-      clearCurrentThreads();
       setPanelView('menu');
       invalidateDetail();
     } catch (err) {
@@ -382,12 +315,8 @@ export function useReviewActions({
     }
   };
 
-  /** Bấm đạt/không đạt ở menu: còn bình luận nháp thì hỏi xác nhận xóa trước. */
+  /** Mở biểu mẫu quyết định cho tiêu chí đang chọn. */
   const handleMenuDecision = (decision: 'APPROVED' | 'REJECTED') => {
-    if (currentThreads.length > 0) {
-      setPendingDecision(decision);
-      return;
-    }
     if (decision === 'APPROVED') {
       setAcceptScore(autoScore);
       setPanelView('accept');
@@ -395,29 +324,6 @@ export function useReviewActions({
       setComment('');
       setPanelView('reject');
     }
-  };
-
-  const handleProceedPendingDecision = () => {
-    if (pendingDecision === 'APPROVED') {
-      setAcceptScore(autoScore);
-      setPanelView('accept');
-    } else if (pendingDecision === 'REJECTED') {
-      setPanelView('reject');
-    }
-    setPendingDecision(null);
-  };
-
-  const handleAnnotateField = (field: { key: string; label: string }) => {
-    setCommentMode(true);
-    if (activeAnnotateField?.key !== field.key) {
-      setComposerText('');
-    }
-    setActiveAnnotateField(field);
-  };
-
-  const handleCancelComposer = () => {
-    setActiveAnnotateField(null);
-    setComposerText('');
   };
 
   const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
@@ -455,16 +361,10 @@ export function useReviewActions({
 
   return {
     acceptScore,
-    activeAnnotateField,
     comment,
-    commentMode,
-    composerText,
     decisionBusy,
-    finishReason,
     finishReviewMutation,
     guardStaleRevision,
-    handleAnnotateField,
-    handleCancelComposer,
     handleConfirmAccept,
     handleConfirmReject,
     handleConfirmSupplement,
@@ -473,24 +373,17 @@ export function useReviewActions({
     handleMenuDecision,
     handlePanelBack,
     handlePreviewFile,
-    handleProceedPendingDecision,
     handleRevisionConflict,
     invalidateDetail,
     isLoadingFileId,
     isRevisionConflict,
     panelView,
-    pendingDecision,
     previewFile,
     reloadNewRevision,
     revisionGuard,
     setAcceptScore,
-    setActiveAnnotateField,
     setComment,
-    setCommentMode,
-    setComposerText,
-    setFinishReason,
     setPanelView,
-    setPendingDecision,
     setPreviewFile,
     showFinishModal,
     setShowFinishModal,

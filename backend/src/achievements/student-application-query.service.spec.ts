@@ -253,4 +253,96 @@ describe('StudentApplicationQueryService', () => {
       );
     });
   });
+
+  describe('getApplicationFormPrefill', () => {
+    const prefillStudent: AuthUser = {
+      createdAt: null,
+      email: 'student@example.com',
+      facultyCodes: ['FIT'],
+      id: 'student-9',
+      institutionalCode: '',
+      majorCodes: ['KTPM'],
+      name: '',
+      programIds: [],
+      roleCodes: ['STUDENT'],
+    };
+
+    const cycleDoc = { _id: 'cycle-9', programId: 'program-9' };
+    const programDoc = {
+      _id: 'program-9',
+      entryCohortCode: '',
+      facultyCode: 'FIT',
+      majorCode: 'KTPM',
+    };
+
+    beforeEach(() => {
+      jest
+        .spyOn(ApplicationLookupService.prototype, 'loadCycleForStudent')
+        .mockResolvedValue(cycleDoc as never);
+      programModel.findById = jest.fn().mockReturnValue(queryChain(programDoc));
+      mocks.majorModel.findOne = jest
+        .fn()
+        .mockReturnValue(queryChain({ code: 'KTPM', name: 'Công nghệ thông tin' }));
+      mocks.facultyModel.findOne = jest
+        .fn()
+        .mockReturnValue(queryChain({ code: 'FIT', name: 'Khoa Công nghệ Thông tin' }));
+    });
+
+    function mockStudentProfile(profile: Record<string, unknown> | null) {
+      mocks.connection.collection.mockReturnValue({
+        findOne: jest.fn().mockResolvedValue(profile),
+      });
+    }
+
+    it('falls back to the students record when the users record and program cohort are blank', async () => {
+      mockStudentProfile({
+        className: 'DHKTPM18A',
+        cohort: 'K18',
+        dateOfBirth: new Date('2004-02-03T00:00:00.000Z'),
+        fullName: 'Nguyen Van A',
+        phone: '0901234567',
+        placeOfBirth: 'TP. Hồ Chí Minh',
+        specialization: null,
+        studentCode: '22680001',
+      });
+
+      const prefill = await service.getApplicationFormPrefill(prefillStudent, 'cycle-9');
+
+      expect(prefill.fullName).toEqual({ source: 'USER', value: 'Nguyen Van A' });
+      expect(prefill.studentCode).toEqual({ source: 'USER', value: '22680001' });
+      expect(prefill.cohortCode).toEqual({ source: 'USER', value: 'K18' });
+      expect(prefill.className).toEqual({ source: 'USER', value: 'DHKTPM18A' });
+      expect(prefill.dateOfBirth).toEqual({ source: 'USER', value: '2004-02-03' });
+    });
+
+    it('still prefers the users record and program cohort when they are present', async () => {
+      mockStudentProfile({
+        cohort: 'K17',
+        fullName: 'Stale Name',
+        studentCode: '00000000',
+      });
+
+      const prefill = await service.getApplicationFormPrefill(
+        { ...prefillStudent, institutionalCode: '22680002', name: 'Tran Thi B' },
+        'cycle-9',
+      );
+
+      // Program cohort is blank in this fixture, so the users record wins for
+      // identity while the students cohort still fills the missing program one.
+      expect(prefill.fullName).toEqual({ source: 'USER', value: 'Tran Thi B' });
+      expect(prefill.studentCode).toEqual({ source: 'USER', value: '22680002' });
+      expect(prefill.cohortCode).toEqual({ source: 'USER', value: 'K17' });
+    });
+
+    it('marks the cohort source as PROGRAM when it comes from the program', async () => {
+      programModel.findById = jest
+        .fn()
+        .mockReturnValue(queryChain({ ...programDoc, entryCohortCode: 'K18' }));
+      mockStudentProfile({ cohort: 'K17', fullName: 'Nguyen Van A', studentCode: '22680001' });
+
+      const prefill = await service.getApplicationFormPrefill(prefillStudent, 'cycle-9');
+
+      expect(prefill.cohortCode).toEqual({ source: 'PROGRAM', value: 'K18' });
+    });
+  });
 });

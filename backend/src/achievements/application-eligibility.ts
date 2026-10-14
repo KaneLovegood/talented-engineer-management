@@ -39,6 +39,8 @@ export interface EligibilityInput {
   hasEditableApplication: boolean;
   /** Sinh viên còn hồ sơ ở trạng thái được nộp trong đợt. */
   hasSubmittableApplication: boolean;
+  /** Đã tồn tại bản ghi hồ sơ trong đợt (phân biệt "chưa từng nộp" với "hồ sơ không được sửa"). */
+  hasApplication: boolean;
 }
 
 export function isAdmissionCycleType(cycleType: string): boolean {
@@ -59,6 +61,12 @@ export function resolveApplicationEligibility(input: EligibilityInput): Applicat
     }
     if (!input.cycleOpen) {
       return { canSubmit: false, canEdit: false, blockedReasonCode: 'CYCLE_CLOSED' };
+    }
+    // Chưa từng nộp nhưng đủ điều kiện + đợt mở: được tạo/sửa nháp đầu tiên.
+    // Không có bản ghi thì `hasEditableApplication` luôn false nên phải xét
+    // riêng, nếu không form bước 1 bị khóa read-only và prefill không apply.
+    if (!input.hasApplication) {
+      return { canSubmit: false, canEdit: true, blockedReasonCode: null };
     }
     return {
       canSubmit: input.hasSubmittableApplication,

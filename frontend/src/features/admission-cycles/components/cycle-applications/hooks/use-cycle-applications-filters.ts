@@ -6,57 +6,102 @@ import type { SortDimension } from '@/features/admission-cycles/components/appli
 import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 
 // State lọc/sắp xếp + tab danh sách, tách từ admission-cycle-applications-view.tsx.
+export type CycleTableSortColumn = 'student' | 'submittedAt' | 'score' | `attr:${string}`;
+
 export function useCycleApplicationsFilters() {
   // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)
-  const [searchQuery, setSearchQuery] = useState('');
-  const [methodFilter, setMethodFilter] = useState('ALL');
+  const [searchQuery, setSearchQueryRaw] = useState('');
+  const [methodFilter, setMethodFilterRaw] = useState('ALL');
   // Một nguồn sort duy nhất cho cả menu Lọc và mũi tên trên tên cột
   // (server-side qua API phân trang cursor). Người dùng chỉ chọn 1 chiều:
   // theo tên, tổng điểm hệ thống hoặc từng tiêu chí; tăng/giảm dần là 1 nút
   // đảo duy nhất, mặc định tăng dần. null = thứ tự mặc định (mới nhất trước).
   const [sortDimension, setSortDimension] = useState<SortDimension>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  // Mã trường thuộc tính đang sort (cột động của tiêu chí, `attr:<mã>`).
+  const [sortAttrKey, setSortAttrKey] = useState<string | null>(null);
 
   // Bộ lọc theo từng tiêu chí (server-side): chỉ mã tiêu chí. Trạng thái
   // duyệt không cần lọc vì danh sách đã chia sẵn 2 tab chờ duyệt / đã duyệt.
-  const [criterionFilterCode, setCriterionFilterCode] = useState<string>('ALL');
+  const [criterionFilterCode, setCriterionFilterCodeRaw] = useState<string>('ALL');
 
   // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt.
-  const [appListTab, setAppListTab] = useState<AppListTab>('PENDING');
+  const [appListTab, setAppListTabRaw] = useState<AppListTab>('PENDING');
 
-  const clearCriterionSelection = () => {
-    setCriterionFilterCode('ALL');
+  // Trang hiện tại của phân trang số. Đổi bất kỳ điều kiện nào cũng về trang 1;
+  // chuyển trang giữ nguyên mọi điều kiện.
+  const [page, setPage] = useState(1);
+  const resetPage = () => setPage(1);
+
+  // Đổi bất kỳ điều kiện nào cũng về trang 1 (giữ nguyên khi chuyển trang).
+  const setSearchQuery = (value: string) => {
+    setSearchQueryRaw(value);
+    resetPage();
+  };
+  const setMethodFilter = (value: string) => {
+    setMethodFilterRaw(value);
+    resetPage();
+  };
+  const setAppListTab = (tab: AppListTab) => {
+    setAppListTabRaw(tab);
+    resetPage();
+  };
+  const setCriterionFilterCode = (code: string) => {
+    setCriterionFilterCodeRaw(code);
+    resetPage();
   };
 
-  // Chọn chiều sắp xếp/lọc. Chọn chiều khác thì reset về tăng dần (mặc định)
-  // và xóa chọn tiêu chí cũ để không trộn 2 chiều.
+  // Chọn chiều sắp xếp. Đổi chiều sắp xếp không bao giờ xóa tiêu chí đang
+  // lọc — lọc và sắp xếp là hai trạng thái độc lập.
   const selectSortDimension = (dimension: SortDimension) => {
-    if (dimension !== 'criterion') {
-      clearCriterionSelection();
-    }
     setSortDimension(dimension);
     setSortDirection('asc');
+    setSortAttrKey(null);
+    resetPage();
   };
 
-  // Bấm tên cột: lần 1 tăng dần (mặc định) -> lần 2 giảm dần -> lần 3 về mặc định.
-  // Khi đang lọc theo tiêu chí, cột Điểm hiển thị ĐIỂM TIÊU CHÍ nên bấm vào
-  // chỉ đảo chiều điểm tiêu chí, không chuyển sang tổng điểm hệ thống.
-  const handleTableSort = (column: 'student' | 'submittedAt' | 'score') => {
+  // Bấm tên cột: lần 1 theo mặc định của cột (tên tăng dần, điểm giảm dần,
+  // mới nhất trước) -> lần 2 đảo chiều -> lần 3 về mặc định. Chỉ thay đổi sắp
+  // xếp, không bao giờ xóa bộ lọc tiêu chí. Khi đang lọc theo tiêu chí, cột
+  // Điểm hiển thị ĐIỂM TIÊU CHÍ nên bấm vào chỉ đảo chiều điểm tiêu chí
+  // (lần 3 về mặc định nhưng vẫn giữ lọc). Cột thuộc tính (`attr:<mã>`) sort
+  // theo giá trị đã nộp, lần đầu giảm dần (điểm cao trước).
+  const handleTableSort = (column: CycleTableSortColumn) => {
+    if (column.startsWith('attr:')) {
+      const key = column.slice('attr:'.length);
+      if (!key || criterionFilterCode === 'ALL') {
+        return;
+      }
+      if (sortDimension !== 'criterionAttr' || sortAttrKey !== key) {
+        setSortDimension('criterionAttr');
+        setSortAttrKey(key);
+        setSortDirection('desc');
+        resetPage();
+      } else if (sortDirection === 'desc') {
+        setSortDirection('asc');
+        resetPage();
+      } else {
+        setSortDimension(null);
+        setSortDirection('asc');
+        setSortAttrKey(null);
+        resetPage();
+      }
+      return;
+    }
     if (column === 'score' && sortDimension === 'criterion' && criterionFilterCode !== 'ALL') {
       if (sortDirection === 'asc') {
         setSortDirection('desc');
       } else {
         setSortDimension(null);
         setSortDirection('asc');
-        clearCriterionSelection();
+        setSortAttrKey(null);
+        resetPage();
       }
       return;
     }
     const dimension: Exclude<SortDimension, null> =
       column === 'student' ? 'name' : column === 'score' ? 'score' : 'submittedAt';
     if (sortDimension !== dimension) {
-      // Tên cột không bao giờ là chiều tiêu chí nên luôn xóa chọn tiêu chí cũ.
-      clearCriterionSelection();
       setSortDimension(dimension);
       setSortDirection('asc');
     } else if (sortDirection === 'asc') {
@@ -64,8 +109,9 @@ export function useCycleApplicationsFilters() {
     } else {
       setSortDimension(null);
       setSortDirection('asc');
-      clearCriterionSelection();
     }
+    setSortAttrKey(null);
+    resetPage();
   };
 
   const tableColumnOf = (dimension: SortDimension): 'student' | 'submittedAt' | 'score' | null => {
@@ -80,11 +126,13 @@ export function useCycleApplicationsFilters() {
   };
 
   const handleResetFilters = () => {
-    setSearchQuery('');
-    setMethodFilter('ALL');
+    setSearchQueryRaw('');
+    setMethodFilterRaw('ALL');
     setSortDimension(null);
     setSortDirection('asc');
-    clearCriterionSelection();
+    setSortAttrKey(null);
+    setCriterionFilterCodeRaw('ALL');
+    resetPage();
   };
 
   const isFilterActive =
@@ -100,13 +148,16 @@ export function useCycleApplicationsFilters() {
     handleTableSort,
     isFilterActive,
     methodFilter,
+    page,
     searchQuery,
     selectSortDimension,
     setAppListTab,
     setCriterionFilterCode,
     setMethodFilter,
+    setPage,
     setSearchQuery,
     setSortDirection,
+    sortAttrKey,
     sortDimension,
     sortDirection,
     tableColumnOf,

@@ -290,6 +290,20 @@ export class StudentApplicationQueryService {
     const profilePlaceOfBirth = (profile?.placeOfBirth as string) || null;
     const profileClassName = (profile?.className as string) || null;
     const profileSpecialization = (profile?.specialization as string) || null;
+    // Hồ sơ `students` là nguồn dự phòng cho định danh sinh viên khi bản ghi
+    // `users` chưa đồng bộ (tài khoản import, đăng ký thiếu bước) và cho khóa
+    // học khi chương trình chưa gán `entryCohortCode`.
+    const profileText = (value: unknown): string | null => {
+      const text = typeof value === 'string' ? value.trim() : '';
+      return text || null;
+    };
+    const profileFullName = profileText(profile?.fullName);
+    const profileStudentCode = profileText(profile?.studentCode);
+    const profileCohort = profileText(profile?.cohort);
+    const fullNameValue = profileText(user.name) ?? profileFullName;
+    const studentCodeValue = profileText(user.institutionalCode) ?? profileStudentCode;
+    const programCohort = profileText(program.entryCohortCode);
+    const cohortValue = programCohort ?? profileCohort;
 
     let studentMajorName = major?.name ?? program.majorCode;
     let studentSpecialization: string | null = profileSpecialization;
@@ -305,7 +319,7 @@ export class StudentApplicationQueryService {
         'ACHIEVEMENT',
       ),
       className: field(profileClassName, profileClassName ? 'USER' : null),
-      cohortCode: field(program.entryCohortCode, 'PROGRAM'),
+      cohortCode: field(cohortValue, cohortValue ? (programCohort ? 'PROGRAM' : 'USER') : null),
       conductResult: field(
         conduct
           ? [conduct.attributes?.conductScore, conduct.attributes?.conductClassification]
@@ -316,7 +330,7 @@ export class StudentApplicationQueryService {
       ),
       dateOfBirth: field(profileDob, profileDob ? 'USER' : null),
       facultyName: field(faculty?.name ?? program.facultyCode, 'PROGRAM'),
-      fullName: field(user.name, 'USER'),
+      fullName: field(fullNameValue, fullNameValue ? 'USER' : null),
       languageCertificate: field(
         certificate
           ? [certificate.attributes?.certificateCode, certificate.attributes?.score]
@@ -332,7 +346,7 @@ export class StudentApplicationQueryService {
         studentSpecialization,
         studentSpecialization ? (profileSpecialization ? 'USER' : 'PROGRAM') : null,
       ),
-      studentCode: field(user.institutionalCode, 'USER'),
+      studentCode: field(studentCodeValue, studentCodeValue ? 'USER' : null),
     };
   }
 }

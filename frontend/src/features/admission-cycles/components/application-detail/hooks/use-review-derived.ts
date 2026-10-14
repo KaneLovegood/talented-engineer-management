@@ -2,20 +2,16 @@
 
 import { useMemo } from 'react';
 
-import {
-  type FieldThread,
-  isDoneItem,
-} from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
+import { isDoneItem } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { resolveApplicationReviewOutcome } from '@/features/admission-cycles/lib/application-review-outcome';
 
 interface UseReviewDerivedArgs {
   detail: any;
-  fieldThreads: Record<string, FieldThread[]>;
 }
 
 // Dữ liệu dẫn xuất thẩm định (tiêu chí, điểm, tiến độ, kết luận),
 // tách từ application-detail-view.tsx (không đổi logic).
-export function useReviewDerived({ detail, fieldThreads }: UseReviewDerivedArgs) {
+export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
   const computedMap = useMemo(() => {
     const map = new Map<string, any>();
     for (const row of (detail as any)?.computedBreakdown ?? []) {
@@ -64,19 +60,6 @@ export function useReviewDerived({ detail, fieldThreads }: UseReviewDerivedArgs)
   const submittedCount = submittedCriteria.length;
   const doneCount = submittedCriteria.filter((c: any) => isDoneItem(c)).length;
 
-  // Tiêu chí đang giữ bình luận nháp (chưa gửi cho sinh viên).
-  const draftCodes = useMemo(
-    () =>
-      submittedCriteria
-        .filter((c: any) => (fieldThreads[c.criterion.code] ?? []).length > 0)
-        .map((c: any) => c.criterion.code as string),
-    [submittedCriteria, fieldThreads],
-  );
-  const hasCommentDrafts = draftCodes.length > 0;
-  const currentThreadsTotal = useMemo(
-    () => Object.values(fieldThreads).reduce((total, list) => total + list.length, 0),
-    [fieldThreads],
-  );
   const reviewOutcome = useMemo(
     () =>
       resolveApplicationReviewOutcome(
@@ -86,12 +69,8 @@ export function useReviewDerived({ detail, fieldThreads }: UseReviewDerivedArgs)
           reviewStatus: item.reviewStatus as string,
           reviewerComment: item.matchedAch?.reviewerComment as string | null | undefined,
         })),
-        draftCodes,
-        draftCodes.flatMap((code: string) =>
-          (fieldThreads[code] ?? []).map((thread) => `[${thread.fieldLabel}]: ${thread.text}`),
-        ),
       ),
-    [submittedCriteria, draftCodes, fieldThreads],
+    [submittedCriteria],
   );
 
   // Điểm hiển thị: điểm đạt (chỉ cộng tiêu chí Đạt) và tạm tính PREVIEW
@@ -134,33 +113,24 @@ export function useReviewDerived({ detail, fieldThreads }: UseReviewDerivedArgs)
   const canFinishReview = reviewOutcome.canFinish;
   const needsSupplementFinish = reviewOutcome.decision === 'NEEDS_SUPPLEMENT';
 
-  // Tiêu chí sẽ hiển thị trong modal xác nhận Xong (đã yêu cầu + sắp yêu cầu).
-  const supplementList = useMemo<Array<{ code: string; name: string; threadCount: number }>>(
+  // Tiêu chí đã yêu cầu bổ sung hiển thị trong modal xác nhận Xong.
+  const supplementList = useMemo<Array<{ code: string; name: string }>>(
     () =>
       submittedCriteria
-        .filter(
-          (c: any) =>
-            c.hasSubmission &&
-            (c.reviewStatus === 'NEEDS_SUPPLEMENT' || draftCodes.includes(c.criterion.code)),
-        )
+        .filter((c: any) => c.hasSubmission && c.reviewStatus === 'NEEDS_SUPPLEMENT')
         .map((c: any) => ({
           code: c.criterion.code as string,
           name: c.criterion.name as string,
-          threadCount: (fieldThreads[c.criterion.code] ?? []).length,
         })),
-    [submittedCriteria, draftCodes, fieldThreads],
+    [submittedCriteria],
   );
   // Chỉ tiêu chí BẮT BUỘC không đạt mới đưa vào danh sách kết luận hồ sơ không đạt.
-  const rejectedMandatoryList: Array<{ code: string; name: string; threadCount: number }> =
-    submittedCriteria
-      .filter(
-        (item: any) => item.reviewStatus === 'REJECTED' && Boolean(item.criterion.isMandatory),
-      )
-      .map((item: any) => ({
-        code: item.criterion.code as string,
-        name: item.criterion.name as string,
-        threadCount: 0,
-      }));
+  const rejectedMandatoryList: Array<{ code: string; name: string }> = submittedCriteria
+    .filter((item: any) => item.reviewStatus === 'REJECTED' && Boolean(item.criterion.isMandatory))
+    .map((item: any) => ({
+      code: item.criterion.code as string,
+      name: item.criterion.name as string,
+    }));
   // Tiêu chí tùy chọn không đạt chỉ bị trừ điểm, hiển thị riêng.
   const rejectedOptionalList: Array<{ code: string; name: string }> = submittedCriteria
     .filter((item: any) => item.reviewStatus === 'REJECTED' && !item.criterion.isMandatory)
@@ -208,11 +178,8 @@ export function useReviewDerived({ detail, fieldThreads }: UseReviewDerivedArgs)
     allSubmittedApproved,
     canFinishReview,
     computedMap,
-    currentThreadsTotal,
     deductedPoints,
     doneCount,
-    draftCodes,
-    hasCommentDrafts,
     hasMandatoryRejection,
     hasResubmissionRequest,
     letterAchievements,

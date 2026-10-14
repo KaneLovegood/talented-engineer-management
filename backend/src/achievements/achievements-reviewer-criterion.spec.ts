@@ -314,6 +314,163 @@ describe('AchievementsService - reviewer criterion filter', () => {
       expect(result.hasMore).toBe(false);
     });
 
+    it('sorts by a numeric criterion attribute with _id tie-breaker', async () => {
+      const submittedAt = new Date('2026-01-01T00:00:00.000Z');
+      const candidates = [
+        {
+          _id: 'app-1',
+          studentId: 'student-1',
+          evaluationCycleId: 'cycle-1',
+          submittedAt,
+          scoreBreakdown: [],
+        },
+        {
+          _id: 'app-2',
+          studentId: 'student-2',
+          evaluationCycleId: 'cycle-1',
+          submittedAt,
+          scoreBreakdown: [],
+        },
+      ];
+      mockListModels({ candidates, docs: [makeApp('app-1'), makeApp('app-2')] });
+      mockCriterionModels([
+        {
+          applicationId: 'app-1',
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: { SCORE: 5.5 } },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+        {
+          applicationId: 'app-2',
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: { SCORE: 9 } },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      ]);
+
+      const result = (await service.listApplicationsForReviewer(systemAdmin, {
+        criterionCode: 'GPA',
+        cycleId: 'cycle-1',
+        limit: 10,
+        order: 'desc',
+        sortBy: 'attr:SCORE',
+      })) as any;
+
+      expect(result.total).toBe(2);
+      expect(result.items.map((item: any) => item.id)).toEqual(['app-2', 'app-1']);
+      expect(result.hasMore).toBe(false);
+    });
+
+    it('places applications missing the attribute last in both directions', async () => {
+      const submittedAt = new Date('2026-01-01T00:00:00.000Z');
+      const candidates = [
+        {
+          _id: 'app-1',
+          studentId: 'student-1',
+          evaluationCycleId: 'cycle-1',
+          submittedAt,
+          scoreBreakdown: [],
+        },
+        {
+          _id: 'app-2',
+          studentId: 'student-2',
+          evaluationCycleId: 'cycle-1',
+          submittedAt,
+          scoreBreakdown: [],
+        },
+        {
+          _id: 'app-3',
+          studentId: 'student-3',
+          evaluationCycleId: 'cycle-1',
+          submittedAt,
+          scoreBreakdown: [],
+        },
+      ];
+      mockListModels({ candidates, docs: [makeApp('app-1'), makeApp('app-2'), makeApp('app-3')] });
+      mockCriterionModels([
+        {
+          applicationId: 'app-1',
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: { SCORE: 3 } },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+        {
+          applicationId: 'app-2',
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: {} },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+        {
+          applicationId: 'app-3',
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: { SCORE: 7 } },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      ]);
+
+      const result = (await service.listApplicationsForReviewer(systemAdmin, {
+        criterionCode: 'GPA',
+        cycleId: 'cycle-1',
+        limit: 10,
+        order: 'asc',
+        sortBy: 'attr:SCORE',
+      })) as any;
+
+      expect(result.total).toBe(3);
+      expect(result.items.map((item: any) => item.id)).toEqual(['app-1', 'app-3', 'app-2']);
+    });
+
+    it('falls back to submittedAt sort for an invalid attribute key', async () => {
+      const submittedAt = new Date('2026-01-01T00:00:00.000Z');
+      const candidates = [
+        {
+          _id: 'app-1',
+          studentId: 'student-1',
+          evaluationCycleId: 'cycle-1',
+          submittedAt,
+          scoreBreakdown: [],
+        },
+      ];
+      const captured = mockListModels({ candidates, docs: [makeApp('app-1')], total: 1 });
+      mockCriterionModels([
+        {
+          applicationId: 'app-1',
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: { SCORE: 8 } },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      ]);
+
+      const result = (await service.listApplicationsForReviewer(systemAdmin, {
+        criterionCode: 'GPA',
+        cycleId: 'cycle-1',
+        limit: 20,
+        sortBy: 'attr:SCORE!!!',
+      })) as any;
+
+      expect(captured.sort).toEqual({ submittedAt: -1, _id: -1 });
+      expect(result.items).toHaveLength(1);
+    });
+
+    it('falls back to submittedAt sort for attr sort without a criterion', async () => {
+      const captured = mockListModels({ docs: [makeApp('app-1')], total: 1 });
+
+      const result = (await service.listApplicationsForReviewer(systemAdmin, {
+        cycleId: 'cycle-1',
+        limit: 20,
+        sortBy: 'attr:SCORE',
+      })) as any;
+
+      expect(captured.sort).toEqual({ submittedAt: -1, _id: -1 });
+      expect(result.items).toHaveLength(1);
+    });
+
     it('prefers a manual criterion override over the auto score', async () => {
       const candidates = [
         {

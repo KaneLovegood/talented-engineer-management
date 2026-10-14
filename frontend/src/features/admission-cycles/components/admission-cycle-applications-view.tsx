@@ -64,7 +64,9 @@ export function AdmissionCycleApplicationsView() {
     hasReadPermission,
     methodFilter: filters.methodFilter,
     onAutoSelectCriterion: filters.setCriterionFilterCode,
+    page: filters.page,
     searchQuery: filters.searchQuery,
+    sortAttrKey: filters.sortAttrKey,
     sortDimension: filters.sortDimension,
     sortDirection: filters.sortDirection,
   });
@@ -207,7 +209,6 @@ export function AdmissionCycleApplicationsView() {
             onClearCriterionSelection={filters.setCriterionFilterCode.bind(null, 'ALL')}
             onConfirmOutcome={outcome.setOutcomeApp}
             onCriterionFilterCodeChange={filters.setCriterionFilterCode}
-            onFetchNextPage={() => void list.reviewerAppsQuery.fetchNextPage()}
             onMethodChange={filters.setMethodFilter}
             onOpenLetter={(app) => void evaluation.handleOpenLetter(app)}
             onOpenPaperDialog={paper.openPaperDialog}
@@ -217,13 +218,13 @@ export function AdmissionCycleApplicationsView() {
             onSearchChange={filters.setSearchQuery}
             onSelectSortDimension={filters.selectSortDimension}
             onSort={filters.handleTableSort}
-            onSortDirectionChange={filters.setSortDirection}
-            remainingCount={list.remainingCount}
-            reviewerAppsIsFetchingNextPage={list.reviewerAppsQuery.isFetchingNextPage}
+            onPageChange={filters.setPage}
+            page={filters.page}
+            isPageLoading={list.isPageLoading}
             reviewerAppsIsPending={list.reviewerAppsQuery.isPending}
-            reviewerHasNextPage={list.hasNextPage}
             searchQuery={filters.searchQuery}
             selectedCriterion={list.selectedCriterion}
+            sortAttrKey={filters.sortAttrKey}
             sortDimension={filters.sortDimension}
             sortDirection={filters.sortDirection}
             tableColumnOf={filters.tableColumnOf}

@@ -13,7 +13,6 @@ import { formatDateTime } from '@/lib/utils';
 interface CriteriaListProps {
   detailSubmittedAt?: string | null;
   doneCount: number;
-  fieldThreads: Record<string, Array<{ fieldKey: string }>>;
   onOpenCriterion: (code: string) => void;
   onSetDetailHost: (el: HTMLDivElement | null) => void;
   selectedCode: string | null;
@@ -25,7 +24,6 @@ interface CriteriaListProps {
 export function CriteriaList({
   detailSubmittedAt,
   doneCount,
-  fieldThreads,
   onOpenCriterion,
   onSetDetailHost,
   selectedCode,
@@ -58,7 +56,6 @@ export function CriteriaList({
               const code = item.criterion.code as string;
               const isActive = code === selectedCode;
               const done = isDoneItem(item);
-              const draftCount = (fieldThreads[code] ?? []).length;
               const statusKey = item.reviewStatus;
               return (
                 <li key={item.criterion.id || code}>
@@ -103,11 +100,6 @@ export function CriteriaList({
                             className="size-4 shrink-0 text-emerald-600"
                             aria-label="Đã xong"
                           />
-                        ) : null}
-                        {draftCount > 0 ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                            {draftCount} nháp
-                          </span>
                         ) : null}
                       </span>
                       <span className="mt-0.5 block truncate text-[11px] text-slate-500">

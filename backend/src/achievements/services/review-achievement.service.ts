@@ -76,8 +76,7 @@ export class ReviewAchievementService {
       expectedReviewRevision: dto.expectedReviewRevision,
       expectedSubmissionRevision: dto.expectedSubmissionRevision,
     });
-    // Cho phép giảng viên chấm lại tiêu chí trên hồ sơ đã chốt (đồng bộ với
-    // updateApplicationStatus vốn đã cho đổi trạng thái hồ sơ đã chốt). Mỗi lần
+    // Cho phép chấm lại tiêu chí đã đạt khi hồ sơ còn chờ duyệt. Mỗi lần
     // chấm lại vẫn ghi audit APPLICATION_ACHIEVEMENT_REVIEWED.
     assertReviewCanProceed(app, cycle, true);
     if (app.status !== 'PENDING') {
@@ -97,10 +96,6 @@ export class ReviewAchievementService {
         })
         .exec();
     }
-    if (matchedAchs.some((achievement) => achievement.reviewStatus === 'APPROVED')) {
-      throw new ConflictException({ code: 'APPROVED_ACHIEVEMENT_IMMUTABLE' });
-    }
-
     if (!matchedAchs || matchedAchs.length === 0) {
       throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
     }

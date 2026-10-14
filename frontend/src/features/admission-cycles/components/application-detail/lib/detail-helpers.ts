@@ -21,14 +21,6 @@ export function isActionableItem(item: { hasSubmission: boolean; reviewStatus: s
   return item.hasSubmission && !isDoneItem(item);
 }
 
-/** Một bình luận nháp ghim vào trường/tệp của tiêu chí (chưa gửi cho sinh viên). */
-export interface FieldThread {
-  fieldKey: string;
-  fieldLabel: string;
-  text: string;
-  at: number;
-}
-
 export function reviewStatusClass(status: string): string {
   if (status === 'APPROVED') {
     return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
@@ -41,6 +33,3 @@ export function reviewStatusClass(status: string): string {
   }
   return 'border border-blue-200 bg-blue-50 text-blue-700';
 }
-
-// Con trỏ cây bút ở chế độ bình luận.
-export const PEN_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='%23b45309' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E") 2 24, pointer`;

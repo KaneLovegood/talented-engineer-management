@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, Connection, Model } from 'mongoose';
@@ -56,7 +57,7 @@ export class ApplicationLookupService {
     @InjectModel(EvaluationCriterionEntity.name)
     private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly connection: Connection,
-    private readonly studentModel?: Model<StudentDocument>,
+    @Optional() private readonly studentModel?: Model<StudentDocument>,
   ) {}
 
   private normalizeCohort(cohort: string | null | undefined): string | null {
@@ -371,6 +372,7 @@ export class ApplicationLookupService {
         cycleOpen,
         cycleType: cycle.type,
         facultyConsistent,
+        hasApplication: application !== null,
         hasCurrentClassAssignment,
         hasEditableApplication: Boolean(
           application && this.isApplicationEditable(application) && cycleOpen,
@@ -397,6 +399,7 @@ export class ApplicationLookupService {
       cycleOpen,
       cycleType: cycle.type,
       facultyConsistent: true,
+      hasApplication: application !== null,
       hasCurrentClassAssignment: false,
       hasEditableApplication: Boolean(
         application && this.isApplicationEditable(application) && cycleOpen,

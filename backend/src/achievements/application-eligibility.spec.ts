@@ -4,6 +4,7 @@ describe('application-eligibility', () => {
   const base = {
     cycleOpen: true,
     facultyConsistent: true,
+    hasApplication: true,
     hasCurrentClassAssignment: false,
     hasEditableApplication: true,
     hasSubmittableApplication: true,
@@ -85,6 +86,20 @@ describe('application-eligibility', () => {
     expect(
       resolveApplicationEligibility({ ...base, cycleType: 'COMPLETION', inRoster: true }),
     ).toEqual({ blockedReasonCode: null, canEdit: true, canSubmit: true });
+  });
+
+  it('lets a first-time eligible applicant create the initial draft', () => {
+    // Chưa có bản ghi nên hasEditableApplication/hasSubmittableApplication
+    // luôn false: vẫn cho sửa để tạo nháp, nhưng chưa cho nộp.
+    expect(
+      resolveApplicationEligibility({
+        ...base,
+        cycleType: 'ADMISSION',
+        hasApplication: false,
+        hasEditableApplication: false,
+        hasSubmittableApplication: false,
+      }),
+    ).toEqual({ blockedReasonCode: null, canEdit: true, canSubmit: false });
   });
 
   it('classifies admission cycle types', () => {

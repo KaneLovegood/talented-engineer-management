@@ -26,7 +26,7 @@ export interface ReviewerApplicationsPageQuery {
   /** Tìm theo tên / MSSV / studentId (server-side, có debounce ở caller). */
   q?: string;
   submissionMethod?: string;
-  sortBy?: 'submittedAt' | 'totalScore' | 'name' | 'status' | 'criterionScore';
+  sortBy?: 'submittedAt' | 'totalScore' | 'name' | 'status' | 'criterionScore' | `attr:${string}`;
   order?: 'asc' | 'desc';
   /** Page size 1–100. Khi có limit/cursor, server trả về envelope phân trang. */
   limit?: number;

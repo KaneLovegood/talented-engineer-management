@@ -7,6 +7,8 @@ import {
   ApplicationsFilterCard,
   type SortDimension,
 } from '@/features/admission-cycles/components/applications-filter-card';
+import type { CycleTableSortColumn } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
+import { REVIEWER_PAGE_SIZE } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationRow } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row';
 
 interface CycleApplicationsTableProps {
@@ -38,21 +40,40 @@ interface CycleApplicationsTableProps {
   onResetFilters: () => void;
   onSearchChange: (value: string) => void;
   onSelectSortDimension: (dimension: SortDimension) => void;
-  onSort: (column: 'student' | 'submittedAt' | 'score') => void;
-  onSortDirectionChange: (direction: 'asc' | 'desc') => void;
-  remainingCount: number;
-  reviewerAppsIsFetchingNextPage: boolean;
+  onSort: (column: CycleTableSortColumn) => void;
+  onPageChange: (page: number) => void;
+  page: number;
+  isPageLoading: boolean;
   reviewerAppsIsPending: boolean;
-  reviewerHasNextPage: boolean;
   searchQuery: string;
   selectedCriterion: any;
+  sortAttrKey: string | null;
   sortDimension: SortDimension;
   sortDirection: 'asc' | 'desc';
   tableColumnOf: (dimension: SortDimension) => 'student' | 'submittedAt' | 'score' | null;
   tabTotal: number;
   visibleApps: any[];
-  onFetchNextPage: () => void;
   cycleId: string;
+}
+
+// Dãy số trang gọn: hiện hết khi ít trang, thu gọn bằng … khi nhiều.
+function pageNumbers(totalPages: number, page: number): Array<number | '…'> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const window: number[] = [page - 1, page, page + 1].filter((n) => n > 1 && n < totalPages);
+  const items: Array<number | '…'> = [1];
+  const first = window[0];
+  const last = window[window.length - 1];
+  if (first !== undefined && first > 2) {
+    items.push('…');
+  }
+  items.push(...window);
+  if (last !== undefined && last < totalPages - 1) {
+    items.push('…');
+  }
+  items.push(totalPages);
+  return items;
 }
 
 // Filter + bảng danh sách hồ sơ + phân trang cursor, tách từ
@@ -79,7 +100,6 @@ export function CycleApplicationsTable({
   onClearCriterionSelection,
   onConfirmOutcome,
   onCriterionFilterCodeChange,
-  onFetchNextPage,
   onMethodChange,
   onOpenLetter,
   onOpenPaperDialog,
@@ -89,21 +109,28 @@ export function CycleApplicationsTable({
   onSearchChange,
   onSelectSortDimension,
   onSort,
-  onSortDirectionChange,
-  remainingCount,
-  reviewerAppsIsFetchingNextPage,
+  onPageChange,
+  page,
+  isPageLoading,
   reviewerAppsIsPending,
-  reviewerHasNextPage,
   searchQuery,
   selectedCriterion,
+  sortAttrKey,
   sortDimension,
   sortDirection,
   tableColumnOf,
   tabTotal,
   visibleApps,
 }: CycleApplicationsTableProps) {
-  const renderTableSortIcon = (column: 'student' | 'submittedAt' | 'score') => {
-    if (tableColumnOf(sortDimension) !== column) {
+  const renderTableSortIcon = (column: CycleTableSortColumn) => {
+    // Cột thuộc tính so theo mã trường đang sort, cột cố định so theo chiều.
+    if (column.startsWith('attr:')) {
+      if (sortDimension !== 'criterionAttr' || sortAttrKey !== column.slice('attr:'.length)) {
+        return (
+          <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+        );
+      }
+    } else if (tableColumnOf(sortDimension) !== column) {
       return (
         <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
       );
@@ -115,6 +142,8 @@ export function CycleApplicationsTable({
     );
   };
 
+  const totalPages = Math.max(1, Math.ceil(tabTotal / REVIEWER_PAGE_SIZE));
+
   return (
     <div className="space-y-6">
       {/* Filter Card */}
@@ -125,8 +154,6 @@ export function CycleApplicationsTable({
         onMethodChange={onMethodChange}
         sortDimension={sortDimension}
         onSelectSortDimension={onSelectSortDimension}
-        sortDirection={sortDirection}
-        onSortDirectionChange={onSortDirectionChange}
         criteria={appraisalCriteria}
         isCriteriaLoading={isCriteriaLoading}
         criterionFilterCode={criterionFilterCode}
@@ -156,7 +183,7 @@ export function CycleApplicationsTable({
       )}
 
       {/* Applications Table View (Minimalist Design Matching Programs) */}
-      {reviewerAppsIsPending ? (
+      {reviewerAppsIsPending || isPageLoading ? (
         <TableSkeleton rows={5} label="Đang tải danh sách hồ sơ..." />
       ) : visibleApps.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-xs">
@@ -175,9 +202,11 @@ export function CycleApplicationsTable({
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-          <div className="overflow-x-auto">
+          {/* Danh sách cuộn dọc trong khung cố định để không phải cuộn cả
+              trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
+          <div className="max-h-[62vh] overflow-auto">
             <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
+              <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
                 <tr>
                   <th scope="col" className="w-14 px-3 py-3.5 text-center">
                     STT
@@ -215,6 +244,8 @@ export function CycleApplicationsTable({
                           .replace(/\s*\(\*\)\s*/g, '')
                           .replace(/\s*\*\s*/g, '')
                           .trim();
+                        const attrKey = String(field?.code || field?.key || '');
+                        const attrColumn = `attr:${attrKey}` as const;
                         return (
                           <th
                             key={field?.code || field?.key}
@@ -222,7 +253,20 @@ export function CycleApplicationsTable({
                             className="min-w-[140px] px-4 py-3.5 text-center"
                             title={selectedCriterion?.name}
                           >
-                            {label || 'Nội dung nộp'}
+                            {attrKey ? (
+                              <button
+                                type="button"
+                                onClick={() => onSort(attrColumn)}
+                                className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                                title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
+                              >
+                                <span>{label || 'Nội dung nộp'}</span>
+                                {renderTableSortIcon(attrColumn)}
+                              </button>
+                            ) : (
+                              label || 'Nội dung nộp'
+                            )}
+                            {field.required && <span className="ml-0.5 text-rose-500">*</span>}
                           </th>
                         );
                       })
@@ -265,7 +309,7 @@ export function CycleApplicationsTable({
                     criterionSubmissionByAppId={criterionSubmissionByAppId}
                     cycleId={cycleId}
                     hasUpdatePermission={hasUpdatePermission}
-                    index={index}
+                    index={(page - 1) * REVIEWER_PAGE_SIZE + index}
                     isCriterionMode={isCriterionMode}
                     loadingDocId={loadingDocId}
                     onConfirmOutcome={onConfirmOutcome}
@@ -280,23 +324,58 @@ export function CycleApplicationsTable({
             </table>
           </div>
 
-          {/* Table Bottom Summary + cursor pagination */}
+          {/* Table Bottom: số lượng + phân trang số */}
           <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Hiển thị <span className="font-semibold text-slate-900">{visibleApps.length}</span> /{' '}
-              <span className="font-semibold text-slate-900">{tabTotal}</span> hồ sơ
+              Tổng số <span className="font-semibold text-slate-900">{tabTotal}</span> hồ sơ
             </span>
-            {reviewerHasNextPage && (
-              <button
-                type="button"
-                onClick={onFetchNextPage}
-                disabled={reviewerAppsIsFetchingNextPage}
-                className="text-accent hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+            {totalPages > 1 && (
+              <nav
+                aria-label="Phân trang danh sách hồ sơ"
+                className="flex items-center gap-1 self-end sm:self-auto"
               >
-                {reviewerAppsIsFetchingNextPage
-                  ? 'Đang tải...'
-                  : `Hiển thị thêm (${remainingCount} hồ sơ)`}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onPageChange(page - 1)}
+                  disabled={page <= 1}
+                  aria-label="Về trang trước"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-semibold whitespace-nowrap transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span aria-hidden="true">‹</span> Trước
+                </button>
+                {pageNumbers(totalPages, page).map((item, idx) =>
+                  item === '…' ? (
+                    <span key={`gap-${idx}`} className="px-1 text-slate-400" aria-hidden="true">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => onPageChange(item)}
+                      disabled={item === page}
+                      aria-label={`Trang ${item}`}
+                      aria-current={item === page ? 'page' : undefined}
+                      className={`grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border px-2 font-semibold transition-colors disabled:cursor-default ${
+                        item === page
+                          ? 'border-accent bg-accent text-white'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+                <button
+                  type="button"
+                  onClick={() => onPageChange(page + 1)}
+                  disabled={page >= totalPages}
+                  aria-label="Sang trang sau"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-semibold whitespace-nowrap transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Sau <span aria-hidden="true">›</span>
+                </button>
+              </nav>
             )}
           </div>
         </div>

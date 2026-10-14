@@ -23,10 +23,13 @@ export function collectPrefillDefaults(input: {
   prefill: ApplicationFormPrefillResponse | null;
   studentProfile: {
     className?: string | null;
+    cohort?: string | null;
     dateOfBirth?: string | null;
+    name?: string | null;
     phone?: string | null;
     placeOfBirth?: string | null;
     specialization?: string | null;
+    studentCode?: string | null;
   } | null;
 }): Partial<ApplicationFormData> {
   const { prefill, studentProfile } = input;
@@ -39,6 +42,9 @@ export function collectPrefillDefaults(input: {
     }
   }
   const fromProfile: Array<[keyof ApplicationFormData, string | null | undefined]> = [
+    ['fullName', studentProfile?.name],
+    ['studentCode', studentProfile?.studentCode],
+    ['cohortCode', studentProfile?.cohort],
     ['className', studentProfile?.className],
     ['phone', studentProfile?.phone],
     ['dateOfBirth', studentProfile?.dateOfBirth],

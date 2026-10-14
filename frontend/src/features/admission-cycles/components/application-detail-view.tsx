@@ -10,10 +10,7 @@ import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useDetailQueries } from '@/features/admission-cycles/components/application-detail/hooks/use-detail-queries';
 import { useReviewActions } from '@/features/admission-cycles/components/application-detail/hooks/use-review-actions';
 import { useReviewDerived } from '@/features/admission-cycles/components/application-detail/hooks/use-review-derived';
-import {
-  useDraftStore,
-  useThreadDrafts,
-} from '@/features/admission-cycles/components/application-detail/hooks/use-thread-drafts';
+import { useSelectedCriterion } from '@/features/admission-cycles/components/application-detail/hooks/use-selected-criterion';
 import { isActionableItem } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { CriteriaList } from '@/features/admission-cycles/components/application-detail/ui/criteria-list';
 import { CriterionDetail } from '@/features/admission-cycles/components/application-detail/ui/criterion-detail';
@@ -52,16 +49,10 @@ export function ApplicationDetailView() {
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const [decisionHost, setDecisionHost] = useState<HTMLDivElement | null>(null);
 
-  const { fieldThreads, setFieldThreads } = useDraftStore(applicationId);
-  const derived = useReviewDerived({ detail, fieldThreads });
-  const drafts = useThreadDrafts({
-    fieldThreads,
-    orderedCriteria: derived.orderedCriteria,
-    selectedCode,
-    setFieldThreads,
-  });
+  const derived = useReviewDerived({ detail });
+  const selected = useSelectedCriterion({ orderedCriteria: derived.orderedCriteria, selectedCode });
 
-  const { selectedCriterion, selectedItem } = drafts;
+  const { selectedCriterion, selectedItem } = selected;
   const selectedComputed = selectedCriterion
     ? derived.computedMap.get(selectedCriterion.code)
     : null;
@@ -71,25 +62,19 @@ export function ApplicationDetailView() {
   const actions = useReviewActions({
     applicationId,
     autoScore,
-    clearCurrentThreads: drafts.clearCurrentThreads,
-    currentThreads: drafts.currentThreads,
     cycleId,
     detail,
-    draftCodes: derived.draftCodes,
-    fieldThreads,
     isStaleRevision,
     maxScore,
     needsSupplementFinish: derived.needsSupplementFinish,
-    onFinishSuccess: () => setFieldThreads({}),
     rejectedOptionalList: derived.rejectedOptionalList,
     reviewOutcome: derived.reviewOutcome,
     revisionQuery,
-    selectedAch: drafts.selectedAch,
+    selectedAch: selected.selectedAch,
     selectedCode,
     selectedCriterion,
-    selectedMatchedAch: drafts.selectedAch,
+    selectedMatchedAch: selected.selectedAch,
     setViewedSubmissionRevision,
-    submittedCriteria: derived.submittedCriteria,
     viewedSubmissionRevision,
   });
 
@@ -117,16 +102,6 @@ export function ApplicationDetailView() {
       setSelectedCode(code);
       setCollapsedByUser(false);
     }
-  };
-
-  /** Lưu bình luận ghim rồi dọn composer (giữ nguyên guard của bản gốc). */
-  const handleSaveThread = () => {
-    if (!selectedCriterion || !actions.activeAnnotateField || !actions.composerText.trim()) {
-      return;
-    }
-    drafts.handleSaveThread(actions.activeAnnotateField, actions.composerText);
-    actions.setActiveAnnotateField(null);
-    actions.setComposerText('');
   };
 
   if (!hasReadPermission) {
@@ -181,14 +156,12 @@ export function ApplicationDetailView() {
       <div className="mx-auto w-full max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 lg:px-8">
         <DetailHeader
           canFinishReview={derived.canFinishReview}
-          currentThreadsTotal={derived.currentThreadsTotal}
           cycleId={cycleId}
           cycleName={cycleName}
           deductedPoints={derived.deductedPoints}
           detail={detail}
           finishPending={actions.finishReviewMutation.isPending}
           fullName={fullName}
-          hasCommentDrafts={derived.hasCommentDrafts}
           isStaleRevision={isStaleRevision}
           onFinishClick={actions.handleFinishClick}
           onShowLetter={() => setShowLetter(true)}
@@ -209,7 +182,6 @@ export function ApplicationDetailView() {
             <CriteriaList
               detailSubmittedAt={detail.submittedAt}
               doneCount={derived.doneCount}
-              fieldThreads={fieldThreads}
               onOpenCriterion={handleOpenCriterion}
               onSetDetailHost={setDetailHost}
               selectedCode={selectedCode}
@@ -220,25 +192,14 @@ export function ApplicationDetailView() {
               detailHost &&
               createPortal(
                 <CriterionDetail
-                  activeAnnotateField={actions.activeAnnotateField}
-                  annotateCounts={drafts.annotateCounts}
-                  commentMode={actions.commentMode}
-                  composerText={actions.composerText}
-                  currentThreads={drafts.currentThreads}
-                  evidenceFiles={drafts.evidenceFiles}
-                  formAttributes={drafts.formAttributes}
+                  evidenceFiles={selected.evidenceFiles}
+                  formAttributes={selected.formAttributes}
                   isLoadingFileId={actions.isLoadingFileId}
-                  onAnnotateField={actions.handleAnnotateField}
-                  onComposerCancel={actions.handleCancelComposer}
-                  onComposerSave={handleSaveThread}
-                  onComposerTextChange={actions.setComposerText}
-                  onDeleteFieldThread={drafts.handleDeleteFieldThread}
                   onDownloadFile={(file) => void actions.handleDownloadFile(file)}
                   onPreviewFile={(file) => void actions.handlePreviewFile(file)}
                   onSetDecisionHost={setDecisionHost}
-                  selectedCriterion={drafts.selectedCriterion}
-                  selectedSnap={drafts.selectedSnap}
-                  threadsByField={drafts.threadsByField}
+                  selectedCriterion={selected.selectedCriterion}
+                  selectedSnap={selected.selectedSnap}
                 />,
                 detailHost,
               )}
@@ -255,41 +216,27 @@ export function ApplicationDetailView() {
             acceptScore={actions.acceptScore}
             autoScore={autoScore}
             comment={actions.comment}
-            commentMode={actions.commentMode}
-            currentThreads={drafts.currentThreads}
             decisionBusy={actions.decisionBusy}
             isDecisionDisabled={
-              actions.decisionBusy !== null || drafts.selectedAch?.reviewStatus === 'APPROVED'
+              actions.decisionBusy !== null || detail.status !== 'PENDING' || isStaleRevision
             }
             maxScore={maxScore}
             onAcceptScoreChange={(value) =>
               actions.setAcceptScore(Math.min(maxScore, Math.max(0, Number(value) || 0)))
             }
             onCommentChange={actions.setComment}
-            onCommentView={() => actions.setCommentMode(true)}
             onConfirmAccept={() => void actions.handleConfirmAccept()}
             onConfirmReject={() => void actions.handleConfirmReject()}
             onConfirmSupplement={() => void actions.handleConfirmSupplement()}
-            onDeleteThread={drafts.handleDeleteThread}
             onMenuDecision={actions.handleMenuDecision}
             onPanelBack={actions.handlePanelBack}
             onPanelMenu={() => actions.setPanelView('menu')}
-            onProceedPendingDecision={actions.handleProceedPendingDecision}
             onRejectView={() => actions.handleMenuDecision('REJECTED')}
-            onSaveCommentDraft={() => {
-              // Chỉ lưu nháp trên form (không gửi ngay); chốt ở nút Xong.
-              actions.setCommentMode(false);
-              actions.setActiveAnnotateField(null);
-              actions.setComposerText('');
-            }}
             onSupplementView={() => {
               actions.setComment('');
               actions.setPanelView('supplement');
             }}
-            onCancelPendingDecision={() => actions.setPendingDecision(null)}
             panelView={actions.panelView}
-            pendingDecision={actions.pendingDecision}
-            previousReviewerComment={drafts.selectedAch?.reviewerComment ?? null}
           />,
           decisionHost,
         )}
@@ -298,7 +245,6 @@ export function ApplicationDetailView() {
         cycle={cycle}
         detail={detail}
         finishPending={actions.finishReviewMutation.isPending}
-        finishReason={actions.finishReason}
         fullName={fullName}
         letterAchievements={derived.letterAchievements}
         onCloseFinish={() => {
@@ -310,7 +256,6 @@ export function ApplicationDetailView() {
         onClosePlan={() => setShowPlan(false)}
         onClosePreview={() => actions.setPreviewFile(null)}
         onConfirmFinish={() => actions.finishReviewMutation.mutate()}
-        onFinishReasonChange={actions.setFinishReason}
         previewFile={actions.previewFile}
         rejectedMandatoryList={derived.rejectedMandatoryList}
         rejectedOptionalList={derived.rejectedOptionalList}

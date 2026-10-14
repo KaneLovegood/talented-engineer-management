@@ -13,7 +13,6 @@ interface DetailModalsProps {
   cycle: any;
   detail: any;
   finishPending: boolean;
-  finishReason: string;
   fullName: string;
   letterAchievements: any[];
   onCloseFinish: () => void;
@@ -21,9 +20,8 @@ interface DetailModalsProps {
   onClosePlan: () => void;
   onClosePreview: () => void;
   onConfirmFinish: () => void;
-  onFinishReasonChange: (value: string) => void;
   previewFile: PreviewFile | null;
-  rejectedMandatoryList: Array<{ code: string; name: string; threadCount: number }>;
+  rejectedMandatoryList: Array<{ code: string; name: string }>;
   rejectedOptionalList: Array<{ code: string; name: string }>;
   reviewDecision: string;
   reviewOutcomeReason?: string;
@@ -31,7 +29,7 @@ interface DetailModalsProps {
   showFinishModal: boolean;
   showLetter: boolean;
   showPlan: boolean;
-  supplementList: Array<{ code: string; name: string; threadCount: number }>;
+  supplementList: Array<{ code: string; name: string }>;
 }
 
 // Modal chốt hồ sơ + xem tệp/đơn/kế hoạch, tách từ application-detail-view.tsx.
@@ -39,7 +37,6 @@ export function DetailModals({
   cycle,
   detail,
   finishPending,
-  finishReason,
   fullName,
   letterAchievements,
   onCloseFinish,
@@ -47,7 +44,6 @@ export function DetailModals({
   onClosePlan,
   onClosePreview,
   onConfirmFinish,
-  onFinishReasonChange,
   previewFile,
   rejectedMandatoryList,
   rejectedOptionalList,
@@ -61,7 +57,7 @@ export function DetailModals({
 }: DetailModalsProps) {
   return (
     <>
-      {/* Xác nhận và lý do chung trước khi chốt hồ sơ không đạt / cần nộp lại. */}
+      {/* Xác nhận chốt hồ sơ, sử dụng lý do đã nhập ở từng tiêu chí. */}
       <ConfirmationModal
         isOpen={showFinishModal}
         onClose={onCloseFinish}
@@ -76,7 +72,7 @@ export function DetailModals({
             : `Có ${supplementList.length} tiêu chí cần nộp lại. Xác nhận sẽ gửi yêu cầu bổ sung cho sinh viên.`
         }
         confirmText={reviewDecision === 'REJECTED' ? 'Kết luận không đạt' : 'Đồng ý'}
-        confirmDisabled={!finishReason.trim() && !reviewOutcomeReason}
+        confirmDisabled={!reviewOutcomeReason?.trim()}
         isLoading={finishPending}
         maxWidth="lg"
       >
@@ -88,11 +84,7 @@ export function DetailModals({
             >
               <span className="truncate font-semibold text-slate-800">{item.name}</span>
               <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                {reviewDecision === 'REJECTED'
-                  ? 'Bắt buộc · Không đạt'
-                  : item.threadCount > 0
-                    ? `${item.threadCount} bình luận`
-                    : 'Đã yêu cầu'}
+                {reviewDecision === 'REJECTED' ? 'Bắt buộc · Không đạt' : 'Đã yêu cầu'}
               </span>
             </div>
           ))}
@@ -103,22 +95,9 @@ export function DetailModals({
               trừ điểm, không ảnh hưởng kết luận không đạt do tiêu chí bắt buộc.
             </p>
           ) : null}
-          <div>
-            <label
-              htmlFor="finish-reason"
-              className="mb-1 block text-xs font-semibold text-slate-700"
-            >
-              Lý do chung (để trống nếu đã có lý do từng tiêu chí)
-            </label>
-            <textarea
-              id="finish-reason"
-              value={finishReason}
-              onChange={(e) => onFinishReasonChange(e.target.value)}
-              rows={2}
-              placeholder="Nhập lý do chung gửi kèm cho sinh viên..."
-              className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-900 focus:outline-none"
-            />
-          </div>
+          <p className="text-xs leading-relaxed text-slate-500">
+            Lý do đã nhập ở từng tiêu chí sẽ được gửi kèm cho sinh viên.
+          </p>
         </div>
       </ConfirmationModal>
 

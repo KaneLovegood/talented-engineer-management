@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react';
 import {
   getCycleCriteriaAppraisal,
   getReviewerApplicationsPage,
+  type ReviewerApplicationsPageQuery,
   type ReviewerApplicationsPageResult,
 } from '@/features/achievements/api/achievements.api';
 import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
@@ -28,7 +29,9 @@ interface UseCycleApplicationsListArgs {
   hasReadPermission: boolean;
   methodFilter: string;
   onAutoSelectCriterion: (code: string) => void;
+  page: number;
   searchQuery: string;
+  sortAttrKey: string | null;
   sortDimension: SortDimension;
   sortDirection: 'asc' | 'desc';
 }
@@ -43,7 +46,9 @@ export function useCycleApplicationsList({
   hasReadPermission,
   methodFilter,
   onAutoSelectCriterion,
+  page,
   searchQuery,
+  sortAttrKey,
   sortDimension,
   sortDirection,
 }: UseCycleApplicationsListArgs) {
@@ -54,19 +59,19 @@ export function useCycleApplicationsList({
   // xuống database (có index), mỗi lần chỉ tải 1 trang 50 hồ sơ thay vì toàn
   // bộ danh sách. Frontend không bao giờ filter()/sort() trên full dataset.
   const debouncedSearch = useDebounce(searchQuery, 300);
-  // Mã tiêu chí gửi lên server khi chiều đang chọn là tiêu chí.
-  const serverCriterionCode =
-    sortDimension === 'criterion' && criterionFilterCode !== 'ALL'
-      ? criterionFilterCode
-      : undefined;
-  const serverSortBy =
+  // Mã tiêu chí gửi lên server độc lập với chiều sắp xếp: lọc và sort kết
+  // hợp tự do (server giao tập khớp tiêu chí trước rồi mới sort/phân trang).
+  const serverCriterionCode = criterionFilterCode !== 'ALL' ? criterionFilterCode : undefined;
+  const serverSortBy: ReviewerApplicationsPageQuery['sortBy'] =
     sortDimension === 'criterion'
       ? 'criterionScore'
-      : sortDimension === 'name'
-        ? 'name'
-        : sortDimension === 'score'
-          ? 'totalScore'
-          : 'submittedAt';
+      : sortDimension === 'criterionAttr' && sortAttrKey
+        ? `attr:${sortAttrKey}`
+        : sortDimension === 'name'
+          ? 'name'
+          : sortDimension === 'score'
+            ? 'totalScore'
+            : 'submittedAt';
   // Chưa chọn chiều nào thì giữ thứ tự mặc định (mới nhất trước).
   const serverOrder = sortDimension ? sortDirection : 'desc';
   const reviewerListFilter = {
@@ -196,8 +201,9 @@ export function useCycleApplicationsList({
   }, [sortDimension, criterionFilterCode, appraisalCriteria, onAutoSelectCriterion]);
 
   // Chế độ lọc theo từng tiêu chí: chỉ hiện hồ sơ ĐÃ NỘP tiêu chí đang chọn,
-  // cột Điểm đổi thành điểm tiêu chí + hiện các trường đã nộp của tiêu chí đó.
-  const isCriterionMode = sortDimension === 'criterion' && criterionFilterCode !== 'ALL';
+  // độc lập với chiều sắp xếp. Cột Điểm đổi thành điểm tiêu chí + hiện các
+  // trường đã nộp của tiêu chí đó.
+  const isCriterionMode = criterionFilterCode !== 'ALL';
   const selectedCriterion = useMemo(
     () => appraisalCriteria.find((c: any) => c.code === criterionFilterCode) ?? null,
     [appraisalCriteria, criterionFilterCode],
@@ -251,8 +257,23 @@ export function useCycleApplicationsList({
   // Tab "Chờ duyệt" chứa hồ sơ chưa có quyết định, tab "Đã duyệt" gộp toàn bộ
   // hồ sơ đã có quyết định/xác nhận. Server lọc theo tab (decisionGroup) nên
   // `applications` đã đúng tab hiện tại — không chia/filter ở client nữa.
+  // Phân trang số: chỉ hiện đúng lát cắt của trang đang xem; nhảy tới trang
+  // chưa tải thì tự tải nối tiếp các trang cursor cho tới khi đủ.
+  const loadedPages = reviewerAppsQuery.data?.pages.length ?? 0;
+  useEffect(() => {
+    if (
+      loadedPages < page &&
+      reviewerAppsQuery.hasNextPage &&
+      !reviewerAppsQuery.isFetchingNextPage
+    ) {
+      void reviewerAppsQuery.fetchNextPage();
+    }
+  }, [loadedPages, page, reviewerAppsQuery]);
+  const isPageLoading =
+    reviewerAppsQuery.isPending || (loadedPages < page && reviewerAppsQuery.hasNextPage);
   const visibleApps = useMemo(() => {
     const baseList = [...applications];
+    let ordered: any[];
     // Mọi lọc/sort (kể cả theo từng tiêu chí) đã thực hiện ở server qua API
     // phân trang cursor — client chỉ sắp lại các trang ĐÃ TẢI để hiển thị ổn
     // định, không bao giờ filter()/sort() trên full dataset. Riêng sort theo
@@ -261,7 +282,7 @@ export function useCycleApplicationsList({
       // Lọc an toàn ở client: ẩn hồ sơ chưa nộp tiêu chí đang chọn (server đã
       // lọc submittedOnly, đây là lớp phòng thủ khi appraisal đã tải xong).
       if (criterionFilterCode !== 'ALL' && criterionSubmissionByAppId.size > 0) {
-        return baseList.filter((app: any) => {
+        ordered = baseList.filter((app: any) => {
           const submission = criterionSubmissionByAppId.get(String(app.id));
           // Chỉ loại khi biết chắc chưa nộp; chưa có dữ liệu thì giữ lại để
           // server là nguồn lọc chính (tránh danh sách rỗng oan).
@@ -273,33 +294,38 @@ export function useCycleApplicationsList({
           }
           return true;
         });
+      } else {
+        ordered = baseList;
       }
-      return baseList;
+    } else if (!sortDimension) {
+      ordered = sortByReadyForClass(baseList, readyForClassIds);
+    } else {
+      const dir = sortDirection === 'asc' ? 1 : -1;
+      ordered = [...baseList].sort((a: any, b: any) => {
+        if (sortDimension === 'name') {
+          return compareByName(a, b) * dir;
+        }
+        if (sortDimension === 'submittedAt') {
+          const timeA = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+          const timeB = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+          return (timeA - timeB) * dir;
+        }
+        if (sortDimension === 'score') {
+          const scoreA = Number(a.score ?? a.totalScore) || 0;
+          const scoreB = Number(b.score ?? b.totalScore) || 0;
+          return (scoreA - scoreB) * dir;
+        }
+        return 0;
+      });
     }
-    if (!sortDimension) {
-      return sortByReadyForClass(baseList, readyForClassIds);
-    }
-    const dir = sortDirection === 'asc' ? 1 : -1;
-    return [...baseList].sort((a: any, b: any) => {
-      if (sortDimension === 'name') {
-        return compareByName(a, b) * dir;
-      }
-      if (sortDimension === 'submittedAt') {
-        const timeA = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
-        const timeB = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
-        return (timeA - timeB) * dir;
-      }
-      if (sortDimension === 'score') {
-        const scoreA = Number(a.score ?? a.totalScore) || 0;
-        const scoreB = Number(b.score ?? b.totalScore) || 0;
-        return (scoreA - scoreB) * dir;
-      }
-      return 0;
-    });
+    // Chỉ hiện lát cắt của trang đang xem.
+    const start = (page - 1) * REVIEWER_PAGE_SIZE;
+    return ordered.slice(start, start + REVIEWER_PAGE_SIZE);
   }, [
     applications,
     criterionFilterCode,
     criterionSubmissionByAppId,
+    page,
     readyForClassIds,
     sortDimension,
     sortDirection,
@@ -341,6 +367,7 @@ export function useCycleApplicationsList({
     decidedCount,
     hasNextPage,
     isCriterionMode,
+    isPageLoading,
     otherTabCountQuery,
     pendingCount,
     programsQuery,
