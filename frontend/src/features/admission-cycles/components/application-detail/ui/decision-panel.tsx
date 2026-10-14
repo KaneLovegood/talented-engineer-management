@@ -10,84 +10,74 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import type { FieldThread } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 
 interface DecisionPanelProps {
   acceptScore: number;
   autoScore: number;
   comment: string;
   commentMode: boolean;
-  currentThreads: Array<{ fieldKey: string; fieldLabel: string; text: string; at: number }>;
+  currentThreads: FieldThread[];
   decisionBusy: string | null;
+  isDecisionDisabled: boolean;
   maxScore: number;
-  onBack: () => void;
-  onBackToMenu: () => void;
-  onCancelCommentMode: () => void;
-  onChangeAcceptScore: (value: number) => void;
-  onChangeComment: (value: string) => void;
-  onClearPending: () => void;
+  onAcceptScoreChange: (value: number) => void;
+  onCommentChange: (value: string) => void;
+  onCommentView: () => void;
   onConfirmAccept: () => void;
   onConfirmReject: () => void;
   onConfirmSupplement: () => void;
   onDeleteThread: (index: number) => void;
   onMenuDecision: (decision: 'APPROVED' | 'REJECTED') => void;
-  onOpenCommentMode: () => void;
-  onOpenSupplement: () => void;
-  onProceedPending: () => void;
+  onPanelBack: () => void;
+  onPanelMenu: () => void;
+  onProceedPendingDecision: () => void;
+  onRejectView: () => void;
+  onSaveCommentDraft: () => void;
+  onSupplementView: () => void;
+  onCancelPendingDecision: () => void;
   panelView: 'menu' | 'accept' | 'supplement' | 'reject';
   pendingDecision: 'APPROVED' | 'REJECTED' | null;
-  selectedAch: any;
-  selectedReviewStatus?: string;
-  showBackButton: boolean;
+  previousReviewerComment?: string | null;
 }
 
-export function DecisionPanel(props: DecisionPanelProps) {
-  const {
-    acceptScore,
-    autoScore,
-    comment,
-    commentMode,
-    currentThreads,
-    decisionBusy,
-    maxScore,
-    onBack,
-    onCancelCommentMode,
-    onChangeAcceptScore,
-    onChangeComment,
-    onConfirmAccept,
-    onConfirmReject,
-    onConfirmSupplement,
-    onDeleteThread,
-    onMenuDecision,
-    onOpenCommentMode,
-    onOpenSupplement,
-    onProceedPending,
-    panelView,
-    pendingDecision,
-    selectedAch,
-    selectedReviewStatus,
-    showBackButton,
-  } = props;
-
-  const title = commentMode
-    ? 'Bình luận từng trường'
-    : pendingDecision
-      ? 'Xác nhận'
-      : panelView === 'accept'
-        ? 'Đạt'
-        : panelView === 'supplement'
-          ? 'Cần bổ sung'
-          : panelView === 'reject'
-            ? 'Không đạt (0đ)'
-            : 'Duyệt tiêu chí';
-
+// Panel quyết định gắn cuối biểu mẫu (portal), tách từ application-detail-view.tsx.
+export function DecisionPanel({
+  acceptScore,
+  autoScore,
+  comment,
+  commentMode,
+  currentThreads,
+  decisionBusy,
+  isDecisionDisabled,
+  maxScore,
+  onAcceptScoreChange,
+  onCommentChange,
+  onCommentView,
+  onConfirmAccept,
+  onConfirmReject,
+  onConfirmSupplement,
+  onDeleteThread,
+  onMenuDecision,
+  onPanelBack,
+  onPanelMenu,
+  onProceedPendingDecision,
+  onRejectView,
+  onSaveCommentDraft,
+  onSupplementView,
+  onCancelPendingDecision,
+  panelView,
+  pendingDecision,
+  previousReviewerComment,
+}: DecisionPanelProps) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-1.5">
-          {showBackButton && (
+          {(commentMode || panelView !== 'menu') && (
             <button
               type="button"
-              onClick={onBack}
+              onClick={onPanelBack}
               title="Quay lại"
               aria-label="Quay lại"
               className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
@@ -95,7 +85,19 @@ export function DecisionPanel(props: DecisionPanelProps) {
               <ChevronLeft className="size-4" />
             </button>
           )}
-          <p className="truncate text-xs font-bold text-slate-800">{title}</p>
+          <p className="truncate text-xs font-bold text-slate-800">
+            {commentMode
+              ? 'Bình luận từng trường'
+              : pendingDecision
+                ? 'Xác nhận'
+                : panelView === 'accept'
+                  ? 'Đạt'
+                  : panelView === 'supplement'
+                    ? 'Cần bổ sung'
+                    : panelView === 'reject'
+                      ? 'Không đạt (0đ)'
+                      : 'Duyệt tiêu chí'}
+          </p>
         </div>
       </div>
 
@@ -107,11 +109,11 @@ export function DecisionPanel(props: DecisionPanelProps) {
               luận được lưu nháp trên form — nhấn Xong để gửi cho sinh viên.
             </p>
 
-            {selectedAch?.reviewerComment && currentThreads.length === 0 && (
+            {previousReviewerComment && currentThreads.length === 0 && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                 <p className="text-[11px] font-bold text-slate-500">Phản hồi đã gửi trước đó</p>
                 <p className="mt-1 text-xs whitespace-pre-line text-slate-700">
-                  {selectedAch.reviewerComment}
+                  {previousReviewerComment}
                 </p>
               </div>
             )}
@@ -154,7 +156,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
               type="button"
               size="sm"
               disabled={currentThreads.length === 0}
-              onClick={onCancelCommentMode}
+              onClick={onSaveCommentDraft}
               className="bg-accent hover:bg-accent-strong w-full cursor-pointer text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Save className="mr-1.5 size-3.5" />
@@ -176,11 +178,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                   max={maxScore}
                   step={0.1}
                   value={acceptScore}
-                  onChange={(e) =>
-                    onChangeAcceptScore(
-                      Math.min(maxScore, Math.max(0, Number(e.target.value) || 0)),
-                    )
-                  }
+                  onChange={(e) => onAcceptScoreChange(Number(e.target.value) || 0)}
                   className="text-accent focus:border-accent h-10 w-28 rounded-lg border border-slate-300 bg-white px-2 font-mono text-sm font-bold focus:outline-none"
                 />
               </div>
@@ -199,7 +197,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
               <textarea
                 id="criterion-accept-note"
                 value={comment}
-                onChange={(e) => onChangeComment(e.target.value)}
+                onChange={(e) => onCommentChange(e.target.value)}
                 rows={2}
                 placeholder="Nhập ghi chú cho sinh viên..."
                 className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-900 focus:outline-none"
@@ -211,7 +209,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                 size="sm"
                 variant="outline"
                 disabled={decisionBusy !== null}
-                onClick={() => onMenuDecision('APPROVED')}
+                onClick={onPanelMenu}
                 className="cursor-pointer text-xs font-semibold"
               >
                 Quay lại
@@ -243,7 +241,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                 id="criterion-supplement-reason"
                 required
                 value={comment}
-                onChange={(event) => onChangeComment(event.target.value)}
+                onChange={(event) => onCommentChange(event.target.value)}
                 rows={3}
                 placeholder="Nêu nội dung sinh viên cần bổ sung hoặc sửa lại..."
                 className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-sm text-slate-900 focus:outline-none"
@@ -254,7 +252,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                 type="button"
                 variant="outline"
                 disabled={decisionBusy !== null}
-                onClick={() => onMenuDecision('APPROVED')}
+                onClick={onPanelMenu}
               >
                 Hủy
               </Button>
@@ -288,7 +286,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                 id="criterion-reject-note"
                 required
                 value={comment}
-                onChange={(e) => onChangeComment(e.target.value)}
+                onChange={(e) => onCommentChange(e.target.value)}
                 rows={2}
                 placeholder="Nhập lý do không đạt..."
                 className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-900 focus:outline-none"
@@ -300,7 +298,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                 size="sm"
                 variant="outline"
                 disabled={decisionBusy !== null}
-                onClick={() => onMenuDecision('REJECTED')}
+                onClick={onPanelMenu}
                 className="cursor-pointer text-xs font-semibold"
               >
                 Hủy
@@ -334,7 +332,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={onBack}
+                    onClick={onCancelPendingDecision}
                     className="cursor-pointer text-xs font-semibold"
                   >
                     Quay lại
@@ -342,7 +340,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                   <Button
                     type="button"
                     size="sm"
-                    onClick={onProceedPending}
+                    onClick={onProceedPendingDecision}
                     className={`cursor-pointer text-xs font-semibold text-white ${
                       pendingDecision === 'APPROVED'
                         ? 'bg-emerald-600/90 hover:bg-emerald-700'
@@ -359,7 +357,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={decisionBusy !== null || selectedReviewStatus === 'APPROVED'}
+                    disabled={isDecisionDisabled}
                     onClick={() => onMenuDecision('APPROVED')}
                     className="h-10 border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800"
                   >
@@ -368,8 +366,8 @@ export function DecisionPanel(props: DecisionPanelProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={decisionBusy !== null || selectedReviewStatus === 'APPROVED'}
-                    onClick={onOpenSupplement}
+                    disabled={isDecisionDisabled}
+                    onClick={onSupplementView}
                     className="h-10 border-amber-300 text-amber-800 hover:bg-amber-50 hover:text-amber-800"
                   >
                     Cần bổ sung
@@ -377,8 +375,8 @@ export function DecisionPanel(props: DecisionPanelProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={decisionBusy !== null || selectedReviewStatus === 'APPROVED'}
-                    onClick={() => onMenuDecision('REJECTED')}
+                    disabled={isDecisionDisabled}
+                    onClick={onRejectView}
                     className="h-10 border-rose-300 text-rose-800 hover:bg-rose-50 hover:text-rose-800"
                   >
                     Không đạt
@@ -388,7 +386,7 @@ export function DecisionPanel(props: DecisionPanelProps) {
                   type="button"
                   variant="ghost"
                   disabled={decisionBusy !== null}
-                  onClick={onOpenCommentMode}
+                  onClick={onCommentView}
                   className="text-accent h-8 px-2 text-xs"
                 >
                   <MessageSquarePlus className="size-4" />

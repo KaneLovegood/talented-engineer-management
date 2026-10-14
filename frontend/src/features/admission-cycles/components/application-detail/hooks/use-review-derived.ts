@@ -4,16 +4,18 @@ import { useMemo } from 'react';
 
 import {
   type FieldThread,
-  isActionableItem,
   isDoneItem,
-} from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
+} from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { resolveApplicationReviewOutcome } from '@/features/admission-cycles/lib/application-review-outcome';
 
-export function useApplicationReviewDerived(
-  detail: any,
-  fieldThreads: Record<string, FieldThread[]>,
-  selectedCode: string | null,
-) {
+interface UseReviewDerivedArgs {
+  detail: any;
+  fieldThreads: Record<string, FieldThread[]>;
+}
+
+// Dữ liệu dẫn xuất thẩm định (tiêu chí, điểm, tiến độ, kết luận),
+// tách từ application-detail-view.tsx (không đổi logic).
+export function useReviewDerived({ detail, fieldThreads }: UseReviewDerivedArgs) {
   const computedMap = useMemo(() => {
     const map = new Map<string, any>();
     for (const row of (detail as any)?.computedBreakdown ?? []) {
@@ -92,62 +94,6 @@ export function useApplicationReviewDerived(
     [submittedCriteria, draftCodes, fieldThreads],
   );
 
-  const selectedItem = useMemo(
-    () => orderedCriteria.find((c: any) => c.criterion.code === selectedCode) ?? null,
-    [orderedCriteria, selectedCode],
-  );
-
-  const selectedCriterion = selectedItem?.criterion ?? null;
-  const selectedAch = selectedItem?.matchedAch ?? null;
-  const selectedSnap = selectedAch?.snapshot || {};
-  const selectedComputed = selectedCriterion ? computedMap.get(selectedCriterion.code) : null;
-  const autoScore = Number(selectedComputed?.score ?? selectedItem?.score ?? 0);
-  const maxScore = Number(selectedCriterion?.maxScore ?? 10);
-  const formAttributes: Record<string, unknown> = useMemo(() => {
-    const attrs = selectedSnap.attributes;
-    return attrs && typeof attrs === 'object' && !Array.isArray(attrs) ? attrs : {};
-  }, [selectedSnap]);
-  const evidenceFiles: any[] = useMemo(() => {
-    const fromSnap = selectedSnap.files ?? selectedSnap.evidenceFiles ?? [];
-    return Array.isArray(fromSnap) ? fromSnap : [];
-  }, [selectedSnap]);
-
-  const currentThreads = useMemo(
-    () => (selectedCriterion ? (fieldThreads[selectedCriterion.code] ?? []) : []),
-    [fieldThreads, selectedCriterion],
-  );
-  const annotateCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const t of currentThreads) {
-      map[t.fieldKey] = (map[t.fieldKey] ?? 0) + 1;
-    }
-    return map;
-  }, [currentThreads]);
-
-  const threadsByField = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    for (const t of currentThreads) {
-      if (!map[t.fieldKey]) {
-        map[t.fieldKey] = [];
-      }
-      map[t.fieldKey].push(t.text);
-    }
-    return map;
-  }, [currentThreads]);
-
-  const selections = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    for (const ach of (detail?.achievements ?? []) as any[]) {
-      if (ach.criterionCode) {
-        if (!map[ach.criterionCode]) {
-          map[ach.criterionCode] = [];
-        }
-        map[ach.criterionCode].push(ach.id);
-      }
-    }
-    return map;
-  }, [detail]);
-
   // Điểm hiển thị: điểm đạt (chỉ cộng tiêu chí Đạt) và tạm tính PREVIEW
   // (cộng cả tiêu chí chưa đạt). Tiêu chí Không đạt/Cần bổ sung = 0đ.
   const validTotalScore = useMemo(
@@ -205,7 +151,6 @@ export function useApplicationReviewDerived(
     [submittedCriteria, draftCodes, fieldThreads],
   );
   // Chỉ tiêu chí BẮT BUỘC không đạt mới đưa vào danh sách kết luận hồ sơ không đạt.
-  // Tiêu chí tùy chọn không đạt chỉ bị trừ điểm, hiển thị riêng.
   const rejectedMandatoryList: Array<{ code: string; name: string; threadCount: number }> =
     submittedCriteria
       .filter(
@@ -216,12 +161,26 @@ export function useApplicationReviewDerived(
         name: item.criterion.name as string,
         threadCount: 0,
       }));
+  // Tiêu chí tùy chọn không đạt chỉ bị trừ điểm, hiển thị riêng.
   const rejectedOptionalList: Array<{ code: string; name: string }> = submittedCriteria
     .filter((item: any) => item.reviewStatus === 'REJECTED' && !item.criterion.isMandatory)
     .map((item: any) => ({
       code: item.criterion.code as string,
       name: item.criterion.name as string,
     }));
+
+  const selections = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const ach of (detail?.achievements ?? []) as any[]) {
+      if (ach.criterionCode) {
+        if (!map[ach.criterionCode]) {
+          map[ach.criterionCode] = [];
+        }
+        map[ach.criterionCode].push(ach.id);
+      }
+    }
+    return map;
+  }, [detail]);
 
   const letterAchievements = useMemo(
     () =>
@@ -247,23 +206,16 @@ export function useApplicationReviewDerived(
   return {
     allMandatoryApproved,
     allSubmittedApproved,
-    annotateCounts,
-    autoScore,
     canFinishReview,
     computedMap,
-    currentThreads,
     currentThreadsTotal,
     deductedPoints,
     doneCount,
     draftCodes,
-    evidenceFiles,
-    formAttributes,
     hasCommentDrafts,
     hasMandatoryRejection,
     hasResubmissionRequest,
-    isActionableItem,
     letterAchievements,
-    maxScore,
     needsSupplementFinish,
     orderedCriteria,
     previewTotalScore,
@@ -272,17 +224,11 @@ export function useApplicationReviewDerived(
     rejectedOptionalList,
     reviewOutcome,
     selections,
-    selectedAch,
-    selectedComputed,
-    selectedCriterion,
-    selectedItem,
-    selectedSnap,
     submittedCount,
     submittedCriteria,
     supplementList,
-    threadsByField,
     validTotalScore,
   };
 }
 
-export type ApplicationReviewDerived = ReturnType<typeof useApplicationReviewDerived>;
+export type ReviewDerived = ReturnType<typeof useReviewDerived>;

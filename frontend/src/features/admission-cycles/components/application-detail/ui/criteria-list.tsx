@@ -4,36 +4,34 @@ import { Award, CheckCircle2, FileText, ListChecks } from 'lucide-react';
 
 import { EmptyState } from '@/components/ui/empty-state';
 import {
-  type FieldThread,
   isDoneItem,
   reviewStatusClass,
   reviewStatusNames,
-} from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
+} from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { formatDateTime } from '@/lib/utils';
 
 interface CriteriaListProps {
+  detailSubmittedAt?: string | null;
   doneCount: number;
-  fieldThreads: Record<string, FieldThread[]>;
+  fieldThreads: Record<string, Array<{ fieldKey: string }>>;
   onOpenCriterion: (code: string) => void;
+  onSetDetailHost: (el: HTMLDivElement | null) => void;
   selectedCode: string | null;
-  setDetailHost: (node: HTMLDivElement | null) => void;
-  submittedAt?: string | null;
   submittedCount: number;
   submittedCriteria: any[];
 }
 
-export function CriteriaList(props: CriteriaListProps) {
-  const {
-    doneCount,
-    fieldThreads,
-    onOpenCriterion,
-    selectedCode,
-    setDetailHost,
-    submittedAt,
-    submittedCount,
-    submittedCriteria,
-  } = props;
-
+// Danh sách thẻ tiêu chí đã nộp, tách từ application-detail-view.tsx.
+export function CriteriaList({
+  detailSubmittedAt,
+  doneCount,
+  fieldThreads,
+  onOpenCriterion,
+  onSetDetailHost,
+  selectedCode,
+  submittedCount,
+  submittedCriteria,
+}: CriteriaListProps) {
   return (
     <section
       aria-label="Thẩm định từng tiêu chí sinh viên đã nộp"
@@ -48,7 +46,7 @@ export function CriteriaList(props: CriteriaListProps) {
           <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
             Đã xong {doneCount}/{submittedCount}
           </span>
-          <span>Nộp lúc: {formatDateTime(submittedAt)}</span>
+          <span>Nộp lúc: {formatDateTime(detailSubmittedAt)}</span>
         </div>
       </div>
 
@@ -146,7 +144,7 @@ export function CriteriaList(props: CriteriaListProps) {
                       ) : null}
                     </span>
                   </button>
-                  {isActive && <div ref={setDetailHost} />}
+                  {isActive && <div ref={onSetDetailHost} />}
                 </li>
               );
             })}

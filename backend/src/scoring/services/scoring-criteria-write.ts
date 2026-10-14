@@ -106,7 +106,10 @@ export class CriteriaWrite {
       throw new NotFoundException('Một hoặc nhiều tiêu chí nguồn không còn tồn tại.');
     }
     for (const criterion of sourceCriteria) {
-      await this.reusableScope.requireReusableSourceVersion(user, criterion.scoringRuleSetVersionId);
+      await this.reusableScope.requireReusableSourceVersion(
+        user,
+        criterion.scoringRuleSetVersionId,
+      );
     }
 
     const existingCodes = await this.criterionModel

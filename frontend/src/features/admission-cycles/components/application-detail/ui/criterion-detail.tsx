@@ -2,7 +2,7 @@
 
 import { Download, Eye, FileText, LoaderCircle, Pencil } from 'lucide-react';
 
-import { PEN_CURSOR } from '@/features/admission-cycles/components/application-detail-view/lib/application-detail-helpers';
+import { PEN_CURSOR } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import { InlineThreadBox } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/inline-thread-box';
 
@@ -11,44 +11,45 @@ interface CriterionDetailProps {
   annotateCounts: Record<string, number>;
   commentMode: boolean;
   composerText: string;
-  currentThreads: Array<{ fieldKey: string; fieldLabel: string; text: string; at: number }>;
+  currentThreads: Array<{ fieldKey: string; fieldLabel: string; text: string }>;
   evidenceFiles: any[];
   formAttributes: Record<string, unknown>;
   isLoadingFileId: string | null;
   onAnnotateField: (field: { key: string; label: string }) => void;
-  onCancelComposer: () => void;
-  onComposerTextChange: (text: string) => void;
+  onComposerCancel: () => void;
+  onComposerSave: () => void;
+  onComposerTextChange: (value: string) => void;
   onDeleteFieldThread: (fieldKey: string, indexInField: number) => void;
   onDownloadFile: (file: { fileId: string; originalName: string }) => void;
   onPreviewFile: (file: { fileId: string; originalName: string }) => void;
-  onSaveThread: () => void;
+  onSetDecisionHost: (el: HTMLDivElement | null) => void;
   selectedCriterion: any;
-  selectedSnap: Record<string, any>;
+  selectedSnap: any;
   threadsByField: Record<string, string[]>;
 }
 
-export function CriterionDetail(props: CriterionDetailProps) {
-  const {
-    activeAnnotateField,
-    annotateCounts,
-    commentMode,
-    composerText,
-    currentThreads,
-    evidenceFiles,
-    formAttributes,
-    isLoadingFileId,
-    onAnnotateField,
-    onCancelComposer,
-    onComposerTextChange,
-    onDeleteFieldThread,
-    onDownloadFile,
-    onPreviewFile,
-    onSaveThread,
-    selectedCriterion,
-    selectedSnap,
-    threadsByField,
-  } = props;
-
+// Chi tiết tiêu chí đang chọn (portal), tách từ application-detail-view.tsx.
+export function CriterionDetail({
+  activeAnnotateField,
+  annotateCounts,
+  commentMode,
+  composerText,
+  currentThreads,
+  evidenceFiles,
+  formAttributes,
+  isLoadingFileId,
+  onAnnotateField,
+  onComposerCancel,
+  onComposerSave,
+  onComposerTextChange,
+  onDeleteFieldThread,
+  onDownloadFile,
+  onPreviewFile,
+  onSetDecisionHost,
+  selectedCriterion,
+  selectedSnap,
+  threadsByField,
+}: CriterionDetailProps) {
   return (
     <div
       id="criterion-detail"
@@ -86,8 +87,8 @@ export function CriterionDetail(props: CriterionDetailProps) {
                 composerFieldKey={activeAnnotateField?.key ?? null}
                 composerText={composerText}
                 onComposerTextChange={onComposerTextChange}
-                onComposerSave={onSaveThread}
-                onComposerCancel={onCancelComposer}
+                onComposerSave={onComposerSave}
+                onComposerCancel={onComposerCancel}
                 threadsByField={threadsByField}
                 onDeleteThread={onDeleteFieldThread}
               />
@@ -197,7 +198,10 @@ export function CriterionDetail(props: CriterionDetailProps) {
                             disabled={isLoadingFileId === fileId}
                             onClick={(e) => {
                               e.stopPropagation();
-                              void onPreviewFile({ fileId, originalName: fileName });
+                              void onPreviewFile({
+                                fileId,
+                                originalName: fileName,
+                              });
                             }}
                             className="text-accent hover:border-accent-line hover:bg-accent-soft grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white transition-colors disabled:opacity-50"
                             title="Xem trực tiếp tệp"
@@ -213,7 +217,10 @@ export function CriterionDetail(props: CriterionDetailProps) {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              void onDownloadFile({ fileId, originalName: fileName });
+                              void onDownloadFile({
+                                fileId,
+                                originalName: fileName,
+                              });
                             }}
                             className="grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                             title="Tải về"
@@ -233,8 +240,8 @@ export function CriterionDetail(props: CriterionDetailProps) {
                             composerLabel={`Bình luận về ${fileFieldLabel}`}
                             className="mt-0 border-t-0 pt-0"
                             onComposerTextChange={onComposerTextChange}
-                            onComposerSave={onSaveThread}
-                            onComposerCancel={onCancelComposer}
+                            onComposerSave={onComposerSave}
+                            onComposerCancel={onComposerCancel}
                             onDeleteThread={(i) => onDeleteFieldThread(fileFieldKey, i)}
                           />
                         </div>
@@ -246,6 +253,8 @@ export function CriterionDetail(props: CriterionDetailProps) {
             )}
           </div>
         </section>
+
+        <div ref={onSetDecisionHost} />
       </div>
     </div>
   );
