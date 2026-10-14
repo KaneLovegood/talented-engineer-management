@@ -1,3 +1,5 @@
+import type { Readable } from 'node:stream';
+
 import type {
   CreditRegulationConfigResponse,
   CriterionScoringConfig,
@@ -96,6 +98,18 @@ export interface AchievementAttachmentResponse {
   duplicate?: boolean;
 }
 
+export interface UploadedFile {
+  path: string;
+  originalname: string;
+  size: number;
+}
+
+export interface EvidenceDownload {
+  stream: Readable;
+  mimeType: string;
+  originalName: string;
+}
+
 export interface StudentAchievementResponse {
   id: string;
   achievementType: AchievementTypeResponse;
@@ -184,6 +198,7 @@ export interface StudentApplicationResponse {
   totalScore?: number;
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: string;
+  outcomeStatus?: 'CLASS_ASSIGNED' | 'CONTINUED' | 'COMPLETED' | null;
   decisionReason?: string | null;
   attemptNumber: number;
   sourceApplicationId: string | null;
@@ -195,6 +210,23 @@ export interface StudentApplicationResponse {
   canReapply: boolean;
   submittedAt: string | null;
   updatedAt: string | null;
+  /**
+   * Số lần hồ sơ đã nộp bị sửa rồi nộp lại (0 với hồ sơ nộp mới).
+   * Giảng viên dùng cờ này để hiện nhãn "Nộp lại".
+   */
+  resubmitCount: number;
+  /** Thời điểm nộp lại gần nhất (null khi chưa từng nộp lại). */
+  lastResubmittedAt: string | null;
+  /** Tăng đúng một lần khi nộp thành công; 0 với dữ liệu trước revision. */
+  submissionRevision: number;
+  /** Tăng khi kết quả duyệt thay đổi; client duyệt gửi kèm để chống ghi đè. */
+  reviewRevision: number;
+  /** Chống tab cũ ghi đè bản nháp mới. */
+  draftRevision: number;
+  /** Quyền nộp/sửa do backend tính; frontend không tự suy luận. */
+  canSubmit: boolean;
+  canEdit: boolean;
+  blockedReasonCode: string | null;
   selections: Array<{
     criterionCode: string;
     achievementIds: string[];
@@ -205,6 +237,14 @@ export interface StudentApplicationResponse {
     items?: Array<Record<string, unknown>>;
   }>;
   applicationForm: Record<string, unknown> | null;
+  /**
+   * Bản nháp đang sửa, tách khỏi kết quả bản đã nộp. Null khi chưa từng lưu
+   * nháp sau lần nộp gần nhất.
+   */
+  draft: {
+    applicationForm: Record<string, unknown> | null;
+    selections: Array<{ achievementIds: string[]; criterionCode: string }>;
+  } | null;
   studyPlan?: Record<string, unknown> | null;
   applicationPdfFileId?: string | null;
   currentStepId?: string | null;

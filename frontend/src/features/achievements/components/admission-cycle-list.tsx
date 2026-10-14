@@ -13,7 +13,10 @@ import {
   admissionCyclesQueryOptions,
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
-import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
+import {
+  blockedReasonMessage,
+  deriveStudentApplicationState,
+} from '@/features/achievements/lib/student-application-state';
 import type {
   StudentAchievement,
   StudentApplication,
@@ -82,6 +85,11 @@ export function AdmissionCycleList({
   }, [applications]);
 
   const now = Date.now();
+  // Sinh viên đang có lớp KSTN không thấy đợt đầu vào như cơ hội có thể nộp
+  // (backend chặn); hiện banner giải thích, hồ sơ lịch sử vẫn xem được.
+  const hasCurrentClassAssignment = applications.some((application) =>
+    Boolean(application.enrollment?.classId),
+  );
 
   if (cyclesQuery.isLoading) {
     return <ApplicationSkeleton />;
@@ -177,6 +185,24 @@ export function AdmissionCycleList({
   // 3. Khi có danh sách đợt xét tuyển
   return (
     <div className="space-y-4">
+      {hasCurrentClassAssignment && (
+        <div
+          role="note"
+          className="rounded-xl border border-slate-300 bg-slate-100 p-4 text-xs leading-relaxed text-slate-700"
+        >
+          <strong className="font-bold text-slate-900">Bạn đang có lớp KSTN</strong> nên không thể
+          nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được ở mục Hồ sơ của tôi.
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <GraduationCap className="text-accent size-5" />
+            Đợt xét tuyển ({cycles.length})
+          </h2>
+        </div>
+      </div>
+
       <div className="grid gap-4">
         {cycles.map((cycle) => {
           const app = currentApplicationByCycleId.get(cycle.id) ?? null;
@@ -192,6 +218,8 @@ export function AdmissionCycleList({
           const isSubmitted = viewState.hasSubmittedSuccessfully;
           const isExpired = viewState.cycleClosed;
           const isIntakePaused = cycle.intakePaused === true && cycle.status === 'IN_PROGRESS';
+          const blockedMessage =
+            !isSubmitted && !hasDraft ? blockedReasonMessage(viewState.blockedReasonCode) : null;
           // Bỏ màn hình trung gian (tab xem tiêu chí): đưa sinh viên thẳng vào
           // form nộp hồ sơ (APPLY_STEPPER). Chỉ giữ tab tiêu chí khi form không
           // có gì để làm: đợt đã kết thúc mà chưa từng nộp, hoặc hồ sơ cá nhân
@@ -333,7 +361,7 @@ export function AdmissionCycleList({
                         type="button"
                         size="sm"
                         onClick={(e) => {
-                          if (!viewState.canReapply) {
+                          if (!viewState.canEdit) {
                             e.stopPropagation();
                             router.push(
                               `/dashboard/applications?id=${encodeURIComponent(app?.id || cycle.id)}&cycleId=${encodeURIComponent(cycle.id)}`,
@@ -342,7 +370,7 @@ export function AdmissionCycleList({
                         }}
                         className="bg-accent hover:bg-accent-strong mt-1 cursor-pointer text-white"
                       >
-                        {viewState.canReapply ? 'Chỉnh sửa hồ sơ' : 'Xem chi tiết'}
+                        {viewState.canEdit ? 'Chỉnh sửa hồ sơ' : 'Xem chi tiết'}
                       </Button>
                     </div>
                   ) : (
@@ -353,6 +381,11 @@ export function AdmissionCycleList({
                     >
                       {landsDirectlyInForm ? 'Nộp hồ sơ' : 'Xem tiêu chí'}
                     </Button>
+                  )}
+                  {blockedMessage && (
+                    <span className="max-w-xs text-right text-[11px] leading-relaxed text-slate-500">
+                      {blockedMessage}
+                    </span>
                   )}
                 </div>
               </div>

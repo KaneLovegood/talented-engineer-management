@@ -268,7 +268,10 @@ export function CriteriaAppraisalTableView({
       score?: number;
       isAutoScored: boolean;
     }) => {
-      return updateSingleCriterionScore(applicationId, criterionCode, { score, isAutoScored });
+      return updateSingleCriterionScore(applicationId, criterionCode, {
+        score,
+        isAutoScored,
+      });
     },
     onSuccess: (_, variables) => {
       notification.success('Đã lưu điểm thành công.');
@@ -833,9 +836,23 @@ export function CriteriaAppraisalTableView({
                           {submission?.achievementId ? (
                             <select
                               value={reviewStatus}
-                              disabled={!canApprove}
+                              disabled={
+                                !canApprove ||
+                                reviewStatus === 'APPROVED' ||
+                                row.applicationStatus !== 'PENDING'
+                              }
                               onChange={(e) => {
                                 const newStatus = e.target.value;
+                                if (newStatus === 'REJECTED' || newStatus === 'NEEDS_SUPPLEMENT') {
+                                  setViewingCriterionModal({
+                                    row,
+                                    criterion: activeCriterion,
+                                    submission,
+                                  });
+                                  setModalReviewStatus(newStatus);
+                                  setModalReviewComment('');
+                                  return;
+                                }
                                 if (submission.achievementId) {
                                   reviewAchievementMutation.mutate({
                                     applicationId: row.applicationId,
@@ -1440,7 +1457,12 @@ export function CriteriaAppraisalTableView({
                             </span>
                             <select
                               value={modalReviewStatus}
-                              disabled={!canApprove || reviewAchievementMutation.isPending}
+                              disabled={
+                                !canApprove ||
+                                reviewAchievementMutation.isPending ||
+                                viewingCriterionModal.row.applicationStatus !== 'PENDING' ||
+                                viewingCriterionModal.submission.reviewStatus === 'APPROVED'
+                              }
                               onChange={(e) => setModalReviewStatus(e.target.value)}
                               className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 shadow-2xs focus:outline-none"
                             >
@@ -1453,7 +1475,12 @@ export function CriteriaAppraisalTableView({
 
                           <div className="space-y-1.5">
                             <label className="text-[11px] font-medium text-slate-500">
-                              Ghi chú thẩm định (tuỳ chọn):
+                              Lý do thẩm định{' '}
+                              {modalReviewStatus === 'REJECTED' ||
+                              modalReviewStatus === 'NEEDS_SUPPLEMENT'
+                                ? '(bắt buộc)'
+                                : '(tuỳ chọn)'}
+                              :
                             </label>
                             <textarea
                               rows={2}
@@ -1479,7 +1506,14 @@ export function CriteriaAppraisalTableView({
                                     comment: modalReviewComment,
                                   });
                                 }}
-                                disabled={reviewAchievementMutation.isPending}
+                                disabled={
+                                  reviewAchievementMutation.isPending ||
+                                  viewingCriterionModal.row.applicationStatus !== 'PENDING' ||
+                                  viewingCriterionModal.submission.reviewStatus === 'APPROVED' ||
+                                  ((modalReviewStatus === 'REJECTED' ||
+                                    modalReviewStatus === 'NEEDS_SUPPLEMENT') &&
+                                    !modalReviewComment.trim())
+                                }
                                 className="h-8 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
                               >
                                 {reviewAchievementMutation.isPending ? (

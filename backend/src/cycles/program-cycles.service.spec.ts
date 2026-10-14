@@ -279,6 +279,7 @@ function createService(options?: {
     auditModel as never,
     { buildScopeFilter: jest.fn() } as never,
     achievementsService as never,
+    {} as never,
     enrollmentModel as never,
     { countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)) } as never,
   );

@@ -34,6 +34,25 @@ export class ApplicationAchievementEntity {
   @Prop({ default: null, trim: true, type: String })
   reviewerComment!: string | null;
 
+  /**
+   * Hash nội dung khai báo + fileId/checksum đã chuẩn hóa của bản đã nộp hiện
+   * hành. Bỏ URL tạm, thứ tự file, trạng thái/nhận xét review, timestamp.
+   */
+  @Prop({ default: null, type: String })
+  contentFingerprint!: string | null;
+
+  /** Dòng đang chờ duyệt lại sau một lần nộp lại (hiển thị nhãn Nộp lại). */
+  @Prop({ default: false, type: Boolean })
+  isResubmitted!: boolean;
+
+  /** submissionRevision đã làm dòng này chuyển về chờ duyệt. */
+  @Prop({ default: null, min: 0, type: Number })
+  lastChangedSubmissionRevision!: number | null;
+
+  /** submissionRevision của bản đã được duyệt gần nhất trên dòng này. */
+  @Prop({ default: null, min: 0, type: Number })
+  reviewedSubmissionRevision!: number | null;
+
   createdAt!: Date;
 }
 

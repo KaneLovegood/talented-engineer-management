@@ -1,0 +1,178 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+
+import { getCycleProposal } from '@/features/admission-cycles/api/admission-cycles.api';
+import { admissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
+import {
+  programClassesQueryOptions,
+  programCreationOptionsQueryOptions,
+  programDetailQueryOptions,
+} from '@/features/programs/hooks/programs.queries';
+import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
+
+// Queries + quyền + dữ liệu dẫn xuất của màn hình chi tiết chương trình,
+// tách từ program-detail-view.tsx (không đổi logic).
+export function useProgramDetailData(programId: string) {
+  const { canCreate, canUpdate, canDelete, user } = useRbac();
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+  const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+  const roleCodes = user?.roleCodes ?? [];
+  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') || isSystemAdmin;
+  const isAcademicAffairs =
+    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+    user?.permissions?.includes('PROGRAM_APPROVE') ||
+    isSystemAdmin;
+  const isFaculty =
+    roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') ||
+    roleCodes.includes('MAJOR_HEAD') ||
+    roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
+    roleCodes.includes('FACULTY_ADMINISTRATOR') ||
+    isSystemAdmin;
+
+  const programQuery = useQuery(programDetailQueryOptions(programId));
+  const classesQuery = useQuery(programClassesQueryOptions(programId));
+  const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
+
+  const program = programQuery.data;
+  const isActive = program?.status === 'ACTIVE';
+  const classes = useMemo(() => classesQuery.data ?? [], [classesQuery.data]);
+  const canEditProgram =
+    !!program &&
+    canUpdate('PROGRAM', {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+    });
+  const canDeleteProgram =
+    !!program &&
+    canDelete('PROGRAM', {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+    });
+  const canCreateCycle =
+    canCreate('PROGRAM_CYCLE', {
+      facultyCode: program?.facultyCode,
+      majorCode: program?.majorCode,
+    }) ||
+    canCreate('PROGRAM', {
+      facultyCode: program?.facultyCode,
+      majorCode: program?.majorCode,
+    });
+  const hasAnyAction = canEditProgram || canCreateCycle || canDeleteProgram;
+
+  // Cycles for this program
+  const cyclesQuery = useQuery(
+    admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id)),
+  );
+  const programCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
+
+  // Find active admission cycle (new admission or supplementary admission)
+  const activeAdmissionCycle = useMemo(() => {
+    return (
+      programCycles.find(
+        (c) => c.type === 'ADMISSION' && (c.status === 'IN_PROGRESS' || c.status === 'DRAFT'),
+      ) ??
+      programCycles.find((c) => c.type === 'ADMISSION') ??
+      null
+    );
+  }, [programCycles]);
+
+  const primaryCycle = activeAdmissionCycle ?? programCycles[0];
+
+  // Proposal query & Program-level approval workflow states
+  const proposalQuery = useQuery({
+    enabled: Boolean(primaryCycle?.id),
+    queryKey: ['program-cycles', primaryCycle?.id, 'proposal'],
+    queryFn: () => getCycleProposal(primaryCycle!.id),
+  });
+
+  const proposalDetail = proposalQuery.data;
+  const proposalStatus = proposalDetail?.proposal?.status || 'DRAFT';
+
+  // Capabilities
+  const canManageClasses = useMemo(() => {
+    if (!user || !program) {
+      return false;
+    }
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return true;
+    }
+    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
+      return true;
+    }
+    if (
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
+      user.programIds?.includes(program.id)
+    ) {
+      return true;
+    }
+    return false;
+  }, [user, program]);
+
+  const assignedCoordinators = useMemo(() => {
+    if (!program || !coordinatorsQuery.data) {
+      return [];
+    }
+    return coordinatorsQuery.data.filter((c) => c.programIds?.includes(program.id));
+  }, [program, coordinatorsQuery.data]);
+
+  // Options Query for faculties and majors (System Admin)
+  const optionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled: isSystemAdmin,
+  });
+
+  const faculties = optionsQuery.data?.faculties;
+
+  const majors = optionsQuery.data?.majors;
+
+  const capacityStats = useMemo(() => {
+    const totalEnrolled = classes.reduce((sum, c) => sum + (c.memberCount || 0), 0);
+    const classesCapacity = classes.reduce((sum, c) => sum + (c.capacity || 0), 0);
+    const totalCapacity = classesCapacity;
+    const availableSeats =
+      totalCapacity !== null ? Math.max(0, totalCapacity - totalEnrolled) : null;
+    return {
+      availableSeats,
+      totalCapacity,
+      totalEnrolled,
+    };
+  }, [classes]);
+
+  return {
+    activeAdmissionCycle,
+    assignedCoordinators,
+    canCreateCycle,
+    canDeleteProgram,
+    canEditProgram,
+    canManageClasses,
+    capacityStats,
+    classes,
+    classesQuery,
+    coordinatorsQuery,
+    cyclesQuery,
+    faculties,
+    hasAnyAction,
+    isAcademicAffairs,
+    isActive,
+    isFaculty,
+    isSchoolLeadership,
+    isStudent,
+    isSystemAdmin,
+    majors,
+    optionsQuery,
+    primaryCycle,
+    program,
+    programCycles,
+    programQuery,
+    proposalDetail,
+    proposalQuery,
+    proposalStatus,
+    roleCodes,
+    user,
+  };
+}
+
+export type ProgramDetailData = ReturnType<typeof useProgramDetailData>;

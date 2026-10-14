@@ -500,24 +500,43 @@ function CriterionIcon({ code, className }: { code: string; className?: string }
   return <Icon className={className} />;
 }
 
+export interface CriterionSupplementInfo {
+  evidenceCount: number;
+  comments: string[];
+}
+
 export function AchievementSelector({
   achievements,
   criterion,
   cycleId,
   disabled,
+  immutableIds = [],
   selectedIds,
   onChange,
   isExpanded: isExpandedProp,
   onToggleExpand,
+  supplement,
+  singleSelect,
 }: {
   achievements: StudentAchievement[];
   criterion: ActiveCycleCriterion;
   cycleId: string;
   disabled: boolean;
+  immutableIds?: string[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
   isExpanded?: boolean;
   onToggleExpand?: () => void;
+  /**
+   * Thông tin bổ sung do giảng viên yêu cầu. Khi có, header hiện nhãn
+   * "Cần bổ sung", trỏ/chạm vào nhãn sẽ hiện nhận xét của giảng viên.
+   */
+  supplement?: CriterionSupplementInfo | null;
+  /**
+   * Chỉ cho chọn đúng 1 minh chứng (dùng cho tiêu chí cần bổ sung:
+   * nộp lại minh chứng mới thay cho minh chứng cũ).
+   */
+  singleSelect?: boolean;
 }) {
   const [previewFile, setPreviewFile] = useState<{
     fileId: string;
@@ -613,6 +632,13 @@ export function AchievementSelector({
     if (disabled) {
       return;
     }
+    if (
+      immutableIds.includes(id) ||
+      (singleSelect && selectedIds.some((selectedId) => immutableIds.includes(selectedId)))
+    ) {
+      notification.error('Thành tích đã duyệt đạt không thể thay đổi.');
+      return;
+    }
     const ach = achievements.find((item) => item.id === id);
     if (ach && !selectedIds.includes(id)) {
       const check = isAchievementBelowFloor(ach, criterion);
@@ -622,6 +648,14 @@ export function AchievementSelector({
         );
         return;
       }
+    }
+    // Chế độ bổ sung: mỗi tiêu chí chỉ giữ đúng 1 minh chứng, bấm vào
+    // minh chứng khác sẽ thay thế (không cho bỏ trống).
+    if (singleSelect) {
+      if (!selectedIds.includes(id)) {
+        onChange([id]);
+      }
+      return;
     }
     if (selectedIds.includes(id)) {
       onChange(selectedIds.filter((item) => item !== id));
@@ -682,6 +716,52 @@ export function AchievementSelector({
               >
                 {criterion.isMandatory ? '★ Bắt buộc khai báo' : 'Tùy chọn khai báo'}
               </span>
+              {supplement && !disabled && (
+                <span
+                  tabIndex={0}
+                  role="note"
+                  aria-label={`Tiêu chí cần bổ sung ${supplement.evidenceCount} minh chứng. ${
+                    supplement.comments.length > 0
+                      ? `Nhận xét của giảng viên: ${supplement.comments.join('; ')}`
+                      : 'Giảng viên yêu cầu nộp lại minh chứng mới.'
+                  }`}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.stopPropagation();
+                    }
+                  }}
+                  className="group/supplement relative inline-flex cursor-help items-center gap-1 rounded-full border border-orange-300 bg-orange-50 px-2.5 py-0.5 text-[11px] font-bold text-orange-800 outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                >
+                  <AlertCircle className="size-3" />
+                  Cần bổ sung
+                  {supplement.evidenceCount > 0 ? ` (${supplement.evidenceCount})` : ''}
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full left-0 z-20 mt-1.5 w-64 rounded-lg border border-orange-200 bg-white p-2.5 text-left font-normal whitespace-normal opacity-0 shadow-lg transition-opacity duration-150 group-focus-within/supplement:opacity-100 group-hover/supplement:opacity-100"
+                  >
+                    <span className="block text-[11px] font-bold text-orange-900">
+                      Nhận xét của giảng viên:
+                    </span>
+                    {supplement.comments.length > 0 ? (
+                      <span className="mt-1 block space-y-1">
+                        {supplement.comments.map((comment, index) => (
+                          <span
+                            key={`${criterion.code}-supplement-tip-${index}`}
+                            className="block rounded-md bg-orange-50 p-1.5 text-xs leading-relaxed text-orange-950"
+                          >
+                            {comment}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="mt-1 block text-xs leading-relaxed text-orange-900">
+                        Giảng viên yêu cầu nộp lại minh chứng mới cho tiêu chí này.
+                      </span>
+                    )}
+                  </span>
+                </span>
+              )}
             </div>
 
             {/* Quick Preview Subtitle */}
@@ -811,7 +891,9 @@ export function AchievementSelector({
               {!disabled && (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                   <span className="text-xs font-semibold text-slate-600">
-                    Chọn minh chứng phù hợp ({matchingAchievements.length} khả dụng):
+                    {singleSelect
+                      ? `Chọn 1 minh chứng phù hợp (${matchingAchievements.length} khả dụng):`
+                      : `Chọn minh chứng phù hợp (${matchingAchievements.length} khả dụng):`}
                   </span>
                   <button
                     type="button"
@@ -898,8 +980,11 @@ export function AchievementSelector({
                               onClick={(e) => e.stopPropagation()}
                             >
                               <input
-                                type="checkbox"
-                                disabled={disabled || isBelowFloor}
+                                type={singleSelect ? 'radio' : 'checkbox'}
+                                name={`criterion-${criterion.code}`}
+                                disabled={
+                                  disabled || isBelowFloor || immutableIds.includes(achievement.id)
+                                }
                                 checked={selected && !isBelowFloor}
                                 onChange={() => {
                                   if (isBelowFloor) {
@@ -907,8 +992,8 @@ export function AchievementSelector({
                                   }
                                   toggleSelect(achievement.id);
                                 }}
-                                className={`accent-accent size-4 rounded ${
-                                  disabled || isBelowFloor
+                                className={`accent-accent size-4 ${singleSelect ? '' : 'rounded'} ${
+                                  disabled || isBelowFloor || immutableIds.includes(achievement.id)
                                     ? 'cursor-not-allowed opacity-40'
                                     : 'cursor-pointer'
                                 }`}

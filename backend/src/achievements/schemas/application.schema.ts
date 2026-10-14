@@ -10,6 +10,7 @@ export const APPLICATION_STATUSES = [
   'NEEDS_SUPPLEMENT',
   'APPROVED',
   'REJECTED',
+  // Legacy persisted values are retained for migration/rollback compatibility.
   'CLASS_ASSIGNED',
   'CONTINUED',
   'COMPLETED',
@@ -58,6 +59,25 @@ export class AttachedAchievement {
   @Prop({ default: null, trim: true, type: String })
   reviewerComment!: string | null;
 
+  /**
+   * Hash nội dung khai báo + fileId/checksum đã chuẩn hóa của bản đã nộp hiện
+   * hành. Bỏ URL tạm, thứ tự file, trạng thái/nhận xét review, timestamp.
+   */
+  @Prop({ default: null, type: String })
+  contentFingerprint!: string | null;
+
+  /** Dòng đang chờ duyệt lại sau một lần nộp lại (hiển thị nhãn Nộp lại). */
+  @Prop({ default: false, type: Boolean })
+  isResubmitted!: boolean;
+
+  /** submissionRevision đã làm dòng này chuyển về chờ duyệt. */
+  @Prop({ default: null, min: 0, type: Number })
+  lastChangedSubmissionRevision!: number | null;
+
+  /** submissionRevision của bản đã được duyệt gần nhất trên dòng này. */
+  @Prop({ default: null, min: 0, type: Number })
+  reviewedSubmissionRevision!: number | null;
+
   @Prop({ default: () => new Date(), type: Date })
   createdAt!: Date;
 }
@@ -102,6 +122,9 @@ export class ApplicationEntity {
     type: String,
   })
   status!: ApplicationStatus;
+
+  @Prop({ default: null, enum: ['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'], type: String })
+  outcomeStatus!: 'CLASS_ASSIGNED' | 'CONTINUED' | 'COMPLETED' | null;
 
   /**
    * totalScore: Decimal128 persistence, DTO/response luôn number qua mapper
@@ -160,6 +183,46 @@ export class ApplicationEntity {
 
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
+
+  /**
+   * Số lần sinh viên sửa hồ sơ ĐÃ nộp rồi nộp lại (kể cả nộp lại bổ sung).
+   * Nộp lần đầu luôn là 0; giảng viên dùng cờ này để hiện nhãn "Nộp lại".
+   */
+  @Prop({ default: 0, min: 0, type: Number })
+  resubmitCount!: number;
+
+  /** Lần nộp lại gần nhất (null khi chưa từng nộp lại). */
+  @Prop({ default: null, type: Date })
+  lastResubmittedAt!: Date | null;
+
+  /**
+   * Tăng đúng một lần khi nộp thành công; không tăng khi lưu nháp hoặc duyệt.
+   * Client gửi `expectedSubmissionRevision` để chống ghi đè bản mới.
+   */
+  @Prop({ default: 0, min: 0, type: Number })
+  submissionRevision!: number;
+
+  /**
+   * Tăng khi kết quả duyệt thay đổi; dùng chống ghi đè giữa nhiều GV hoặc khi
+   * chốt kết quả (`expectedReviewRevision`).
+   */
+  @Prop({ default: 0, min: 0, type: Number })
+  reviewRevision!: number;
+
+  /** Chống tab sinh viên cũ ghi đè bản nháp mới (`expectedDraftRevision`). */
+  @Prop({ default: 0, min: 0, type: Number })
+  draftRevision!: number;
+
+  /**
+   * Selection nháp độc lập với bản đã nộp. `application_achievements` giữ bản
+   * đã nộp hiện hành để lưu nháp không hủy quyết định và không thay đổi dữ
+   * liệu giảng viên đang xem.
+   */
+  @Prop({ default: null, type: Object })
+  draftSelections!: Array<{ achievementIds: string[]; criterionCode: string }> | null;
+
+  @Prop({ default: null, type: Object })
+  draftApplicationForm!: Record<string, unknown> | null;
 
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;

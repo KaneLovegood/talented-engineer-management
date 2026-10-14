@@ -1,6 +1,7 @@
 import type { AuthUser } from '../auth/auth.types';
 import { AuthorizationEngineService } from '../auth/authorization-engine.service';
 import { AchievementsService } from './achievements.service';
+import { StudentAchievementService } from './services/student-achievement.service';
 
 describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
   describe('AuthorizationEngineService: evaluate() query count', () => {
@@ -186,24 +187,26 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         {} as any, // 5: achievementHistoryModel
         mockApplicationModel as any, // 6: applicationModel
         {} as any, // 7: applicationAchievementModel
-        {} as any, // 8: applicationTransitionModel
-        {} as any, // 9: evaluationCycleModel
-        {} as any, // 10: programModel
-        mockCriterionModel as any, // 11: criterionModel
-        {} as any, // 12: ruleSetModel
-        mockRuleSetVersionModel as any, // 13: ruleSetVersionModel
-        {} as any, // 14: attributesValidator
-        {} as any, // 15: editPolicy
-        {} as any, // 16: minioStorageService
-        mockConfigService as any, // 17: configService
-        {} as any, // 18: authUserModel
-        {} as any, // 19: facultyModel
-        {} as any, // 20: majorModel
-        {} as any, // 21: auditModel
-        {} as any, // 22: programEnrollmentModel
-        {} as any, // 23: notificationsService
-        {} as any, // 24: enrollmentsService
-        {} as any, // 25: studentModel
+        {} as any, // 8: applicationSubmissionModel
+        {} as any, // 9: studentSubmissionLockModel
+        {} as any, // 10: applicationTransitionModel
+        {} as any, // 11: evaluationCycleModel
+        {} as any, // 12: programModel
+        mockCriterionModel as any, // 13: criterionModel
+        {} as any, // 14: ruleSetModel
+        mockRuleSetVersionModel as any, // 15: ruleSetVersionModel
+        {} as any, // 16: attributesValidator
+        {} as any, // 17: editPolicy
+        {} as any, // 18: minioStorageService
+        mockConfigService as any, // 19: configService
+        {} as any, // 20: authUserModel
+        {} as any, // 21: facultyModel
+        {} as any, // 22: majorModel
+        {} as any, // 23: auditModel
+        {} as any, // 24: programEnrollmentModel
+        {} as any, // 25: notificationsService
+        {} as any, // 26: enrollmentsService
+        {} as any, // 27: studentModel
       );
 
       // 1. Without preloaded options (Baseline): 3 queries
@@ -283,33 +286,20 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         get: jest.fn().mockReturnValue(null),
       };
 
-      const service = new AchievementsService(
-        {} as any, // 0: connection
-        mockAchTypeModel as any, // 1: achievementTypeModel
-        {} as any, // 2: studentAchievementModel
-        mockFileModel as any, // 3: fileModel
-        mockAchFileModel as any, // 4: achievementFileModel
-        {} as any, // 5: achievementHistoryModel
-        mockApplicationModel as any, // 6: applicationModel
-        mockAppAchModel as any, // 7: applicationAchievementModel
-        {} as any, // 8: applicationTransitionModel
-        {} as any, // 9: evaluationCycleModel
-        {} as any, // 10: programModel
-        {} as any, // 11: criterionModel
-        {} as any, // 12: ruleSetModel
-        {} as any, // 13: ruleSetVersionModel
-        {} as any, // 14: attributesValidator
-        {} as any, // 15: editPolicy
-        {} as any, // 16: minioStorageService
-        mockConfigService as any, // 17: configService
-        {} as any, // 18: authUserModel
-        {} as any, // 19: facultyModel
-        {} as any, // 20: majorModel
-        {} as any, // 21: auditModel
-        {} as any, // 22: programEnrollmentModel
-        {} as any, // 23: notificationsService
-        {} as any, // 24: enrollmentsService
-        {} as any, // 25: studentModel
+      const service = new StudentAchievementService(
+        {} as any, // studentAchievementModel
+        mockAchFileModel as any, // achievementFileModel
+        mockAppAchModel as any, // applicationAchievementModel
+        mockApplicationModel as any, // applicationModel
+        mockFileModel as any, // fileModel
+        mockAchTypeModel as any, // achievementTypeModel
+        {
+          mapType: (type: any) => ({
+            id: String(type._id),
+            code: type.code,
+            name: type.name,
+          }),
+        } as any, // achievementTypes
       );
 
       const achievements = [
@@ -435,24 +425,26 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         {} as any, // 5: achievementHistoryModel
         mockApplicationModel as any, // 6: applicationModel
         {} as any, // 7: applicationAchievementModel
-        {} as any, // 8: applicationTransitionModel
-        mockEvaluationCycleModel as any, // 9: evaluationCycleModel
-        mockProgramModel as any, // 10: programModel
-        {} as any, // 11: criterionModel
-        {} as any, // 12: ruleSetModel
-        {} as any, // 13: ruleSetVersionModel
-        {} as any, // 14: attributesValidator
-        {} as any, // 15: editPolicy
-        {} as any, // 16: minioStorageService
-        mockConfigService as any, // 17: configService
-        mockAuthUserModel as any, // 18: authUserModel
-        {} as any, // 19: facultyModel
-        {} as any, // 20: majorModel
-        {} as any, // 21: auditModel
-        mockProgramEnrollmentModel as any, // 22: programEnrollmentModel
-        {} as any, // 23: notificationsService
-        {} as any, // 24: enrollmentsService
-        {} as any, // 25: studentModel
+        {} as any, // 8: applicationSubmissionModel
+        {} as any, // 9: studentSubmissionLockModel
+        {} as any, // 10: applicationTransitionModel
+        mockEvaluationCycleModel as any, // 11: evaluationCycleModel
+        mockProgramModel as any, // 12: programModel
+        {} as any, // 13: criterionModel
+        {} as any, // 14: ruleSetModel
+        {} as any, // 15: ruleSetVersionModel
+        {} as any, // 16: attributesValidator
+        {} as any, // 17: editPolicy
+        {} as any, // 18: minioStorageService
+        mockConfigService as any, // 19: configService
+        mockAuthUserModel as any, // 20: authUserModel
+        {} as any, // 21: facultyModel
+        {} as any, // 22: majorModel
+        {} as any, // 23: auditModel
+        mockProgramEnrollmentModel as any, // 24: programEnrollmentModel
+        {} as any, // 25: notificationsService
+        {} as any, // 26: enrollmentsService
+        {} as any, // 27: studentModel
       );
 
       const reviewerUser: AuthUser = {

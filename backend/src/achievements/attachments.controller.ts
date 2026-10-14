@@ -21,8 +21,12 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { AchievementAttachmentResponse } from './achievement.types';
-import { AchievementsService, type UploadedFile as EvidenceUpload } from './achievements.service';
+import type {
+  AchievementAttachmentResponse,
+  UploadedFile as EvidenceUpload,
+} from './achievement.types';
+import { AchievementEvidenceService } from './services/achievement-evidence.service';
+import { AchievementFileStorageService } from './services/achievement-file-storage.service';
 
 const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
 
@@ -30,7 +34,10 @@ const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
 @ApiBearerAuth('bearer-auth')
 @Controller('attachments')
 export class AttachmentsController {
-  constructor(private readonly achievements: AchievementsService) {}
+  constructor(
+    private readonly fileStorage: AchievementFileStorageService,
+    private readonly evidence: AchievementEvidenceService,
+  ) {}
 
   @Post()
   @UseInterceptors(
@@ -53,7 +60,7 @@ export class AttachmentsController {
         message: 'Vui lòng chọn tệp minh chứng.',
       });
     }
-    return this.achievements.storeAttachment(user, file);
+    return this.fileStorage.storeAttachment(user, file);
   }
 
   @Get(':attachmentId/download')
@@ -62,7 +69,7 @@ export class AttachmentsController {
     @Param('attachmentId', new ParseUUIDPipe({ version: '7' })) attachmentId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    const file = await this.achievements.getOwnedAttachmentDownload(user, attachmentId);
+    const file = await this.evidence.getOwnedAttachmentDownload(user, attachmentId);
     response.setHeader('Content-Type', file.mimeType);
     response.setHeader(
       'Content-Disposition',

@@ -135,6 +135,10 @@ export interface ActiveCycle {
   endedAt?: string | null;
   endReason?: string | null;
   applicationFormTemplate?: ApplicationFormTemplateConfig | null;
+  /** Quyền nộp/sửa do backend tính cho đợt này (null khi client cũ chưa có). */
+  canSubmit?: boolean;
+  canEdit?: boolean;
+  blockedReasonCode?: string | null;
   scoringRuleSet: {
     id: string;
     code: string;
@@ -157,6 +161,35 @@ export const APPLICATION_STATUSES = [
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export type ApplicationOutcomeStatus = 'CLASS_ASSIGNED' | 'CONTINUED' | 'COMPLETED';
+
+/** Mã lỗi nghiệp vụ cho luồng nộp/nộp lại/duyệt có revision. */
+export type ApplicationSubmissionErrorCode =
+  | 'APPLICATION_SUBMISSION_CHANGED'
+  | 'APPLICATION_REVIEW_CHANGED'
+  | 'RESUBMISSION_CONFIRMATION_REQUIRED'
+  | 'APPLICATION_NO_CHANGES'
+  | 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT'
+  | 'APPLICATION_NOT_SUBMITTABLE'
+  | 'APPLICATION_NOT_APPROVED_FOR_ENROLLMENT';
+
+export interface SubmitApplicationInput {
+  expectedDraftRevision?: number;
+  expectedSubmissionRevision?: number;
+  resubmitAchievementIds?: string[];
+  acknowledgeInvalidation?: boolean;
+}
+
+export interface ReviewApplicationInput {
+  expectedSubmissionRevision?: number;
+  expectedReviewRevision?: number;
+}
+
+export interface ApplicationRevision {
+  reviewRevision: number;
+  submissionRevision: number;
+  submittedAt: string | null;
+}
 
 export interface StudentApplicationSelection {
   criterionCode: string;
@@ -166,6 +199,20 @@ export interface StudentApplicationSelection {
   isMandatory?: boolean;
   score?: number;
   items?: Array<Record<string, unknown>>;
+}
+
+export interface StudentApplicationSelectionItem {
+  id: string;
+  sourceAchievementId: string;
+  criterionCode: string;
+  reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+  reviewerComment?: string | null;
+  /** Dòng đang chờ duyệt lại sau một lần nộp lại. */
+  isResubmitted?: boolean;
+  lastChangedSubmissionRevision?: number | null;
+  reviewedSubmissionRevision?: number | null;
+  score?: number;
+  snapshot?: Record<string, unknown>;
 }
 
 export interface StudentApplication {
@@ -185,6 +232,7 @@ export interface StudentApplication {
   totalScore?: number;
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: ApplicationStatus;
+  outcomeStatus?: ApplicationOutcomeStatus | null;
   decisionReason?: string | null;
   /** Evaluation round inside the cycle. 0 means the student never applied. */
   attemptNumber: number;
@@ -194,6 +242,28 @@ export interface StudentApplication {
   hasSubmittedSuccessfully: boolean;
   /** False once the cycle's single re-application has already been used. */
   canReapply: boolean;
+  /**
+   * Số lần hồ sơ đã nộp bị sửa rồi nộp lại (0 với hồ sơ nộp mới).
+   * Giảng viên dùng cờ này để hiện nhãn "Nộp lại".
+   */
+  resubmitCount: number;
+  /** Thời điểm nộp lại gần nhất (null khi chưa từng nộp lại). */
+  lastResubmittedAt: string | null;
+  /** Tăng đúng một lần khi nộp thành công; 0 với dữ liệu trước revision. */
+  submissionRevision: number;
+  /** Tăng khi kết quả duyệt thay đổi; client duyệt gửi kèm để chống ghi đè. */
+  reviewRevision: number;
+  /** Chống tab cũ ghi đè bản nháp mới. */
+  draftRevision: number;
+  /** Quyền nộp/sửa do backend tính; vắng mặt với dữ liệu cache cũ. */
+  canSubmit?: boolean;
+  canEdit?: boolean;
+  blockedReasonCode?: string | null;
+  /** Bản nháp đang sửa, tách khỏi kết quả bản đã nộp. */
+  draft?: {
+    applicationForm: Record<string, unknown> | null;
+    selections: Array<{ achievementIds: string[]; criterionCode: string }>;
+  } | null;
   currentStepId?: string | null;
   lastSavedAt?: string | null;
   submittedAt: string | null;

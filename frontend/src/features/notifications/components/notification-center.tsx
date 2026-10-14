@@ -106,7 +106,17 @@ export function NotificationBell() {
     }
     setIsOpen(false);
 
-    if (
+    // Hồ sơ sinh viên (kể cả yêu cầu bổ sung) luôn mở thẳng chi tiết hồ sơ
+    // để sinh viên thấy ngay tiêu chí cần bổ sung và nộp lại minh chứng.
+    if (notif.data?.applicationId) {
+      const appId = String(notif.data.applicationId);
+      const cycleId = notif.data?.cycleId ? String(notif.data.cycleId) : null;
+      router.push(
+        cycleId
+          ? `/dashboard/applications?id=${encodeURIComponent(appId)}&cycleId=${encodeURIComponent(cycleId)}`
+          : '/dashboard/applications',
+      );
+    } else if (
       notif.data?.classId ||
       notif.type === 'STUDENT_ADDED_TO_CLASS' ||
       notif.type === 'STUDENT_REMOVED_FROM_CLASS'
@@ -125,8 +135,6 @@ export function NotificationBell() {
       );
     } else if (notif.data?.cycleId) {
       router.push(`/dashboard/admission-cycles/${notif.data.cycleId}`);
-    } else if (notif.data?.applicationId) {
-      router.push('/dashboard/applications');
     }
   };
 
@@ -216,6 +224,16 @@ function NotificationItem({
   onMarkRead: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const message = notification.message || '';
+  const supplementItems = Array.isArray(notification.data?.supplementItems)
+    ? (notification.data.supplementItems as unknown[]).map(String)
+    : [];
+  const isSupplement = notification.type === 'APPLICATION_NEEDS_SUPPLEMENT';
+  // Chỉ hiện nút mở rộng khi nội dung dài hoặc có nhiều dòng / danh sách bổ sung.
+  const isLongMessage =
+    message.length > 110 || message.includes('\n') || supplementItems.length > 1;
+
   return (
     <li
       onClick={onClick}
@@ -226,7 +244,7 @@ function NotificationItem({
     >
       <div className="flex items-start gap-2.5">
         {!notification.read && <span className="bg-accent mt-1.5 size-2 shrink-0 rounded-full" />}
-        <div className="flex-1 space-y-0.5">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <p
             className={cn(
               'text-sm',
@@ -235,8 +253,45 @@ function NotificationItem({
           >
             {notification.title}
           </p>
-          <p className="line-clamp-2 text-xs text-slate-500">{notification.message}</p>
-          <p className="text-[10px] text-slate-400">{relativeTime(notification.createdAt)}</p>
+          <p
+            className={cn(
+              'text-xs whitespace-pre-line text-slate-500',
+              !expanded && 'line-clamp-2',
+            )}
+          >
+            {message}
+          </p>
+          {isSupplement && supplementItems.length > 0 && expanded && (
+            <ul className="mt-1 space-y-0.5 rounded-lg border border-orange-200/70 bg-orange-50/70 p-2 text-[11px] leading-relaxed text-orange-900">
+              {supplementItems.map((item) => (
+                <li key={item} className="flex gap-1.5">
+                  <span aria-hidden="true">•</span>
+                  <span className="min-w-0 flex-1">{item}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] text-slate-400">{relativeTime(notification.createdAt)}</p>
+            {isLongMessage && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpanded((prev) => !prev);
+                }}
+                aria-expanded={expanded}
+                className="text-accent hover:bg-accent/10 rounded px-1 py-0.5 text-[11px] font-semibold transition-colors"
+              >
+                {expanded ? 'Thu gọn' : 'Xem thêm'}
+              </button>
+            )}
+            {isSupplement && !expanded && supplementItems.length > 0 && (
+              <span className="rounded-full border border-orange-200 bg-orange-50 px-1.5 py-px text-[10px] font-semibold text-orange-700">
+                {supplementItems.length} tiêu chí
+              </span>
+            )}
+          </div>
         </div>
 
         <button

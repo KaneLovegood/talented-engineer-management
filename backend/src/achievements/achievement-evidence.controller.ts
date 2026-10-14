@@ -4,13 +4,13 @@ import type { Response } from 'express';
 
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { AchievementsService } from './achievements.service';
+import { AchievementEvidenceService } from './services/achievement-evidence.service';
 
 @ApiTags('Achievement Evidence')
 @ApiBearerAuth('bearer-auth')
 @Controller('achievement-evidence')
 export class AchievementEvidenceController {
-  constructor(private readonly achievementsService: AchievementsService) {}
+  constructor(private readonly evidence: AchievementEvidenceService) {}
 
   @Get(':fileId/download')
   async download(
@@ -18,7 +18,7 @@ export class AchievementEvidenceController {
     @Param('fileId', new ParseUUIDPipe({ version: '7' })) fileId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    const file = await this.achievementsService.getEvidenceDownload(user, fileId);
+    const file = await this.evidence.getEvidenceDownload(user, fileId);
     response.setHeader('Content-Type', file.mimeType);
     response.setHeader(
       'Content-Disposition',
@@ -32,6 +32,6 @@ export class AchievementEvidenceController {
     @CurrentUser() user: AuthUser,
     @Param('fileId', new ParseUUIDPipe({ version: '7' })) fileId: string,
   ): Promise<null> {
-    return this.achievementsService.deleteEvidence(user, fileId);
+    return this.evidence.deleteEvidence(user, fileId);
   }
 }

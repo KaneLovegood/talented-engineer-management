@@ -42,7 +42,7 @@ export function PageHeader({
         )}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-bold text-slate-900 sm:text-lg">{title}</h1>
+            <h1 className="text-accent text-base font-bold sm:text-lg">{title}</h1>
             {badge}
           </div>
           {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}

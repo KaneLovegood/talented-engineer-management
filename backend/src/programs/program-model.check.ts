@@ -186,8 +186,9 @@ async function check() {
       { returnDocument: 'after' },
     );
     await classRepository.deleteClass('target', 'program');
-    const { AchievementsService } = await import('../achievements/achievements.service.js');
-    const mapper = Object.assign(Object.create(AchievementsService.prototype), {
+    const { ApplicationViewService } =
+      await import('../achievements/services/application-view.service.js');
+    const mapper = Object.assign(Object.create(ApplicationViewService.prototype), {
       applicationAchievementModel: {
         find: () => ({
           sort() {

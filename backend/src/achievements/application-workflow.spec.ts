@@ -1,6 +1,8 @@
 import {
   canStartAnotherAttempt,
+  canSubmitApplication,
   hasSubmittedSuccessfully,
+  IN_PLACE_RESUBMITTABLE_STATUSES,
   isValidSubmittedAt,
   MAX_APPLICATION_ATTEMPTS_PER_CYCLE,
   RESUBMITTABLE_APPLICATION_STATUSES,
@@ -60,18 +62,37 @@ describe('attempt ceiling', () => {
 describe('resubmittable statuses', () => {
   it('covers only in-progress statuses that may be corrected and sent again', () => {
     expect([...RESUBMITTABLE_APPLICATION_STATUSES].sort()).toEqual(
-      ['NEEDS_SUPPLEMENT', 'PENDING'].sort(),
+      ['NEEDS_SUPPLEMENT', 'PENDING', 'REJECTED'].sort(),
     );
   });
 
-  it('only persists the criteria-resubmission predicate for statuses that require it', () => {
-    expect(submissionPermissionFilter({ status: 'DRAFT' })).toEqual({});
-    expect(submissionPermissionFilter({ status: 'NEEDS_SUPPLEMENT' })).toEqual({});
-    expect(
-      submissionPermissionFilter({
-        requiresCriteriaResubmission: true,
-        status: 'PENDING',
-      }),
-    ).toEqual({ requiresCriteriaResubmission: true });
+  it('lets a submitted record be corrected and resubmitted without extra flags', () => {
+    expect(submissionPermissionFilter()).toEqual({});
+  });
+
+  it('allows submitting drafts, supplements and submitted records awaiting review', () => {
+    expect(canSubmitApplication({ status: 'DRAFT' })).toBe(true);
+    expect(canSubmitApplication({ status: 'NEEDS_SUPPLEMENT' })).toBe(true);
+    // Sinh viên được sửa hồ sơ đã nộp (VD: thêm thành tích mới) rồi nộp lại;
+    // backend đánh dấu resubmitCount để giảng viên thấy nhãn "Nộp lại".
+    expect(canSubmitApplication({ status: 'PENDING' })).toBe(true);
+    expect(canSubmitApplication({ status: 'PENDING', requiresCriteriaResubmission: true })).toBe(
+      true,
+    );
+  });
+
+  it('allows correction of rejected and supplement records but not approved records', () => {
+    for (const status of ['NEEDS_SUPPLEMENT', 'REJECTED']) {
+      expect(canSubmitApplication({ status })).toBe(true);
+    }
+    expect(canSubmitApplication({ status: 'APPROVED' })).toBe(false);
+    expect(IN_PLACE_RESUBMITTABLE_STATUSES).toEqual(['PENDING', 'NEEDS_SUPPLEMENT', 'REJECTED']);
+  });
+
+  it('keeps confirmed records unsubmittable', () => {
+    // CLASS_ASSIGNED/CONTINUED/COMPLETED không thuộc tập SV được tự mở lại.
+    for (const status of ['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED']) {
+      expect(canSubmitApplication({ status })).toBe(false);
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { isRolePermissionsMigrated } from '../auth/schemas/role.schema';
 import { RolesService } from '../roles/roles.service';
-import { AchievementsService } from './achievements.service';
+import { ApplicationMaintenanceService } from './services/application-maintenance.service';
 
 describe('Stage 4 — Data Integrity & Dual-Write Reconciliation', () => {
   describe('RolesService Reconciliation & Transaction Safety', () => {
@@ -232,9 +232,11 @@ describe('Stage 4 — Data Integrity & Dual-Write Reconciliation', () => {
         applicationAchievementModel: mockAppAchievementModel,
         connection: mockConnection,
       };
-      // Bind method from AchievementsService prototype
+      // Bind method from ApplicationMaintenanceService prototype
       service.reconcileApplicationAttachedAchievements =
-        AchievementsService.prototype.reconcileApplicationAttachedAchievements.bind(service);
+        ApplicationMaintenanceService.prototype.reconcileApplicationAttachedAchievements.bind(
+          service,
+        );
     });
 
     it('detects count mismatch and review status drift in dryRun mode', async () => {

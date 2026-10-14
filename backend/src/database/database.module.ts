@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { MongooseModule } from '@nestjs/mongoose';
+import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
 
 @Global()
 @Module({
@@ -24,5 +25,15 @@ import { MongooseModule } from '@nestjs/mongoose';
       },
     }),
   ],
+  // Nhiều service inject `Connection` trần thay vì `@InjectConnection()`.
+  // Alias token class về default connection để Nest giải quyết được mà không
+  // phải sửa hàng chục file theo cùng một mẫu.
+  providers: [
+    {
+      provide: Connection,
+      useExisting: getConnectionToken(),
+    },
+  ],
+  exports: [Connection],
 })
 export class DatabaseModule {}

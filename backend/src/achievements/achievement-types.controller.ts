@@ -7,20 +7,20 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { AchievementTypeResponse } from './achievement.types';
-import { AchievementsService } from './achievements.service';
 import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
 import { UpdateAchievementTypeDto } from './dto/update-achievement-type.dto';
+import { AchievementTypeService } from './services/achievement-type.service';
 
 @ApiTags('Achievement Types')
 @ApiBearerAuth('bearer-auth')
 @Controller('achievements/types')
 export class AchievementTypesController {
-  constructor(private readonly achievementsService: AchievementsService) {}
+  constructor(private readonly achievementTypes: AchievementTypeService) {}
 
   @Get()
   @RequirePermission('ACHIEVEMENT_READ')
   list(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
-    return this.achievementsService.listTypes(user);
+    return this.achievementTypes.listTypes(user);
   }
 
   @Get(':id')
@@ -29,7 +29,7 @@ export class AchievementTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ): Promise<AchievementTypeResponse> {
-    return this.achievementsService.getTypeById(user, id);
+    return this.achievementTypes.getTypeById(user, id);
   }
 
   @Post()
@@ -39,7 +39,7 @@ export class AchievementTypesController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateAchievementTypeDto,
   ): Promise<AchievementTypeResponse> {
-    return this.achievementsService.createType(user, dto);
+    return this.achievementTypes.createType(user, dto);
   }
 
   @Put(':id')
@@ -50,7 +50,7 @@ export class AchievementTypesController {
     @Param('id') id: string,
     @Body() dto: UpdateAchievementTypeDto,
   ): Promise<AchievementTypeResponse> {
-    return this.achievementsService.updateType(user, id, dto);
+    return this.achievementTypes.updateType(user, id, dto);
   }
 
   @Delete(':id')
@@ -60,7 +60,7 @@ export class AchievementTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ): Promise<{ success: boolean; message: string }> {
-    return this.achievementsService.deleteType(user, id);
+    return this.achievementTypes.deleteType(user, id);
   }
 
   @Post(':id/publish')
@@ -70,6 +70,6 @@ export class AchievementTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ): Promise<AchievementTypeResponse> {
-    return this.achievementsService.publishTypeSchema(user, id);
+    return this.achievementTypes.publishTypeSchema(user, id);
   }
 }

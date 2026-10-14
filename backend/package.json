@@ -41,6 +41,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "migrate:application-statuses": "tsx src/migrations/migrate-application-statuses.ts",
+    "migrate:application-review-outcomes": "tsx src/migrations/migrate-application-review-outcomes.ts",
+    "migrate:application-revisions": "tsx src/migrations/migrate-application-revisions.ts",
     "migrate:role-permission-scopes": "tsx src/migrations/migrate-role-permission-scopes.ts"
   },
   "dependencies": {

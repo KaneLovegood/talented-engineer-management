@@ -3,10 +3,12 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -66,4 +68,19 @@ export class UpdateApplicationDecisionDto {
   @ValidateNested({ each: true })
   @Type(() => ScoreBreakdownRowDto)
   scoreBreakdown?: ScoreBreakdownRowDto[];
+
+  /**
+   * Revision hồ sơ mà giảng viên đã xem. Khi khác `submissionRevision` hiện
+   * tại, server trả 409 APPLICATION_SUBMISSION_CHANGED và không ghi quyết định.
+   */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedSubmissionRevision?: number;
+
+  /** Tương tự cho `reviewRevision` (409 APPLICATION_REVIEW_CHANGED). */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedReviewRevision?: number;
 }

@@ -1,6 +1,13 @@
+export interface SupplementDetail {
+  criterionCode?: string;
+  criterionName: string;
+  comment?: string | null;
+}
+
 export interface NotificationData {
   cycleId?: string;
   applicationId?: string;
+  submissionRevision?: number;
   classId?: string;
   className?: string;
   classCode?: string;
@@ -12,6 +19,8 @@ export interface NotificationData {
   programName?: string;
   cycleName?: string;
   studentName?: string;
+  supplementItems?: string[];
+  supplementDetails?: SupplementDetail[];
   [key: string]: unknown;
 }
 
@@ -20,6 +29,7 @@ export interface NotificationResponse {
   type:
     | 'CYCLE_OPENED'
     | 'APPLICATION_SUBMITTED'
+    | 'APPLICATION_RESUBMITTED'
     | 'APPLICATION_APPROVED'
     | 'APPLICATION_REJECTED'
     | 'APPLICATION_NEEDS_SUPPLEMENT'
