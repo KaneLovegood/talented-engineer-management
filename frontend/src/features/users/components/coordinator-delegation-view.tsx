@@ -2,8 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpDown,
   BookOpen,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Edit2,
   Mail,
   RotateCcw,
@@ -20,6 +23,7 @@ import { UserAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -35,6 +39,9 @@ export function CoordinatorDelegationView() {
   const { canCreate, canUpdate, canDelete, canRead } = useRbac();
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [selectedMajor, setSelectedMajor] = useState<string>('ALL');
+  const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
+  const [selectedDelegation, setSelectedDelegation] = useState<string>('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [assigningCoordinator, setAssigningCoordinator] = useState<CoordinatorDelegation | null>(
     null,
@@ -66,6 +73,34 @@ export function CoordinatorDelegationView() {
     },
   });
 
+  const availableMajors = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of coordinators) {
+      if (c.majorCodes) {
+        for (const m of c.majorCodes) {
+          if (m) {
+            set.add(m);
+          }
+        }
+      }
+    }
+    return Array.from(set).sort();
+  }, [coordinators]);
+
+  const availablePrograms = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of coordinators) {
+      if (c.assignedPrograms) {
+        for (const p of c.assignedPrograms) {
+          if (p.id) {
+            map.set(p.id, p.name || p.code);
+          }
+        }
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [coordinators]);
+
   const filteredCoordinators = useMemo(() => {
     return coordinators.filter((c) => {
       const matchSearch =
@@ -80,16 +115,101 @@ export function CoordinatorDelegationView() {
         (selectedStatus === 'BUSY' && c.status === 'BUSY') ||
         (selectedStatus === 'DISABLED' && (c.status === 'DISABLED' || c.status !== 'ACTIVE'));
 
-      return matchSearch && matchStatus;
-    });
-  }, [coordinators, search, selectedStatus]);
+      const matchMajor =
+        selectedMajor === 'ALL' || (c.majorCodes && c.majorCodes.includes(selectedMajor));
 
-  const hasActiveFilters = Boolean(search.trim() || selectedStatus !== 'ALL');
+      const matchProgram =
+        selectedProgram === 'ALL' ||
+        (c.assignedPrograms && c.assignedPrograms.some((p) => p.id === selectedProgram));
+
+      const matchDelegation =
+        selectedDelegation === 'ALL' ||
+        (selectedDelegation === 'ASSIGNED' &&
+          c.delegatedRuleSets &&
+          c.delegatedRuleSets.length > 0) ||
+        (selectedDelegation === 'UNASSIGNED' &&
+          (!c.delegatedRuleSets || c.delegatedRuleSets.length === 0));
+
+      return matchSearch && matchStatus && matchMajor && matchProgram && matchDelegation;
+    });
+  }, [coordinators, search, selectedStatus, selectedMajor, selectedProgram, selectedDelegation]);
+
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+    selectedStatus !== 'ALL' ||
+    selectedMajor !== 'ALL' ||
+    selectedProgram !== 'ALL' ||
+    selectedDelegation !== 'ALL',
+  );
 
   const resetFilters = () => {
     setSearch('');
     setSelectedStatus('ALL');
+    setSelectedMajor('ALL');
+    setSelectedProgram('ALL');
+    setSelectedDelegation('ALL');
   };
+
+  type CoordinatorSortField = 'code' | 'name' | 'major' | 'program' | 'status';
+  const [sortField, setSortField] = useState<CoordinatorSortField>('code');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleSort = (field: CoordinatorSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (field: CoordinatorSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedCoordinators = useMemo(() => {
+    if (!filteredCoordinators.length) {
+      return [];
+    }
+    const list = [...filteredCoordinators];
+    list.sort((a, b) => {
+      let comparison = 0;
+      switch (sortField) {
+        case 'code':
+          comparison = (a.institutionalCode || '').localeCompare(b.institutionalCode || '', 'vi');
+          break;
+        case 'name':
+          comparison = (a.name || '').localeCompare(b.name || '', 'vi');
+          break;
+        case 'major':
+          comparison = (a.majorCodes?.join(', ') || '').localeCompare(
+            b.majorCodes?.join(', ') || '',
+            'vi',
+          );
+          break;
+        case 'program':
+          comparison = (a.assignedPrograms?.[0]?.name || '').localeCompare(
+            b.assignedPrograms?.[0]?.name || '',
+            'vi',
+          );
+          break;
+        case 'status':
+          comparison = (a.status || '').localeCompare(b.status || '', 'vi');
+          break;
+      }
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+    return list;
+  }, [filteredCoordinators, sortField, sortDirection]);
 
   if (!canReadCoordinator) {
     return <AccessDeniedView />;
@@ -98,82 +218,173 @@ export function CoordinatorDelegationView() {
   const isLoading = coordinatorsQuery.isPending;
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <UserCheck className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Quản lý Người phụ trách
-              </h1>
-            </div>
-          </div>
-
-          {canCreateCoordinator && (
-            <Button
-              type="button"
-              onClick={() => setIsAddOpen(true)}
-              title="Thêm người phụ trách"
-              aria-label="Thêm người phụ trách"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <UserPlus className="size-5" />
-            </Button>
-          )}
-        </div>
-
-        {/* Filter Card */}
-        <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
-            </span>
-            {hasActiveFilters && (
+        {/* Page Header */}
+        <PageHeader
+          icon={UserCheck}
+          title="Quản lý Người phụ trách"
+          subtitle="Phân công và ủy quyền quản lý chương trình, tiêu chí xét tuyển KSTN"
+          actions={
+            canCreateCoordinator ? (
               <Button
                 type="button"
-                variant="ghost"
+                onClick={() => setIsAddOpen(true)}
+                title="Thêm người phụ trách"
+                aria-label="Thêm người phụ trách"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+              >
+                <UserPlus className="size-3.5" />
+                <span>Thêm người phụ trách</span>
+              </Button>
+            ) : null
+          }
+        />
+
+        {/* Filter Card: Unified card layout */}
+        <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+          {/* Status Pills & Reset */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedStatus('ALL')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  selectedStatus === 'ALL'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span>Tất cả</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatus('ACTIVE')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  selectedStatus === 'ACTIVE'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span
+                  className={`size-1.5 rounded-full ${
+                    selectedStatus === 'ACTIVE' ? 'bg-white' : 'bg-emerald-500'
+                  }`}
+                />
+                <span>Hoạt động</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatus('BUSY')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  selectedStatus === 'BUSY'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span
+                  className={`size-1.5 rounded-full ${
+                    selectedStatus === 'BUSY' ? 'bg-white' : 'bg-rose-500'
+                  }`}
+                />
+                <span>Đang bận</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatus('DISABLED')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  selectedStatus === 'DISABLED'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span
+                  className={`size-1.5 rounded-full ${
+                    selectedStatus === 'DISABLED' ? 'bg-white' : 'bg-slate-400'
+                  }`}
+                />
+                <span>Ngưng hoạt động</span>
+              </button>
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
                 onClick={resetFilters}
-                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
+                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
               >
                 <RotateCcw className="size-3" />
-                Xóa bộ lọc
-              </Button>
+                <span>Đặt lại</span>
+              </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Search & Selects */}
+          <div className="grid grid-cols-1 items-center gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-8">
+            <div className="relative sm:col-span-2 lg:col-span-6">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
               />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm kiếm người phụ trách theo tên, mã định danh hoặc email..."
+                placeholder="Tìm theo tên, mã định danh, email..."
                 aria-label="Tìm kiếm người phụ trách"
-                className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
               />
             </div>
 
-            {/* Status Select */}
-            <div className="lg:col-span-4">
+            {/* Major Select */}
+            <div className="lg:col-span-2">
               <select
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                aria-label="Lọc theo trạng thái"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                value={selectedMajor}
+                onChange={(e) => setSelectedMajor(e.target.value)}
+                aria-label="Lọc theo ngành"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="ACTIVE">Hoạt động (Xanh)</option>
-                <option value="BUSY">Đang bận (Đỏ)</option>
-                <option value="DISABLED">Ngưng hoạt động (Xám)</option>
+                <option value="ALL">Tất cả ngành</option>
+                {availableMajors.map((m) => (
+                  <option key={m} value={m}>
+                    Ngành {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Program Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedProgram}
+                onChange={(e) => setSelectedProgram(e.target.value)}
+                aria-label="Lọc theo chương trình"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả chương trình</option>
+                {availablePrograms.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Delegation Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedDelegation}
+                onChange={(e) => setSelectedDelegation(e.target.value)}
+                aria-label="Lọc theo ủy quyền"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả ủy quyền</option>
+                <option value="ASSIGNED">Đã có bộ tiêu chí</option>
+                <option value="UNASSIGNED">Chưa có bộ tiêu chí</option>
               </select>
             </div>
           </div>
@@ -189,16 +400,44 @@ export function CoordinatorDelegationView() {
                 <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   <tr>
                     <th scope="col" className="px-4 py-3">
-                      Mã định danh
+                      <button
+                        type="button"
+                        onClick={() => handleSort('code')}
+                        className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-800"
+                      >
+                        <span>Mã định danh</span>
+                        {renderSortIcon('code')}
+                      </button>
                     </th>
                     <th scope="col" className="min-w-[220px] px-4 py-3">
-                      Người phụ trách
+                      <button
+                        type="button"
+                        onClick={() => handleSort('name')}
+                        className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-800"
+                      >
+                        <span>Người phụ trách</span>
+                        {renderSortIcon('name')}
+                      </button>
                     </th>
                     <th scope="col" className="px-4 py-3">
-                      Ngành trực thuộc
+                      <button
+                        type="button"
+                        onClick={() => handleSort('major')}
+                        className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-800"
+                      >
+                        <span>Ngành trực thuộc</span>
+                        {renderSortIcon('major')}
+                      </button>
                     </th>
                     <th scope="col" className="px-4 py-3">
-                      Chương trình phụ trách
+                      <button
+                        type="button"
+                        onClick={() => handleSort('program')}
+                        className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-800"
+                      >
+                        <span>Chương trình phụ trách</span>
+                        {renderSortIcon('program')}
+                      </button>
                     </th>
                     <th scope="col" className="px-4 py-3">
                       Bộ tiêu chí ủy quyền
@@ -211,7 +450,7 @@ export function CoordinatorDelegationView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredCoordinators.map((coordinator) => (
+                  {sortedCoordinators.map((coordinator) => (
                     <tr key={coordinator.id} className="bg-surface">
                       {/* Institutional Code */}
                       <td className="px-4 py-3.5">

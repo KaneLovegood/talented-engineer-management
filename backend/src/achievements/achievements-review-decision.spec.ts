@@ -1,0 +1,318 @@
+import { ForbiddenException } from '@nestjs/common';
+
+import type { AuthUser } from '../auth/auth.types';
+import type { AchievementsService } from './achievements.service';
+import { createFacadeHarness } from './achievements-facade-test-setup';
+import { ReviewScoringService } from './services/review-scoring.service';
+import { ReviewerApplicationsService } from './services/reviewer-applications.service';
+
+jest.mock('uuid', () => ({ v7: () => 'test-uuid-v7' }));
+jest.mock('@nestjs/mongoose', () => ({
+  InjectConnection: () => () => undefined,
+  InjectModel: () => () => undefined,
+  Prop: () => () => undefined,
+  Schema: () => (target: unknown) => target,
+  SchemaFactory: {
+    createForClass: () => ({ index: jest.fn() }),
+  },
+}));
+
+describe('AchievementsService - review decisions', () => {
+  let service: AchievementsService;
+  let evaluationCycleModel: any;
+  let applicationModel: any;
+  let programModel: any;
+  let session: any;
+
+  beforeEach(() => {
+    const harness = createFacadeHarness();
+    service = harness.service;
+    evaluationCycleModel = harness.evaluationCycleModel;
+    applicationModel = harness.applicationModel;
+    programModel = harness.programModel;
+    session = harness.session;
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const reviewer: AuthUser = {
+    createdAt: null,
+    email: 'reviewer@example.com',
+    facultyCodes: [],
+    id: 'reviewer-1',
+    institutionalCode: 'reviewer',
+    majorCodes: [],
+    name: 'Reviewer',
+    programIds: ['program-1'],
+    roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+  };
+
+  const systemAdmin: AuthUser = {
+    ...reviewer,
+    programIds: [],
+    roleCodes: ['SYSTEM_ADMINISTRATOR'],
+  };
+
+  it('blocks REJECTED when every mandatory criterion is approved (optional-only failure)', async () => {
+    const query = (result: unknown) => ({
+      session: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(result),
+    });
+    const application = {
+      evaluationCycleId: 'cycle-1',
+      save: jest.fn(),
+      status: 'PENDING',
+    };
+    applicationModel.findById.mockReturnValue(query(application));
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        programId: 'program-1',
+        scoringRuleSetVersionId: 'version-1',
+        status: 'IN_PROGRESS',
+      }),
+    });
+    (service as any).criterionModel = {
+      find: jest.fn().mockReturnValue(query([{ code: 'GPA', name: 'GPA' }])),
+    };
+    (service as any).applicationAchievementModel = {
+      find: jest.fn().mockReturnValue(
+        query([
+          { criterionCode: 'GPA', reviewStatus: 'APPROVED' },
+          { criterionCode: 'LANG', reviewStatus: 'REJECTED' },
+        ]),
+      ),
+    };
+
+    await expect(
+      service.updateApplicationStatus(systemAdmin, 'application-1', {
+        status: 'REJECTED',
+        reason: 'Không đạt',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'REJECTED_REQUIRES_MANDATORY_FAILURE' },
+    });
+    expect(application.save).not.toHaveBeenCalled();
+  });
+
+  it('allows REJECTED when a mandatory criterion is rejected', async () => {
+    const query = (result: unknown) => ({
+      session: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(result),
+    });
+    const application = {
+      evaluationCycleId: 'cycle-1',
+      save: jest.fn().mockResolvedValue(undefined),
+      status: 'PENDING',
+    };
+    (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+    applicationModel.findById.mockReturnValue(query(application));
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        programId: 'program-1',
+        scoringRuleSetVersionId: 'version-1',
+        status: 'IN_PROGRESS',
+      }),
+    });
+    (service as any).criterionModel = {
+      find: jest.fn().mockReturnValue(query([{ code: 'GPA', name: 'GPA' }])),
+    };
+    (service as any).applicationAchievementModel = {
+      find: jest.fn().mockReturnValue(query([{ criterionCode: 'GPA', reviewStatus: 'REJECTED' }])),
+    };
+    jest
+      .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
+      .mockResolvedValue({});
+    jest
+      .spyOn(ReviewScoringService.prototype as any, 'calculateCriterionScores')
+      .mockResolvedValue([]);
+
+    await service.updateApplicationStatus(systemAdmin, 'application-1', {
+      status: 'REJECTED',
+      reason: 'Không đạt',
+    });
+
+    expect(applicationModel.updateOne).toHaveBeenCalled();
+    expect(application.status).toBe('REJECTED');
+  });
+
+  it('audits each matched achievement review with its prior state', async () => {
+    const auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+    const achievements = [
+      { _id: 'application-achievement-1', reviewStatus: 'PENDING', reviewerComment: null },
+      {
+        _id: 'application-achievement-2',
+        reviewStatus: 'REJECTED',
+        reviewerComment: 'Missing proof',
+      },
+    ];
+    (service as any).auditModel = auditModel;
+    applicationModel.findById.mockReturnValue({
+      session: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue({
+        evaluationCycleId: 'cycle-1',
+        status: 'PENDING',
+      }),
+    });
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'IN_PROGRESS' }),
+    });
+    (service as any).applicationAchievementModel = {
+      find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(achievements) }),
+      updateMany: jest.fn().mockResolvedValue(undefined),
+    };
+    (service as any).studentAchievementModel = {
+      findById: jest.fn().mockReturnValue({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(null),
+      }),
+    };
+
+    await service.updateAchievementReviewStatus(systemAdmin, 'application-1', 'achievement-1', {
+      status: 'APPROVED',
+    });
+
+    expect(auditModel.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
+          actorRole: 'SYSTEM_ADMINISTRATOR',
+          actorUserId: systemAdmin.id,
+          entityId: 'application-achievement-1',
+          entityType: 'APPLICATION_ACHIEVEMENT',
+          reason: null,
+        }),
+      ],
+      { session },
+    );
+    expect(auditModel.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          entityId: 'application-achievement-2',
+          beforeState: { reviewerComment: 'Missing proof', reviewStatus: 'REJECTED' },
+          afterState: { reviewerComment: null, reviewStatus: 'APPROVED' },
+        }),
+      ],
+      { session },
+    );
+  });
+
+  it('overwrites an admitted result when the reviewer changes the decision to rejected', async () => {
+    const application = {
+      evaluationCycleId: 'cycle-1',
+      result: 'ADMITTED',
+      save: jest.fn().mockResolvedValue(undefined),
+      status: 'APPROVED',
+    };
+    applicationModel.findById.mockReturnValue({
+      session: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(application),
+    });
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'IN_PROGRESS' }),
+    });
+    jest
+      .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
+      .mockResolvedValue({});
+
+    await service.updateApplicationStatus(reviewer, 'application-1', {
+      status: 'REJECTED',
+      reason: 'Không đạt',
+    });
+
+    expect(application).toMatchObject({ status: 'REJECTED' });
+  });
+
+  it('rejects a Major Head outside the application program major', async () => {
+    const application = {
+      evaluationCycleId: 'cycle-1',
+      result: 'PENDING',
+      save: jest.fn().mockResolvedValue(undefined),
+      status: 'PENDING',
+    };
+    applicationModel.findById.mockReturnValue({
+      session: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(application),
+    });
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ programId: 'program-2', status: 'IN_PROGRESS' }),
+    });
+    programModel.findById.mockReturnValue({
+      lean: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ majorCode: 'CS' }),
+      }),
+    });
+    jest
+      .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
+      .mockResolvedValue({});
+
+    await expect(
+      service.updateApplicationStatus(
+        { ...reviewer, majorCodes: ['SE'], programIds: [], roleCodes: ['MAJOR_HEAD'] },
+        'application-1',
+        { status: 'REJECTED', reason: 'Không đạt' },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('allows a reviewer decision after the cycle ends', async () => {
+    const application = {
+      evaluationCycleId: 'cycle-1',
+      result: 'PENDING',
+      save: jest.fn().mockResolvedValue(undefined),
+      status: 'PENDING',
+    };
+    applicationModel.findById.mockReturnValue({
+      session: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(application),
+    });
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        programId: 'program-1',
+        scoringRuleSetVersionId: null,
+        status: 'ENDED',
+      }),
+    });
+    (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+    jest
+      .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
+      .mockResolvedValue({});
+
+    await service.updateApplicationStatus(reviewer, 'application-1', {
+      status: 'REJECTED',
+      reason: 'Không đạt',
+    });
+
+    expect(applicationModel.updateOne).toHaveBeenCalled();
+    expect(application).toMatchObject({ status: 'REJECTED' });
+  });
+
+  it('rejects an achievement review for an unopened cycle', async () => {
+    applicationModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ evaluationCycleId: 'cycle-1' }),
+    });
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'DRAFT' }),
+    });
+
+    (service as any).applicationAchievementModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ reviewStatus: 'PENDING', save: jest.fn() }),
+      }),
+    };
+    (service as any).studentAchievementModel = {
+      findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+    };
+
+    await expect(
+      service.updateAchievementReviewStatus(reviewer, 'application-1', 'achievement-1', {
+        status: 'APPROVED',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CYCLE_REVIEW_NOT_ACTIVE' },
+    });
+  });
+});

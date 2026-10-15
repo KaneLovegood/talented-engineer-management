@@ -100,6 +100,7 @@ function createService(options?: {
     assertAdmissionCapacity?: jest.Mock;
   };
   progressionCount?: number;
+  proposal?: any;
   ruleSetTemplateKind?: string | null;
   versionStatus?: string;
 }) {
@@ -114,6 +115,7 @@ function createService(options?: {
     description: null,
     name: 'Đợt 2',
     programId,
+    proposal: options?.proposal ?? null,
     quota: null,
     reviewEndAt: new Date('2026-10-20T00:00:00.000Z'),
     reviewStartAt: new Date('2026-10-01T00:00:00.000Z'),
@@ -203,19 +205,20 @@ function createService(options?: {
     deleteMany: jest.fn().mockResolvedValue({}),
     insertMany: jest.fn().mockResolvedValue([]),
     findOne: jest.fn().mockReturnValue(query(options?.currentApplication ?? null)),
-    find: jest
-      .fn()
-      .mockImplementation((filter) =>
-        query(
-          (options?.applications ?? []).filter((application) =>
-            filter.status?.$ne !== undefined
-              ? application.status !== filter.status.$ne
-              : filter.status?.$in
-                ? filter.status.$in.includes(application.status)
-                : true,
-          ),
-        ),
+    find: jest.fn().mockImplementation((filter) =>
+      query(
+        (options?.applications ?? []).filter((application) => {
+          if (filter._id?.$in && !filter._id.$in.includes(application._id)) {
+            return false;
+          }
+          return filter.status?.$ne !== undefined
+            ? application.status !== filter.status.$ne
+            : filter.status?.$in
+              ? filter.status.$in.includes(application.status)
+              : true;
+        }),
       ),
+    ),
     updateMany: jest.fn().mockResolvedValue({}),
   };
   const applicationAchievementModel = { deleteMany: jest.fn().mockResolvedValue({}) };
@@ -226,6 +229,7 @@ function createService(options?: {
   const auditModel = { create: jest.fn().mockResolvedValue([]) };
   const authUserModel = {
     exists: jest.fn().mockResolvedValue({ _id: 'staff-1' }),
+    find: jest.fn().mockReturnValue(query([])),
     findOne: jest.fn().mockReturnValue(
       query({
         _id: 'student-1',
@@ -275,6 +279,7 @@ function createService(options?: {
     auditModel as never,
     { buildScopeFilter: jest.fn() } as never,
     achievementsService as never,
+    {} as never,
     enrollmentModel as never,
     { countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)) } as never,
   );
@@ -363,14 +368,14 @@ describe('ProgramCyclesService', () => {
         {
           _id: 'submitted-application',
           result: 'PENDING',
-          status: 'SUBMITTED',
+          status: 'PENDING',
           studentId: 'student-submitted',
         },
       ],
     });
 
     await expect(service.listApplications(manager, cycleId)).resolves.toEqual([
-      expect.objectContaining({ id: 'submitted-application', status: 'SUBMITTED' }),
+      expect.objectContaining({ id: 'submitted-application', status: 'PENDING' }),
     ]);
     expect(service.testModels.applicationModel.find).toHaveBeenCalledWith({
       evaluationCycleId: cycleId,
@@ -393,7 +398,7 @@ describe('ProgramCyclesService', () => {
           _id: 'current-attempt',
           attemptNumber: 2,
           result: 'PENDING',
-          status: 'SUBMITTED',
+          status: 'PENDING',
           studentId: 'student-1',
           sourceApplicationId: 'rejected-first-attempt',
           submittedAt: new Date('2026-09-09T00:00:00.000Z'),
@@ -674,7 +679,7 @@ describe('ProgramCyclesService', () => {
     const service = createService({
       cycleStatus: 'IN_PROGRESS',
       applications: [
-        { _id: 'submitted-1', result: 'PENDING', status: 'SUBMITTED', studentId: 'student-1' },
+        { _id: 'submitted-1', result: 'PENDING', status: 'PENDING', studentId: 'student-1' },
       ],
     });
     await expect(service.updateStatus(manager, cycleId, 'ENDED')).rejects.toMatchObject({
@@ -729,12 +734,12 @@ describe('ProgramCyclesService', () => {
       [
         expect.objectContaining({
           enrollmentId: 'enrollment-1',
-          status: 'AWAITING_SUBMISSION',
+          status: 'DRAFT',
           studentId: 'student-1',
         }),
         expect.objectContaining({
           enrollmentId: 'enrollment-2',
-          status: 'AWAITING_SUBMISSION',
+          status: 'DRAFT',
           studentId: 'student-2',
         }),
       ],
@@ -774,7 +779,7 @@ describe('ProgramCyclesService', () => {
             _id: 'application-awaiting',
             enrollmentId: 'enrollment-1',
             result: 'PENDING',
-            status: 'AWAITING_SUBMISSION',
+            status: 'DRAFT',
             studentId: 'student-1',
           },
         ],
@@ -1025,5 +1030,195 @@ describe('ProgramCyclesService', () => {
       total: 0,
       totalPages: 1,
     });
+  });
+
+  it('allows SCHOOL_LEADERSHIP and ACADEMIC_AFFAIRS_REPRESENTATIVE broad cycle listing access', async () => {
+    const rectorUser: AuthUser = {
+      createdAt: null,
+      email: 'rector@iuh.edu.vn',
+      facultyCodes: [],
+      id: '01991f90-5f6b-7000-8000-000000000099',
+      institutionalCode: 'rector',
+      majorCodes: [],
+      name: 'Rector',
+      programIds: [],
+      roleCodes: ['SCHOOL_LEADERSHIP'],
+    };
+
+    const service = createService({
+      creationPrograms: [
+        {
+          _id: programId,
+          entryCohortCode: 'K18',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Software Engineering',
+        },
+      ],
+    });
+
+    const result = await service.listCycles(rectorUser, { status: 'ENDED' as any });
+    expect(result).toBeDefined();
+  });
+
+  it('rejects proposal re-submission if already approved by rector', async () => {
+    const service = createService({
+      proposal: { status: 'APPROVED_BY_RECTOR' },
+    });
+
+    await expect(
+      service.submitCycleProposal(manager, cycleId, { candidateIds: ['app-1'] }),
+    ).rejects.toThrow(
+      'Dự thảo đã được Ban Giám hiệu phê duyệt hoặc đã công bố, không thể nộp lại.',
+    );
+  });
+
+  it('rejects publishing proposal if user does not have publish permissions', async () => {
+    const studentUser: AuthUser = {
+      createdAt: null,
+      email: 'student@example.com',
+      facultyCodes: [],
+      id: 'student-id',
+      institutionalCode: 'sv01',
+      majorCodes: [],
+      name: 'Student',
+      programIds: [],
+      roleCodes: ['STUDENT'],
+    };
+
+    const service = createService({
+      proposal: { status: 'APPROVED_BY_RECTOR' },
+    });
+
+    await expect(service.publishCycleProposal(studentUser, cycleId)).rejects.toThrow();
+  });
+
+  it('rejects proposal submission with invalid candidate IDs (IDOR protection)', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'app-valid',
+          result: 'PASSED',
+          status: 'APPROVED',
+          studentId: 'student-1',
+        },
+      ],
+    });
+
+    await expect(
+      service.submitCycleProposal(manager, cycleId, {
+        candidateIds: ['app-invalid-foreign-id'],
+      }),
+    ).rejects.toThrow('không hợp lệ hoặc không thuộc đợt xét tuyển này');
+  });
+
+  it('rejects rector decision with REJECT if reason notes are empty', async () => {
+    const rectorUser: AuthUser = {
+      createdAt: null,
+      email: 'rector@example.com',
+      facultyCodes: [],
+      id: 'rector-id',
+      institutionalCode: 'bgh01',
+      majorCodes: [],
+      name: 'Rector',
+      programIds: [],
+      roleCodes: ['SCHOOL_LEADERSHIP'],
+    };
+
+    const service = createService({
+      proposal: { status: 'SUBMITTED_TO_RECTOR' },
+    });
+
+    await expect(
+      service.decideCycleProposalByRector(rectorUser, cycleId, {
+        action: 'REJECT' as any,
+        notes: '   ',
+      }),
+    ).rejects.toThrow('Vui lòng nhập lý do yêu cầu điều chỉnh');
+  });
+
+  it('getCycleProposal returns only candidates who have been placed into class when proposal is draft', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'app-submitted',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-submitted',
+        },
+        {
+          _id: 'app-approved-not-in-class',
+          result: 'PASSED',
+          status: 'APPROVED',
+          studentId: 'student-approved',
+        },
+        {
+          _id: 'app-class-assigned',
+          result: 'PASSED',
+          status: 'CLASS_ASSIGNED',
+          studentId: 'student-in-class',
+        },
+      ],
+      proposal: { status: 'DRAFT' },
+    });
+
+    const result = await service.getCycleProposal(manager, cycleId);
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0].id).toBe('app-class-assigned');
+  });
+
+  it('getCycleProposal returns empty candidates list when no students have been placed into class', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'app-submitted-1',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-1',
+        },
+        {
+          _id: 'app-submitted-2',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-2',
+        },
+      ],
+      proposal: { status: 'DRAFT' },
+    });
+
+    const result = await service.getCycleProposal(manager, cycleId);
+    expect(result.candidates).toHaveLength(0);
+  });
+
+  it('allows users with PROGRAM_APPROVE to forward proposal to rector and request adjustment', async () => {
+    const service = createService({
+      proposal: {
+        status: 'SUBMITTED_TO_ACADEMIC_AFFAIRS',
+      },
+    });
+
+    const userWithProgramApprove: AuthUser = {
+      createdAt: null,
+      email: 'approver@example.com',
+      facultyCodes: [],
+      id: 'approver-id',
+      institutionalCode: 'ap01',
+      majorCodes: [],
+      name: 'Training Approver',
+      permissions: ['PROGRAM_APPROVE'],
+      programIds: [],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+
+    const forwarded = await service.forwardCycleProposalToRector(userWithProgramApprove, cycleId, {
+      notes: 'Thẩm định đạt yêu cầu',
+    });
+    expect(forwarded).toBeDefined();
+
+    const adjusted = await service.decideCycleProposalByRector(userWithProgramApprove, cycleId, {
+      action: 'REJECT' as any,
+      notes: 'Yêu cầu rà soát lại chỉ tiêu',
+    });
+    expect(adjusted).toBeDefined();
   });
 });

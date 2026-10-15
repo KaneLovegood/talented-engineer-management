@@ -10,6 +10,7 @@ import {
   reviewApplicationAchievement,
   updateSingleCriterionScore,
 } from '@/features/achievements/api/achievements.api';
+import { CRITERION_REVIEW_STATUS_LABELS } from '@/features/admission-cycles/lib/review-status-vocabulary';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import {
@@ -20,12 +21,8 @@ import {
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
-const REVIEW_STATUS_LABELS: Record<string, string> = {
-  APPROVED: 'Hợp lệ (Đạt)',
-  NEEDS_SUPPLEMENT: 'Cần bổ sung',
-  REJECTED: 'Không hợp lệ',
-  PENDING: 'Chờ thẩm định',
-};
+// Nhãn trạng thái dùng chung toàn cụm duyệt (xem review-status-vocabulary).
+const REVIEW_STATUS_LABELS = CRITERION_REVIEW_STATUS_LABELS;
 
 function statusPillClass(status: string): string {
   if (status === 'APPROVED') {
@@ -190,10 +187,10 @@ export default function EvidenceReviewPage() {
       });
       notification.success(
         status === 'APPROVED'
-          ? 'Đã duyệt minh chứng hợp lệ.'
+          ? 'Đã duyệt minh chứng Đạt.'
           : status === 'NEEDS_SUPPLEMENT'
             ? 'Đã gửi yêu cầu bổ sung minh chứng.'
-            : 'Đã đánh dấu minh chứng không hợp lệ.',
+            : 'Đã đánh dấu minh chứng Không đạt.',
       );
       await loadDetail(payload.appId);
     } catch (err) {
@@ -490,7 +487,7 @@ export default function EvidenceReviewPage() {
                   {decisionBusy === 'APPROVED' && (
                     <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
                   )}
-                  <CheckCircle2 className="mr-1.5 size-3.5" /> Hợp lệ
+                  <CheckCircle2 className="mr-1.5 size-3.5" /> Đạt
                 </Button>
                 <Button
                   type="button"
@@ -503,7 +500,7 @@ export default function EvidenceReviewPage() {
                   {decisionBusy === 'NEEDS_SUPPLEMENT' && (
                     <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
                   )}
-                  Yêu cầu nộp lại
+                  Cần bổ sung
                 </Button>
                 <Button
                   type="button"
@@ -516,7 +513,7 @@ export default function EvidenceReviewPage() {
                   {decisionBusy === 'REJECTED' && (
                     <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
                   )}
-                  Không hợp lệ
+                  Không đạt
                 </Button>
               </div>
               <div className="mt-3">

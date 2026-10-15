@@ -1,38 +1,15 @@
-import { createHash } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
-import { copyFile, mkdir, open, rename, unlink } from 'node:fs/promises';
-import { basename, join } from 'node:path';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
 
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  OnModuleInit,
-  Optional,
-  UnsupportedMediaTypeException,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { plainToInstance } from 'class-transformer';
-import { validateSync } from 'class-validator';
-import { type ClientSession, Connection, Model, Types } from 'mongoose';
-import { v7 as uuidv7 } from 'uuid';
+import { type ClientSession, Connection, Model } from 'mongoose';
 
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
-import {
-  approvedResultForCycleType,
-  isRosterCycleType,
-  rejectedResultForCycleType,
-} from '../cycles/cycle-type';
-import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../cycles/default-application-template';
-import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { EnrollmentsService } from '../enrollments/enrollments.service';
 import {
@@ -43,7 +20,6 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
-import { scoreAchievement, scoreCriterion } from '../scoring/criterion-scoring';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
@@ -56,36 +32,33 @@ import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-set-version.schema';
-import type { CriterionScoreBreakdownRow } from '../scoring/scoring.types';
 import { MinioStorageService } from '../storage/minio-storage.service';
 import type {
   AchievementAttachmentResponse,
-  AchievementAttributeField,
   AchievementEvidenceResponse,
   AchievementSourceFlow,
   AchievementTypeResponse,
   ActiveCycleResponse,
+  EvidenceDownload,
   StudentAchievementResponse,
   StudentApplicationResponse,
+  UploadedFile,
 } from './achievement.types';
-import {
-  canStartAnotherAttempt,
-  canSubmitApplication,
-  hasSubmittedSuccessfully as hasSubmittedSuccessfullyFor,
-  MAX_APPLICATION_ATTEMPTS_PER_CYCLE,
-  RESUBMITTABLE_APPLICATION_STATUSES,
-  submissionPermissionFilter,
-} from './application-workflow';
-import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
+import { type EligibilityBlockedReasonCode } from './application-eligibility';
+import { type SubmitApplicationPayload } from './application-submission';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
+import type { ReviewAchievementDto } from './dto/review-achievement.dto';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
+import type { SubmitApplicationDto } from './dto/submit-application.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { UpdateAchievementTypeDto } from './dto/update-achievement-type.dto';
 import type {
   ApplicationReviewDecision,
   ScoreBreakdownRowDto,
 } from './dto/update-application-decision.dto';
+import { assertStudent } from './lib/achievement-utils';
+import { assertReviewCanProceed, assertReviewRevisionMatch } from './lib/review-guards';
 import {
   type AchievementFileDocument,
   AchievementFileEntity,
@@ -98,16 +71,20 @@ import {
   type AchievementTypeDocument,
   AchievementTypeEntity,
 } from './schemas/achievement-type.schema';
-import {
-  type ApplicationDecisionEffect,
-  type ApplicationDocument,
-  ApplicationEntity,
-  type ApplicationStatus,
-} from './schemas/application.schema';
+import { type ApplicationDocument, ApplicationEntity } from './schemas/application.schema';
 import {
   type ApplicationAchievementDocument,
   ApplicationAchievementEntity,
 } from './schemas/application-achievement.schema';
+import {
+  type ApplicationStatusTransitionDocument,
+  ApplicationStatusTransitionEntity,
+  type ApplicationStatusTransitionStatus,
+} from './schemas/application-status-transition.schema';
+import {
+  type ApplicationSubmissionDocument,
+  ApplicationSubmissionEntity,
+} from './schemas/application-submission.schema';
 import { type FileDocument, FileEntity } from './schemas/file.schema';
 import {
   type EvaluationCycleDocument,
@@ -117,248 +94,407 @@ import {
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from './schemas/student-achievement.schema';
+import {
+  type StudentSubmissionLockDocument,
+  StudentSubmissionLockEntity,
+} from './schemas/student-submission-lock.schema';
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
+import { AchievementEvidenceService } from './services/achievement-evidence.service';
+import { AchievementFileStorageService } from './services/achievement-file-storage.service';
+import { AchievementTypeService } from './services/achievement-type.service';
+import { ApplicationDraftService } from './services/application-draft.service';
+import {
+  ApplicationLockService,
+  type SubmissionLockOperation,
+} from './services/application-lock.service';
+import { ApplicationLookupService } from './services/application-lookup.service';
+import { ApplicationMaintenanceService } from './services/application-maintenance.service';
+import { ApplicationReapplyService } from './services/application-reapply.service';
+import { ApplicationSubmitService } from './services/application-submit.service';
+import { ApplicationTransitionHistoryService } from './services/application-transition-history.service';
+import { ApplicationViewService } from './services/application-view.service';
+import { CriteriaAppraisalService } from './services/criteria-appraisal.service';
+import { CriteriaAppraisalPageService } from './services/criteria-appraisal-page.service';
+import { ReviewAchievementService } from './services/review-achievement.service';
+import { ReviewConfirmService } from './services/review-confirm.service';
+import { ReviewDecisionService } from './services/review-decision.service';
+import { ReviewEnrollService } from './services/review-enroll.service';
+import { ReviewScoreService } from './services/review-score.service';
+import { type CriterionScoreMode, ReviewScoringService } from './services/review-scoring.service';
+import { ReviewUndoService } from './services/review-undo.service';
+import { ReviewerApplicationsService } from './services/reviewer-applications.service';
+import { ReviewerListEnrichService } from './services/reviewer-list-enrich.service';
+import { ReviewerListQueryService } from './services/reviewer-list-query.service';
+import { ReviewerScopeService } from './services/reviewer-scope.service';
+import { StudentAchievementService } from './services/student-achievement.service';
+import { StudentAchievementWriteService } from './services/student-achievement-write.service';
+import { StudentApplicationQueryService } from './services/student-application-query.service';
+import { SubmissionContentService } from './services/submission-content.service';
+import { SubmissionLinesService } from './services/submission-lines.service';
+import { SubmissionValidationService } from './services/submission-validation.service';
 
-function decodeFilename(name: string): string {
-  try {
-    return Buffer.from(name, 'latin1').toString('utf8');
-  } catch {
-    return name;
-  }
-}
-
-/**
- * A cycle accepts a submission from a draft, a supplement, or a record already in
- * review that was asked to change its criteria. A decided record is never
- * resubmitted through this endpoint; it needs its own re-application flow.
- */
-/** Statuses that may hold unsent draft data. */
-const DRAFT_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
-  'DRAFT',
-  'AWAITING_SUBMISSION',
-  'NEEDS_SUPPLEMENT',
-];
-
-type SubmissionLockOperation = 'SAVE_DRAFT' | 'SUBMIT' | 'REAPPLY';
-
-const DEFAULT_ACHIEVEMENT_TYPES: Array<{
-  code: string;
-  name: string;
-  description: string;
-  configurationType?: string;
-  classificationAliases: string[];
-  attributesSchema: AchievementAttributeField[];
-}> = [
-  {
-    // criterionTypeCode: 'SCIENTIFIC_PUBLICATION'
-    code: 'SCIENTIFIC_PUBLICATION',
-    name: 'Bài báo khoa học',
-    description: 'Công bố khoa học trên tạp chí hoặc hội nghị trong nước và quốc tế.',
-    classificationAliases: [
-      'Công bố khoa học',
-      'Bài báo khoa học',
-      'Research paper',
-      'Journal article',
-      'Conference paper',
-      'Scientific publication',
-    ],
-    attributesSchema: [
-      { key: 'publicationName', label: 'Tên tạp chí / hội nghị', required: true, type: 'text' },
-      {
-        key: 'publicationScope',
-        label: 'Phạm vi công bố',
-        options: ['Trong nước', 'Quốc tế', 'Scopus Q1/Q2'],
-        required: true,
-        type: 'select',
-      },
-      {
-        key: 'authorRole',
-        label: 'Vai trò tác giả',
-        options: ['Tác giả thứ nhất', 'Đồng tác giả', 'Tác giả liên hệ'],
-        type: 'select',
-      },
-      { key: 'doi', label: 'DOI hoặc đường dẫn công bố', type: 'text' },
-    ],
-  },
-  {
-    // criterionTypeCode: 'COMPETITION_AWARD'
-    code: 'COMPETITION_AWARD',
-    name: 'Giải thưởng cuộc thi',
-    description: 'Giải thưởng từ cuộc thi học thuật, nghiên cứu, kỹ năng hoặc đổi mới sáng tạo.',
-    classificationAliases: [
-      'Giấy chứng nhận đạt giải',
-      'Giải nghiên cứu khoa học',
-      'Giải thưởng cuộc thi',
-      'Academic award',
-      'Competition award',
-      'Research award',
-    ],
-    attributesSchema: [
-      {
-        key: 'awardRank',
-        label: 'Hạng giải',
-        options: ['Nhất', 'Nhì', 'Ba', 'Khuyến khích', 'Khác'],
-        required: true,
-        type: 'select',
-      },
-      {
-        key: 'competitionScope',
-        label: 'Cấp tổ chức',
-        options: ['Trường', 'Thành phố', 'Quốc gia', 'Quốc tế'],
-        required: true,
-        type: 'select',
-      },
-      { key: 'competitionName', label: 'Tên cuộc thi', type: 'text' },
-    ],
-  },
-  {
-    // criterionTypeCode: 'FOREIGN_LANGUAGE_CERTIFICATE'
-    code: 'FOREIGN_LANGUAGE_CERTIFICATE',
-    name: 'Chứng chỉ ngoại ngữ',
-    description:
-      'Chứng chỉ ngoại ngữ quốc tế hoặc trong nước còn hiệu lực (IELTS, TOEIC, VSTEP, HSK, JLPT, ...).',
-    configurationType: 'LANGUAGE_CERTIFICATE',
-    classificationAliases: [
-      'Chứng chỉ ngoại ngữ',
-      'Phiếu điểm ngoại ngữ',
-      'Score report',
-      'Certificate of proficiency',
-      'Language certificate',
-      'IELTS',
-      'TOEIC',
-      'TOEFL',
-      'VSTEP',
-      'HSK',
-      'JLPT',
-      'TOPIK',
-      'Cambridge English',
-    ],
-    attributesSchema: [
-      {
-        key: 'certificateCode',
-        label: 'Mã chứng chỉ / Loại chứng chỉ',
-        required: true,
-        type: 'text',
-      },
-      { key: 'score', label: 'Điểm', type: 'number' },
-      { key: 'certificateLevel', label: 'Cấp độ (Bậc / Band)', type: 'text' },
-      { key: 'expiryDate', label: 'Ngày hết hạn', type: 'date' },
-    ],
-  },
-  {
-    // criterionTypeCode: 'GPA' and 'CREDIT_REGULATION' (shared type — same document source)
-    code: 'ACADEMIC_TRANSCRIPT',
-    name: 'Bảng điểm học tập',
-    description:
-      'Bảng điểm, phiếu điểm học kỳ hoặc kết quả học tập của sinh viên (GPA, số tín chỉ).',
-    classificationAliases: [
-      'Phiếu điểm học kỳ',
-      'Bảng điểm',
-      'Kết quả học tập',
-      'Academic transcript',
-      'Grade report',
-      'GPA report',
-      'Statement of results',
-      'Semester grade report',
-    ],
-    attributesSchema: [
-      { key: 'semesterAverage', label: 'TB các môn', type: 'number' },
-      { key: 'gradePointAverage', label: 'Điểm trung bình tích lũy (GPA)', type: 'number' },
-      { key: 'creditsCompleted', label: 'Tín chỉ đã đạt', type: 'number' },
-      { key: 'creditsFailedOrInProgress', label: 'Tín chỉ không đạt / đang học', type: 'number' },
-      { key: 'academicClassification', label: 'Xếp loại', type: 'text' },
-    ],
-  },
-  {
-    // criterionTypeCode: 'CONDUCT_SCORE'
-    code: 'CONDUCT_SCORE',
-    name: 'Điểm rèn luyện',
-    description: 'Kết quả đánh giá điểm rèn luyện của sinh viên do nhà trường cấp.',
-    classificationAliases: [
-      'Kết quả rèn luyện',
-      'Phiếu đánh giá kết quả rèn luyện',
-      'Conduct score',
-      'Student conduct assessment',
-    ],
-    attributesSchema: [
-      { key: 'conductScore', label: 'Điểm rèn luyện', required: true, type: 'number' },
-      { key: 'conductClassification', label: 'Xếp loại', type: 'text' },
-    ],
-  },
-  {
-    // criterionTypeCode: 'PROFESSIONAL_TRAINING'
-    code: 'PROFESSIONAL_TRAINING',
-    name: 'Bồi dưỡng chuyên môn',
-    description: 'Chứng chỉ, bằng cấp hoặc xác nhận hoàn thành khóa bồi dưỡng chuyên môn, kỹ năng.',
-    classificationAliases: [
-      'Chứng nhận bồi dưỡng',
-      'Chứng chỉ kỹ năng',
-      'Chứng chỉ chuyên môn',
-      'Training certificate',
-      'Professional development certificate',
-      'Skill certificate',
-    ],
-    attributesSchema: [
-      { key: 'trainingName', label: 'Tên khóa bồi dưỡng', required: true, type: 'text' },
-      {
-        key: 'trainingType',
-        label: 'Hình thức',
-        options: ['Trực tiếp', 'Trực tuyến', 'Kết hợp'],
-        type: 'select',
-      },
-      { key: 'durationHours', label: 'Thời lượng (giờ)', type: 'number' },
-      { key: 'organizer', label: 'Đơn vị tổ chức', type: 'text' },
-    ],
-  },
-  {
-    // criterionTypeCode: 'EXTRACURRICULAR_ACTIVITY'
-    code: 'EXTRACURRICULAR_ACTIVITY',
-    name: 'Hoạt động ngoại khóa',
-    description:
-      'Xác nhận tham gia hoạt động ngoại khóa, phong trào sinh viên, tình nguyện, câu lạc bộ.',
-    classificationAliases: [
-      'Giấy xác nhận hoạt động',
-      'Hoạt động ngoại khóa',
-      'Hoạt động tình nguyện',
-      'Extracurricular activity',
-      'Student activities',
-      'Volunteer certificate',
-      'Club membership',
-    ],
-    attributesSchema: [
-      { key: 'activityName', label: 'Tên hoạt động', required: true, type: 'text' },
-      {
-        key: 'activityType',
-        label: 'Loại hoạt động',
-        options: ['Tình nguyện', 'Câu lạc bộ', 'Phong trào sinh viên', 'Sự kiện trường', 'Khác'],
-        type: 'select',
-      },
-      { key: 'role', label: 'Vai trò', type: 'text' },
-      { key: 'organization', label: 'Đơn vị / Tổ chức', type: 'text' },
-    ],
-  },
-];
-
-export interface UploadedFile {
-  path: string;
-  originalname: string;
-  size: number;
-}
-
-export interface EvidenceDownload {
-  stream: Readable;
-  mimeType: string;
-  originalName: string;
-}
-
-type CriterionScoreMode = 'PREVIEW' | 'FINAL';
+export type { EvidenceDownload, UploadedFile } from './achievement.types';
+export type { CriterionScoreMode } from './services/review-scoring.service';
 
 @Injectable()
 export class AchievementsService implements OnModuleInit {
   private readonly logger = new Logger(AchievementsService.name);
   private readonly uploadDirectory: string;
   private readonly isMinio: boolean;
+
+  /**
+   * Domain services are composed lazily so tests replacing model mocks on the
+   * facade instance keep working: every composition reads the current fields.
+   */
+  private get achievementTypes(): AchievementTypeService {
+    return new AchievementTypeService(
+      this.achievementTypeModel,
+      this.studentAchievementModel,
+      this.attributesValidator,
+    );
+  }
+
+  private get fileStorage(): AchievementFileStorageService {
+    return new AchievementFileStorageService(
+      this.configService,
+      this.minioStorageService,
+      this.fileModel,
+      this.achievementFileModel,
+      this.applicationModel,
+      this.applicationAchievementModel,
+    );
+  }
+
+  private get studentAchievements(): StudentAchievementService {
+    return new StudentAchievementService(
+      this.studentAchievementModel,
+      this.achievementFileModel,
+      this.applicationAchievementModel,
+      this.applicationModel,
+      this.fileModel,
+      this.achievementTypeModel,
+      this.achievementTypes,
+    );
+  }
+
+  private get achievementWrites(): StudentAchievementWriteService {
+    return new StudentAchievementWriteService(
+      this.studentAchievementModel,
+      this.achievementFileModel,
+      this.achievementHistoryModel,
+      this.fileModel,
+      this.connection,
+      this.attributesValidator,
+      this.editPolicy,
+      this.achievementTypes,
+      this.studentAchievements,
+      this.fileStorage,
+    );
+  }
+
+  private get evidence(): AchievementEvidenceService {
+    return new AchievementEvidenceService(
+      this.configService,
+      this.connection,
+      this.editPolicy,
+      this.fileModel,
+      this.achievementFileModel,
+      this.studentAchievementModel,
+      this.applicationAchievementModel,
+      this.applicationModel,
+      this.evaluationCycleModel,
+      this.programModel,
+      this.minioStorageService,
+      this.fileStorage,
+      this.studentAchievements,
+    );
+  }
+
+  private get applicationLocks(): ApplicationLockService {
+    return new ApplicationLockService(this.studentSubmissionLockModel, this.evaluationCycleModel);
+  }
+
+  private get applicationLookups(): ApplicationLookupService {
+    return new ApplicationLookupService(
+      this.evaluationCycleModel,
+      this.applicationModel,
+      this.programModel,
+      this.programEnrollmentModel,
+      this.criterionModel,
+      this.connection,
+      this.studentModel,
+    );
+  }
+
+  private get applicationViews(): ApplicationViewService {
+    return new ApplicationViewService(
+      this.applicationAchievementModel,
+      this.evaluationCycleModel,
+      this.ruleSetVersionModel,
+      this.ruleSetModel,
+      this.programModel,
+      this.facultyModel,
+      this.criterionModel,
+      this.programEnrollmentModel,
+      this.applicationLookups,
+    );
+  }
+
+  private get studentApplicationQueries(): StudentApplicationQueryService {
+    return new StudentApplicationQueryService(
+      this.applicationModel,
+      this.evaluationCycleModel,
+      this.programModel,
+      this.majorModel,
+      this.facultyModel,
+      this.studentAchievementModel,
+      this.achievementTypeModel,
+      this.ruleSetModel,
+      this.ruleSetVersionModel,
+      this.connection,
+      this.applicationLookups,
+      this.applicationViews,
+    );
+  }
+
+  private get applicationDrafts(): ApplicationDraftService {
+    return new ApplicationDraftService(
+      this.applicationModel,
+      this.evaluationCycleModel,
+      this.studentAchievementModel,
+      this.applicationAchievementModel,
+      this.achievementFileModel,
+      this.fileModel,
+      this.connection,
+      this.applicationLookups,
+      this.applicationLocks,
+      this.applicationViews,
+    );
+  }
+
+  private get submissionLines(): SubmissionLinesService {
+    return new SubmissionLinesService(
+      this.studentAchievementModel,
+      this.achievementFileModel,
+      this.fileModel,
+      this.applicationAchievementModel,
+    );
+  }
+
+  private get submissionValidation(): SubmissionValidationService {
+    return new SubmissionValidationService(this.achievementFileModel, this.fileModel);
+  }
+
+  private get submissionContent(): SubmissionContentService {
+    return new SubmissionContentService(
+      this.applicationAchievementModel,
+      this.applicationModel,
+      this.applicationSubmissionModel,
+    );
+  }
+
+  private get applicationSubmits(): ApplicationSubmitService {
+    return new ApplicationSubmitService(
+      this.applicationModel,
+      this.applicationAchievementModel,
+      this.evaluationCycleModel,
+      this.ruleSetVersionModel,
+      this.connection,
+      this.notificationsService,
+      this.applicationLookups,
+      this.applicationLocks,
+      this.submissionLines,
+      this.submissionValidation,
+      this.applicationViews,
+      this.submissionContent,
+    );
+  }
+
+  private get applicationReapplies(): ApplicationReapplyService {
+    return new ApplicationReapplyService(
+      this.applicationModel,
+      this.applicationAchievementModel,
+      this.connection,
+      this.applicationLookups,
+      this.applicationLocks,
+      this.applicationViews,
+    );
+  }
+
+  private get reviewerScope(): ReviewerScopeService {
+    return new ReviewerScopeService(
+      this.evaluationCycleModel,
+      this.applicationModel,
+      this.programModel,
+      this.applicationAchievementModel,
+      this.criterionModel,
+    );
+  }
+
+  private get reviewScoring(): ReviewScoringService {
+    return new ReviewScoringService(
+      this.ruleSetVersionModel,
+      this.criterionModel,
+      this.applicationModel,
+      this.applicationAchievementModel,
+    );
+  }
+
+  private get transitionHistory(): ApplicationTransitionHistoryService {
+    return new ApplicationTransitionHistoryService(
+      this.applicationTransitionModel,
+      this.auditModel,
+    );
+  }
+
+  private get reviewerListQuery(): ReviewerListQueryService {
+    return new ReviewerListQueryService(
+      this.authUserModel,
+      this.applicationModel,
+      this.reviewerScope,
+    );
+  }
+
+  private get reviewerListEnrich(): ReviewerListEnrichService {
+    return new ReviewerListEnrichService(
+      this.authUserModel,
+      this.evaluationCycleModel,
+      this.programModel,
+      this.facultyModel,
+      this.applicationAchievementModel,
+      this.programEnrollmentModel,
+      this.criterionModel,
+    );
+  }
+
+  private get reviewerApplications(): ReviewerApplicationsService {
+    return new ReviewerApplicationsService(
+      this.applicationModel,
+      this.applicationAchievementModel,
+      this.evaluationCycleModel,
+      this.authUserModel,
+      this.criterionModel,
+      this.achievementTypeModel,
+      this.reviewerScope,
+      this.reviewerListQuery,
+      this.reviewerListEnrich,
+      this.reviewScoring,
+      this.transitionHistory,
+    );
+  }
+
+  private get appraisalPage(): CriteriaAppraisalPageService {
+    return new CriteriaAppraisalPageService(
+      this.authUserModel,
+      this.applicationModel,
+      this.reviewerScope,
+    );
+  }
+
+  private get criteriaAppraisal(): CriteriaAppraisalService {
+    return new CriteriaAppraisalService(
+      this.applicationModel,
+      this.applicationAchievementModel,
+      this.evaluationCycleModel,
+      this.authUserModel,
+      this.criterionModel,
+      this.achievementTypeModel,
+      this.ruleSetVersionModel,
+      this.reviewerScope,
+      this.reviewScoring,
+      this.appraisalPage,
+    );
+  }
+
+  private get reviewScores(): ReviewScoreService {
+    return new ReviewScoreService(
+      this.applicationModel,
+      this.evaluationCycleModel,
+      this.criterionModel,
+      this.connection,
+      this.reviewerScope,
+      this.reviewScoring,
+      this.applicationLocks,
+    );
+  }
+
+  private get reviewAchievements(): ReviewAchievementService {
+    return new ReviewAchievementService(
+      this.applicationModel,
+      this.applicationAchievementModel,
+      this.evaluationCycleModel,
+      this.connection,
+      this.reviewerScope,
+      this.applicationLocks,
+      this.transitionHistory,
+    );
+  }
+
+  private get reviewDecisions(): ReviewDecisionService {
+    return new ReviewDecisionService(
+      this.applicationModel,
+      this.applicationAchievementModel,
+      this.evaluationCycleModel,
+      this.criterionModel,
+      this.connection,
+      this.notificationsService,
+      this.reviewerScope,
+      this.reviewScoring,
+      this.applicationLocks,
+      this.transitionHistory,
+      this.reviewerApplications,
+    );
+  }
+
+  private get reviewConfirms(): ReviewConfirmService {
+    return new ReviewConfirmService(
+      this.applicationModel,
+      this.evaluationCycleModel,
+      this.programEnrollmentModel,
+      this.connection,
+      this.enrollmentsService,
+      this.reviewerScope,
+      this.applicationLocks,
+      this.transitionHistory,
+      this.reviewerApplications,
+    );
+  }
+
+  private get reviewUndos(): ReviewUndoService {
+    return new ReviewUndoService(
+      this.applicationModel,
+      this.evaluationCycleModel,
+      this.applicationTransitionModel,
+      this.programEnrollmentModel,
+      this.connection,
+      this.enrollmentsService,
+      this.reviewerScope,
+      this.applicationLocks,
+      this.transitionHistory,
+      this.reviewerApplications,
+    );
+  }
+
+  private get reviewEnrolls(): ReviewEnrollService {
+    return new ReviewEnrollService(
+      this.applicationModel,
+      this.evaluationCycleModel,
+      this.connection,
+      this.enrollmentsService,
+      this.reviewerScope,
+      this.applicationLocks,
+      this.transitionHistory,
+    );
+  }
+
+  private get maintenance(): ApplicationMaintenanceService {
+    return new ApplicationMaintenanceService(
+      this.applicationModel,
+      this.applicationAchievementModel,
+      this.connection,
+    );
+  }
 
   constructor(
     @InjectConnection() private readonly connection: Connection,
@@ -376,6 +512,12 @@ export class AchievementsService implements OnModuleInit {
     private readonly applicationModel: Model<ApplicationDocument>,
     @InjectModel(ApplicationAchievementEntity.name)
     private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
+    @InjectModel(ApplicationSubmissionEntity.name)
+    private readonly applicationSubmissionModel: Model<ApplicationSubmissionDocument>,
+    @InjectModel(StudentSubmissionLockEntity.name)
+    private readonly studentSubmissionLockModel: Model<StudentSubmissionLockDocument>,
+    @InjectModel(ApplicationStatusTransitionEntity.name)
+    private readonly applicationTransitionModel: Model<ApplicationStatusTransitionDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ProgramEntity.name)
@@ -389,7 +531,7 @@ export class AchievementsService implements OnModuleInit {
     private readonly attributesValidator: AchievementAttributesValidatorService,
     private readonly editPolicy: AchievementEditPolicyService,
     private readonly minioStorageService: MinioStorageService,
-    configService: ConfigService,
+    private readonly configService: ConfigService,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(FacultyEntity.name)
@@ -407,397 +549,62 @@ export class AchievementsService implements OnModuleInit {
     private readonly studentModel?: Model<StudentDocument>,
   ) {
     this.uploadDirectory =
-      configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
+      this.configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
       join(process.cwd(), 'uploads', 'achievements');
     this.isMinio =
-      (configService.get<string>('STORAGE_PROVIDER') ?? 'local').toLowerCase() === 'minio';
-  }
-
-  private async resolveFileStream(file: {
-    storageKey: string;
-    storageProvider?: string;
-  }): Promise<Readable> {
-    if (file.storageProvider === 'minio') {
-      return this.minioStorageService.getFileStream(file.storageKey);
-    }
-
-    const fullPath = join(this.uploadDirectory, file.storageKey);
-    if (existsSync(fullPath)) {
-      return createReadStream(fullPath);
-    }
-
-    if (this.minioStorageService.isEnabled()) {
-      try {
-        return await this.minioStorageService.getFileStream(file.storageKey);
-      } catch {
-        // Fallback failed
-      }
-    }
-
-    throw new NotFoundException('Tệp minh chứng không tồn tại trên hệ thống lưu trữ.');
+      (this.configService.get<string>('STORAGE_PROVIDER') ?? 'local').toLowerCase() === 'minio';
   }
 
   async onModuleInit(): Promise<void> {
     await mkdir(this.uploadDirectory, { recursive: true });
-    await this.achievementTypeModel.bulkWrite(
-      DEFAULT_ACHIEVEMENT_TYPES.map(({ classificationAliases, ...type }) => ({
-        updateOne: {
-          filter: { code: type.code },
-          update: {
-            $addToSet: {
-              classificationAliases: { $each: classificationAliases },
-            },
-            $setOnInsert: {
-              ...type,
-              _id: uuidv7(),
-              currentSchemaVersion: 1,
-              schemas: [{ version: 1, fields: type.attributesSchema }],
-            },
-          },
-          upsert: true,
-        },
-      })),
-    );
+    await this.achievementTypes.seedDefaultTypes();
+    await this.maintenance.onModuleInit();
   }
 
   async listTypes(user: AuthUser): Promise<AchievementTypeResponse[]> {
-    const types = await this.achievementTypeModel
-      .find({ isCriterionLocal: { $ne: true } })
-      .sort({ name: 1 })
-      .lean()
-      .exec();
-    return types.map((type) => this.mapType(type));
+    return this.achievementTypes.listTypes(user);
   }
 
   async listMine(user: AuthUser): Promise<StudentAchievementResponse[]> {
-    this.assertStudent(user);
-    const achievements = await this.studentAchievementModel
-      .find({ studentId: user.id })
-      .sort({ updatedAt: -1 })
-      .lean()
-      .exec();
-    return this.hydrateAchievements(achievements);
+    return this.studentAchievements.listMine(user);
   }
 
   async getMineById(user: AuthUser, id: string): Promise<StudentAchievementResponse> {
-    this.assertStudent(user);
-    return this.getOwnedResponse(user.id, id);
+    return this.studentAchievements.getMineById(user, id);
   }
 
   async storeAttachment(
     user: AuthUser,
     uploadedFile: UploadedFile,
   ): Promise<AchievementAttachmentResponse> {
-    this.assertCanUploadAttachment(user);
-    try {
-      const mimeType = await this.detectMimeType(
-        uploadedFile.path,
-        basename(decodeFilename(uploadedFile.originalname)),
-      );
-      const checksum = await this.calculateChecksum(uploadedFile.path);
-      let file = await this.fileModel
-        .findOne({ checksum, uploadedByUserId: user.id })
-        .select('+storageKey')
-        .lean()
-        .exec();
-      let duplicate = Boolean(file && !file.deletedAt);
-
-      if (file && !file.deletedAt) {
-        if (
-          this.isMinio &&
-          this.minioStorageService.isEnabled() &&
-          file.storageProvider !== 'minio' &&
-          file.storageKey
-        ) {
-          await this.minioStorageService.uploadFile(file.storageKey, uploadedFile.path, mimeType);
-          await this.fileModel.updateOne({ _id: file._id }, { $set: { storageProvider: 'minio' } });
-        }
-        await this.safeUnlink(uploadedFile.path);
-      } else {
-        const extension = this.extensionForMime(mimeType);
-        const storageKey = `${uuidv7()}${extension}`;
-        const destination = join(this.uploadDirectory, storageKey);
-
-        let storageProvider: 'local' | 'minio' = 'local';
-        if (this.isMinio && this.minioStorageService.isEnabled()) {
-          await this.minioStorageService.uploadFile(storageKey, uploadedFile.path, mimeType);
-          await this.safeUnlink(uploadedFile.path);
-          storageProvider = 'minio';
-        } else {
-          await this.moveFile(uploadedFile.path, destination);
-        }
-
-        if (file && file.deletedAt) {
-          await this.fileModel.updateOne(
-            { _id: file._id },
-            {
-              $set: {
-                deletedAt: null,
-                originalName: basename(decodeFilename(uploadedFile.originalname)),
-                storageProvider,
-                storageKey,
-                mimeType,
-                sizeBytes: uploadedFile.size,
-              },
-            },
-          );
-          file = await this.fileModel.findById(file._id).select('+storageKey').lean().exec();
-        } else {
-          try {
-            file = (
-              await this.fileModel.create({
-                _id: uuidv7(),
-                checksum,
-                mimeType,
-                originalName: basename(decodeFilename(uploadedFile.originalname)),
-                sizeBytes: uploadedFile.size,
-                storageKey,
-                storageProvider,
-                uploadedByUserId: user.id,
-              })
-            ).toObject();
-          } catch (error) {
-            if (storageProvider === 'minio') {
-              await this.minioStorageService.deleteFile(storageKey);
-            } else {
-              await this.safeUnlink(destination);
-            }
-            if ((error as { code?: number }).code !== 11000) {
-              throw error;
-            }
-            file = await this.fileModel
-              .findOne({ checksum, uploadedByUserId: user.id })
-              .lean()
-              .exec();
-            if (!file) {
-              throw error;
-            }
-            duplicate = true;
-          }
-        }
-      }
-
-      return {
-        id: String(file!._id),
-        mimeType: file!.mimeType,
-        originalName: file!.originalName,
-        sizeBytes: file!.sizeBytes,
-        duplicate,
-      };
-    } catch (error) {
-      await this.safeUnlink(uploadedFile.path);
-      throw error;
-    }
+    return this.fileStorage.storeAttachment(user, uploadedFile);
   }
 
   async getOwnedAttachmentDownload(
     user: AuthUser,
     attachmentId: string,
   ): Promise<EvidenceDownload> {
-    this.assertStudent(user);
-    const file = await this.fileModel
-      .findOne({
-        _id: attachmentId,
-        deletedAt: null,
-        uploadedByUserId: user.id,
-      })
-      .select('+storageKey')
-      .lean()
-      .exec();
-    if (!file) {
-      throw new NotFoundException({
-        code: 'ATTACHMENT_NOT_FOUND',
-        message: 'Không tìm thấy tệp minh chứng đã tải lên.',
-      });
-    }
-    const stream = await this.resolveFileStream(file);
-    return {
-      stream,
-      mimeType: file.mimeType,
-      originalName: file.originalName,
-    };
-  }
-
-  private normalizeCohort(cohort: string | null | undefined): string | null {
-    if (!cohort) {
-      return null;
-    }
-    const trimmed = cohort.trim().toUpperCase();
-    const digits = trimmed.replace(/^K/i, '');
-    return digits ? `K${digits}` : trimmed;
+    return this.evidence.getOwnedAttachmentDownload(user, attachmentId);
   }
 
   private async resolveStudentCohort(user: AuthUser): Promise<string | null> {
-    try {
-      const studentModel =
-        this.studentModel ??
-        (this.connection?.models?.[StudentEntity.name] as Model<StudentDocument> | undefined);
-      if (studentModel) {
-        const student = await studentModel
-          .findOne({ accountId: user.id })
-          .select({ cohort: 1 })
-          .lean()
-          .exec();
-        if (student?.cohort) {
-          const norm = this.normalizeCohort(student.cohort);
-          if (norm) {
-            return norm;
-          }
-        }
-      }
-    } catch {
-      // Continue to fallback
-    }
-
-    const code = user.institutionalCode?.trim();
-    if (code) {
-      const matchK = /^K(\d+)$/i.exec(code);
-      if (matchK) {
-        return `K${matchK[1]}`;
-      }
-      const prefix = Number.parseInt(code.slice(0, 2), 10);
-      if (!Number.isNaN(prefix) && code.length >= 2) {
-        const entryYear = 2000 + prefix;
-        const cohortNum = 18 + (entryYear - 2022);
-        if (cohortNum > 0) {
-          return `K${cohortNum}`;
-        }
-      }
-    }
-
-    return null;
+    return this.applicationLookups.resolveStudentCohort(user);
   }
 
   async getAdmissionCycles(user: AuthUser): Promise<ActiveCycleResponse[]> {
-    this.assertStudent(user);
-    const userPrograms = user.programIds || [];
-    const userMajors = user.majorCodes || [];
-    const userFaculties = user.facultyCodes || [];
-    const studentCohort = await this.resolveStudentCohort(user);
-
-    const conditions: any[] = [];
-    if (userPrograms.length) {
-      conditions.push({ _id: { $in: userPrograms } });
-    }
-    if (userMajors.length) {
-      conditions.push({
-        majorCode: { $in: userMajors },
-        ...(studentCohort
-          ? { entryCohortCode: { $regex: new RegExp(`^${studentCohort}$`, 'i') } }
-          : {}),
-      });
-    }
-    if (userFaculties.length) {
-      conditions.push({
-        facultyCode: { $in: userFaculties },
-        ...(studentCohort
-          ? { entryCohortCode: { $regex: new RegExp(`^${studentCohort}$`, 'i') } }
-          : {}),
-      });
-    }
-
-    const programQuery: any = {};
-    if (conditions.length > 0) {
-      programQuery.$or = conditions;
-    }
-
-    const programs = await this.programModel
-      .find(programQuery)
-      .select({ _id: 1, name: 1, code: 1, facultyId: 1 })
-      .lean()
-      .exec();
-
-    const programIds = programs.map((program) => program._id);
-    const now = new Date();
-    const cycleQuery: any = {
-      applicationEndAt: { $gte: now },
-      applicationStartAt: { $lte: now },
-      status: 'IN_PROGRESS',
-    };
-    if (conditions.length > 0) {
-      cycleQuery.programId = { $in: programIds };
-    }
-
-    const cycles = await this.evaluationCycleModel
-      .find(cycleQuery)
-      .sort({ applicationEndAt: 1 })
-      .exec();
-    // Cycles where the student already has an application (roster or previously applied)
-    const userApplicationCycleIds = await this.applicationModel
-      .find({ studentId: user.id })
-      .distinct('evaluationCycleId')
-      .exec();
-    const listedCycleIds = new Set(cycles.map((cycle) => cycle._id));
-    const extraCycles = userApplicationCycleIds.length
-      ? await this.evaluationCycleModel
-          .find({
-            _id: { $in: userApplicationCycleIds.filter((id) => !listedCycleIds.has(id as string)) },
-            applicationEndAt: { $gte: now },
-            applicationStartAt: { $lte: now },
-            status: 'IN_PROGRESS',
-          })
-          .sort({ applicationEndAt: 1 })
-          .exec()
-      : [];
-    const results = await Promise.allSettled(
-      [...cycles, ...extraCycles].map((cycle) => this.getAdmissionCycle(user, cycle._id)),
-    );
-    return results
-      .filter((r): r is PromiseFulfilledResult<ActiveCycleResponse> => r.status === 'fulfilled')
-      .map((r) => r.value);
+    return this.studentApplicationQueries.getAdmissionCycles(user);
   }
 
   async getAdmissionCycle(user: AuthUser, cycleId: string): Promise<ActiveCycleResponse> {
-    this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId, { allowClosed: true });
-    const profile = await this.getCycleCriteria(cycle);
-    if (!profile) {
-      throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
-    }
-
-    const version = await this.ruleSetVersionModel
-      .findById(cycle.scoringRuleSetVersionId)
-      .lean()
-      .exec();
-    const ruleSet = version
-      ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
-      : null;
-
-    return this.mapActiveCycle(cycle, profile, ruleSet, version);
+    return this.studentApplicationQueries.getAdmissionCycle(user, cycleId);
   }
 
   async getMyApplications(user: AuthUser): Promise<StudentApplicationResponse[]> {
-    this.assertStudent(user);
-    const applications = await this.applicationModel
-      .find({ studentId: user.id })
-      .sort({ evaluationCycleId: 1, attemptNumber: -1 })
-      .exec();
-    return Promise.all(applications.map((application) => this.mapApplication(application)));
+    return this.studentApplicationQueries.getMyApplications(user);
   }
 
   async getMyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
-    this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId, { allowSupplement: true });
-    const application = await this.findCurrentApplication(cycle._id, user.id);
-    if (!application) {
-      return {
-        id: null,
-        cycleId: cycle._id,
-        status: isRosterCycleType(cycle.type) ? 'AWAITING_SUBMISSION' : 'DRAFT',
-        attemptNumber: 0,
-        sourceApplicationId: null,
-        canReapply: false,
-        hasSubmittedSuccessfully: false,
-        submittedAt: null,
-        updatedAt: null,
-        selections: [],
-        applicationForm: null,
-        paperReceivedAt: null,
-        requiresCriteriaResubmission: false,
-        submissionMethod: 'ONLINE',
-      };
-    }
-    return this.mapApplication(application);
+    return this.studentApplicationQueries.getMyApplication(user, cycleId);
   }
 
   /**
@@ -809,18 +616,7 @@ export class AchievementsService implements OnModuleInit {
     user: AuthUser,
     applicationId: string,
   ): Promise<StudentApplicationResponse> {
-    this.assertStudent(user);
-    const application = await this.applicationModel
-      .findOne({ _id: applicationId, studentId: user.id })
-      .exec();
-    if (!application) {
-      throw new NotFoundException('Không tìm thấy hồ sơ xét tuyển.');
-    }
-    await this.loadCycleForStudent(user, application.evaluationCycleId, {
-      allowClosed: true,
-      allowSupplement: true,
-    });
-    return this.mapApplication(application);
+    return this.studentApplicationQueries.getMyApplicationById(user, applicationId);
   }
 
   async saveApplicationDraft(
@@ -828,483 +624,19 @@ export class AchievementsService implements OnModuleInit {
     cycleId: string,
     dto: SaveApplicationDraftDto,
   ): Promise<StudentApplicationResponse> {
-    this.assertStudent(user);
-    const student =
-      typeof this.connection.collection === 'function'
-        ? await this.connection.collection('students').findOne({ accountId: user.id })
-        : null;
-    if (student) {
-      const hasPhone = Boolean((student.phone as string | undefined)?.trim());
-      const hasDob = Boolean(student.dateOfBirth);
-      const hasClass = Boolean((student.className as string | undefined)?.trim());
-      if (!hasPhone || !hasDob || !hasClass) {
-        throw new BadRequestException({
-          code: 'STUDENT_PROFILE_INCOMPLETE',
-          message:
-            'Vui lòng cập nhật đầy đủ thông tin cá nhân (Số điện thoại, Ngày sinh, Lớp sinh hoạt) trước khi nộp hồ sơ xét tuyển.',
-        });
-      }
-    }
-    const cycle = await this.loadCycleForStudent(user, cycleId, {
-      allowSupplement: true,
-      checkUniqueActiveProgramApplication: true,
-    });
-    const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
-    void profile;
-    const existing = await this.findCurrentApplication(cycle._id, user.id);
-    if (existing && !this.isApplicationEditable(existing)) {
-      throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
-    }
-    // A record already in review keeps its status while the student corrects it, so a
-    // paused intake cannot downgrade it to a draft and lose the right to submit.
-    const keepsProcessingStatus = RESUBMITTABLE_APPLICATION_STATUSES.includes(
-      existing?.status as ApplicationStatus,
-    );
-    const draftStatus: ApplicationStatus = keepsProcessingStatus
-      ? (existing!.status as ApplicationStatus)
-      : isRosterCycleType(cycle.type)
-        ? 'AWAITING_SUBMISSION'
-        : 'DRAFT';
-    if (!existing && isRosterCycleType(cycle.type)) {
-      throw new ForbiddenException({
-        code: 'CYCLE_NOT_IN_ROSTER',
-        message: 'Bạn không thuộc danh sách xét duyệt của đợt này.',
-      });
-    }
-    const submissionMethod = dto.submissionMethod ?? existing?.submissionMethod ?? 'ONLINE';
-    if (submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
-      throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
-    }
-    const applicationId = existing?._id ?? uuidv7();
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.lockCycleSubmission(
-          cycle._id,
-          {
-            hasSubmittedSuccessfully: hasSubmittedSuccessfullyFor(existing),
-            operation: 'SAVE_DRAFT',
-          },
-          session,
-        );
-        const currentCycle = await this.evaluationCycleModel
-          .findById(cycle._id)
-          .session(session)
-          .exec();
-        if (
-          !currentCycle ||
-          currentCycle.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId
-        ) {
-          throw new ConflictException({
-            code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
-            message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại hồ sơ.',
-          });
-        }
-        if (!existing) {
-          await this.applicationModel.create(
-            [
-              {
-                _id: applicationId,
-                studentId: user.id,
-                evaluationCycleId: cycle._id,
-                applicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,
-                studyPlan: dto.studyPlan ? { ...dto.studyPlan } : null,
-                applicationPdfFileId: dto.applicationPdfFileId ?? null,
-                status: draftStatus,
-                submissionMethod,
-              },
-            ],
-            { session },
-          );
-        }
-        await this.replaceApplicationSelections(
-          applicationId,
-          user.id,
-          profile,
-          selections,
-          session,
-        );
-        const draftUpdate = await this.applicationModel.updateOne(
-          { _id: applicationId, status: existing?.status ?? draftStatus },
-          {
-            $set: {
-              applicationForm: dto.applicationForm ?? existing?.applicationForm ?? null,
-              studyPlan: dto.studyPlan ?? existing?.studyPlan ?? null,
-              applicationPdfFileId:
-                dto.applicationPdfFileId ?? existing?.applicationPdfFileId ?? null,
-              status: draftStatus,
-              result: 'PENDING',
-              submissionMethod,
-              updatedAt: new Date(),
-            },
-          },
-          { session },
-        );
-        if (draftUpdate.matchedCount !== 1) {
-          throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
-    const saved = await this.applicationModel.findById(applicationId).lean().exec();
-    return this.mapApplication(saved!);
+    return this.applicationDrafts.saveApplicationDraft(user, cycleId, dto);
   }
 
-  async submitApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
-    this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId, {
-      allowSupplement: true,
-      checkUniqueActiveProgramApplication: true,
-    });
-    const profile = await this.getCycleCriteria(cycle);
-    if (!profile) {
-      throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
-    }
-
-    const application = await this.findCurrentApplication(cycle._id, user.id);
-    if (!application) {
-      throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
-    }
-    if (!canSubmitApplication(application)) {
-      throw new ConflictException({
-        code: 'APPLICATION_NOT_SUBMITTABLE',
-        message:
-          application.status === 'REJECTED'
-            ? 'Hồ sơ không đạt. Vui lòng sử dụng chức năng "Xét tuyển lại" để tạo hồ sơ mới cho đợt này.'
-            : 'Hồ sơ này không còn ở trạng thái có thể nộp.',
-      });
-    }
-    const alreadySubmitted = hasSubmittedSuccessfullyFor(application);
-    if (cycle.intakePaused && !alreadySubmitted) {
-      throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
-    }
-    const formErrors = validateSync(
-      plainToInstance(ApplicationFormDto, application.applicationForm ?? {}),
-    );
-    if (formErrors.length) {
-      throw new BadRequestException({
-        code: 'APPLICATION_FORM_INCOMPLETE',
-        message:
-          'Vui lòng điền đầy đủ tất cả thông tin bắt buộc và xác nhận cam kết trong Đơn xin xét tuyển (PHỤ LỤC 1).',
-      });
-    }
-    if (application.submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
-      throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
-    }
-    const links = await this.applicationAchievementModel
-      .find({ applicationId: application._id })
-      .lean()
-      .exec();
-    const selectedCodes = new Set(links.map((link) => link.criterionCode));
-    const missing = profile.filter((item) => item.isMandatory && !selectedCodes.has(item.code));
-    if (missing.length) {
-      throw new BadRequestException({
-        code: 'MANDATORY_CRITERIA_MISSING',
-        message: `Vui lòng bổ sung tiêu chí bắt buộc: ${missing.map((item) => item.name).join(', ')}.`,
-        missingCriteria: missing.map((item) => ({ code: item.code, name: item.name })),
-      });
-    }
-
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const lockedApplication = await this.applicationModel
-          .findOne({
-            _id: application._id,
-            evaluationCycleId: cycle._id,
-            studentId: user.id,
-          })
-          .session(session)
-          .exec();
-        if (!lockedApplication || !canSubmitApplication(lockedApplication)) {
-          throw new ConflictException({
-            code: 'APPLICATION_NOT_SUBMITTABLE',
-            message: 'Hồ sơ này không còn ở trạng thái có thể nộp.',
-          });
-        }
-        const lockedAlreadySubmitted = hasSubmittedSuccessfullyFor(lockedApplication);
-        await this.lockCycleSubmission(
-          cycle._id,
-          { hasSubmittedSuccessfully: lockedAlreadySubmitted, operation: 'SUBMIT' },
-          session,
-        );
-        const currentCycle = await this.evaluationCycleModel
-          .findById(cycle._id)
-          .session(session)
-          .exec();
-        if (
-          !currentCycle ||
-          currentCycle.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId
-        ) {
-          throw new ConflictException({
-            code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
-            message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại hồ sơ.',
-          });
-        }
-        const currentLinks = await this.applicationAchievementModel
-          .find({ applicationId: lockedApplication._id })
-          .session(session)
-          .lean()
-          .exec();
-
-        const currentSelectedCodes = new Set(currentLinks.map((link) => link.criterionCode));
-        const txMissing = profile.filter(
-          (item) => item.isMandatory && !currentSelectedCodes.has(item.code),
-        );
-        if (txMissing.length) {
-          throw new BadRequestException({
-            code: 'MANDATORY_CRITERIA_MISSING',
-            message: `Vui lòng bổ sung tiêu chí bắt buộc: ${txMissing.map((item) => item.name).join(', ')}.`,
-            missingCriteria: txMissing.map((item) => ({ code: item.code, name: item.name })),
-          });
-        }
-
-        const version =
-          cycle.scoringRuleSetVersionId && typeof this.ruleSetVersionModel?.findById === 'function'
-            ? await this.ruleSetVersionModel
-                .findById(cycle.scoringRuleSetVersionId)
-                .session(session)
-                .lean()
-                .exec()
-            : null;
-        const policy = version?.scoringPolicy ?? 'LEGACY';
-
-        // Validate each declaration attached to the application
-        for (const link of currentLinks) {
-          const criterion = profile.find((c) => c.code === link.criterionCode);
-          if (!criterion) {
-            throw new BadRequestException({
-              code: 'CRITERION_NOT_FOUND',
-              criterionCode: link.criterionCode,
-              message: `Tiêu chí ${link.criterionCode} không thuộc đợt xét tuyển.`,
-            });
-          }
-
-          const snapshot = (link.achievementSnapshot || {}) as any;
-          const attrs = (snapshot.attributes || {}) as Record<string, any>;
-
-          if (criterion.code === 'SCIENTIFIC_PUBLICATION') {
-            const authorRoleField = (criterion.inputSchema || []).find(
-              (field) => field.key.trim().toUpperCase() === 'AUTHOR_ROLE',
-            );
-            const selectedAuthorRoles = authorRoleField ? attrs[authorRoleField.key] : undefined;
-            const authorRoles = Array.isArray(selectedAuthorRoles)
-              ? selectedAuthorRoles.map((role) => String(role).trim().toLocaleLowerCase('vi'))
-              : selectedAuthorRoles
-                ? [String(selectedAuthorRoles).trim().toLocaleLowerCase('vi')]
-                : [];
-            if (
-              authorRoles.some((role) => role.includes('đồng tác giả')) &&
-              authorRoles.some((role) => role.includes('tác giả liên hệ'))
-            ) {
-              throw new BadRequestException({
-                code: 'CRITERION_DECLARATION_INVALID',
-                criterionCode: criterion.code,
-                criterionName: criterion.name,
-                fieldKey: authorRoleField?.key ?? 'AUTHOR_ROLE',
-                fieldLabel: authorRoleField?.label ?? 'Vai trò tác giả',
-                message: 'Vai trò Đồng tác giả không được chọn đồng thời với Tác giả liên hệ.',
-              });
-            }
-          }
-
-          // 1. Schema check: required fields must be present and non-empty
-          // File fields are uploaded via a separate endpoint and stored as
-          // achievement-file links, never inside snapshot.attributes. They are
-          // validated by the evidence check in step 2 below, so they must be
-          // skipped here to avoid a misleading CRITERION_DECLARATION_INVALID.
-          for (const field of criterion.inputSchema || []) {
-            if (field.type === 'file') {
-              continue;
-            }
-            if (field.required) {
-              const valByKey = attrs[field.key];
-              const valByMapsTo = field.mapsTo ? attrs[field.mapsTo] : undefined;
-              let isSatisfied =
-                (valByKey !== undefined && valByKey !== null && String(valByKey).trim() !== '') ||
-                (valByMapsTo !== undefined &&
-                  valByMapsTo !== null &&
-                  String(valByMapsTo).trim() !== '');
-
-              if (!isSatisfied) {
-                if (
-                  (field.mapsTo === 'GPA' ||
-                    field.mapsTo === 'CONDUCT_SCORE' ||
-                    field.key === 'GPA' ||
-                    field.key === 'CONDUCT_SCORE') &&
-                  snapshot.numericValue !== null &&
-                  snapshot.numericValue !== undefined &&
-                  snapshot.numericValue !== ''
-                ) {
-                  isSatisfied = true;
-                } else if (
-                  (field.mapsTo === 'CERTIFICATE_TYPE' || field.mapsTo === 'AWARD_RANK') &&
-                  snapshot.level &&
-                  String(snapshot.level).trim() !== ''
-                ) {
-                  isSatisfied = true;
-                }
-              }
-
-              if (!isSatisfied) {
-                throw new BadRequestException({
-                  code: 'CRITERION_DECLARATION_INVALID',
-                  criterionCode: criterion.code,
-                  criterionName: criterion.name,
-                  fieldKey: field.key,
-                  fieldLabel: field.label || field.key,
-                  message: `Tiêu chí "${criterion.name}" thiếu trường bắt buộc "${field.label || field.key}".`,
-                });
-              }
-            }
-          }
-
-          // 2. Evidence file check for ONLINE submissions
-          if (lockedApplication.submissionMethod === 'ONLINE') {
-            const linkFiles = await this.achievementFileModel
-              .find({ achievementId: link.sourceAchievementId, deletedAt: null })
-              .session(session)
-              .lean()
-              .exec();
-            if (!linkFiles.length) {
-              throw new BadRequestException({
-                code: 'CRITERION_EVIDENCE_REQUIRED',
-                criterionCode: criterion.code,
-                criterionName: criterion.name,
-                message: `Tiêu chí "${criterion.name}" chưa có tệp minh chứng hợp lệ.`,
-              });
-            }
-            const fileIds = linkFiles.map((f) => f.fileId);
-            const validFiles = await this.fileModel
-              .find({
-                _id: { $in: fileIds },
-                deletedAt: null,
-                $or: [{ uploadedByUserId: user.id }, { uploadedBy: user.id }],
-              })
-              .session(session)
-              .lean()
-              .exec();
-            if (!validFiles.length) {
-              throw new BadRequestException({
-                code: 'CRITERION_EVIDENCE_REQUIRED',
-                criterionCode: criterion.code,
-                criterionName: criterion.name,
-                message: `Tệp minh chứng của tiêu chí "${criterion.name}" không hợp lệ hoặc không thuộc về sinh viên.`,
-              });
-            }
-          }
-
-          // 3. Rule matching check in SUBMITTED_ONLY policy
-          if (policy === 'SUBMITTED_ONLY') {
-            const evaluation = scoreAchievement(criterion as any, link as any, 'SUBMITTED_ONLY');
-            if (evaluation.fellBack) {
-              throw new BadRequestException({
-                code: 'CRITERION_RULE_UNMATCHED',
-                criterionCode: criterion.code,
-                criterionName: criterion.name,
-                message: `Khai báo của tiêu chí "${criterion.name}" không khớp với bất kỳ quy tắc tính điểm nào. Vui lòng kiểm tra và chỉnh sửa lại khai báo.`,
-              });
-            }
-          }
-        }
-        // First intake -> SUBMITTED, a supplement -> RESUBMITTED, a criteria
-        // correction while still in review -> SUBMITTED again. submittedAt is only
-        // written here, inside the transaction, so a failed commit leaves no
-        // evidence of a successful submission.
-        const nextStatus: ApplicationStatus =
-          lockedApplication.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED';
-        // Hệ thống chấm ngay khi nộp: tổng điểm tự động được lưu cùng hồ sơ để
-        // danh sách của GV (cột HỆ THỐNG CHẤM) hiển thị đúng mà không cần mở
-        // chi tiết từng hồ sơ. Minh chứng đã qua validation ở trên nên ở đây
-        // chỉ cộng điểm, không chặn nộp khi không khớp quy tắc.
-        const submitAutoTotal = profile.reduce((sum, criterion) => {
-          const matches = currentLinks.filter((link) => link.criterionCode === criterion.code);
-          return (
-            sum + (Number(scoreCriterion(criterion as any, matches as any, policy).score) || 0)
-          );
-        }, 0);
-        const result = await this.applicationModel.findOneAndUpdate(
-          {
-            _id: lockedApplication._id,
-            ...submissionPermissionFilter(lockedApplication),
-            status: lockedApplication.status,
-          },
-          {
-            $set: {
-              paperReceivedAt:
-                lockedApplication.submissionMethod === 'PAPER'
-                  ? null
-                  : lockedApplication.paperReceivedAt,
-              scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-              requiresCriteriaResubmission: false,
-              status: nextStatus,
-              result: 'PENDING',
-              studentProfileSnapshot: lockedApplication.applicationForm,
-              submittedAt: new Date(),
-              totalScore: Types.Decimal128.fromString(
-                (Math.round(submitAutoTotal * 100) / 100).toFixed(2),
-              ),
-            },
-          },
-          { returnDocument: 'after', session },
-        );
-        if (!result) {
-          throw new ConflictException({
-            code: 'APPLICATION_ALREADY_SUBMITTED',
-            message: 'Hồ sơ đã được nộp hoặc không còn quyền chỉnh sửa.',
-          });
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
-    const submitted = await this.applicationModel.findById(application._id).lean().exec();
-    if (submitted?.status === 'SUBMITTED' || submitted?.status === 'RESUBMITTED') {
-      this.notificationsService.notifyApplicationSubmitted(application._id).catch((error) => {
-        this.logger.error(
-          `Failed to send application-submitted notification for application ${application._id}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      });
-    }
-    return this.mapApplication(submitted!);
+  async submitApplication(
+    user: AuthUser,
+    cycleId: string,
+    dto: SubmitApplicationDto | SubmitApplicationPayload = {},
+  ): Promise<StudentApplicationResponse> {
+    return this.applicationSubmits.submitApplication(user, cycleId, dto);
   }
 
   async withdrawApplication(user: AuthUser, cycleId: string): Promise<null> {
-    this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId);
-    if (isRosterCycleType(cycle.type)) {
-      throw new ConflictException({
-        code: 'ROSTER_APPLICATION_NOT_WITHDRAWABLE',
-        message: 'Hồ sơ thuộc danh sách xét duyệt bắt buộc, không thể rút.',
-      });
-    }
-    const application = await this.findCurrentApplication(cycleId, user.id);
-    if (!application || application.status !== 'DRAFT') {
-      throw new ConflictException('Chỉ có thể rút hồ sơ nháp.');
-    }
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const deleted = await this.applicationModel.deleteOne(
-          { _id: application._id, status: 'DRAFT', studentId: user.id },
-          { session },
-        );
-        if (deleted.deletedCount !== 1) {
-          throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
-        }
-        // Only the current draft and its own links go away; a rejected earlier
-        // attempt stays readable and becomes current again.
-        await this.applicationAchievementModel.deleteMany(
-          { applicationId: application._id },
-          { session },
-        );
-      });
-    } finally {
-      await session.endSession();
-    }
-    return null;
+    return this.applicationReapplies.withdrawApplication(user, cycleId);
   }
 
   /**
@@ -1314,246 +646,11 @@ export class AchievementsService implements OnModuleInit {
    * re-application per cycle is allowed.
    */
   async reapplyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
-    this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId, {
-      allowSupplement: true,
-      checkUniqueActiveProgramApplication: true,
-    });
-    if (isRosterCycleType(cycle.type)) {
-      throw new ConflictException({
-        code: 'ROSTER_APPLICATION_NOT_REAPPLIABLE',
-        message: 'Hồ sơ thuộc danh sách xét duyệt bắt buộc, không thể đăng ký lại.',
-      });
-    }
-    const source = await this.findCurrentApplication(cycle._id, user.id);
-    if (!source || source.status !== 'REJECTED') {
-      throw new BadRequestException('Chỉ có thể đăng ký xét tuyển lại cho hồ sơ không đạt.');
-    }
-    const sourceAttemptNumber = source.attemptNumber ?? 1;
-    if (!canStartAnotherAttempt(sourceAttemptNumber)) {
-      throw new ConflictException({
-        code: 'APPLICATION_REAPPLY_LIMIT_REACHED',
-        message: `Trong đợt xét tuyển này, bạn chỉ được xét tuyển lại ${
-          MAX_APPLICATION_ATTEMPTS_PER_CYCLE - 1
-        } lần. Hồ sơ hiện tại không thể đăng ký xét tuyển lại thêm.`,
-      });
-    }
-    const nextAttemptNumber = sourceAttemptNumber + 1;
-    const criteria = await this.getCycleCriteria(cycle);
-    const session = await this.connection.startSession();
-    let applicationId = '';
-    try {
-      await session.withTransaction(async () => {
-        await this.lockCycleSubmission(
-          cycle._id,
-          { hasSubmittedSuccessfully: true, operation: 'REAPPLY' },
-          session,
-        );
-        const lockedSource = await this.applicationModel
-          .findOne({ _id: source._id, status: 'REJECTED' })
-          .session(session)
-          .exec();
-        if (!lockedSource || (lockedSource.attemptNumber ?? 1) !== sourceAttemptNumber) {
-          throw new ConflictException({
-            code: 'APPLICATION_REAPPLY_CONFLICT',
-            message: 'Hồ sơ vừa thay đổi. Vui lòng tải lại trước khi xét tuyển lại.',
-          });
-        }
-        const alreadyCloned = await this.applicationModel
-          .countDocuments({
-            evaluationCycleId: cycle._id,
-            studentId: user.id,
-            attemptNumber: { $gt: sourceAttemptNumber },
-          })
-          .session(session)
-          .exec();
-        if (alreadyCloned > 0) {
-          throw new ConflictException({
-            code: 'APPLICATION_REAPPLY_CONFLICT',
-            message: 'Bạn đã tạo hồ sơ xét tuyển lại cho đợt này.',
-          });
-        }
-
-        applicationId = uuidv7();
-        await this.applicationModel.create(
-          [
-            {
-              _id: applicationId,
-              applicationForm: source.applicationForm ?? null,
-              applicationPdfFileId: null,
-              // Scores, decision, comments and the submitted-at mark of the
-              // rejected record are deliberately not carried over.
-              attemptNumber: nextAttemptNumber,
-              enrollmentId: source.enrollmentId ?? null,
-              evaluationCycleId: cycle._id,
-              paperFormFileId: null,
-              paperReceivedAt: null,
-              recordedByUserId: null,
-              requiresCriteriaResubmission: false,
-              result: 'PENDING',
-              scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-              sourceApplicationId: source._id,
-              status: 'DRAFT',
-              studentId: user.id,
-              studentProfileSnapshot: {},
-              studyPlan: source.studyPlan ?? null,
-              submissionMethod: source.submissionMethod ?? 'ONLINE',
-              submittedAt: null,
-            },
-          ],
-          { session },
-        );
-
-        const currentCodes = new Set(criteria.map((criterion) => criterion.code));
-        const sourceLinks = await this.applicationAchievementModel
-          .find({ applicationId: source._id })
-          .session(session)
-          .lean()
-          .exec();
-        const clonedLinks = sourceLinks
-          .filter((link) => currentCodes.has(link.criterionCode))
-          .map(({ _id, applicationId: _previousId, ...link }) => ({
-            ...link,
-            _id: uuidv7(),
-            applicationId,
-            reviewStatus: 'PENDING',
-            reviewerComment: null,
-          }));
-        if (clonedLinks.length) {
-          await this.applicationAchievementModel.insertMany(clonedLinks, { session });
-        }
-      });
-    } catch (error) {
-      // Two concurrent re-applications race on the unique attempt index; the loser
-      // reports a conflict so the frontend can refresh the current attempt.
-      if (this.isDuplicateKeyError(error)) {
-        throw new ConflictException({
-          code: 'APPLICATION_REAPPLY_CONFLICT',
-          message: 'Bạn đã tạo hồ sơ xét tuyển lại cho đợt này.',
-        });
-      }
-      throw error;
-    } finally {
-      await session.endSession();
-    }
-    const created = await this.applicationModel.findById(applicationId).lean().exec();
-    return this.mapApplication(created!);
-  }
-
-  private isDuplicateKeyError(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      (error as { code?: unknown }).code === 11000
-    );
+    return this.applicationReapplies.reapplyApplication(user, cycleId);
   }
 
   async create(user: AuthUser, dto: CreateAchievementDto): Promise<StudentAchievementResponse> {
-    this.assertStudent(user);
-    const type = await this.requireType(dto.achievementTypeId);
-    const schemaVersion = type.currentSchemaVersion ?? 1;
-    this.attributesValidator.validate(
-      this.attributesValidator.schemaFor(type, schemaVersion),
-      dto.attributes ?? {},
-    );
-
-    const achievementId = uuidv7();
-    const attrs = dto.attributes ?? {};
-    const resolvedTitle =
-      dto.title?.trim() ||
-      (attrs.publicationName as string)?.trim() ||
-      (attrs.title as string)?.trim() ||
-      (attrs.certificateCode ? `${type.name} - ${attrs.certificateCode}` : '') ||
-      type.name;
-    const resolvedIssuer =
-      dto.issuer?.trim() ||
-      (attrs.issuer as string)?.trim() ||
-      (attrs.organization as string)?.trim() ||
-      (attrs.competitionScope as string)?.trim() ||
-      (attrs.publicationScope as string)?.trim() ||
-      type.name ||
-      'Chưa cập nhật';
-    const resolvedIssuedDate = dto.issuedDate
-      ? new Date(dto.issuedDate)
-      : attrs.issuedDate
-        ? new Date(attrs.issuedDate as string)
-        : attrs.expiryDate
-          ? new Date(attrs.expiryDate as string)
-          : new Date();
-    const resolvedNumeric =
-      dto.numericValue ??
-      (typeof attrs.score === 'number'
-        ? attrs.score
-        : typeof attrs.numericValue === 'number'
-          ? attrs.numericValue
-          : typeof attrs.SCORE_AVG_4 === 'number'
-            ? attrs.SCORE_AVG_4
-            : typeof attrs.gpa === 'number'
-              ? attrs.gpa
-              : typeof attrs.gradePointAverage === 'number'
-                ? attrs.gradePointAverage
-                : typeof attrs.conductScore === 'number'
-                  ? attrs.conductScore
-                  : typeof attrs.semesterAverage === 'number'
-                    ? attrs.semesterAverage
-                    : null);
-    const resolvedText =
-      dto.textValue?.trim() ||
-      (attrs.textValue as string)?.trim() ||
-      (attrs.academicClassification as string)?.trim() ||
-      (attrs.conductClassification as string)?.trim() ||
-      (attrs.awardRank as string)?.trim() ||
-      null;
-    const resolvedLevel =
-      dto.level?.trim() ||
-      (attrs.level as string)?.trim() ||
-      (attrs.certificateLevel as string)?.trim() ||
-      (attrs.competitionScope as string)?.trim() ||
-      (attrs.publicationScope as string)?.trim() ||
-      (attrs.awardRank as string)?.trim() ||
-      null;
-
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.studentAchievementModel.create(
-          [
-            {
-              _id: achievementId,
-              studentId: user.id,
-              achievementTypeId: type._id,
-              title: resolvedTitle,
-              issuer: resolvedIssuer,
-              issuedDate: resolvedIssuedDate,
-              numericValue: resolvedNumeric,
-              textValue: resolvedText,
-              level: resolvedLevel,
-              attributes: attrs,
-              attributesSchemaVersion: schemaVersion,
-              status: 'DRAFT',
-            },
-          ],
-          { session },
-        );
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId,
-              actorId: user.id,
-              action: 'CREATE',
-              previousStatus: null,
-              newStatus: 'DRAFT',
-              reason: null,
-            },
-          ],
-          { session },
-        );
-      });
-    } finally {
-      await session.endSession();
-    }
-    return this.getOwnedResponse(user.id, achievementId);
+    return this.achievementWrites.create(user, dto);
   }
 
   async createSubmitted(
@@ -1561,172 +658,11 @@ export class AchievementsService implements OnModuleInit {
     dto: CreateAchievementDto,
     options: {
       attachmentId: string;
-      sourceFlow: AchievementSourceFlow;
-      aiJobId: string | null;
+      sourceFlow?: AchievementSourceFlow;
+      aiJobId?: string | null;
     },
   ): Promise<StudentAchievementResponse> {
-    this.assertStudent(user);
-    if (options.aiJobId) {
-      const existing = await this.studentAchievementModel
-        .findOne({ aiJobId: options.aiJobId, studentId: user.id })
-        .lean()
-        .exec();
-      if (existing) {
-        return this.getOwnedResponse(user.id, existing._id);
-      }
-    }
-
-    const [type, attachment] = await Promise.all([
-      this.requireType(dto.achievementTypeId),
-      this.fileModel
-        .findOne({
-          _id: options.attachmentId,
-          deletedAt: null,
-          uploadedByUserId: user.id,
-        })
-        .lean()
-        .exec(),
-    ]);
-    if (!attachment) {
-      throw new NotFoundException({
-        code: 'ATTACHMENT_NOT_FOUND',
-        message: 'Không tìm thấy tệp minh chứng đã tải lên.',
-      });
-    }
-    const schemaVersion = type.currentSchemaVersion ?? 1;
-    this.attributesValidator.validate(
-      this.attributesValidator.schemaFor(type, schemaVersion),
-      dto.attributes ?? {},
-    );
-
-    const achievementId = uuidv7();
-    const submittedAt = new Date();
-    const attrs = dto.attributes ?? {};
-    const resolvedTitle =
-      dto.title?.trim() ||
-      (attrs.publicationName as string)?.trim() ||
-      (attrs.title as string)?.trim() ||
-      (attrs.certificateCode ? `${type.name} - ${attrs.certificateCode}` : '') ||
-      type.name;
-    const resolvedIssuer =
-      dto.issuer?.trim() ||
-      (attrs.issuer as string)?.trim() ||
-      (attrs.organization as string)?.trim() ||
-      (attrs.competitionScope as string)?.trim() ||
-      (attrs.publicationScope as string)?.trim() ||
-      type.name ||
-      'Chưa cập nhật';
-    const resolvedIssuedDate = dto.issuedDate
-      ? new Date(dto.issuedDate)
-      : attrs.issuedDate
-        ? new Date(attrs.issuedDate as string)
-        : attrs.expiryDate
-          ? new Date(attrs.expiryDate as string)
-          : new Date();
-    const resolvedNumeric =
-      dto.numericValue ??
-      (typeof attrs.score === 'number'
-        ? attrs.score
-        : typeof attrs.numericValue === 'number'
-          ? attrs.numericValue
-          : typeof attrs.SCORE_AVG_4 === 'number'
-            ? attrs.SCORE_AVG_4
-            : typeof attrs.gpa === 'number'
-              ? attrs.gpa
-              : typeof attrs.gradePointAverage === 'number'
-                ? attrs.gradePointAverage
-                : typeof attrs.conductScore === 'number'
-                  ? attrs.conductScore
-                  : typeof attrs.semesterAverage === 'number'
-                    ? attrs.semesterAverage
-                    : null);
-    const resolvedText =
-      dto.textValue?.trim() ||
-      (attrs.textValue as string)?.trim() ||
-      (attrs.academicClassification as string)?.trim() ||
-      (attrs.conductClassification as string)?.trim() ||
-      (attrs.awardRank as string)?.trim() ||
-      null;
-    const resolvedLevel =
-      dto.level?.trim() ||
-      (attrs.level as string)?.trim() ||
-      (attrs.certificateLevel as string)?.trim() ||
-      (attrs.competitionScope as string)?.trim() ||
-      (attrs.publicationScope as string)?.trim() ||
-      (attrs.awardRank as string)?.trim() ||
-      null;
-
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.studentAchievementModel.create(
-          [
-            {
-              _id: achievementId,
-              aiJobId: options.aiJobId,
-              achievementTypeId: type._id,
-              attributes: attrs,
-              attributesSchemaVersion: schemaVersion,
-              issuedDate: resolvedIssuedDate,
-              achievementYear: dto.achievementYear ?? 1,
-              issuer: resolvedIssuer,
-              level: resolvedLevel,
-              numericValue: resolvedNumeric,
-              sourceFlow: options.sourceFlow,
-              status: 'PENDING',
-              studentId: user.id,
-              submittedAt,
-              textValue: resolvedText,
-              title: resolvedTitle,
-            },
-          ],
-          { session },
-        );
-        await this.achievementFileModel.create(
-          [
-            {
-              _id: uuidv7(),
-              achievementId,
-              documentType: 'Minh chứng thành tích',
-              fileId: attachment._id,
-              slot: 0,
-              verificationStatus: 'PENDING',
-            },
-          ],
-          { session },
-        );
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId,
-              actorId: user.id,
-              action: 'CREATE',
-              newStatus: 'PENDING',
-              previousStatus: null,
-              reason:
-                options.sourceFlow === 'AI_ASSISTED'
-                  ? 'Sinh viên xác nhận dữ liệu trích xuất.'
-                  : 'Sinh viên khai báo và nộp trực tiếp.',
-            },
-          ],
-          { session },
-        );
-      });
-    } catch (error) {
-      if (options.aiJobId && (error as { code?: number }).code === 11000) {
-        const existing = await this.studentAchievementModel
-          .findOne({ aiJobId: options.aiJobId, studentId: user.id })
-          .lean()
-          .exec();
-        if (existing) {
-          return this.getOwnedResponse(user.id, existing._id);
-        }
-      }
-      throw error;
-    } finally {
-      await session.endSession();
-    }
-    return this.getOwnedResponse(user.id, achievementId);
+    return this.achievementWrites.createSubmitted(user, dto, options);
   }
 
   async update(
@@ -1734,140 +670,15 @@ export class AchievementsService implements OnModuleInit {
     id: string,
     dto: UpdateAchievementDto,
   ): Promise<StudentAchievementResponse> {
-    this.assertStudent(user);
-    const current = await this.editPolicy.assertAchievementEditable(id, user.id);
-    const type = await this.requireType(dto.achievementTypeId ?? current.achievementTypeId);
-    const attributes = dto.attributes ?? current.attributes;
-    this.attributesValidator.validate(
-      this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
-      attributes,
-    );
-
-    const update: Record<string, unknown> = {
-      achievementTypeId: type._id,
-      attributes,
-    };
-    if (dto.title !== undefined) {
-      update.title = dto.title.trim();
-    }
-    if (dto.issuer !== undefined) {
-      update.issuer = dto.issuer.trim();
-    }
-    if (dto.issuedDate !== undefined) {
-      update.issuedDate = new Date(dto.issuedDate);
-    }
-    if (dto.numericValue !== undefined) {
-      update.numericValue = dto.numericValue;
-    }
-    if (dto.textValue !== undefined) {
-      update.textValue = dto.textValue.trim() || null;
-    }
-    if (dto.level !== undefined) {
-      update.level = dto.level.trim() || null;
-    }
-    if (dto.achievementYear !== undefined) {
-      update.achievementYear = dto.achievementYear;
-    }
-
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.studentAchievementModel.updateOne({ _id: id }, { $set: update }, { session });
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId: id,
-              actorId: user.id,
-              action: 'UPDATE',
-              previousStatus: current.status,
-              newStatus: current.status,
-              reason: 'Sinh viên cập nhật thông tin thành tích.',
-            },
-          ],
-          { session },
-        );
-      });
-    } finally {
-      await session.endSession();
-    }
-    return this.getOwnedResponse(user.id, id);
+    return this.achievementWrites.update(user, id, dto);
   }
 
   async remove(user: AuthUser, id: string): Promise<null> {
-    this.assertStudent(user);
-    const current = await this.editPolicy.assertAchievementEditable(id, user.id);
-    const links = await this.achievementFileModel.find({ achievementId: id }).lean().exec();
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId: id,
-              actorId: user.id,
-              action: 'DELETE',
-              previousStatus: current.status,
-              newStatus: null,
-              reason: 'Sinh viên xóa bản nháp.',
-            },
-          ],
-          { session },
-        );
-        await this.achievementFileModel.deleteMany({ achievementId: id }, { session });
-        await this.studentAchievementModel.deleteOne({ _id: id }, { session });
-      });
-    } finally {
-      await session.endSession();
-    }
-    await Promise.all(links.map((link) => this.removeUnreferencedFile(link.fileId)));
-    return null;
+    return this.achievementWrites.remove(user, id);
   }
 
   async submit(user: AuthUser, id: string): Promise<StudentAchievementResponse> {
-    this.assertStudent(user);
-    const current = await this.editPolicy.assertAchievementEditable(id, user.id);
-    const type = await this.requireType(current.achievementTypeId);
-    this.attributesValidator.validate(
-      this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
-      current.attributes,
-    );
-    const evidenceCount = await this.achievementFileModel.countDocuments({
-      achievementId: id,
-      deletedAt: null,
-    });
-    if (evidenceCount === 0) {
-      throw new BadRequestException('Vui lòng tải lên ít nhất một tệp minh chứng trước khi nộp.');
-    }
-
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const result = await this.studentAchievementModel.updateOne(
-          { _id: id, studentId: user.id, status: current.status },
-          { $set: { status: 'PENDING', reviewerComment: null, submittedAt: new Date() } },
-          { session },
-        );
-        if (result.modifiedCount !== 1) {
-          throw new ConflictException('Thành tích vừa được thay đổi. Vui lòng tải lại dữ liệu.');
-        }
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId: id,
-              actorId: user.id,
-              action: 'SUBMIT',
-              previousStatus: current.status,
-              newStatus: 'PENDING',
-              reason: null,
-            },
-          ],
-          { session },
-        );
-      });
-    } finally {
-      await session.endSession();
-    }
-    return this.getOwnedResponse(user.id, id);
+    return this.achievementWrites.submit(user, id);
   }
 
   async uploadEvidence(
@@ -1876,568 +687,23 @@ export class AchievementsService implements OnModuleInit {
     documentType: string,
     uploadedFile: UploadedFile | undefined,
   ): Promise<AchievementEvidenceResponse> {
-    this.assertStudent(user);
-    if (!uploadedFile) {
-      throw new BadRequestException('Vui lòng chọn tệp minh chứng.');
-    }
-
-    try {
-      const current = await this.editPolicy.assertAchievementEditable(achievementId, user.id);
-      const mimeType = await this.detectMimeType(
-        uploadedFile.path,
-        basename(decodeFilename(uploadedFile.originalname)),
-      );
-      const checksum = await this.calculateChecksum(uploadedFile.path);
-      let file = await this.fileModel
-        .findOne({ checksum, uploadedByUserId: user.id })
-        .select('+storageKey')
-        .lean()
-        .exec();
-
-      if (file && !file.deletedAt) {
-        if (
-          this.isMinio &&
-          this.minioStorageService.isEnabled() &&
-          file.storageProvider !== 'minio' &&
-          file.storageKey
-        ) {
-          await this.minioStorageService.uploadFile(file.storageKey, uploadedFile.path, mimeType);
-          await this.fileModel.updateOne({ _id: file._id }, { $set: { storageProvider: 'minio' } });
-        }
-        await this.safeUnlink(uploadedFile.path);
-      } else {
-        const extension = this.extensionForMime(mimeType);
-        const storageKey = `${uuidv7()}${extension}`;
-        const destination = join(this.uploadDirectory, storageKey);
-
-        let storageProvider: 'local' | 'minio' = 'local';
-        if (this.isMinio && this.minioStorageService.isEnabled()) {
-          await this.minioStorageService.uploadFile(storageKey, uploadedFile.path, mimeType);
-          await this.safeUnlink(uploadedFile.path);
-          storageProvider = 'minio';
-        } else {
-          await this.moveFile(uploadedFile.path, destination);
-        }
-
-        if (file && file.deletedAt) {
-          await this.fileModel.updateOne(
-            { _id: file._id },
-            {
-              $set: {
-                deletedAt: null,
-                originalName: basename(decodeFilename(uploadedFile.originalname)),
-                storageProvider,
-                storageKey,
-                mimeType,
-                sizeBytes: uploadedFile.size,
-              },
-            },
-          );
-          file = await this.fileModel.findById(file._id).select('+storageKey').lean().exec();
-        } else {
-          try {
-            file = (
-              await this.fileModel.create({
-                _id: uuidv7(),
-                originalName: basename(decodeFilename(uploadedFile.originalname)),
-                storageProvider,
-                storageKey,
-                mimeType,
-                sizeBytes: uploadedFile.size,
-                checksum,
-                uploadedByUserId: user.id,
-              })
-            ).toObject();
-          } catch (error) {
-            if (storageProvider === 'minio') {
-              await this.minioStorageService.deleteFile(storageKey);
-            } else {
-              await this.safeUnlink(destination);
-            }
-            if ((error as { code?: number }).code !== 11000) {
-              throw error;
-            }
-            file = await this.fileModel
-              .findOne({ checksum, uploadedByUserId: user.id })
-              .lean()
-              .exec();
-            if (!file) {
-              throw error;
-            }
-          }
-        }
-      }
-
-      const existingLink = await this.achievementFileModel
-        .findOne({ achievementId, fileId: file!._id })
-        .lean()
-        .exec();
-      if (existingLink && !existingLink.deletedAt) {
-        throw new ConflictException('Tệp minh chứng này đã được đính kèm vào thành tích.');
-      }
-      const session = await this.connection.startSession();
-      let link: AchievementFileDocument | undefined;
-      try {
-        await session.withTransaction(async () => {
-          const activeLinks = await this.achievementFileModel
-            .find({ achievementId, deletedAt: null })
-            .select({ slot: 1 })
-            .session(session);
-          if (activeLinks.length >= 5) {
-            throw new BadRequestException({
-              code: 'EVIDENCE_LIMIT_EXCEEDED',
-              message: 'Mỗi thành tích chỉ được tải lên tối đa 5 tệp minh chứng.',
-            });
-          }
-          const usedSlots = new Set(
-            activeLinks.map((item) => item.slot).filter((slot): slot is number => slot !== null),
-          );
-          const slot = [0, 1, 2, 3, 4].find((candidate) => !usedSlots.has(candidate));
-          if (slot === undefined) {
-            throw new ConflictException({
-              code: 'EVIDENCE_UPLOAD_CONFLICT',
-              message: 'Danh sách minh chứng vừa thay đổi. Vui lòng thử lại.',
-            });
-          }
-          if (existingLink) {
-            link =
-              (await this.achievementFileModel.findOneAndUpdate(
-                { _id: existingLink._id, deletedAt: { $ne: null } },
-                {
-                  $set: {
-                    deletedAt: null,
-                    documentType: documentType.trim(),
-                    slot,
-                    verificationStatus: 'PENDING',
-                  },
-                },
-                { returnDocument: 'after', session },
-              )) ?? undefined;
-          } else {
-            [link] = await this.achievementFileModel.create(
-              [
-                {
-                  _id: uuidv7(),
-                  achievementId,
-                  fileId: file!._id,
-                  documentType: documentType.trim(),
-                  slot,
-                  verificationStatus: 'PENDING',
-                },
-              ],
-              { session },
-            );
-          }
-        });
-      } finally {
-        await session.endSession();
-      }
-      return this.mapEvidence(link!.toObject(), file!);
-    } catch (error) {
-      await this.safeUnlink(uploadedFile.path);
-      throw error;
-    }
+    return this.evidence.uploadEvidence(user, achievementId, documentType, uploadedFile);
   }
 
   async deleteEvidence(user: AuthUser, fileId: string): Promise<null> {
-    this.assertStudent(user);
-    const link = await this.achievementFileModel.findOne({ fileId, deletedAt: null }).exec();
-    if (!link) {
-      throw new NotFoundException('Không tìm thấy tệp minh chứng.');
-    }
-    const current = await this.editPolicy.assertAchievementEditable(link.achievementId, user.id);
-    link.deletedAt = new Date();
-    await link.save();
-    await this.removeUnreferencedFile(fileId);
-    return null;
+    return this.evidence.deleteEvidence(user, fileId);
   }
 
   async getEvidenceDownload(user: AuthUser, fileId: string): Promise<EvidenceDownload> {
-    const link = await this.achievementFileModel.findOne({ fileId, deletedAt: null }).lean().exec();
-    let authorized = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-
-    if (link) {
-      const achievement = await this.studentAchievementModel
-        .findById(link.achievementId)
-        .lean()
-        .exec();
-      if (!achievement) {
-        throw new NotFoundException('Không tìm thấy thành tích của tệp minh chứng.');
-      }
-      if (achievement.studentId === user.id) {
-        authorized = true;
-      }
-      if (
-        !authorized &&
-        user.roleCodes.some(
-          (role) =>
-            role === 'MAJOR_HEAD' ||
-            role === 'KSTN_PROGRAM_COORDINATOR' ||
-            role === 'FACULTY_ADMINISTRATOR',
-        )
-      ) {
-        const links = await this.applicationAchievementModel
-          .find({ $or: [{ sourceAchievementId: achievement._id }, { 'files.fileId': fileId }] })
-          .select({ applicationId: 1 })
-          .lean()
-          .exec();
-        const applications = await this.applicationModel
-          .find({ _id: { $in: links.map((item) => item.applicationId) } })
-          .select({ evaluationCycleId: 1 })
-          .lean()
-          .exec();
-        const cycles = await this.evaluationCycleModel
-          .find({ _id: { $in: applications.map((item) => item.evaluationCycleId) } })
-          .select({ programId: 1 })
-          .lean()
-          .exec();
-        const userPrograms = user.programIds || [];
-        const userMajors = user.majorCodes || [];
-        const userFaculties = user.facultyCodes || [];
-        if (cycles.some((cycle) => userPrograms.includes(cycle.programId))) {
-          authorized = true;
-        } else if (this.programModel?.find) {
-          const programs = await this.programModel
-            .find({ _id: { $in: cycles.map((c) => c.programId) } })
-            .select({ majorCode: 1, facultyCode: 1 })
-            .lean()
-            .exec();
-          authorized = programs.some(
-            (p) => userMajors.includes(p.majorCode) || userFaculties.includes(p.facultyCode),
-          );
-        }
-      }
-    } else {
-      const candidateFile = await this.fileModel
-        .findOne({ _id: fileId, deletedAt: null })
-        .lean()
-        .exec();
-      if (!candidateFile) {
-        throw new NotFoundException('Không tìm thấy tệp minh chứng.');
-      }
-      if (candidateFile.uploadedByUserId === user.id) {
-        authorized = true;
-      } else {
-        const linkedApp = await this.applicationModel
-          .findOne({
-            $or: [{ paperFormFileId: fileId }, { applicationPdfFileId: fileId }],
-            deletedAt: null,
-          })
-          .lean()
-          .exec();
-        if (linkedApp) {
-          if (linkedApp.studentId === user.id) {
-            authorized = true;
-          } else if (
-            user.roleCodes.some(
-              (role) =>
-                role === 'MAJOR_HEAD' ||
-                role === 'KSTN_PROGRAM_COORDINATOR' ||
-                role === 'FACULTY_ADMINISTRATOR',
-            )
-          ) {
-            const cycle = await this.evaluationCycleModel
-              .findById(linkedApp.evaluationCycleId)
-              .select({ programId: 1 })
-              .lean()
-              .exec();
-            if (cycle && user.programIds.includes(cycle.programId)) {
-              authorized = true;
-            } else if (cycle && this.programModel?.findById) {
-              const program = await this.programModel
-                .findById(cycle.programId)
-                .select({ facultyCode: 1, majorCode: 1 })
-                .lean()
-                .exec();
-              authorized = Boolean(
-                program &&
-                (user.majorCodes.includes(program.majorCode) ||
-                  user.facultyCodes.includes(program.facultyCode)),
-              );
-            }
-          }
-        }
-      }
-    }
-
-    if (!authorized) {
-      throw new ForbiddenException('Bạn không có quyền tải tệp minh chứng này.');
-    }
-    const file = await this.fileModel
-      .findOne({ _id: fileId, deletedAt: null })
-      .select('+storageKey')
-      .exec();
-    if (!file) {
-      throw new NotFoundException('Tệp minh chứng không còn khả dụng.');
-    }
-    const stream = await this.resolveFileStream(file);
-    return {
-      stream,
-      mimeType: file.mimeType,
-      originalName: file.originalName,
-    };
+    return this.evidence.getEvidenceDownload(user, fileId);
   }
 
   private assertStudent(user: AuthUser): void {
-    if (!user.roleCodes.includes('STUDENT')) {
-      throw new ForbiddenException('Chức năng này chỉ dành cho sinh viên.');
-    }
-  }
-
-  private async requireType(id: string): Promise<AchievementTypeDocument> {
-    const type = await this.achievementTypeModel.findById(id).exec();
-    if (!type) {
-      throw new BadRequestException('Loại thành tích không tồn tại.');
-    }
-    return type;
-  }
-
-  private validateAttributes(
-    schema: AchievementAttributeField[],
-    attributes: Record<string, unknown>,
-  ): void {
-    const allowedKeys = new Set(schema.map((field) => field.key));
-    for (const key of Object.keys(attributes)) {
-      if (!allowedKeys.has(key)) {
-        throw new BadRequestException(`Thuộc tính "${key}" không thuộc bộ tiêu chí.`);
-      }
-    }
-    for (const field of schema) {
-      const value = attributes[field.key];
-      if (field.required && (value === undefined || value === null || value === '')) {
-        throw new BadRequestException(`Vui lòng nhập "${field.label}".`);
-      }
-      if (value === undefined || value === null || value === '') {
-        continue;
-      }
-      if (field.type === 'number') {
-        if (typeof value !== 'number' || !Number.isFinite(value)) {
-          throw new BadRequestException(`"${field.label}" phải là số hợp lệ.`);
-        }
-      } else if (field.type === 'file') {
-        const isValidFile =
-          typeof value === 'string' ||
-          (Array.isArray(value) && value.every((v) => typeof v === 'string'));
-        if (!isValidFile) {
-          throw new BadRequestException(`"${field.label}" phải là định danh hoặc danh sách tệp.`);
-        }
-      } else if (typeof value !== 'string') {
-        throw new BadRequestException(`"${field.label}" phải là chuỗi.`);
-      }
-      if (field.type === 'select' && field.options && !field.options.includes(String(value))) {
-        throw new BadRequestException(`Giá trị của "${field.label}" không hợp lệ.`);
-      }
-    }
-  }
-
-  private async getOwnedResponse(
-    studentId: string,
-    id: string,
-  ): Promise<StudentAchievementResponse> {
-    const achievement = await this.studentAchievementModel
-      .findOne({ _id: id, studentId })
-      .lean()
-      .exec();
-    if (!achievement) {
-      throw new NotFoundException('Không tìm thấy thành tích.');
-    }
-    return (await this.hydrateAchievements([achievement]))[0];
-  }
-
-  private async hydrateAchievements(
-    achievements: Array<Record<string, any>>,
-  ): Promise<StudentAchievementResponse[]> {
-    if (achievements.length === 0) {
-      return [];
-    }
-    const typeIds = [...new Set(achievements.map((item) => item.achievementTypeId))];
-    const achievementIds = achievements.map((item) => item._id);
-    const [types, links, applicationLinks] = await Promise.all([
-      this.achievementTypeModel
-        .find({ _id: { $in: typeIds } })
-        .lean()
-        .exec(),
-      this.achievementFileModel
-        .find({ achievementId: { $in: achievementIds }, deletedAt: null })
-        .lean()
-        .exec(),
-      this.applicationAchievementModel
-        .find({ sourceAchievementId: { $in: achievementIds } })
-        .select({ sourceAchievementId: 1, applicationId: 1 })
-        .lean()
-        .exec(),
-    ]);
-    const lockingApplications = await this.applicationModel
-      .find({
-        _id: { $in: applicationLinks.map((link) => link.applicationId) },
-        status: { $in: LOCKING_APPLICATION_STATUSES },
-      })
-      .select({ _id: 1 })
-      .lean()
-      .exec();
-    const lockingApplicationIds = new Set(lockingApplications.map((item) => item._id));
-    const lockedIds = new Set(
-      applicationLinks
-        .filter((link) => lockingApplicationIds.has(link.applicationId))
-        .map((link) => link.sourceAchievementId),
-    );
-    const files = await this.fileModel
-      .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
-      .lean()
-      .exec();
-    const typeById = new Map(types.map((type) => [type._id, type]));
-    const fileById = new Map(files.map((file) => [file._id, file]));
-    const linksByAchievement = new Map<string, AchievementEvidenceResponse[]>();
-    for (const link of links) {
-      const file = fileById.get(link.fileId);
-      if (!file) {
-        continue;
-      }
-      const evidence = linksByAchievement.get(link.achievementId) ?? [];
-      evidence.push(this.mapEvidence(link, file));
-      linksByAchievement.set(link.achievementId, evidence);
-    }
-
-    return achievements.map((achievement) => {
-      const type = typeById.get(achievement.achievementTypeId);
-      if (!type) {
-        throw new ConflictException('Loại thành tích đã bị thiếu khỏi hệ thống.');
-      }
-      return {
-        id: achievement._id,
-        achievementType: this.mapType(type),
-        title: achievement.title,
-        issuer: achievement.issuer,
-        issuedDate: new Date(achievement.issuedDate).toISOString(),
-        achievementYear:
-          achievement.achievementYear && achievement.achievementYear <= 10
-            ? achievement.achievementYear
-            : 1,
-        numericValue: achievement.numericValue ?? null,
-        textValue: achievement.textValue ?? null,
-        level: achievement.level ?? null,
-        attributes: achievement.attributes ?? {},
-        attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
-        status: achievement.status,
-        sourceFlow: achievement.sourceFlow ?? 'MANUAL',
-        aiJobId: achievement.aiJobId ?? null,
-        reviewerComment: achievement.reviewerComment ?? null,
-        evidence: linksByAchievement.get(achievement._id) ?? [],
-        locked: false,
-        submittedAt: achievement.submittedAt
-          ? new Date(achievement.submittedAt).toISOString()
-          : achievement.createdAt
-            ? new Date(achievement.createdAt).toISOString()
-            : null,
-        createdAt: new Date(achievement.createdAt).toISOString(),
-        updatedAt: new Date(achievement.updatedAt).toISOString(),
-      };
-    });
+    assertStudent(user);
   }
 
   async getApplicationFormPrefill(user: AuthUser, cycleId: string) {
-    this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId);
-    const program = await this.programModel.findById(cycle.programId).lean().exec();
-    if (!program) {
-      throw new NotFoundException('Không tìm thấy chương trình.');
-    }
-    const [major, faculty, achievements, types, profile] = await Promise.all([
-      this.majorModel.findOne({ code: program.majorCode }).lean().exec(),
-      this.facultyModel.findOne({ code: program.facultyCode }).lean().exec(),
-      this.studentAchievementModel
-        .find({ studentId: user.id })
-        .sort({ issuedDate: -1 })
-        .lean()
-        .exec(),
-      this.achievementTypeModel.find().select({ _id: 1, code: 1 }).lean().exec(),
-      this.connection.collection('students').findOne({ accountId: user.id }),
-    ]);
-    const typeById = new Map(types.map((type) => [type._id, type.code]));
-    const byType = (code: string) =>
-      achievements.find((achievement) => typeById.get(achievement.achievementTypeId) === code);
-    const transcript = byType('ACADEMIC_TRANSCRIPT');
-    const conduct = byType('CONDUCT_SCORE');
-    const certificate = byType('CERTIFICATE');
-    const academicAchievements = achievements
-      .filter((achievement) => {
-        const code = typeById.get(achievement.achievementTypeId);
-        return code === 'RESEARCH_PUBLICATION' || code === 'ACADEMIC_AWARD';
-      })
-      .map((achievement) => achievement.title)
-      .join('; ');
-    const field = (value: unknown, source: 'USER' | 'ACHIEVEMENT' | 'PROGRAM' | null) => ({
-      value: value ?? null,
-      source: value === null || value === undefined || value === '' ? null : source,
-    });
-
-    const profileDob = profile?.dateOfBirth
-      ? new Date(profile.dateOfBirth).toISOString().slice(0, 10)
-      : null;
-    const profilePhone = (profile?.phone as string) || null;
-    const profilePlaceOfBirth = (profile?.placeOfBirth as string) || null;
-    const profileClassName = (profile?.className as string) || null;
-    const profileSpecialization = (profile?.specialization as string) || null;
-
-    let studentMajorName = major?.name ?? program.majorCode;
-    let studentSpecialization: string | null = profileSpecialization;
-    if (!studentSpecialization && studentMajorName === 'Kỹ thuật phần mềm') {
-      studentMajorName = 'Công nghệ thông tin';
-      studentSpecialization = 'Kỹ thuật phần mềm';
-    }
-
-    return {
-      academicAchievements: field(academicAchievements || null, 'ACHIEVEMENT'),
-      academicResult: field(
-        transcript?.attributes?.gradePointAverage?.toString() ?? null,
-        'ACHIEVEMENT',
-      ),
-      className: field(profileClassName, profileClassName ? 'USER' : null),
-      cohortCode: field(program.entryCohortCode, 'PROGRAM'),
-      conductResult: field(
-        conduct
-          ? [conduct.attributes?.conductScore, conduct.attributes?.conductClassification]
-              .filter((value) => value !== null && value !== undefined && value !== '')
-              .join(' - ')
-          : null,
-        'ACHIEVEMENT',
-      ),
-      dateOfBirth: field(profileDob, profileDob ? 'USER' : null),
-      facultyName: field(faculty?.name ?? program.facultyCode, 'PROGRAM'),
-      fullName: field(user.name, 'USER'),
-      languageCertificate: field(
-        certificate
-          ? [certificate.attributes?.certificateCode, certificate.attributes?.score]
-              .filter((value) => value !== null && value !== undefined && value !== '')
-              .join(' - ')
-          : null,
-        'ACHIEVEMENT',
-      ),
-      majorName: field(studentMajorName, 'PROGRAM'),
-      phone: field(profilePhone, profilePhone ? 'USER' : null),
-      placeOfBirth: field(profilePlaceOfBirth, profilePlaceOfBirth ? 'USER' : null),
-      specialization: field(
-        studentSpecialization,
-        studentSpecialization ? (profileSpecialization ? 'USER' : 'PROGRAM') : null,
-      ),
-      studentCode: field(user.institutionalCode, 'USER'),
-    };
-  }
-
-  private assertCanUploadAttachment(user: AuthUser): void {
-    if (
-      !user.roleCodes.some((role) =>
-        [
-          'STUDENT',
-          'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-          'FACULTY_ADMINISTRATOR',
-          'MAJOR_HEAD',
-          'KSTN_PROGRAM_COORDINATOR',
-        ].includes(role),
-      )
-    ) {
-      throw new ForbiddenException('Bạn không có quyền tải tệp đính kèm.');
-    }
+    return this.studentApplicationQueries.getApplicationFormPrefill(user, cycleId);
   }
 
   async loadCycleForStudent(
@@ -2449,107 +715,11 @@ export class AchievementsService implements OnModuleInit {
       allowClosed?: boolean;
     },
   ): Promise<EvaluationCycleDocument> {
-    const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
-    if (!cycle) {
-      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
-    }
-    if (!options?.allowClosed) {
-      this.assertCycleAcceptsApplications(cycle, options?.allowSupplement);
-    }
-    const program = await this.programModel.findById(cycle.programId).lean().exec();
-    if (!program) {
-      throw new ForbiddenException({
-        code: 'CYCLE_NOT_ELIGIBLE',
-        message: 'Bạn không thuộc ngành/chương trình của đợt xét duyệt này.',
-      });
-    }
-    if (isRosterCycleType(cycle.type)) {
-      // Promotion/completion rosters are fixed when the cycle opens: only the
-      // students on that list may open or submit a profile, and only through the
-      // application row created for their own enrollment.
-      const rosterApplication = await this.findCurrentApplication(cycle._id, user.id, {
-        select: { _id: 1, enrollmentId: 1 },
-      });
-      const enrollment = rosterApplication?.enrollmentId
-        ? await this.programEnrollmentModel
-            .findOne({ _id: rosterApplication.enrollmentId, studentId: user.id })
-            .select({ _id: 1 })
-            .lean()
-            .exec()
-        : null;
-      if (!rosterApplication || !enrollment) {
-        throw new ForbiddenException({
-          code: 'CYCLE_NOT_IN_ROSTER',
-          message: 'Bạn không thuộc danh sách xét duyệt của đợt này.',
-        });
-      }
-      return cycle;
-    }
-    if (
-      !user.programIds.includes(cycle.programId) &&
-      !user.majorCodes.includes(program.majorCode)
-    ) {
-      throw new ForbiddenException({
-        code: 'CYCLE_NOT_ELIGIBLE',
-        message: 'Bạn không thuộc ngành/chương trình của đợt xét duyệt này.',
-      });
-    }
-    if (!user.programIds.includes(cycle.programId)) {
-      const studentCohort = await this.resolveStudentCohort(user);
-      if (studentCohort && program.entryCohortCode) {
-        const normProgramCohort = this.normalizeCohort(program.entryCohortCode);
-        if (normProgramCohort && normProgramCohort !== studentCohort) {
-          const hasApplication = await this.applicationModel.exists({
-            evaluationCycleId: cycle._id,
-            studentId: user.id,
-          });
-          if (!hasApplication) {
-            throw new ForbiddenException({
-              code: 'CYCLE_NOT_ELIGIBLE',
-              message: 'Bạn không thuộc khóa của đợt xét duyệt này.',
-            });
-          }
-        }
-      }
-    }
-    if (options?.checkUniqueActiveProgramApplication) {
-      const otherApplications = await this.applicationModel
-        .find({
-          evaluationCycleId: { $ne: cycleId },
-          status: {
-            $in: ['SUBMITTED', 'UNDER_REVIEW', 'RESUBMITTED', 'APPROVED', 'SCORED'],
-          },
-          studentId: user.id,
-        })
-        .lean()
-        .exec();
-
-      for (const existing of otherApplications) {
-        const existingCycle = await this.evaluationCycleModel
-          .findById(existing.evaluationCycleId)
-          .lean()
-          .exec();
-        if (
-          existingCycle?.programId === cycle.programId &&
-          existingCycle?.status === 'IN_PROGRESS'
-        ) {
-          throw new ConflictException({
-            code: 'APPLICATION_ALREADY_EXISTS_IN_PROGRAM',
-            message: `Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở đợt "${existingCycle.name}".`,
-          });
-        }
-      }
-    }
-    return cycle;
+    return this.applicationLookups.loadCycleForStudent(user, cycleId, options);
   }
 
   private async getCycleCriteria(cycle: EvaluationCycleDocument) {
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-      .sort({ code: 1 })
-      .lean()
-      .exec();
-    return criteria;
+    return this.applicationLookups.getCycleCriteria(cycle);
   }
 
   /**
@@ -2562,421 +732,79 @@ export class AchievementsService implements OnModuleInit {
     studentId: string,
     options?: { select?: Record<string, 1>; session?: ClientSession },
   ) {
-    const query = this.applicationModel
-      .findOne({ evaluationCycleId: cycleId, studentId })
-      .sort({ attemptNumber: -1 });
-    if (options?.select) {
-      query.select(options.select);
-    }
-    if (options?.session) {
-      query.session(options.session);
-    }
-    return query.exec();
+    return this.applicationLookups.findCurrentApplication(cycleId, studentId, options);
   }
 
   /**
    * A record can be corrected while it is a draft, while a supplement is awaited,
-   * or while it is in review and the reviewer asked for changed criteria. A
-   * decided record never re-enters editing: it needs its own re-application.
+   * while it is submitted and awaiting review, or while it holds a decision that
+   * is still reopenable (approved / needs-supplement / rejected) inside a
+   * running cycle. A confirmed record (class assigned / continued / completed)
+   * never re-enters editing.
    */
   private isApplicationEditable(application: {
     requiresCriteriaResubmission?: boolean;
     status: string;
   }) {
-    if (DRAFT_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)) {
-      return true;
-    }
-    return (
-      RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus) &&
-      application.requiresCriteriaResubmission === true
-    );
+    return this.applicationLookups.isApplicationEditable(application);
   }
 
   /**
-   * Keeps only the highest attempt per student so a rejected record plus its
-   * re-application never reads as two applicants. Screens that mean "students in
-   * this cycle" use this; screens that mean "every attempt" list them explicitly.
+   * Phân lớp KSTN hiện hành của sinh viên: enrollment ACTIVE có classId trỏ tới
+   * lớp còn tồn tại trong database. Không dùng lastClassId, lịch sử từng xếp
+   * lớp hay application.status. Dữ liệu lịch sử không nhất
+   * quán (classId trỏ lớp đã xóa) không được coi là phân lớp hiện hành và được
+   * báo trong migration dry-run để xử lý theo nguồn phân lớp chuẩn.
    */
-  private currentAttemptsOf<T extends { attemptNumber?: number | null; studentId: string }>(
-    applications: T[],
-  ): T[] {
-    const latestByStudent = new Map<string, number>();
-    for (const application of applications) {
-      const attemptNumber = application.attemptNumber ?? 1;
-      latestByStudent.set(
-        application.studentId,
-        Math.max(latestByStudent.get(application.studentId) ?? 0, attemptNumber),
-      );
-    }
-    return applications.filter(
-      (application) =>
-        (application.attemptNumber ?? 1) === latestByStudent.get(application.studentId),
-    );
-  }
-
-  private assertCycleAcceptsApplications(
-    cycle: EvaluationCycleDocument,
-    allowSupplement = false,
-  ): void {
-    const now = Date.now();
-    if (
-      cycle.status !== 'IN_PROGRESS' ||
-      now < cycle.applicationStartAt.getTime() ||
-      now >= cycle.applicationEndAt.getTime()
-    ) {
-      throw new ForbiddenException('Đợt xét tuyển đã kết thúc thời gian đăng ký');
-    }
-  }
-
-  private async validateSelections(
+  private async findCurrentClassAssignment(
     studentId: string,
-    cycle: EvaluationCycleDocument,
-    dto: SaveApplicationDraftDto,
+    session?: ClientSession,
+  ): Promise<{ classId: string; enrollmentId: string; programId: string } | null> {
+    return this.applicationLookups.findCurrentClassAssignment(studentId, session);
+  }
+
+  /**
+   * Tuần tự hóa thao tác nộp ADMISSION và xếp lớp theo studentId trong
+   * transaction (tái sử dụng khóa nếu đã có). Chỉ đọc enrollment trong
+   * transaction không đủ chống hai thao tác đồng thời ở hai đợt khác nhau.
+   */
+  private async lockStudentSubmission(studentId: string, session: ClientSession): Promise<void> {
+    return this.applicationLocks.lockStudentSubmission(studentId, session);
+  }
+
+  /**
+   * Capability hiển thị cho frontend: quyền sửa/nộp do backend tính, tách
+   * quyền đọc lịch sử khỏi quyền ghi.
+   */
+  private async resolveStudentCapability(
+    user: AuthUser,
+    cycle: { _id: string; programId: string; status: string; type: string },
+    application: { status: string } | null,
+    program: { facultyCode?: string | null; majorCode: string } | null,
   ): Promise<{
-    profile: EvaluationCriterionDocument[];
-    selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+    blockedReasonCode: EligibilityBlockedReasonCode | null;
+    canEdit: boolean;
+    canSubmit: boolean;
   }> {
-    const profile = await this.getCycleCriteria(cycle);
-    if (!profile) {
-      throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
-    }
-    const allowedCodes = new Set(profile.map((item) => item.code));
-
-    const seenCodes = new Set<string>();
-    const seenPairs = new Set<string>();
-    const selections = dto.selections.map((selection) => ({
-      criterionCode: selection.criterionCode.trim().toUpperCase(),
-      achievementIds: [...new Set(selection.achievementIds)],
-    }));
-    for (const selection of selections) {
-      if (!allowedCodes.has(selection.criterionCode)) {
-        throw new BadRequestException(
-          `Tiêu chí ${selection.criterionCode} không thuộc đợt xét tuyển.`,
-        );
-      }
-      if (seenCodes.has(selection.criterionCode)) {
-        throw new BadRequestException(`Tiêu chí ${selection.criterionCode} bị khai báo lặp.`);
-      }
-      seenCodes.add(selection.criterionCode);
-      for (const id of selection.achievementIds) {
-        const pair = `${selection.criterionCode}:${id}`;
-        if (seenPairs.has(pair)) {
-          throw new BadRequestException('Thành tích bị chọn trùng.');
-        }
-        seenPairs.add(pair);
-      }
-    }
-    const achievementIds = [...new Set(selections.flatMap((item) => item.achievementIds))];
-    const ownedCount = await this.studentAchievementModel.countDocuments({
-      _id: { $in: achievementIds },
-      studentId,
-    });
-    if (ownedCount !== achievementIds.length) {
-      throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');
-    }
-    const customCriteria = new Map(
-      profile
-        .filter((criterion) => criterion.achievementTypeId)
-        .map((criterion) => [criterion.code, criterion.achievementTypeId]),
-    );
-    if (customCriteria.size) {
-      const achievements = await this.studentAchievementModel
-        .find({ _id: { $in: achievementIds }, studentId })
-        .select({ _id: 1, achievementTypeId: 1 })
-        .lean()
-        .exec();
-      const typeByAchievementId = new Map(
-        achievements.map((achievement) => [achievement._id, achievement.achievementTypeId]),
-      );
-      for (const selection of selections) {
-        const requiredTypeId = customCriteria.get(selection.criterionCode);
-        if (
-          requiredTypeId &&
-          selection.achievementIds.some((id) => typeByAchievementId.get(id) !== requiredTypeId)
-        ) {
-          throw new BadRequestException(
-            `Tiêu chí ${selection.criterionCode} chỉ nhận thành tích khai báo theo đúng biểu mẫu của tiêu chí.`,
-          );
-        }
-      }
-    }
-    return { profile, selections };
+    return this.applicationLookups.resolveStudentCapability(user, cycle, application, program);
   }
 
-  private async replaceApplicationSelections(
-    applicationId: string,
-    studentId: string,
-    profile: EvaluationCriterionDocument[],
-    selections: Array<{ criterionCode: string; achievementIds: string[] }>,
-    session: ClientSession,
-  ): Promise<void> {
-    await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
-    const rows: Array<Record<string, unknown>> = [];
-    const criterionByCode = new Map(profile.map((criterion) => [criterion.code, criterion]));
-    for (const selection of selections) {
-      const criterion = criterionByCode.get(selection.criterionCode);
-      for (const achievementId of selection.achievementIds) {
-        const achievement = await this.studentAchievementModel
-          .findOne({ _id: achievementId, studentId })
-          .session(session)
-          .lean()
-          .exec();
-        if (!achievement) {
-          throw new ConflictException('Thành tích vừa bị thay đổi.');
-        }
-        const links = await this.achievementFileModel
-          .find({ achievementId })
-          .session(session)
-          .lean()
-          .exec();
-        const files = await this.fileModel
-          .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
-          .session(session)
-          .lean()
-          .exec();
-        rows.push({
-          _id: uuidv7(),
-          applicationId,
-          sourceAchievementId: achievementId,
-          criterionCode: selection.criterionCode,
-          achievementSnapshot: {
-            title: achievement.title,
-            issuer: achievement.issuer,
-            issuedDate: achievement.issuedDate,
-            numericValue: achievement.numericValue,
-            textValue: achievement.textValue,
-            level: achievement.level,
-            attributes: achievement.attributes,
-            attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
-            criterionInputSchema: criterion?.inputSchema ?? [],
-            achievementTypeId: achievement.achievementTypeId,
-            status: achievement.status,
-            files: files.map((file) => ({
-              fileId: file._id,
-              originalName: file.originalName,
-              url: `/api/achievements/files/${file._id}`,
-              checksum: file.checksum,
-            })),
-          },
-          reviewStatus: 'PENDING',
-        });
-      }
-    }
-    if (rows.length) {
-      await this.applicationAchievementModel.insertMany(rows, { session });
-    }
+  /**
+   * Revision hiện tại của hồ sơ đã nộp, cùng quyền với detail. Kênh phát hiện
+   * bản mới cho màn hình duyệt, không phụ thuộc gửi notification thành công.
+   */
+  async getApplicationRevision(
+    user: AuthUser,
+    id: string,
+  ): Promise<{ reviewRevision: number; submissionRevision: number; submittedAt: string | null }> {
+    return this.reviewerApplications.getApplicationRevision(user, id);
   }
 
   private async mapApplication(
     application: Record<string, any>,
+    options?: { user?: AuthUser },
   ): Promise<StudentApplicationResponse> {
-    const links = await this.applicationAchievementModel
-      .find({ applicationId: application._id })
-      .sort({ criterionCode: 1, createdAt: 1 })
-      .lean()
-      .exec();
-    const grouped = new Map<string, any[]>();
-    for (const link of links) {
-      const items = grouped.get(link.criterionCode) ?? [];
-      items.push(link);
-      grouped.set(link.criterionCode, items);
-    }
-
-    const cycle = await this.evaluationCycleModel.findById(application.evaluationCycleId).exec();
-    let cycleName = cycle?.name;
-    if (!cycleName || cycleName.includes('undefined')) {
-      if (cycle?.scoringRuleSetVersionId) {
-        const version = await this.ruleSetVersionModel
-          .findById(cycle.scoringRuleSetVersionId)
-          .lean()
-          .exec();
-        const ruleSet = version
-          ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
-          : null;
-        if (ruleSet?.name) {
-          cycleName = `Đợt xét tuyển ${ruleSet.name}`;
-        }
-      }
-    }
-    if (!cycleName) {
-      cycleName = 'Đợt xét tuyển KSTN';
-    }
-
-    let program: any = null;
-    let faculty: any = null;
-    if (cycle?.programId) {
-      program = await this.programModel.findById(cycle.programId).exec();
-      if (program?.facultyId) {
-        faculty = await this.facultyModel.findById(program.facultyId).exec();
-      }
-    }
-
-    let totalScore: number | undefined = undefined;
-    if (application.totalScore !== undefined && application.totalScore !== null) {
-      const rawStr =
-        typeof application.totalScore === 'object' && '$numberDecimal' in application.totalScore
-          ? String(application.totalScore.$numberDecimal)
-          : (application.totalScore.toString?.() ?? String(application.totalScore));
-      if (rawStr && rawStr !== '[object Object]') {
-        const parsed = parseFloat(rawStr);
-        if (!isNaN(parsed)) {
-          totalScore = parsed;
-        }
-      }
-    }
-    if (
-      (totalScore === undefined || isNaN(totalScore)) &&
-      Array.isArray(application.scoreBreakdown) &&
-      application.scoreBreakdown.length > 0
-    ) {
-      const sum = application.scoreBreakdown.reduce((acc: number, item: any) => {
-        const s = item.score ?? item.finalScore ?? 0;
-        return acc + (typeof s === 'number' ? s : parseFloat(String(s)) || 0);
-      }, 0);
-      totalScore = sum;
-    }
-
-    const scoreMap = new Map<string, number>();
-    if (Array.isArray(application.scoreBreakdown)) {
-      for (const item of application.scoreBreakdown) {
-        if (item.criterionCode && item.score !== undefined) {
-          scoreMap.set(item.criterionCode, Number(item.score));
-        }
-      }
-    }
-
-    const criteria = cycle?.scoringRuleSetVersionId
-      ? await this.criterionModel
-          .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-          .select({
-            code: 1,
-            name: 1,
-            description: 1,
-            isMandatory: 1,
-            gpaConfig: 1,
-            creditConfig: 1,
-            professionalTrainingConfig: 1,
-          })
-          .lean()
-          .exec()
-      : [];
-    const criterionMap = new Map(criteria.map((c: any) => [c.code, c]));
-
-    const selections = [...grouped].map(([criterionCode, items]) => {
-      const critScore = scoreMap.get(criterionCode);
-      const crit = criterionMap.get(criterionCode);
-      let conditionText = crit?.description || '';
-      if (crit?.gpaConfig) {
-        conditionText = `GPA tích lũy tối thiểu: ≥ ${crit.gpaConfig.minimumGpa ?? 3.2} (thang điểm ${crit.gpaConfig.scale ?? 4}).`;
-      } else if (crit?.creditConfig) {
-        conditionText = `Số tín chỉ tích lũy tối thiểu: ≥ ${crit.creditConfig.minimumPassedCredits ?? 30} tín chỉ. ${crit.creditConfig.allowFailedCredits ? '' : 'Không nợ tín chỉ / Không có tín chỉ không đạt.'}`;
-      } else if (crit?.professionalTrainingConfig) {
-        conditionText = `Thời lượng tối thiểu: ≥ ${crit.professionalTrainingConfig.minimumDurationHours ?? 30} giờ bồi dưỡng chuyên môn.`;
-      }
-
-      return {
-        criterionCode,
-        criterionName: crit?.name ?? criterionCode,
-        criterionCondition: conditionText || null,
-        isMandatory: crit?.isMandatory ?? false,
-        achievementIds: items.map((i) => i.sourceAchievementId),
-        score:
-          critScore !== undefined
-            ? critScore
-            : totalScore !== undefined && totalScore > 0
-              ? totalScore
-              : undefined,
-        items: items.map((i) => ({
-          id: i._id,
-          sourceAchievementId: i.sourceAchievementId,
-          criterionCode: i.criterionCode,
-          reviewStatus: i.reviewStatus,
-          reviewerComment: i.reviewerComment ?? null,
-          score: critScore,
-          snapshot: i.achievementSnapshot ?? {},
-        })),
-      };
-    });
-
-    const enrollment =
-      application.enrollmentId ||
-      (application.status === 'APPROVED' && application.result === 'ADMITTED')
-        ? ((
-            await this.programEnrollmentModel.aggregate<{
-              id: string;
-              classId: string | null;
-              class: { id: string; code: string; name: string } | null;
-            }>([
-              {
-                $match: application.enrollmentId
-                  ? { _id: application.enrollmentId }
-                  : {
-                      entryCycleId: application.evaluationCycleId,
-                      studentId: application.studentId,
-                    },
-              },
-              { $limit: 1 },
-              {
-                $lookup: {
-                  from: 'program_classes',
-                  localField: 'classId',
-                  foreignField: '_id',
-                  as: 'classes',
-                },
-              },
-              {
-                $project: {
-                  _id: 0,
-                  id: '$_id',
-                  classId: 1,
-                  class: {
-                    $cond: [
-                      { $gt: [{ $size: '$classes' }, 0] },
-                      {
-                        id: { $arrayElemAt: ['$classes._id', 0] },
-                        code: { $arrayElemAt: ['$classes.code', 0] },
-                        name: { $arrayElemAt: ['$classes.name', 0] },
-                      },
-                      null,
-                    ],
-                  },
-                },
-              },
-            ])
-          )[0] ?? null)
-        : null;
-    const attemptNumber = application.attemptNumber ?? 1;
-    return {
-      id: application._id,
-      enrollment,
-      applicationForm: application.applicationForm ?? null,
-      studyPlan: application.studyPlan ?? null,
-      applicationPdfFileId: application.applicationPdfFileId ?? null,
-      cycleId: application.evaluationCycleId,
-      cycleName,
-      academicYear: cycle?.academicYear ?? null,
-      programId: program?._id ?? cycle?.programId ?? null,
-      programName: program?.name ?? 'Chương trình KSTN',
-      programCode: program?.code ?? '',
-      facultyName: faculty?.name ?? 'Khoa đào tạo',
-      totalScore,
-      scoreBreakdown: application.scoreBreakdown ?? [],
-      paperReceivedAt: application.paperReceivedAt
-        ? new Date(application.paperReceivedAt).toISOString()
-        : null,
-      status: application.status,
-      result: application.result ?? null,
-      decisionReason: application.decisionReason ?? null,
-      attemptNumber,
-      sourceApplicationId: application.sourceApplicationId ?? null,
-      hasSubmittedSuccessfully: hasSubmittedSuccessfullyFor(application),
-      canReapply: application.status === 'REJECTED' && canStartAnotherAttempt(attemptNumber),
-      requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
-      submittedAt: application.submittedAt ? new Date(application.submittedAt).toISOString() : null,
-      submissionMethod: application.submissionMethod ?? 'ONLINE',
-      updatedAt: application.updatedAt ? new Date(application.updatedAt).toISOString() : null,
-      selections,
-    };
+    return this.applicationViews.mapApplication(application, options);
   }
 
   private async mapActiveCycle(
@@ -2985,300 +813,49 @@ export class AchievementsService implements OnModuleInit {
     ruleSet?: Record<string, any> | null,
     version?: Record<string, any> | null,
   ): Promise<ActiveCycleResponse> {
-    const ruleSetName = ruleSet?.name ?? cycle.name;
-    const versionCode = version ? `Phiên bản ${version.versionNumber}` : 'Phiên bản 1';
-    const programCode = ruleSet?.entryCohortCode ?? 'KSTN';
-
-    let program: any = null;
-    let faculty: any = null;
-    if (cycle.programId) {
-      program = await this.programModel.findById(cycle.programId).exec();
-      if (program?.facultyId) {
-        faculty = await this.facultyModel.findById(program.facultyId).exec();
-      }
-    }
-
-    return {
-      id: cycle._id,
-      allowPaperSubmission: cycle.allowPaperSubmission,
-      programId: cycle.programId,
-      programName: program?.name ?? 'Chương trình KSTN',
-      programCode: program?.code ?? '',
-      facultyName: faculty?.name ?? 'Khoa đào tạo',
-      academicYear: cycle.academicYear ?? '',
-      roundNumber: cycle.roundNumber,
-      name:
-        cycle.name && !cycle.name.includes('undefined')
-          ? cycle.name
-          : `Đợt xét tuyển ${ruleSetName}`,
-      type: cycle.type,
-      applicationStartAt: cycle.applicationStartAt.toISOString(),
-      applicationEndAt: cycle.applicationEndAt.toISOString(),
-      isExpired: Date.now() >= cycle.applicationEndAt.getTime(),
-      status:
-        cycle.status !== 'ENDED' && Date.now() >= cycle.applicationEndAt.getTime()
-          ? 'ENDED'
-          : cycle.status,
-      intakePaused: cycle.intakePaused ?? false,
-      endedAt:
-        cycle.endedAt?.toISOString() ??
-        (Date.now() >= cycle.applicationEndAt.getTime()
-          ? cycle.applicationEndAt.toISOString()
-          : null),
-      endReason:
-        cycle.endReason ?? (Date.now() >= cycle.applicationEndAt.getTime() ? 'DEADLINE' : null),
-      scoringRuleSet: {
-        id: cycle.scoringRuleSetVersionId,
-        code: programCode,
-        versionCode,
-        title: ruleSetName,
-      },
-      criteria: profile.map((item: Record<string, any>) => {
-        let conditionText = item.description || '';
-        if (item.gpaConfig) {
-          conditionText = `GPA tích lũy tối thiểu: ≥ ${item.gpaConfig.minimumGpa ?? 3.2} (thang điểm ${item.gpaConfig.scale ?? 4}).`;
-        } else if (item.creditConfig) {
-          conditionText = `Số tín chỉ tích lũy tối thiểu: ≥ ${item.creditConfig.minimumPassedCredits ?? 30} tín chỉ. ${item.creditConfig.allowFailedCredits ? '' : 'Không nợ tín chỉ / Không có tín chỉ không đạt.'}`;
-        } else if (item.professionalTrainingConfig) {
-          conditionText = `Thời lượng tối thiểu: ≥ ${item.professionalTrainingConfig.minimumDurationHours ?? 30} giờ bồi dưỡng chuyên môn.`;
-        }
-
-        const maxScoreNum =
-          item.maxScore !== undefined && item.maxScore !== null ? Number(item.maxScore) : 0;
-        const weightNum =
-          item.weight !== undefined && item.weight !== null ? Number(item.weight) : 1;
-        return {
-          achievementTypeId: item.achievementTypeId ?? null,
-          code: item.code,
-          name: item.name,
-          description: item.description || '',
-          inputSchema: item.inputSchema ?? [],
-          condition: conditionText,
-          evidence: item.evidence || '',
-          isMandatory: Boolean(item.isMandatory),
-          requiresStudentSelection: true,
-          pointsDescription: String(maxScoreNum),
-          maxScore: maxScoreNum,
-          weight: weightNum,
-          allowMultipleEvidence: Boolean(item.allowMultipleEvidence),
-          scoring: item.scoring ?? { groups: [] },
-          gpaConfig: item.gpaConfig ?? null,
-          creditConfig: item.creditConfig ?? null,
-          professionalTrainingConfig: item.professionalTrainingConfig ?? null,
-        };
-      }),
-      applicationFormTemplate:
-        cycle.applicationFormTemplate &&
-        Array.isArray(cycle.applicationFormTemplate.blocks) &&
-        cycle.applicationFormTemplate.blocks.length > 0
-          ? cycle.applicationFormTemplate
-          : DEFAULT_KSTN_TEMPLATE_CONFIG,
-    };
-  }
-
-  private requiresStudentSelection(evidence: string): boolean {
-    return !evidence.toLocaleLowerCase('vi').includes('sinh viên không phải tải file');
-  }
-
-  private mapType(type: Record<string, any>): AchievementTypeResponse {
-    return {
-      id: String(type._id),
-      code: type.code,
-      name: type.name,
-      description: type.description,
-      configurationType:
-        type.configurationType ||
-        (type.code === 'FOREIGN_LANGUAGE_CERTIFICATE' || type.code === 'LANGUAGE_CERTIFICATE'
-          ? 'LANGUAGE_CERTIFICATE'
-          : 'STANDARD'),
-      attributesSchema: type.attributesSchema ?? [],
-      schemas: type.schemas ?? [],
-      currentSchemaVersion: type.currentSchemaVersion ?? 1,
-    };
-  }
-
-  private mapEvidence(
-    link: Record<string, any>,
-    file: Record<string, any>,
-  ): AchievementEvidenceResponse {
-    return {
-      id: String(link._id),
-      fileId: String(file._id),
-      documentType: link.documentType,
-      originalName: file.originalName,
-      mimeType: file.mimeType,
-      sizeBytes: file.sizeBytes,
-      verificationStatus: link.verificationStatus,
-    };
-  }
-
-  private async detectMimeType(path: string, originalName?: string): Promise<string> {
-    const handle = await open(path, 'r');
-    try {
-      const buffer = Buffer.alloc(4100);
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-      const header = buffer.subarray(0, bytesRead);
-      if (header.subarray(0, 5).toString('ascii') === '%PDF-') {
-        return 'application/pdf';
-      }
-      if (
-        header.length >= 8 &&
-        header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-      ) {
-        return 'image/png';
-      }
-      if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
-        return 'image/jpeg';
-      }
-      throw new UnsupportedMediaTypeException(
-        originalName
-          ? `Tệp "${originalName}" không hợp lệ: chỉ chấp nhận PDF, PNG hoặc JPEG (mỗi tệp tối đa 10 MB).`
-          : 'Tệp không hợp lệ: chỉ chấp nhận PDF, PNG hoặc JPEG (mỗi tệp tối đa 10 MB).',
-      );
-    } finally {
-      await handle.close();
-    }
-  }
-
-  private async calculateChecksum(path: string): Promise<string> {
-    const hash = createHash('sha256');
-    await pipeline(
-      createReadStream(path),
-      new Transform({
-        transform(chunk: Buffer, _encoding, callback) {
-          hash.update(chunk);
-          callback(null, chunk);
-        },
-      }),
-      new Transform({
-        transform(_chunk, _encoding, callback) {
-          callback();
-        },
-      }),
-    );
-    return hash.digest('hex');
-  }
-
-  private extensionForMime(mimeType: string): string {
-    if (mimeType === 'application/pdf') {
-      return '.pdf';
-    }
-    if (mimeType === 'image/png') {
-      return '.png';
-    }
-    return '.jpg';
-  }
-
-  private async moveFile(source: string, destination: string): Promise<void> {
-    try {
-      await rename(source, destination);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EXDEV') {
-        throw error;
-      }
-      await copyFile(source, destination);
-      await unlink(source);
-    }
-  }
-
-  private async safeUnlink(path: string): Promise<void> {
-    try {
-      await unlink(path);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw error;
-      }
-    }
+    return this.applicationViews.mapActiveCycle(cycle, profile, ruleSet, version);
   }
 
   async removeUnreferencedFiles(fileIds: string[]): Promise<void> {
-    for (const fileId of new Set(fileIds)) {
-      await this.removeUnreferencedFile(fileId);
-    }
+    return this.fileStorage.removeUnreferencedFiles(fileIds);
   }
 
   private async removeUnreferencedFile(fileId: string): Promise<void> {
-    const [
-      achievementReferenceCount,
-      paperFormReferenceCount,
-      appPdfReferenceCount,
-      appAchievementRefCount,
-    ] = await Promise.all([
-      this.achievementFileModel.countDocuments({ fileId, deletedAt: null }),
-      this.applicationModel.countDocuments({ paperFormFileId: fileId }),
-      this.applicationModel.countDocuments({ applicationPdfFileId: fileId }),
-      this.applicationAchievementModel.countDocuments({
-        'achievementSnapshot.files.fileId': fileId,
-      }),
-    ]);
-    if (
-      achievementReferenceCount > 0 ||
-      paperFormReferenceCount > 0 ||
-      appPdfReferenceCount > 0 ||
-      appAchievementRefCount > 0
-    ) {
-      return;
-    }
-    const file = await this.fileModel.findById(fileId).select('+storageKey').exec();
-    if (!file || file.deletedAt) {
-      return;
-    }
-    file.deletedAt = new Date();
-    await file.save();
-    if (file.storageProvider === 'minio') {
-      await this.minioStorageService.deleteFile(file.storageKey);
-    } else {
-      await this.safeUnlink(join(this.uploadDirectory, file.storageKey));
-    }
+    return this.fileStorage.removeUnreferencedFile(fileId);
   }
 
-  private assertAdminOrMajorHead(user: AuthUser): void {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
-    if (!isSystemAdmin && !isMajorHead) {
-      throw new ForbiddenException('Bạn không có quyền quản lý danh mục thành tích.');
-    }
+  private async resolveFileStream(file: {
+    storageKey: string;
+    storageProvider?: string;
+  }): Promise<Readable> {
+    return this.fileStorage.resolveFileStream(file);
+  }
+
+  private async detectMimeType(path: string, originalName?: string): Promise<string> {
+    return this.fileStorage.detectMimeType(path, originalName);
+  }
+
+  private async calculateChecksum(path: string): Promise<string> {
+    return this.fileStorage.calculateChecksum(path);
+  }
+
+  private async moveFile(source: string, destination: string): Promise<void> {
+    return this.fileStorage.moveFile(source, destination);
+  }
+
+  private async safeUnlink(path: string): Promise<void> {
+    return this.fileStorage.safeUnlink(path);
   }
 
   async getTypeById(user: AuthUser, id: string): Promise<AchievementTypeResponse> {
-    const type = await this.achievementTypeModel.findById(id).exec();
-    if (!type) {
-      throw new NotFoundException('Không tìm thấy loại thành tích.');
-    }
-    return this.mapType(type);
+    return this.achievementTypes.getTypeById(user, id);
   }
 
   async createType(
     user: AuthUser,
     dto: CreateAchievementTypeDto,
   ): Promise<AchievementTypeResponse> {
-    this.assertAdminOrMajorHead(user);
-    const existing = await this.achievementTypeModel
-      .findOne({ code: dto.code.trim().toUpperCase() })
-      .exec();
-    if (existing) {
-      throw new ConflictException('Mã loại thành tích đã tồn tại.');
-    }
-    const attributesSchema = dto.attributesSchema ?? [];
-    if (attributesSchema.length) {
-      this.attributesValidator.validateSchemaConfig(attributesSchema);
-    }
-    const type = await this.achievementTypeModel.create({
-      _id: uuidv7(),
-      code: dto.code.trim().toUpperCase(),
-      name: dto.name.trim(),
-      description: dto.description?.trim() ?? '',
-      configurationType:
-        dto.configurationType ||
-        (dto.code.trim().toUpperCase() === 'LANGUAGE_CERTIFICATE'
-          ? 'LANGUAGE_CERTIFICATE'
-          : 'STANDARD'),
-      classificationAliases: dto.classificationAliases ?? [],
-      attributesSchema,
-      schemas: [{ version: 1, fields: attributesSchema }],
-      currentSchemaVersion: 1,
-    });
-    return this.mapType(type);
+    return this.achievementTypes.createType(user, dto);
   }
 
   async updateType(
@@ -3286,577 +863,76 @@ export class AchievementsService implements OnModuleInit {
     id: string,
     dto: UpdateAchievementTypeDto,
   ): Promise<AchievementTypeResponse> {
-    this.assertAdminOrMajorHead(user);
-    const type = await this.achievementTypeModel.findById(id).exec();
-    if (!type) {
-      throw new NotFoundException('Không tìm thấy loại thành tích.');
-    }
-
-    if (dto.attributesSchema !== undefined) {
-      this.attributesValidator.validateSchemaConfig(dto.attributesSchema);
-      type.attributesSchema = dto.attributesSchema;
-    }
-    if (dto.name !== undefined) {
-      type.name = dto.name.trim();
-    }
-    if (dto.description !== undefined) {
-      type.description = dto.description.trim();
-    }
-    if (dto.configurationType !== undefined) {
-      type.configurationType = dto.configurationType;
-    }
-    if (dto.classificationAliases !== undefined) {
-      type.classificationAliases = dto.classificationAliases;
-    }
-
-    await type.save();
-    return this.mapType(type);
+    return this.achievementTypes.updateType(user, id, dto);
   }
 
   async publishTypeSchema(user: AuthUser, id: string): Promise<AchievementTypeResponse> {
-    this.assertAdminOrMajorHead(user);
-    const type = await this.achievementTypeModel.findById(id).exec();
-    if (!type) {
-      throw new NotFoundException('Không tìm thấy loại thành tích.');
-    }
-
-    const nextVersion = type.currentSchemaVersion + 1;
-    type.schemas.push({ version: nextVersion, fields: type.attributesSchema });
-    type.currentSchemaVersion = nextVersion;
-
-    await type.save();
-    return this.mapType(type);
+    return this.achievementTypes.publishTypeSchema(user, id);
   }
 
   async deleteType(user: AuthUser, id: string): Promise<{ success: boolean; message: string }> {
-    this.assertAdminOrMajorHead(user);
-    const type = await this.achievementTypeModel.findById(id).exec();
-    if (!type) {
-      throw new NotFoundException('Không tìm thấy loại thành tích.');
-    }
-
-    const inUse = await this.studentAchievementModel.exists({ achievementTypeId: id }).exec();
-    if (inUse) {
-      throw new ConflictException(
-        'Không thể xóa loại thành tích này do đã có minh chứng/thành tích của sinh viên sử dụng.',
-      );
-    }
-
-    await this.achievementTypeModel.deleteOne({ _id: id }).exec();
-    return { success: true, message: 'Đã xóa loại thành tích thành công.' };
+    return this.achievementTypes.deleteType(user, id);
   }
 
   async listApplicationsForReviewer(
     user: AuthUser,
-    query: { programId?: string; cycleId?: string; status?: string },
-  ): Promise<any[]> {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
-    const isCoordinator = user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+    query: {
+      programId?: string;
+      cycleId?: string;
+      status?: string;
+      q?: string;
+      submissionMethod?: string;
+      sortBy?: string;
+      order?: string;
+      limit?: number;
+      cursor?: string;
+      decisionGroup?: string;
+      criterionCode?: string;
+      criterionStatus?: string;
+    },
+  ): Promise<any[] | { items: any[]; nextCursor: string | null; hasMore: boolean; total: number }> {
+    return this.reviewerApplications.listApplicationsForReviewer(user, query);
+  }
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
-      throw new ForbiddenException('Bạn không có quyền xem danh sách hồ sơ.');
-    }
-
-    const filter: Record<string, any> = {};
-    if (query.cycleId) {
-      filter.evaluationCycleId = query.cycleId;
-    }
-    if (query.status === 'DRAFT') {
-      return [];
-    }
-    if (query.status) {
-      if (query.status === 'PENDING' || query.status === 'SUBMITTED') {
-        filter.status = { $in: ['SUBMITTED', 'PENDING'] };
-      } else {
-        filter.status = query.status;
-      }
-    } else {
-      filter.status = { $ne: 'DRAFT' };
-    }
-
-    if (query.programId) {
-      const cyclesInProgram = await this.evaluationCycleModel
-        .find({ programId: query.programId })
-        .distinct('_id')
-        .exec();
-      if (filter.evaluationCycleId) {
-        if (
-          typeof filter.evaluationCycleId === 'string' &&
-          !cyclesInProgram.map(String).includes(String(filter.evaluationCycleId))
-        ) {
-          return [];
-        }
-      } else {
-        filter.evaluationCycleId = { $in: cyclesInProgram };
-      }
-    }
-
-    if (!isSystemAdmin) {
-      const majorPrograms = user.majorCodes?.length
-        ? await this.programModel
-            .find({ majorCode: { $in: user.majorCodes } })
-            .select({ _id: 1 })
-            .lean()
-            .exec()
-        : [];
-      const allowedProgramIds = [
-        ...(user.programIds || []),
-        ...majorPrograms.map((program) => program._id),
-      ];
-      const userCycleIds = await this.evaluationCycleModel
-        .find({ programId: { $in: allowedProgramIds } })
-        .distinct('_id')
-        .exec();
-      if (filter.evaluationCycleId) {
-        if (typeof filter.evaluationCycleId === 'string') {
-          if (!userCycleIds.map(String).includes(String(filter.evaluationCycleId))) {
-            return [];
-          }
-        }
-      } else {
-        filter.evaluationCycleId = { $in: userCycleIds };
-      }
-    }
-
-    const applications = await this.applicationModel.find(filter).sort({ submittedAt: -1 }).exec();
-    const resultList: any[] = [];
-
-    const cyclesCache = new Map<string, any>();
-    const programsCache = new Map<string, any>();
-    const facultiesCache = new Map<string, any>();
-
-    // Minh chứng của toàn bộ hồ sơ trong danh sách (1 query duy nhất) để tính
-    // lại tổng điểm tự động cho các hồ sơ nộp trước khi hệ thống lưu điểm lúc
-    // nộp (stored totalScore = 0). Chỉ đọc, không ghi.
-    const linksByApplication = new Map<string, any[]>();
-    if (applications.length > 0) {
-      const allLinks = await this.applicationAchievementModel
-        .find({ applicationId: { $in: applications.map((app) => app._id) } })
-        .lean()
-        .exec();
-      for (const link of allLinks) {
-        const key = String(link.applicationId);
-        const bucket = linksByApplication.get(key);
-        if (bucket) {
-          bucket.push(link);
-        } else {
-          linksByApplication.set(key, [link]);
-        }
-      }
-    }
-    const criteriaByVersion = new Map<string, any[]>();
-
-    // Sinh viên nào đã vào lớp (enrollment ACTIVE + có classId) — gom theo chương trình để
-    // gắn nhãn "Đã vào lớp" mà không cần N+1 query.
-    // Bỏ khỏi lớp chỉ set classId=null (giữ ACTIVE) nên phải lọc classId ở đây.
-    const enrolledKeys = new Set<string>();
-    if (applications.length > 0) {
-      const listedCycles = await this.evaluationCycleModel
-        .find({
-          _id: { $in: [...new Set(applications.map((app) => app.evaluationCycleId))] },
-        })
-        .select({ programId: 1 })
-        .lean()
-        .exec();
-      const programByCycle = new Map<string, string>(
-        listedCycles.map((item: any) => [String(item._id), String(item.programId)]),
-      );
-      const studentIdsByProgram = new Map<string, Set<string>>();
-      for (const app of applications) {
-        const programId = programByCycle.get(String(app.evaluationCycleId));
-        if (!programId || !app.studentId) {
-          continue;
-        }
-        let bucket = studentIdsByProgram.get(programId);
-        if (!bucket) {
-          bucket = new Set<string>();
-          studentIdsByProgram.set(programId, bucket);
-        }
-        bucket.add(String(app.studentId));
-      }
-      for (const [programId, studentIds] of studentIdsByProgram) {
-        const actives = await this.programEnrollmentModel
-          .find({ programId, status: 'ACTIVE', studentId: { $in: [...studentIds] } })
-          .select({ classId: 1, programId: 1, studentId: 1 })
-          .lean()
-          .exec();
-        for (const enrollment of actives) {
-          if (!enrollment.classId) {
-            continue;
-          }
-          enrolledKeys.add(`${String(enrollment.programId)}:::${String(enrollment.studentId)}`);
-        }
-      }
-    }
-
-    for (const app of applications) {
-      const student = await this.authUserModel.findById(app.studentId).exec();
-
-      let cycle = cyclesCache.get(app.evaluationCycleId);
-      if (!cycle) {
-        cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-        if (cycle) {
-          cyclesCache.set(app.evaluationCycleId, cycle);
-        }
-      }
-
-      let program: any = null;
-      let faculty: any = null;
-      if (cycle?.programId) {
-        program = programsCache.get(cycle.programId);
-        if (!program) {
-          program = await this.programModel.findById(cycle.programId).exec();
-          if (program) {
-            programsCache.set(cycle.programId, program);
-          }
-        }
-        if (program?.facultyId) {
-          faculty = facultiesCache.get(program.facultyId);
-          if (!faculty) {
-            faculty = await this.facultyModel.findById(program.facultyId).exec();
-            if (faculty) {
-              facultiesCache.set(program.facultyId, faculty);
-            }
-          }
-        }
-      }
-
-      // Hồ sơ chưa từng được chấm thủ công (stored total = 0, không có dòng
-      // điểm thủ công) thì tính lại tổng điểm tự động ngay lúc đọc để cột
-      // HỆ THỐNG CHẤM hiển thị đúng. Hồ sơ đã có điểm thủ công/quyết định thì
-      // giữ nguyên điểm đã lưu.
-      let displayTotalScore = Number(app.totalScore.toString());
-      const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
-      const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
-      if (!hasManualScore && !(displayTotalScore > 0) && cycle?.scoringRuleSetVersionId) {
-        const versionKey = String(cycle.scoringRuleSetVersionId);
-        let versionCriteria = criteriaByVersion.get(versionKey);
-        if (!versionCriteria) {
-          versionCriteria = await this.criterionModel
-            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-            .lean()
-            .exec();
-          criteriaByVersion.set(versionKey, versionCriteria);
-        }
-        const appLinks = linksByApplication.get(String(app._id)) ?? [];
-        if (appLinks.length > 0 && versionCriteria.length > 0) {
-          let liveTotal = 0;
-          for (const criterion of versionCriteria) {
-            const matches = appLinks.filter((link) => link.criterionCode === criterion.code);
-            liveTotal += Number(scoreCriterion(criterion as any, matches as any).score) || 0;
-          }
-          displayTotalScore = Math.round(liveTotal * 100) / 100;
-        }
-      }
-
-      const resolvedProgramId = String(program?._id ?? cycle?.programId ?? '');
-      resultList.push({
-        id: app._id,
-        enrolled: enrolledKeys.has(`${resolvedProgramId}:::${String(app.studentId)}`),
-        studentId: app.studentId,
-        studentName: student?.name ?? 'Sinh viên',
-        studentCode: student?.institutionalCode ?? 'N/A',
-        cycleId: app.evaluationCycleId,
-        cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
-        cycleStatus: cycle?.status ?? null,
-        academicYear: cycle?.academicYear ?? null,
-        programId: program?._id ?? cycle?.programId ?? null,
-        programName: program?.name ?? 'Chương trình KSTN',
-        programCode: program?.code ?? '',
-        facultyId: faculty?._id ?? program?.facultyId ?? null,
-        facultyName: faculty?.name ?? 'Khoa đào tạo',
-        status: app.status,
-        totalScore: displayTotalScore,
-        rank: app.rank,
-        result: app.result,
-        requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
-        submittedAt: app.submittedAt?.toISOString() ?? null,
-        updatedAt: app.updatedAt?.toISOString() ?? null,
-      });
-    }
-    return resultList;
+  /**
+   * Thống kê nhẹ số lượng hồ sơ cho dashboard: chỉ chạy count/group trên DB
+   * (dùng index sẵn có), không tải danh sách hồ sơ về client.
+   */
+  async getReviewerApplicationStats(
+    user: AuthUser,
+    query: { programId?: string; cycleId?: string },
+  ): Promise<{
+    total: number;
+    byStatus: Record<string, number>;
+    byCycle: Array<{ cycleId: string; count: number }>;
+  }> {
+    return this.reviewerScope.getReviewerApplicationStats(user, query);
   }
 
   async getApplicationDetails(user: AuthUser, id: string): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
-
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
-      throw new ForbiddenException('Bạn không có quyền xem chi tiết hồ sơ.');
-    }
-
-    const app = await this.applicationModel.findById(id).exec();
-    if (!app) {
-      throw new NotFoundException('Không tìm thấy hồ sơ.');
-    }
-
-    if (app.status === 'DRAFT') {
-      throw new NotFoundException('Hồ sơ không tồn tại.');
-    }
-
-    if (!isSystemAdmin) {
-      const scopedCycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-      if (!scopedCycle || !(await this.canReviewProgram(user, scopedCycle.programId))) {
-        throw new ForbiddenException('Bạn không có quyền truy cập hồ sơ này.');
-      }
-    }
-
-    const student = await this.authUserModel.findById(app.studentId).exec();
-    const achievements = await this.applicationAchievementModel.find({ applicationId: id }).exec();
-    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-    let criteria: any[] = [];
-    if (cycle?.scoringRuleSetVersionId) {
-      criteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-        .sort({ code: 1 })
-        .lean()
-        .exec();
-    }
-    const achievementTypeIds = achievements
-      .map((achievement) => (achievement.achievementSnapshot as any)?.achievementTypeId)
-      .filter(Boolean);
-    const types = await this.achievementTypeModel
-      .find({ _id: { $in: achievementTypeIds } })
-      .lean()
-      .exec();
-    const typeMap = new Map(types.map((type) => [type._id.toString(), type]));
-
-    // Hồ sơ chưa có điểm thủ công/quyết định đã lưu nhưng stored totalScore = 0
-    // (nộp trước khi hệ thống tự lưu điểm lúc nộp) thì tính lại live giống list view,
-    // tránh sidebar hiển thị 0đ trong khi computedBreakdown có điểm.
-    const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
-    const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
-    const storedTotal = Number(app.totalScore?.toString?.() ?? app.totalScore ?? 0);
-    const computedBreakdown: any[] = cycle?.scoringRuleSetVersionId
-      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
-      : [];
-    let displayTotalScore = storedTotal;
-    if (!hasManualScore && !(storedTotal > 0) && computedBreakdown.length > 0) {
-      const liveTotal = computedBreakdown.reduce((sum, row) => sum + (Number(row?.score) || 0), 0);
-      displayTotalScore = Math.round(liveTotal * 100) / 100;
-    }
-
-    return {
-      id: app._id,
-      studentId: app.studentId,
-      applicationForm: app.applicationForm ?? null,
-      studyPlan: app.studyPlan ?? null,
-      applicationPdfFileId: app.applicationPdfFileId ?? null,
-      studentName: student?.name ?? 'Sinh viên',
-      studentCode: student?.institutionalCode ?? 'N/A',
-      evaluationCycleId: app.evaluationCycleId,
-      cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
-      cycleStatus: cycle?.status ?? null,
-      status: app.status,
-      totalScore: displayTotalScore,
-      scoreBreakdown: app.scoreBreakdown ?? [],
-      computedBreakdown,
-      rank: app.rank,
-      result: app.result,
-      decisionReason: app.decisionReason ?? null,
-      decisionEffect: app.decisionEffect ?? null,
-      requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
-      submittedAt: app.submittedAt?.toISOString() ?? null,
-      updatedAt: app.updatedAt?.toISOString() ?? null,
-      criteria: criteria.map((c) => ({
-        id: c._id,
-        code: c.code,
-        name: c.name,
-        description: c.description,
-        maxScore: Number(c.maxScore?.toString?.() ?? c.maxScore ?? 10),
-        weight: Number(c.weight?.toString?.() ?? c.weight ?? 1),
-        isMandatory: c.isMandatory ?? false,
-        inputSchema: c.inputSchema ?? [],
-        scoring: c.scoring ?? { groups: [] },
-      })),
-      achievements: achievements.map((ach) => {
-        const snap = (ach.achievementSnapshot || {}) as any;
-        const typeInfo = typeMap.get(snap.achievementTypeId?.toString());
-        return {
-          id: ach._id,
-          sourceAchievementId: ach.sourceAchievementId,
-          criterionCode: ach.criterionCode,
-          reviewStatus: ach.reviewStatus,
-          reviewerComment: ach.reviewerComment ?? null,
-          achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
-          snapshot: {
-            ...snap,
-            achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
-          },
-        };
-      }),
-    };
+    return this.reviewerApplications.getApplicationDetails(user, id);
   }
 
-  async getCriteriaAppraisalForReviewer(user: AuthUser, cycleId: string): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
-
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
-      throw new ForbiddenException('Bạn không có quyền xem danh sách thẩm định.');
-    }
-
-    const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
-    if (!cycle) {
-      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
-    }
-
-    if (!isSystemAdmin && !(await this.canReviewProgram(user, cycle.programId))) {
-      throw new ForbiddenException('Bạn không có quyền truy cập đợt xét tuyển này.');
-    }
-
-    let criteria: any[] = [];
-    if (cycle.scoringRuleSetVersionId) {
-      criteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-        .sort({ code: 1 })
-        .lean()
-        .exec();
-    }
-
-    const applications = this.currentAttemptsOf(
-      await this.applicationModel
-        .find({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
-        .sort({ submittedAt: -1 })
-        .exec(),
+  async getCriteriaAppraisalForReviewer(
+    user: AuthUser,
+    cycleId: string,
+    applicationIds?: string[],
+    pageQuery?: {
+      q?: string;
+      reviewStatus?: string;
+      sortBy?: string;
+      order?: string;
+      limit?: number;
+      cursor?: string;
+      criterionCode?: string;
+    },
+  ): Promise<any> {
+    return this.criteriaAppraisal.getCriteriaAppraisalForReviewer(
+      user,
+      cycleId,
+      applicationIds,
+      pageQuery,
     );
-
-    const studentIds = applications.map((a) => a.studentId);
-    const students = await this.authUserModel
-      .find({ _id: { $in: studentIds } })
-      .lean()
-      .exec();
-    const studentMap = new Map(students.map((s) => [s._id.toString(), s]));
-
-    const appIds = applications.map((a) => a._id);
-    const allAchievements = await this.applicationAchievementModel
-      .find({ applicationId: { $in: appIds } })
-      .lean()
-      .exec();
-
-    const achTypeIds = allAchievements
-      .map((a) => (a.achievementSnapshot as any)?.achievementTypeId)
-      .filter(Boolean);
-    const types = await this.achievementTypeModel
-      .find({ _id: { $in: achTypeIds } })
-      .lean()
-      .exec();
-    const typeMap = new Map(types.map((t) => [t._id.toString(), t]));
-
-    const achsByAppId = new Map<string, any[]>();
-    for (const ach of allAchievements) {
-      const snap = (ach.achievementSnapshot || {}) as any;
-      const typeInfo = typeMap.get(snap.achievementTypeId?.toString());
-      const enrichedAch = {
-        ...ach,
-        achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
-        snapshot: {
-          ...snap,
-          achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
-        },
-      };
-      const list = achsByAppId.get(ach.applicationId) || [];
-      list.push(enrichedAch);
-      achsByAppId.set(ach.applicationId, list);
-    }
-
-    const rows: any[] = [];
-    for (const app of applications) {
-      const student = studentMap.get(app.studentId);
-      const appAchs = achsByAppId.get(app._id) || [];
-
-      let computedScores: any[] = [];
-      if (cycle.scoringRuleSetVersionId) {
-        try {
-          computedScores = await this.calculateCriterionScores(
-            app._id,
-            cycle.scoringRuleSetVersionId,
-            'PREVIEW',
-          );
-        } catch {
-          computedScores = [];
-        }
-      }
-      const computedMap = new Map<string, any>(computedScores.map((c) => [c.criterionCode, c]));
-      const scoreBreakdownMap = new Map<string, any>(
-        (app.scoreBreakdown || []).map((b: any) => [b.criterionCode, b]),
-      );
-
-      const criterionSubmissions: Record<string, any> = {};
-
-      for (const crit of criteria) {
-        const primaryAch = appAchs.find((a) => a.criterionCode === crit.code) ?? null;
-        const snap = (primaryAch?.achievementSnapshot || {}) as any;
-
-        const computed = computedMap.get(crit.code);
-        const autoScore = computed ? Number(computed.score ?? 0) : 0;
-
-        const manualEntry = scoreBreakdownMap.get(crit.code);
-        const isAutoScored = manualEntry ? manualEntry.isAutoScored !== false : true;
-        const manualScore =
-          manualEntry?.score !== undefined ? Number(manualEntry.score) : autoScore;
-        const activeScore = isAutoScored ? autoScore : manualScore;
-
-        criterionSubmissions[crit.code] = {
-          hasSubmission: Boolean(primaryAch),
-          achievementId: primaryAch?._id ?? null,
-          sourceAchievementId: primaryAch?.sourceAchievementId ?? null,
-          reviewStatus:
-            primaryAch?.reviewStatus ?? (crit.isMandatory ? 'PENDING' : 'NOT_SUBMITTED'),
-          reviewerComment: primaryAch?.reviewerComment ?? '',
-          title: snap.title || snap.name || primaryAch?.achievementTypeName || '',
-          attributes: snap.attributes || {},
-          numericValue: snap.numericValue ?? null,
-          files: primaryAch?.files || snap.evidenceFiles || snap.files || [],
-          autoScore: Math.round(autoScore * 100) / 100,
-          manualScore: Math.round(manualScore * 100) / 100,
-          activeScore: Math.round(activeScore * 100) / 100,
-          isAutoScored,
-          evidenceReviewStatus: computed?.evidenceReviewStatus ?? null,
-          details: computed?.details ?? null,
-        };
-      }
-
-      rows.push({
-        applicationId: app._id,
-        studentId: app.studentId,
-        studentName: student?.name ?? 'Sinh viên',
-        studentCode: student?.institutionalCode ?? 'N/A',
-        applicationStatus: app.status,
-        submissionMethod: app.submissionMethod,
-        submittedAt: app.submittedAt?.toISOString() ?? null,
-        totalScore: Number(app.totalScore.toString()),
-        applicationForm: app.applicationForm ?? {},
-        studyPlan: app.studyPlan ?? {},
-        applicationPdfFileId: app.applicationPdfFileId ?? null,
-        criterionSubmissions,
-      });
-    }
-
-    return {
-      cycleId: cycle._id,
-      cycleName: cycle.name,
-      cycleStatus:
-        cycle.status !== 'ENDED' && Date.now() >= cycle.applicationEndAt.getTime()
-          ? 'ENDED'
-          : cycle.status,
-      intakePaused: cycle.intakePaused ?? false,
-      academicYear: cycle.academicYear,
-      criteria: criteria.map((c) => ({
-        id: c._id,
-        code: c.code,
-        name: c.name,
-        description: c.description,
-        maxScore: Number(c.maxScore?.toString?.() ?? c.maxScore ?? 10),
-        weight: Number(c.weight?.toString?.() ?? c.weight ?? 1),
-        isMandatory: c.isMandatory ?? false,
-        inputSchema: c.inputSchema ?? [],
-      })),
-      rows,
-    };
   }
 
   async updateSingleCriterionScore(
@@ -3865,216 +941,30 @@ export class AchievementsService implements OnModuleInit {
     criterionCode: string,
     dto: { score?: number; isAutoScored: boolean },
   ): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
-
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
-      throw new ForbiddenException('Bạn không có quyền chấm điểm.');
-    }
-
-    const app = await this.applicationModel.findById(applicationId).exec();
-    if (!app) {
-      throw new NotFoundException('Không tìm thấy hồ sơ.');
-    }
-
-    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
-      throw new ForbiddenException('Bạn không có quyền chấm điểm hồ sơ này.');
-    }
-    this.assertReviewCanProceed(app, cycle);
-
-    let criteria: any[] = [];
-    if (cycle.scoringRuleSetVersionId) {
-      criteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-        .lean()
-        .exec();
-    }
-
-    let computedScores: any[] = [];
-    if (cycle.scoringRuleSetVersionId) {
-      try {
-        computedScores = await this.calculateCriterionScores(
-          applicationId,
-          cycle.scoringRuleSetVersionId,
-          'PREVIEW',
-        );
-      } catch {
-        computedScores = [];
-      }
-    }
-    const computedMap = new Map<string, any>(computedScores.map((c) => [c.criterionCode, c]));
-
-    const existingBreakdown = [...(app.scoreBreakdown || [])];
-    const targetCriterion = criteria.find((c) => c.code === criterionCode);
-    const critName = targetCriterion?.name || criterionCode;
-
-    const autoScore = computedMap.get(criterionCode)?.score ?? 0;
-    const finalScore = dto.isAutoScored ? autoScore : (dto.score ?? autoScore);
-
-    const existingIdx = existingBreakdown.findIndex((b: any) => b.criterionCode === criterionCode);
-    const computedRow = computedMap.get(criterionCode);
-    const baseRow: CriterionScoreBreakdownRow = (existingIdx >= 0
-      ? existingBreakdown[existingIdx]
-      : computedRow) ?? {
-      criterionId: targetCriterion?._id?.toString() ?? '',
-      criterionCode,
-      criterionName: critName,
-      rawScore: finalScore,
-      weight: Number(targetCriterion?.weight?.toString?.() ?? targetCriterion?.weight ?? 1),
-      score: finalScore,
-      maxScore: Number(targetCriterion?.maxScore?.toString?.() ?? targetCriterion?.maxScore ?? 10),
-      maxWeightedScore: Number(
-        targetCriterion?.maxScore?.toString?.() ?? targetCriterion?.maxScore ?? 10,
-      ),
-      isAutoScored: dto.isAutoScored,
-      fellBack: false,
-      disqualified: false,
-      sourceAchievementId: null,
-      details: [],
-    };
-
-    const updatedRow: CriterionScoreBreakdownRow = {
-      ...baseRow,
-      score: finalScore,
-      rawScore: dto.isAutoScored ? (computedRow?.rawScore ?? finalScore) : finalScore,
-      isAutoScored: dto.isAutoScored,
-    };
-
-    if (existingIdx >= 0) {
-      existingBreakdown[existingIdx] = updatedRow;
-    } else {
-      existingBreakdown.push(updatedRow);
-    }
-
-    let newTotal = 0;
-    for (const crit of criteria) {
-      const breakdownRow = existingBreakdown.find((b: any) => b.criterionCode === crit.code);
-      if (breakdownRow) {
-        newTotal += Number(breakdownRow.score || 0);
-      } else {
-        newTotal += Number(computedMap.get(crit.code)?.score || 0);
-      }
-    }
-
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.lockCycleReview(cycle._id, session);
-        const updated = await this.applicationModel.updateOne(
-          {
-            _id: app._id,
-            status: app.status,
-            ...(app.updatedAt ? { updatedAt: app.updatedAt } : {}),
-          },
-          {
-            $set: {
-              scoreBreakdown: existingBreakdown,
-              totalScore: Types.Decimal128.fromString(
-                (Math.round(newTotal * 100) / 100).toFixed(2),
-              ),
-            },
-          },
-          { session },
-        );
-        if (updated.matchedCount !== 1) {
-          throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
-
-    return {
-      applicationId: app._id,
-      criterionCode,
-      score: finalScore,
-      isAutoScored: dto.isAutoScored,
-      totalScore: Math.round(newTotal * 100) / 100,
-      scoreBreakdown: existingBreakdown,
-    };
+    return this.reviewScores.updateSingleCriterionScore(user, applicationId, criterionCode, dto);
   }
 
   async updateAchievementReviewStatus(
     user: AuthUser,
     id: string,
     achievementId: string,
-    dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
+    dto: ReviewAchievementDto & {
+      status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+      comment?: string;
+    },
   ): Promise<any> {
-    const app = await this.applicationModel.findById(id).exec();
-    if (!app) {
-      throw new NotFoundException('Không tìm thấy hồ sơ.');
-    }
+    return this.reviewAchievements.updateAchievementReviewStatus(user, id, achievementId, dto);
+  }
 
-    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
-      throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
-    }
-    // Cho phép giảng viên chấm lại tiêu chí trên hồ sơ đã chốt (đồng bộ với
-    // updateApplicationStatus vốn đã cho đổi trạng thái hồ sơ đã chốt). Mỗi lần
-    // chấm lại vẫn ghi audit APPLICATION_ACHIEVEMENT_REVIEWED.
-    this.assertReviewCanProceed(app, cycle, true);
-
-    const matchedAchs = await this.applicationAchievementModel
-      .find({
-        applicationId: id,
-        $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
-      })
-      .exec();
-
-    if (!matchedAchs || matchedAchs.length === 0) {
-      throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
-    }
-
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.lockCycleReview(cycle._id, session);
-        const currentApp = await this.applicationModel.findById(id).session(session).exec();
-        if (!currentApp) {
-          throw new NotFoundException('Không tìm thấy hồ sơ.');
-        }
-        this.assertReviewCanProceed(currentApp, cycle, true);
-        await this.applicationAchievementModel.updateMany(
-          {
-            applicationId: id,
-            $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
-          },
-          {
-            $set: {
-              reviewStatus: dto.status,
-              reviewerComment: dto.comment || null,
-            },
-          },
-          { session },
-        );
-
-        for (const ach of matchedAchs) {
-          await this.createSystemAdminReviewAudit(
-            user,
-            {
-              action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
-              afterState: { reviewerComment: dto.comment || null, reviewStatus: dto.status },
-              beforeState: { reviewerComment: ach.reviewerComment, reviewStatus: ach.reviewStatus },
-              entityId: ach._id,
-              entityType: 'APPLICATION_ACHIEVEMENT',
-              metadata: { achievementId, applicationId: id },
-            },
-            session,
-          );
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
-
-    return {
-      achievementId,
-      status: dto.status,
-      comment: dto.comment || null,
-      updatedCount: matchedAchs.length,
-    };
+  /**
+   * Guard chống ghi đè khi giảng viên duyệt/chốt trên bản cũ: so revision
+   * client đã xem với revision hiện tại, trả 409 khi dữ liệu cũ.
+   */
+  private assertReviewRevisionMatch(
+    application: Record<string, any>,
+    expected: { expectedReviewRevision?: number; expectedSubmissionRevision?: number },
+  ): void {
+    assertReviewRevisionMatch(application, expected);
   }
 
   async updateApplicationStatus(
@@ -4083,245 +973,104 @@ export class AchievementsService implements OnModuleInit {
     dto: {
       status: ApplicationReviewDecision;
       reason?: string;
-      result?: string;
+      decisionReason?: string;
+      /** @deprecated Legacy alias, use `totalScore`. */
       score?: number;
+      /** Canonical total score, service resolves `totalScore ?? score`. */
+      totalScore?: number;
       scoreBreakdown?: ScoreBreakdownRowDto[];
+      expectedSubmissionRevision?: number;
+      expectedReviewRevision?: number;
     },
   ): Promise<any> {
-    const app = await this.applicationModel.findById(id).exec();
-    if (!app) {
-      throw new NotFoundException('Không tìm thấy hồ sơ.');
-    }
+    return this.reviewDecisions.updateApplicationStatus(user, id, dto);
+  }
 
-    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
-      throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
-    }
-    this.assertReviewCanProceed(app, cycle, true);
+  private snapshotApplicationState(app: {
+    decisionEffect?: unknown;
+    decisionReason?: string | null;
+    enrollmentId?: string | null;
+    scoreBreakdown?: unknown;
+    status: string;
+    outcomeStatus?: string | null;
+    totalScore?: unknown;
+  }): Record<string, unknown> {
+    return this.transitionHistory.snapshotApplicationState(app);
+  }
 
-    const normalizedResult = this.resolveDecisionResult(cycle.type, dto.status);
-    if (dto.result && dto.result !== normalizedResult) {
-      throw new BadRequestException({
-        code: 'APPLICATION_RESULT_MISMATCH',
-        expectedResult: normalizedResult,
-        message: 'Kết quả gửi lên không khớp với quyết định và loại đợt xét duyệt.',
-      });
-    }
-    const decisionReason = dto.reason?.trim() || null;
-    if (
-      isRosterCycleType(cycle.type) &&
-      (dto.status === 'REJECTED' || dto.status === 'NEEDS_SUPPLEMENT') &&
-      !decisionReason
-    ) {
-      throw new BadRequestException({
-        code: 'APPLICATION_DECISION_REASON_REQUIRED',
-        message: 'Vui lòng nhập lý do cho quyết định không đạt hoặc yêu cầu bổ sung.',
-      });
-    }
+  private async recordApplicationTransition(
+    input: {
+      action: 'BASELINE' | 'DECISION' | 'CONFIRM_OUTCOME' | 'UNASSIGN_CLASS' | 'UNDO';
+      actorUserId?: string | null;
+      applicationId: string;
+      applicationVersion?: number | null;
+      fromStatus: ApplicationStatusTransitionStatus;
+      reason?: string | null;
+      revertsTransitionId?: string | null;
+      snapshot?: Record<string, unknown>;
+      toStatus: ApplicationStatusTransitionStatus;
+    },
+    session?: ClientSession,
+  ) {
+    return this.transitionHistory.recordApplicationTransition(input, session);
+  }
 
-    if (dto.status === 'APPROVED') {
-      if (app.status === 'AWAITING_SUBMISSION') {
-        throw new BadRequestException({
-          code: 'APPLICATION_NOT_SUBMITTED',
-          message: 'Không thể duyệt đạt hồ sơ chưa được nộp.',
-        });
-      }
-      if (cycle?.scoringRuleSetVersionId) {
-        const mandatoryCriteria = await this.criterionModel
-          .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
-          .lean()
-          .exec();
+  /**
+   * Thao tác mới nhất còn hiệu lực của hồ sơ (bỏ qua BASELINE và các bản ghi
+   * UNDO). Sau mỗi lần hoàn tác, thao tác trước đó tự trở thành đối tượng
+   * hoàn tác tiếp theo nếu trạng thái và dữ liệu phụ thuộc vẫn khớp.
+   */
+  private async getUndoableTransition(
+    applicationId: string,
+    session?: ClientSession,
+  ): Promise<ApplicationStatusTransitionDocument | null> {
+    return this.transitionHistory.getUndoableTransition(applicationId, session);
+  }
 
-        if (mandatoryCriteria.length > 0) {
-          const achievements = await this.applicationAchievementModel
-            .find({ applicationId: id })
-            .lean()
-            .exec();
+  private presentUndoableTransition(
+    transition: ApplicationStatusTransitionDocument | null,
+  ): Record<string, unknown> | null {
+    return this.transitionHistory.presentUndoableTransition(transition);
+  }
 
-          for (const crit of mandatoryCriteria) {
-            const matched = achievements.find((a) => a.criterionCode === crit.code);
-            if (!matched) {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa nộp minh chứng.`,
-              );
-            }
-            if (matched.reviewStatus === 'REJECTED') {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" không đạt.`,
-              );
-            }
-            if (matched.reviewStatus === 'NEEDS_SUPPLEMENT') {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" cần bổ sung minh chứng.`,
-              );
-            }
-            if (matched.reviewStatus !== 'APPROVED') {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa được thẩm định đạt.`,
-              );
-            }
-          }
-        }
-      }
-    }
+  /**
+   * Bước xác nhận riêng sau APPROVED theo loại đợt: xét tuyển thì xếp lớp
+   * (CLASS_ASSIGNED), tiếp tục học thì ghi progression (CONTINUED), hoàn
+   * thành thì chuyển enrollment sang COMPLETED. Hồ sơ, enrollment,
+   * progression và lịch sử chuyển trạng thái nằm cùng một transaction;
+   * thông báo chỉ gửi sau commit.
+   */
+  async confirmApplicationOutcome(user: AuthUser, id: string): Promise<any> {
+    return this.reviewConfirms.confirmApplicationOutcome(user, id);
+  }
 
-    let scoreBreakdown: Array<ScoreBreakdownRowDto | CriterionScoreBreakdownRow> = [];
-    let decisionChanged = false;
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.lockCycleReview(cycle._id, session);
-        const current = await this.applicationModel.findById(id).session(session).exec();
-        if (!current) {
-          throw new NotFoundException('Không tìm thấy hồ sơ.');
-        }
-        this.assertReviewCanProceed(current, cycle, true);
-        if (current.status === 'AWAITING_SUBMISSION' && dto.status === 'APPROVED') {
-          throw new ConflictException({ code: 'APPLICATION_NOT_SUBMITTED' });
-        }
-        if (
-          current.status === dto.status &&
-          current.result === normalizedResult &&
-          current.decisionReason === decisionReason
-        ) {
-          return;
-        }
-        if (dto.status === 'APPROVED' && cycle.scoringRuleSetVersionId) {
-          const mandatory = await this.criterionModel
-            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
-            .session(session)
-            .lean()
-            .exec();
-          const reviewed = await this.applicationAchievementModel
-            .find({ applicationId: id })
-            .session(session)
-            .lean()
-            .exec();
-          const unapproved = mandatory.find(
-            (criterion) =>
-              !reviewed.some(
-                (achievement) =>
-                  achievement.criterionCode === criterion.code &&
-                  achievement.reviewStatus === 'APPROVED',
-              ),
-          );
-          if (unapproved) {
-            throw new ConflictException({
-              code: 'MANDATORY_CRITERION_NOT_APPROVED',
-              criterionCode: unapproved.code,
-            });
-          }
-        }
-        const calculatedScores = cycle.scoringRuleSetVersionId
-          ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'FINAL')
-          : [];
-        const manualScores = (dto.scoreBreakdown ?? []).filter(
-          (item) => item.isAutoScored === false,
-        );
-        const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
-        scoreBreakdown = [
-          ...manualScores,
-          ...calculatedScores.filter((item) => !manualCriterionCodes.has(item.criterionCode)),
-        ];
-        const beforeState = {
-          result: current.result,
-          status: current.status,
-          decisionEffect: current.decisionEffect,
-        };
-        if (current.status !== dto.status || current.result !== normalizedResult) {
-          decisionChanged = true;
-          if (current.decisionEffect) {
-            const isLegacyAdmissionAuto =
-              current.decisionEffect.beforeStatus === null &&
-              current.decisionEffect.progressionDecision === null;
-            try {
-              await this.enrollmentsService.reverseDecisionEffect(
-                current.decisionEffect,
-                cycle._id,
-                session,
-              );
-            } catch (error) {
-              const code =
-                error instanceof ConflictException
-                  ? (error.getResponse() as { code?: string } | undefined)?.code
-                  : undefined;
-              // Effect admission-auto cũ (duyệt đạt tự ghi danh trước f606b1a)
-              // đã mồ côi sau khi tách Cho vào lớp / Bỏ khỏi lớp riêng:
-              // enrollment hiện tại do enroll/move quản lý, snapshot cũ
-              // (classId/status) không còn khớp. Clear effect, giữ enrollment.
-              if (!isLegacyAdmissionAuto || code !== 'DECISION_EFFECT_CHANGED') {
-                throw error;
-              }
-              this.logger.warn(
-                `Ignoring stale admission decisionEffect for application ${String(current._id)}: ${code}`,
-              );
-            }
-            current.decisionEffect = null;
-          }
-          current.decisionEffect = await this.applyDecisionEffect(
-            current,
-            cycle,
-            normalizedResult,
-            user.id,
-            session,
-          );
-        }
-        current.status = dto.status;
-        current.result = normalizedResult;
-        current.decisionReason = decisionReason;
-        current.scoreBreakdown = scoreBreakdown as any;
-        current.totalScore = Types.Decimal128.fromString(
-          String(scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0)),
-        );
-        await current.save({ session });
-        await this.createSystemAdminReviewAudit(
-          user,
-          {
-            action: 'APPLICATION_DECISION_UPDATED',
-            afterState: {
-              reason: decisionReason,
-              result: current.result,
-              status: current.status,
-              decisionEffect: current.decisionEffect,
-            },
-            beforeState,
-            entityId: id,
-            entityType: 'APPLICATION',
-          },
-          session,
-        );
-      });
-    } finally {
-      await session.endSession();
-    }
+  /**
+   * Xác nhận xếp lớp cho đợt xét tuyển: ghi danh + phân lớp (tái dùng logic
+   * "Cho vào lớp"), cập nhật CLASS_ASSIGNED, enrollmentId và liên kết
+   * admissionApplicationId trong cùng transaction.
+   *
+   * Tái trúng tuyển sau khi bị loại: enrollment REMOVED cũ giữ nguyên lịch sử,
+   * tạo enrollment ACTIVE mới liên kết hồ sơ/đợt mới; nếu đang có enrollment
+   * ACTIVE chưa có lớp thì tái sử dụng enrollment đó (ghi lịch sử nguồn tuyển
+   * sinh trước khi cập nhật liên kết). Bảo đảm một enrollment ACTIVE cho mỗi
+   * student/program (unique index) và kiểm tra sức chứa lớp trong transaction.
+   */
 
-    if (decisionChanged && dto.status === 'APPROVED') {
-      const score = scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0);
-      this.notificationsService
-        .notifyApplicationApproved(id, score, normalizedResult)
-        .catch((error) => {
-          this.logger.error(
-            `Failed to send application-approved notification for application ${id}`,
-            error instanceof Error ? error.stack : String(error),
-          );
-        });
-    }
-
-    if (decisionChanged && dto.status === 'NEEDS_SUPPLEMENT') {
-      // Gửi mail nền: không chặn response chờ SMTP (thường 2-10s).
-      // Lỗi mail chỉ log, không làm fail request chốt hồ sơ.
-      void this.sendSupplementNotificationInBackground(
-        (cycle as { scoringRuleSetVersionId?: string } | null)?.scoringRuleSetVersionId,
-        id,
-      ).catch((error) => {
-        this.logger.error(
-          `Failed to send supplement notification for application ${id}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      });
-    }
-
-    return this.getApplicationDetails(user, id);
+  /**
+   * Hoàn tác thao tác mới nhất còn hiệu lực của hồ sơ: khôi phục đúng trạng
+   * thái trước thao tác (không cố định về APPROVED) cùng kết quả, điểm,
+   * enrollment và progression liên quan. Lý do tùy chọn, lịch sử luôn ghi.
+   *
+   * Chặn 409 khi sinh viên đã nộp bổ sung, có lần nộp mới hoặc có quyết định
+   * tiếp theo phụ thuộc (trạng thái hiện tại lệch khỏi trạng thái sau thao
+   * tác, hoặc dữ liệu phụ thuộc đã đổi); không ghi đè dữ liệu mới.
+   */
+  async undoApplicationTransition(
+    user: AuthUser,
+    id: string,
+    dto: { reason?: string; transitionId: string },
+  ): Promise<any> {
+    return this.reviewUndos.undoApplicationTransition(user, id, dto);
   }
 
   /**
@@ -4329,268 +1078,63 @@ export class AchievementsService implements OnModuleInit {
    * tự ghi danh nữa nên bước này chạy riêng theo nút "Cho vào lớp".
    */
   async enrollApplication(user: AuthUser, id: string): Promise<any> {
-    const app = await this.applicationModel.findById(id).exec();
-    if (!app) {
-      throw new NotFoundException('Không tìm thấy hồ sơ.');
-    }
-
-    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
-      throw new ForbiddenException('Bạn không có quyền cho sinh viên này vào lớp.');
-    }
-    this.assertReviewCanProceed(app, cycle, true);
-
-    if (app.status !== 'APPROVED' || approvedResultForCycleType(cycle.type) !== 'ADMITTED') {
-      throw new ConflictException({ code: 'APPLICATION_NOT_APPROVED_FOR_ENROLLMENT' });
-    }
-
-    // SV từng bị Bỏ khỏi lớp vẫn còn enrollment ACTIVE với classId=null.
-    // applyAdmissionOutcomes sẽ lọc bỏ (no-op im lặng) khiến nút báo thành công
-    // nhưng nhãn Đã vào lớp không đổi, nên xếp lại lớp tường minh ở đây.
-    const existingEnrollment = await this.enrollmentsService.findActiveEnrollment(
-      app.studentId,
-      String(cycle.programId),
-    );
-    let outcome: unknown;
-    if (existingEnrollment && existingEnrollment.classId) {
-      outcome = existingEnrollment;
-      this.logger.log(
-        `Application ${String(app._id)} already enrolled in class ${String(existingEnrollment.classId)}, skipping re-enroll.`,
-      );
-    } else if (existingEnrollment) {
-      outcome = await this.enrollmentsService.assignClassToUnassignedEnrollment(
-        String(existingEnrollment._id),
-        String(cycle.programId),
-      );
-    } else {
-      outcome = await this.enrollmentsService.applyAdmissionOutcomes([
-        {
-          cycleId: cycle._id,
-          decidedByUserId: user.id,
-          effectiveAt: new Date(),
-          programId: cycle.programId,
-          result: 'ADMITTED',
-          studentId: app.studentId,
-          type: 'ADMISSION',
-        },
-      ]);
-    }
-
-    await this.createSystemAdminReviewAudit(user, {
-      action: 'APPLICATION_ENROLLED',
-      afterState: { enrolled: true },
-      beforeState: {},
-      entityId: id,
-      entityType: 'APPLICATION',
-    });
-
-    return { applicationId: id, enrolled: true, outcome };
-  }
-
-  private async sendSupplementNotificationInBackground(
-    ruleSetVersionId: string | undefined,
-    applicationId: string,
-  ): Promise<void> {
-    const supplementAchievements = await this.applicationAchievementModel
-      .find({ applicationId, reviewStatus: 'NEEDS_SUPPLEMENT' })
-      .select({ criterionCode: 1, reviewerComment: 1 })
-      .lean()
-      .exec();
-    const nameByCode = new Map<string, string>();
-    if (ruleSetVersionId && supplementAchievements.length > 0) {
-      const criteria = await this.criterionModel
-        .find({
-          code: {
-            $in: [...new Set(supplementAchievements.map((item) => item.criterionCode))],
-          },
-          scoringRuleSetVersionId: ruleSetVersionId,
-        })
-        .select({ code: 1, name: 1 })
-        .lean()
-        .exec();
-      for (const criterion of criteria) {
-        nameByCode.set(criterion.code, criterion.name);
-      }
-    }
-    await this.notificationsService.notifyApplicationNeedsSupplement(
-      applicationId,
-      supplementAchievements.map((item) => ({
-        comment: item.reviewerComment ?? null,
-        criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
-      })),
-    );
-  }
-
-  private async applyDecisionEffect(
-    application: ApplicationDocument,
-    cycle: EvaluationCycleDocument,
-    result: string,
-    decidedByUserId: string,
-    session: ClientSession,
-  ): Promise<ApplicationDecisionEffect | null> {
-    if (
-      result !== 'ADMITTED' &&
-      result !== 'PROMOTED' &&
-      result !== 'COMPLETED' &&
-      result !== 'REMOVED'
-    ) {
-      return null;
-    }
-    const appliedAt = new Date();
-    if (result === 'ADMITTED') {
-      // Duyệt đạt KHÔNG tự cho sinh viên vào lớp nữa: giảng viên bấm nút
-      // "Cho vào lớp" (POST /reviewer/applications/:id/enroll) để ghi danh riêng.
-      return null;
-    }
-    if (!application.enrollmentId) {
-      throw new ConflictException({ code: 'ENROLLMENT_NOT_FOUND' });
-    }
-    const enrollment = await this.programEnrollmentModel
-      .findById(application.enrollmentId)
-      .session(session)
-      .exec();
-    if (
-      !enrollment ||
-      enrollment.studentId !== application.studentId ||
-      enrollment.programId !== cycle.programId ||
-      enrollment.status !== 'ACTIVE'
-    ) {
-      throw new ConflictException({ code: 'ENROLLMENT_NOT_ACTIVE' });
-    }
-    const progressionDecision = result as 'PROMOTED' | 'COMPLETED' | 'REMOVED';
-    await this.enrollmentsService.applyRosterOutcome(
-      {
-        cycleId: cycle._id,
-        decidedByUserId,
-        effectiveAt: appliedAt,
-        enrollmentId: enrollment._id,
-        result: progressionDecision,
-      },
-      session,
-    );
-    return {
-      enrollmentId: enrollment._id,
-      classId: enrollment.classId,
-      beforeStatus: 'ACTIVE',
-      afterStatus:
-        result === 'COMPLETED' ? 'COMPLETED' : result === 'REMOVED' ? 'REMOVED' : 'ACTIVE',
-      progressionDecision,
-      appliedAt,
-    };
+    return this.reviewEnrolls.enrollApplication(user, id);
   }
 
   private async calculateCriterionScores(
     applicationId: string,
     versionId: string,
     mode: CriterionScoreMode,
+    options?: {
+      app?: any;
+      criteria?: any[];
+      achievements?: any[];
+      policy?: 'LEGACY' | 'SUBMITTED_ONLY';
+    },
   ): Promise<any[]> {
-    const version =
-      versionId && typeof this.ruleSetVersionModel?.findById === 'function'
-        ? await this.ruleSetVersionModel.findById(versionId).lean().exec()
-        : null;
-    const policy = (version as any)?.scoringPolicy ?? 'LEGACY';
-
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: versionId })
-      .lean()
-      .exec();
-    if (!criteria.length) {
-      return [];
-    }
-    const achievements = await this.applicationAchievementModel
-      .find(
-        mode === 'FINAL' ? { applicationId, reviewStatus: 'APPROVED' as const } : { applicationId },
-      )
-      .lean()
-      .exec();
-
-    const targetCriteria =
-      policy === 'SUBMITTED_ONLY'
-        ? criteria.filter((criterion) =>
-            achievements.some((achievement) => achievement.criterionCode === criterion.code),
-          )
-        : criteria;
-
-    return targetCriteria.map((criterion) => {
-      const matches = achievements.filter(
-        (achievement) => achievement.criterionCode === criterion.code,
-      );
-      const score = scoreCriterion(criterion as any, matches as any, policy);
-      if (mode === 'FINAL') {
-        return score;
-      }
-      const selectedEvidence = matches.find(
-        (achievement) => achievement.sourceAchievementId === score.sourceAchievementId,
-      );
-      return { ...score, evidenceReviewStatus: selectedEvidence?.reviewStatus ?? null };
-    });
+    return this.reviewScoring.calculateCriterionScores(applicationId, versionId, mode, options);
   }
 
   /**
-   * A reviewer decision means something different per cycle type, so the result
-   * is derived on the server instead of trusting the client.
+   * Guard cho cán bộ: đợt chưa mở (DRAFT hoặc chưa tới ngày nhận hồ sơ) thì
+   * không được xử lý; hết hạn hoặc ENDED không chặn duyệt, xác nhận, hoàn tác.
    */
-  private resolveDecisionResult(cycleType: string, decision: ApplicationReviewDecision): string {
-    if (decision === 'APPROVED') {
-      return approvedResultForCycleType(cycleType);
-    }
-    if (decision === 'REJECTED') {
-      return rejectedResultForCycleType(cycleType);
-    }
-    return decision === 'NEEDS_SUPPLEMENT' ? 'NEEDS_SUPPLEMENT' : 'PENDING';
-  }
-
   private assertReviewCanProceed(
     application: ApplicationDocument,
     cycle: EvaluationCycleDocument,
     allowFinalDecision = false,
   ): void {
-    if (
-      cycle.status !== 'IN_PROGRESS' ||
-      (cycle.applicationEndAt?.getTime() ?? Infinity) <= Date.now()
-    ) {
-      throw new ConflictException({ code: 'CYCLE_REVIEW_NOT_ACTIVE' });
-    }
-    if (application.status === 'DRAFT' || application.status === 'CANCELLED') {
-      throw new ConflictException({ code: 'APPLICATION_NOT_SUBMITTED' });
-    }
-    if (
-      !allowFinalDecision &&
-      (application.status === 'APPROVED' || application.status === 'REJECTED')
-    ) {
-      throw new ConflictException({ code: 'APPLICATION_DECISION_ALREADY_FINAL' });
-    }
+    assertReviewCanProceed(application, cycle, allowFinalDecision);
   }
 
   private async canReviewProgram(user: AuthUser, programId: string): Promise<boolean> {
-    if (
-      user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ||
-      user.roleCodes?.includes('SCHOOL_LEADERSHIP') ||
-      user.programIds?.includes(programId)
-    ) {
-      return true;
-    }
-    if (!user.majorCodes?.length) {
-      return false;
-    }
-    const program = await this.programModel.findById(programId).lean().exec();
-    return Boolean(program && user.majorCodes.includes(program.majorCode));
-  }
-
-  private async lockCycleReview(cycleId: string, session: ClientSession): Promise<void> {
-    const result = await this.evaluationCycleModel.updateOne(
-      { _id: cycleId, status: 'IN_PROGRESS', applicationEndAt: { $gt: new Date() } },
-      { $inc: { reviewRevision: 1 } },
-      { session },
-    );
-    if (result.matchedCount !== 1) {
-      throw new ConflictException({ code: 'CYCLE_REVIEW_NOT_ACTIVE' });
-    }
+    return this.reviewerScope.canReviewProgram(user, programId);
   }
 
   /**
-   * The gate every student write passes through inside its transaction. A paused
-   * intake only blocks a first submission, decided by the submission evidence and
+   * Khóa chu trình cho thao tác của cán bộ trong transaction: đợt đã mở
+   * (không phải DRAFT, đã tới ngày nhận hồ sơ) thì khóa được kể cả khi đã
+   * hết hạn hoặc ENDED. Sinh viên dùng lockCycleSubmission chặt hơn.
+   */
+  private async lockCycleReview(cycleId: string, session: ClientSession): Promise<void> {
+    return this.applicationLocks.lockCycleReview(cycleId, session);
+  }
+
+  private async readCycleReviewRevision(
+    cycleId: string,
+    session: ClientSession,
+  ): Promise<number | null> {
+    return this.applicationLocks.readCycleReviewRevision(cycleId, session);
+  }
+
+  /**
+   * The gate every student write passes through inside its transaction.
+   * - Hồ sơ mới (nộp lần đầu, lưu nháp khi chưa từng nộp thành công, nộp lại
+   *   sau từ chối tạo lượt mới): chỉ khi đợt đang mở nhận hồ sơ. Đợt ENDED
+   *   không nhận mới nữa.
+   * - Nộp lại / bổ sung minh chứng của hồ sơ đã từng nộp thành công: đợt ENDED
+   *   vẫn cho qua để giảng viên duyệt tiếp.
+   * A paused intake only blocks a first submission, decided by the submission evidence and
    * not by the operation the caller believes it is performing.
    */
   private async lockCycleSubmission(
@@ -4598,33 +1142,7 @@ export class AchievementsService implements OnModuleInit {
     lock: { hasSubmittedSuccessfully: boolean; operation: SubmissionLockOperation },
     session: ClientSession,
   ): Promise<void> {
-    const blocksPausedIntake = lock.operation === 'SUBMIT' && !lock.hasSubmittedSuccessfully;
-    const result = await this.evaluationCycleModel.updateOne(
-      {
-        _id: cycleId,
-        status: 'IN_PROGRESS',
-        applicationStartAt: { $lte: new Date() },
-        applicationEndAt: { $gt: new Date() },
-        ...(blocksPausedIntake ? { intakePaused: { $ne: true } } : {}),
-      },
-      { $inc: { reviewRevision: 1 } },
-      { session },
-    );
-    if (result.matchedCount === 1) {
-      return;
-    }
-    if (blocksPausedIntake) {
-      const current = await this.evaluationCycleModel
-        .findById(cycleId)
-        .session(session)
-        .select({ intakePaused: 1 })
-        .lean()
-        .exec();
-      if (current?.intakePaused) {
-        throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
-      }
-    }
-    throw new ConflictException({ code: 'CYCLE_NOT_ACCEPTING_APPLICATIONS' });
+    return this.applicationLocks.lockCycleSubmission(cycleId, lock, session);
   }
 
   private async createSystemAdminReviewAudit(
@@ -4639,20 +1157,32 @@ export class AchievementsService implements OnModuleInit {
     },
     session?: ClientSession,
   ): Promise<void> {
-    if (!user.roleCodes?.includes('SYSTEM_ADMINISTRATOR')) {
-      return;
-    }
-    const audit = {
-      _id: uuidv7(),
-      ...input,
-      actorRole: 'SYSTEM_ADMINISTRATOR',
-      actorUserId: user.id,
-      reason: null,
-    };
-    if (session) {
-      await this.auditModel.create([audit], { session });
-      return;
-    }
-    await this.auditModel.create(audit);
+    return this.transitionHistory.createSystemAdminReviewAudit(user, input, session);
+  }
+
+  /**
+   * Reconciles embedded applications.attachedAchievements with legacy application_achievements collection.
+   * Delegates to ApplicationMaintenanceService (authoritative implementation).
+   */
+  async reconcileApplicationAttachedAchievements(
+    options: {
+      cycleId?: string;
+      dryRun?: boolean;
+      limit?: number;
+    } = { dryRun: true },
+  ): Promise<{
+    authoritativeSource: string;
+    totalApplicationsChecked: number;
+    inSyncCount: number;
+    driftedCount: number;
+    repairedCount: number;
+    discrepancies: Array<{
+      applicationId: string;
+      issue: string;
+      attachedCount: number;
+      legacyCount: number;
+    }>;
+  }> {
+    return this.maintenance.reconcileApplicationAttachedAchievements(options);
   }
 }

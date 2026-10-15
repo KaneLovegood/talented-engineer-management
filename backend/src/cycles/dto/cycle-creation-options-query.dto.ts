@@ -10,6 +10,6 @@ export class CycleCreationOptionsQueryDto {
   programId?: string;
 
   @IsOptional()
-  @IsEnum(['ADMISSION', 'PROMOTION', 'COMPLETION'])
-  type?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  @IsEnum(['ADMISSION', 'PROMOTION', 'COMPLETION', 'SUPPLEMENTARY_RECRUITMENT'])
+  type?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
 }

@@ -8,7 +8,7 @@ export type UserRoleAssignmentDocument = HydratedDocument<UserRoleAssignmentEnti
 
 @Schema({ collection: 'user_role_assignments', timestamps: true, versionKey: false })
 export class UserRoleAssignmentEntity {
-  @Prop({ index: true, required: true, trim: true })
+  @Prop({ required: true, trim: true })
   userId!: string;
 
   @Prop({ enum: ROLE_CODES, index: true, required: true, type: String })

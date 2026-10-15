@@ -37,6 +37,15 @@ const asNumber = (value: unknown): number => {
 
 const normalized = (value: unknown): string => String(value).trim().toLocaleUpperCase('vi');
 
+/** Canonical `scorePerUnit`, fallback legacy `pointsPerUnit`. */
+const resolveScorePerUnit = (
+  rule?: { pointsPerUnit?: number; scorePerUnit?: number } | null,
+): number => {
+  const raw = rule?.scorePerUnit ?? rule?.pointsPerUnit ?? 0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
 const inRange = (
   value: number,
   rule: Pick<TierRule, 'max' | 'maxInclusive' | 'min' | 'minInclusive'>,
@@ -184,9 +193,9 @@ export function evaluateGroup(
     if (!rule || !Number.isFinite(number) || number < rule.threshold) {
       return unmatched(group, { fieldKey: field.key, recognizedValue: value });
     }
+    const scorePerUnit = resolveScorePerUnit(rule);
     let calculatedScore =
-      rule.baseScore +
-      Math.floor((number - rule.threshold) / rule.unitSize + 1e-9) * rule.pointsPerUnit;
+      rule.baseScore + Math.floor((number - rule.threshold) / rule.unitSize + 1e-9) * scorePerUnit;
 
     if (
       rule.bonusThreshold !== undefined &&
@@ -376,13 +385,13 @@ export function theoreticalMaxScore(
         const field = criterion.inputSchema.find(
           (item) => item.key.toUpperCase() === group.fieldKey.toUpperCase(),
         );
-        if (!linear || field?.validation?.max === undefined || linear.pointsPerUnit <= 0) {
+        const perUnit = resolveScorePerUnit(linear);
+        if (!linear || field?.validation?.max === undefined || perUnit <= 0) {
           return null;
         }
         let score =
           linear.baseScore +
-          Math.floor((field.validation.max - linear.threshold) / linear.unitSize + 1e-9) *
-            linear.pointsPerUnit;
+          Math.floor((field.validation.max - linear.threshold) / linear.unitSize + 1e-9) * perUnit;
         if (
           linear.bonusThreshold !== undefined &&
           Number.isFinite(linear.bonusThreshold) &&

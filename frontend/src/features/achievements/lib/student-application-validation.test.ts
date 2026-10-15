@@ -58,7 +58,6 @@ function achievement(overrides: Partial<StudentAchievement> = {}): StudentAchiev
       name: 'Bảng điểm',
     },
     attributes: {},
-    aiJobId: null,
     createdAt: '',
     evidence: [],
     id: 'ach-1',
@@ -122,6 +121,7 @@ describe('validateApplicationSteps', () => {
       missingFormFields: [],
       missingMandatoryCriteria: [],
       studyPlanComplete: true,
+      studyPlanDateErrors: [],
     });
   });
 
@@ -217,6 +217,7 @@ describe('validateApplicationSteps', () => {
       ],
       missingMandatoryCriteria: [],
       studyPlanComplete: false,
+      studyPlanDateErrors: [],
     });
   });
 });

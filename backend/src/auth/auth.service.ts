@@ -33,7 +33,7 @@ import { LoginAttemptsService } from './login-attempts.service';
 import { ROLE_BASE_PERMISSIONS } from './rbac.types';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
-import { RoleDocument, RoleEntity } from './schemas/role.schema';
+import { isRolePermissionsMigrated, RoleDocument, RoleEntity } from './schemas/role.schema';
 import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
 import { TokenBlacklistService } from './token-blacklist.service';
 
@@ -288,8 +288,28 @@ export class AuthService {
     const mimeType = mimeMap[ext] ?? 'image/jpeg';
 
     if (this.minioStorageService.isEnabled()) {
-      const stream = await this.minioStorageService.getFileStream(user.avatarStorageKey);
-      return { mimeType, stream };
+      try {
+        const stream = await this.minioStorageService.getFileStream(user.avatarStorageKey);
+        return { mimeType, stream };
+      } catch (error) {
+        if (error instanceof NotFoundException) {
+          const localPath = join(
+            process.cwd(),
+            'uploads',
+            'avatars',
+            user.avatarStorageKey.replace(/^avatars\//, ''),
+          );
+          if (existsSync(localPath)) {
+            return { mimeType, stream: createReadStream(localPath) };
+          }
+
+          await this.usersRepository.updateUser(userId, {
+            avatarStorageKey: null,
+            avatarUrl: null,
+          });
+        }
+        throw error;
+      }
     }
 
     const localPath = join(
@@ -299,6 +319,10 @@ export class AuthService {
       user.avatarStorageKey.replace(/^avatars\//, ''),
     );
     if (!existsSync(localPath)) {
+      await this.usersRepository.updateUser(userId, {
+        avatarStorageKey: null,
+        avatarUrl: null,
+      });
       throw new NotFoundException('Không tìm thấy tệp ảnh đại diện.');
     }
 
@@ -395,18 +419,25 @@ export class AuthService {
   }
 
   private sanitizeUser(record: AuthUserRecord, permissions: string[] = []): AuthUser {
+    const roleCodes: RoleCode[] =
+      record.roleCodes && record.roleCodes.length > 0
+        ? record.roleCodes
+        : [this.resolveRole(record.role)];
     return {
       avatarUrl: record.avatarUrl ?? null,
       createdAt: record.createdAt ?? null,
+      displayName: record.displayName ?? record.name,
       email: record.email.trim().toLowerCase(),
       facultyCodes: record.facultyCodes ?? [],
       id: record.id,
       institutionalCode: record.institutionalCode,
+      institutionalEmail: (record.institutionalEmail ?? record.email).trim().toLowerCase(),
       majorCodes: record.majorCodes ?? [],
       name: record.name,
       permissions,
       programIds: record.programIds ?? [],
-      roleCodes: [this.resolveRole(record.role)],
+      role: roleCodes[0],
+      roleCodes,
     };
   }
 
@@ -415,30 +446,44 @@ export class AuthService {
     if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) => permissions.add(p));
     }
-    const assignments = await this.rolePermissionModel.find({
-      roleCode: { $in: roleCodes },
-    });
-    assignments.forEach((a) => permissions.add(a.permissionCode));
 
-    // For any non-system-admin role that had 0 assignments in DB,
-    // only fall back to ROLE_BASE_PERMISSIONS if the role has NOT been explicitly configured.
-    const rolesWithAssignments = new Set(assignments.map((a) => a.roleCode));
-    const unassignedRoles = roleCodes.filter(
-      (r) => !rolesWithAssignments.has(r) && r !== 'SYSTEM_ADMINISTRATOR',
-    );
+    const roleDocs = await this.roleModel.find({ code: { $in: roleCodes } }).lean();
+    const roleDocMap = new Map(roleDocs.map((r) => [r.code, r]));
 
-    if (unassignedRoles.length > 0) {
-      const unconfiguredRoles = await this.roleModel
-        .find({
-          code: { $in: unassignedRoles },
-          permissionsConfigured: { $ne: true },
-        })
-        .lean();
-      const unconfiguredSet = new Set(unconfiguredRoles.map((r) => r.code));
-      for (const r of unassignedRoles) {
-        if (unconfiguredSet.has(r)) {
-          const perms = ROLE_BASE_PERMISSIONS[r] ?? [];
+    const unmigratedRoleCodes: string[] = [];
+
+    for (const code of roleCodes) {
+      const roleDoc = roleDocMap.get(code);
+      if (isRolePermissionsMigrated(roleDoc)) {
+        if (roleDoc!.permissions!.length > 0) {
+          roleDoc!.permissions!.forEach((p) => permissions.add(p.permissionCode));
+        } else if (!roleDoc!.permissionsConfigured && code !== 'SYSTEM_ADMINISTRATOR') {
+          const perms = ROLE_BASE_PERMISSIONS[code] ?? [];
           perms.forEach((p) => permissions.add(p));
+        }
+      } else {
+        unmigratedRoleCodes.push(code);
+      }
+    }
+
+    if (unmigratedRoleCodes.length > 0) {
+      const assignments = await this.rolePermissionModel.find({
+        roleCode: { $in: unmigratedRoleCodes },
+      });
+      assignments.forEach((a) => permissions.add(a.permissionCode));
+
+      const rolesWithAssignments = new Set(assignments.map((a) => a.roleCode));
+      const unassignedRoles = unmigratedRoleCodes.filter(
+        (r) => !rolesWithAssignments.has(r) && r !== 'SYSTEM_ADMINISTRATOR',
+      );
+
+      if (unassignedRoles.length > 0) {
+        for (const r of unassignedRoles) {
+          const roleDoc = roleDocMap.get(r);
+          if (!roleDoc?.permissionsConfigured) {
+            const perms = ROLE_BASE_PERMISSIONS[r] ?? [];
+            perms.forEach((p) => permissions.add(p));
+          }
         }
       }
     }

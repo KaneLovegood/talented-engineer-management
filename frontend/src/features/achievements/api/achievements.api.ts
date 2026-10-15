@@ -1,427 +1,64 @@
-import type {
-  AchievementAttachment,
-  AchievementEvidence,
-  AchievementInput,
-  AchievementType,
-  ActiveCycle,
-  AiAchievementBatch,
-  AiAchievementBatchItem,
-  ApplicationFormPrefillResponse,
-  StudentAchievement,
-  StudentApplication,
-  StudyPlanData,
-  SubmittedAchievementInput,
-} from '@/features/achievements/types/achievement.types';
-import { apiClient } from '@/features/auth/api/auth.api';
-
-export async function getAdmissionCycles(): Promise<ActiveCycle[]> {
-  const response = await apiClient.get<ActiveCycle[]>('/student/admission-cycles');
-  return response.data;
-}
-
-export async function getAdmissionCycle(cycleId: string): Promise<ActiveCycle> {
-  const response = await apiClient.get<ActiveCycle>(`/student/admission-cycles/${cycleId}`);
-  return response.data;
-}
-
-export async function getApplicationFormPrefill(
-  cycleId: string,
-): Promise<ApplicationFormPrefillResponse> {
-  const response = await apiClient.get<ApplicationFormPrefillResponse>(
-    `/student/admission-cycles/${cycleId}/application-form/prefill`,
-  );
-  return response.data;
-}
-
-/** Every evaluation attempt of the student, newest attempt first within a cycle. */
-export async function getMyApplications(): Promise<StudentApplication[]> {
-  const response = await apiClient.get<StudentApplication[]>('/student/applications');
-  return response.data;
-}
-
-/** The current attempt of a cycle. */
-export async function getMyApplication(cycleId: string): Promise<StudentApplication> {
-  const response = await apiClient.get<StudentApplication>(`/student/applications/${cycleId}`);
-  return response.data;
-}
-
-/** One exact attempt, including a rejected record that is no longer current. */
-export async function getMyApplicationById(applicationId: string): Promise<StudentApplication> {
-  const response = await apiClient.get<StudentApplication>(
-    `/student/applications/by-id/${applicationId}`,
-  );
-  return response.data;
-}
-
-export async function saveApplicationDraft(
-  cycleId: string,
-  input: {
-    applicationForm?: Record<string, unknown>;
-    studyPlan?: StudyPlanData | Record<string, unknown>;
-    applicationPdfFileId?: string;
-    selections: StudentApplication['selections'];
-    submissionMethod?: 'ONLINE' | 'PAPER';
-  },
-): Promise<StudentApplication> {
-  return (await apiClient.put<StudentApplication>(`/student/applications/${cycleId}/draft`, input))
-    .data;
-}
-
-export async function submitApplication(cycleId: string): Promise<StudentApplication> {
-  return (await apiClient.post<StudentApplication>(`/student/applications/${cycleId}/submit`)).data;
-}
-
-export async function reapplyApplication(cycleId: string): Promise<StudentApplication> {
-  return (await apiClient.post<StudentApplication>(`/student/applications/${cycleId}/reapply`))
-    .data;
-}
-
-export async function withdrawApplication(cycleId: string): Promise<null> {
-  return (await apiClient.delete<null>(`/student/applications/${cycleId}`)).data;
-}
-
-export async function getAchievementTypes(): Promise<AchievementType[]> {
-  const response = await apiClient.get<AchievementType[]>('/achievements/types');
-  return response.data;
-}
-
-export async function getMyAchievements(): Promise<StudentAchievement[]> {
-  const response = await apiClient.get<StudentAchievement[]>('/achievements/my');
-  return response.data;
-}
-
-export async function getAchievement(id: string): Promise<StudentAchievement> {
-  return (await apiClient.get<StudentAchievement>(`/achievements/${id}`)).data;
-}
-
-export async function createAchievement(input: AchievementInput): Promise<StudentAchievement> {
-  const response = await apiClient.post<StudentAchievement>('/achievements/my', input);
-  return response.data;
-}
-
-export async function uploadAchievementAttachment(
-  file: File,
-  options?: { onProgress?: (percentage: number) => void; signal?: AbortSignal },
-): Promise<AchievementAttachment> {
-  const formData = new FormData();
-  formData.append('file', file);
-  const response = await apiClient.post<AchievementAttachment>('/attachments', formData, {
-    signal: options?.signal,
-    timeout: 30_000,
-    onUploadProgress: (event) => {
-      if (event.total) {
-        options?.onProgress?.(Math.round((event.loaded * 100) / event.total));
-      }
-    },
-  });
-  return response.data;
-}
-
-export async function createSubmittedAchievement(
-  input: SubmittedAchievementInput,
-): Promise<StudentAchievement> {
-  return (await apiClient.post<StudentAchievement>('/achievements', input)).data;
-}
-
-export async function createAiAchievementBatch(
-  files: File[],
-  options?: { onProgress?: (percentage: number) => void; signal?: AbortSignal },
-): Promise<AiAchievementBatch> {
-  const formData = new FormData();
-  files.forEach((file) => formData.append('files', file));
-  return (
-    await apiClient.post<AiAchievementBatch>('/achievements/ai-batches', formData, {
-      signal: options?.signal,
-      timeout: 60_000,
-      onUploadProgress: (event) => {
-        if (event.total) {
-          options?.onProgress?.(Math.round((event.loaded * 100) / event.total));
-        }
-      },
-    })
-  ).data;
-}
-
-export async function getAiAchievementBatch(batchId: string): Promise<AiAchievementBatch> {
-  return (await apiClient.get<AiAchievementBatch>(`/achievements/ai-batches/${batchId}`)).data;
-}
-
-export async function getAiAchievementBatches(): Promise<AiAchievementBatch[]> {
-  return (await apiClient.get<AiAchievementBatch[]>('/achievements/ai-batches')).data;
-}
-
-export async function getAchievementAttachmentBlob(attachmentId: string): Promise<Blob> {
-  return (
-    await apiClient.get<Blob>(`/attachments/${attachmentId}/download`, {
-      responseType: 'blob',
-    })
-  ).data;
-}
-
-export async function getAiExtractionJob(jobId: string): Promise<AiAchievementBatchItem> {
-  return (await apiClient.get<AiAchievementBatchItem>(`/achievements/ai-jobs/${jobId}`)).data;
-}
-
-export async function confirmAiAchievement(
-  jobId: string,
-  input: AchievementInput,
-): Promise<StudentAchievement> {
-  return (await apiClient.post<StudentAchievement>(`/achievements/ai-jobs/${jobId}/confirm`, input))
-    .data;
-}
-
-export async function confirmAllAiAchievements(
-  batchId: string,
-  items: Array<{ jobId: string; achievement: AchievementInput }>,
-): Promise<StudentAchievement[]> {
-  return (
-    await apiClient.post<StudentAchievement[]>(`/achievements/ai-batches/${batchId}/confirm-all`, {
-      items,
-    })
-  ).data;
-}
-
-export async function retryAiExtractionJob(jobId: string): Promise<AiAchievementBatchItem> {
-  return (await apiClient.post<AiAchievementBatchItem>(`/achievements/ai-jobs/${jobId}/retry`))
-    .data;
-}
-
-export async function updateAchievement(
-  id: string,
-  input: AchievementInput,
-): Promise<StudentAchievement> {
-  const response = await apiClient.put<StudentAchievement>(`/achievements/my/${id}`, input);
-  return response.data;
-}
-
-export async function deleteAchievement(id: string): Promise<void> {
-  await apiClient.delete(`/achievements/my/${id}`);
-}
-
-export async function submitAchievement(id: string): Promise<StudentAchievement> {
-  const response = await apiClient.post<StudentAchievement>(`/achievements/my/${id}/submit`);
-  return response.data;
-}
-
-export async function uploadAchievementEvidence(
-  achievementId: string,
-  file: File,
-  documentType = 'Minh chứng thành tích',
-  options?: { onProgress?: (percentage: number) => void; signal?: AbortSignal },
-): Promise<AchievementEvidence> {
-  const formData = new FormData();
-  formData.append('achievementId', achievementId);
-  formData.append('documentType', documentType);
-  formData.append('file', file);
-  const response = await apiClient.post<AchievementEvidence>(
-    '/achievements/upload-evidence',
-    formData,
-    {
-      timeout: 30_000,
-      signal: options?.signal,
-      onUploadProgress: (event) => {
-        if (event.total) {
-          options?.onProgress?.(Math.round((event.loaded * 100) / event.total));
-        }
-      },
-    },
-  );
-  return response.data;
-}
-
-export async function deleteAchievementEvidence(fileId: string): Promise<void> {
-  await apiClient.delete(`/achievement-evidence/${fileId}`);
-}
-
-export async function downloadAchievementEvidence(
-  fileId: string,
-  originalName: string,
-): Promise<void> {
-  const response = await apiClient.get<Blob>(`/achievement-evidence/${fileId}/download`, {
-    responseType: 'blob',
-  });
-  const url = URL.createObjectURL(response.data);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = originalName;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-export async function getAchievementType(id: string): Promise<AchievementType> {
-  return (await apiClient.get<AchievementType>(`/achievements/types/${id}`)).data;
-}
-
-export async function createAchievementType(
-  input: Partial<AchievementType>,
-): Promise<AchievementType> {
-  return (await apiClient.post<AchievementType>('/achievements/types', input)).data;
-}
-
-export async function updateAchievementType(
-  id: string,
-  input: Partial<AchievementType>,
-): Promise<AchievementType> {
-  return (await apiClient.put<AchievementType>(`/achievements/types/${id}`, input)).data;
-}
-
-export async function deleteAchievementType(id: string): Promise<void> {
-  await apiClient.delete(`/achievements/types/${id}`);
-}
-
-export async function publishAchievementTypeSchema(id: string): Promise<AchievementType> {
-  return (await apiClient.post<AchievementType>(`/achievements/types/${id}/publish`)).data;
-}
-
-export async function getReviewerApplications(
-  cycleId?: string,
-  status?: string,
-  programId?: string,
-): Promise<any[]> {
-  const params: Record<string, string> = {};
-  if (programId && programId !== 'ALL') {
-    params.programId = programId;
-  }
-  if (cycleId && cycleId !== 'ALL') {
-    params.cycleId = cycleId;
-  }
-  if (status && status !== 'ALL') {
-    params.status = status;
-  }
-  return (await apiClient.get<any[]>('/reviewer/applications', { params })).data;
-}
-
-export async function getReviewerApplicationDetails(id: string): Promise<any> {
-  return (await apiClient.get<any>(`/reviewer/applications/${id}`)).data;
-}
-
-export async function reviewApplicationAchievement(
-  id: string,
-  achievementId: string,
-  status: string,
-  comment?: string,
-): Promise<any> {
-  return (
-    await apiClient.put<any>(`/reviewer/applications/${id}/achievements/${achievementId}/review`, {
-      status,
-      comment,
-    })
-  ).data;
-}
-
-export type ApplicationReviewDecision = 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT' | 'PENDING';
-
-export async function enrollReviewerApplication(id: string): Promise<any> {
-  return (await apiClient.post<any>(`/reviewer/applications/${id}/enroll`)).data;
-}
-
-export async function updateReviewerApplicationStatus(
-  id: string,
-  status: ApplicationReviewDecision,
-  result?: string,
-  score?: number,
-  scoreBreakdown?: Array<Record<string, unknown>>,
-  reason?: string,
-): Promise<any> {
-  return (
-    await apiClient.put<any>(`/reviewer/applications/${id}/status`, {
-      reason,
-      status,
-      result,
-      score,
-      scoreBreakdown,
-    })
-  ).data;
-}
-
-export interface CriteriaAppraisalCriterion {
-  id: string;
-  code: string;
-  name: string;
-  description?: string;
-  maxScore: number;
-  weight: number;
-  isMandatory: boolean;
-  inputSchema: Array<{
-    code: string;
-    label: string;
-    type: string;
-    required?: boolean;
-    options?: Array<{ label: string; value: string }>;
-  }>;
-}
-
-export interface CriterionSubmissionItem {
-  hasSubmission: boolean;
-  achievementId: string | null;
-  sourceAchievementId: string | null;
-  reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT' | 'NOT_SUBMITTED';
-  reviewerComment: string;
-  title: string;
-  attributes: Record<string, unknown>;
-  numericValue: number | null;
-  files: Array<{
-    id?: string;
-    fileId?: string;
-    originalName?: string;
-    originalFileName?: string;
-    name?: string;
-    fileName?: string;
-    fileUrl?: string;
-    url?: string;
-    mimeType?: string;
-  }>;
-  autoScore: number;
-  manualScore: number;
-  activeScore: number;
-  isAutoScored: boolean;
-  evidenceReviewStatus?: string | null;
-  details?: any;
-}
-
-export interface CriteriaAppraisalRow {
-  applicationId: string;
-  studentId: string;
-  studentName: string;
-  studentCode: string;
-  applicationStatus: string;
-  submissionMethod: string;
-  submittedAt: string | null;
-  totalScore: number;
-  applicationForm: Record<string, unknown>;
-  studyPlan: Record<string, unknown>;
-  applicationPdfFileId: string | null;
-  criterionSubmissions: Record<string, CriterionSubmissionItem>;
-}
-
-export interface CriteriaAppraisalResponse {
-  cycleId: string;
-  cycleName: string;
-  cycleStatus: string;
-  academicYear: string;
-  criteria: CriteriaAppraisalCriterion[];
-  rows: CriteriaAppraisalRow[];
-}
-
-export async function getCycleCriteriaAppraisal(
-  cycleId: string,
-): Promise<CriteriaAppraisalResponse> {
-  return (
-    await apiClient.get<CriteriaAppraisalResponse>(
-      `/reviewer/applications/cycle/${cycleId}/criteria-appraisal`,
-    )
-  ).data;
-}
-
-export async function updateSingleCriterionScore(
-  applicationId: string,
-  criterionCode: string,
-  dto: { score?: number; isAutoScored: boolean },
-): Promise<any> {
-  return (
-    await apiClient.put<any>(
-      `/reviewer/applications/${applicationId}/criteria/${criterionCode}/score`,
-      dto,
-    )
-  ).data;
-}
+export { publishAchievementTypeSchema } from './achievement-types.api';
+export {
+  createAchievementType,
+  deleteAchievementType,
+  getAchievementType,
+  getAchievementTypes,
+  updateAchievementType,
+} from './achievement-types.api';
+export type {
+  CriteriaAppraisalCriterion,
+  CriteriaAppraisalPageQuery,
+  CriteriaAppraisalResponse,
+  CriteriaAppraisalRow,
+  CriterionSubmissionItem,
+} from './criteria-appraisal.api';
+export { getCycleCriteriaAppraisal, updateSingleCriterionScore } from './criteria-appraisal.api';
+export type {
+  ApplicationAllowedAction,
+  ApplicationReviewDecision,
+  ReviewerApplicationsPageQuery,
+  ReviewerApplicationsPageResult,
+  ReviewerApplicationStats,
+  UndoableApplicationTransition,
+} from './reviewer-applications.api';
+export {
+  confirmReviewerApplication,
+  enrollReviewerApplication,
+  getReviewerApplicationDetails,
+  getReviewerApplicationRevision,
+  getReviewerApplications,
+  getReviewerApplicationsPage,
+  getReviewerApplicationStats,
+  reviewApplicationAchievement,
+  undoReviewerApplicationTransition,
+  updateReviewerApplicationStatus,
+} from './reviewer-applications.api';
+export {
+  createAchievement,
+  createSubmittedAchievement,
+  deleteAchievement,
+  deleteAchievementEvidence,
+  downloadAchievementEvidence,
+  getAchievement,
+  getAchievementAttachmentBlob,
+  getMyAchievements,
+  submitAchievement,
+  updateAchievement,
+  uploadAchievementAttachment,
+  uploadAchievementEvidence,
+} from './student-achievements.api';
+export {
+  getMyApplication,
+  getMyApplicationById,
+  getMyApplications,
+  reapplyApplication,
+  saveApplicationDraft,
+  submitApplication,
+  withdrawApplication,
+} from './student-applications.api';
+export {
+  getAdmissionCycle,
+  getAdmissionCycles,
+  getApplicationFormPrefill,
+} from './student-cycles.api';

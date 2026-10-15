@@ -72,6 +72,9 @@ export class ScoringRuleSetEntity {
   @Prop({ default: [], index: true, type: [String] })
   allowedCoordinatorIds!: string[];
 
+  @Prop({ default: null, type: Object })
+  applicationFormTemplate!: Record<string, unknown> | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

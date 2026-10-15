@@ -117,8 +117,7 @@ export class EnrollmentsService {
    * Nút "Cho vào lớp" cho SV đã có enrollment ACTIVE nhưng chưa có lớp
    * (từng bị Bỏ khỏi lớp): xếp lại vào lớp còn chỗ thay vì no-op im lặng
    * như applyAdmissionOutcomes (vốn lọc bỏ SV đã có enrollment).
-   */
-  async assignClassToUnassignedEnrollment(
+   */ async assignClassToUnassignedEnrollment(
     enrollmentId: string,
     programId: string,
     session?: ClientSession,
@@ -235,5 +234,52 @@ export class EnrollmentsService {
       });
     }
     return assignment;
+  }
+
+  linkAdmissionApplication(enrollmentId: string, applicationId: string, session: ClientSession) {
+    return this.repository.linkAdmissionApplication(enrollmentId, applicationId, session);
+  }
+
+  relinkAdmissionSource(
+    enrollmentId: string,
+    source: { admissionApplicationId: string | null; entryCycleId: string },
+    session: ClientSession,
+  ) {
+    return this.repository.relinkAdmissionSource(enrollmentId, source, session);
+  }
+
+  deleteCreatedEnrollment(enrollmentId: string, applicationId: string, session: ClientSession) {
+    return this.repository.deleteCreatedEnrollment(enrollmentId, applicationId, session);
+  }
+
+  reopenCompletedEnrollment(enrollmentId: string, session: ClientSession) {
+    return this.repository.reopenCompletedEnrollment(enrollmentId, session);
+  }
+
+  restoreClassAssignment(
+    enrollmentId: string,
+    programId: string,
+    classId: string,
+    session: ClientSession,
+  ) {
+    return this.repository.restoreClassAssignment(enrollmentId, programId, classId, session);
+  }
+
+  findProgression(
+    enrollmentId: string,
+    cycleId: string,
+    result: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
+    session?: ClientSession,
+  ) {
+    return this.repository.findProgression(enrollmentId, cycleId, result, session);
+  }
+
+  deleteProgression(
+    enrollmentId: string,
+    cycleId: string,
+    result: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
+    session: ClientSession,
+  ) {
+    return this.repository.deleteProgression(enrollmentId, cycleId, result, session);
   }
 }

@@ -30,6 +30,8 @@
     "migrate:files-to-minio": "tsx src/migrations/migrate-files-to-minio.ts",
     "migrate:revoke-student-admin-read": "tsx src/migrations/revoke-student-admin-read-permissions.ts",
     "migrate:remove-program-archived-at": "tsx src/migrations/remove-program-archived-at.ts",
+    "migrate:backfill-role-embedded-permissions": "tsx src/migrations/backfill-role-embedded-permissions.ts",
+    "migrate:backfill-application-attached-achievements": "tsx src/migrations/backfill-application-attached-achievements.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit",
@@ -37,7 +39,11 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "migrate:application-statuses": "tsx src/migrations/migrate-application-statuses.ts",
+    "migrate:application-review-outcomes": "tsx src/migrations/migrate-application-review-outcomes.ts",
+    "migrate:application-revisions": "tsx src/migrations/migrate-application-revisions.ts",
+    "migrate:role-permission-scopes": "tsx src/migrations/migrate-role-permission-scopes.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1090.0",

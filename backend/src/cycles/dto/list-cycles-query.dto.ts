@@ -3,22 +3,46 @@ import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-val
 
 import { CYCLE_STATUSES, type CycleStatus } from '../cycle-status';
 
+export const CYCLE_TYPE_FILTERS = [
+  'ADMISSION',
+  'PROMOTION',
+  'COMPLETION',
+  'SUPPLEMENTARY_RECRUITMENT',
+] as const;
+
 export class ListCyclesQueryDto {
   @IsOptional()
   @IsUUID('7')
   programId?: string;
 
+  /** @deprecated Use `entryCohortCode` instead. Kept for backward compatibility. */
   @IsOptional()
   @IsString()
   cohort?: string;
+
+  /**
+   * Canonical filter for the program entry cohort code (e.g. `K18`).
+   * Alias of legacy `cohort`; resolved against `programs.entryCohortCode`.
+   */
+  @IsOptional()
+  @IsString()
+  entryCohortCode?: string;
+
+  /**
+   * Canonical filter for the cycle academic year (e.g. `2024-2025`).
+   * Resolved against `program_cycles.academicYear`.
+   */
+  @IsOptional()
+  @IsString()
+  academicYear?: string;
 
   @IsOptional()
   @IsEnum(CYCLE_STATUSES)
   status?: CycleStatus;
 
   @IsOptional()
-  @IsEnum(['ADMISSION', 'PROMOTION', 'COMPLETION'])
-  type?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  @IsEnum(CYCLE_TYPE_FILTERS)
+  type?: (typeof CYCLE_TYPE_FILTERS)[number];
 
   @IsOptional()
   @Type(() => Number)

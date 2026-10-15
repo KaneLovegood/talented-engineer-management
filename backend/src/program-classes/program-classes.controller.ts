@@ -106,4 +106,14 @@ export class ProgramClassesController {
       expectedClassId: dto.expectedClassId ?? null,
     });
   }
+
+  @Post('classes/:classId/announce')
+  @RequirePermission('PROGRAM_UPDATE')
+  announceClass(
+    @CurrentUser() user: AuthUser,
+    @Param('programId') programId: string,
+    @Param('classId') classId: string,
+  ) {
+    return this.programClassesService.announceClass(user, programId, classId);
+  }
 }

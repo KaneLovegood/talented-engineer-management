@@ -2,55 +2,58 @@ import type { ApplicationStatus } from './schemas/application.schema';
 
 /**
  * Statuses that can only exist after the application was received successfully.
- * `DRAFT`, `AWAITING_SUBMISSION` and `CANCELLED` never reached intake, and an
- * unknown status must not be treated as submitted.
+ * `DRAFT` never reached intake, and an unknown status must not be treated
+ * as submitted.
  */
 export const SUBMITTED_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
-  'SUBMITTED',
   'PENDING',
-  'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
-  'RESUBMITTED',
-  'SCORED',
   'APPROVED',
   'REJECTED',
+  'CLASS_ASSIGNED',
+  'CONTINUED',
+  'COMPLETED',
 ];
 
 /** Statuses that may still be edited and re-submitted inside a running cycle. */
 export const RESUBMITTABLE_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
-  'SUBMITTED',
   'PENDING',
-  'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
-  'RESUBMITTED',
-  'SCORED',
+  'REJECTED',
+];
+
+/**
+ * Hồ sơ được nộp lại trên cùng bản ghi khi còn hạn và còn đủ điều kiện:
+ * PENDING, NEEDS_SUPPLEMENT, APPROVED và REJECTED đều về PENDING sau khi nộp
+ * lại thành công. CLASS_ASSIGNED/CONTINUED/COMPLETED không được tự mở lại.
+ */
+export const IN_PLACE_RESUBMITTABLE_STATUSES: readonly ApplicationStatus[] = [
+  'PENDING',
+  'NEEDS_SUPPLEMENT',
+  'REJECTED',
 ];
 
 export function canSubmitApplication(application: {
   requiresCriteriaResubmission?: boolean;
   status: string;
 }): boolean {
-  if (
-    application.status === 'DRAFT' ||
-    application.status === 'AWAITING_SUBMISSION' ||
-    application.status === 'NEEDS_SUPPLEMENT'
-  ) {
-    return true;
-  }
+  // Nháp, chờ bổ sung, chờ duyệt và cả hồ sơ đã có kết luận (đạt/không đạt)
+  // đều được nộp/nộp lại trên cùng hồ sơ khi còn hạn. Hồ sơ nộp lại (đã từng
+  // nộp thành công) được backend đánh dấu resubmitCount để giảng viên thấy
+  // nhãn "Nộp lại"; nộp lần đầu giữ nguyên resubmitCount 0.
   return (
-    RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus) &&
-    application.requiresCriteriaResubmission === true
+    application.status === 'DRAFT' ||
+    IN_PLACE_RESUBMITTABLE_STATUSES.includes(application.status as ApplicationStatus)
   );
 }
 
-export function submissionPermissionFilter(application: {
-  requiresCriteriaResubmission?: boolean;
-  status: string;
-}): { requiresCriteriaResubmission?: true } {
-  return application.status !== 'NEEDS_SUPPLEMENT' &&
-    RESUBMITTABLE_APPLICATION_STATUSES.includes(application.status as ApplicationStatus)
-    ? { requiresCriteriaResubmission: true }
-    : {};
+/**
+ * Ràng buộc phụ khi chốt nộp trong transaction. Hiện mọi trạng thái được
+ * nộp đều chốt trực tiếp nên luôn trả về rỗng; giữ hàm để call-site và test
+ * không phải sửa khi chính sách siết lại trong tương lai.
+ */
+export function submissionPermissionFilter(): { requiresCriteriaResubmission?: true } {
+  return {};
 }
 
 export type ApplicationSubmissionEvidence = {

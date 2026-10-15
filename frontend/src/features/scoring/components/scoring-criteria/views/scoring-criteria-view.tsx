@@ -10,10 +10,12 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  LayoutGrid,
   LoaderCircle,
   Menu,
   PauseCircle,
   Pencil,
+  PenTool,
   PlayCircle,
   Power,
   RotateCcw,
@@ -36,6 +38,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PageHeader } from '@/components/ui/page-header';
 import { DetailSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -75,6 +78,7 @@ import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
+import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import {
@@ -114,6 +118,7 @@ function EvaluationCriteriaManageView({
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(false);
+  const [showTemplateDesigner, setShowTemplateDesigner] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isSavingRuleSet, setIsSavingRuleSet] = useState(false);
@@ -445,6 +450,17 @@ function EvaluationCriteriaManageView({
     return <AccessDeniedView />;
   }
 
+  if (showTemplateDesigner && selectedRuleSet) {
+    return (
+      <RuleSetTemplateDesignerView
+        ruleSet={selectedRuleSet}
+        criteria={criteria}
+        canSave={canUpdateCriteria && isManageable}
+        onExit={() => setShowTemplateDesigner(false)}
+      />
+    );
+  }
+
   if (showForm || Boolean(editing)) {
     return (
       <CriterionErrorBoundary>
@@ -469,72 +485,70 @@ function EvaluationCriteriaManageView({
 
   return (
     <Page>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <HeaderIcon className="size-5" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
-                {selectedRuleSet?.name ||
-                  (isSystemTemplate ? 'Mẫu tiêu chí hệ thống' : 'Chi tiết bộ tiêu chí')}
-              </h1>
-              {selectedRuleSet?.entryCohortCode && (
-                <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                  {selectedRuleSet.entryCohortCode}
-                </span>
-              )}
-              {versions.length > 1 ? (
-                <select
-                  value={selectedVersionId}
-                  onChange={(e) => setSelectedVersionId(e.target.value)}
-                  className="focus:border-accent h-7 cursor-pointer rounded-md border border-slate-200 bg-white px-2 font-mono text-xs font-semibold text-slate-700 shadow-2xs outline-none"
-                  aria-label="Chọn phiên bản"
-                >
-                  {versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      v{v.versionNumber} ({versionStatusLabel(v)})
-                    </option>
-                  ))}
-                </select>
-              ) : selectedVersion ? (
-                <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                  v{selectedVersion.versionNumber}
-                </span>
-              ) : null}
-              {selectedVersion && (
+      <PageHeader
+        backButton={onExit ? <BackButton onClick={onExit} title="Quay lại danh sách" /> : undefined}
+        icon={HeaderIcon}
+        title={
+          selectedRuleSet?.name ||
+          (isSystemTemplate ? 'Mẫu tiêu chí hệ thống' : 'Chi tiết bộ tiêu chí')
+        }
+        badge={
+          <>
+            {selectedRuleSet?.entryCohortCode && (
+              <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                {selectedRuleSet.entryCohortCode}
+              </span>
+            )}
+            {versions.length > 1 ? (
+              <select
+                value={selectedVersionId}
+                onChange={(e) => setSelectedVersionId(e.target.value)}
+                className="focus:border-accent h-7 cursor-pointer rounded-md border border-slate-200 bg-white px-2 font-mono text-xs font-semibold text-slate-700 shadow-2xs outline-none"
+                aria-label="Chọn phiên bản"
+              >
+                {versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    v{v.versionNumber} ({versionStatusLabel(v)})
+                  </option>
+                ))}
+              </select>
+            ) : selectedVersion ? (
+              <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                v{selectedVersion.versionNumber}
+              </span>
+            ) : null}
+            {selectedVersion && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  selectedVersion.status === 'ARCHIVED'
+                    ? 'border-slate-200 bg-slate-100 text-slate-600'
+                    : selectedVersion.status === 'PUBLISHED'
+                      ? 'border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                      : selectedVersion.status === 'DRAFT'
+                        ? 'border-amber-200/80 bg-amber-50 text-amber-700'
+                        : 'border-rose-200/80 bg-rose-50 text-rose-700'
+                }`}
+              >
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`size-1.5 rounded-full ${
                     selectedVersion.status === 'ARCHIVED'
-                      ? 'border-slate-200 bg-slate-100 text-slate-600'
+                      ? 'bg-slate-400'
                       : selectedVersion.status === 'PUBLISHED'
-                        ? 'border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                        ? 'bg-emerald-500'
                         : selectedVersion.status === 'DRAFT'
-                          ? 'border-amber-200/80 bg-amber-50 text-amber-700'
-                          : 'border-rose-200/80 bg-rose-50 text-rose-700'
+                          ? 'bg-amber-500'
+                          : 'bg-rose-500'
                   }`}
-                >
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      selectedVersion.status === 'ARCHIVED'
-                        ? 'bg-slate-400'
-                        : selectedVersion.status === 'PUBLISHED'
-                          ? 'bg-emerald-500'
-                          : selectedVersion.status === 'DRAFT'
-                            ? 'bg-amber-500'
-                            : 'bg-rose-500'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {versionStatusLabel(selectedVersion)}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isEditing ? (
+                  aria-hidden="true"
+                />
+                {versionStatusLabel(selectedVersion)}
+              </span>
+            )}
+          </>
+        }
+        subtitle={selectedRuleSet?.description}
+        actions={
+          isEditing ? (
             <>
               <SimpleTooltip content="Hủy" side="bottom">
                 <Button
@@ -568,8 +582,6 @@ function EvaluationCriteriaManageView({
             </>
           ) : (
             <>
-              {onExit && <BackButton onClick={onExit} title="Quay lại danh sách" />}
-
               {!isSystemTemplate && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -652,9 +664,9 @@ function EvaluationCriteriaManageView({
                 </DropdownMenu>
               )}
             </>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       {visibleMessage && (
         <div
@@ -739,28 +751,62 @@ function EvaluationCriteriaManageView({
                   </p>
                 ) : null}
               </div>
-              {isEditable && canCreateCriteria && (
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowReuseLibrary(true)}
-                    className="h-9 rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
-                  >
-                    Dùng lại tiêu chí cũ
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setEditing(null);
-                      setShowForm(true);
-                    }}
-                    className="bg-accent hover:bg-accent-strong h-9 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
-                  >
-                    Thêm tiêu chí
-                  </Button>
+              {(isEditable && canCreateCriteria) ||
+              (isDraft && canApproveCriteria) ||
+              (canUpdateCriteria && isManageable) ? (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {isEditable && canCreateCriteria ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setShowReuseLibrary(true)}
+                        title="Dùng lại tiêu chí cũ"
+                        className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                      >
+                        Dùng lại
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setEditing(null);
+                          setShowForm(true);
+                        }}
+                        className="bg-accent hover:bg-accent-strong h-9 justify-center rounded-lg px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs"
+                      >
+                        Thêm tiêu chí
+                      </Button>
+                    </>
+                  ) : null}
+                  {isDraft && canApproveCriteria ? (
+                    <Button
+                      type="button"
+                      disabled={isBusy || criteria.length === 0}
+                      title={
+                        criteria.length === 0
+                          ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
+                          : 'Công bố phiên bản'
+                      }
+                      onClick={() => setShowPublishConfirm(true)}
+                      className="h-9 justify-center rounded-lg bg-emerald-600 px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {isBusy ? 'Đang công bố...' : 'Công bố'}
+                    </Button>
+                  ) : null}
+                  {canUpdateCriteria && isManageable && selectedRuleSet ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowTemplateDesigner(true)}
+                      title="Mở trình thiết kế mẫu đơn xét tuyển của bộ tiêu chí (thêm khối, gán tiêu chí, định dạng)"
+                      className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <PenTool className="size-4" />
+                      Thiết kế mẫu đơn
+                    </Button>
+                  ) : null}
                 </div>
-              )}
+              ) : null}
             </header>
             {versionsQuery.isPending || criteriaQuery.isPending ? (
               <DetailSkeleton label="Đang tải danh sách tiêu chí" />
@@ -782,9 +828,10 @@ function EvaluationCriteriaManageView({
                       type="button"
                       variant="outline"
                       onClick={() => setShowReuseLibrary(true)}
-                      className="h-9 w-44 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                      title="Dùng lại tiêu chí cũ"
+                      className="h-9 rounded-lg border-slate-200 bg-white text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                     >
-                      Dùng lại tiêu chí cũ
+                      Dùng lại
                     </Button>
                     <Button
                       type="button"
@@ -792,7 +839,7 @@ function EvaluationCriteriaManageView({
                         setEditing(null);
                         setShowForm(true);
                       }}
-                      className="bg-accent hover:bg-accent-strong h-9 w-44 rounded-lg text-xs font-semibold text-white shadow-xs"
+                      className="bg-accent hover:bg-accent-strong h-9 rounded-lg text-xs font-semibold whitespace-nowrap text-white shadow-xs"
                     >
                       Thêm tiêu chí đầu tiên
                     </Button>
@@ -814,20 +861,12 @@ function EvaluationCriteriaManageView({
               />
             )}
             {isDraft && canApproveCriteria && (
-              <footer className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <footer className="border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 sm:px-6">
                 <p className="text-xs text-slate-500">
                   {criteria.length === 0
                     ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
                     : 'Sau khi công bố, phiên bản này sẽ được kích hoạt và khóa chỉnh sửa để đảm bảo toàn vẹn dữ liệu.'}
                 </p>
-                <Button
-                  type="button"
-                  disabled={isBusy || criteria.length === 0}
-                  onClick={() => setShowPublishConfirm(true)}
-                  className="h-9 w-44 shrink-0 rounded-lg bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {isBusy ? 'Đang công bố...' : 'Công bố phiên bản'}
-                </Button>
               </footer>
             )}
           </section>
@@ -1097,14 +1136,17 @@ export function ScoringCriteriaView() {
   ]);
 
   const tabParam = searchParams.get('tab');
-  const activeMainTab: 'active' | 'draft' | 'inactive' | 'definitions' =
-    tabParam === 'draft' || tabParam === 'inactive' || tabParam === 'definitions'
+  const activeMainTab: 'all' | 'active' | 'draft' | 'inactive' | 'definitions' =
+    tabParam === 'active' ||
+    tabParam === 'draft' ||
+    tabParam === 'inactive' ||
+    tabParam === 'definitions'
       ? tabParam
-      : 'active';
+      : 'all';
 
-  const handleMainTabChange = (tab: 'active' | 'draft' | 'inactive' | 'definitions') => {
+  const handleMainTabChange = (tab: 'all' | 'active' | 'draft' | 'inactive' | 'definitions') => {
     const params = new URLSearchParams(searchParams.toString());
-    if (tab === 'active') {
+    if (tab === 'all') {
       params.delete('tab');
     } else {
       params.set('tab', tab);
@@ -1114,6 +1156,7 @@ export function ScoringCriteriaView() {
   };
 
   const mainTabs = [
+    { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
     { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
     { icon: FileText, key: 'draft', label: 'Bản nháp' },
     { icon: PauseCircle, key: 'inactive', label: 'Dừng hoạt động' },
@@ -1122,7 +1165,7 @@ export function ScoringCriteriaView() {
 
   const mainTabNav = (
     <div
-      className="border-line-strong flex overflow-x-auto border-b"
+      className="flex flex-wrap items-center gap-1.5"
       aria-label="Danh sách bộ tiêu chí"
       role="tablist"
     >
@@ -1136,14 +1179,14 @@ export function ScoringCriteriaView() {
             role="tab"
             aria-selected={isSelected}
             onClick={() => handleMainTabChange(mainTab.key)}
-            className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
               isSelected
-                ? 'border-accent text-accent'
-                : 'text-fg-subtle hover:text-fg border-transparent'
+                ? 'bg-accent text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Icon className="size-4" aria-hidden="true" />
-            {mainTab.label}
+            <Icon className="size-3.5" aria-hidden="true" />
+            <span>{mainTab.label}</span>
           </button>
         );
       })}
@@ -1247,8 +1290,14 @@ export function ScoringCriteriaView() {
     );
   }
 
-  const statusTab: 'PUBLISHED' | 'DRAFT' | 'INACTIVE' =
-    activeMainTab === 'draft' ? 'DRAFT' : activeMainTab === 'inactive' ? 'INACTIVE' : 'PUBLISHED';
+  const statusTab: 'PUBLISHED' | 'DRAFT' | 'INACTIVE' | 'ALL' =
+    activeMainTab === 'all'
+      ? 'ALL'
+      : activeMainTab === 'draft'
+        ? 'DRAFT'
+        : activeMainTab === 'inactive'
+          ? 'INACTIVE'
+          : 'PUBLISHED';
 
   return (
     <ScoringCriteriaManagerList

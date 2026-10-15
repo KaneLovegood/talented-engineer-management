@@ -7,7 +7,7 @@ import type {
 } from '@/features/scoring/types/scoring.types';
 
 export type AchievementStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
-export type AchievementSourceFlow = 'MANUAL' | 'AI_ASSISTED';
+export type AchievementSourceFlow = 'MANUAL';
 
 export type AttributeFieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'file';
 
@@ -88,7 +88,6 @@ export interface StudentAchievement {
   attributesSchemaVersion?: number;
   status: AchievementStatus;
   sourceFlow: AchievementSourceFlow;
-  aiJobId: string | null;
   reviewerComment: string | null;
   evidence: AchievementEvidence[];
   locked: boolean;
@@ -136,6 +135,10 @@ export interface ActiveCycle {
   endedAt?: string | null;
   endReason?: string | null;
   applicationFormTemplate?: ApplicationFormTemplateConfig | null;
+  /** Quyền nộp/sửa do backend tính cho đợt này (null khi client cũ chưa có). */
+  canSubmit?: boolean;
+  canEdit?: boolean;
+  blockedReasonCode?: string | null;
   scoringRuleSet: {
     id: string;
     code: string;
@@ -148,19 +151,45 @@ export interface ActiveCycle {
 /** Mirrors `APPLICATION_STATUSES` in `backend/src/achievements/schemas/application.schema.ts`. */
 export const APPLICATION_STATUSES = [
   'DRAFT',
-  'AWAITING_SUBMISSION',
-  'SUBMITTED',
   'PENDING',
-  'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
-  'RESUBMITTED',
-  'SCORED',
   'APPROVED',
   'REJECTED',
-  'CANCELLED',
+  'CLASS_ASSIGNED',
+  'CONTINUED',
+  'COMPLETED',
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export type ApplicationOutcomeStatus = 'CLASS_ASSIGNED' | 'CONTINUED' | 'COMPLETED';
+
+/** Mã lỗi nghiệp vụ cho luồng nộp/nộp lại/duyệt có revision. */
+export type ApplicationSubmissionErrorCode =
+  | 'APPLICATION_SUBMISSION_CHANGED'
+  | 'APPLICATION_REVIEW_CHANGED'
+  | 'RESUBMISSION_CONFIRMATION_REQUIRED'
+  | 'APPLICATION_NO_CHANGES'
+  | 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT'
+  | 'APPLICATION_NOT_SUBMITTABLE'
+  | 'APPLICATION_NOT_APPROVED_FOR_ENROLLMENT';
+
+export interface SubmitApplicationInput {
+  expectedDraftRevision?: number;
+  expectedSubmissionRevision?: number;
+  resubmitAchievementIds?: string[];
+  acknowledgeInvalidation?: boolean;
+}
+
+export interface ReviewApplicationInput {
+  expectedSubmissionRevision?: number;
+  expectedReviewRevision?: number;
+}
+
+export interface ApplicationRevision {
+  reviewRevision: number;
+  submissionRevision: number;
+  submittedAt: string | null;
+}
 
 export interface StudentApplicationSelection {
   criterionCode: string;
@@ -170,6 +199,20 @@ export interface StudentApplicationSelection {
   isMandatory?: boolean;
   score?: number;
   items?: Array<Record<string, unknown>>;
+}
+
+export interface StudentApplicationSelectionItem {
+  id: string;
+  sourceAchievementId: string;
+  criterionCode: string;
+  reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+  reviewerComment?: string | null;
+  /** Dòng đang chờ duyệt lại sau một lần nộp lại. */
+  isResubmitted?: boolean;
+  lastChangedSubmissionRevision?: number | null;
+  reviewedSubmissionRevision?: number | null;
+  score?: number;
+  snapshot?: Record<string, unknown>;
 }
 
 export interface StudentApplication {
@@ -189,7 +232,7 @@ export interface StudentApplication {
   totalScore?: number;
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: ApplicationStatus;
-  result?: string | null;
+  outcomeStatus?: ApplicationOutcomeStatus | null;
   decisionReason?: string | null;
   /** Evaluation round inside the cycle. 0 means the student never applied. */
   attemptNumber: number;
@@ -199,6 +242,30 @@ export interface StudentApplication {
   hasSubmittedSuccessfully: boolean;
   /** False once the cycle's single re-application has already been used. */
   canReapply: boolean;
+  /**
+   * Số lần hồ sơ đã nộp bị sửa rồi nộp lại (0 với hồ sơ nộp mới).
+   * Giảng viên dùng cờ này để hiện nhãn "Nộp lại".
+   */
+  resubmitCount: number;
+  /** Thời điểm nộp lại gần nhất (null khi chưa từng nộp lại). */
+  lastResubmittedAt: string | null;
+  /** Tăng đúng một lần khi nộp thành công; 0 với dữ liệu trước revision. */
+  submissionRevision: number;
+  /** Tăng khi kết quả duyệt thay đổi; client duyệt gửi kèm để chống ghi đè. */
+  reviewRevision: number;
+  /** Chống tab cũ ghi đè bản nháp mới. */
+  draftRevision: number;
+  /** Quyền nộp/sửa do backend tính; vắng mặt với dữ liệu cache cũ. */
+  canSubmit?: boolean;
+  canEdit?: boolean;
+  blockedReasonCode?: string | null;
+  /** Bản nháp đang sửa, tách khỏi kết quả bản đã nộp. */
+  draft?: {
+    applicationForm: Record<string, unknown> | null;
+    selections: Array<{ achievementIds: string[]; criterionCode: string }>;
+  } | null;
+  currentStepId?: string | null;
+  lastSavedAt?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: StudentApplicationSelection[];
@@ -217,6 +284,10 @@ export interface StudyPlanItem {
   goals: string;
   expectedOutcome: string;
   notes?: string;
+  title?: string;
+  description?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface StudyPlanData {
@@ -263,91 +334,4 @@ export interface AchievementInput {
 
 export interface SubmittedAchievementInput extends AchievementInput {
   attachmentId: string;
-}
-
-export type AiExtractionJobStatus =
-  | 'QUEUED'
-  | 'PROCESSING'
-  | 'RETRY_SCHEDULED'
-  | 'COMPLETED'
-  | 'NEEDS_REVIEW'
-  | 'FAILED'
-  | 'CANCELLED';
-
-export type AiAchievementBatchStatus =
-  | 'PROCESSING'
-  | 'READY_FOR_REVIEW'
-  | 'PARTIAL_FAILED'
-  | 'PARTIALLY_CONFIRMED'
-  | 'COMPLETED'
-  | 'FAILED';
-
-export interface AiAchievementCandidate {
-  achievementTypeId: string;
-  title: string;
-  issuer: string;
-  issuedDate: string;
-  numericValue: number | null;
-  textValue: string;
-  level: string;
-  attributes: Record<string, unknown>;
-  lowConfidenceFields: string[];
-}
-
-export interface AiExtractionResult {
-  fields: Array<{
-    key: string;
-    extractedValue: unknown | null;
-    correctedValue?: unknown | null;
-    qualityScore: number;
-    confidenceLevel: 'HIGH' | 'MEDIUM' | 'LOW';
-  }>;
-  warnings: string[];
-  overallConfidence: number | null;
-  ocrOutput: {
-    pages: Array<{
-      page: number;
-      text: string;
-      averageConfidence: number | null;
-      discardedLineCount: number;
-      truncated: boolean;
-    }>;
-    truncated: boolean;
-  };
-  pipelineVersion: string;
-}
-
-export interface AiAchievementBatchItem {
-  id: string;
-  batchId: string;
-  status: AiExtractionJobStatus;
-  attemptCount: number;
-  error: {
-    code: string;
-    category: string;
-    retryable: boolean;
-    safeMessage: string;
-  } | null;
-  confirmedAchievementId: string | null;
-  selectedDefinitionId: string | null;
-  achievementTypeId?: string | null;
-  file: AchievementAttachment;
-  result: AiExtractionResult | null;
-  candidate: AiAchievementCandidate;
-}
-
-export interface AiAchievementBatch {
-  id: string;
-  status: AiAchievementBatchStatus;
-  progress: {
-    total: number;
-    queued: number;
-    processing: number;
-    ready: number;
-    failed: number;
-    confirmed: number;
-  };
-  items: AiAchievementBatchItem[];
-  createdAt: string;
-  updatedAt: string;
 }

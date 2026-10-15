@@ -21,7 +21,10 @@ export interface LinearRule {
   threshold: number;
   baseScore: number;
   unitSize: number;
-  pointsPerUnit: number;
+  /** @deprecated Legacy alias, use `scorePerUnit`. */
+  pointsPerUnit?: number;
+  /** Canonical alias of `pointsPerUnit`. */
+  scorePerUnit?: number;
   cap?: number;
   bonusThreshold?: number;
   bonusScore?: number;
@@ -210,7 +213,10 @@ export interface GpaIncrementConfigResponse {
   maximumGpa: number;
   gpaIncrement: number;
   baseScore: number;
-  pointsPerIncrement: number;
+  /** @deprecated Legacy alias, use `scorePerIncrement`. */
+  pointsPerIncrement?: number;
+  /** Canonical alias of `pointsPerIncrement`. */
+  scorePerIncrement?: number;
 }
 
 export interface CreditRegulationConfigResponse {
@@ -221,6 +227,10 @@ export interface CreditRegulationConfigResponse {
   allowFailedCredits: boolean;
   allowedFailedCredits?: number;
   penaltyPerFailedCredit?: number;
+  /** @deprecated Legacy alias, use `scorePerUnit`. */
+  pointsPerUnit?: number;
+  /** Canonical alias of `pointsPerUnit`. */
+  scorePerUnit?: number;
 }
 
 export interface ProfessionalTrainingConfigResponse {
@@ -298,6 +308,10 @@ export interface ScoringRuleSetListResponse {
     hasNextPage: boolean;
     hasPreviousPage: boolean;
   };
+}
+
+export interface RuleSetFormTemplateResponse {
+  applicationFormTemplate: Record<string, unknown> | null;
 }
 
 export interface SystemScoringTemplateResponse extends ScoringRuleSetResponse {

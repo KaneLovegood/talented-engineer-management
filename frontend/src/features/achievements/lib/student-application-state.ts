@@ -23,6 +23,12 @@ export interface StatusPresentation {
 export interface StudentApplicationViewState {
   /** The cycle's single re-application is still available. */
   canReapply: boolean;
+  /** Quyền sửa do backend tính (tách khỏi suy luận client). */
+  canEdit: boolean;
+  /** Quyền nộp do backend tính. */
+  canSubmit: boolean;
+  /** Lý do bị chặn do backend trả (null khi đủ điều kiện). */
+  blockedReasonCode: string | null;
   /** The cycle ended or passed its deadline. Distinct from a paused intake. */
   cycleClosed: boolean;
   /** The record reached intake at least once. Comes from the backend, never guessed. */
@@ -51,17 +57,22 @@ const PRESENTED_STATUS_PRESENTATION: Record<PresentedStatus, StatusPresentation>
   APPROVED: {
     badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
     dotClassName: 'bg-emerald-500',
-    label: 'Đã nộp hồ sơ',
+    label: 'Đã duyệt',
   },
-  AWAITING_SUBMISSION: {
-    badgeClassName: 'border border-amber-200 bg-amber-50 text-amber-700',
-    dotClassName: 'bg-amber-500',
-    label: 'Đang soạn nháp',
+  CLASS_ASSIGNED: {
+    badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClassName: 'bg-emerald-500',
+    label: 'Đã duyệt',
   },
-  CANCELLED: {
-    badgeClassName: 'border border-slate-200 bg-slate-50 text-slate-600',
-    dotClassName: 'bg-slate-400',
-    label: 'Đã hủy',
+  COMPLETED: {
+    badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClassName: 'bg-emerald-500',
+    label: 'Đã duyệt',
+  },
+  CONTINUED: {
+    badgeClassName: 'border border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClassName: 'bg-emerald-500',
+    label: 'Đã duyệt',
   },
   DRAFT: {
     badgeClassName: 'border border-amber-200 bg-amber-50 text-amber-700',
@@ -76,37 +87,17 @@ const PRESENTED_STATUS_PRESENTATION: Record<PresentedStatus, StatusPresentation>
   NEEDS_SUPPLEMENT: {
     badgeClassName: 'border border-orange-300 bg-orange-50 text-orange-700',
     dotClassName: 'animate-pulse bg-orange-500',
-    label: 'Cần bổ sung hồ sơ',
+    label: 'Cần bổ sung',
   },
   PENDING: {
     badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
-    dotClassName: 'bg-emerald-500',
-    label: 'Đã nộp hồ sơ',
+    dotClassName: 'bg-blue-500',
+    label: 'Chờ duyệt',
   },
   REJECTED: {
     badgeClassName: 'border border-rose-200 bg-rose-50 text-rose-700',
     dotClassName: 'bg-rose-500',
-    label: 'Hồ sơ không đạt',
-  },
-  RESUBMITTED: {
-    badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
-    dotClassName: 'bg-blue-500',
-    label: 'Đã nộp lại bổ sung',
-  },
-  SCORED: {
-    badgeClassName: 'border border-teal-200 bg-teal-50 text-teal-700',
-    dotClassName: 'bg-emerald-500',
-    label: 'Đã nộp hồ sơ',
-  },
-  SUBMITTED: {
-    badgeClassName: 'border border-blue-200 bg-blue-50 text-blue-700',
-    dotClassName: 'bg-emerald-500',
-    label: 'Đã nộp hồ sơ',
-  },
-  UNDER_REVIEW: {
-    badgeClassName: 'border border-indigo-200 bg-indigo-50 text-indigo-700',
-    dotClassName: 'animate-pulse bg-indigo-500',
-    label: 'Đang xét duyệt',
+    label: 'Bị từ chối',
   },
 };
 
@@ -153,6 +144,19 @@ export function deriveStudentApplicationState(input: {
   const cycleClosed =
     cycle.status !== 'IN_PROGRESS' || now >= new Date(cycle.applicationEndAt).getTime();
   const cyclePaused = cycle.status === 'IN_PROGRESS' && cycle.intakePaused === true;
+  // Quyền sửa/nộp dùng capability backend khi có; client cũ thiếu revision thì
+  // rơi về suy luận mode. Bỏ nhánh dựa riêng mode khiến trạng thái sau xếp
+  // lớp cũng hiện nút sửa: CLASS_ASSIGNED/CONTINUED/COMPLETED không bao giờ
+  // có canEdit từ backend.
+  const hasCapability =
+    application !== null &&
+    typeof application.canEdit === 'boolean' &&
+    typeof application.canSubmit === 'boolean';
+  const canEdit = hasCapability
+    ? Boolean(application?.canEdit) && !cycleClosed
+    : !cycleClosed && isModeEditable(mode, needsCriteriaResubmission, application);
+  const canSubmit = hasCapability ? Boolean(application?.canSubmit) && !cycleClosed : canEdit;
+  const blockedReasonCode = application?.blockedReasonCode ?? null;
 
   return {
     canReapply:
@@ -160,6 +164,9 @@ export function deriveStudentApplicationState(input: {
       application?.canReapply === true &&
       !cycleClosed &&
       !ROSTER_CYCLE_TYPES.has(cycle.type),
+    canEdit,
+    canSubmit,
+    blockedReasonCode,
     cycleClosed,
     hasSubmittedSuccessfully,
     initialStep: resolveInitialStep(mode),
@@ -169,7 +176,7 @@ export function deriveStudentApplicationState(input: {
     mode,
     profileBlocked: !input.profileComplete,
     // Pausing intake never grants or removes edit rights by itself.
-    readOnly: cycleClosed || !isModeEditable(mode, needsCriteriaResubmission),
+    readOnly: !canEdit,
     statusPresentation: resolvePresentation({
       application,
       cycleClosed,
@@ -217,20 +224,17 @@ function resolveMode(input: {
     return 'CRITERIA_RESUBMISSION';
   }
   switch (application.status) {
-    case 'AWAITING_SUBMISSION':
     case 'DRAFT': {
       return 'DRAFT';
     }
-    case 'APPROVED':
-    case 'PENDING':
-    case 'RESUBMITTED':
-    case 'SCORED':
-    case 'SUBMITTED':
-    case 'UNDER_REVIEW': {
+    case 'PENDING': {
       return 'SUBMITTED';
     }
-    case 'CANCELLED': {
-      return 'CANCELLED';
+    case 'APPROVED':
+    case 'CLASS_ASSIGNED':
+    case 'CONTINUED':
+    case 'COMPLETED': {
+      return 'SUBMITTED';
     }
     case 'NEEDS_SUPPLEMENT': {
       return 'SUPPLEMENT';
@@ -244,8 +248,19 @@ function resolveMode(input: {
   }
 }
 
-/** A decided or cancelled record is never edited in place. */
-function isModeEditable(mode: StudentApplicationMode, needsCriteriaResubmission: boolean): boolean {
+/** Hồ sơ đạt/cần bổ sung/không đạt được sửa/nộp lại khi backend cho phép. */
+function isModeEditable(
+  mode: StudentApplicationMode,
+  needsCriteriaResubmission: boolean,
+  application?: StudentApplication | null,
+): boolean {
+  if (
+    application !== null &&
+    application !== undefined &&
+    typeof application.canEdit === 'boolean'
+  ) {
+    return application.canEdit;
+  }
   switch (mode) {
     case 'CRITERIA_RESUBMISSION':
     case 'DRAFT':
@@ -253,8 +268,11 @@ function isModeEditable(mode: StudentApplicationMode, needsCriteriaResubmission:
     case 'SUPPLEMENT': {
       return true;
     }
+    case 'REJECTED': {
+      return true;
+    }
     case 'SUBMITTED': {
-      return needsCriteriaResubmission;
+      return needsCriteriaResubmission || application?.status === 'PENDING';
     }
     default: {
       return false;
@@ -264,7 +282,8 @@ function isModeEditable(mode: StudentApplicationMode, needsCriteriaResubmission:
 
 function resolveInitialStep(mode: StudentApplicationMode): 1 | 2 | 4 {
   switch (mode) {
-    case 'CRITERIA_RESUBMISSION': {
+    case 'CRITERIA_RESUBMISSION':
+    case 'SUPPLEMENT': {
       return 2;
     }
     case 'DRAFT':
@@ -275,4 +294,47 @@ function resolveInitialStep(mode: StudentApplicationMode): 1 | 2 | 4 {
       return 4;
     }
   }
+}
+
+/** Copy hiển thị cho từng lý do bị chặn nộp do backend trả. */
+export function blockedReasonMessage(code: string | null | undefined): string | null {
+  switch (code) {
+    case 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT': {
+      return 'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được.';
+    }
+    case 'CYCLE_NOT_ELIGIBLE': {
+      return 'Bạn không thuộc ngành/khóa của đợt xét tuyển này.';
+    }
+    case 'CYCLE_NOT_IN_ROSTER': {
+      return 'Bạn không thuộc danh sách xét duyệt của đợt này.';
+    }
+    case 'CYCLE_CLOSED': {
+      return 'Đợt xét tuyển đã hết hạn nộp hồ sơ.';
+    }
+    default: {
+      return null;
+    }
+  }
+}
+
+/** Nhãn "Nộp lại" cho hồ sơ đã nộp lại thành công (hiển thị cùng Chờ duyệt). */
+export function resubmissionBadge(application: StudentApplication | null): string | null {
+  if (!application || application.id === null) {
+    return null;
+  }
+  if (application.status === 'PENDING' && (application.resubmitCount ?? 0) > 0) {
+    return 'Nộp lại';
+  }
+  return null;
+}
+
+/** Thành tích mới chỉ Chờ duyệt; dòng nộp lại có thêm nhãn Nộp lại. */
+export function achievementResubmitBadge(item: {
+  isResubmitted?: boolean;
+  reviewStatus?: string;
+}): string | null {
+  if (item.isResubmitted === true && item.reviewStatus === 'PENDING') {
+    return 'Nộp lại';
+  }
+  return null;
 }

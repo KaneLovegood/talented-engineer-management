@@ -12,7 +12,7 @@ import {
   UserScopeAssignment,
 } from './rbac.types';
 import { DelegationDocument, DelegationEntity } from './schemas/delegation.schema';
-import { RoleDocument, RoleEntity } from './schemas/role.schema';
+import { isRolePermissionsMigrated, RoleDocument, RoleEntity } from './schemas/role.schema';
 import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
 import {
   UserRoleAssignmentDocument,
@@ -23,7 +23,17 @@ export interface ResourceContext {
   facultyCode?: string;
   majorCode?: string;
   ownerId?: string;
+  /**
+   * Canonical resource key for RBAC scope checks is `programCode`
+   * (human-readable program code, e.g. `KSTN-K18-SE`).
+   * `AuthUser.programIds` (UUID list) is the persisted assignment on the user;
+   * it is resolved to program codes via `programModel` in
+   * `resolveUserScopes` / `resolveAccessibleProgramIds` — do not compare
+   * `programIds` directly against `ResourceContext` here. Frontend must keep
+   * sending `programCode`; no frontend change for this alias.
+   */
   programCode?: string;
+  programId?: string;
   studentId?: string;
   targetUserId?: string;
 }
@@ -147,7 +157,8 @@ export class AuthorizationEngineService {
     }
 
     // 1. Resolve Base Permissions for User
-    const basePermissions = await this.resolveBasePermissions(user);
+    const rolesCarrier: { roles?: any[] } = {};
+    const basePermissions = await this.resolveBasePermissions(user, rolesCarrier);
     if (!basePermissions.includes(permissionCode)) {
       return {
         allowed: false,
@@ -169,8 +180,8 @@ export class AuthorizationEngineService {
     }
 
     // 4. Resolve Hierarchical Scope
-    const userScopes = await this.resolveUserScopes(user);
-    const scopeAllowed = await this.resolveHierarchicalScope(userScopes, context);
+    const userScopes = await this.resolveUserScopes(user, rolesCarrier.roles);
+    const scopeAllowed = await this.resolveHierarchicalScope(userScopes, context, user);
     if (!scopeAllowed) {
       return {
         allowed: false,
@@ -202,7 +213,7 @@ export class AuthorizationEngineService {
   /**
    * Resolves base permissions (either from static defaults or assignment DB override)
    */
-  async resolveBasePermissions(user: AuthUser): Promise<string[]> {
+  async resolveBasePermissions(user: AuthUser, outRolesRef?: { roles?: any[] }): Promise<string[]> {
     const assignments = await this.roleAssignmentModel.find({ userId: user.id }).lean().exec();
 
     const userPermissions = new Set<string>();
@@ -211,21 +222,52 @@ export class AuthorizationEngineService {
     const assignedRoles =
       assignments.length > 0 ? assignments.map((a) => a.roleCode) : user.roleCodes;
 
-    for (const roleCode of assignedRoles) {
-      const rolePerms = await this.rolePermissionModel.find({ roleCode }).lean().exec();
+    if (assignedRoles.length > 0) {
+      // Batch query all roles in a single round-trip instead of N queries
+      const roleDocs = await this.roleModel
+        .find({ code: { $in: assignedRoles } })
+        .lean()
+        .exec();
+      if (outRolesRef) {
+        outRolesRef.roles = roleDocs;
+      }
+      const roleDocMap = new Map(roleDocs.map((r) => [r.code, r]));
 
-      if (rolePerms.length > 0) {
-        rolePerms.forEach((rp) => userPermissions.add(rp.permissionCode));
-      } else if (roleCode === 'SYSTEM_ADMINISTRATOR') {
-        (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
-          userPermissions.add(p),
-        );
-      } else {
-        // Only fallback to static base roles config if the role has not been explicitly configured
-        const roleDoc = await this.roleModel.findOne({ code: roleCode }).lean().exec();
-        if (!roleDoc?.permissionsConfigured) {
-          const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
-          staticPerms.forEach((p) => userPermissions.add(p));
+      for (const roleCode of assignedRoles) {
+        const roleDoc = roleDocMap.get(roleCode);
+
+        if (isRolePermissionsMigrated(roleDoc)) {
+          // Migrated path: embedded permissions are authoritative
+          if (roleDoc!.permissions!.length > 0) {
+            roleDoc!.permissions!.forEach((rp) => userPermissions.add(rp.permissionCode));
+          } else if (roleCode === 'SYSTEM_ADMINISTRATOR') {
+            (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
+              userPermissions.add(p),
+            );
+          } else if (!roleDoc!.permissionsConfigured) {
+            // Only fallback to static base roles config if the role has not been explicitly configured
+            const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
+            staticPerms.forEach((p) => userPermissions.add(p));
+          }
+          // Note: if roleDoc.permissionsConfigured is true and permissions is empty,
+          // do NOT fall back to legacy or static perms! Permissions were intentionally revoked.
+        } else {
+          // Legacy fallback path for unmigrated roles
+          const rolePerms = await this.rolePermissionModel.find({ roleCode }).lean().exec();
+
+          if (rolePerms.length > 0) {
+            rolePerms.forEach((rp) => userPermissions.add(rp.permissionCode));
+          } else if (roleCode === 'SYSTEM_ADMINISTRATOR') {
+            (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
+              userPermissions.add(p),
+            );
+          } else {
+            const doc = roleDoc ?? (await this.roleModel.findOne({ code: roleCode }).lean().exec());
+            if (!doc?.permissionsConfigured) {
+              const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
+              staticPerms.forEach((p) => userPermissions.add(p));
+            }
+          }
         }
       }
     }
@@ -240,31 +282,26 @@ export class AuthorizationEngineService {
   /**
    * Resolves scopes assigned to the user based on roles' scopeType
    */
-  async resolveUserScopes(user: AuthUser): Promise<UserScopeAssignment[]> {
+  async resolveUserScopes(user: AuthUser, preloadedRoles?: any[]): Promise<UserScopeAssignment[]> {
     const scopes: UserScopeAssignment[] = [];
 
-    // Query roles for user to inspect their defined scopeTypes
-    const roles = await this.roleModel
-      .find({ code: { $in: user.roleCodes } })
-      .select({ code: 1, scopeType: 1 })
-      .lean()
-      .exec();
-
-    // Collect all scopeTypes for this user
-    const scopeTypes = new Set<string>();
-    for (const r of roles) {
-      if (r.scopeType) {
-        scopeTypes.add(r.scopeType);
-      }
+    // Query roles for user to inspect their defined scopeTypes if not provided
+    let roles: any[] = preloadedRoles ?? [];
+    if (!roles || roles.length === 0) {
+      roles = await this.roleModel
+        .find({ code: { $in: user.roleCodes } })
+        .select({ code: 1, scopeType: 1 })
+        .lean()
+        .exec();
     }
 
-    // Fallback mapping if roles not in DB yet
-    if (scopeTypes.size === 0) {
-      for (const rc of user.roleCodes) {
-        const fallback = ROLE_DEFAULT_SCOPES[rc];
-        if (fallback) {
-          scopeTypes.add(fallback);
-        }
+    // Collect all scopeTypes for this user (with fallback per role)
+    const scopeTypes = new Set<string>();
+    for (const rc of user.roleCodes) {
+      const foundRole = roles.find((r) => r.code === rc);
+      const st = foundRole?.scopeType ?? ROLE_DEFAULT_SCOPES[rc];
+      if (st) {
+        scopeTypes.add(st);
       }
     }
 
@@ -343,6 +380,7 @@ export class AuthorizationEngineService {
   async resolveHierarchicalScope(
     userScopes: UserScopeAssignment[],
     context?: ResourceContext,
+    user?: AuthUser,
   ): Promise<boolean> {
     if (!context) {
       return true;
@@ -359,6 +397,7 @@ export class AuthorizationEngineService {
       context.facultyCode ||
       context.majorCode ||
       context.programCode ||
+      context.programId ||
       context.ownerId ||
       context.studentId ||
       context.targetUserId,
@@ -370,6 +409,14 @@ export class AuthorizationEngineService {
     // Derive parent hierarchy for the context if missing
     let effectiveFacultyCode = context.facultyCode?.toUpperCase();
     let effectiveMajorCode = context.majorCode?.toUpperCase();
+
+    if (!effectiveMajorCode && context.programId) {
+      const program = await this.programModel.findById(context.programId).lean().exec();
+      if (program) {
+        effectiveMajorCode = program.majorCode?.toUpperCase();
+        effectiveFacultyCode = effectiveFacultyCode ?? program.facultyCode?.toUpperCase();
+      }
+    }
 
     if (!effectiveMajorCode && context.programCode) {
       const program = await this.programModel
@@ -403,12 +450,37 @@ export class AuthorizationEngineService {
           return true;
         }
       } else if (scope.scopeType === 'MAJOR') {
-        if (effectiveMajorCode && effectiveMajorCode === scope.scopeId) {
-          return true;
+        if (effectiveMajorCode) {
+          if (effectiveMajorCode === scope.scopeId) {
+            return true;
+          }
+        } else if (effectiveFacultyCode) {
+          if (user?.facultyCodes?.map((f) => f.toUpperCase()).includes(effectiveFacultyCode)) {
+            return true;
+          }
+          const majorDoc = await this.majorModel.findOne({ code: scope.scopeId }).lean().exec();
+          if (majorDoc && majorDoc.facultyCode?.toUpperCase() === effectiveFacultyCode) {
+            return true;
+          }
         }
       } else if (scope.scopeType === 'PROGRAM') {
-        if (context.programCode && context.programCode.toUpperCase() === scope.scopeId) {
-          return true;
+        if (context.programCode) {
+          if (context.programCode.toUpperCase() === scope.scopeId) {
+            return true;
+          }
+        } else if (effectiveMajorCode || effectiveFacultyCode) {
+          const progDoc = await this.programModel.findOne({ code: scope.scopeId }).lean().exec();
+          if (progDoc) {
+            if (effectiveMajorCode && progDoc.majorCode?.toUpperCase() === effectiveMajorCode) {
+              return true;
+            }
+            if (
+              effectiveFacultyCode &&
+              progDoc.facultyCode?.toUpperCase() === effectiveFacultyCode
+            ) {
+              return true;
+            }
+          }
         }
       }
     }
@@ -467,27 +539,53 @@ export class AuthorizationEngineService {
     }
 
     const activeDelegation = await this.delegationModel.findOne(query).lean().exec();
-    if (!activeDelegation) {
+    if (activeDelegation) {
+      // Apply Intersection Rule: delegation.permissions ⊆ basePermissions
+      const effective = calculateEffectivePermissions(
+        basePermissions,
+        activeDelegation.permissions,
+      );
+      if (!effective.includes(permissionCode)) {
+        return {
+          allowed: false,
+          effectivePermissions: effective,
+          reason: `Quyền ${permissionCode} không nằm trong phạm vi ủy quyền của tài nguyên này`,
+        };
+      }
+
       return {
-        allowed: false,
-        effectivePermissions: [],
-        reason: `Người phụ trách chưa được ủy quyền trên tài nguyên ${context.programCode ?? context.majorCode}`,
+        allowed: true,
+        effectivePermissions: effective,
       };
     }
 
-    // Apply Intersection Rule: delegation.permissions ⊆ basePermissions
-    const effective = calculateEffectivePermissions(basePermissions, activeDelegation.permissions);
-    if (!effective.includes(permissionCode)) {
-      return {
-        allowed: false,
-        effectivePermissions: effective,
-        reason: `Quyền ${permissionCode} không nằm trong phạm vi ủy quyền của tài nguyên này`,
-      };
+    // Direct assignment check: coordinator directly assigned via majorCodes, programIds, or facultyCodes
+    const normalizedMajor = context.majorCode?.toUpperCase();
+    const userMajors = (user.majorCodes ?? []).map((m) => m.toUpperCase());
+    const userFaculties = (user.facultyCodes ?? []).map((f) => f.toUpperCase());
+
+    if (normalizedMajor && userMajors.includes(normalizedMajor)) {
+      return { allowed: true, effectivePermissions: basePermissions };
+    }
+
+    if (context.programCode) {
+      const normalizedProgram = context.programCode.toUpperCase();
+      const program = await this.programModel.findOne({ code: normalizedProgram }).lean().exec();
+      if (program) {
+        const isAssigned =
+          (user.programIds && user.programIds.includes(program._id.toString())) ||
+          userMajors.includes(program.majorCode?.toUpperCase()) ||
+          userFaculties.includes(program.facultyCode?.toUpperCase());
+        if (isAssigned) {
+          return { allowed: true, effectivePermissions: basePermissions };
+        }
+      }
     }
 
     return {
-      allowed: true,
-      effectivePermissions: effective,
+      allowed: false,
+      effectivePermissions: [],
+      reason: `Người phụ trách chưa được ủy quyền trên tài nguyên ${context.programCode ?? context.majorCode}`,
     };
   }
 }

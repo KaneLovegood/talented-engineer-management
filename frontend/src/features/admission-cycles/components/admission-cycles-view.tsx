@@ -2,11 +2,16 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowUpDown,
   CalendarDays,
   CalendarPlus,
+  ChevronDown,
+  ChevronUp,
   Edit,
+  ExternalLink,
   Eye,
   FileText,
+  LayoutGrid,
   PlayCircle,
   Plus,
   RotateCcw,
@@ -19,6 +24,7 @@ import React, { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -36,6 +42,7 @@ import { programsQueryOptions } from '@/features/programs/hooks/programs.queries
 import { formatDateTime } from '@/lib/utils';
 
 const cycleStatusTabs = [
+  { icon: LayoutGrid, key: 'ALL', label: 'Tất cả' },
   { icon: FileText, key: 'DRAFT', label: 'Bản nháp' },
   { icon: PlayCircle, key: 'IN_PROGRESS', label: 'Đang diễn ra' },
   { icon: StopCircle, key: 'ENDED', label: 'Đã kết thúc' },
@@ -48,7 +55,8 @@ export function AdmissionCyclesView() {
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
-  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus>('IN_PROGRESS');
+  const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
+  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -65,8 +73,9 @@ export function AdmissionCyclesView() {
         cohort: selectedCohort === 'ALL' ? undefined : selectedCohort,
         limit: ITEMS_PER_PAGE,
         page,
+        programId: selectedProgram === 'ALL' ? undefined : selectedProgram,
         q: searchQuery.trim() || undefined,
-        status: activeTab,
+        status: activeTab === 'ALL' ? undefined : activeTab,
         type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
       },
       hasReadPermission,
@@ -76,15 +85,21 @@ export function AdmissionCyclesView() {
   const programs = programsQuery.data ?? [];
   const programMap = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
 
-  const currentYear = new Date().getFullYear();
+  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
+  const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
+
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
-    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-      set.add(`K${y}`);
-    }
     for (const p of programs) {
       if (p.entryCohortCode) {
-        set.add(p.entryCohortCode.trim().toUpperCase());
+        const val = p.entryCohortCode.trim().toUpperCase();
+        set.add(val.startsWith('K') ? val : `K${val}`);
+      }
+    }
+    for (const c of cycles) {
+      const match = c.name?.match(/K\d+/i);
+      if (match) {
+        set.add(match[0].toUpperCase());
       }
     }
     return Array.from(set).sort((a, b) => {
@@ -92,14 +107,11 @@ export function AdmissionCyclesView() {
       const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
       return numB - numA;
     });
-  }, [programs, currentYear]);
-
-  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
-  const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
+  }, [programs, cycles]);
 
   React.useEffect(() => {
     setPage(1);
-  }, [searchQuery, selectedCohort, activeTab, selectedType]);
+  }, [searchQuery, selectedCohort, selectedProgram, activeTab, selectedType]);
 
   React.useEffect(() => {
     if (page > totalPages && totalPages > 0) {
@@ -108,14 +120,73 @@ export function AdmissionCyclesView() {
   }, [page, totalPages]);
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) || selectedCohort !== 'ALL' || selectedType !== 'ALL';
+    Boolean(searchQuery.trim()) ||
+    selectedCohort !== 'ALL' ||
+    selectedProgram !== 'ALL' ||
+    selectedType !== 'ALL';
 
   const handleResetFilters = () => {
     setPage(1);
     setSearchQuery('');
     setSelectedCohort('ALL');
+    setSelectedProgram('ALL');
     setSelectedType('ALL');
   };
+
+  type CycleSortField = 'code' | 'name' | 'type' | 'cohort' | 'deadline' | 'status';
+  const [sortField, setSortField] = useState<CycleSortField>('deadline');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const handleSort = (field: CycleSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (field: CycleSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedCycles = useMemo(() => {
+    return [...cycles].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'code') {
+        const codeA = programMap.get(a.programId)?.code ?? '';
+        const codeB = programMap.get(b.programId)?.code ?? '';
+        cmp = codeA.localeCompare(codeB, 'vi');
+      } else if (sortField === 'name') {
+        cmp = a.name.localeCompare(b.name, 'vi');
+      } else if (sortField === 'type') {
+        cmp = (REVIEW_CYCLE_TYPE_LABELS[a.type] || a.type).localeCompare(
+          REVIEW_CYCLE_TYPE_LABELS[b.type] || b.type,
+          'vi',
+        );
+      } else if (sortField === 'cohort') {
+        const cA = programMap.get(a.programId)?.entryCohortCode ?? '';
+        const cB = programMap.get(b.programId)?.entryCohortCode ?? '';
+        cmp = cA.localeCompare(cB, 'vi');
+      } else if (sortField === 'deadline') {
+        const dateA = a.applicationEndAt ? new Date(a.applicationEndAt).getTime() : 0;
+        const dateB = b.applicationEndAt ? new Date(b.applicationEndAt).getTime() : 0;
+        cmp = dateA - dateB;
+      } else if (sortField === 'status') {
+        cmp = a.status.localeCompare(b.status);
+      }
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [cycles, sortField, sortDirection, programMap]);
 
   if (!hasReadPermission) {
     return <AccessDeniedView />;
@@ -124,108 +195,110 @@ export function AdmissionCyclesView() {
   const isLoading = cyclesQuery.isPending || programsQuery.isPending;
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <CalendarDays className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Đợt xét duyệt
-              </h1>
-            </div>
-          </div>
-
-          {hasCreatePermission && (
-            <Button
-              nativeButton={false}
-              render={<Link href="/dashboard/admission-cycles/new" />}
-              title="Tạo đợt xét duyệt"
-              aria-label="Tạo đợt xét duyệt"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <Plus className="size-5" />
-            </Button>
-          )}
-        </div>
-
-        {/* Top Navigation Tabs by cycle status */}
-        <div
-          className="border-line-strong flex overflow-x-auto border-b"
-          aria-label="Danh sách đợt xét duyệt"
-          role="tablist"
-        >
-          {cycleStatusTabs.map((statusTab) => {
-            const Icon = statusTab.icon;
-            const isSelected = activeTab === statusTab.key;
-            return (
-              <button
-                key={statusTab.key}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => {
-                  setPage(1);
-                  setActiveTab(statusTab.key);
-                }}
-                className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium whitespace-nowrap transition ${
-                  isSelected
-                    ? 'border-accent text-accent font-semibold'
-                    : 'text-fg-subtle hover:text-fg border-transparent'
-                }`}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {statusTab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Filter Card */}
-        <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
-            </span>
-            {isFilterActive && (
+        {/* Page Header */}
+        <PageHeader
+          icon={CalendarDays}
+          title="Đợt xét tuyển KSTN"
+          subtitle="Quản lý kế hoạch, chỉ tiêu và thời hạn các đợt tuyển sinh Kỹ sư Tài năng"
+          actions={
+            hasCreatePermission ? (
               <Button
-                type="button"
-                variant="ghost"
-                onClick={handleResetFilters}
-                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
+                nativeButton={false}
+                render={<Link href="/dashboard/admission-cycles/new" />}
+                title="Tạo đợt xét tuyển"
+                aria-label="Tạo đợt xét tuyển"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
               >
-                <RotateCcw className="size-3" />
-                Xóa bộ lọc
+                <Plus className="size-3.5" />
+                <span>Tạo đợt xét tuyển</span>
               </Button>
+            ) : null
+          }
+        />
+
+        {/* Unified Filter Card */}
+        <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist">
+              {cycleStatusTabs.map((statusTab) => {
+                const Icon = statusTab.icon;
+                const isSelected = activeTab === statusTab.key;
+                return (
+                  <button
+                    key={statusTab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setPage(1);
+                      setActiveTab(statusTab.key);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                      isSelected
+                        ? 'bg-accent text-white shadow-xs'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="size-3.5" aria-hidden="true" />
+                    <span>{statusTab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {isFilterActive && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
+              >
+                <RotateCcw className="size-3" /> Xóa bộ lọc
+              </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-4">
+            <div className="relative sm:col-span-2 lg:col-span-3">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
               />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm theo tên đợt, năm học, mã CT..."
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 outline-none"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
               />
             </div>
 
+            {/* Program Select */}
+            <div className="lg:col-span-3">
+              <select
+                value={selectedProgram}
+                onChange={(e) => setSelectedProgram(e.target.value)}
+                aria-label="Lọc theo chương trình"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả chương trình</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Cohort Select */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-3">
               <select
                 value={selectedCohort}
                 onChange={(e) => setSelectedCohort(e.target.value)}
                 aria-label="Lọc theo khóa"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả khóa</option>
                 {cohortOptions.map((c) => (
@@ -237,13 +310,13 @@ export function AdmissionCyclesView() {
             </div>
 
             {/* Cycle Type Select */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-3">
               <select
                 id="cycle-type-filter"
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
                 aria-label="Lọc theo loại đợt"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả loại đợt</option>
                 {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map((value) => (
@@ -268,23 +341,47 @@ export function AdmissionCyclesView() {
                     <th scope="col" className="w-12 px-4 py-3 text-center">
                       STT
                     </th>
-                    <th scope="col" className="w-36 px-4 py-3">
-                      Mã
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('code')}
+                      className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Mã {renderSortIcon('code')}
                     </th>
-                    <th scope="col" className="min-w-[220px] px-4 py-3">
-                      Tên
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('name')}
+                      className="group min-w-[220px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Tên {renderSortIcon('name')}
                     </th>
-                    <th scope="col" className="min-w-[140px] px-4 py-3">
-                      Loại đợt
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('type')}
+                      className="group min-w-[140px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Loại đợt {renderSortIcon('type')}
                     </th>
-                    <th scope="col" className="w-32 px-4 py-3">
-                      Khóa
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('cohort')}
+                      className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Khóa {renderSortIcon('cohort')}
                     </th>
-                    <th scope="col" className="w-40 px-4 py-3">
-                      Hạn nhận hồ sơ
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('deadline')}
+                      className="group w-40 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Hạn nhận hồ sơ {renderSortIcon('deadline')}
                     </th>
-                    <th scope="col" className="w-36 px-4 py-3">
-                      Trạng thái
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('status')}
+                      className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Trạng thái {renderSortIcon('status')}
                     </th>
                     <th scope="col" className="w-36 px-4 py-3 text-right">
                       Thao tác
@@ -292,7 +389,7 @@ export function AdmissionCyclesView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {cycles.map((cycle, index) => {
+                  {sortedCycles.map((cycle, index) => {
                     const program = programMap.get(cycle.programId);
                     const isSupplementary = cycle.roundNumber > 1;
                     const canEditCycle = hasUpdatePermission && cycle.status === 'DRAFT';
@@ -312,9 +409,20 @@ export function AdmissionCyclesView() {
 
                         {/* Mã chương trình */}
                         <td className="px-4 py-3.5">
-                          <span className="font-mono text-xs font-semibold text-slate-900">
-                            {program?.code ?? '—'}
-                          </span>
+                          {cycle.programId ? (
+                            <Link
+                              href={`/dashboard/programs/${cycle.programId}`}
+                              className="hover:text-accent inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-900 hover:underline"
+                              title="Xem chương trình KSTN"
+                            >
+                              <span>{program?.code ?? '—'}</span>
+                              <ExternalLink className="size-2.5 text-slate-400" />
+                            </Link>
+                          ) : (
+                            <span className="font-mono text-xs font-semibold text-slate-900">
+                              {program?.code ?? '—'}
+                            </span>
+                          )}
                         </td>
 
                         {/* Tên đợt xét duyệt */}

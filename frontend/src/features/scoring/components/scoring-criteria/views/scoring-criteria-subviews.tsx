@@ -4,8 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import {
   AlertTriangle,
+  ArrowUpDown,
   BookOpenCheck,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   Eye,
   Layers,
@@ -31,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -136,7 +140,7 @@ function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">{children}</div>
     </main>
   );
@@ -161,19 +165,12 @@ export function ScoringCriteriaCreateView({
 }) {
   return (
     <Page>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
-            <Plus className="size-4.5 sm:size-5" />
-          </div>
-          <div>
-            <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
-              Tạo bộ tiêu chí mới
-            </h1>
-          </div>
-        </div>
-        <BackButton onClick={onCancel} title="Quay lại danh sách" />
-      </div>
+      <PageHeader
+        backButton={<BackButton onClick={onCancel} title="Quay lại danh sách" />}
+        icon={Plus}
+        title="Tạo bộ tiêu chí mới"
+        subtitle="Thiết lập thông tin và cấu hình ban đầu cho bộ tiêu chí đánh giá"
+      />
       <RuleSetSetup
         initialSystemTemplateId={initialSystemTemplateId}
         initialTemplateKind={initialTemplateKind}
@@ -210,7 +207,7 @@ export function ScoringCriteriaManagerList({
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate?: (templateId: string) => void;
   topNav?: React.ReactNode;
-  statusTab?: RuleSetCardStatus;
+  statusTab?: RuleSetCardStatus | 'ALL';
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCohort, setSelectedCohort] = useState('ALL');
@@ -312,7 +309,7 @@ export function ScoringCriteriaManagerList({
   const visibleRuleSets = useMemo(() => {
     return rawRuleSets.filter((item) => {
       const cardStatus = getRuleSetCardStatus(item);
-      if (cardStatus !== statusTab) {
+      if (statusTab !== 'ALL' && cardStatus !== statusTab) {
         return false;
       }
 
@@ -358,6 +355,52 @@ export function ScoringCriteriaManagerList({
     setSelectedKind('ALL');
     setPage(1);
   };
+
+  type RuleSetSortField = 'cohort' | 'name' | 'kind' | 'version' | 'status';
+  const [sortField, setSortField] = useState<RuleSetSortField>('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleSort = (field: RuleSetSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (field: RuleSetSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedRuleSets = useMemo(() => {
+    return [...visibleRuleSets].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'cohort') {
+        cmp = (a.entryCohortCode ?? '').localeCompare(b.entryCohortCode ?? '', 'vi');
+      } else if (sortField === 'name') {
+        cmp = a.name.localeCompare(b.name, 'vi');
+      } else if (sortField === 'kind') {
+        cmp = (a.templateKind ?? '').localeCompare(b.templateKind ?? '');
+      } else if (sortField === 'version') {
+        const vA = a.latestVersion?.versionNumber ?? 0;
+        const vB = b.latestVersion?.versionNumber ?? 0;
+        cmp = vA - vB;
+      } else if (sortField === 'status') {
+        cmp = getRuleSetCardStatus(a).localeCompare(getRuleSetCardStatus(b));
+      }
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [visibleRuleSets, sortField, sortDirection]);
 
   const isSearching = ruleSetsQuery.isFetching;
   const isLoading = ruleSetsQuery.isPending;
@@ -509,28 +552,23 @@ export function ScoringCriteriaManagerList({
   return (
     <Page>
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <ClipboardList className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-              Tiêu chí đánh giá
-            </h1>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          {canCreate ? (
+      <PageHeader
+        icon={ClipboardList}
+        title="Tiêu chí đánh giá"
+        subtitle="Quản lý danh sách và cấu hình các bộ tiêu chí đánh giá Kỹ sư Tài năng"
+        actions={
+          canCreate ? (
             canManageSystemTemplates ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   type="button"
                   title="Tùy chọn tạo mới"
                   aria-label="Tùy chọn tạo mới"
-                  className="bg-accent hover:bg-accent-strong grid size-10 cursor-pointer place-items-center rounded-xl text-white shadow-xs transition-all"
+                  className="bg-accent hover:bg-accent-strong inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
                 >
-                  <Plus className="size-5" />
+                  <Plus className="size-3.5" />
+                  <span>Tạo mới</span>
+                  <ChevronDown className="size-3.5 opacity-80" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="bottom" align="end" className="w-56">
                   <DropdownMenuLabel>Tùy chọn tạo mới</DropdownMenuLabel>
@@ -550,42 +588,37 @@ export function ScoringCriteriaManagerList({
                 onClick={() => onCreate()}
                 title="Tạo bộ tiêu chí mới"
                 aria-label="Tạo bộ tiêu chí mới"
-                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
               >
-                <Plus className="size-5" />
+                <Plus className="size-3.5" />
+                <span>Tạo bộ tiêu chí</span>
               </Button>
             )
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
-      {topNav}
-
-      {/* Filter Card */}
-      <section className="mt-6 rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-            Bộ lọc tìm kiếm
-          </span>
+      {/* Unified Filter Card */}
+      <section className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {topNav}
           {isFilterActive && (
-            <Button
+            <button
               type="button"
-              variant="ghost"
               onClick={handleResetFilters}
-              className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
+              className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
             >
-              <RotateCcw className="size-3" />
-              Xóa bộ lọc
-            </Button>
+              <RotateCcw className="size-3" /> Xóa bộ lọc
+            </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
           {/* Search Input */}
           <div className="relative sm:col-span-2 lg:col-span-8">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
             />
             <input
               type="search"
@@ -596,7 +629,7 @@ export function ScoringCriteriaManagerList({
               }}
               placeholder="Tìm theo tên bộ tiêu chí, mã, ngành, khoa..."
               aria-label="Tìm kiếm bộ tiêu chí"
-              className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
+              className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
             />
           </div>
 
@@ -609,7 +642,7 @@ export function ScoringCriteriaManagerList({
                 setPage(1);
               }}
               aria-label="Lọc theo khóa áp dụng"
-              className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
             >
               <option value="ALL">Tất cả khóa</option>
               {cohortOptions.map((c) => (
@@ -629,7 +662,7 @@ export function ScoringCriteriaManagerList({
                 setPage(1);
               }}
               aria-label="Lọc theo loại tiêu chí"
-              className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
             >
               <option value="ALL">Tất cả loại bộ tiêu chí</option>
               <option value="ADMISSION">Tuyển đầu vào</option>
@@ -679,23 +712,43 @@ export function ScoringCriteriaManagerList({
                   <th scope="col" className="w-12 px-4 py-3 text-center">
                     STT
                   </th>
-                  <th scope="col" className="w-24 px-4 py-3">
-                    Khóa
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('cohort')}
+                    className="group w-24 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Khóa {renderSortIcon('cohort')}
                   </th>
-                  <th scope="col" className="min-w-[240px] px-4 py-3">
-                    Tên bộ tiêu chí
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('name')}
+                    className="group min-w-[240px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Tên bộ tiêu chí {renderSortIcon('name')}
                   </th>
                   <th scope="col" className="min-w-[180px] px-4 py-3">
                     Ngành / Khoa
                   </th>
-                  <th scope="col" className="w-36 px-4 py-3">
-                    Loại tiêu chí
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('kind')}
+                    className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Loại tiêu chí {renderSortIcon('kind')}
                   </th>
-                  <th scope="col" className="w-24 px-4 py-3 text-center">
-                    Phiên bản
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('version')}
+                    className="group w-24 cursor-pointer px-4 py-3 text-center select-none hover:bg-slate-100/70"
+                  >
+                    Phiên bản {renderSortIcon('version')}
                   </th>
-                  <th scope="col" className="w-32 px-4 py-3">
-                    Trạng thái
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('status')}
+                    className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Trạng thái {renderSortIcon('status')}
                   </th>
                   <th scope="col" className="w-32 px-4 py-3 text-right">
                     Thao tác
@@ -703,7 +756,7 @@ export function ScoringCriteriaManagerList({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {visibleRuleSets.map((ruleSet, index) => {
+                {sortedRuleSets.map((ruleSet, index) => {
                   const latestVersion = ruleSet.latestVersion;
                   const status = getRuleSetCardStatus(ruleSet);
                   const needsNewVersionToEdit =

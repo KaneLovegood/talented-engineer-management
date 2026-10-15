@@ -12,7 +12,6 @@ import {
   LoaderCircle,
   Menu,
   Pause,
-  PenTool,
   Play,
   Search,
   StopCircle,
@@ -35,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
-import { getReviewerApplications } from '@/features/achievements/api/achievements.api';
+import { getReviewerApplicationsPage } from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
   deleteAdmissionCycle,
@@ -52,7 +51,6 @@ import {
 import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
-  cycleApplicationsQueryOptions,
   cycleCreationOptionsQueryOptions,
   cycleEndSummaryQueryOptions,
   cycleRosterPreviewQueryOptions,
@@ -85,15 +83,13 @@ export function AdmissionCycleDetailView({
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
-  // Queries
+  // Queries. Chỉ cần tổng số hồ sơ của đợt (hiển thị badge + cảnh báo xóa)
+  // nên dùng query nhẹ limit 1 lấy total ở server, không tải full danh sách.
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
-  const cycleApplicationsQuery = useQuery(
-    cycleApplicationsQueryOptions(cycleId, hasReadPermission),
-  );
-  const reviewerAppsQuery = useQuery({
+  const reviewerAppsCountQuery = useQuery({
     enabled: hasReadPermission && Boolean(cycleId),
-    queryFn: () => getReviewerApplications(cycleId),
-    queryKey: ['reviewer', 'applications', cycleId],
+    queryFn: () => getReviewerApplicationsPage({ cycleId, limit: 1 }),
+    queryKey: ['reviewer', 'applications', cycleId, 'count', 'all'],
   });
   const programsQuery = useQuery(programsQueryOptions());
 
@@ -118,13 +114,8 @@ export function AdmissionCycleDetailView({
     ),
   );
 
-  const applications = useMemo(() => {
-    const reviewerList = reviewerAppsQuery.data ?? [];
-    if (reviewerList.length > 0) {
-      return reviewerList;
-    }
-    return cycleApplicationsQuery.data ?? [];
-  }, [reviewerAppsQuery.data, cycleApplicationsQuery.data]);
+  // Tổng số hồ sơ của đợt do server đếm (đã loại bản nháp), không tải list.
+  const applicationCount = reviewerAppsCountQuery.data?.total ?? 0;
 
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
   const isCoordinator = user?.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
@@ -385,7 +376,7 @@ export function AdmissionCycleDetailView({
 
   if (cycleQuery.isLoading) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét duyệt..." />
         </div>
@@ -395,7 +386,7 @@ export function AdmissionCycleDetailView({
 
   if (!cycle) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
@@ -417,17 +408,23 @@ export function AdmissionCycleDetailView({
   }
 
   return (
-    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1360px] space-y-5 px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
-              <Calendar className="size-4.5 sm:size-5" />
+        <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            {!isEditing && (
+              <BackButton
+                fallbackUrl="/dashboard/admission-cycles"
+                title="Quay lại danh sách đợt xét tuyển"
+              />
+            )}
+            <div className="bg-accent/10 text-accent grid size-8 shrink-0 place-items-center rounded-lg">
+              <Calendar className="size-4" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
+                <h1 className="text-base font-bold text-slate-900 sm:text-lg">
                   {isEditing ? 'Chỉnh sửa đợt xét duyệt' : 'Chi tiết đợt xét duyệt'}
                 </h1>
                 {isEditing ? (
@@ -476,8 +473,6 @@ export function AdmissionCycleDetailView({
 
           {!isEditing ? (
             <div key="view-mode-actions" className="flex shrink-0 items-center gap-2">
-              <BackButton key="btn-view-back" fallbackUrl="/dashboard/admission-cycles" />
-
               <DropdownMenu>
                 <DropdownMenuTrigger
                   type="button"
@@ -502,18 +497,11 @@ export function AdmissionCycleDetailView({
                   >
                     <Users className="size-4" aria-hidden="true" />
                     <span className="flex-1">Danh sách hồ sơ sinh viên</span>
-                    {applications.length > 0 && (
+                    {applicationCount > 0 && (
                       <span className="bg-accent/10 text-accent rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                        {applications.length}
+                        {applicationCount}
                       </span>
                     )}
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    onClick={() => router.push(`/dashboard/admission-cycles/${cycleId}/template`)}
-                  >
-                    <PenTool className="size-4" aria-hidden="true" />
-                    <span>Thiết kế mẫu đơn xét tuyển (Canvas)</span>
                   </DropdownMenuItem>
 
                   {((hasUpdatePermission && cycle.status === 'DRAFT') ||
@@ -624,25 +612,45 @@ export function AdmissionCycleDetailView({
                           isRosterCycle ? 'min-w-0 sm:col-span-1' : 'min-w-0 sm:col-span-2'
                         }
                       >
-                        <label
-                          className="block text-xs font-semibold text-slate-700 uppercase"
-                          htmlFor="cycle-program"
-                        >
-                          ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
-                        </label>
+                        <div className="flex items-center justify-between">
+                          <label
+                            className="block text-xs font-semibold text-slate-700 uppercase"
+                            htmlFor="cycle-program"
+                          >
+                            ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
+                          </label>
+                          {cycle.programId && (
+                            <Link
+                              href={`/dashboard/programs/${cycle.programId}`}
+                              className="text-accent hover:text-accent-strong inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+                            >
+                              <span>Đi đến chương trình</span>
+                              <ExternalLink className="size-3" />
+                            </Link>
+                          )}
+                        </div>
                         <div
                           title={
                             program
                               ? `${program.name} (${program.entryCohortCode})`
                               : cycle.programId
                           }
-                          className="bg-bg mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800"
+                          className="bg-bg mt-1.5 flex h-10 min-w-0 items-center justify-between rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800"
                         >
                           <span className="truncate">
                             {program
                               ? `${program.name} (${program.entryCohortCode})`
                               : cycle.programId}
                           </span>
+                          {cycle.programId && (
+                            <Link
+                              href={`/dashboard/programs/${cycle.programId}`}
+                              className="text-accent hover:text-accent-strong ml-2 shrink-0 p-1"
+                              title="Đi đến chương trình KSTN"
+                            >
+                              <ExternalLink className="size-3.5" />
+                            </Link>
+                          )}
                         </div>
                       </div>
 
@@ -1139,7 +1147,7 @@ export function AdmissionCycleDetailView({
               </div>
             ) : endSummaryQuery.data ? (
               <>
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
+                <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <div className="rounded-lg border border-slate-200/80 bg-white p-2">
                     <span className="block text-[11px] text-slate-500">Tổng số hồ sơ</span>
                     <span className="text-sm font-bold text-slate-900">
@@ -1147,32 +1155,13 @@ export function AdmissionCycleDetailView({
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">
-                      {cycle.type === 'ADMISSION'
-                        ? 'Đạt tiêu chuẩn'
-                        : cycle.type === 'PROMOTION'
-                          ? 'Duy trì'
-                          : 'Hoàn thành'}
-                    </span>
+                    <span className="block text-[11px] text-slate-500">Đã duyệt</span>
                     <span className="text-sm font-bold text-emerald-600">
-                      {cycle.type === 'ADMISSION'
-                        ? endSummaryQuery.data.admittedCount
-                        : cycle.type === 'PROMOTION'
-                          ? endSummaryQuery.data.continuingCount
-                          : endSummaryQuery.data.completedCount}
+                      {endSummaryQuery.data.totalCount - endSummaryQuery.data.pendingCount}
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">Không đạt / Buộc thôi</span>
-                    <span className="text-sm font-bold text-slate-600">
-                      {(endSummaryQuery.data.notAdmittedCount ?? 0) +
-                        (endSummaryQuery.data.removedCount ?? 0)}
-                    </span>
-                  </div>
-                  <div className="col-span-2 rounded-lg border border-slate-200/80 bg-white p-2 sm:col-span-3">
-                    <span className="block text-[11px] text-slate-500">
-                      Chưa kết luận / Đang bổ sung
-                    </span>
+                    <span className="block text-[11px] text-slate-500">Chưa duyệt</span>
                     <span
                       className={cn(
                         'text-sm font-bold',
@@ -1191,9 +1180,9 @@ export function AdmissionCycleDetailView({
                       <div>
                         <p className="font-semibold">Không thể kết thúc sớm!</p>
                         <p className="mt-0.5 leading-relaxed text-rose-700">
-                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa có kết luận cuối hoặc
-                          đang chờ bổ sung. Bạn phải xử lý xong toàn bộ hồ sơ trước khi có thể kết
-                          thúc đợt thủ công.
+                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa duyệt hoặc đang chờ bổ
+                          sung. Bạn phải xử lý xong toàn bộ hồ sơ trước khi có thể kết thúc đợt thủ
+                          công.
                         </p>
                       </div>
                     </div>
@@ -1202,10 +1191,15 @@ export function AdmissionCycleDetailView({
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <p className="leading-relaxed">
-                        Toàn bộ hồ sơ đã có kết luận cuối. Khi kết thúc đợt, hệ thống sẽ khóa tất cả
-                        thao tác nộp hồ sơ, bổ sung và duyệt. Đợt này sẽ không thể mở lại.
-                      </p>
+                      <div>
+                        <p className="font-semibold">Kết thúc đợt sẽ:</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5 leading-relaxed">
+                          <li>Không nhận hồ sơ mới nữa.</li>
+                          <li>Sinh viên vẫn được nộp lại / bổ sung minh chứng.</li>
+                          <li>Giảng viên vẫn có thể tiếp tục duyệt hồ sơ.</li>
+                          <li>Đợt không thể mở lại.</li>
+                        </ul>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1234,8 +1228,8 @@ export function AdmissionCycleDetailView({
           <div className="space-y-3 pt-2">
             <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-xs text-slate-700">
               <p className="font-semibold text-slate-800">
-                {applications.length > 0
-                  ? `Đợt xét tuyển này hiện có ${applications.length} hồ sơ sẽ bị xóa cùng với đợt.`
+                {applicationCount > 0
+                  ? `Đợt xét tuyển này hiện có ${applicationCount} hồ sơ sẽ bị xóa cùng với đợt.`
                   : 'Đợt xét tuyển này hiện chưa có hồ sơ nào.'}
               </p>
               <p className="mt-1 leading-relaxed text-slate-600">

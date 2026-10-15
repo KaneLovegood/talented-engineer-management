@@ -1,0 +1,361 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Connection, Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
+
+import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
+import type { ApplicationAchievementDocument } from '../../achievements/schemas/application-achievement.schema';
+import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
+import type { AchievementFileStorageService } from '../../achievements/services/achievement-file-storage.service';
+import type { AuthUser } from '../../auth/auth.types';
+import type { EnrollmentProgressionHistoryDocument } from '../../enrollments/schemas/enrollment-progression-history.schema';
+import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
+import type { ProgramDocument } from '../../programs/schemas/program.schema';
+import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../default-application-template';
+import type { CreateCycleDto } from '../dto/create-cycle.dto';
+import type { UpdateCycleDto } from '../dto/update-cycle.dto';
+import type { CycleAccess } from './cycle-access';
+import type { CycleAudit } from './cycle-audit';
+import type { CycleCriteriaScope } from './cycle-criteria-scope';
+import type { CycleLifecycle } from './cycle-lifecycle';
+import { mapCycle } from './cycle-mapper';
+
+/** Tạo / sửa / xóa đợt xét tuyển, tách từ program-cycles.service.ts (không đổi logic). */
+export class CycleMutations {
+  constructor(
+    private readonly connection: Connection,
+    private readonly cycleModel: Model<EvaluationCycleDocument>,
+    private readonly programModel: Model<ProgramDocument>,
+    private readonly applicationModel: Model<ApplicationDocument>,
+    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
+    private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
+    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
+    private readonly fileStorage: AchievementFileStorageService,
+    private readonly access: CycleAccess,
+    private readonly audit: CycleAudit,
+    private readonly criteriaScope: CycleCriteriaScope,
+    private readonly lifecycle: CycleLifecycle,
+  ) {}
+
+  async createCycle(user: AuthUser, dto: CreateCycleDto) {
+    const program = await this.access.requireManagedActiveProgram(user, dto.programId);
+    const type = dto.type ?? 'ADMISSION';
+    await this.criteriaScope.assertSelectableCriteria(
+      program,
+      dto.scoringRuleSetVersionId,
+      this.criteriaScope.toCriteriaTemplateKind(type),
+    );
+    this.lifecycle.assertSchedule(dto);
+    const session = await this.connection.startSession();
+    let created: EvaluationCycleDocument | undefined;
+    try {
+      await session.withTransaction(async () => {
+        const latest = await this.cycleModel
+          .findOne({ programId: program._id, academicYear: dto.academicYear, type })
+          .sort({ roundNumber: -1 })
+          .session(session)
+          .exec();
+        const [cycle] = await this.cycleModel.create(
+          [
+            {
+              _id: uuidv7(),
+              allowPaperSubmission: dto.allowPaperSubmission ?? true,
+              applicationEndAt: new Date(dto.applicationEndAt),
+              applicationStartAt: new Date(dto.applicationStartAt),
+              academicYear: dto.academicYear,
+              createdByUserId: user.id,
+              description: dto.description?.trim() || null,
+              eligibleUniversityYear: this.criteriaScope.isAdmissionLikeType(type)
+                ? (dto.eligibleUniversityYear ?? null)
+                : null,
+              minimumRequiredScore: dto.minimumRequiredScore ?? null,
+              name: dto.name.trim(),
+              programId: program._id,
+              quota: dto.quota ?? null,
+              reviewEndAt: new Date(dto.reviewEndAt ?? dto.applicationEndAt),
+              reviewStartAt: new Date(dto.reviewStartAt ?? dto.applicationStartAt),
+              roundNumber: (latest?.roundNumber ?? 0) + 1,
+              scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
+              applicationFormTemplate: DEFAULT_KSTN_TEMPLATE_CONFIG,
+              rosterLockKey: null,
+              status: 'DRAFT',
+              type,
+            },
+          ],
+          { session },
+        );
+        await this.audit.createAudit(
+          user,
+          'CREATE',
+          cycle._id,
+          null,
+          mapCycle(cycle),
+          null,
+          session,
+        );
+        created = cycle;
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Đợt xét duyệt cùng số đợt đã tồn tại.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return mapCycle(created!);
+  }
+
+  async updateCycle(user: AuthUser, cycleId: string, dto: UpdateCycleDto) {
+    const cycle = await this.access.requireManagedCycle(user, cycleId);
+    const requestedStatus = dto.status;
+    const isReplacingCriteria =
+      Boolean(dto.scoringRuleSetVersionId) &&
+      dto.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId;
+    if (isReplacingCriteria && cycle.status !== 'DRAFT') {
+      throw new ConflictException({
+        code: 'CYCLE_CRITERIA_LOCKED',
+        message:
+          'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Hãy dừng đợt và tạo lại với bộ tiêu chí mới.',
+      });
+    }
+    if (cycle.status === 'ENDED' || cycle.applicationEndAt.getTime() <= Date.now()) {
+      throw new ConflictException('Không thể chỉnh sửa đợt đã công bố.');
+    }
+    if (dto.programId && dto.programId !== cycle.programId) {
+      throw new BadRequestException('Không thể đổi chương trình của đợt xét duyệt.');
+    }
+    if (dto.type && dto.type !== cycle.type) {
+      throw new BadRequestException('Không thể đổi loại của đợt xét duyệt.');
+    }
+    if (isReplacingCriteria) {
+      if (dto.currentScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId) {
+        throw new ConflictException({
+          code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
+          message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
+        });
+      }
+      if (!dto.replacementReason?.trim()) {
+        throw new BadRequestException('Phải nhập lý do thay bộ tiêu chí.');
+      }
+      const program = await this.programModel.findById(cycle.programId).lean().exec();
+      if (!program) {
+        throw new NotFoundException('Không tìm thấy chương trình của đợt xét duyệt.');
+      }
+      await this.criteriaScope.assertSelectableCriteria(
+        program,
+        dto.scoringRuleSetVersionId!,
+        this.criteriaScope.toCriteriaTemplateKind(cycle.type),
+      );
+    }
+    const update = this.lifecycle.cycleUpdate(dto);
+    delete update.programId;
+    delete update.type;
+    if (
+      cycle.status === 'IN_PROGRESS' &&
+      Object.keys(update).some((key) => key !== 'description')
+    ) {
+      throw new ConflictException('Đợt đang diễn ra chỉ có thể sửa mô tả.');
+    }
+    if (!this.criteriaScope.isAdmissionLikeType(cycle.type)) {
+      delete update.eligibleUniversityYear;
+    }
+    const session = await this.connection.startSession();
+    let updated: EvaluationCycleDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
+        if (!currentCycle) {
+          throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        }
+        if (currentCycle.applicationEndAt.getTime() <= Date.now()) {
+          throw new ConflictException({ code: 'CYCLE_DEADLINE_PASSED' });
+        }
+        if (dto.programId && dto.programId !== currentCycle.programId) {
+          throw new BadRequestException('Không thể đổi chương trình của đợt xét duyệt.');
+        }
+        if (dto.type && dto.type !== currentCycle.type) {
+          throw new BadRequestException('Không thể đổi loại của đợt xét duyệt.');
+        }
+        if (isReplacingCriteria && currentCycle.status !== 'DRAFT') {
+          throw new ConflictException({
+            code: 'CYCLE_CRITERIA_LOCKED',
+            message:
+              'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Hãy dừng đợt và tạo lại với bộ tiêu chí mới.',
+          });
+        }
+        if (currentCycle.status !== cycle.status) {
+          throw new ConflictException({
+            code: 'CYCLE_STATUS_CONFLICT',
+            currentStatus: currentCycle.status,
+            message: 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
+          });
+        }
+        if (
+          currentCycle.status === 'IN_PROGRESS' &&
+          Object.keys(update).some((key) => key !== 'description')
+        ) {
+          throw new ConflictException('Đợt đang diễn ra chỉ có thể sửa mô tả.');
+        }
+        if (
+          isReplacingCriteria &&
+          currentCycle.scoringRuleSetVersionId !== dto.currentScoringRuleSetVersionId
+        ) {
+          throw new ConflictException({
+            code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
+            message: 'Trạng thái hoặc bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
+          });
+        }
+        if (isReplacingCriteria) {
+          const program = await this.programModel
+            .findById(currentCycle.programId)
+            .session(session)
+            .lean()
+            .exec();
+          if (!program) {
+            throw new NotFoundException('Không tìm thấy chương trình của đợt xét duyệt.');
+          }
+          await this.criteriaScope.assertSelectableCriteria(
+            program,
+            dto.scoringRuleSetVersionId!,
+            this.criteriaScope.toCriteriaTemplateKind(currentCycle.type),
+            session,
+          );
+        }
+
+        this.lifecycle.assertSchedule({ ...currentCycle.toObject(), ...dto });
+
+        updated = currentCycle;
+        if (Object.keys(update).length > 0 || isReplacingCriteria) {
+          const cycleUpdate: Record<string, unknown> = { $set: update };
+          if (isReplacingCriteria) {
+            cycleUpdate.$push = {
+              scoringRuleSetVersionHistory: {
+                versionId: currentCycle.scoringRuleSetVersionId,
+                replacedAt: new Date(),
+                replacedByUserId: user.id,
+                reason: dto.replacementReason!.trim(),
+              },
+            };
+          }
+          updated = await this.cycleModel.findOneAndUpdate(
+            { _id: cycleId, status: currentCycle.status, applicationEndAt: { $gt: new Date() } },
+            cycleUpdate,
+            { returnDocument: 'after', session },
+          );
+          if (!updated) {
+            throw new ConflictException({
+              code: 'CYCLE_STATUS_CONFLICT',
+              message: 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
+            });
+          }
+        }
+        if (requestedStatus && requestedStatus !== currentCycle.status) {
+          updated = await this.lifecycle.applyStatusTransition(
+            user,
+            updated!,
+            requestedStatus,
+            session,
+          );
+        }
+        await this.audit.createAudit(
+          user,
+          isReplacingCriteria ? 'REPLACE_SCORING_VERSION' : 'UPDATE',
+          cycleId,
+          mapCycle(cycle),
+          mapCycle(updated!),
+          isReplacingCriteria ? dto.replacementReason!.trim() : null,
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException({
+          code: 'PROGRAM_ROSTER_CYCLE_ALREADY_ACTIVE',
+          message:
+            'Chương trình đã có một đợt xét lên lớp hoặc hoàn thành đang hoạt động. Hãy kết thúc đợt đó trước.',
+        });
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return mapCycle(updated!);
+  }
+
+  async deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {
+    const cycle = await this.access.requireManagedCycle(user, cycleId);
+    if (!user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'SYSTEM_ADMINISTRATOR')) {
+      throw new ForbiddenException('Bạn không có quyền xóa đợt xét tuyển này.');
+    }
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && !adminReason?.trim()) {
+      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
+    }
+    const session = await this.connection.startSession();
+    let paperFormFileIds: string[] = [];
+    try {
+      await session.withTransaction(async () => {
+        const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
+        if (!currentCycle) {
+          throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        }
+        const [enrollmentCount, progressionCount] = await Promise.all([
+          this.enrollmentModel.countDocuments({ entryCycleId: cycleId }).session(session).exec(),
+          this.progressionHistoryModel
+            .countDocuments({ evaluationCycleId: cycleId })
+            .session(session)
+            .exec(),
+        ]);
+        const applications = await this.applicationModel
+          .find({ evaluationCycleId: cycleId })
+          .select({ _id: 1, paperFormFileId: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        if (
+          currentCycle.status === 'ENDED' ||
+          currentCycle.applicationEndAt.getTime() <= Date.now() ||
+          applications.length ||
+          enrollmentCount ||
+          progressionCount
+        ) {
+          throw new ConflictException({
+            applicationCount: applications.length,
+            code: 'CYCLE_DELETE_REQUIRES_PROGRAM_DELETE',
+            programId: currentCycle.programId,
+            message:
+              'Đợt đã phát sinh lịch sử và không thể xóa riêng. Muốn xóa lịch sử này cần xóa chương trình chứa đợt.',
+            status: currentCycle.status,
+          });
+        }
+        const applicationIds = applications.map((application) => application._id);
+        paperFormFileIds = applications.flatMap((application) =>
+          application.paperFormFileId ? [application.paperFormFileId] : [],
+        );
+        await this.applicationAchievementModel.deleteMany(
+          { applicationId: { $in: applicationIds } },
+          { session },
+        );
+        await this.applicationModel.deleteMany({ evaluationCycleId: cycleId }, { session });
+        await this.cycleModel.findByIdAndDelete(cycleId, { session });
+        await this.audit.createAudit(
+          user,
+          'DELETE',
+          cycleId,
+          mapCycle(currentCycle),
+          null,
+          adminReason?.trim() || null,
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    await this.fileStorage.removeUnreferencedFiles(paperFormFileIds);
+    return null;
+  }
+}

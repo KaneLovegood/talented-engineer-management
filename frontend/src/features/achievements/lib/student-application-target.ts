@@ -10,7 +10,7 @@ export function studentApplicationCurrentHref(cycleId: string): string {
 }
 
 export function resolveStudentApplicationTarget(input: {
-  applications: Array<{ cycleId: string; id: string | null }>;
+  applications: Array<{ cycleId: string; id: string | null; status?: string }>;
   cycleId: string | null;
   id: string | null;
   isPending: boolean;
@@ -23,9 +23,13 @@ export function resolveStudentApplicationTarget(input: {
     const match = input.applications.find(
       (application) => application.id?.toLowerCase() === normalizedId,
     );
-    return match?.id
-      ? { applicationId: match.id, cycleId: match.cycleId, kind: 'HISTORY' }
-      : { kind: 'NOT_FOUND' };
+    if (!match?.id) {
+      return { kind: 'NOT_FOUND' };
+    }
+    if (match.status === 'DRAFT') {
+      return { cycleId: match.cycleId, kind: 'CURRENT' };
+    }
+    return { applicationId: match.id, cycleId: match.cycleId, kind: 'HISTORY' };
   }
   if (input.cycleId) {
     return { cycleId: input.cycleId, kind: 'CURRENT' };

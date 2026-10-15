@@ -148,8 +148,9 @@ export function StudentApplicationCriteriaTab({
     const isAppFinalized =
       selectedApp.status === 'APPROVED' ||
       selectedApp.status === 'REJECTED' ||
-      selectedApp.status === 'SCORED' ||
-      selectedApp.status === 'PUBLISHED';
+      selectedApp.status === 'CLASS_ASSIGNED' ||
+      selectedApp.status === 'CONTINUED' ||
+      selectedApp.status === 'COMPLETED';
 
     let reviewedCount = 0;
     for (const sel of selections) {
@@ -216,7 +217,7 @@ export function StudentApplicationCriteriaTab({
         </div>
       )}
 
-      {/* 3. Bảng kết quả thẩm định theo tiêu chí xét tuyển (Compact Accordion) */}
+      {/* 3. Bảng kết quả duyệt theo tiêu chí xét tuyển (Compact Accordion) */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {/* Header bar: Tiêu đề + Tiến độ thẩm định + Nút mở rộng tất cả */}
         <div className="bg-bg flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
@@ -311,8 +312,9 @@ export function StudentApplicationCriteriaTab({
                 const isAppFinalized =
                   selectedApp.status === 'APPROVED' ||
                   selectedApp.status === 'REJECTED' ||
-                  selectedApp.status === 'SCORED' ||
-                  selectedApp.status === 'PUBLISHED';
+                  selectedApp.status === 'CLASS_ASSIGNED' ||
+                  selectedApp.status === 'CONTINUED' ||
+                  selectedApp.status === 'COMPLETED';
 
                 const hasRejectedItem = itemStatuses.includes('REJECTED');
                 const hasSupplementItem = itemStatuses.includes('NEEDS_SUPPLEMENT');
@@ -320,8 +322,9 @@ export function StudentApplicationCriteriaTab({
                   (itemStatuses.length > 0 &&
                     itemStatuses.every((s: string) => s === 'APPROVED')) ||
                   ((selectedApp.status === 'APPROVED' ||
-                    selectedApp.status === 'SCORED' ||
-                    selectedApp.status === 'PUBLISHED') &&
+                    selectedApp.status === 'CLASS_ASSIGNED' ||
+                    selectedApp.status === 'CONTINUED' ||
+                    selectedApp.status === 'COMPLETED') &&
                     critScore !== undefined &&
                     critScore !== null &&
                     Number(critScore) > 0);

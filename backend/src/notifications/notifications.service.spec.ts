@@ -9,6 +9,8 @@ const mockNotificationModel = () => ({
   countDocuments: jest.fn(),
   updateOne: jest.fn(),
   updateMany: jest.fn(),
+  deleteOne: jest.fn(),
+  deleteMany: jest.fn(),
 });
 
 const mockAuthUserModel = () => ({
@@ -448,7 +450,7 @@ describe('NotificationsService', () => {
         }),
       });
 
-      await service.notifyApplicationApproved('app-1', 8.5, 'ADMITTED');
+      await service.notifyApplicationApproved('app-1', 8.5);
 
       expect(authUsers.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -474,9 +476,7 @@ describe('NotificationsService', () => {
         }),
       });
 
-      await expect(
-        service.notifyApplicationApproved('app-1', 8.5, 'ADMITTED'),
-      ).resolves.toBeUndefined();
+      await expect(service.notifyApplicationApproved('app-1', 8.5)).resolves.toBeUndefined();
     });
   });
 
@@ -565,6 +565,27 @@ describe('NotificationsService', () => {
       expect(notifications.countDocuments).toHaveBeenCalledWith({
         recipientUserId: 'user-1',
         read: false,
+      });
+    });
+
+    it('deletes a notification', async () => {
+      const { service, notifications } = createService();
+      notifications.deleteOne = jest.fn().mockResolvedValue({ deletedCount: 1 });
+
+      await service.deleteNotification(mockUser, 'notif-1');
+      expect(notifications.deleteOne).toHaveBeenCalledWith({
+        _id: 'notif-1',
+        recipientUserId: 'user-1',
+      });
+    });
+
+    it('deletes all notifications for user', async () => {
+      const { service, notifications } = createService();
+      notifications.deleteMany = jest.fn().mockResolvedValue({ deletedCount: 5 });
+
+      await service.deleteAllNotifications(mockUser);
+      expect(notifications.deleteMany).toHaveBeenCalledWith({
+        recipientUserId: 'user-1',
       });
     });
   });

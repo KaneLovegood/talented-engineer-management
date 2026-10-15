@@ -16,10 +16,15 @@ export function isRoleCode(value: unknown): value is RoleCode {
 }
 
 export interface AuthUserRecord {
-  avatarStorageKey?: string;
-  avatarUrl?: string;
+  avatarStorageKey?: string | null;
+  avatarUrl?: string | null;
   createdAt?: string;
+  /** @deprecated Alias of `institutionalEmail` — prefer the canonical field. */
   email: string;
+  /** Canonical email; `email` mirrors this value for backward compatibility. */
+  institutionalEmail?: string;
+  /** Alias of `name` (canonical) for backward compatibility. */
+  displayName?: string;
   facultyCodes?: string[];
   id: string;
   institutionalCode: string;
@@ -27,14 +32,22 @@ export interface AuthUserRecord {
   name: string;
   passwordHash?: string;
   programIds?: string[];
+  /** @deprecated Single-role alias — prefer `roleCodes`. */
   role?: string;
+  /** Canonical multi-role view; mirrors `role` when only one role exists. */
+  roleCodes?: RoleCode[];
   status: 'ACTIVE' | 'DISABLED';
 }
 
 export interface AuthUser {
   avatarUrl?: string | null;
   createdAt: string | null;
+  /** @deprecated Alias of `institutionalEmail` — prefer the canonical field. */
   email: string;
+  /** Canonical email; `email` mirrors this value for backward compatibility. */
+  institutionalEmail?: string;
+  /** Alias of `name` (canonical) for backward compatibility. */
+  displayName?: string;
   facultyCodes: string[];
   id: string;
   institutionalCode: string;
@@ -43,6 +56,8 @@ export interface AuthUser {
   permissions?: string[];
   programIds: string[];
   roleCodes: RoleCode[];
+  /** @deprecated Single-role alias (first entry of `roleCodes`) — prefer `roleCodes`. */
+  role?: RoleCode;
 }
 
 export interface JwtPayload {

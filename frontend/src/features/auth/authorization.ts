@@ -50,7 +50,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/reviewer-assignments',
-    requiredPermission: 'APPLICATION_APPROVE',
+    requiredPermission: 'PROGRAM_CYCLE_READ',
     roles: STAFF_ROLES,
   },
   {
@@ -83,7 +83,17 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
+    path: '/dashboard/admission-cycles/new',
+    requiredPermission: 'PROGRAM_CYCLE_CREATE',
+    roles: STAFF_ROLES,
+  },
+  {
     path: '/dashboard/admission-cycles',
+    requiredPermission: 'PROGRAM_CYCLE_READ',
+    roles: STAFF_ROLES,
+  },
+  {
+    path: '/dashboard/final-results',
     requiredPermission: 'PROGRAM_CYCLE_READ',
     roles: STAFF_ROLES,
   },
@@ -169,8 +179,59 @@ export function canAccessDashboardPath(
 
   // Pure RBAC for staff roles
   if (Array.isArray(userPermissions)) {
+    if (permission.path === '/dashboard/final-results') {
+      return (
+        userPermissions.includes('PROGRAM_CYCLE_READ') ||
+        userPermissions.includes('PROGRAM_APPROVE')
+      );
+    }
     return userPermissions.includes(permission.requiredPermission);
   }
 
   return false;
+}
+
+/**
+ * Determine if a user with the given roleCodes can optimistically access a dashboard route
+ * before permissions have been loaded (used by proxy middleware for early routing).
+ * Full permission-level security is enforced by DashboardRouteBoundary once the session loads.
+ */
+export function canRoleAccessDashboardPath(
+  roleCodes: readonly RoleCode[] | readonly string[],
+  pathname: string,
+): boolean {
+  if (!roleCodes || roleCodes.length === 0) {
+    return false;
+  }
+
+  const isStudent = roleCodes.includes('STUDENT');
+
+  if (isStudent) {
+    const studentAllowedPaths = [
+      '/dashboard',
+      '/dashboard/profile',
+      '/dashboard/settings',
+      '/dashboard/cycles',
+      '/dashboard/applications',
+      '/dashboard/achievements',
+      '/dashboard/achievements/declare',
+      '/dashboard/my-class',
+      '/dashboard/my-class/members',
+    ];
+    return studentAllowedPaths.some((p) =>
+      p === '/dashboard' ? pathname === p : pathname === p || pathname.startsWith(`${p}/`),
+    );
+  }
+
+  const permission = PAGE_PERMISSIONS.find((candidate) => matchesPage(pathname, candidate));
+  if (!permission) {
+    return false;
+  }
+
+  // If a role restriction is specified
+  if (permission.roles && permission.roles.length > 0) {
+    return roleCodes.some((r) => (permission.roles as readonly string[]).includes(r));
+  }
+
+  return true;
 }

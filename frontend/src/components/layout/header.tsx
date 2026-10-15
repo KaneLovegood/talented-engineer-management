@@ -44,7 +44,7 @@ export function DashboardHeader({
   }, []);
 
   return (
-    <header className="border-line bg-bg fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-3.5 shadow-sm transition-[padding-left] duration-200 sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)+1.5rem)]">
+    <header className="border-line bg-bg fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-3.5 shadow-sm transition-[padding-left] duration-200 sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)_+_1.5rem)]">
       {/* Mobile Menu Toggle & Branding */}
       <div className="flex items-center gap-2.5 lg:hidden">
         <button

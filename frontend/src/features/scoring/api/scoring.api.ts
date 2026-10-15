@@ -12,6 +12,7 @@ import type {
   ReusableCriteriaListResponse,
   ReusableSourceListResponse,
   ReusableSourceVersionsResponse,
+  RuleSetFormTemplateResponse,
   RuleSetListParams,
   RuleSetVersion,
   ScoringRuleSet,
@@ -20,6 +21,7 @@ import type {
   UpdateCriterionTemplateInput,
   UpdateRuleSetInput,
 } from '@/features/scoring/types/scoring.types';
+import { getApiErrorMessage } from '@/lib/api-error';
 
 export async function listCriterionTemplates(): Promise<CriterionTemplateResponse[]> {
   return (await apiClient.get<CriterionTemplateResponse[]>('/scoring/criterion-templates')).data;
@@ -87,6 +89,28 @@ export async function updateRuleSet(
   input: UpdateRuleSetInput,
 ): Promise<ScoringRuleSet> {
   return (await apiClient.put<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}`, input)).data;
+}
+
+export async function getRuleSetFormTemplate(
+  ruleSetId: string,
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.get<RuleSetFormTemplateResponse>(
+      `/scoring/rule-sets/${ruleSetId}/form-template`,
+    )
+  ).data;
+}
+
+export async function updateRuleSetFormTemplate(
+  ruleSetId: string,
+  template: RuleSetFormTemplateResponse['applicationFormTemplate'],
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.put<RuleSetFormTemplateResponse>(
+      `/scoring/rule-sets/${ruleSetId}/form-template`,
+      { applicationFormTemplate: template ?? { blocks: [] } },
+    )
+  ).data;
 }
 
 export async function listSystemTemplates(): Promise<SystemScoringTemplate[]> {
@@ -292,5 +316,7 @@ export function scoringErrorMessage(error: unknown): string {
   if (Array.isArray(body?.message)) {
     return body.message.join(' ');
   }
-  return body?.message ?? 'Không thể kết nối đến máy chủ.';
+  return typeof body?.message === 'string' && body.message.trim()
+    ? body.message
+    : getApiErrorMessage(error);
 }

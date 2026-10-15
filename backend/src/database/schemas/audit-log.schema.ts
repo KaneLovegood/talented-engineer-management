@@ -11,6 +11,7 @@ export class AuditLogEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
+  /** Canonical actor field (*UserId convention) for audit_logs. */
   @Prop({ index: true, required: true, type: String })
   actorUserId!: string;
 

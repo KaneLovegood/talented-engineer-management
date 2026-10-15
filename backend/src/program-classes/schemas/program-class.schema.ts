@@ -19,6 +19,12 @@ export class ProgramClassEntity {
   @Prop({ index: true, required: true, type: String })
   programId!: string;
 
+  @Prop({ default: false, type: Boolean })
+  isAnnounced?: boolean;
+
+  @Prop({ type: Date })
+  announcedAt?: Date | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

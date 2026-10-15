@@ -342,6 +342,21 @@ describe('AuthService avatar management', () => {
       'avatars/database-user-id-12345.png',
     );
   });
+
+  it('cleans up stale avatar keys and throws NotFoundException when MinIO object is missing', async () => {
+    const { minioStorageService, service, usersRepository } = createSubject();
+    usersRepository.findById.mockResolvedValue({
+      ...databaseUser,
+      avatarStorageKey: 'avatars/database-user-id-12345.png',
+    });
+    minioStorageService.getFileStream.mockRejectedValue(new NotFoundException('Key not found'));
+
+    await expect(service.getAvatarStream('database-user-id')).rejects.toThrow(NotFoundException);
+    expect(usersRepository.updateUser).toHaveBeenCalledWith('database-user-id', {
+      avatarStorageKey: null,
+      avatarUrl: null,
+    });
+  });
 });
 
 describe('AuthService account lock & token blacklist', () => {

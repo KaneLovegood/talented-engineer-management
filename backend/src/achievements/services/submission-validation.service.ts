@@ -1,0 +1,233 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { type ClientSession, Model } from 'mongoose';
+
+import { scoreAchievement } from '../../scoring/criterion-scoring';
+import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
+import {
+  type AchievementFileDocument,
+  AchievementFileEntity,
+} from '../schemas/achievement-file.schema';
+import { type FileDocument, FileEntity } from '../schemas/file.schema';
+
+export interface SubmissionLineInput {
+  achievementSnapshot: Record<string, unknown>;
+  contentFingerprint: string;
+  criterionCode: string;
+  sourceAchievementId: string;
+}
+
+/**
+ * Validate từng khai báo trong bản nộp (trong transaction): schema trường
+ * bắt buộc, tệp minh chứng với hình thức ONLINE và khớp quy tắc tính điểm
+ * khi policy là SUBMITTED_ONLY. Được ApplicationSubmitService gọi.
+ */
+@Injectable()
+export class SubmissionValidationService {
+  constructor(
+    @InjectModel(AchievementFileEntity.name)
+    private readonly achievementFileModel: Model<AchievementFileDocument>,
+    @InjectModel(FileEntity.name)
+    private readonly fileModel: Model<FileDocument>,
+  ) {}
+
+  async validateSubmissionLines(input: {
+    policy: string;
+    profile: EvaluationCriterionDocument[];
+    session: ClientSession;
+    submissionLines: SubmissionLineInput[];
+    submissionMethod: string;
+    userId: string;
+  }): Promise<void> {
+    const { policy, profile, session, submissionLines, submissionMethod, userId } = input;
+    // Pre-fetch files for ONLINE submissions in batch to eliminate N+1 queries
+    const linkAchievementFilesBySourceId = new Map<string, Array<{ fileId: string }>>();
+    const validFileIdSet = new Set<string>();
+
+    if (submissionMethod === 'ONLINE' && typeof this.achievementFileModel?.find === 'function') {
+      const allSourceIds = [
+        ...new Set(
+          submissionLines
+            .map((l: any) => l.sourceAchievementId)
+            .filter((id: any): id is string => Boolean(id)),
+        ),
+      ];
+      if (allSourceIds.length > 0) {
+        const allLinkFiles = await this.achievementFileModel
+          .find({ achievementId: { $in: allSourceIds }, deletedAt: null })
+          .session(session)
+          .lean()
+          .exec();
+
+        for (const lf of allLinkFiles || []) {
+          const list = linkAchievementFilesBySourceId.get(lf.achievementId) || [];
+          list.push(lf as any);
+          linkAchievementFilesBySourceId.set(lf.achievementId, list);
+        }
+
+        const allFileIds = [...new Set((allLinkFiles || []).map((lf: any) => lf.fileId))];
+        if (allFileIds.length > 0) {
+          const validFiles = await this.fileModel
+            .find({
+              _id: { $in: allFileIds },
+              deletedAt: null,
+              $or: [{ uploadedByUserId: userId }, { uploadedBy: userId }],
+            })
+            .session(session)
+            .lean()
+            .exec();
+
+          for (const vf of validFiles || []) {
+            validFileIdSet.add(vf._id);
+          }
+        }
+      }
+    }
+
+    // Validate each declaration being submitted (bản nháp đã khóa, không
+    // phải bản đã nộp cũ).
+    for (const link of submissionLines) {
+      const criterion = profile.find((c) => c.code === link.criterionCode);
+      if (!criterion) {
+        throw new BadRequestException({
+          code: 'CRITERION_NOT_FOUND',
+          criterionCode: link.criterionCode,
+          message: `Tiêu chí ${link.criterionCode} không thuộc đợt xét tuyển.`,
+        });
+      }
+
+      const snapshot = (link.achievementSnapshot || {}) as any;
+      const attrs = (snapshot.attributes || {}) as Record<string, any>;
+
+      if (criterion.code === 'SCIENTIFIC_PUBLICATION') {
+        const authorRoleField = (criterion.inputSchema || []).find(
+          (field) => field.key.trim().toUpperCase() === 'AUTHOR_ROLE',
+        );
+        const selectedAuthorRoles = authorRoleField ? attrs[authorRoleField.key] : undefined;
+        const authorRoles = Array.isArray(selectedAuthorRoles)
+          ? selectedAuthorRoles.map((role) => String(role).trim().toLocaleLowerCase('vi'))
+          : selectedAuthorRoles
+            ? [String(selectedAuthorRoles).trim().toLocaleLowerCase('vi')]
+            : [];
+        if (
+          authorRoles.some((role) => role.includes('đồng tác giả')) &&
+          authorRoles.some((role) => role.includes('tác giả liên hệ'))
+        ) {
+          throw new BadRequestException({
+            code: 'CRITERION_DECLARATION_INVALID',
+            criterionCode: criterion.code,
+            criterionName: criterion.name,
+            fieldKey: authorRoleField?.key ?? 'AUTHOR_ROLE',
+            fieldLabel: authorRoleField?.label ?? 'Vai trò tác giả',
+            message: 'Vai trò Đồng tác giả không được chọn đồng thời với Tác giả liên hệ.',
+          });
+        }
+      }
+
+      // 1. Schema check: required fields must be present and non-empty
+      // File fields are uploaded via a separate endpoint and stored as
+      // achievement-file links, never inside snapshot.attributes. They are
+      // validated by the evidence check in step 2 below, so they must be
+      // skipped here to avoid a misleading CRITERION_DECLARATION_INVALID.
+      for (const field of criterion.inputSchema || []) {
+        if (field.type === 'file') {
+          continue;
+        }
+        if (field.required) {
+          const valByKey = attrs[field.key];
+          const valByMapsTo = field.mapsTo ? attrs[field.mapsTo] : undefined;
+          let isSatisfied =
+            (valByKey !== undefined && valByKey !== null && String(valByKey).trim() !== '') ||
+            (valByMapsTo !== undefined &&
+              valByMapsTo !== null &&
+              String(valByMapsTo).trim() !== '');
+
+          if (!isSatisfied) {
+            if (
+              (field.mapsTo === 'GPA' ||
+                field.mapsTo === 'CONDUCT_SCORE' ||
+                field.key === 'GPA' ||
+                field.key === 'CONDUCT_SCORE') &&
+              snapshot.numericValue !== null &&
+              snapshot.numericValue !== undefined &&
+              snapshot.numericValue !== ''
+            ) {
+              isSatisfied = true;
+            } else if (
+              (field.mapsTo === 'CERTIFICATE_TYPE' || field.mapsTo === 'AWARD_RANK') &&
+              snapshot.level &&
+              String(snapshot.level).trim() !== ''
+            ) {
+              isSatisfied = true;
+            }
+          }
+
+          if (!isSatisfied) {
+            throw new BadRequestException({
+              code: 'CRITERION_DECLARATION_INVALID',
+              criterionCode: criterion.code,
+              criterionName: criterion.name,
+              fieldKey: field.key,
+              fieldLabel: field.label || field.key,
+              message: `Tiêu chí "${criterion.name}" thiếu trường bắt buộc "${field.label || field.key}".`,
+            });
+          }
+        }
+      }
+
+      // 2. Evidence file check for ONLINE submissions
+      if (submissionMethod === 'ONLINE') {
+        let linkFiles = linkAchievementFilesBySourceId.get(link.sourceAchievementId);
+        if (!linkFiles) {
+          linkFiles = await this.achievementFileModel
+            .find({ achievementId: link.sourceAchievementId, deletedAt: null })
+            .session(session)
+            .lean()
+            .exec();
+        }
+        if (!linkFiles?.length) {
+          throw new BadRequestException({
+            code: 'CRITERION_EVIDENCE_REQUIRED',
+            criterionCode: criterion.code,
+            criterionName: criterion.name,
+            message: `Tiêu chí "${criterion.name}" chưa có tệp minh chứng hợp lệ.`,
+          });
+        }
+        const fileIds = linkFiles.map((f: any) => f.fileId);
+        const hasValidFile = fileIds.some((fId: string) => validFileIdSet.has(fId));
+        if (!hasValidFile) {
+          const validFiles = await this.fileModel
+            .find({
+              _id: { $in: fileIds },
+              deletedAt: null,
+              $or: [{ uploadedByUserId: userId }, { uploadedBy: userId }],
+            })
+            .session(session)
+            .lean()
+            .exec();
+          if (!validFiles?.length) {
+            throw new BadRequestException({
+              code: 'CRITERION_EVIDENCE_REQUIRED',
+              criterionCode: criterion.code,
+              criterionName: criterion.name,
+              message: `Tệp minh chứng của tiêu chí "${criterion.name}" không hợp lệ hoặc không thuộc về sinh viên.`,
+            });
+          }
+        }
+      }
+
+      // 3. Rule matching check in SUBMITTED_ONLY policy
+      if (policy === 'SUBMITTED_ONLY') {
+        const evaluation = scoreAchievement(criterion as any, link as any, 'SUBMITTED_ONLY');
+        if (evaluation.fellBack) {
+          throw new BadRequestException({
+            code: 'CRITERION_RULE_UNMATCHED',
+            criterionCode: criterion.code,
+            criterionName: criterion.name,
+            message: `Khai báo của tiêu chí "${criterion.name}" không khớp với bất kỳ quy tắc tính điểm nào. Vui lòng kiểm tra và chỉnh sửa lại khai báo.`,
+          });
+        }
+      }
+    }
+  }
+}

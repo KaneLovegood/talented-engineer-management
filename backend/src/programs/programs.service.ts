@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-import { AchievementsService } from '../achievements/achievements.service';
+import { AchievementFileStorageService } from '../achievements/services/achievement-file-storage.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
 import type { DeleteProgramDto } from './dto/delete-program.dto';
@@ -45,7 +45,7 @@ function getClassCodePrefix(majorName: string): string {
 export class ProgramsService {
   constructor(
     private readonly programsRepository: ProgramsRepository,
-    private readonly achievementsService: AchievementsService,
+    private readonly fileStorage: AchievementFileStorageService,
     private readonly deletionService: ProgramDeletionService,
   ) {}
 
@@ -127,12 +127,14 @@ export class ProgramsService {
     if (query.status && query.status !== 'ALL') {
       filter.status = query.status;
     }
-    if (query.cohort && query.cohort !== 'ALL') {
-      const cohort = query.cohort.trim().toUpperCase();
+    const cohortFilter = query.entryCohortCode ?? query.cohort;
+    if (cohortFilter && cohortFilter !== 'ALL') {
+      const cohort = cohortFilter.trim().toUpperCase();
       filter.entryCohortCode = { $regex: new RegExp(`^${cohort}$`, 'i') };
     }
-    if (query.year && query.year !== 'ALL') {
-      const yr = Number(query.year);
+    const yearFilter = query.entryYear ?? query.year;
+    if (yearFilter && yearFilter !== 'ALL') {
+      const yr = Number(yearFilter);
       if (!Number.isNaN(yr)) {
         filter.entryYear = yr;
       }
@@ -505,7 +507,7 @@ export class ProgramsService {
       user,
       dto.adminReason,
     );
-    await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
+    await this.fileStorage.removeUnreferencedFiles(paperFormFileIds);
     return { message: 'Đã xóa chương trình thành công.' };
   }
 
@@ -525,7 +527,23 @@ export class ProgramsService {
       return { majorCode: { $in: user.majorCodes.length ? user.majorCodes : ['__NONE__'] } };
     }
     if (roles.includes('KSTN_PROGRAM_COORDINATOR')) {
-      return { _id: { $in: user.programIds.length ? user.programIds : ['__NONE__'] } };
+      const orConditions: Array<Record<string, unknown>> = [];
+      if (user.majorCodes?.length) {
+        orConditions.push({ majorCode: { $in: user.majorCodes } });
+      }
+      if (user.programIds?.length) {
+        orConditions.push({ _id: { $in: user.programIds } });
+      }
+      if (orConditions.length === 1) {
+        return orConditions[0] as ProgramScopeFilter;
+      }
+      if (orConditions.length > 1) {
+        return { $or: orConditions } as ProgramScopeFilter;
+      }
+      if (user.facultyCodes?.length) {
+        return { facultyCode: { $in: user.facultyCodes } };
+      }
+      return { _id: { $in: ['__NONE__'] } };
     }
     return { status: 'ACTIVE' };
   }

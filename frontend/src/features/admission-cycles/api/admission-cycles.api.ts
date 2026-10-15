@@ -9,13 +9,16 @@ import type {
   CycleCreationOption,
   CycleCreationOptionsParams,
   CycleEndSummary,
+  CycleProposalDetail,
   CycleRosterEntry,
+  DecideCycleProposalInput,
+  ForwardCycleProposalInput,
   ListAdmissionCyclesParams,
   PaginatedAdmissionCyclesResponse,
   RecordPaperApplicationInput,
+  SubmitCycleProposalInput,
   UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
-import type { ApplicationFormTemplateConfig } from '@/features/admission-cycles/types/application-form-template.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { formatCycleDeleteBlockedMessage } from '@/lib/api-error';
 
@@ -119,14 +122,6 @@ export async function updateAdmissionCycleIntakePaused(
   ).data;
 }
 
-export async function updateCycleFormTemplate(
-  cycleId: string,
-  template: ApplicationFormTemplateConfig,
-): Promise<AdmissionCycle> {
-  return (await apiClient.put<AdmissionCycle>(`/program-cycles/${cycleId}/form-template`, template))
-    .data;
-}
-
 export async function deleteAdmissionCycle(id: string, adminReason?: string): Promise<null> {
   const trimmedReason = adminReason?.trim();
   return (
@@ -159,6 +154,49 @@ export async function confirmPaperApplication(
       `/program-cycles/${cycleId}/applications/${applicationId}/confirm-paper`,
       input,
     )
+  ).data;
+}
+
+export async function getCycleProposal(cycleId: string): Promise<CycleProposalDetail> {
+  return (await apiClient.get<CycleProposalDetail>(`/program-cycles/${cycleId}/proposal`)).data;
+}
+
+export async function submitCycleProposal(
+  cycleId: string,
+  input: SubmitCycleProposalInput,
+): Promise<CycleProposalDetail> {
+  return (
+    await apiClient.post<CycleProposalDetail>(`/program-cycles/${cycleId}/proposal/submit`, input)
+  ).data;
+}
+
+export async function forwardCycleProposal(
+  cycleId: string,
+  input: ForwardCycleProposalInput,
+): Promise<CycleProposalDetail> {
+  return (
+    await apiClient.post<CycleProposalDetail>(
+      `/program-cycles/${cycleId}/proposal/forward-to-rector`,
+      input,
+    )
+  ).data;
+}
+
+export async function decideCycleProposal(
+  cycleId: string,
+  input: DecideCycleProposalInput,
+): Promise<CycleProposalDetail> {
+  return (
+    await apiClient.post<CycleProposalDetail>(
+      `/program-cycles/${cycleId}/proposal/rector-decision`,
+      input,
+    )
+  ).data;
+}
+
+export async function publishCycleProposal(cycleId: string): Promise<CycleProposalDetail> {
+  return (
+    await apiClient.post<CycleProposalDetail>(`/program-cycles/${cycleId}/proposal/publish`, {})
   ).data;
 }
 

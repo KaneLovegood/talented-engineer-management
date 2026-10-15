@@ -23,11 +23,13 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { AchievementEvidenceResponse, StudentAchievementResponse } from './achievement.types';
-import { AchievementsService } from './achievements.service';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { CreateSubmittedAchievementDto } from './dto/create-submitted-achievement.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { UploadEvidenceDto } from './dto/upload-evidence.dto';
+import { AchievementEvidenceService } from './services/achievement-evidence.service';
+import { StudentAchievementService } from './services/student-achievement.service';
+import { StudentAchievementWriteService } from './services/student-achievement-write.service';
 
 const MAX_EVIDENCE_SIZE_BYTES = 10 * 1024 * 1024;
 interface EvidenceUpload {
@@ -41,12 +43,16 @@ interface EvidenceUpload {
 @Controller('achievements')
 @Roles('STUDENT')
 export class AchievementsController {
-  constructor(private readonly achievementsService: AchievementsService) {}
+  constructor(
+    private readonly studentAchievements: StudentAchievementService,
+    private readonly achievementWrites: StudentAchievementWriteService,
+    private readonly evidence: AchievementEvidenceService,
+  ) {}
 
   @Get()
   @RequirePermission('ACHIEVEMENT_READ')
   list(@CurrentUser() user: AuthUser): Promise<StudentAchievementResponse[]> {
-    return this.achievementsService.listMine(user);
+    return this.studentAchievements.listMine(user);
   }
 
   @Post()
@@ -56,8 +62,7 @@ export class AchievementsController {
     @Body() dto: CreateSubmittedAchievementDto,
   ): Promise<StudentAchievementResponse> {
     const { attachmentId, ...achievement } = dto;
-    return this.achievementsService.createSubmitted(user, achievement, {
-      aiJobId: null,
+    return this.achievementWrites.createSubmitted(user, achievement, {
       attachmentId,
       sourceFlow: 'MANUAL',
     });
@@ -66,7 +71,7 @@ export class AchievementsController {
   @Get('my')
   @RequirePermission('ACHIEVEMENT_READ')
   listMine(@CurrentUser() user: AuthUser): Promise<StudentAchievementResponse[]> {
-    return this.achievementsService.listMine(user);
+    return this.studentAchievements.listMine(user);
   }
 
   @Post('my')
@@ -75,7 +80,7 @@ export class AchievementsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateAchievementDto,
   ): Promise<StudentAchievementResponse> {
-    return this.achievementsService.create(user, dto);
+    return this.achievementWrites.create(user, dto);
   }
 
   @Put('my/:id')
@@ -85,7 +90,7 @@ export class AchievementsController {
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
     @Body() dto: UpdateAchievementDto,
   ): Promise<StudentAchievementResponse> {
-    return this.achievementsService.update(user, id, dto);
+    return this.achievementWrites.update(user, id, dto);
   }
 
   @Delete('my/:id')
@@ -94,7 +99,7 @@ export class AchievementsController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ): Promise<null> {
-    return this.achievementsService.remove(user, id);
+    return this.achievementWrites.remove(user, id);
   }
 
   @Post('my/:id/submit')
@@ -103,7 +108,7 @@ export class AchievementsController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ): Promise<StudentAchievementResponse> {
-    return this.achievementsService.submit(user, id);
+    return this.achievementWrites.submit(user, id);
   }
 
   @Post('upload-evidence')
@@ -124,7 +129,7 @@ export class AchievementsController {
     @Body() dto: UploadEvidenceDto,
     @UploadedFile() file: EvidenceUpload | undefined,
   ): Promise<AchievementEvidenceResponse> {
-    return this.achievementsService.uploadEvidence(user, dto.achievementId, dto.documentType, file);
+    return this.evidence.uploadEvidence(user, dto.achievementId, dto.documentType, file);
   }
 
   @Get(':id')
@@ -132,6 +137,6 @@ export class AchievementsController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ): Promise<StudentAchievementResponse> {
-    return this.achievementsService.getMineById(user, id);
+    return this.studentAchievements.getMineById(user, id);
   }
 }

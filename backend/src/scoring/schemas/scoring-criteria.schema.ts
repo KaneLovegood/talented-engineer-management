@@ -10,7 +10,7 @@ export class EvaluationCriterionEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, ref: 'ScoringRuleSetVersionEntity', required: true, type: String })
+  @Prop({ ref: 'ScoringRuleSetVersionEntity', required: true, type: String })
   scoringRuleSetVersionId!: string;
 
   @Prop({ required: true, trim: true, uppercase: true })
@@ -62,7 +62,10 @@ export class EvaluationCriterionEntity {
     maximumGpa: number;
     gpaIncrement: number;
     baseScore: number;
-    pointsPerIncrement: number;
+    /** @deprecated Legacy alias, use `scorePerIncrement`. */
+    pointsPerIncrement?: number;
+    /** Canonical alias of `pointsPerIncrement`. */
+    scorePerIncrement?: number;
   } | null;
 
   @Prop({ default: null, type: SchemaTypes.Mixed })
@@ -74,6 +77,10 @@ export class EvaluationCriterionEntity {
     allowFailedCredits: boolean;
     allowedFailedCredits?: number;
     penaltyPerFailedCredit?: number;
+    /** @deprecated Legacy alias, use `scorePerUnit`. */
+    pointsPerUnit?: number;
+    /** Canonical alias of `pointsPerUnit`. */
+    scorePerUnit?: number;
   } | null;
 
   @Prop({ default: null, type: SchemaTypes.Mixed })

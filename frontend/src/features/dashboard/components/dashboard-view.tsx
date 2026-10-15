@@ -6,26 +6,33 @@ import {
   BarChart3,
   CalendarDays,
   CalendarRange,
+  ChevronDown,
   Clock,
+  Edit3,
   Eye,
   FileCheck2,
   FileText,
   GraduationCap,
+  LayoutDashboard,
   type LucideIcon,
   Megaphone,
   Plus,
+  RotateCcw,
+  Search,
   Sparkles,
   UsersRound,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import {
   getAdmissionCycles,
   getMyApplications,
-  getReviewerApplications,
+  getReviewerApplicationStats,
 } from '@/features/achievements/api/achievements.api';
 import { listAdmissionCycles } from '@/features/admission-cycles/api/admission-cycles.api';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
@@ -47,12 +54,8 @@ const cardClassName =
   'rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all hover:shadow-sm';
 
 const studentStatusDisplay: Record<string, { label: string; className: string }> = {
-  SUBMITTED: {
-    label: 'Đã nộp hồ sơ',
-    className: 'bg-accent-soft text-accent border border-accent-line',
-  },
-  UNDER_REVIEW: {
-    label: 'Đang thẩm định',
+  PENDING: {
+    label: 'Chờ duyệt',
     className: 'bg-accent-soft text-accent border border-accent-line',
   },
   NEEDS_SUPPLEMENT: {
@@ -60,12 +63,24 @@ const studentStatusDisplay: Record<string, { label: string; className: string }>
     className: 'bg-warn-soft text-warn border bg-warn-soft',
   },
   APPROVED: {
-    label: 'Đã duyệt đạt',
+    label: 'Đã duyệt',
     className: 'bg-ok-soft text-ok border bg-ok-soft',
   },
   REJECTED: {
-    label: 'Không đạt',
+    label: 'Bị từ chối',
     className: 'bg-danger-soft text-red-600 border bg-danger-soft',
+  },
+  CLASS_ASSIGNED: {
+    label: 'Đã duyệt',
+    className: 'bg-ok-soft text-ok border bg-ok-soft',
+  },
+  CONTINUED: {
+    label: 'Đã duyệt',
+    className: 'bg-ok-soft text-ok border bg-ok-soft',
+  },
+  COMPLETED: {
+    label: 'Đã duyệt',
+    className: 'bg-ok-soft text-ok border bg-ok-soft',
   },
   DRAFT: {
     label: 'Bản nháp',
@@ -73,9 +88,17 @@ const studentStatusDisplay: Record<string, { label: string; className: string }>
   },
 };
 
+const STUDENT_STATUS_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'ALL', label: 'Tất cả trạng thái' },
+  { value: 'PENDING', label: 'Chờ duyệt' },
+  { value: 'APPROVED', label: 'Đã duyệt' },
+  { value: 'REJECTED', label: 'Bị từ chối' },
+  { value: 'NEEDS_SUPPLEMENT', label: 'Cần bổ sung' },
+];
+
 interface DonutChartProps {
   approved: number;
-  reviewing: number;
+  confirmed: number;
   unprocessed: number;
   needsSupplement: number;
   rejected: number;
@@ -84,29 +107,29 @@ interface DonutChartProps {
 
 function DonutChart({
   approved,
-  reviewing,
+  confirmed,
   unprocessed,
   needsSupplement,
   rejected,
   total,
 }: DonutChartProps) {
   const CIRCUMFERENCE = 389.56;
-  const processedCount = approved + rejected;
+  const processedCount = approved + confirmed + rejected;
   const percent = total > 0 ? Math.round((processedCount / total) * 100) : 0;
 
   // Segment lengths
   const lenApproved = total > 0 ? (approved / total) * CIRCUMFERENCE : 0;
-  const lenReviewing = total > 0 ? (reviewing / total) * CIRCUMFERENCE : 0;
+  const lenConfirmed = total > 0 ? (confirmed / total) * CIRCUMFERENCE : 0;
   const lenNeedsSupplement = total > 0 ? (needsSupplement / total) * CIRCUMFERENCE : 0;
   const lenRejected = total > 0 ? (rejected / total) * CIRCUMFERENCE : 0;
   const lenUnprocessed = total > 0 ? (unprocessed / total) * CIRCUMFERENCE : 0;
 
   // Offsets
   const offsetApproved = 0;
-  const offsetReviewing = -lenApproved;
-  const offsetNeedsSupplement = -(lenApproved + lenReviewing);
-  const offsetRejected = -(lenApproved + lenReviewing + lenNeedsSupplement);
-  const offsetUnprocessed = -(lenApproved + lenReviewing + lenNeedsSupplement + lenRejected);
+  const offsetConfirmed = -lenApproved;
+  const offsetNeedsSupplement = -(lenApproved + lenConfirmed);
+  const offsetRejected = -(lenApproved + lenConfirmed + lenNeedsSupplement);
+  const offsetUnprocessed = -(lenApproved + lenConfirmed + lenNeedsSupplement + lenRejected);
 
   return (
     <div className="relative size-44">
@@ -136,8 +159,8 @@ function DonutChart({
                 strokeDashoffset={offsetApproved}
               />
             )}
-            {/* Reviewing - Royal Blue */}
-            {lenReviewing > 0 && (
+            {/* Confirmed - Teal */}
+            {lenConfirmed > 0 && (
               <circle
                 cx="80"
                 cy="80"
@@ -145,8 +168,8 @@ function DonutChart({
                 fill="none"
                 stroke="var(--color-accent)"
                 strokeWidth="18"
-                strokeDasharray={`${lenReviewing} ${CIRCUMFERENCE}`}
-                strokeDashoffset={offsetReviewing}
+                strokeDasharray={`${lenConfirmed} ${CIRCUMFERENCE}`}
+                strokeDashoffset={offsetConfirmed}
               />
             )}
             {/* Needs Supplement - Amber */}
@@ -243,26 +266,51 @@ function StudentDashboardContent() {
   });
 
   const now = Date.now();
-  const openUnappliedCycles = cycles.filter((cycle) => {
+  const openCycles = cycles.filter((cycle) => {
     const isExpired = cycle.isExpired || now > new Date(cycle.applicationEndAt).getTime();
-    if (isExpired) {
-      return false;
-    }
-    const app = applications.find((a) => a.cycleId === cycle.id);
-    // If student has no application, the cycle is open
-    if (!app) {
-      return true;
-    }
-    // If student's application was REJECTED, the cycle re-appears so they can re-apply
-    if (app.status === 'REJECTED' || app.result === 'NOT_ADMITTED') {
-      return true;
-    }
-    return false;
+    return !isExpired;
   });
 
+  const [appSearchQuery, setAppSearchQuery] = useState('');
+  const [appStatusFilter, setAppStatusFilter] = useState('ALL');
+
+  const filteredApplications = useMemo(() => {
+    const q = appSearchQuery.trim().toLowerCase();
+    return applications.filter((app) => {
+      const matchingCycle = cycles.find((c) => c.id === app.cycleId);
+      const cycleName = (app.cycleName || matchingCycle?.name || '').toLowerCase();
+      const programName = (app.programName || matchingCycle?.programName || '').toLowerCase();
+      const facultyName = (app.facultyName || matchingCycle?.facultyName || '').toLowerCase();
+
+      const matchesSearch =
+        !q || cycleName.includes(q) || programName.includes(q) || facultyName.includes(q);
+
+      const matchesStatus =
+        appStatusFilter === 'ALL' ||
+        (appStatusFilter === 'APPROVED'
+          ? ['APPROVED', 'CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'].includes(app.status)
+          : app.status === appStatusFilter);
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [applications, cycles, appSearchQuery, appStatusFilter]);
+
+  const hasAppFilters = Boolean(appSearchQuery.trim()) || appStatusFilter !== 'ALL';
+
+  const handleResetAppFilters = () => {
+    setAppSearchQuery('');
+    setAppStatusFilter('ALL');
+  };
+
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        <PageHeader
+          icon={LayoutDashboard}
+          title="Tổng quan xét tuyển"
+          subtitle="Theo dõi thông tin các đợt tuyển sinh KSTN đang mở và tiến độ hồ sơ của bạn"
+        />
+
         {/* SECTION 1: Active Admission Cycles for Student */}
         <section aria-labelledby="cycles-section-title" className="space-y-2">
           <div className="flex items-center justify-between">
@@ -284,7 +332,7 @@ function StudentDashboardContent() {
             </Link>
           </div>
 
-          {openUnappliedCycles.length === 0 ? (
+          {openCycles.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <CalendarDays className="mx-auto mb-2 size-10 text-slate-400" />
               <p className="text-sm font-semibold text-slate-700">
@@ -296,7 +344,7 @@ function StudentDashboardContent() {
             </div>
           ) : (
             <div className="space-y-3">
-              {openUnappliedCycles.map((cycle) => (
+              {openCycles.map((cycle) => (
                 <article
                   key={cycle.id}
                   className="rounded-xl border border-[#EAEAEA] bg-white p-5 transition-all hover:border-slate-300 hover:bg-[#FBFBFA]/60 sm:p-6"
@@ -332,12 +380,39 @@ function StudentDashboardContent() {
                           {formatDate(cycle.applicationEndAt)}
                         </span>
                       </div>
-                      <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
-                        <Button className="bg-accent hover:bg-accent-strong h-9 w-full rounded-lg px-4 text-xs font-semibold text-white shadow-2xs transition-all active:scale-[0.98] sm:w-auto">
-                          <Eye className="mr-1.5 size-3.5" />
-                          Xem chi tiết
-                        </Button>
-                      </Link>
+                      {(() => {
+                        const matchingApp = applications.find(
+                          (a) => a.cycleId.toLowerCase() === cycle.id.toLowerCase(),
+                        );
+                        const isAppSubmitted =
+                          matchingApp &&
+                          matchingApp.status !== 'DRAFT' &&
+                          matchingApp.status !== 'NEEDS_SUPPLEMENT';
+                        if (isAppSubmitted) {
+                          return (
+                            <Link
+                              href={`/dashboard/applications?id=${encodeURIComponent(matchingApp.id || matchingApp.cycleId)}&cycleId=${encodeURIComponent(cycle.id)}`}
+                              className="shrink-0"
+                            >
+                              <Button
+                                variant="outline"
+                                className="border-accent/30 text-accent hover:bg-accent h-9 w-full rounded-lg px-4 text-xs font-semibold shadow-2xs hover:text-white sm:w-auto"
+                              >
+                                <Eye className="mr-1.5 size-3.5" />
+                                Xem hồ sơ
+                              </Button>
+                            </Link>
+                          );
+                        }
+                        return (
+                          <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
+                            <Button className="bg-accent hover:bg-accent-strong h-9 w-full rounded-lg px-4 text-xs font-semibold text-white shadow-2xs transition-all active:scale-[0.98] sm:w-auto">
+                              <Eye className="mr-1.5 size-3.5" />
+                              Xem chi tiết
+                            </Button>
+                          </Link>
+                        );
+                      })()}
                     </div>
                   </div>
                 </article>
@@ -347,21 +422,87 @@ function StudentDashboardContent() {
         </section>
 
         {/* SECTION 2: My Submitted Applications Status */}
-        <section aria-labelledby="applications-section-title" className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2
-              id="applications-section-title"
-              className="text-accent flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold"
-            >
-              <FileCheck2 className="text-accent size-5" />
-              Hồ sơ đã nộp
-            </h2>
+        <section aria-labelledby="applications-section-title" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2
+                id="applications-section-title"
+                className="text-accent flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold"
+              >
+                <FileCheck2 className="text-accent size-5" />
+                Hồ sơ đã nộp
+              </h2>
+              {applications.length > 0 && (
+                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                  {filteredApplications.length === applications.length
+                    ? `${applications.length} hồ sơ`
+                    : `${filteredApplications.length} / ${applications.length} hồ sơ`}
+                </span>
+              )}
+            </div>
             <Link href="/dashboard/applications">
               <Button variant="outline" size="sm" className="text-xs font-semibold text-slate-700">
                 Xem tất cả hồ sơ <ArrowRight className="ml-1 size-3.5" />
               </Button>
             </Link>
           </div>
+
+          {applications.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+              <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2.5">
+                {/* Search */}
+                <div className="relative max-w-sm min-w-[200px] flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={appSearchQuery}
+                    onChange={(e) => setAppSearchQuery(e.target.value)}
+                    placeholder="Tìm theo đợt, chương trình, khoa..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/50 pr-7 pl-8.5 text-xs font-medium text-slate-700 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  {appSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setAppSearchQuery('')}
+                      className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:text-slate-600"
+                      title="Xóa tìm kiếm"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Status select */}
+                <div className="relative min-w-[160px]">
+                  <select
+                    value={appStatusFilter}
+                    onChange={(e) => setAppStatusFilter(e.target.value)}
+                    className="h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-slate-50/50 pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    {STUDENT_STATUS_FILTER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+                </div>
+              </div>
+
+              {hasAppFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetAppFilters}
+                  className="h-8 gap-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>Đặt lại bộ lọc</span>
+                </Button>
+              )}
+            </div>
+          )}
 
           <div className="border-line-strong/40 overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
             {applications.length === 0 ? (
@@ -384,6 +525,26 @@ function StudentDashboardContent() {
                   </Link>
                 </div>
               </div>
+            ) : filteredApplications.length === 0 ? (
+              <div className="p-8 text-center">
+                <FileText className="mx-auto mb-2 size-8 text-slate-400" />
+                <p className="text-sm font-semibold text-slate-700">Không tìm thấy hồ sơ phù hợp</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Không có hồ sơ nào khớp với bộ lọc và từ khóa tìm kiếm hiện tại của bạn.
+                </p>
+                <div className="mt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResetAppFilters}
+                    className="gap-1.5 rounded-lg border-slate-300 text-xs font-semibold text-slate-700"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>Đặt lại bộ lọc</span>
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[750px] border-collapse text-left">
@@ -398,7 +559,7 @@ function StudentDashboardContent() {
                     </tr>
                   </thead>
                   <tbody className="divide-line-strong/20 divide-y text-xs">
-                    {applications.map((app, idx) => {
+                    {filteredApplications.map((app, idx) => {
                       const matchingCycle = cycles.find((c) => c.id === app.cycleId);
                       const cycleDisplayName =
                         app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
@@ -419,7 +580,10 @@ function StudentDashboardContent() {
                       };
 
                       const hasScore =
-                        (app.status === 'APPROVED' || app.status === 'SCORED') &&
+                        (app.status === 'APPROVED' ||
+                          app.status === 'CLASS_ASSIGNED' ||
+                          app.status === 'CONTINUED' ||
+                          app.status === 'COMPLETED') &&
                         app.totalScore !== undefined &&
                         app.totalScore !== null &&
                         !isNaN(Number(app.totalScore));
@@ -469,6 +633,15 @@ function StudentDashboardContent() {
                                   <Sparkles className="mr-1.5 size-3.5" /> Bổ sung ngay
                                 </Button>
                               </Link>
+                            ) : app.status === 'DRAFT' ? (
+                              <Link href={`/dashboard/applications?cycleId=${app.cycleId}`}>
+                                <Button
+                                  size="sm"
+                                  className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-2xs"
+                                >
+                                  <Edit3 className="mr-1.5 size-3.5" /> Tiếp tục nộp hồ sơ
+                                </Button>
+                              </Link>
                             ) : (
                               <Link href={`/dashboard/applications?id=${app.id || app.cycleId}`}>
                                 <Button
@@ -510,9 +683,10 @@ function StaffDashboardContent() {
     queryFn: () => listAdmissionCycles(),
   });
 
-  const { data: applications = [], isLoading: isLoadingApps } = useQuery({
-    queryKey: ['staff-dashboard-applications'],
-    queryFn: () => getReviewerApplications(),
+  // Thống kê nhẹ ở server (chỉ count/group trên DB, không tải full danh sách).
+  const { data: appStats, isLoading: isLoadingApps } = useQuery({
+    queryKey: ['staff-dashboard-application-stats'],
+    queryFn: () => getReviewerApplicationStats(),
   });
 
   const isLoading = isLoadingPrograms || isLoadingCycles || isLoadingApps;
@@ -526,22 +700,17 @@ function StaffDashboardContent() {
   const openCyclesCount = openCycles.length;
   const totalCyclesCount = cycles.length;
 
-  const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
-  const totalApplicationsCount = submittedApps.length;
+  const byStatus = appStats?.byStatus ?? {};
+  const totalApplicationsCount = appStats?.total ?? 0;
 
-  const approvedCount = submittedApps.filter(
-    (a) => a.status === 'APPROVED' || a.status === 'SCORED',
-  ).length;
-  const reviewingCount = submittedApps.filter(
-    (a) => a.status === 'UNDER_REVIEW' || a.status === 'RESUBMITTED',
-  ).length;
-  const unprocessedCount = submittedApps.filter(
-    (a) => a.status === 'SUBMITTED' || a.status === 'PENDING',
-  ).length;
-  const needsSupplementCount = submittedApps.filter((a) => a.status === 'NEEDS_SUPPLEMENT').length;
-  const rejectedCount = submittedApps.filter((a) => a.status === 'REJECTED').length;
+  const approvedCount = byStatus.APPROVED ?? 0;
+  const confirmedCount =
+    (byStatus.CLASS_ASSIGNED ?? 0) + (byStatus.CONTINUED ?? 0) + (byStatus.COMPLETED ?? 0);
+  const unprocessedCount = byStatus.PENDING ?? 0;
+  const needsSupplementCount = byStatus.NEEDS_SUPPLEMENT ?? 0;
+  const rejectedCount = byStatus.REJECTED ?? 0;
 
-  const pendingReviewCount = reviewingCount + unprocessedCount + needsSupplementCount;
+  const pendingReviewCount = unprocessedCount + needsSupplementCount;
 
   interface ProgramProgressItem {
     id: string;
@@ -554,12 +723,25 @@ function StaffDashboardContent() {
     percent: number;
   }
 
-  // Program progress mapping
+  // Program progress mapping: gom số hồ sơ theo đợt (server đếm) rồi map
+  // đợt -> chương trình qua danh sách cycles đã tải (không tải full hồ sơ).
   const programProgress = useMemo<ProgramProgressItem[]>(() => {
+    const countByCycle = new Map<string, number>(
+      (appStats?.byCycle ?? []).map((entry) => [entry.cycleId, entry.count]),
+    );
+    const programIdByCycle = new Map<string, string>(
+      (cycles as Array<{ id: string; programId?: string }>).map((c) => [c.id, c.programId ?? '']),
+    );
+    const countByProgram = new Map<string, number>();
+    for (const [cycleId, count] of countByCycle) {
+      const programId = programIdByCycle.get(cycleId);
+      if (!programId) {
+        continue;
+      }
+      countByProgram.set(programId, (countByProgram.get(programId) ?? 0) + count);
+    }
     return (programs as ProgramSummary[]).map((p) => {
-      const appCount = (submittedApps as any[]).filter(
-        (a: any) => a.programId === p.id || a.programName === p.name,
-      ).length;
+      const appCount = countByProgram.get(p.id) ?? 0;
       const targetQuota = p.totalClassCapacity ?? 0;
       const percent =
         targetQuota > 0 ? Math.min(100, Math.round((appCount / targetQuota) * 100)) : 0;
@@ -574,7 +756,7 @@ function StaffDashboardContent() {
         percent,
       };
     });
-  }, [programs, submittedApps]);
+  }, [programs, cycles, appStats]);
 
   const metrics: Metric[] = [
     {
@@ -612,48 +794,41 @@ function StaffDashboardContent() {
   ];
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="dashboard-title" className="space-y-8">
           {/* Top Title & Actions Bar */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1
-                id="dashboard-title"
-                className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10"
-              >
-                Tổng quan hệ thống
-              </h1>
-              <p className="text-fg-muted mt-1 text-sm leading-5">
-                Theo dõi dữ liệu thực tế chương trình KSTN, đợt xét tuyển và tiến độ hồ sơ sinh viên
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link href="/dashboard/applications">
-                <Button className="bg-accent hover:bg-accent-strong gap-2 rounded-xl px-4 py-2 font-semibold text-white shadow-xs">
-                  <FileCheck2 className="size-4" />
-                  <span>Thẩm định hồ sơ</span>
-                  {pendingReviewCount > 0 && (
-                    <span className="py-0.2 ml-1 rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-slate-900">
-                      {pendingReviewCount}
-                    </span>
-                  )}
-                </Button>
-              </Link>
-              {canCreateCycle && (
-                <Link href="/dashboard/cycles">
-                  <Button
-                    variant="outline"
-                    className="gap-2 rounded-xl border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                  >
-                    <Plus className="size-4" />
-                    <span>Đợt xét tuyển</span>
+          <PageHeader
+            icon={LayoutDashboard}
+            title="Tổng quan hệ thống"
+            subtitle="Theo dõi dữ liệu thực tế chương trình KSTN, đợt xét tuyển và tiến độ hồ sơ sinh viên"
+            actions={
+              <>
+                <Link href="/dashboard/applications">
+                  <Button className="bg-accent hover:bg-accent-strong h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs">
+                    <FileCheck2 className="size-3.5" />
+                    <span>Thẩm định hồ sơ</span>
+                    {pendingReviewCount > 0 && (
+                      <span className="ml-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+                        {pendingReviewCount}
+                      </span>
+                    )}
                   </Button>
                 </Link>
-              )}
-            </div>
-          </div>
+                {canCreateCycle && (
+                  <Link href="/dashboard/cycles">
+                    <Button
+                      variant="outline"
+                      className="h-8 gap-1.5 rounded-lg border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Đợt xét tuyển</span>
+                    </Button>
+                  </Link>
+                )}
+              </>
+            }
+          />
 
           {/* Metric Cards Grid */}
           <section
@@ -693,7 +868,7 @@ function StaffDashboardContent() {
                 <div className="mt-6 flex justify-center">
                   <DonutChart
                     approved={approvedCount}
-                    reviewing={reviewingCount}
+                    confirmed={confirmedCount}
                     unprocessed={unprocessedCount}
                     needsSupplement={needsSupplementCount}
                     rejected={rejectedCount}
@@ -712,9 +887,9 @@ function StaffDashboardContent() {
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">
                       <span className="text-accent size-2.5 rounded-full" />
-                      Đang thẩm định
+                      Đã xác nhận
                     </span>
-                    <span className="font-semibold text-slate-900">{reviewingCount} hồ sơ</span>
+                    <span className="font-semibold text-slate-900">{confirmedCount} hồ sơ</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">

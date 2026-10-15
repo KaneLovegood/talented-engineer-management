@@ -1,8 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Award,
   Calculator,
   Check,
@@ -38,6 +41,7 @@ import {
   updateSingleCriterionScore,
 } from '@/features/achievements/api/achievements.api';
 import { apiClient } from '@/features/auth/api/auth.api';
+import { useDebounce } from '@/hooks/use-debounce';
 import { notification } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
@@ -64,18 +68,74 @@ export function CriteriaAppraisalTableView({
 }: CriteriaAppraisalTableViewProps) {
   const queryClient = useQueryClient();
 
-  // Query appraisal data for the cycle
-  const { data, isLoading, isError, refetch } = useQuery<CriteriaAppraisalResponse>({
-    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
-    queryFn: () => getCycleCriteriaAppraisal(cycleId),
+  // Selected criterion state (cần trước query vì server phân trang theo tiêu chí)
+  const [selectedCriterionCode, setSelectedCriterionCode] = useState<string>('');
+
+  // Search & sort state — mọi giá trị đều đẩy xuống server qua API phân trang
+  // cursor (không tải full đợt về filter()/sort() ở client).
+  const [searchTerm, setSearchTerm] = useState('');
+  const [reviewStatusFilter, setReviewStatusFilter] = useState<string>('ALL');
+  // Sorting (3 trạng thái: nhấn lần 1 giảm dần -> lần 2 tăng dần -> lần 3 mặc định)
+  const [sortColumn, setSortColumn] = useState<string | null>('score');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>('desc');
+
+  const debouncedMatrixSearch = useDebounce(searchTerm, 300);
+  const MATRIX_PAGE_SIZE = 50;
+  const serverMatrixSortBy =
+    sortColumn === 'score' ||
+    sortColumn === 'studentName' ||
+    sortColumn === 'studentCode' ||
+    sortColumn === 'reviewStatus' ||
+    sortColumn === 'evidence'
+      ? sortColumn === 'studentName'
+        ? 'name'
+        : sortColumn === 'studentCode'
+          ? 'code'
+          : sortColumn === 'reviewStatus'
+            ? 'status'
+            : sortColumn
+      : sortColumn
+        ? `attr:${sortColumn}`
+        : undefined;
+  const matrixListFilter = {
+    criterionCode: selectedCriterionCode || null,
+    q: debouncedMatrixSearch.trim(),
+    reviewStatus: reviewStatusFilter,
+    sortBy: serverMatrixSortBy ?? null,
+    order: sortDirection ?? 'desc',
+  };
+  // Query appraisal data: server chỉ chấm điểm chi tiết + trả về đúng 1 trang
+  // (cursor) thay vì toàn bộ đợt. Khi chưa chọn tiêu chí thì chưa tải rows
+  // (criteria vẫn cần để render selector) — dùng limit 1 lấy criteria + total.
+  const appraisalQuery = useInfiniteQuery({
     enabled: Boolean(cycleId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+      getCycleCriteriaAppraisal(cycleId, undefined, {
+        criterionCode: selectedCriterionCode || undefined,
+        cursor: pageParam,
+        limit: selectedCriterionCode ? MATRIX_PAGE_SIZE : 1,
+        order: sortDirection ?? 'desc',
+        q: debouncedMatrixSearch.trim() || undefined,
+        reviewStatus:
+          reviewStatusFilter === 'ALL'
+            ? undefined
+            : (reviewStatusFilter as 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'),
+        sortBy: serverMatrixSortBy,
+      }),
+    getNextPageParam: (lastPage: CriteriaAppraisalResponse) => lastPage.nextCursor ?? undefined,
+    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId, 'paged', matrixListFilter],
   });
+  const data = appraisalQuery.data?.pages[0];
+  const isLoading = appraisalQuery.isPending;
+  const isError = appraisalQuery.isError;
+  const refetch = appraisalQuery.refetch;
 
   const criteria = useMemo(() => data?.criteria ?? [], [data?.criteria]);
-  const rows = useMemo(() => data?.rows ?? [], [data?.rows]);
-
-  // Selected criterion state
-  const [selectedCriterionCode, setSelectedCriterionCode] = useState<string>('');
+  const rows = useMemo(
+    () => appraisalQuery.data?.pages.flatMap((page) => page.rows ?? []) ?? [],
+    [appraisalQuery.data],
+  );
 
   // Fallback / Auto-select first criterion
   const activeCriterion = useMemo(() => {
@@ -85,14 +145,19 @@ export function CriteriaAppraisalTableView({
     return criteria.find((c) => c.code === selectedCriterionCode) ?? criteria[0];
   }, [criteria, selectedCriterionCode]);
 
+  // Đồng bộ tiêu chí đang xem vào query (server phân trang theo tiêu chí):
+  // khi criteria vừa tải xong hoặc đổi đợt mà chưa chọn, tự chọn tiêu chí
+  // đầu tiên để tải rows thay vì hiển thị bảng rỗng.
+  useEffect(() => {
+    if (criteria.length > 0 && !criteria.some((c) => c.code === selectedCriterionCode)) {
+      setSelectedCriterionCode(criteria[0].code);
+    }
+  }, [criteria, selectedCriterionCode]);
+
   // Evidence files have their own column, so omit file fields from dynamic columns.
   const displayFields = useMemo(() => {
     return (activeCriterion?.inputSchema ?? []).filter((field) => field.type !== 'file');
   }, [activeCriterion]);
-
-  // Search & Filter state (only status filter)
-  const [searchTerm, setSearchTerm] = useState('');
-  const [reviewStatusFilter, setReviewStatusFilter] = useState<string>('ALL');
 
   // Modals state
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
@@ -203,7 +268,10 @@ export function CriteriaAppraisalTableView({
       score?: number;
       isAutoScored: boolean;
     }) => {
-      return updateSingleCriterionScore(applicationId, criterionCode, { score, isAutoScored });
+      return updateSingleCriterionScore(applicationId, criterionCode, {
+        score,
+        isAutoScored,
+      });
     },
     onSuccess: (_, variables) => {
       notification.success('Đã lưu điểm thành công.');
@@ -236,7 +304,7 @@ export function CriteriaAppraisalTableView({
     },
   });
 
-  // Mutation for updating achievement review status (Đạt / Cần bổ sung / Không hợp lệ)
+  // Mutation for updating achievement review status (Đạt / Cần bổ sung / Không đạt)
   const reviewAchievementMutation = useMutation({
     mutationFn: async ({
       applicationId,
@@ -309,49 +377,6 @@ export function CriteriaAppraisalTableView({
     setPreviewFile(null);
   };
 
-  // Filtered and Sorted Rows for active criterion
-  // REQUIREMENT: Must sort by system score descending (từ cao xuống thấp)
-  const processedRows = useMemo(() => {
-    if (!activeCriterion) {
-      return [];
-    }
-
-    const filtered = rows.filter((row) => {
-      const submission = row.criterionSubmissions?.[activeCriterion.code];
-
-      // Sinh viên không nộp tiêu chí này thì ẩn khỏi bảng
-      if (!submission?.hasSubmission) {
-        return false;
-      }
-
-      const q = (searchTerm || '').toLowerCase().trim();
-      const sName = (row.studentName || '').toLowerCase();
-      const sCode = (row.studentCode || '').toLowerCase();
-      const matchSearch = !q || sName.includes(q) || sCode.includes(q);
-
-      if (!matchSearch) {
-        return false;
-      }
-
-      if (reviewStatusFilter !== 'ALL') {
-        if (submission?.reviewStatus !== reviewStatusFilter) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    // Sort by autoScore descending (điểm hệ thống chấm từ cao xuống)
-    filtered.sort((a, b) => {
-      const scoreA = Number(a.criterionSubmissions?.[activeCriterion.code]?.autoScore) || 0;
-      const scoreB = Number(b.criterionSubmissions?.[activeCriterion.code]?.autoScore) || 0;
-      return scoreB - scoreA;
-    });
-
-    return filtered;
-  }, [rows, activeCriterion, searchTerm, reviewStatusFilter]);
-
   // Helper to resolve clean human-readable value for schema fields
   const resolveAttributeValue = (
     val: unknown,
@@ -400,13 +425,57 @@ export function CriteriaAppraisalTableView({
     return '—';
   };
 
+  // Header sort (3 trạng thái) — mọi cột đều sort ở server qua API phân trang.
+  const handleSort = (columnKey: string) => {
+    if (sortColumn !== columnKey) {
+      setSortColumn(columnKey);
+      setSortDirection('desc');
+    } else if (sortDirection === 'desc') {
+      setSortDirection('asc');
+    } else if (sortDirection === 'asc') {
+      setSortColumn(null);
+      setSortDirection(null);
+    } else {
+      setSortColumn(columnKey);
+      setSortDirection('desc');
+    }
+  };
+
+  const renderSortIcon = (columnKey: string) => {
+    if (sortColumn !== columnKey || !sortDirection) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ArrowUp className="text-accent ml-1 inline size-3 font-bold" />
+    ) : (
+      <ArrowDown className="text-accent ml-1 inline size-3 font-bold" />
+    );
+  };
+
+  // Rows hiển thị = các trang server đã tải nối lại (server giữ thứ tự toàn
+  // cục bằng keyset, đã lọc submitted + search + trạng thái ở database).
+  // Client không filter()/sort() lại trên full dataset.
+  const processedRows = useMemo(() => {
+    if (!activeCriterion) {
+      return [];
+    }
+    return rows;
+  }, [rows, activeCriterion]);
+  const matrixTotal = appraisalQuery.data?.pages[0]?.total ?? processedRows.length;
+  const matrixSubmittedTotal = appraisalQuery.data?.pages[0]?.submittedTotal;
+  const matrixCycleTotal = appraisalQuery.data?.pages[0]?.cycleTotal;
+  const matrixHasNextPage = appraisalQuery.hasNextPage ?? false;
+  const matrixRemaining = Math.max(matrixTotal - processedRows.length, 0);
+
   if (isLoading) {
     return (
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
         <div className="flex items-center gap-3">
           <Clock className="text-accent size-5 animate-spin" />
           <span className="text-sm font-semibold text-slate-700">
-            Đang tải dữ liệu thẩm định theo tiêu chí...
+            Đang tải dữ liệu duyệt theo tiêu chí...
           </span>
         </div>
         <TableSkeleton rows={6} />
@@ -492,11 +561,8 @@ export function CriteriaAppraisalTableView({
               <span>
                 Nộp tiêu chí:{' '}
                 <strong className="text-slate-800">
-                  {
-                    rows.filter((r) => r.criterionSubmissions[activeCriterion.code]?.hasSubmission)
-                      .length
-                  }
-                  /{rows.length}
+                  {matrixSubmittedTotal ?? processedRows.length}/
+                  {matrixCycleTotal ?? processedRows.length}
                 </strong>
               </span>
             </div>
@@ -534,16 +600,16 @@ export function CriteriaAppraisalTableView({
                 className="focus:border-accent h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:outline-none"
               >
                 <option value="ALL">Tất cả trạng thái</option>
-                <option value="APPROVED">Hợp lệ (Đạt)</option>
+                <option value="APPROVED">Đạt</option>
                 <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                 <option value="REJECTED">Không đạt</option>
-                <option value="PENDING">Chờ thẩm định</option>
+                <option value="PENDING">Chờ duyệt</option>
               </select>
             </div>
           </div>
 
           <span className="text-[11px] font-medium text-slate-500">
-            Hiển thị {processedRows.length}/{rows.length} thí sinh · Sắp xếp theo điểm giảm dần
+            Hiển thị {processedRows.length}/{matrixTotal} thí sinh
           </span>
         </div>
       </div>
@@ -558,25 +624,38 @@ export function CriteriaAppraisalTableView({
                   <th scope="col" className="w-10 px-3 py-2.5 text-center">
                     #
                   </th>
-                  <th scope="col" className="w-24 px-3 py-2.5">
-                    MSSV
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('studentCode')}
+                    className="group w-24 cursor-pointer px-3 py-2.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    MSSV {renderSortIcon('studentCode')}
                   </th>
-                  <th scope="col" className="min-w-[140px] px-3 py-2.5">
-                    Họ và tên
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('studentName')}
+                    className="group min-w-[140px] cursor-pointer px-3 py-2.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Họ và tên {renderSortIcon('studentName')}
                   </th>
 
                   {/* Dynamic Criterion Input Schema Columns */}
                   {displayFields.length > 0 ? (
-                    displayFields.map((field) => (
-                      <th
-                        key={field.code || (field as any).key || field.label}
-                        scope="col"
-                        className="min-w-[120px] px-3 py-2.5 font-bold text-slate-700"
-                      >
-                        {cleanColumnLabel(field.label)}
-                        {field.required && <span className="ml-0.5 text-rose-500">*</span>}
-                      </th>
-                    ))
+                    displayFields.map((field) => {
+                      const fKey = field.code || (field as any).key || field.label;
+                      return (
+                        <th
+                          key={fKey}
+                          scope="col"
+                          onClick={() => handleSort(fKey)}
+                          className="group min-w-[120px] cursor-pointer px-3 py-2.5 font-bold text-slate-700 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          {cleanColumnLabel(field.label)}
+                          {field.required && <span className="ml-0.5 text-rose-500">*</span>}
+                          {renderSortIcon(fKey)}
+                        </th>
+                      );
+                    })
                   ) : (activeCriterion.inputSchema?.length ?? 0) === 0 ? (
                     <th scope="col" className="min-w-[120px] px-3 py-2.5 font-bold text-slate-700">
                       {cleanColumnLabel(activeCriterion.name)}
@@ -584,22 +663,31 @@ export function CriteriaAppraisalTableView({
                   ) : null}
 
                   {/* Minh chứng */}
-                  <th scope="col" className="min-w-[100px] px-3 py-2.5">
-                    Minh chứng
-                  </th>
-
-                  {/* Điểm (gộp điểm hệ thống & thẩm định, sắp xếp giảm dần) */}
                   <th
                     scope="col"
-                    className="w-28 px-3 py-2.5 font-bold text-slate-800"
-                    title="Điểm tiêu chí (sắp xếp giảm dần)"
+                    onClick={() => handleSort('evidence')}
+                    className="group min-w-[100px] cursor-pointer px-3 py-2.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
                   >
-                    Điểm <span className="font-bold text-emerald-600">↓</span>
+                    Minh chứng {renderSortIcon('evidence')}
+                  </th>
+
+                  {/* Điểm (gộp điểm hệ thống & thẩm định, sắp xếp động) */}
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('score')}
+                    className="group w-28 cursor-pointer px-3 py-2.5 font-bold text-slate-800 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    title="Bấm để sắp xếp theo điểm"
+                  >
+                    Điểm {renderSortIcon('score')}
                   </th>
 
                   {/* Thẩm định (Select option) */}
-                  <th scope="col" className="w-36 px-3 py-2.5 text-center">
-                    Thẩm định
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('reviewStatus')}
+                    className="group w-36 cursor-pointer px-3 py-2.5 text-center transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Thẩm định {renderSortIcon('reviewStatus')}
                   </th>
 
                   {/* Thao tác */}
@@ -748,9 +836,23 @@ export function CriteriaAppraisalTableView({
                           {submission?.achievementId ? (
                             <select
                               value={reviewStatus}
-                              disabled={!canApprove}
+                              disabled={
+                                !canApprove ||
+                                reviewStatus === 'APPROVED' ||
+                                row.applicationStatus !== 'PENDING'
+                              }
                               onChange={(e) => {
                                 const newStatus = e.target.value;
+                                if (newStatus === 'REJECTED' || newStatus === 'NEEDS_SUPPLEMENT') {
+                                  setViewingCriterionModal({
+                                    row,
+                                    criterion: activeCriterion,
+                                    submission,
+                                  });
+                                  setModalReviewStatus(newStatus);
+                                  setModalReviewComment('');
+                                  return;
+                                }
                                 if (submission.achievementId) {
                                   reviewAchievementMutation.mutate({
                                     applicationId: row.applicationId,
@@ -770,7 +872,7 @@ export function CriteriaAppraisalTableView({
                               }`}
                             >
                               <option value="PENDING">Chờ duyệt</option>
-                              <option value="APPROVED">Hợp lệ (Đạt)</option>
+                              <option value="APPROVED">Đạt</option>
                               <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                               <option value="REJECTED">Không đạt</option>
                             </select>
@@ -830,6 +932,28 @@ export function CriteriaAppraisalTableView({
               </tbody>
             </table>
           </div>
+          {/* Cursor pagination: tổng số do server đếm (đã áp dụng bộ lọc) */}
+          {processedRows.length > 0 && (
+            <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                Hiển thị{' '}
+                <span className="font-semibold text-slate-900">{processedRows.length}</span> /{' '}
+                <span className="font-semibold text-slate-900">{matrixTotal}</span> thí sinh
+              </span>
+              {matrixHasNextPage && (
+                <button
+                  type="button"
+                  onClick={() => void appraisalQuery.fetchNextPage()}
+                  disabled={appraisalQuery.isFetchingNextPage}
+                  className="text-accent hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+                >
+                  {appraisalQuery.isFetchingNextPage
+                    ? 'Đang tải...'
+                    : `Hiển thị thêm (${matrixRemaining} thí sinh)`}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1208,7 +1332,7 @@ export function CriteriaAppraisalTableView({
                             </div>
 
                             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-                              <Check className="size-3 text-emerald-600" /> Tự động tính hợp lệ
+                              <Check className="size-3 text-emerald-600" /> Tự động tính Đạt
                             </span>
                           </div>
                         ) : (
@@ -1333,12 +1457,17 @@ export function CriteriaAppraisalTableView({
                             </span>
                             <select
                               value={modalReviewStatus}
-                              disabled={!canApprove || reviewAchievementMutation.isPending}
+                              disabled={
+                                !canApprove ||
+                                reviewAchievementMutation.isPending ||
+                                viewingCriterionModal.row.applicationStatus !== 'PENDING' ||
+                                viewingCriterionModal.submission.reviewStatus === 'APPROVED'
+                              }
                               onChange={(e) => setModalReviewStatus(e.target.value)}
                               className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 shadow-2xs focus:outline-none"
                             >
-                              <option value="PENDING">Chờ thẩm định</option>
-                              <option value="APPROVED">Hợp lệ (Đạt)</option>
+                              <option value="PENDING">Chờ duyệt</option>
+                              <option value="APPROVED">Đạt</option>
                               <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                               <option value="REJECTED">Không đạt</option>
                             </select>
@@ -1346,7 +1475,12 @@ export function CriteriaAppraisalTableView({
 
                           <div className="space-y-1.5">
                             <label className="text-[11px] font-medium text-slate-500">
-                              Ghi chú thẩm định (tuỳ chọn):
+                              Lý do thẩm định{' '}
+                              {modalReviewStatus === 'REJECTED' ||
+                              modalReviewStatus === 'NEEDS_SUPPLEMENT'
+                                ? '(bắt buộc)'
+                                : '(tuỳ chọn)'}
+                              :
                             </label>
                             <textarea
                               rows={2}
@@ -1372,7 +1506,14 @@ export function CriteriaAppraisalTableView({
                                     comment: modalReviewComment,
                                   });
                                 }}
-                                disabled={reviewAchievementMutation.isPending}
+                                disabled={
+                                  reviewAchievementMutation.isPending ||
+                                  viewingCriterionModal.row.applicationStatus !== 'PENDING' ||
+                                  viewingCriterionModal.submission.reviewStatus === 'APPROVED' ||
+                                  ((modalReviewStatus === 'REJECTED' ||
+                                    modalReviewStatus === 'NEEDS_SUPPLEMENT') &&
+                                    !modalReviewComment.trim())
+                                }
                                 className="h-8 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
                               >
                                 {reviewAchievementMutation.isPending ? (

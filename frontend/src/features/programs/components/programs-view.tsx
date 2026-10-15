@@ -3,11 +3,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  ArrowUpDown,
   CalendarPlus,
+  ChevronDown,
+  ChevronUp,
   Edit,
   Eye,
   FileText,
   GraduationCap,
+  LayoutGrid,
   LoaderCircle,
   MoreVertical,
   PauseCircle,
@@ -31,6 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -50,20 +55,23 @@ import { notification } from '@/lib/notification';
 const ENTRY_COHORT_YEAR_BASE = 2004;
 
 const programTabs = [
-  { icon: FileText, key: 'draft', label: 'Bản nháp', status: 'DRAFT' },
-  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động', status: 'ACTIVE' },
-  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động', status: 'INACTIVE' },
+  { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
+  { icon: FileText, key: 'draft', label: 'Bản nháp' },
+  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
+  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động' },
 ] as const;
 
 type ProgramTabKey = (typeof programTabs)[number]['key'];
 
 const emptyStateTitles: Record<ProgramTabKey, string> = {
+  all: 'Chưa có chương trình nào',
   active: 'Chưa có chương trình đang hoạt động nào',
   draft: 'Chưa có chương trình bản nháp nào',
   inactive: 'Chưa có chương trình ngừng hoạt động nào',
 };
 
-const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE'> = {
+const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE' | undefined> = {
+  all: undefined,
   active: 'ACTIVE',
   draft: 'DRAFT',
   inactive: 'INACTIVE',
@@ -110,7 +118,7 @@ export function ProgramsView() {
     cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
-    tab: parseAsStringLiteral(['draft', 'active', 'inactive'] as const).withDefault('active'),
+    tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault('all'),
     year: parseAsString.withDefault('ALL'),
   });
 
@@ -225,95 +233,127 @@ export function ProgramsView() {
     });
   };
 
+  type ProgramSortField = 'code' | 'name' | 'major' | 'cohort' | 'status';
+  const [sortField, setSortField] = useState<ProgramSortField>('code');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleSort = (field: ProgramSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (field: ProgramSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedPrograms = useMemo(() => {
+    return [...programs].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'code') {
+        cmp = a.code.localeCompare(b.code, 'vi');
+      } else if (sortField === 'name') {
+        cmp = a.name.localeCompare(b.name, 'vi');
+      } else if (sortField === 'major') {
+        const mA = a.majorName ?? a.facultyName ?? '';
+        const mB = b.majorName ?? b.facultyName ?? '';
+        cmp = mA.localeCompare(mB, 'vi');
+      } else if (sortField === 'cohort') {
+        cmp = (a.entryCohortCode ?? '').localeCompare(b.entryCohortCode ?? '', 'vi');
+      } else if (sortField === 'status') {
+        cmp = a.status.localeCompare(b.status);
+      }
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [programs, sortField, sortDirection]);
+
   if (!hasReadPermission) {
     return <AccessDeniedView />;
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <GraduationCap className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
-                Chương trình
-              </h1>
-            </div>
-          </div>
-          {canCreateProgram && (
-            <Button
-              nativeButton={false}
-              render={<Link href="/dashboard/programs/new" />}
-              title="Thêm chương trình"
-              aria-label="Thêm chương trình"
-              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
-            >
-              <Plus className="size-5" />
-            </Button>
-          )}
-        </div>
-
-        {/* Top Navigation Tabs by program status */}
-        <div
-          className="border-line-strong flex overflow-x-auto border-b"
-          aria-label="Danh sách chương trình"
-          role="tablist"
-        >
-          {programTabs.map((programTab) => {
-            const Icon = programTab.icon;
-            const isSelected = tab === programTab.key;
-            return (
-              <button
-                key={programTab.key}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => {
-                  setPage(1);
-                  void setFilters({ tab: programTab.key });
-                }}
-                className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium whitespace-nowrap transition ${
-                  isSelected
-                    ? 'border-accent text-accent font-semibold'
-                    : 'text-fg-subtle hover:text-fg border-transparent'
-                }`}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {programTab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Filter Card */}
-        <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-[0.03em] text-slate-500 uppercase">
-              Bộ lọc tìm kiếm
-            </span>
-            {isFilterActive && (
+        <PageHeader
+          icon={GraduationCap}
+          title="Chương trình KSTN"
+          subtitle="Quản lý danh sách và cấu hình các chương trình Kỹ sư Tài năng"
+          actions={
+            canCreateProgram ? (
               <Button
-                type="button"
-                variant="ghost"
-                onClick={handleResetFilters}
-                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
+                nativeButton={false}
+                render={<Link href="/dashboard/programs/new" />}
+                title="Thêm chương trình"
+                aria-label="Thêm chương trình"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
               >
-                <RotateCcw className="size-3" />
-                Xóa bộ lọc
+                <Plus className="size-3.5" />
+                <span>Thêm chương trình</span>
               </Button>
+            ) : null
+          }
+        />
+
+        {/* Unified Filter Card */}
+        <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist">
+              {programTabs.map((programTab) => {
+                const Icon = programTab.icon;
+                const isSelected = tab === programTab.key;
+                return (
+                  <button
+                    key={programTab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setPage(1);
+                      void setFilters({ tab: programTab.key });
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                      isSelected
+                        ? 'bg-accent text-white shadow-xs'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="size-3.5" aria-hidden="true" />
+                    <span>{programTab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {isFilterActive && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
+              >
+                <RotateCcw className="size-3" /> Xóa bộ lọc
+              </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
             <div className="relative sm:col-span-2 lg:col-span-6">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
               />
               <input
                 type="search"
@@ -321,7 +361,7 @@ export function ProgramsView() {
                 onChange={(event) => void setFilters({ q: event.target.value || null })}
                 placeholder="Tìm theo tên, mã, ngành hoặc khoa..."
                 aria-label="Tìm kiếm chương trình"
-                className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none"
               />
             </div>
 
@@ -336,7 +376,7 @@ export function ProgramsView() {
                     })
                   }
                   title="Chọn khoa hoặc đơn vị để lọc"
-                  className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                  className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
                 >
                   <option value="ALL">Tất cả khoa / đơn vị</option>
                   {facultiesOptions.map((f) => (
@@ -346,7 +386,7 @@ export function ProgramsView() {
                   ))}
                 </select>
               ) : (
-                <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700">
+                <div className="bg-bg flex h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700">
                   {facultiesOptions.find((f) => f.code === effectiveFacultyFilter)?.name ??
                     effectiveFacultyFilter}
                 </div>
@@ -363,7 +403,7 @@ export function ProgramsView() {
                   })
                 }
                 aria-label="Lọc theo khóa"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả khóa</option>
                 {cohortOptions.map((c) => (
@@ -384,7 +424,7 @@ export function ProgramsView() {
                   })
                 }
                 aria-label="Lọc theo năm học"
-                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả năm học</option>
                 {academicYearOptions.map((y) => (
@@ -430,20 +470,40 @@ export function ProgramsView() {
                     <th scope="col" className="w-12 px-4 py-3 text-center">
                       STT
                     </th>
-                    <th scope="col" className="w-36 px-4 py-3">
-                      Mã
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('code')}
+                      className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Mã {renderSortIcon('code')}
                     </th>
-                    <th scope="col" className="min-w-[200px] px-4 py-3">
-                      Tên chương trình
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('name')}
+                      className="group min-w-[200px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Tên chương trình {renderSortIcon('name')}
                     </th>
-                    <th scope="col" className="min-w-[180px] px-4 py-3">
-                      Ngành
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('major')}
+                      className="group min-w-[180px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Ngành {renderSortIcon('major')}
                     </th>
-                    <th scope="col" className="w-32 px-4 py-3">
-                      Khóa
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('cohort')}
+                      className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Khóa {renderSortIcon('cohort')}
                     </th>
-                    <th scope="col" className="w-32 px-4 py-3">
-                      Trạng thái
+                    <th
+                      scope="col"
+                      onClick={() => handleSort('status')}
+                      className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                    >
+                      Trạng thái {renderSortIcon('status')}
                     </th>
                     <th scope="col" className="w-36 px-4 py-3 text-right">
                       Thao tác
@@ -451,7 +511,7 @@ export function ProgramsView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {programs.map((program, index) => {
+                  {sortedPrograms.map((program, index) => {
                     const isActive = program.status === 'ACTIVE';
                     const isDraft = program.status === 'DRAFT';
                     const isInactive = program.status === 'INACTIVE';
@@ -681,7 +741,7 @@ export function ProgramsView() {
                 ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
                 : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
             </p>
-            {isFilterActive && (
+            {isFilterActive ? (
               <Button
                 type="button"
                 variant="outline"
@@ -691,7 +751,17 @@ export function ProgramsView() {
                 <RotateCcw className="size-3.5" />
                 Xóa bộ lọc
               </Button>
-            )}
+            ) : canCreateProgram ? (
+              <div className="mt-4">
+                <Button
+                  nativeButton={false}
+                  render={<Link href="/dashboard/programs/new" />}
+                  className="bg-accent hover:bg-accent-strong text-white"
+                >
+                  <Plus className="mr-1.5 size-4" /> Thêm chương trình ngay
+                </Button>
+              </div>
+            ) : null}
           </section>
         )}
       </div>

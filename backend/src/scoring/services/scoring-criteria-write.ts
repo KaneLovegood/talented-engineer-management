@@ -1,0 +1,421 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { type Connection, type Model, Types } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
+
+import type { AchievementAttributeField } from '../../achievements/achievement.types';
+import type { AuthUser } from '../../auth/auth.types';
+import type { CriterionDto, PatchCriterionDto } from '../dto/criterion.dto';
+import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
+import type { EvaluationCriterionResponse } from '../scoring.types';
+import type { ScoringValidatorService } from '../scoring-validator.service';
+import type { ScoringAccessScope } from './scoring-access-scope';
+import type { ScoringAudit } from './scoring-audit';
+import type { CriterionInput } from './scoring-criterion-input';
+import type { CriterionSnapshot } from './scoring-criterion-snapshot';
+import type { ScoringReusableScope } from './scoring-reusable-scope';
+import type { ScoringVersions } from './scoring-versions';
+
+/** CRUD tiêu chí trong phiên bản, tách từ scoring.service.ts (không đổi logic). */
+export class CriteriaWrite {
+  constructor(
+    private readonly connection: Connection,
+    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    private readonly accessScope: ScoringAccessScope,
+    private readonly validator: ScoringValidatorService,
+    private readonly criterionInput: CriterionInput,
+    private readonly reusableScope: ScoringReusableScope,
+    private readonly snapshot: CriterionSnapshot,
+    private readonly audit: ScoringAudit,
+    private readonly versions: ScoringVersions,
+  ) {}
+
+  async createCriterion(
+    user: AuthUser,
+    versionId: string,
+    dto: CriterionDto,
+  ): Promise<EvaluationCriterionResponse> {
+    const version = await this.accessScope.requireEditableVersion(user, versionId);
+    if (!dto.inputDefinition || !dto.scoring) {
+      throw new BadRequestException('Tiêu chí cần có form và cấu hình chấm điểm.');
+    }
+    this.validator.validateCriterion(dto);
+    const criterionId = uuidv7();
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const input = await this.criterionInput.resolveLocalCriterionInput(user, dto, session);
+        await this.criterionModel.create(
+          [
+            {
+              _id: criterionId,
+              scoringRuleSetVersionId: versionId,
+              code: criterionId,
+              name: dto.name.trim(),
+              description: dto.description.trim(),
+              maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
+              weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
+              isMandatory: dto.isMandatory ?? false,
+              allowMultipleEvidence:
+                dto.allowMultipleEvidence ?? dto.inputDefinition?.allowMultipleEvidence ?? false,
+              achievementTypeId: input.achievementTypeId,
+              inputSchema: input.schema,
+              scoring: dto.scoring,
+              formLayout: dto.formLayout ?? null,
+              templateCode: dto.templateCode?.trim().toUpperCase() ?? null,
+            },
+          ],
+          { ordered: true, session },
+        );
+        await this.versions.touchVersion(version._id, session);
+        await this.audit.createAudit(
+          user,
+          'CREATE',
+          'EvaluationCriterion',
+          criterionId,
+          {
+            achievementTypeId: input.achievementTypeId,
+            isMandatory: dto.isMandatory ?? false,
+          },
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Mã tiêu chí đã tồn tại trong phiên bản.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return (await this.versions.listCriteria(user, versionId)).find(
+      (item) => item.id === criterionId,
+    )!;
+  }
+
+  async copyCriteria(
+    user: AuthUser,
+    targetVersionId: string,
+    criterionIds: string[],
+  ): Promise<EvaluationCriterionResponse[]> {
+    await this.accessScope.requireEditableVersion(user, targetVersionId);
+    const sourceCriteria = await this.criterionModel
+      .find({ _id: { $in: criterionIds } })
+      .lean()
+      .exec();
+    if (sourceCriteria.length !== criterionIds.length) {
+      throw new NotFoundException('Một hoặc nhiều tiêu chí nguồn không còn tồn tại.');
+    }
+    for (const criterion of sourceCriteria) {
+      await this.reusableScope.requireReusableSourceVersion(
+        user,
+        criterion.scoringRuleSetVersionId,
+      );
+    }
+
+    const existingCodes = await this.criterionModel
+      .find({
+        scoringRuleSetVersionId: targetVersionId,
+        code: { $in: sourceCriteria.map((criterion) => criterion.code) },
+      })
+      .distinct('code')
+      .exec();
+    if (existingCodes.length) {
+      throw new ConflictException(
+        `Mã tiêu chí đã tồn tại trong phiên bản đích: ${existingCodes.join(', ')}.`,
+      );
+    }
+    const sourceTypeCodes = sourceCriteria
+      .map((criterion) => criterion.criterionTypeCode)
+      .filter((code): code is string => Boolean(code));
+    if (new Set(sourceTypeCodes).size !== sourceTypeCodes.length) {
+      throw new ConflictException('Danh sách sao chép có loại tiêu chí bị trùng.');
+    }
+    const existingTypeCodes = sourceTypeCodes.length
+      ? await this.criterionModel
+          .find({
+            scoringRuleSetVersionId: targetVersionId,
+            criterionTypeCode: { $in: sourceTypeCodes },
+          })
+          .distinct('criterionTypeCode')
+          .exec()
+      : [];
+    if (existingTypeCodes.length) {
+      throw new ConflictException(
+        `Loại tiêu chí đã tồn tại trong phiên bản đích: ${existingTypeCodes.join(', ')}.`,
+      );
+    }
+
+    const copiedCriterionIds: string[] = [];
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        for (const sourceCriterion of sourceCriteria) {
+          const copiedCriterionId = await this.snapshot.createCriterionSnapshot(
+            sourceCriterion,
+            targetVersionId,
+            session,
+          );
+          copiedCriterionIds.push(copiedCriterionId);
+        }
+        await this.versions.touchVersion(targetVersionId, session);
+        await this.audit.createAudit(
+          user,
+          'COPY',
+          'ScoringRuleSetVersion',
+          targetVersionId,
+          { sourceCriterionIds: criterionIds, copiedCriterionIds },
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Một hoặc nhiều mã tiêu chí đã tồn tại trong phiên bản đích.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+
+    const targetCriteria = await this.versions.listCriteria(user, targetVersionId);
+    return targetCriteria.filter((criterion) => copiedCriterionIds.includes(criterion.id));
+  }
+
+  async updateCriterion(
+    user: AuthUser,
+    criterionId: string,
+    dto: CriterionDto,
+  ): Promise<EvaluationCriterionResponse> {
+    const criterion = await this.reusableScope.requireOwnedCriterion(user, criterionId);
+    await this.accessScope.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
+    if (!dto.inputDefinition || !dto.scoring) {
+      throw new BadRequestException('Tiêu chí cần có form và cấu hình chấm điểm.');
+    }
+    this.validator.validateCriterion(dto);
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const input = await this.criterionInput.resolveLocalCriterionInput(
+          user,
+          dto,
+          session,
+          criterion.achievementTypeId,
+          criterion.inputSchema,
+        );
+
+        await this.criterionModel.updateOne(
+          { _id: criterionId },
+          {
+            $set: {
+              code: criterion.code,
+              name: dto.name.trim(),
+              description: dto.description.trim(),
+              maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
+              weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
+              isMandatory: dto.isMandatory ?? criterion.isMandatory,
+              allowMultipleEvidence:
+                dto.allowMultipleEvidence ??
+                dto.inputDefinition?.allowMultipleEvidence ??
+                criterion.allowMultipleEvidence ??
+                false,
+              achievementTypeId: input.achievementTypeId,
+              inputSchema: input.schema,
+              scoring: dto.scoring,
+              formLayout:
+                dto.formLayout !== undefined ? dto.formLayout : (criterion.formLayout ?? null),
+              templateCode: dto.templateCode?.trim().toUpperCase() ?? null,
+            },
+          },
+          { session },
+        );
+        await this.versions.touchVersion(criterion.scoringRuleSetVersionId, session);
+        await this.audit.createAudit(
+          user,
+          'UPDATE',
+          'EvaluationCriterion',
+          criterionId,
+          {
+            isMandatory: dto.isMandatory ?? criterion.isMandatory,
+          },
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Mã tiêu chí đã tồn tại trong phiên bản.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return (await this.versions.listCriteria(user, criterion.scoringRuleSetVersionId)).find(
+      (item) => item.id === criterionId,
+    )!;
+  }
+
+  async patchCriterion(
+    user: AuthUser,
+    criterionId: string,
+    dto: PatchCriterionDto,
+  ): Promise<EvaluationCriterionResponse> {
+    const criterion = await this.reusableScope.requireOwnedCriterion(user, criterionId);
+    await this.accessScope.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
+
+    if (dto.inputDefinition || dto.scoring) {
+      const mergedInputDefinition = dto.inputDefinition ?? {
+        fields: criterion.inputSchema ?? [],
+        allowMultipleEvidence: criterion.allowMultipleEvidence ?? false,
+      };
+      const mergedScoring = dto.scoring ?? criterion.scoring ?? { groups: [] };
+      const mergedCriterionDto: CriterionDto = {
+        name: dto.name?.trim() || criterion.name,
+        description: dto.description?.trim() || criterion.description,
+        maxScore: dto.maxScore !== undefined ? dto.maxScore : Number(criterion.maxScore.toString()),
+        weight: dto.weight !== undefined ? dto.weight : Number(criterion.weight?.toString() ?? 1),
+        isMandatory:
+          dto.isMandatory !== undefined ? dto.isMandatory : (criterion.isMandatory ?? false),
+        allowMultipleEvidence:
+          dto.allowMultipleEvidence !== undefined
+            ? dto.allowMultipleEvidence
+            : (criterion.allowMultipleEvidence ?? false),
+        templateCode: dto.templateCode !== undefined ? dto.templateCode : criterion.templateCode,
+        inputDefinition: mergedInputDefinition,
+        scoring: mergedScoring,
+        formLayout: dto.formLayout !== undefined ? dto.formLayout : criterion.formLayout,
+        rules: [],
+      };
+      this.validator.validateCriterion(mergedCriterionDto);
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        let input: { achievementTypeId: string | null; schema: AchievementAttributeField[] } = {
+          achievementTypeId: criterion.achievementTypeId,
+          schema: criterion.inputSchema ?? [],
+        };
+
+        if (dto.inputDefinition) {
+          const mergedDtoForInput: CriterionDto = {
+            name: dto.name?.trim() || criterion.name,
+            description: dto.description?.trim() || criterion.description,
+            maxScore:
+              dto.maxScore !== undefined ? dto.maxScore : Number(criterion.maxScore.toString()),
+            weight:
+              dto.weight !== undefined ? dto.weight : Number(criterion.weight?.toString() ?? 1),
+            inputDefinition: dto.inputDefinition,
+            scoring: dto.scoring ?? criterion.scoring ?? { groups: [] },
+            rules: [],
+          };
+          input = await this.criterionInput.resolveLocalCriterionInput(
+            user,
+            mergedDtoForInput,
+            session,
+            criterion.achievementTypeId,
+            criterion.inputSchema,
+          );
+        }
+
+        const updateFields: Record<string, unknown> = {};
+        if (dto.name !== undefined) {
+          updateFields.name = dto.name.trim();
+        }
+        if (dto.description !== undefined) {
+          updateFields.description = dto.description.trim();
+        }
+        if (dto.maxScore !== undefined) {
+          updateFields.maxScore = Types.Decimal128.fromString(String(dto.maxScore));
+        }
+        if (dto.weight !== undefined) {
+          updateFields.weight = Types.Decimal128.fromString(String(dto.weight));
+        }
+        if (dto.isMandatory !== undefined) {
+          updateFields.isMandatory = dto.isMandatory;
+        }
+        if (dto.allowMultipleEvidence !== undefined) {
+          updateFields.allowMultipleEvidence = dto.allowMultipleEvidence;
+        } else if (dto.inputDefinition?.allowMultipleEvidence !== undefined) {
+          updateFields.allowMultipleEvidence = dto.inputDefinition.allowMultipleEvidence;
+        }
+        if (dto.templateCode !== undefined) {
+          updateFields.templateCode = dto.templateCode?.trim().toUpperCase() ?? null;
+        }
+        if (dto.formLayout !== undefined) {
+          updateFields.formLayout = dto.formLayout;
+        }
+        if (dto.scoring !== undefined) {
+          updateFields.scoring = dto.scoring;
+        }
+        if (dto.inputDefinition !== undefined) {
+          updateFields.achievementTypeId = input.achievementTypeId;
+          updateFields.inputSchema = input.schema;
+        }
+
+        if (Object.keys(updateFields).length > 0) {
+          await this.criterionModel.updateOne(
+            { _id: criterionId },
+            { $set: updateFields },
+            { session },
+          );
+          await this.versions.touchVersion(criterion.scoringRuleSetVersionId, session);
+          await this.audit.createAudit(
+            user,
+            'UPDATE',
+            'EvaluationCriterion',
+            criterionId,
+            {
+              isMandatory: updateFields.isMandatory ?? criterion.isMandatory,
+              patchedFields: Object.keys(updateFields),
+            },
+            session,
+          );
+        }
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Mã tiêu chí đã tồn tại trong phiên bản.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return (await this.versions.listCriteria(user, criterion.scoringRuleSetVersionId)).find(
+      (item) => item.id === criterionId,
+    )!;
+  }
+
+  async deleteCriterion(user: AuthUser, criterionId: string): Promise<null> {
+    const criterion = await this.reusableScope.requireOwnedCriterion(user, criterionId);
+    const version = await this.accessScope.requireEditableVersion(
+      user,
+      criterion.scoringRuleSetVersionId,
+    );
+    if (version.status === 'PUBLISHED') {
+      const remainingCriterion = await this.criterionModel
+        .exists({ _id: { $ne: criterionId }, scoringRuleSetVersionId: version._id })
+        .exec();
+      if (!remainingCriterion) {
+        throw new ConflictException(
+          'Phiên bản đã công bố cần ít nhất một tiêu chí. Hãy xóa cả phiên bản nếu không còn dùng đến.',
+        );
+      }
+    }
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.snapshot.deleteCriteriaWithOwnershipTransfer([criterionId], session);
+        await this.versions.touchVersion(criterion.scoringRuleSetVersionId, session);
+        await this.audit.createAudit(
+          user,
+          'DELETE',
+          'EvaluationCriterion',
+          criterionId,
+          {},
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return null;
+  }
+}

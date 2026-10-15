@@ -9,9 +9,13 @@ import type {
   ActiveCycleCriterion,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import { ApplicationFormCriterionList } from '@/features/admission-cycles/components/application-form-criterion-list';
+import { buildSubmittedCriterionPreviewItems } from '@/features/admission-cycles/lib/application-form-criterion-preview';
 import {
   type ApplicationFormTemplateConfig,
   DEFAULT_KSTN_TEMPLATE_CONFIG,
+  extractCriterionCodes,
+  fillCriterionPlaceholders,
   fillFormPlaceholders,
 } from '@/features/admission-cycles/types/application-form-template.types';
 
@@ -65,11 +69,18 @@ export function KstnApplicationLetterPreview({
     return DEFAULT_KSTN_TEMPLATE_CONFIG;
   }, [cycle.applicationFormTemplate]);
 
-  // Tạo map id -> achievement
-  const achievementMap = useMemo(
-    () => new Map(achievements.map((item) => [item.id, item])),
-    [achievements],
-  );
+  // Tạo map id -> achievement hỗ trợ tra cứu không phân biệt hoa/thường
+  const achievementMap = useMemo(() => {
+    const map = new Map<string, StudentAchievement>();
+    for (const item of achievements) {
+      if (item?.id) {
+        map.set(item.id, item);
+        map.set(item.id.toLowerCase(), item);
+        map.set(item.id.toUpperCase(), item);
+      }
+    }
+    return map;
+  }, [achievements]);
 
   // Đọc attribute không phân biệt hoa/thường (GPA, gpa, CREDITS_PASSED...)
   // để luôn lấy đúng giá trị sinh viên đã nộp thay vì tên tiêu chí.
@@ -95,30 +106,114 @@ export function KstnApplicationLetterPreview({
     return undefined;
   };
 
+  const pickAttrBySchemaOrRegex = (
+    attrs: Record<string, any>,
+    schema: Array<{ key: string; label: string }> | undefined,
+    patterns: RegExp[],
+  ): any => {
+    // 1. Khớp theo key trong attrs
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== null && v !== undefined && v !== '' && patterns.some((p) => p.test(k))) {
+        return v;
+      }
+    }
+    // 2. Khớp theo label của trường định nghĩa trong inputSchema / attributesSchema
+    if (schema && schema.length > 0) {
+      for (const field of schema) {
+        if (patterns.some((p) => p.test(field.label) || p.test(field.key))) {
+          const val = attrs[field.key];
+          if (val !== null && val !== undefined && val !== '') {
+            return val;
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+
   // 1. Kết quả học tập: Chỉ hiển thị số điểm (ví dụ: "GPA: 3.6") hoặc kèm số tín chỉ
-  const formatAcademicScore = (item: StudentAchievement): string => {
+  const formatAcademicScore = (
+    item: StudentAchievement,
+    criterion?: ActiveCycleCriterion,
+  ): string => {
     const attrs = (item.attributes || {}) as Record<string, any>;
-    const gpa =
-      attrs.GPA ??
-      attrs.gpa ??
-      attrs.SCORE_AVG_4 ??
-      attrs.gradePointAverage ??
-      attrs.score ??
-      (item.numericValue !== null && item.numericValue !== undefined && item.numericValue <= 4.0
-        ? item.numericValue
-        : undefined);
+    const schema = criterion?.inputSchema ?? item.achievementType?.attributesSchema ?? [];
 
-    const passedCredits =
-      attrs.CREDITS_PASSED ??
-      attrs.credits_passed ??
-      attrs.creditsPassed ??
-      attrs.SO_TIN_CHI ??
-      attrs.so_tin_chi ??
-      attrs.credits ??
-      attrs.creditCount ??
-      attrs.totalCredits;
+    let gpa = pickAttrBySchemaOrRegex(attrs, schema, [
+      /^gpa$/i,
+      /^score_avg/i,
+      /grade_?point/i,
+      /điểm trung bình/i,
+      /học lực/i,
+      /^score$/i,
+    ]);
 
-    const failedCredits = attrs.CREDITS_FAILED ?? attrs.credits_failed ?? attrs.creditsFailed;
+    let passedCredits = pickAttrBySchemaOrRegex(attrs, schema, [
+      /credits?_passed/i,
+      /tổng số tín chỉ/i,
+      /tổng số tính chỉ/i,
+      /tín chỉ tích lũy/i,
+      /tín chỉ đạt/i,
+      /so_tin_chi/i,
+      /total_?credits?/i,
+    ]);
+
+    let failedCredits = pickAttrBySchemaOrRegex(attrs, schema, [
+      /credits?_failed/i,
+      /tín chỉ không đạt/i,
+      /tính chỉ không đạt/i,
+      /tín chỉ nợ/i,
+      /tính chỉ nợ/i,
+      /nợ tín chỉ/i,
+    ]);
+
+    const isGpaContext =
+      /gpa|học lực|điểm trung bình/i.test(criterion?.name ?? '') ||
+      /gpa|học lực|điểm trung bình/i.test(item.title ?? '') ||
+      /gpa|học lực|điểm trung bình/i.test(item.achievementType?.name ?? '');
+
+    const isCreditContext =
+      /tín chỉ|tính chỉ|credits?/i.test(criterion?.name ?? '') ||
+      /tín chỉ|tính chỉ|credits?/i.test(item.title ?? '') ||
+      /tín chỉ|tính chỉ|credits?/i.test(item.achievementType?.name ?? '');
+
+    if (gpa === undefined && isGpaContext) {
+      if (
+        item.numericValue !== null &&
+        item.numericValue !== undefined &&
+        item.numericValue <= 10.0
+      ) {
+        gpa = item.numericValue;
+      } else {
+        // Tìm giá trị số trong attrs (ví dụ QUY_TAC_1: "3.6")
+        for (const v of Object.values(attrs)) {
+          if (v !== null && v !== undefined && v !== '' && !isNaN(Number(v))) {
+            const num = Number(v);
+            if (num >= 0 && num <= 10.0) {
+              gpa = v;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    if (passedCredits === undefined && isCreditContext) {
+      if (attrs.QUY_TAC_1 !== undefined && attrs.QUY_TAC_1 !== '') {
+        passedCredits = attrs.QUY_TAC_1;
+      }
+      if (attrs.QUY_TAC_2 !== undefined && attrs.QUY_TAC_2 !== '') {
+        failedCredits = attrs.QUY_TAC_2;
+      }
+      if (passedCredits === undefined) {
+        for (const v of Object.values(attrs)) {
+          if (v !== null && v !== undefined && v !== '' && !isNaN(Number(v))) {
+            passedCredits = v;
+            break;
+          }
+        }
+      }
+    }
 
     const parts: string[] = [];
     if (gpa !== null && gpa !== undefined && gpa !== '') {
@@ -146,6 +241,19 @@ export function KstnApplicationLetterPreview({
       return item.textValue.trim();
     }
 
+    if (schema.length > 0) {
+      const fieldParts: string[] = [];
+      for (const field of schema) {
+        const val = attrs[field.key];
+        if (val !== null && val !== undefined && val !== '') {
+          fieldParts.push(`${field.label}: ${val}`);
+        }
+      }
+      if (fieldParts.length > 0) {
+        return fieldParts.join(' - ');
+      }
+    }
+
     if (
       item.title &&
       item.title.trim() !== 'Thành tích' &&
@@ -157,26 +265,33 @@ export function KstnApplicationLetterPreview({
     return '';
   };
 
-  const formatLanguageScore = (item: StudentAchievement): string => {
+  const formatLanguageScore = (
+    item: StudentAchievement,
+    criterion?: ActiveCycleCriterion,
+  ): string => {
     const attrs = (item.attributes || {}) as Record<string, any>;
-    // Điểm chứng chỉ có thể nằm trong attributes (form tiêu chí) thay vì numericValue.
-    const attrScore = pickAttr(attrs, [
-      'CERTIFICATE_SCORE',
-      'score',
-      'SCORE',
-      'diem',
-      'DIEM',
-      'grade',
-      'GRADE',
+    const schema = criterion?.inputSchema ?? item.achievementType?.attributesSchema ?? [];
+
+    const attrScore = pickAttrBySchemaOrRegex(attrs, schema, [
+      /certificate_score/i,
+      /^score$/i,
+      /^diem$/i,
+      /điểm/i,
+      /^grade$/i,
+      /^quy_tac_1$/i,
     ]);
     const certType =
-      pickAttr(attrs, ['CERTIFICATE_TYPE', 'certificateCode', 'CERTIFICATECODE']) ?? '';
+      pickAttrBySchemaOrRegex(attrs, schema, [
+        /certificate_type/i,
+        /certificatecode/i,
+        /loại chứng chỉ/i,
+        /tên chứng chỉ/i,
+      ]) ?? '';
+
     let cleanTitle = (item.title || '').trim();
-    // Nếu title rỗng hoặc chính là tên tiêu chí chung chung thì dựng từ loại chứng chỉ đã nộp.
     if (!cleanTitle && certType) {
       cleanTitle = `${certType}`;
     }
-    // Chuẩn hóa tiền tố (TIENG ANH), (tieng anh), (Tiếng Anh)... thành '(Tiếng Anh)' có dấu và viết hoa đẹp
     cleanTitle = cleanTitle
       .replace(/^\(?TIENG ANH\)?\s*[-:]?\s*/i, '(Tiếng Anh) ')
       .replace(/^\(?Tiếng Anh\)?\s*[-:]?\s*/i, '(Tiếng Anh) ');
@@ -225,16 +340,37 @@ export function KstnApplicationLetterPreview({
   };
 
   // 3. Điểm rèn luyện: Chỉ hiển thị số điểm rèn luyện (ví dụ: "85 điểm")
-  const formatTrainingScore = (item: StudentAchievement): string => {
+  const formatTrainingScore = (
+    item: StudentAchievement,
+    criterion?: ActiveCycleCriterion,
+  ): string => {
     const attrs = (item.attributes || {}) as Record<string, any>;
-    const conduct =
-      attrs.CONDUCT_SCORE ??
-      attrs.conductScore ??
-      attrs.conduct_score ??
-      attrs.DIEM_REN_LUYEN ??
-      attrs.diem_ren_luyen ??
-      attrs.score ??
-      item.numericValue;
+    const schema = criterion?.inputSchema ?? item.achievementType?.attributesSchema ?? [];
+
+    let conduct = pickAttrBySchemaOrRegex(attrs, schema, [
+      /conduct/i,
+      /rèn luyện/i,
+      /^drl$/i,
+      /^đrl$/i,
+      /^score$/i,
+    ]);
+
+    if (conduct === null || conduct === undefined || conduct === '') {
+      conduct = item.numericValue;
+    }
+
+    if (conduct === null || conduct === undefined || conduct === '') {
+      if (attrs.QUY_TAC_1 !== null && attrs.QUY_TAC_1 !== undefined && attrs.QUY_TAC_1 !== '') {
+        conduct = attrs.QUY_TAC_1;
+      } else {
+        for (const v of Object.values(attrs)) {
+          if (v !== null && v !== undefined && v !== '' && !isNaN(Number(v))) {
+            conduct = v;
+            break;
+          }
+        }
+      }
+    }
 
     if (conduct !== null && conduct !== undefined && conduct !== '') {
       return `${conduct} điểm`;
@@ -254,14 +390,26 @@ export function KstnApplicationLetterPreview({
   };
 
   // 4. Thành tích NCKH, học thuật: Hiển thị đầy đủ Giải gì - Cuộc thi gì (Cấp nào), hoặc Bài báo khoa học
-  const formatResearchScore = (item: StudentAchievement): string => {
+  const formatResearchScore = (
+    item: StudentAchievement,
+    criterion?: ActiveCycleCriterion,
+  ): string => {
     const typeCode = item.achievementType?.code?.toUpperCase() || '';
     const attrs = (item.attributes || {}) as Record<string, any>;
+    const schema = criterion?.inputSchema ?? item.achievementType?.attributesSchema ?? [];
     const titleUpper = (item.title || '').toUpperCase();
 
     // 1. Cuộc thi / Giải thưởng
     const rawRank = (
-      attrs.AWARD_RANK ||
+      (pickAttrBySchemaOrRegex(attrs, schema, [
+        /award_?rank/i,
+        /hang_?giai/i,
+        /giai_?thuong/i,
+        /rank/i,
+        /giải thưởng/i,
+        /hạng giải/i,
+      ]) ??
+        attrs.AWARD_RANK) ||
       attrs.awardRank ||
       attrs.award_rank ||
       attrs.rank ||
@@ -275,7 +423,13 @@ export function KstnApplicationLetterPreview({
       .trim();
 
     const rawCompName = (
-      attrs.TEN_CUOC_THI ||
+      (pickAttrBySchemaOrRegex(attrs, schema, [
+        /ten_?cuoc_?thi/i,
+        /competition_?name/i,
+        /cuoc_?thi/i,
+        /tên cuộc thi/i,
+      ]) ??
+        attrs.TEN_CUOC_THI) ||
       attrs.tenCuocThi ||
       attrs.ten_cuoc_thi ||
       attrs.competitionName ||
@@ -289,7 +443,15 @@ export function KstnApplicationLetterPreview({
       .trim();
 
     const rawScope = (
-      attrs.AWARD_LEVEL ||
+      (pickAttrBySchemaOrRegex(attrs, schema, [
+        /award_?level/i,
+        /competition_?scope/i,
+        /cap_?to_?chuc/i,
+        /pham_?vi/i,
+        /cấp tổ chức/i,
+        /phạm vi/i,
+      ]) ??
+        attrs.AWARD_LEVEL) ||
       attrs.awardLevel ||
       attrs.award_level ||
       attrs.competitionScope ||
@@ -476,10 +638,18 @@ export function KstnApplicationLetterPreview({
     const training: string[] = []; // Kết quả rèn luyện
     const research: string[] = []; // Thành tích học thuật, nghiên cứu
     const other: Array<{ criterionName: string; text: string }> = [];
+    // Formatted values keyed by criterion code (used by the
+    // `{{criterion:CODE}}` placeholders assigned in the rule-set form template).
+    const perCriterion: Record<string, string[]> = {};
+    const handledItemIds = new Set<string>();
 
     // Duyệt qua từng tiêu chí trong đợt xét tuyển
     (cycle?.criteria || []).forEach((criterion: ActiveCycleCriterion) => {
-      const selectedIds = selections[criterion.code] || [];
+      const selectedIds =
+        selections[criterion.code] ||
+        selections[criterion.code.toLowerCase()] ||
+        selections[criterion.code.toUpperCase()] ||
+        [];
       if (selectedIds.length === 0) {
         return;
       }
@@ -492,6 +662,8 @@ export function KstnApplicationLetterPreview({
         return;
       }
 
+      items.forEach((it) => handledItemIds.add(String(it.id).toLowerCase()));
+
       const cNameUpper = criterion.name.toUpperCase();
       const cCodeUpper = criterion.code.toUpperCase();
       const criterionNameNorm = criterion.name.trim().toLowerCase();
@@ -503,6 +675,27 @@ export function KstnApplicationLetterPreview({
           return;
         }
         arr.push(norm);
+        const key = criterion.code.toUpperCase();
+        if (!perCriterion[key]) {
+          perCriterion[key] = [];
+        }
+        if (!perCriterion[key].includes(norm)) {
+          perCriterion[key].push(norm);
+        }
+      };
+      const pushOtherValue = (criterionName: string, text: string) => {
+        other.push({ criterionName, text });
+        const key = criterion.code.toUpperCase();
+        const norm = (text || '').trim();
+        if (!norm) {
+          return;
+        }
+        if (!perCriterion[key]) {
+          perCriterion[key] = [];
+        }
+        if (!perCriterion[key].includes(norm)) {
+          perCriterion[key].push(norm);
+        }
       };
 
       // Kiểm tra nhóm tiêu chí
@@ -512,12 +705,13 @@ export function KstnApplicationLetterPreview({
         cNameUpper.includes('ĐIỂM TRUNG BÌNH') ||
         cNameUpper.includes('HỌC LỰC') ||
         cNameUpper.includes('TÍN CHỈ') ||
+        cNameUpper.includes('TÍNH CHỈ') ||
         cCodeUpper.includes('GPA') ||
         cCodeUpper.includes('ACADEMIC') ||
         cCodeUpper.includes('CREDIT')
       ) {
         items.forEach((item) => {
-          pushIfValue(academic, formatAcademicScore(item));
+          pushIfValue(academic, formatAcademicScore(item, criterion));
         });
       } else if (
         cNameUpper.includes('NGOẠI NGỮ') ||
@@ -529,7 +723,7 @@ export function KstnApplicationLetterPreview({
         cCodeUpper.includes('FOREIGN')
       ) {
         items.forEach((item) => {
-          pushIfValue(language, formatLanguageScore(item));
+          pushIfValue(language, formatLanguageScore(item, criterion));
         });
       } else if (
         (cNameUpper.includes('RÈN LUYỆN') ||
@@ -540,7 +734,7 @@ export function KstnApplicationLetterPreview({
         !cCodeUpper.includes('PROFESSIONAL')
       ) {
         items.forEach((item) => {
-          const formatted = formatTrainingScore(item);
+          const formatted = formatTrainingScore(item, criterion);
           // Chấp nhận điểm rèn luyện từ numericValue, textValue hoặc attributes;
           // chỉ loại khi chuỗi rỗng hoặc chính là tên tiêu chí.
           if (formatted.trim()) {
@@ -548,10 +742,7 @@ export function KstnApplicationLetterPreview({
           } else {
             const fallback = formatAchievementText(item).trim();
             if (fallback && fallback.toLowerCase() !== criterionNameNorm) {
-              other.push({
-                criterionName: criterion.name,
-                text: fallback,
-              });
+              pushOtherValue(criterion.name, fallback);
             }
           }
         });
@@ -570,22 +761,89 @@ export function KstnApplicationLetterPreview({
         cCodeUpper.includes('PUBLICATION')
       ) {
         items.forEach((item) => {
-          pushIfValue(research, formatResearchScore(item));
+          pushIfValue(research, formatResearchScore(item, criterion));
         });
       } else {
         items.forEach((item) => {
           const text = formatAchievementText(item).trim();
           if (text && text.toLowerCase() !== criterionNameNorm) {
-            other.push({
-              criterionName: criterion.name,
-              text,
-            });
+            pushOtherValue(criterion.name, text);
           }
         });
       }
     });
 
-    return { academic, language, other, research, training };
+    // Fallback cho các achievement đã chọn nhưng không khớp mã tiêu chí trong cycle.criteria
+    for (const [codeKey, rawIds] of Object.entries(selections)) {
+      for (const rawId of rawIds) {
+        const idLower = String(rawId).toLowerCase();
+        if (handledItemIds.has(idLower)) {
+          continue;
+        }
+        const item = achievementMap.get(idLower) || achievementMap.get(rawId);
+        if (!item) {
+          continue;
+        }
+        handledItemIds.add(idLower);
+
+        const typeCode = (item.achievementType?.code || '').toUpperCase();
+        const typeName = (item.achievementType?.name || '').toUpperCase();
+        const titleUpper = (item.title || '').toUpperCase();
+        const textSearch = `${typeCode} ${typeName} ${titleUpper} ${codeKey.toUpperCase()}`;
+
+        if (
+          textSearch.includes('GPA') ||
+          textSearch.includes('HỌC TẬP') ||
+          textSearch.includes('HỌC LỰC') ||
+          textSearch.includes('TÍN CHỈ') ||
+          textSearch.includes('TÍNH CHỈ') ||
+          textSearch.includes('CREDIT')
+        ) {
+          const val = formatAcademicScore(item);
+          if (val && !academic.includes(val)) {
+            academic.push(val);
+          }
+        } else if (
+          textSearch.includes('TIẾNG ANH') ||
+          textSearch.includes('NGOẠI NGỮ') ||
+          textSearch.includes('TOEIC') ||
+          textSearch.includes('IELTS') ||
+          textSearch.includes('LANGUAGE')
+        ) {
+          const val = formatLanguageScore(item);
+          if (val && !language.includes(val)) {
+            language.push(val);
+          }
+        } else if (
+          textSearch.includes('RÈN LUYỆN') ||
+          textSearch.includes('DRL') ||
+          textSearch.includes('CONDUCT')
+        ) {
+          const val = formatTrainingScore(item);
+          if (val && !training.includes(val)) {
+            training.push(val);
+          }
+        } else if (
+          textSearch.includes('NGHIÊN CỨU') ||
+          textSearch.includes('NCKH') ||
+          textSearch.includes('GIẢI THƯỞNG') ||
+          textSearch.includes('BÀI BÁO') ||
+          textSearch.includes('RESEARCH')
+        ) {
+          const val = formatResearchScore(item);
+          if (val && !research.includes(val)) {
+            research.push(val);
+          }
+        } else {
+          const val = formatAchievementText(item);
+          if (val) {
+            other.push({ criterionName: typeName || 'Thành tích khác', text: val });
+          }
+        }
+      }
+    }
+
+    return { academic, language, other, research, training, perCriterion };
   }, [cycle?.criteria, selections, achievementMap]);
 
   // Xử lý ngày nộp đơn (ngày hiện tại hoặc ngày nộp thực tế)
@@ -645,7 +903,7 @@ export function KstnApplicationLetterPreview({
 
     const academicText =
       categorizedAchievements.academic.length > 0
-        ? categorizedAchievements.academic.join('; ')
+        ? categorizedAchievements.academic.join(' - ')
         : formAcademic;
 
     const languageText =
@@ -698,6 +956,64 @@ export function KstnApplicationLetterPreview({
     applicationForm.academicAchievements,
   ]);
 
+  const criterionValueMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const [code, texts] of Object.entries(categorizedAchievements.perCriterion)) {
+      if (texts.length > 0) {
+        map[code] = texts.join('; ');
+      }
+    }
+    return map;
+  }, [categorizedAchievements.perCriterion]);
+
+  const submittedCriteriaByCode = useMemo(
+    () => new Map(cycle.criteria.map((criterion) => [criterion.code.toUpperCase(), criterion])),
+    [cycle.criteria],
+  );
+  const submittedAchievementsByCode = useMemo(() => {
+    const result = new Map<string, StudentAchievement[]>();
+    for (const [code, ids] of Object.entries(selections)) {
+      result.set(
+        code.toUpperCase(),
+        ids.flatMap((id) => {
+          const achievement = achievementMap.get(id);
+          return achievement ? [achievement] : [];
+        }),
+      );
+    }
+    return result;
+  }, [selections, achievementMap]);
+
+  const renderConfiguredCriterionList = (
+    block: NonNullable<ApplicationFormTemplateConfig['blocks']>[number],
+    sectionLabel: string,
+    showItemTitles: boolean,
+  ) => {
+    // Luôn ưu tiên danh sách tiêu chí đã gán trong block ({{criterion:CODE}}) giống
+    // như canvas phía giảng viên: chỉ rớt về fallback heuristic khi block không gán
+    // mã tiêu chí nào hoặc không có minh chứng đã nộp.
+    const assignedCodes = extractCriterionCodes(block.content ?? '');
+    if (assignedCodes.length === 0) {
+      return null;
+    }
+    const items = buildSubmittedCriterionPreviewItems(
+      assignedCodes,
+      submittedCriteriaByCode,
+      submittedAchievementsByCode,
+    ).filter((item) => item.fields.length > 0);
+    if (items.length === 0) {
+      return null;
+    }
+    return (
+      <ApplicationFormCriterionList
+        sectionLabel={sectionLabel}
+        items={items}
+        showItemTitles={showItemTitles || items.length > 1}
+        hiddenFieldLabels={block.hiddenFieldLabels}
+      />
+    );
+  };
+
   const renderBlockHtml = (htmlContent?: string | null) => {
     if (!htmlContent) {
       return '';
@@ -706,7 +1022,10 @@ export function KstnApplicationLetterPreview({
     const normalized = htmlContent
       .replace(/<u\b[^>]*>(.*?)<\/u>/gi, '<strong>$1</strong>')
       .replace(/<em\b[^>]*>(.*?)<\/em>/gi, '<strong>$1</strong>');
-    return fillFormPlaceholders(normalized, studentVariables);
+    return fillCriterionPlaceholders(
+      fillFormPlaceholders(normalized, studentVariables),
+      criterionValueMap,
+    );
   };
 
   // Tự động điền ngày nộp đơn thực tế vào khối địa danh ngày tháng năm
@@ -1021,68 +1340,80 @@ export function KstnApplicationLetterPreview({
               )}
 
               {/* 6. TỪNG DÒNG THÀNH TÍCH TÁCH RIÊNG */}
-              {block.type === 'ACHIEVEMENT_ACADEMIC' && (
-                <div className="flex items-baseline gap-1">
-                  <span className="shrink-0">Kết quả học tập:</span>
-                  {studentVariables.academicResult ? (
-                    <strong className="font-bold text-slate-950">
-                      {studentVariables.academicResult}
-                    </strong>
-                  ) : null}
-                  <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                </div>
-              )}
+              {block.type === 'ACHIEVEMENT_ACADEMIC' &&
+                renderConfiguredCriterionList(block, 'Kết quả học tập', false)}
+              {block.type === 'ACHIEVEMENT_ACADEMIC' &&
+                !renderConfiguredCriterionList(block, 'Kết quả học tập', false) && (
+                  <div className="flex items-baseline gap-1">
+                    <span className="shrink-0">Kết quả học tập:</span>
+                    {studentVariables.academicResult ? (
+                      <strong className="font-bold text-slate-950">
+                        {studentVariables.academicResult}
+                      </strong>
+                    ) : null}
+                    <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
+                  </div>
+                )}
 
-              {block.type === 'ACHIEVEMENT_LANGUAGE' && (
-                <div className="flex items-baseline gap-1">
-                  <span className="shrink-0">Chứng chỉ ngoại ngữ:</span>
-                  {studentVariables.languageResult ? (
-                    <strong className="font-bold text-slate-950">
-                      {studentVariables.languageResult}
-                    </strong>
-                  ) : null}
-                  <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                </div>
-              )}
+              {block.type === 'ACHIEVEMENT_LANGUAGE' &&
+                renderConfiguredCriterionList(block, 'Chứng chỉ ngoại ngữ', false)}
+              {block.type === 'ACHIEVEMENT_LANGUAGE' &&
+                !renderConfiguredCriterionList(block, 'Chứng chỉ ngoại ngữ', false) && (
+                  <div className="flex items-baseline gap-1">
+                    <span className="shrink-0">Chứng chỉ ngoại ngữ:</span>
+                    {studentVariables.languageResult ? (
+                      <strong className="font-bold text-slate-950">
+                        {studentVariables.languageResult}
+                      </strong>
+                    ) : null}
+                    <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
+                  </div>
+                )}
 
-              {block.type === 'ACHIEVEMENT_TRAINING' && (
-                <div className="flex items-baseline gap-1">
-                  <span className="shrink-0">Kết quả rèn luyện sinh viên:</span>
-                  {studentVariables.trainingResult ? (
-                    <strong className="font-bold text-slate-950">
-                      {studentVariables.trainingResult}
-                    </strong>
-                  ) : null}
-                  <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                </div>
-              )}
+              {block.type === 'ACHIEVEMENT_TRAINING' &&
+                renderConfiguredCriterionList(block, 'Kết quả rèn luyện sinh viên', false)}
+              {block.type === 'ACHIEVEMENT_TRAINING' &&
+                !renderConfiguredCriterionList(block, 'Kết quả rèn luyện sinh viên', false) && (
+                  <div className="flex items-baseline gap-1">
+                    <span className="shrink-0">Kết quả rèn luyện sinh viên:</span>
+                    {studentVariables.trainingResult ? (
+                      <strong className="font-bold text-slate-950">
+                        {studentVariables.trainingResult}
+                      </strong>
+                    ) : null}
+                    <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
+                  </div>
+                )}
 
-              {block.type === 'ACHIEVEMENT_RESEARCH' && (
-                <div className="space-y-1">
-                  {categorizedAchievements.research.length > 0 ? (
-                    categorizedAchievements.research.map((itemStr, idx) => (
-                      <div key={idx} className="flex items-baseline gap-1">
-                        <span className="shrink-0">
-                          {idx === 0 ? (
-                            'Thành tích học thuật, nghiên cứu:'
-                          ) : (
-                            <span className="inline-block pl-6 font-semibold text-slate-700">
-                              –
-                            </span>
-                          )}
-                        </span>
-                        <strong className="font-bold text-slate-950">{itemStr}</strong>
-                        <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-400" />
+              {block.type === 'ACHIEVEMENT_RESEARCH' &&
+                renderConfiguredCriterionList(block, 'Thành tích học thuật, nghiên cứu', true)}
+              {block.type === 'ACHIEVEMENT_RESEARCH' &&
+                !renderConfiguredCriterionList(block, 'Thành tích học thuật, nghiên cứu', true) && (
+                  <div className="space-y-1">
+                    {categorizedAchievements.research.length > 0 ? (
+                      categorizedAchievements.research.map((itemStr, idx) => (
+                        <div key={idx} className="flex items-baseline gap-1">
+                          <span className="shrink-0">
+                            {idx === 0 ? (
+                              'Thành tích học thuật, nghiên cứu:'
+                            ) : (
+                              <span className="inline-block pl-6 font-semibold text-slate-700">
+                                –
+                              </span>
+                            )}
+                          </span>
+                          <strong className="font-bold text-slate-950">{itemStr}</strong>
+                          <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-400" />
+                        </div>
+                      ))
+                    ) : (
+                      <div className="flex items-baseline gap-1">
+                        <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+                        <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                       </div>
-                    ))
-                  ) : (
-                    <div className="flex items-baseline gap-1">
-                      <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
-                      <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
 
               {/* Tương thích ngược: ACHIEVEMENT_LIST */}
               {block.type === 'ACHIEVEMENT_LIST' && (
@@ -1219,22 +1550,39 @@ export function KstnApplicationLetterPreview({
               )}
 
               {/* 11. KHỐI THÀNH TÍCH TÙY CHỌN & DÒNG CHẤM TÙY BIẾN */}
-              {block.type === 'ACHIEVEMENT_CUSTOM' && (
-                <div className="flex items-baseline gap-1">
-                  <span
-                    className="shrink-0"
-                    dangerouslySetInnerHTML={{ __html: renderBlockHtml(block.content) }}
-                  />
-                  {categorizedAchievements.other.length > 0 ? (
-                    <strong className="font-bold text-slate-950">
-                      {categorizedAchievements.other
-                        .map((item) => `${item.criterionName}: ${item.text}`)
-                        .join('; ')}
-                    </strong>
-                  ) : null}
-                  <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                </div>
-              )}
+              {block.type === 'ACHIEVEMENT_CUSTOM' &&
+                renderConfiguredCriterionList(
+                  block,
+                  (block.content ?? '')
+                    .replace(/\{\{\s*criterion\s*:[^}]*\}\}/gi, '')
+                    .replace(/<[^>]+>/g, '')
+                    .trim() || 'Tiêu chí / Thành tích bổ sung',
+                  true,
+                )}
+              {block.type === 'ACHIEVEMENT_CUSTOM' &&
+                !renderConfiguredCriterionList(
+                  block,
+                  (block.content ?? '')
+                    .replace(/\{\{\s*criterion\s*:[^}]*\}\}/gi, '')
+                    .replace(/<[^>]+>/g, '')
+                    .trim() || 'Tiêu chí / Thành tích bổ sung',
+                  true,
+                ) && (
+                  <div className="flex items-baseline gap-1">
+                    <span
+                      className="shrink-0"
+                      dangerouslySetInnerHTML={{ __html: renderBlockHtml(block.content) }}
+                    />
+                    {categorizedAchievements.other.length > 0 ? (
+                      <strong className="font-bold text-slate-950">
+                        {categorizedAchievements.other
+                          .map((item) => `${item.criterionName}: ${item.text}`)
+                          .join('; ')}
+                      </strong>
+                    ) : null}
+                    <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
+                  </div>
+                )}
 
               {block.type === 'CUSTOM_LINE_1COL' && (
                 <div className="flex items-baseline gap-1">

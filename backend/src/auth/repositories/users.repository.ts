@@ -93,8 +93,8 @@ export class UsersRepository {
   async updateUser(
     id: string,
     data: {
-      avatarStorageKey?: string;
-      avatarUrl?: string;
+      avatarStorageKey?: string | null;
+      avatarUrl?: string | null;
       facultyCodes?: string[];
       institutionalEmail?: string;
       majorCodes?: string[];
@@ -172,18 +172,21 @@ export class UsersRepository {
 
   private toRecord(user: AuthUserDocument): AuthUserRecord {
     return {
-      avatarStorageKey: user.avatarStorageKey,
-      avatarUrl: user.avatarUrl,
+      avatarStorageKey: user.avatarStorageKey ?? undefined,
+      avatarUrl: user.avatarUrl ?? null,
       createdAt: user.createdAt?.toISOString() ?? new Date().toISOString(),
+      displayName: user.name,
       email: user.institutionalEmail,
       facultyCodes: user.facultyCodes ?? [],
       id: user._id.toString(),
       institutionalCode: user.institutionalCode,
+      institutionalEmail: user.institutionalEmail,
       majorCodes: user.majorCodes ?? [],
       name: user.name,
       passwordHash: user.passwordHash,
       programIds: user.programIds ?? [],
       role: user.role,
+      roleCodes: user.role ? [user.role] : [],
       status: user.status,
     };
   }

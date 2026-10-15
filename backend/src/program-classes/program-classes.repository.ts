@@ -8,9 +8,13 @@ import {
   ApplicationEntity,
 } from '../achievements/schemas/application.schema';
 import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../achievements/schemas/application-achievement.schema';
+  type ApplicationStatusTransitionDocument,
+  ApplicationStatusTransitionEntity,
+} from '../achievements/schemas/application-status-transition.schema';
+import {
+  type EvaluationCycleDocument,
+  EvaluationCycleEntity,
+} from '../achievements/schemas/program-cycle.schema';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
@@ -42,8 +46,11 @@ export class ProgramClassesRepository {
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel?: Model<ApplicationDocument>,
     @Optional()
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel?: Model<ApplicationAchievementDocument>,
+    @InjectModel(ApplicationStatusTransitionEntity.name)
+    private readonly applicationTransitionModel?: Model<ApplicationStatusTransitionDocument>,
+    @Optional()
+    @InjectModel(EvaluationCycleEntity.name)
+    private readonly cycleModel?: Model<EvaluationCycleDocument>,
   ) {}
 
   private async withAllocation<T>(programId: string, work: (session: ClientSession) => Promise<T>) {
@@ -79,6 +86,13 @@ export class ProgramClassesRepository {
     return this.enrollmentModel.findById(enrollmentId).exec();
   }
 
+  findCycle(cycleId: string) {
+    if (!this.cycleModel) {
+      return null;
+    }
+    return this.cycleModel.findById(cycleId).select('_id publishedAt proposal').lean().exec();
+  }
+
   findActiveEnrollmentForStudent(programId: string, studentId: string) {
     return this.enrollmentModel.findOne({ programId, status: 'ACTIVE', studentId }).lean().exec();
   }
@@ -88,6 +102,7 @@ export class ProgramClassesRepository {
     expectedClassId: string | null,
     classId: string | null,
     programId: string,
+    unassign?: { actorUserId: string | null },
   ) {
     return this.withAllocation(programId, async (session) => {
       if (classId && classId !== expectedClassId) {
@@ -113,19 +128,142 @@ export class ProgramClassesRepository {
       }
       const updateData: Record<string, unknown> = { classId };
       if (classId === null) {
-        updateData.status = 'REMOVED';
+        // Bỏ lớp giữ enrollment ACTIVE, chỉ gỡ classId (ghi lastClassId để tra
+        // cứu). Hồ sơ và lịch sử được cập nhật cùng transaction bên dưới.
         if (expectedClassId) {
           updateData.lastClassId = expectedClassId;
         }
       }
-      return this.enrollmentModel
+      const updated = await this.enrollmentModel
         .findOneAndUpdate(
           { _id: enrollmentId, programId, classId: expectedClassId, status: 'ACTIVE' },
           { $set: updateData },
           { returnDocument: 'after', session },
         )
         .exec();
+      if (!updated) {
+        return updated;
+      }
+      if (classId === null && unassign && updated.studentId) {
+        const linkedApplicationId = (updated as { admissionApplicationId?: unknown })
+          .admissionApplicationId;
+        await this.markApplicationUnassigned(
+          String(updated.studentId),
+          String(updated.entryCycleId),
+          String(updated._id),
+          expectedClassId,
+          linkedApplicationId === null || linkedApplicationId === undefined
+            ? null
+            : String(linkedApplicationId),
+          unassign.actorUserId,
+          session,
+        );
+      }
+      return updated;
     });
+  }
+
+  /**
+   * Trả đúng hồ sơ xét tuyển nguồn về APPROVED khi bỏ lớp, kèm bản ghi lịch
+   * sử UNASSIGN_CLASS để hoàn tác. Hồ sơ, enrollment và lịch sử nằm cùng một
+   * transaction. Không chọn tùy ý khi có nhiều hồ sơ phù hợp.
+   */
+  private async markApplicationUnassigned(
+    studentId: string,
+    entryCycleId: string,
+    enrollmentId: string,
+    previousClassId: string | null,
+    linkedApplicationId: string | null,
+    actorUserId: string | null,
+    session: ClientSession,
+  ): Promise<void> {
+    if (!this.applicationModel || !this.applicationTransitionModel) {
+      return;
+    }
+    const candidates = await this.applicationModel
+      .find({
+        evaluationCycleId: entryCycleId,
+        studentId,
+        $or: [
+          { status: 'APPROVED', outcomeStatus: 'CLASS_ASSIGNED' },
+          { status: 'CLASS_ASSIGNED' },
+        ],
+      })
+      .sort({ attemptNumber: -1 })
+      .session(session)
+      .lean()
+      .exec();
+    if (candidates.length === 0) {
+      return;
+    }
+    const byLink = linkedApplicationId
+      ? candidates.filter((item) => String(item._id) === linkedApplicationId)
+      : [];
+    const byEnrollment = candidates.filter(
+      (item) => String(item.enrollmentId ?? '') === enrollmentId,
+    );
+    const chosen =
+      byLink.length === 1
+        ? byLink[0]
+        : byEnrollment.length === 1 && byLink.length === 0
+          ? byEnrollment[0]
+          : candidates.length === 1
+            ? candidates[0]
+            : null;
+    if (!chosen) {
+      throw new ConflictException({
+        code: 'APPLICATION_UNASSIGN_AMBIGUOUS',
+        message: 'Có nhiều hồ sơ đã xếp lớp phù hợp, không thể tự chọn để trả về.',
+      });
+    }
+    const updated = await this.applicationModel
+      .updateOne(
+        { _id: chosen._id, status: chosen.status },
+        { $set: { status: 'APPROVED', outcomeStatus: null } },
+        { session },
+      )
+      .exec();
+    if (updated.matchedCount !== 1) {
+      throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
+    }
+    await this.applicationTransitionModel.create(
+      [
+        {
+          _id: uuidv7(),
+          action: 'UNASSIGN_CLASS',
+          actorUserId,
+          applicationId: String(chosen._id),
+          applicationVersion: null,
+          fromStatus: chosen.status,
+          reason: null,
+          revertedByTransitionId: null,
+          revertsTransitionId: null,
+          snapshot: {
+            after: { status: 'APPROVED', outcomeStatus: null },
+            before: {
+              decisionEffect: (chosen as { decisionEffect?: unknown }).decisionEffect ?? null,
+              decisionReason: (chosen as { decisionReason?: unknown }).decisionReason ?? null,
+              enrollmentId: (chosen as { enrollmentId?: unknown }).enrollmentId ?? enrollmentId,
+              result: (chosen as { result?: unknown }).result ?? null,
+              scoreBreakdown: (chosen as { scoreBreakdown?: unknown }).scoreBreakdown ?? [],
+              status: chosen.status,
+              outcomeStatus: 'CLASS_ASSIGNED',
+              totalScore: String(
+                (chosen as { totalScore?: unknown }).totalScore?.toString?.() ?? '0',
+              ),
+            },
+            effect: {
+              afterClassId: null,
+              beforeClassId: previousClassId,
+              enrollmentId,
+              kind: 'UNASSIGN_CLASS',
+            },
+          },
+          toStatus: 'APPROVED',
+        },
+      ],
+      { session },
+    );
   }
 
   createClass(programId: string, code: string, name: string, capacity: number) {
@@ -140,7 +278,13 @@ export class ProgramClassesRepository {
 
   updateClass(
     classId: string,
-    input: { capacity?: number; code?: string; name?: string },
+    input: {
+      capacity?: number;
+      code?: string;
+      name?: string;
+      isAnnounced?: boolean;
+      announcedAt?: Date | null;
+    },
     programId: string,
   ) {
     return this.withAllocation(programId, async (session) => {
@@ -207,6 +351,68 @@ export class ProgramClassesRepository {
     return this.enrollmentModel.findOne({ status: 'ACTIVE', studentId }).lean().exec();
   }
 
+  async isEnrollmentPublished(enrollment: {
+    admissionApplicationId?: string | null;
+    classId?: string | null;
+    entryCycleId?: string | null;
+    studentId?: string;
+  }): Promise<boolean> {
+    if (enrollment.classId) {
+      const cls = await this.findClass(enrollment.classId);
+      if (cls && (cls as { isAnnounced?: boolean }).isAnnounced) {
+        return true;
+      }
+    }
+
+    if (!enrollment.entryCycleId) {
+      return true;
+    }
+    let cycle: {
+      publishedAt?: Date | null;
+      proposal?: { publishedAt?: Date | null };
+      type?: string;
+    } | null = null;
+
+    if (this.cycleModel) {
+      cycle = await this.cycleModel
+        .findById(enrollment.entryCycleId)
+        .select('publishedAt proposal.publishedAt type')
+        .lean()
+        .exec();
+    } else if (typeof this.connection?.collection === 'function') {
+      cycle = (await this.connection
+        .collection('program_cycles')
+        .findOne({ _id: enrollment.entryCycleId } as never, {
+          projection: { publishedAt: 1, 'proposal.publishedAt': 1, type: 1 },
+        })) as typeof cycle;
+    }
+
+    if (!cycle) {
+      return true;
+    }
+
+    const isCyclePublished = Boolean(cycle.publishedAt || cycle.proposal?.publishedAt);
+    if (!isCyclePublished) {
+      return false;
+    }
+
+    if (this.applicationModel && enrollment.studentId) {
+      const appFilter = enrollment.admissionApplicationId
+        ? { _id: enrollment.admissionApplicationId }
+        : { evaluationCycleId: enrollment.entryCycleId, studentId: enrollment.studentId };
+      const app = await this.applicationModel
+        .findOne(appFilter)
+        .select('publishedAt')
+        .lean()
+        .exec();
+      if (app && app.publishedAt === null) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   findLatestRemovedEnrollment(studentId: string) {
     return this.enrollmentModel
       .findOne({ status: 'REMOVED', studentId })
@@ -220,7 +426,7 @@ export class ProgramClassesRepository {
     cycleId?: string | null,
     enrollmentId?: string,
   ) {
-    if (!this.applicationModel || !this.applicationAchievementModel) {
+    if (!this.applicationModel) {
       return;
     }
     const conditions: Array<Record<string, unknown>> = [];
@@ -237,8 +443,10 @@ export class ProgramClassesRepository {
     const applications = await this.applicationModel.find(filter).select('_id').lean().exec();
     const appIds = applications.map((a) => a._id);
     if (appIds.length > 0) {
-      await this.applicationAchievementModel.deleteMany({ applicationId: { $in: appIds } }).exec();
-      await this.applicationModel.deleteMany({ _id: { $in: appIds } }).exec();
+      // Do not delete application or achievements; keep them intact in cycle review
+      await this.applicationModel
+        .updateMany({ _id: { $in: appIds } }, { $set: { enrollmentId: null } })
+        .exec();
     }
   }
 

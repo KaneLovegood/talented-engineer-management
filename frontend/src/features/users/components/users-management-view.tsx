@@ -2,12 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
+  ArrowUpDown,
   Building2,
   ChevronDown,
+  ChevronUp,
   Edit2,
   GraduationCap,
   Plus,
+  RotateCcw,
   Search,
   Shield,
   Users,
@@ -18,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -86,22 +89,49 @@ const ORDERED_ROLES: RoleCode[] = [
   'STUDENT',
 ];
 
-const isUniversityLevelRole = (role: RoleCode) =>
+export const isUniversityLevelRole = (role: RoleCode) =>
   role === 'SYSTEM_ADMINISTRATOR' ||
   role === 'SCHOOL_LEADERSHIP' ||
   role === 'ACADEMIC_AFFAIRS_REPRESENTATIVE';
 
-const isFacultyLevelRole = (role: RoleCode) =>
+export const isFacultyLevelRole = (role: RoleCode) =>
   role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE';
 
 export function UsersManagementView() {
-  const { canRead, canCreate, canUpdate } = useRbac();
+  const { user, canRead, canCreate, canUpdate, isSystemAdmin } = useRbac();
+
+  const isAllScopeUser = isSystemAdmin || Boolean(user?.roleCodes?.some(isUniversityLevelRole));
+  const isFacultyScopeUser = !isAllScopeUser && Boolean(user?.roleCodes?.some(isFacultyLevelRole));
+  const isMajorScopeUser =
+    !isAllScopeUser &&
+    !isFacultyScopeUser &&
+    Boolean(user?.roleCodes?.some((r) => r === 'MAJOR_HEAD' || r === 'KSTN_PROGRAM_COORDINATOR'));
+
+  const allowedRoles = useMemo<RoleCode[]>(() => {
+    if (isAllScopeUser) {
+      return ORDERED_ROLES;
+    }
+    if (isFacultyScopeUser) {
+      return ORDERED_ROLES.filter((r) => !isUniversityLevelRole(r));
+    }
+    if (isMajorScopeUser) {
+      if (user?.roleCodes?.includes('MAJOR_HEAD')) {
+        return ['STUDENT', 'KSTN_PROGRAM_COORDINATOR', 'MAJOR_HEAD'];
+      }
+      return ['STUDENT', 'KSTN_PROGRAM_COORDINATOR'];
+    }
+    return ['STUDENT'];
+  }, [isAllScopeUser, isFacultyScopeUser, isMajorScopeUser, user?.roleCodes]);
+
+  const defaultRole: RoleCode = isAllScopeUser ? 'SYSTEM_ADMINISTRATOR' : 'STUDENT';
+  const defaultFaculty = user?.facultyCodes?.[0] ?? 'FIT';
+  const defaultMajor = user?.majorCodes?.[0] ?? 'SE';
 
   const [search, setSearch] = useState('');
-  const [selectedRole, setSelectedRole] = useState<RoleCode>('SYSTEM_ADMINISTRATOR');
-  const [selectedFaculty, setSelectedFaculty] = useState<string>('FIT');
-  const [selectedMajor, setSelectedMajor] = useState<string>('SE');
-  const [selectedStatus, setSelectedStatus] = useState<UserStatus>('ACTIVE');
+  const [selectedRole, setSelectedRole] = useState<RoleCode>(defaultRole);
+  const [selectedFaculty, setSelectedFaculty] = useState<string>(defaultFaculty);
+  const [selectedMajor, setSelectedMajor] = useState<string>(defaultMajor);
+  const [selectedStatus, setSelectedStatus] = useState<UserStatus | 'ALL'>('ACTIVE');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
@@ -112,26 +142,111 @@ export function UsersManagementView() {
   const optionsQuery = useQuery(userCreationOptionsQueryOptions());
   const options = optionsQuery.data;
 
-  const isMajorDisabled = isUniversityLevelRole(selectedRole) || isFacultyLevelRole(selectedRole);
+  const [hasInitializedScope, setHasInitializedScope] = useState(false);
 
-  // Compute majors for the currently selected faculty
+  useEffect(() => {
+    if (!user || hasInitializedScope) {
+      return;
+    }
+    if (!isAllScopeUser) {
+      setSelectedRole('STUDENT');
+      if (user.facultyCodes?.[0]) {
+        setSelectedFaculty(user.facultyCodes[0]);
+      }
+      if (user.majorCodes?.[0]) {
+        setSelectedMajor(user.majorCodes[0]);
+      }
+    }
+    setHasInitializedScope(true);
+  }, [user, isAllScopeUser, hasInitializedScope]);
+
+  const availableFaculties = useMemo(() => {
+    const allFaculties = options?.faculties?.length
+      ? options.faculties
+      : [{ code: 'FIT', name: 'Công nghệ thông tin' }];
+
+    if (!isAllScopeUser && user?.facultyCodes?.length) {
+      const scoped = allFaculties.filter((f) => user.facultyCodes.includes(f.code));
+      if (scoped.length > 0) {
+        return scoped;
+      }
+      return user.facultyCodes.map((code) => ({
+        code,
+        name: code,
+      }));
+    }
+    return allFaculties;
+  }, [options?.faculties, isAllScopeUser, user?.facultyCodes]);
+
   const availableMajors = useMemo(() => {
     const allMajors = options?.majors ?? [
       { code: 'SE', facultyCode: 'FIT', name: 'Kỹ thuật Phần mềm' },
     ];
-    const filtered = allMajors.filter((m) => m.facultyCode === selectedFaculty);
-    return filtered.length > 0 ? filtered : allMajors;
-  }, [options?.majors, selectedFaculty]);
-
-  // Keep selectedMajor in sync with available majors
-  useEffect(() => {
-    if (availableMajors.length > 0 && !availableMajors.some((m) => m.code === selectedMajor)) {
-      setSelectedMajor(availableMajors[0].code);
+    let filtered = allMajors.filter((m) => m.facultyCode === selectedFaculty);
+    if (filtered.length === 0) {
+      filtered = allMajors;
     }
-  }, [availableMajors, selectedMajor]);
+    if (isMajorScopeUser && user?.majorCodes?.length) {
+      const scoped = filtered.filter((m) => user.majorCodes.includes(m.code));
+      if (scoped.length > 0) {
+        return scoped;
+      }
+      return user.majorCodes.map((code) => ({
+        code,
+        facultyCode: selectedFaculty,
+        name: code,
+      }));
+    }
+    return filtered;
+  }, [options?.majors, selectedFaculty, isMajorScopeUser, user?.majorCodes]);
 
-  const effectiveFacultyCode = isUniversityLevelRole(selectedRole) ? undefined : selectedFaculty;
-  const effectiveMajorCode = isMajorDisabled ? undefined : selectedMajor;
+  const currentRole = allowedRoles.includes(selectedRole)
+    ? selectedRole
+    : (allowedRoles[0] ?? selectedRole);
+
+  const currentFaculty = availableFaculties.some((f) => f.code === selectedFaculty)
+    ? selectedFaculty
+    : (availableFaculties[0]?.code ?? selectedFaculty);
+
+  const currentMajor = availableMajors.some((m) => m.code === selectedMajor)
+    ? selectedMajor
+    : (availableMajors[0]?.code ?? selectedMajor);
+
+  const isFacultyNotApplicable = isUniversityLevelRole(currentRole);
+  const isFacultyLocked =
+    (isFacultyScopeUser || isMajorScopeUser) && availableFaculties.length <= 1;
+  const isFacultySelectDisabled = isFacultyNotApplicable || isFacultyLocked;
+
+  const isMajorNotApplicable =
+    isUniversityLevelRole(currentRole) || isFacultyLevelRole(currentRole);
+  const isMajorLocked = isMajorScopeUser && availableMajors.length <= 1;
+  const isMajorSelectDisabled = isMajorNotApplicable || isMajorLocked;
+
+  const effectiveFacultyCode = isFacultyNotApplicable ? undefined : currentFaculty;
+  const effectiveMajorCode = isMajorNotApplicable ? undefined : currentMajor;
+
+  const facultySelectTitle = useMemo(() => {
+    if (!isFacultySelectDisabled) {
+      return undefined;
+    }
+    if (isFacultyNotApplicable) {
+      return 'Vai trò áp dụng toàn trường, không phân theo Khoa';
+    }
+    return 'Phạm vi tài khoản được cố định theo Khoa của bạn';
+  }, [isFacultySelectDisabled, isFacultyNotApplicable]);
+
+  const majorSelectTitle = useMemo(() => {
+    if (!isMajorSelectDisabled) {
+      return undefined;
+    }
+    if (isUniversityLevelRole(currentRole)) {
+      return 'Vai trò áp dụng toàn trường, không phân theo Ngành';
+    }
+    if (isFacultyLevelRole(currentRole)) {
+      return 'Vai trò cấp Khoa quản lý toàn bộ các ngành trong khoa';
+    }
+    return 'Phạm vi tài khoản được cố định theo Chuyên ngành của bạn';
+  }, [isMajorSelectDisabled, currentRole]);
 
   const usersQuery = useQuery(
     usersQueryOptions({
@@ -139,9 +254,9 @@ export function UsersManagementView() {
       limit,
       majorCode: effectiveMajorCode,
       page,
-      role: selectedRole,
+      role: currentRole,
       search: search.trim() || undefined,
-      status: selectedStatus,
+      status: selectedStatus === 'ALL' ? undefined : selectedStatus,
     }),
   );
 
@@ -156,44 +271,183 @@ export function UsersManagementView() {
 
   const { items = [], pagination } = usersQuery.data ?? {};
 
+  const isFilterActive =
+    Boolean(search.trim()) ||
+    selectedStatus !== 'ACTIVE' ||
+    selectedRole !== defaultRole ||
+    (isAllScopeUser && selectedFaculty !== defaultFaculty) ||
+    (isAllScopeUser && selectedMajor !== defaultMajor);
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setSelectedRole(defaultRole);
+    setSelectedFaculty(defaultFaculty);
+    setSelectedMajor(defaultMajor);
+    setSelectedStatus('ACTIVE');
+    setPage(1);
+  };
+
+  type UserSortField = 'code' | 'name' | 'role' | 'status';
+  const [sortField, setSortField] = useState<UserSortField>('code');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleSort = (field: UserSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (field: UserSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
+  };
+
+  const sortedItems = useMemo(() => {
+    if (!items.length) {
+      return [];
+    }
+    const list = [...items];
+    list.sort((a, b) => {
+      let comparison = 0;
+      switch (sortField) {
+        case 'code':
+          comparison = (a.institutionalCode || '').localeCompare(b.institutionalCode || '', 'vi');
+          break;
+        case 'name':
+          comparison = (a.name || '').localeCompare(b.name || '', 'vi');
+          break;
+        case 'role': {
+          const labelA = ROLE_LABELS[a.role] || a.role;
+          const labelB = ROLE_LABELS[b.role] || b.role;
+          comparison = labelA.localeCompare(labelB, 'vi');
+          break;
+        }
+        case 'status':
+          comparison = (a.status || '').localeCompare(b.status || '', 'vi');
+          break;
+      }
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+    return list;
+  }, [items, sortField, sortDirection]);
+
   if (!canReadUsers) {
     return <AccessDeniedView />;
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-5">
-          {/* Page Header: Icon + Title + Button '+' */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-                <Users className="size-5" />
+          {/* Page Header */}
+          <PageHeader
+            icon={Users}
+            title="Quản lý tài khoản"
+            subtitle="Quản lý người dùng, gán vai trò và phân quyền hoạt động trong hệ thống"
+            actions={
+              canCreateUser ? (
+                <Button
+                  onClick={() => setIsCreateOpen(true)}
+                  title="Thêm tài khoản mới"
+                  aria-label="Thêm tài khoản mới"
+                  className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+                >
+                  <Plus className="size-3.5" />
+                  <span>Thêm tài khoản</span>
+                </Button>
+              ) : null
+            }
+          />
+
+          {/* Filter Bar: Unified card layout */}
+          <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+            {/* Status Pills & Reset */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStatus('ALL');
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    selectedStatus === 'ALL'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Tất cả</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStatus('ACTIVE');
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    selectedStatus === 'ACTIVE'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      selectedStatus === 'ACTIVE' ? 'bg-white' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span>Đang hoạt động</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStatus('DISABLED');
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    selectedStatus === 'DISABLED'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      selectedStatus === 'DISABLED' ? 'bg-white' : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>Đã khóa</span>
+                </button>
               </div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                Quản lý tài khoản
-              </h1>
+
+              {isFilterActive && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
+                >
+                  <RotateCcw className="size-3" />
+                  <span>Đặt lại</span>
+                </button>
+              )}
             </div>
 
-            {canCreateUser ? (
-              <Button
-                onClick={() => setIsCreateOpen(true)}
-                title="Thêm tài khoản mới"
-                aria-label="Thêm tài khoản mới"
-                className="bg-accent hover:bg-accent-strong flex h-10 items-center gap-2 rounded-xl px-3.5 font-semibold text-white shadow-xs transition-all hover:shadow-md active:scale-[0.98] sm:px-4"
-              >
-                <Plus className="size-5" />
-                <span className="hidden sm:inline">Thêm tài khoản</span>
-              </Button>
-            ) : null}
-          </div>
-
-          {/* Filter Bar: 12-column grid layout, prevents squishing search or lonely wrapped item */}
-          <div className="rounded-[14px] border border-[#E4E8EF] bg-white p-3.5 shadow-xs sm:p-4">
-            <div className="grid grid-cols-1 items-center gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
-              {/* Search Input: spans 4 cols on desktop */}
-              <div className="relative min-w-0 sm:col-span-2 lg:col-span-4">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+            {/* Search & Scoped Selects */}
+            <div className="grid grid-cols-1 items-center gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
+              {/* Search Input: spans 6 cols on desktop */}
+              <div className="relative min-w-0 sm:col-span-2 lg:col-span-6">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Tìm kiếm theo tên, mã định danh hoặc email..."
@@ -202,7 +456,7 @@ export function UsersManagementView() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="h-10 w-full rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-9 pl-9 text-xs text-slate-800 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                  className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs text-slate-800 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300"
                 />
                 {search && (
                   <button
@@ -211,25 +465,25 @@ export function UsersManagementView() {
                       setSearch('');
                       setPage(1);
                     }}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
-                    <X className="size-4" />
+                    <X className="size-3.5" />
                   </button>
                 )}
               </div>
 
-              {/* 1. Role Select: 2 cols */}
+              {/* Role Select: 2 cols */}
               <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
-                <Shield className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+                <Shield className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
                 <select
-                  value={selectedRole}
+                  value={currentRole}
                   onChange={(e) => {
                     setSelectedRole(e.target.value as RoleCode);
                     setPage(1);
                   }}
-                  className="h-10 w-full cursor-pointer appearance-none rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-9 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                  className="focus:border-accent h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300"
                 >
-                  {ORDERED_ROLES.map((r) => (
+                  {allowedRoles.map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABELS[r]}
                     </option>
@@ -238,16 +492,16 @@ export function UsersManagementView() {
                 <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
               </div>
 
-              {/* 2. Faculty Select (Khoa): 2 cols */}
+              {/* Faculty Select: 2 cols */}
               <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
                 <Building2
-                  className={`pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 ${
-                    isUniversityLevelRole(selectedRole) ? 'text-slate-300' : 'text-slate-400'
+                  className={`pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 ${
+                    isFacultySelectDisabled ? 'text-slate-300' : 'text-slate-400'
                   }`}
                 />
                 <select
-                  disabled={isUniversityLevelRole(selectedRole)}
-                  value={selectedFaculty}
+                  disabled={isFacultySelectDisabled}
+                  value={isFacultyNotApplicable ? '' : currentFaculty}
                   onChange={(e) => {
                     const nextFaculty = e.target.value;
                     setSelectedFaculty(nextFaculty);
@@ -259,24 +513,17 @@ export function UsersManagementView() {
                     }
                     setPage(1);
                   }}
-                  className={`h-10 w-full appearance-none rounded-[9px] border border-[#E4E8EF] pr-8 pl-9 text-xs font-medium transition-colors outline-none ${
-                    isUniversityLevelRole(selectedRole)
+                  className={`h-9 w-full appearance-none rounded-lg border border-slate-200 pr-8 pl-8 text-xs font-medium transition-colors outline-none ${
+                    isFacultySelectDisabled
                       ? 'cursor-not-allowed bg-slate-100/80 text-slate-400'
-                      : 'cursor-pointer bg-[#F6F8FB] text-slate-700 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20'
+                      : 'focus:border-accent cursor-pointer bg-white text-slate-700 hover:border-slate-300'
                   }`}
-                  title={
-                    isUniversityLevelRole(selectedRole)
-                      ? 'Vai trò áp dụng toàn trường, không phân theo Khoa'
-                      : undefined
-                  }
+                  title={facultySelectTitle}
                 >
-                  {isUniversityLevelRole(selectedRole) ? (
+                  {isFacultyNotApplicable ? (
                     <option value="">Toàn trường</option>
                   ) : (
-                    (options?.faculties?.length
-                      ? options.faculties
-                      : [{ code: 'FIT', name: 'Công nghệ thông tin' }]
-                    ).map((f) => (
+                    availableFaculties.map((f) => (
                       <option key={f.code} value={f.code}>
                         {f.name.startsWith('Khoa') ? f.name : `Khoa ${f.name}`}
                       </option>
@@ -285,41 +532,35 @@ export function UsersManagementView() {
                 </select>
                 <ChevronDown
                   className={`pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 ${
-                    isUniversityLevelRole(selectedRole) ? 'text-slate-300' : 'text-slate-400'
+                    isFacultySelectDisabled ? 'text-slate-300' : 'text-slate-400'
                   }`}
                 />
               </div>
 
-              {/* 3. Major Select (Ngành): 2 cols */}
+              {/* Major Select: 2 cols */}
               <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
                 <GraduationCap
-                  className={`pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 ${
-                    isMajorDisabled ? 'text-slate-300' : 'text-slate-400'
+                  className={`pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 ${
+                    isMajorSelectDisabled ? 'text-slate-300' : 'text-slate-400'
                   }`}
                 />
                 <select
-                  disabled={isMajorDisabled}
-                  value={selectedMajor}
+                  disabled={isMajorSelectDisabled}
+                  value={isMajorNotApplicable ? '' : currentMajor}
                   onChange={(e) => {
                     setSelectedMajor(e.target.value);
                     setPage(1);
                   }}
-                  className={`h-10 w-full appearance-none rounded-[9px] border border-[#E4E8EF] pr-8 pl-9 text-xs font-medium transition-colors outline-none ${
-                    isMajorDisabled
+                  className={`h-9 w-full appearance-none rounded-lg border border-slate-200 pr-8 pl-8 text-xs font-medium transition-colors outline-none ${
+                    isMajorSelectDisabled
                       ? 'cursor-not-allowed bg-slate-100/80 text-slate-400'
-                      : 'cursor-pointer bg-[#F6F8FB] text-slate-700 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20'
+                      : 'focus:border-accent cursor-pointer bg-white text-slate-700 hover:border-slate-300'
                   }`}
-                  title={
-                    isMajorDisabled
-                      ? isUniversityLevelRole(selectedRole)
-                        ? 'Vai trò áp dụng toàn trường, không phân theo Ngành'
-                        : 'Vai trò cấp Khoa quản lý toàn bộ các ngành trong khoa'
-                      : undefined
-                  }
+                  title={majorSelectTitle}
                 >
-                  {isMajorDisabled ? (
+                  {isMajorNotApplicable ? (
                     <option value="">
-                      {isUniversityLevelRole(selectedRole) ? 'Toàn trường' : 'Toàn khoa'}
+                      {isUniversityLevelRole(currentRole) ? 'Toàn trường' : 'Toàn khoa'}
                     </option>
                   ) : (
                     availableMajors.map((m) => (
@@ -331,29 +572,12 @@ export function UsersManagementView() {
                 </select>
                 <ChevronDown
                   className={`pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 ${
-                    isMajorDisabled ? 'text-slate-300' : 'text-slate-400'
+                    isMajorSelectDisabled ? 'text-slate-300' : 'text-slate-400'
                   }`}
                 />
               </div>
-
-              {/* 4. Status Select (Trạng thái): 2 cols */}
-              <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
-                <Activity className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => {
-                    setSelectedStatus(e.target.value as UserStatus);
-                    setPage(1);
-                  }}
-                  className="h-10 w-full cursor-pointer appearance-none rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-9 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option value="ACTIVE">Hoạt động</option>
-                  <option value="DISABLED">Đã khóa</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-              </div>
             </div>
-          </div>
+          </section>
 
           {/* Table Card: Rounded 14px, fixed max-height (560px), sticky header */}
           <div className="overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs">
@@ -374,16 +598,52 @@ export function UsersManagementView() {
                 <table className="w-full min-w-[860px] text-left text-sm">
                   <thead className="sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
                     <tr>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Mã định danh</th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Người dùng</th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Vai trò</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('code')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Mã định danh</span>
+                          {renderSortIcon('code')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('name')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Người dùng</span>
+                          {renderSortIcon('name')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('role')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Vai trò</span>
+                          {renderSortIcon('role')}
+                        </button>
+                      </th>
                       <th className="px-6 py-3.5 whitespace-nowrap">Phạm vi gán</th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Trạng thái</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('status')}
+                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        >
+                          <span>Trạng thái</span>
+                          {renderSortIcon('status')}
+                        </button>
+                      </th>
                       <th className="px-6 py-3.5 text-right whitespace-nowrap">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {items.map((item) => {
+                    {sortedItems.map((item) => {
                       const roleConfig = ROLE_BADGE_CONFIG[item.role] ?? {
                         badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
                         dotStyle: 'bg-slate-400',

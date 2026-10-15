@@ -11,6 +11,11 @@ export type StudentProfilePublishableField = (typeof STUDENT_PROFILE_PUBLISHABLE
 
 @Schema({ collection: 'students', timestamps: true, versionKey: false })
 export class StudentEntity {
+  /**
+   * Legacy link field pointing to `users._id`.
+   * Canonical persisted reference to `users._id`. The API can expose `userId`
+   * via its mapper without writing a second copy of the identifier.
+   */
   @Prop({ index: true, required: true, unique: true })
   accountId!: string;
 

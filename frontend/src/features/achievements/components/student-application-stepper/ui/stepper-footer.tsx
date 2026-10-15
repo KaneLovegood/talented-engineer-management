@@ -1,0 +1,149 @@
+'use client';
+
+import { ArrowLeft, ArrowRight, LoaderCircle, Save, Send, Trash2 } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { scrollToStepperTop } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
+import type { ApplicationStep } from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
+
+interface StepperFooterProps {
+  busy: boolean;
+  editingSubmitted: boolean;
+  isSubmitting: boolean;
+  isSupplementMode: boolean;
+  isViewingSubmitted: boolean;
+  lastSavedAt: string | null;
+  onNext: () => void;
+  onSave: () => void;
+  onSelectStep: (step: ApplicationStep) => void;
+  onSubmit: () => void;
+  onWithdrawClick: () => void;
+  readOnly: boolean;
+  requiresCriteriaResubmission: boolean;
+  savePending: boolean;
+  step: ApplicationStep;
+  submitDisabled: boolean;
+  withdrawPending: boolean;
+}
+
+// Footer điều hướng stepper (Quay lại / Lưu nháp / Hủy / Tiếp tục / Nộp),
+// tách từ student-application-stepper.tsx (không đổi UI).
+export function StepperFooter({
+  busy,
+  editingSubmitted,
+  isSubmitting,
+  isSupplementMode,
+  isViewingSubmitted,
+  lastSavedAt,
+  onNext,
+  onSave,
+  onSelectStep,
+  onSubmit,
+  onWithdrawClick,
+  readOnly,
+  requiresCriteriaResubmission,
+  savePending,
+  step,
+  submitDisabled,
+  withdrawPending,
+}: StepperFooterProps) {
+  if (isViewingSubmitted && !editingSubmitted) {
+    return null;
+  }
+  if (readOnly && step >= 4) {
+    return null;
+  }
+  return (
+    <footer className="border-line flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
+      {!readOnly && step > 1 && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            onSelectStep((step - 1) as ApplicationStep);
+            scrollToStepperTop();
+          }}
+          className="border-slate-300"
+        >
+          <ArrowLeft className="mr-1.5 size-4" /> Quay lại
+        </Button>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        {!readOnly && (
+          <div className="flex items-center gap-2">
+            {lastSavedAt && (
+              <span className="text-xs text-slate-500 italic">
+                ✓ Đã lưu nháp lúc{' '}
+                {new Intl.DateTimeFormat('vi-VN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  day: '2-digit',
+                  month: '2-digit',
+                }).format(new Date(lastSavedAt))}
+              </span>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onSave}
+              disabled={savePending || busy}
+              className="cursor-pointer border-slate-300 text-slate-700 hover:bg-slate-50"
+            >
+              {savePending ? (
+                <LoaderCircle className="mr-1.5 size-4 animate-spin text-slate-500" />
+              ) : (
+                <Save className="mr-1.5 size-4 text-slate-500" />
+              )}
+              Lưu nháp
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onWithdrawClick}
+              disabled={busy || withdrawPending}
+              className="cursor-pointer border-rose-300 text-rose-600 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700"
+            >
+              {withdrawPending ? (
+                <LoaderCircle className="mr-1.5 size-4 animate-spin text-rose-500" />
+              ) : (
+                <Trash2 className="mr-1.5 size-4 text-rose-500" />
+              )}
+              Hủy bản nháp
+            </Button>
+          </div>
+        )}
+
+        {step < 4 ? (
+          <Button
+            type="button"
+            onClick={onNext}
+            className="bg-accent hover:bg-accent-strong text-white"
+          >
+            Tiếp tục <ArrowRight className="ml-1.5 size-4" />
+          </Button>
+        ) : !readOnly ? (
+          <Button
+            type="button"
+            disabled={submitDisabled}
+            onClick={onSubmit}
+            className="bg-accent hover:bg-accent-strong text-white"
+          >
+            {isSubmitting ? (
+              <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+            ) : (
+              <Send className="mr-1.5 size-4" />
+            )}
+            {editingSubmitted
+              ? 'Nộp lại hồ sơ'
+              : requiresCriteriaResubmission
+                ? 'Nộp lại hồ sơ theo tiêu chí mới'
+                : isSupplementMode
+                  ? 'Nộp lại hồ sơ bổ sung'
+                  : 'Nộp hồ sơ xét tuyển'}
+          </Button>
+        ) : null}
+      </div>
+    </footer>
+  );
+}

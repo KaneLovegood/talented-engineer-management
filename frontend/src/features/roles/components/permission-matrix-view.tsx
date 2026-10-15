@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -232,7 +233,7 @@ export function PermissionMatrixView() {
           label: val.label,
           description: val.description,
           actions:
-            key === 'PROGRAM_CYCLE'
+            key === 'PROGRAM_CYCLE' || key === 'PROGRAM'
               ? ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE']
               : ['READ', 'CREATE', 'UPDATE', 'DELETE'],
         });
@@ -523,33 +524,28 @@ export function PermissionMatrixView() {
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-5">
-          {/* Top Header */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-                <Lock className="size-5" />
-              </div>
-              <div>
-                <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-                  Phân quyền
-                </h1>
-              </div>
-            </div>
-
-            {canCreateRole && (
-              <Button
-                onClick={() => setIsCreateOpen(true)}
-                title="Tạo vai trò mới"
-                aria-label="Tạo vai trò mới"
-                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-sm transition-all"
-              >
-                <Plus className="size-5" />
-              </Button>
-            )}
-          </div>
+          {/* Page Header */}
+          <PageHeader
+            icon={Lock}
+            title="Phân quyền vai trò"
+            subtitle="Thiết lập quyền hạn chi tiết cho từng vai trò trên các tài nguyên hệ thống"
+            actions={
+              canCreateRole ? (
+                <Button
+                  onClick={() => setIsCreateOpen(true)}
+                  title="Tạo vai trò mới"
+                  aria-label="Tạo vai trò mới"
+                  className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+                >
+                  <Plus className="size-3.5" />
+                  <span>Tạo vai trò mới</span>
+                </Button>
+              ) : null
+            }
+          />
 
           {/* Search Bar */}
           <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
