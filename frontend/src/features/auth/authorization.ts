@@ -39,6 +39,11 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
+    path: '/dashboard/departments',
+    requiredPermission: 'ACADEMIC_UNIT_READ',
+    roles: STAFF_ROLES,
+  },
+  {
     path: '/dashboard/coordinators',
     requiredPermission: 'COORDINATOR_READ',
     roles: STAFF_ROLES,
@@ -103,6 +108,20 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
+    path: '/dashboard/system-config',
+    requiredPermission: 'SYSTEM_CONFIG_READ',
+    roles: STAFF_ROLES,
+  },
+  {
+    path: '/dashboard/seo-config',
+    requiredPermission: 'SYSTEM_CONFIG_READ',
+    roles: STAFF_ROLES,
+  },
+  {
+    path: '/dashboard/notifications',
+    roles: ['STUDENT', ...STAFF_ROLES],
+  },
+  {
     exact: true,
     path: '/dashboard',
   },
@@ -138,6 +157,7 @@ export function canAccessDashboardPath(
   if (isStudent) {
     const studentAllowedPaths = [
       '/dashboard',
+      '/dashboard/notifications',
       '/dashboard/profile',
       '/dashboard/settings',
       '/dashboard/cycles',
@@ -209,6 +229,7 @@ export function canRoleAccessDashboardPath(
   if (isStudent) {
     const studentAllowedPaths = [
       '/dashboard',
+      '/dashboard/notifications',
       '/dashboard/profile',
       '/dashboard/settings',
       '/dashboard/cycles',

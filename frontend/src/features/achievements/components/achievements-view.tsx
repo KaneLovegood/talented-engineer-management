@@ -22,7 +22,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { DateInput, isoToDisplay } from '@/components/ui/date-input';
 import { PageHeader } from '@/components/ui/page-header';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   deleteAchievement,
   updateAchievement,
@@ -553,7 +553,7 @@ export function AchievementsView() {
             </div>
           )}
           {isLoading ? (
-            <CardGridSkeleton count={3} label="Đang tải thành tích" />
+            <TableSkeleton rows={5} label="Đang tải danh sách thành tích" />
           ) : loadError ? (
             <div
               role="alert"

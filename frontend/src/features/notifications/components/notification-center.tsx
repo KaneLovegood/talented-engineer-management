@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, Trash2, X } from 'lucide-react';
+import { ArrowRight, Bell, Check, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -206,6 +206,20 @@ export function NotificationBell() {
                 ))}
               </ul>
             )}
+          </div>
+
+          <div className="border-line border-t p-2 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                router.push('/dashboard/notifications');
+              }}
+              className="text-accent hover:bg-surface-2 flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-colors"
+            >
+              <span>Xem tất cả thông báo</span>
+              <ArrowRight className="size-3.5" />
+            </button>
           </div>
         </div>
       )}

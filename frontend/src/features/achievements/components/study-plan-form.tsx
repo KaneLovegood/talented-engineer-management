@@ -5,6 +5,7 @@ import React, { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { StudyPlanData, StudyPlanItem } from '@/features/achievements/types/achievement.types';
+import { formatStudyPlanTimeRange } from '@/features/achievements/utils/study-plan-date';
 
 interface StudyPlanFormProps {
   data: StudyPlanData;
@@ -229,11 +230,12 @@ export function StudyPlanForm({
               <thead>
                 <tr className="bg-slate-100 text-center font-bold text-slate-800">
                   <th className="w-10 border border-slate-400 p-2 text-center">STT</th>
-                  <th className="w-36 border border-slate-400 p-2 text-center">
+                  <th className="min-w-[170px] border border-slate-400 p-2 text-center whitespace-nowrap">
                     Thời gian thực hiện
                   </th>
                   <th className="border border-slate-400 p-2 text-center">
-                    Kế hoạch / Nội dung học tập <span className="text-rose-500">*</span>
+                    Kế hoạch / Nội dung học tập{' '}
+                    {!readOnly && <span className="text-rose-500">*</span>}
                   </th>
                   <th className="w-48 border border-slate-400 p-2 text-center">Kết quả dự kiến</th>
                   {!readOnly && (
@@ -263,33 +265,18 @@ export function StudyPlanForm({
                     return (
                       <tr key={item.id || index} className="align-top">
                         {/* STT */}
-                        <td className="border border-slate-400 p-2 text-center font-medium text-slate-600">
+                        <td className="border border-slate-400 p-2 text-center align-top font-medium text-slate-600">
                           {index + 1}
                         </td>
 
                         {/* Thời gian thực hiện (Cột riêng biệt) */}
-                        <td className="border border-slate-400 p-2">
+                        <td
+                          className={`border border-slate-400 p-2 align-top text-xs ${
+                            readOnly ? 'text-center whitespace-nowrap text-slate-800' : ''
+                          }`}
+                        >
                           {readOnly ? (
-                            <div className="text-xs text-slate-800">
-                              {item.startDate || item.endDate ? (
-                                <div className="space-y-0.5">
-                                  <div>
-                                    <span className="text-[11px] text-slate-500">Từ:</span>{' '}
-                                    {item.startDate
-                                      ? item.startDate.split('-').reverse().join('/')
-                                      : '—'}
-                                  </div>
-                                  <div>
-                                    <span className="text-[11px] text-slate-500">Đến:</span>{' '}
-                                    {item.endDate
-                                      ? item.endDate.split('-').reverse().join('/')
-                                      : '—'}
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </div>
+                            formatStudyPlanTimeRange(item.startDate, item.endDate)
                           ) : (
                             <div className="space-y-1.5">
                               <div>
@@ -330,13 +317,15 @@ export function StudyPlanForm({
                         </td>
 
                         {/* Goals / Plan */}
-                        <td className="border border-slate-400 p-2">
+                        <td className="border border-slate-400 p-2 align-top break-words">
                           {readOnly ? (
-                            <div className="space-y-1 leading-relaxed text-slate-900">
+                            <div className="space-y-1 leading-relaxed break-words text-slate-900">
                               {item.title && item.title !== (item.goals || item.description) && (
-                                <div className="font-semibold text-slate-800">{item.title}</div>
+                                <div className="font-semibold break-words text-slate-800">
+                                  {item.title}
+                                </div>
                               )}
-                              <div className="whitespace-pre-line text-slate-800">
+                              <div className="break-words whitespace-pre-line text-slate-800">
                                 {item.description || item.goals || item.title || '—'}
                               </div>
                             </div>
@@ -352,9 +341,9 @@ export function StudyPlanForm({
                         </td>
 
                         {/* Expected Outcome */}
-                        <td className="border border-slate-400 p-2">
+                        <td className="border border-slate-400 p-2 align-top break-words">
                           {readOnly ? (
-                            <div className="leading-relaxed whitespace-pre-line text-slate-900">
+                            <div className="leading-relaxed break-words whitespace-pre-line text-slate-900">
                               {item.expectedOutcome || '—'}
                             </div>
                           ) : (
@@ -372,7 +361,7 @@ export function StudyPlanForm({
 
                         {/* Delete */}
                         {!readOnly && (
-                          <td className="border border-slate-400 p-1.5 text-center">
+                          <td className="border border-slate-400 p-1.5 text-center align-top">
                             <button
                               type="button"
                               onClick={() => handleDeleteItem(index)}

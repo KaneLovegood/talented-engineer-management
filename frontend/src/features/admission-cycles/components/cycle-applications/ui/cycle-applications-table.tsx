@@ -45,6 +45,7 @@ interface CycleApplicationsTableProps {
   page: number;
   isPageLoading: boolean;
   reviewerAppsIsPending: boolean;
+  reviewerAppsIsFetching?: boolean;
   searchQuery: string;
   selectedCriterion: any;
   sortAttrKey: string | null;
@@ -113,6 +114,7 @@ export function CycleApplicationsTable({
   page,
   isPageLoading,
   reviewerAppsIsPending,
+  reviewerAppsIsFetching = false,
   searchQuery,
   selectedCriterion,
   sortAttrKey,
@@ -168,8 +170,8 @@ export function CycleApplicationsTable({
       {canApprove && bulkConfirmTargets.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
           <p className="text-xs text-emerald-900">
-            Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ Đạt nhưng chưa xác nhận trong danh
-            sách đang hiển thị. Xác nhận tất cả cùng lúc.
+            Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ Đạt và chờ xếp lớp trong danh sách
+            đang hiển thị. Cho vào lớp tất cả cùng lúc.
           </p>
           <button
             type="button"
@@ -183,7 +185,7 @@ export function CycleApplicationsTable({
       )}
 
       {/* Applications Table View (Minimalist Design Matching Programs) */}
-      {reviewerAppsIsPending || isPageLoading ? (
+      {visibleApps.length === 0 && (reviewerAppsIsPending || isPageLoading) ? (
         <TableSkeleton rows={5} label="Đang tải danh sách hồ sơ..." />
       ) : visibleApps.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-xs">
@@ -201,7 +203,14 @@ export function CycleApplicationsTable({
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+        <div
+          className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
+            isPageLoading || reviewerAppsIsFetching ? 'opacity-70' : 'opacity-100'
+          }`}
+        >
+          {(isPageLoading || reviewerAppsIsFetching) && (
+            <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
+          )}
           {/* Danh sách cuộn dọc trong khung cố định để không phải cuộn cả
               trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
           <div className="max-h-[62vh] overflow-auto">

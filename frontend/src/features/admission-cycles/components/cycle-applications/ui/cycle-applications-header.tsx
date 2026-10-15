@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { BackButton } from '@/components/ui/back-button';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +40,7 @@ interface CycleApplicationsHeaderProps {
   onAppListTabChange: (tab: AppListTab) => void;
   onOpenPaperDialog: () => void;
   pendingCount: number;
+  primaryClass?: { id: string; name?: string } | null;
   program?: { name?: string } | null;
   proposalDetail: any;
   proposalStatus: string;
@@ -57,6 +59,7 @@ export function CycleApplicationsHeader({
   onAppListTabChange,
   onOpenPaperDialog,
   pendingCount,
+  primaryClass,
   program,
   proposalDetail,
   proposalStatus,
@@ -130,6 +133,19 @@ export function CycleApplicationsHeader({
             </span>
           )}
 
+          {primaryClass && cycle?.programId && (
+            <Link href={`/dashboard/programs/${cycle.programId}/classes/${primaryClass.id}`}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+              >
+                <GraduationCap className="mr-1.5 size-3.5 text-slate-600" />
+                <span>Đi đến lớp học</span>
+              </Button>
+            </Link>
+          )}
+
           <DropdownMenu>
             <DropdownMenuTrigger
               type="button"
@@ -146,6 +162,17 @@ export function CycleApplicationsHeader({
                 <Eye className="size-4" aria-hidden="true" />
                 <span>Chi tiết đợt</span>
               </DropdownMenuItem>
+
+              {primaryClass && cycle?.programId && (
+                <DropdownMenuItem
+                  onClick={() =>
+                    router.push(`/dashboard/programs/${cycle.programId}/classes/${primaryClass.id}`)
+                  }
+                >
+                  <GraduationCap className="size-4" aria-hidden="true" />
+                  <span>Đi đến lớp học</span>
+                </DropdownMenuItem>
+              )}
 
               {cycle.programId && (
                 <DropdownMenuItem

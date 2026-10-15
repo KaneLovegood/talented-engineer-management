@@ -1,0 +1,78 @@
+import { apiClient } from '@/features/auth/api/auth.api';
+import {
+  DEFAULT_SYSTEM_CONFIG,
+  type SystemConfig,
+  type UpdateSystemConfigInput,
+} from '@/features/system-config/types/system-config.types';
+
+const STORAGE_KEY = 'kstn_system_config_v1';
+
+export async function getSystemConfig(): Promise<SystemConfig> {
+  try {
+    const res = await apiClient.get<SystemConfig>('/system-config');
+    if (res.data) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+      }
+      return res.data;
+    }
+  } catch {
+    // Graceful fallback to localStorage or default config
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        return { ...DEFAULT_SYSTEM_CONFIG, ...JSON.parse(stored) };
+      }
+    } catch {
+      // Ignore JSON parse error
+    }
+  }
+
+  return DEFAULT_SYSTEM_CONFIG;
+}
+
+export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise<SystemConfig> {
+  let updatedConfig: SystemConfig = {
+    ...DEFAULT_SYSTEM_CONFIG,
+    ...data,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      const prev = stored ? (JSON.parse(stored) as SystemConfig) : DEFAULT_SYSTEM_CONFIG;
+      updatedConfig = { ...prev, ...data, updatedAt: new Date().toISOString() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedConfig));
+    } catch {
+      // Ignore
+    }
+  }
+
+  try {
+    const res = await apiClient.put<SystemConfig>('/system-config', data);
+    if (res.data) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+      }
+      return res.data;
+    }
+  } catch {
+    try {
+      const res = await apiClient.patch<SystemConfig>('/system-config', data);
+      if (res.data) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+        }
+        return res.data;
+      }
+    } catch {
+      // Backend endpoint might not be deployed yet; local cache already updated
+    }
+  }
+
+  return updatedConfig;
+}

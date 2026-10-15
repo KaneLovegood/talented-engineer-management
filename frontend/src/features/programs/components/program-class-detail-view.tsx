@@ -9,6 +9,7 @@ import {
   Bell,
   BellRing,
   Calendar,
+  CalendarDays,
   CheckCircle,
   Clock,
   Edit,
@@ -698,6 +699,24 @@ export function ProgramClassDetailView() {
                     ))}
                 </>
               )}
+
+              <Link
+                href={
+                  primaryCycle?.id
+                    ? `/dashboard/admission-cycles/${primaryCycle.id}/applications`
+                    : `/dashboard/admission-cycles?programId=${programId}`
+                }
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+                >
+                  <CalendarDays className="mr-1.5 size-3.5 text-slate-600" />
+                  Đi đến đợt xét tuyển
+                </Button>
+              </Link>
 
               {currentClass && (
                 <Button

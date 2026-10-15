@@ -3,7 +3,7 @@
 import { ChevronRight, Inbox, RotateCcw, Search, ShieldCheck, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import type { UseFinalResultsReturn } from '@/features/final-results/hooks/use-final-results';
 import { getProposalStatusBadge } from '@/features/final-results/lib/proposal-status';
 
@@ -146,9 +146,7 @@ export function ProposalQueueView({ data }: ProposalQueueViewProps) {
       {/* Proposals List Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
         {cyclesQuery.isLoading ? (
-          <div className="p-6">
-            <CardGridSkeleton count={3} />
-          </div>
+          <TableSkeleton rows={4} label="Đang tải danh sách đợt xét tuyển..." />
         ) : filteredSubmittedProposals.length === 0 ? (
           <div className="p-12 text-center">
             <Inbox className="mx-auto size-10 text-slate-300" />
