@@ -39,7 +39,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
-import { DetailSkeleton, TableSkeleton } from '@/components/ui/skeleton';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
@@ -809,7 +809,7 @@ function EvaluationCriteriaManageView({
               ) : null}
             </header>
             {versionsQuery.isPending || criteriaQuery.isPending ? (
-              <DetailSkeleton label="Đang tải danh sách tiêu chí" />
+              <TableSkeleton rows={4} label="Đang tải danh sách tiêu chí..." />
             ) : criteria.length === 0 ? (
               <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center">
                 <span className="bg-accent/10 text-accent grid size-12 place-items-center rounded-xl">

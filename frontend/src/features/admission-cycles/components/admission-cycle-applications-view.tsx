@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { CycleApplicationsSkeleton } from '@/components/ui/skeleton';
 import { getCycleProposal } from '@/features/admission-cycles/api/admission-cycles.api';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { useCycleApplicationsFilters } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
@@ -26,6 +26,7 @@ import { CycleEvaluationOverlay } from '@/features/admission-cycles/components/c
 import { admissionCycleQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { isRosterCycleType } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { programClassesQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 // Màn hình hồ sơ xét tuyển của đợt (đã tách logic ra hooks/lib/ui trong
 // ./cycle-applications). Component này chỉ điều phối + render khung trang.
@@ -75,6 +76,11 @@ export function AdmissionCycleApplicationsView() {
   const paper = useCyclePaperIntake(cycleId);
 
   const cycle = cycleQuery.data;
+  const classesQuery = useQuery(
+    programClassesQueryOptions(cycle?.programId ?? '', Boolean(cycle?.programId)),
+  );
+  const primaryClass = classesQuery.data?.[0];
+
   const program = list.programsQuery.data?.find((p) => p.id === cycle?.programId);
   const isRosterCycle = cycle ? isRosterCycleType(cycle.type) : false;
   // Nhãn thao tác xác nhận sau APPROVED theo loại đợt.
@@ -83,7 +89,7 @@ export function AdmissionCycleApplicationsView() {
       ? 'Xác nhận tiếp tục học'
       : cycle?.type === 'COMPLETION'
         ? 'Xác nhận hoàn thành'
-        : 'Xác nhận xếp lớp';
+        : 'Cho vào lớp';
 
   const evaluation = useCycleEvaluation({
     applications: list.applications,
@@ -135,13 +141,7 @@ export function AdmissionCycleApplicationsView() {
   }
 
   if (cycleQuery.isLoading) {
-    return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={2} label="Đang tải danh sách hồ sơ ứng tuyển..." />
-        </div>
-      </main>
-    );
+    return <CycleApplicationsSkeleton label="Đang tải danh sách hồ sơ ứng tuyển..." />;
   }
 
   if (!cycle) {
@@ -181,6 +181,7 @@ export function AdmissionCycleApplicationsView() {
           onAppListTabChange={filters.setAppListTab}
           onOpenPaperDialog={() => paper.openPaperDialog()}
           pendingCount={list.pendingCount}
+          primaryClass={primaryClass}
           program={program}
           proposalDetail={proposalDetail}
           proposalStatus={proposalStatus}
@@ -222,6 +223,7 @@ export function AdmissionCycleApplicationsView() {
             page={filters.page}
             isPageLoading={list.isPageLoading}
             reviewerAppsIsPending={list.reviewerAppsQuery.isPending}
+            reviewerAppsIsFetching={list.reviewerAppsQuery.isFetching}
             searchQuery={filters.searchQuery}
             selectedCriterion={list.selectedCriterion}
             sortAttrKey={filters.sortAttrKey}

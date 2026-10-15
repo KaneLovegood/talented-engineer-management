@@ -1,8 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 
 import { type EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
+import type { AuthUser } from '../../auth/auth.types';
+import {
+  AuthorizationEngineService,
+  type ResourceContext,
+} from '../../auth/authorization-engine.service';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import {
   type ProgramEnrollmentDocument,
@@ -23,6 +28,8 @@ export class NotificationTargetingService {
     private readonly majorModel: Model<MajorDocument>,
     @InjectModel(NotificationEntity.name)
     private readonly notificationModel: Model<NotificationDocument>,
+    @Optional()
+    private readonly authEngine?: AuthorizationEngineService,
   ) {}
 
   getMajorModel(): Model<MajorDocument> {
@@ -105,11 +112,48 @@ export class NotificationTargetingService {
           { programIds: cycle.programId },
         ],
       })
-      .select({ _id: 1 })
       .lean()
       .exec();
 
-    return [...new Set(users.map((u) => u._id.toString()))];
+    if (!this.authEngine) {
+      return [...new Set(users.map((u) => u._id.toString()))];
+    }
+
+    const allowedUserIds: string[] = [];
+    const context: ResourceContext = {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+      programCode: program.code,
+      programId: cycle.programId?.toString(),
+    };
+
+    for (const u of users) {
+      const authUser: AuthUser = {
+        id: u._id.toString(),
+        institutionalCode: u.institutionalCode ?? '',
+        email: u.institutionalEmail ?? '',
+        institutionalEmail: u.institutionalEmail ?? '',
+        facultyCodes: u.facultyCodes ?? [],
+        majorCodes: u.majorCodes ?? [],
+        programIds: u.programIds ?? [],
+        roleCodes: u.role ? [u.role] : [],
+        role: u.role,
+        name: u.name ?? '',
+        displayName: u.name ?? '',
+        createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : null,
+      };
+
+      const hasAccess = await this.authEngine.checkAccess(
+        authUser,
+        'PROGRAM_CYCLE_APPROVE',
+        context,
+      );
+      if (hasAccess) {
+        allowedUserIds.push(authUser.id);
+      }
+    }
+
+    return [...new Set(allowedUserIds)];
   }
 
   async findAcademicAffairsUserIds(): Promise<string[]> {

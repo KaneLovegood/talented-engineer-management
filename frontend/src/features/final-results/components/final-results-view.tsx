@@ -27,7 +27,7 @@ import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   decideCycleProposal,
   getCycleProposal,
@@ -567,9 +567,7 @@ export function FinalResultsView({
         {/* Proposals List Table */}
         <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
           {cyclesQuery.isLoading || programsQuery.isLoading ? (
-            <div className="p-6">
-              <CardGridSkeleton count={3} />
-            </div>
+            <TableSkeleton rows={4} label="Đang tải danh sách đợt xét tuyển..." />
           ) : filteredSubmittedProposals.length === 0 ? (
             <div className="p-12 text-center">
               <Inbox className="mx-auto size-10 text-slate-300" />
@@ -718,7 +716,17 @@ export function FinalResultsView({
       </div>
 
       {proposalQuery.isLoading ? (
-        <CardGridSkeleton count={4} />
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="mt-2 h-6 w-16" />
+              </div>
+            ))}
+          </div>
+          <TableSkeleton rows={5} label="Đang tải danh sách đề xuất..." />
+        </div>
       ) : !detail ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <AlertCircle className="mx-auto size-10 text-slate-400" />

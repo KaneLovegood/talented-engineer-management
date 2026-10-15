@@ -1,6 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
-import { CardGridSkeleton, Skeleton, TableSkeleton } from '@/components/ui/skeleton';
+import {
+  CardGridSkeleton,
+  CycleApplicationsSkeleton,
+  DetailSkeleton,
+  DocumentSkeleton,
+  FormSkeleton,
+  ListSkeleton,
+  Skeleton,
+  TableSkeleton,
+} from '@/components/ui/skeleton';
 
 const meta = {
   title: 'UI/Skeleton',
@@ -27,4 +36,24 @@ export const CardGrid: Story = {
 
 export const Table: Story = {
   render: () => <TableSkeleton rows={4} label="Đang tải danh sách người dùng..." />,
+};
+
+export const List: Story = {
+  render: () => <ListSkeleton count={4} label="Đang tải danh sách thành viên..." />,
+};
+
+export const Document: Story = {
+  render: () => <DocumentSkeleton label="Đang tải đơn đăng ký..." />,
+};
+
+export const Form: Story = {
+  render: () => <FormSkeleton label="Đang tải biểu mẫu..." />,
+};
+
+export const Detail: Story = {
+  render: () => <DetailSkeleton label="Đang tải chi tiết..." />,
+};
+
+export const CycleApplications: Story = {
+  render: () => <CycleApplicationsSkeleton label="Đang tải danh sách hồ sơ ứng tuyển..." />,
 };

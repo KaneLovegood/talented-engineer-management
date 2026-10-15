@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import type { UseFinalResultsReturn } from '@/features/final-results/hooks/use-final-results';
 
 interface ProposalDetailViewProps {
@@ -108,7 +108,17 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
       </div>
 
       {proposalQuery.isLoading ? (
-        <CardGridSkeleton count={4} />
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="mt-2 h-6 w-16" />
+              </div>
+            ))}
+          </div>
+          <TableSkeleton rows={5} label="Đang tải danh sách đề xuất..." />
+        </div>
       ) : !detail ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <AlertCircle className="mx-auto size-10 text-slate-400" />

@@ -5,7 +5,14 @@ import { useAuthSession } from '@/features/auth/components/auth-session-provider
 export type RbacAction = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'APPROVE';
 
 export type RbacResource =
-  'PROGRAM' | 'CRITERIA' | 'ACHIEVEMENT' | 'PROGRAM_CYCLE' | 'COORDINATOR' | 'USER' | 'ROLE';
+  | 'PROGRAM'
+  | 'CRITERIA'
+  | 'ACHIEVEMENT'
+  | 'PROGRAM_CYCLE'
+  | 'COORDINATOR'
+  | 'USER'
+  | 'ROLE'
+  | 'SYSTEM_CONFIG';
 
 export interface ResourceContext {
   facultyCode?: string;
