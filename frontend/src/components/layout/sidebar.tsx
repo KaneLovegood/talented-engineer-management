@@ -1,21 +1,22 @@
 'use client';
 
 import {
+  Building2,
   CalendarDays,
   CalendarRange,
-  ChevronDown,
-  ChevronUp,
   ClipboardList,
   FileBadge,
   FileUser,
+  Globe,
   GraduationCap,
   House,
+  Info,
   LayoutGrid,
   Lock,
   LogOut,
-  type LucideIcon,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
   ShieldCheck,
   UserCheck,
   Users,
@@ -30,18 +31,13 @@ import { useSidebar } from '@/components/layout/sidebar-context';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
-interface NavigationItem {
-  href: string;
-  icon?: LucideIcon;
-  label: string;
-}
-
-interface NavigationGroup {
-  icon: LucideIcon;
-  id: string;
-  items: NavigationItem[];
-  label: string;
-}
+import {
+  isActivePath,
+  type NavigationGroup,
+  type NavigationItem,
+  StaffGroupSection,
+  StudentNavItem,
+} from './sidebar-nav-items';
 
 interface DashboardSidebarProps {
   isLoggingOut?: boolean;
@@ -65,6 +61,7 @@ const staffNavigationGroups: NavigationGroup[] = [
     icon: GraduationCap,
     items: [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
+      { href: '/dashboard/departments', icon: Building2, label: 'Khoa & Ngành' },
       {
         href: '/dashboard/admission-cycles',
         icon: CalendarDays,
@@ -79,6 +76,15 @@ const staffNavigationGroups: NavigationGroup[] = [
     ],
   },
   {
+    id: 'configuration',
+    label: 'CẤU HÌNH HỆ THỐNG',
+    icon: Settings,
+    items: [
+      { href: '/dashboard/system-config', icon: Info, label: 'Thông tin hệ thống' },
+      { href: '/dashboard/seo-config', icon: Globe, label: 'Quản lý SEO' },
+    ],
+  },
+  {
     id: 'management',
     label: 'QUẢN TRỊ HỆ THỐNG',
     icon: ShieldCheck,
@@ -88,10 +94,6 @@ const staffNavigationGroups: NavigationGroup[] = [
     ],
   },
 ];
-
-function isActivePath(pathname: string, href: string) {
-  return href === '/dashboard' ? pathname === href : pathname.startsWith(href);
-}
 
 export function DashboardSidebar({
   isLoggingOut,
@@ -164,6 +166,7 @@ export function DashboardSidebar({
   // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     programs: true,
+    configuration: true,
     applications: true,
     management: true,
   });
@@ -233,51 +236,14 @@ export function DashboardSidebar({
         >
           {isStudent ? (
             <div className="space-y-1">
-              {permittedStudentItems.map((item) => {
-                const isActive = isActivePath(pathname, item.href);
-                const Icon = item.icon || House;
-
-                return !isSidebarExpanded ? (
-                  <div key={item.href} className="group relative flex justify-center py-1">
-                    <Link
-                      href={item.href}
-                      title={item.label}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 ${
-                        isActive
-                          ? 'border-accent-line bg-accent-soft/40 text-accent font-semibold shadow-xs'
-                          : 'text-fg-subtle hover:bg-surface-2 hover:text-accent border-transparent'
-                      }`}
-                    >
-                      <Icon className="size-[18px]" />
-                    </Link>
-
-                    <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
-                      <div className="bg-fg rounded-md px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
-                        {item.label}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
-                      isActive
-                        ? 'border-accent-line bg-accent-soft/40 text-accent border font-semibold shadow-2xs'
-                        : 'text-fg-muted hover:bg-surface-2 hover:text-accent border border-transparent'
-                    }`}
-                  >
-                    <Icon
-                      className={`size-[18px] shrink-0 ${
-                        isActive ? 'text-accent' : 'text-fg-subtle'
-                      }`}
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
+              {permittedStudentItems.map((item) => (
+                <StudentNavItem
+                  key={item.href}
+                  item={item}
+                  pathname={pathname}
+                  isSidebarExpanded={isSidebarExpanded}
+                />
+              ))}
             </div>
           ) : (
             <>
@@ -307,49 +273,12 @@ export function DashboardSidebar({
                         </Link>
                       </div>
                     ) : (
-                      /* Expanded Accordion Group */
-                      <div className="space-y-1">
-                        {/* Section Header Button with MongoDB Atlas styling */}
-                        <button
-                          type="button"
-                          onClick={() => toggleGroup(group.id)}
-                          className="text-accent hover:bg-surface-2 focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-semibold tracking-[0.03em] uppercase transition-colors outline-none focus-visible:ring-2"
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <GroupIcon className="text-accent size-4 shrink-0" />
-                            <span className="truncate">{group.label}</span>
-                          </div>
-                          {isOpen ? (
-                            <ChevronUp className="text-accent size-3.5 shrink-0" />
-                          ) : (
-                            <ChevronDown className="text-fg-subtle size-3.5 shrink-0" />
-                          )}
-                        </button>
-
-                        {/* Sub-items (indented, Atlas soft pill on active) */}
-                        {isOpen && (
-                          <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
-                            {group.items.map((item) => {
-                              const isActive = isActivePath(pathname, item.href);
-
-                              return (
-                                <Link
-                                  key={item.href}
-                                  href={item.href}
-                                  aria-current={isActive ? 'page' : undefined}
-                                  className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
-                                    isActive
-                                      ? 'bg-surface-3/80 text-accent font-semibold shadow-2xs'
-                                      : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
-                                  }`}
-                                >
-                                  <span className="truncate">{item.label}</span>
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
+                      <StaffGroupSection
+                        group={group}
+                        isOpen={isOpen}
+                        onToggle={() => toggleGroup(group.id)}
+                        pathname={pathname}
+                      />
                     )}
                   </div>
                 );
@@ -431,76 +360,28 @@ export function DashboardSidebar({
           <div className="flex-1 scrollbar-thin space-y-3.5 overflow-y-auto p-3">
             {isStudent ? (
               <div className="space-y-1">
-                {permittedStudentItems.map((item) => {
-                  const isActive = isActivePath(pathname, item.href);
-                  const Icon = item.icon || House;
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={closeMobileSidebar}
-                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                        isActive
-                          ? 'border-accent-line bg-accent-soft/40 text-accent border font-semibold'
-                          : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
-                      }`}
-                    >
-                      <Icon className="text-accent size-[18px] shrink-0" />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
+                {permittedStudentItems.map((item) => (
+                  <StudentNavItem
+                    key={item.href}
+                    item={item}
+                    pathname={pathname}
+                    isSidebarExpanded={true}
+                    onClick={closeMobileSidebar}
+                  />
+                ))}
               </div>
             ) : (
               <>
-                {filteredGroups.map((group) => {
-                  const GroupIcon = group.icon;
-                  const isOpen = openGroups[group.id] ?? true;
-
-                  return (
-                    <div key={group.id} className="space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(group.id)}
-                        className="text-accent hover:bg-surface-2 flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-semibold tracking-[0.03em] uppercase transition-colors outline-none"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <GroupIcon className="text-accent size-4 shrink-0" />
-                          <span className="truncate">{group.label}</span>
-                        </div>
-                        {isOpen ? (
-                          <ChevronUp className="text-accent size-3.5 shrink-0" />
-                        ) : (
-                          <ChevronDown className="text-fg-subtle size-3.5 shrink-0" />
-                        )}
-                      </button>
-
-                      {isOpen && (
-                        <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
-                          {group.items.map((item) => {
-                            const isActive = isActivePath(pathname, item.href);
-
-                            return (
-                              <Link
-                                key={item.href}
-                                href={item.href}
-                                onClick={closeMobileSidebar}
-                                className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${
-                                  isActive
-                                    ? 'bg-surface-3/80 text-accent font-semibold'
-                                    : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
-                                }`}
-                              >
-                                <span className="truncate">{item.label}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {filteredGroups.map((group) => (
+                  <StaffGroupSection
+                    key={group.id}
+                    group={group}
+                    isOpen={openGroups[group.id] ?? true}
+                    onToggle={() => toggleGroup(group.id)}
+                    pathname={pathname}
+                    onItemClick={closeMobileSidebar}
+                  />
+                ))}
               </>
             )}
           </div>

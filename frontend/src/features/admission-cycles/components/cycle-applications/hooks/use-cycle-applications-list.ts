@@ -1,6 +1,6 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import {
@@ -87,6 +87,7 @@ export function useCycleApplicationsList({
     getNextPageParam: (lastPage: ReviewerApplicationsPageResult) =>
       lastPage.nextCursor ?? undefined,
     initialPageParam: undefined as string | undefined,
+    placeholderData: keepPreviousData,
     queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
       getReviewerApplicationsPage({
         criterionCode: serverCriterionCode,
@@ -270,7 +271,9 @@ export function useCycleApplicationsList({
     }
   }, [loadedPages, page, reviewerAppsQuery]);
   const isPageLoading =
-    reviewerAppsQuery.isPending || (loadedPages < page && reviewerAppsQuery.hasNextPage);
+    reviewerAppsQuery.isPending ||
+    reviewerAppsQuery.isFetching ||
+    (loadedPages < page && reviewerAppsQuery.hasNextPage);
   const visibleApps = useMemo(() => {
     const baseList = [...applications];
     let ordered: any[];

@@ -17,7 +17,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { DocumentSkeleton } from '@/components/ui/skeleton';
 import { getReviewerApplicationDetails } from '@/features/achievements/api/achievements.api';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
@@ -397,7 +397,7 @@ export function CandidateApplicationModal({
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {detailQuery.isLoading ? (
-            <CardGridSkeleton count={3} />
+            <DocumentSkeleton label="Đang tải hồ sơ ứng tuyển..." />
           ) : detailQuery.isError || !detail ? (
             <div className="rounded-2xl border border-dashed border-rose-300 bg-white p-12 text-center">
               <AlertCircle className="mx-auto size-10 text-rose-500" />

@@ -44,6 +44,9 @@ export class StudentEntity {
   className?: string;
 
   @Prop({ trim: true })
+  gender?: string;
+
+  @Prop({ trim: true })
   specialization?: string;
 
   @Prop({ select: false, trim: true })

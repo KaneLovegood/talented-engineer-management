@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { DetailSkeleton } from '@/components/ui/skeleton';
 import { useDetailQueries } from '@/features/admission-cycles/components/application-detail/hooks/use-detail-queries';
 import { useReviewActions } from '@/features/admission-cycles/components/application-detail/hooks/use-review-actions';
 import { useReviewDerived } from '@/features/admission-cycles/components/application-detail/hooks/use-review-derived';
@@ -112,7 +112,7 @@ export function ApplicationDetailView() {
     return (
       <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={2} label="Đang tải chi tiết hồ sơ..." />
+          <DetailSkeleton label="Đang tải chi tiết hồ sơ..." />
         </div>
       </main>
     );

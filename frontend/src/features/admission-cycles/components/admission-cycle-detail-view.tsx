@@ -33,7 +33,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { DetailSkeleton } from '@/components/ui/skeleton';
 import { getReviewerApplicationsPage } from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
@@ -378,7 +378,7 @@ export function AdmissionCycleDetailView({
     return (
       <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét duyệt..." />
+          <DetailSkeleton label="Đang tải thông tin đợt xét duyệt..." />
         </div>
       </main>
     );

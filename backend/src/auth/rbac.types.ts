@@ -34,6 +34,8 @@ export const RBAC_RESOURCES = [
   'COORDINATOR',
   'USER',
   'ROLE',
+  'SYSTEM_CONFIG',
+  'ACADEMIC_UNIT',
 ] as const;
 export type RbacResource = (typeof RBAC_RESOURCES)[number];
 
@@ -277,6 +279,66 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     name: 'Xóa vai trò',
     description: 'Cho phép xóa vai trò tùy chỉnh',
   },
+
+  // SYSTEM_CONFIG
+  {
+    code: 'SYSTEM_CONFIG_READ',
+    resource: 'SYSTEM_CONFIG',
+    action: 'READ',
+    name: 'Xem cấu hình hệ thống & SEO',
+    description: 'Xem cấu hình hệ thống & SEO',
+  },
+  {
+    code: 'SYSTEM_CONFIG_CREATE',
+    resource: 'SYSTEM_CONFIG',
+    action: 'CREATE',
+    name: 'Khởi tạo cấu hình hệ thống & SEO',
+    description: 'Khởi tạo cấu hình hệ thống & SEO',
+  },
+  {
+    code: 'SYSTEM_CONFIG_UPDATE',
+    resource: 'SYSTEM_CONFIG',
+    action: 'UPDATE',
+    name: 'Cập nhật cấu hình hệ thống & SEO',
+    description: 'Cập nhật cấu hình hệ thống & SEO',
+  },
+  {
+    code: 'SYSTEM_CONFIG_DELETE',
+    resource: 'SYSTEM_CONFIG',
+    action: 'DELETE',
+    name: 'Xóa cấu hình hệ thống & SEO',
+    description: 'Xóa cấu hình hệ thống & SEO',
+  },
+
+  // ACADEMIC_UNIT (Khoa & Ngành)
+  {
+    code: 'ACADEMIC_UNIT_READ',
+    resource: 'ACADEMIC_UNIT',
+    action: 'READ',
+    name: 'Xem quản lý khoa và ngành',
+    description: 'Cho phép xem danh sách khoa, ngành, giảng viên và sinh viên',
+  },
+  {
+    code: 'ACADEMIC_UNIT_CREATE',
+    resource: 'ACADEMIC_UNIT',
+    action: 'CREATE',
+    name: 'Tạo khoa, ngành, sinh viên',
+    description: 'Cho phép tạo mới khoa, ngành và thêm/import sinh viên',
+  },
+  {
+    code: 'ACADEMIC_UNIT_UPDATE',
+    resource: 'ACADEMIC_UNIT',
+    action: 'UPDATE',
+    name: 'Cập nhật khoa, ngành, sinh viên',
+    description: 'Cho phép chỉnh sửa thông tin khoa, ngành và sinh viên',
+  },
+  {
+    code: 'ACADEMIC_UNIT_DELETE',
+    resource: 'ACADEMIC_UNIT',
+    action: 'DELETE',
+    name: 'Xóa khoa, ngành, sinh viên',
+    description: 'Cho phép xóa khoa, ngành hoặc sinh viên',
+  },
 ];
 
 export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
@@ -290,6 +352,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_CYCLE_APPROVE',
     'COORDINATOR_READ',
     'USER_READ',
+    'ACADEMIC_UNIT_READ',
   ],
   ACADEMIC_AFFAIRS_REPRESENTATIVE: [
     'PROGRAM_READ',
@@ -300,6 +363,10 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_CYCLE_APPROVE',
     'COORDINATOR_READ',
     'USER_READ',
+    'ACADEMIC_UNIT_READ',
+    'ACADEMIC_UNIT_CREATE',
+    'ACADEMIC_UNIT_UPDATE',
+    'ACADEMIC_UNIT_DELETE',
   ],
   FACULTY_LEADERSHIP_REPRESENTATIVE: [
     'PROGRAM_READ',
@@ -309,6 +376,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_CYCLE_APPROVE',
     'COORDINATOR_READ',
     'USER_READ',
+    'ACADEMIC_UNIT_READ',
   ],
   FACULTY_ADMINISTRATOR: [
     'PROGRAM_READ',
@@ -324,6 +392,10 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'USER_UPDATE',
     'USER_DELETE',
     'ROLE_READ',
+    'ACADEMIC_UNIT_READ',
+    'ACADEMIC_UNIT_CREATE',
+    'ACADEMIC_UNIT_UPDATE',
+    'ACADEMIC_UNIT_DELETE',
   ],
   MAJOR_HEAD: [
     'PROGRAM_READ',
@@ -339,13 +411,16 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_CYCLE_CREATE',
     'PROGRAM_CYCLE_UPDATE',
     'PROGRAM_CYCLE_DELETE',
-    'PROGRAM_CYCLE_APPROVE',
     'COORDINATOR_READ',
     'COORDINATOR_CREATE',
     'COORDINATOR_UPDATE',
     'COORDINATOR_DELETE',
     'ACHIEVEMENT_READ',
     'USER_READ',
+    'ACADEMIC_UNIT_READ',
+    'ACADEMIC_UNIT_CREATE',
+    'ACADEMIC_UNIT_UPDATE',
+    'ACADEMIC_UNIT_DELETE',
   ],
   KSTN_PROGRAM_COORDINATOR: [
     'PROGRAM_READ',
@@ -354,6 +429,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_CYCLE_READ',
     'PROGRAM_CYCLE_APPROVE',
     'ACHIEVEMENT_READ',
+    'ACADEMIC_UNIT_READ',
   ],
   STUDENT: ['ACHIEVEMENT_READ', 'ACHIEVEMENT_CREATE', 'ACHIEVEMENT_UPDATE', 'ACHIEVEMENT_DELETE'],
 };

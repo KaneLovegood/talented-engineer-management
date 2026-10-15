@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  Briefcase,
-  Building2,
-  ExternalLink,
-  Layers,
-  Mail,
-  Shield,
-  Sparkles,
-  User,
-} from 'lucide-react';
+import { Building2, ExternalLink, Layers, Mail, Shield, Sparkles, User } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
@@ -84,7 +75,7 @@ export function StaffProfileSections({
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Building2 className="text-accent size-4.5" />
-              Phạm vi quản lý &amp; Chuyên môn
+              Phạm vi quản lý
             </h3>
             <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
               Phân công chức năng
@@ -150,36 +141,6 @@ export function StaffProfileSections({
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 italic">Tất cả các ngành</p>
-                )}
-              </div>
-            </div>
-
-            {/* Specialization / Department */}
-            <div className="rounded-xl border border-teal-100 bg-gradient-to-br from-teal-50/50 to-white p-4 sm:col-span-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-teal-900">
-                <Briefcase className="size-4 text-teal-600" />
-                Chuyên ngành phụ trách
-              </div>
-              <div className="mt-2.5">
-                {user.majorCodes && user.majorCodes.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {user.majorCodes.map((code) => {
-                      const major = majorMap.get(code);
-                      return (
-                        <div
-                          key={code}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs text-teal-800 shadow-2xs"
-                        >
-                          <span className="font-mono font-semibold">{code}</span>
-                          <span className="font-medium text-slate-700">
-                            {major?.name ? `- ${major.name}` : ''}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500 italic">Không có chuyên ngành riêng</p>
                 )}
               </div>
             </div>

@@ -122,5 +122,5 @@ export function confirmActionLabelForCycleType(type?: string): string {
     ? 'Xác nhận tiếp tục học'
     : type === 'COMPLETION'
       ? 'Xác nhận hoàn thành'
-      : 'Xác nhận xếp lớp';
+      : 'Cho vào lớp';
 }
