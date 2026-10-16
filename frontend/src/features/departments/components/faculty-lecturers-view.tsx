@@ -1,8 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, Plus, Search, Trash2 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ import { FacultyModal } from './faculty-modal';
 
 interface FacultyLecturersViewProps {
   isAllScope: boolean;
-  queryClient: any;
+  queryClient?: any;
   userRoleCodes: readonly string[];
 }
 
@@ -35,6 +35,8 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecturersViewProps) {
+  const hookQueryClient = useQueryClient();
+  const qc = queryClient ?? hookQueryClient;
   const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -45,6 +47,12 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
 
   const facultiesQuery = useQuery(facultiesQueryOptions());
   const faculties = facultiesQuery.data ?? [];
+
+  useEffect(() => {
+    if (!isAllScope && selectedFacultyCode === 'ALL' && faculties.length > 0) {
+      setSelectedFacultyCode(faculties[0]?.code ?? '');
+    }
+  }, [isAllScope, selectedFacultyCode, faculties]);
 
   // If not ALL scope, select first faculty by default
   const effectiveFacultyCode = useMemo(() => {
@@ -78,7 +86,7 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
     try {
       await deleteFaculty(deletingFaculty.code);
       toast.success(`Đã xóa khoa ${deletingFaculty.code}`);
-      queryClient.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
+      qc.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
       setDeletingFaculty(null);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -285,7 +293,7 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
         }}
         faculty={editingFaculty}
         onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
+          qc.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
         }}
       />
 

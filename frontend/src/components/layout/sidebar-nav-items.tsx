@@ -2,8 +2,10 @@
 
 import { ChevronDown, ChevronUp, House, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 export interface NavigationItem {
+  children?: NavigationItem[];
   href: string;
   icon?: LucideIcon;
   label: string;
@@ -75,6 +77,69 @@ export function StudentNavItem({
   );
 }
 
+export function StaffSubmenuItem({
+  item,
+  pathname,
+  onItemClick,
+}: {
+  item: NavigationItem;
+  pathname: string;
+  onItemClick?: () => void;
+}) {
+  const isChildActive = (item.children ?? []).some((child) => isActivePath(pathname, child.href));
+  const [isOpen, setIsOpen] = useState(isChildActive);
+
+  useEffect(() => {
+    if (isChildActive) {
+      setIsOpen(true);
+    }
+  }, [isChildActive]);
+
+  return (
+    <div className="space-y-0.5">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
+          isChildActive
+            ? 'text-accent font-semibold'
+            : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
+        }`}
+      >
+        <span className="truncate">{item.label}</span>
+        {isOpen ? (
+          <ChevronUp className="size-3.5 shrink-0 opacity-70" />
+        ) : (
+          <ChevronDown className="size-3.5 shrink-0 opacity-70" />
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="border-border/40 ml-3.5 flex flex-col gap-0.5 border-l-2 pt-0.5 pr-0.5 pl-3">
+          {item.children?.map((child) => {
+            const isActive = isActivePath(pathname, child.href);
+            return (
+              <Link
+                key={child.href}
+                href={child.href}
+                onClick={onItemClick}
+                aria-current={isActive ? 'page' : undefined}
+                className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center rounded-md px-2.5 py-1 text-[12.5px] font-medium transition-all outline-none focus-visible:ring-2 ${
+                  isActive
+                    ? 'bg-surface-3/80 text-accent font-semibold shadow-2xs'
+                    : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
+                }`}
+              >
+                <span className="truncate">{child.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function StaffGroupSection({
   group,
   isOpen,
@@ -110,6 +175,17 @@ export function StaffGroupSection({
       {isOpen && (
         <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
           {group.items.map((item) => {
+            if (item.children && item.children.length > 0) {
+              return (
+                <StaffSubmenuItem
+                  key={item.href || item.label}
+                  item={item}
+                  pathname={pathname}
+                  onItemClick={onItemClick}
+                />
+              );
+            }
+
             const isActive = isActivePath(pathname, item.href);
             return (
               <Link

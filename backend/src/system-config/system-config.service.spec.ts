@@ -96,5 +96,34 @@ describe('SystemConfigService', () => {
       expect(mockConfigModel.create).toHaveBeenCalledWith({ systemName: 'Custom Name' });
       expect(result).toBe(createdConfig);
     });
+
+    it('updates SMTP configuration fields correctly', async () => {
+      const existingConfig: MockConfigDocument & Record<string, unknown> = {
+        _id: 'config-1',
+        save: jest.fn().mockResolvedValue(true),
+        systemName: 'IUH KSTN',
+      };
+      mockConfigModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existingConfig),
+      });
+
+      const dto = {
+        smtpFromEmail: 'kstn@iuh.edu.vn',
+        smtpFromName: 'Hội đồng KSTN',
+        smtpHost: 'smtp.gmail.com',
+        smtpPassword: 'secretpassword',
+        smtpPort: 465,
+        smtpSecure: true,
+        smtpUser: 'kstn@iuh.edu.vn',
+      };
+
+      const result = await service.updateConfig(dto);
+      expect(result).toBe(existingConfig);
+      expect(existingConfig.smtpHost).toBe('smtp.gmail.com');
+      expect(existingConfig.smtpPort).toBe(465);
+      expect(existingConfig.smtpSecure).toBe(true);
+      expect(existingConfig.smtpUser).toBe('kstn@iuh.edu.vn');
+      expect(existingConfig.save).toHaveBeenCalled();
+    });
   });
 });

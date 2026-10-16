@@ -61,7 +61,15 @@ const staffNavigationGroups: NavigationGroup[] = [
     icon: GraduationCap,
     items: [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
-      { href: '/dashboard/departments', icon: Building2, label: 'Khoa & Ngành' },
+      {
+        children: [
+          { href: '/dashboard/departments/faculties', label: 'Quản lý khoa' },
+          { href: '/dashboard/departments/majors', label: 'Quản lý ngành' },
+        ],
+        href: '/dashboard/departments',
+        icon: Building2,
+        label: 'Khoa & Ngành',
+      },
       {
         href: '/dashboard/admission-cycles',
         icon: CalendarDays,
@@ -189,9 +197,23 @@ export function DashboardSidebar({
   const filteredGroups = staffNavigationGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) =>
-        canAccessDashboardPath(roleCodes, item.href, permissions),
-      ),
+      items: group.items
+        .map((item) => {
+          if (item.children && item.children.length > 0) {
+            const filteredChildren = item.children.filter((child) =>
+              canAccessDashboardPath(roleCodes, child.href, permissions),
+            );
+            if (filteredChildren.length === 0) {
+              return null;
+            }
+            return {
+              ...item,
+              children: filteredChildren,
+            };
+          }
+          return canAccessDashboardPath(roleCodes, item.href, permissions) ? item : null;
+        })
+        .filter((item): item is NavigationItem => item !== null),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -251,9 +273,12 @@ export function DashboardSidebar({
               {filteredGroups.map((group) => {
                 const GroupIcon = group.icon;
                 const isOpen = openGroups[group.id] ?? true;
-                const hasActiveChild = group.items.some((item) =>
-                  isActivePath(pathname, item.href),
-                );
+                const hasActiveChild = group.items.some((item) => {
+                  if (item.children && item.children.length > 0) {
+                    return item.children.some((child) => isActivePath(pathname, child.href));
+                  }
+                  return isActivePath(pathname, item.href);
+                });
 
                 return (
                   <div key={group.id} className="w-full">
@@ -261,7 +286,11 @@ export function DashboardSidebar({
                       /* Collapsed Rail Item */
                       <div className="group relative flex justify-center py-1">
                         <Link
-                          href={group.items[0]?.href || '/dashboard'}
+                          href={
+                            group.items[0]?.children?.[0]?.href ||
+                            group.items[0]?.href ||
+                            '/dashboard'
+                          }
                           title={group.label}
                           className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 ${
                             hasActiveChild
