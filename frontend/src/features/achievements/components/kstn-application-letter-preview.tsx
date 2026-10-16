@@ -1,6 +1,5 @@
 'use client';
 
-import { FileText } from 'lucide-react';
 import { useMemo } from 'react';
 
 import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
