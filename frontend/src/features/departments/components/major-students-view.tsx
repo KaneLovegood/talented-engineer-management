@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, GraduationCap, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -24,7 +24,7 @@ import { StudentModal } from './student-modal';
 interface MajorStudentsViewProps {
   isAllScope: boolean;
   isFacultyScope: boolean;
-  queryClient: any;
+  queryClient?: any;
   userMajorCodes: readonly string[];
 }
 
@@ -34,6 +34,8 @@ export function MajorStudentsView({
   queryClient,
   userMajorCodes,
 }: MajorStudentsViewProps) {
+  const hookQueryClient = useQueryClient();
+  const qc = queryClient ?? hookQueryClient;
   const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
   const [selectedMajorCode, setSelectedMajorCode] = useState<string>('');
   const [search, setSearch] = useState('');
@@ -110,7 +112,7 @@ export function MajorStudentsView({
     try {
       await deleteStudent(activeMajor.code, deletingStudent.studentCode);
       toast.success(`Đã xóa sinh viên ${deletingStudent.studentCode}`);
-      queryClient.invalidateQueries({ queryKey: departmentQueryKeys.students() });
+      qc.invalidateQueries({ queryKey: departmentQueryKeys.students() });
       setDeletingStudent(null);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -125,7 +127,7 @@ export function MajorStudentsView({
     try {
       await deleteMajor(deletingMajor.code);
       toast.success(`Đã xóa ngành ${deletingMajor.code}`);
-      queryClient.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
+      qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
       setDeletingMajor(null);
       setSelectedMajorCode('');
     } catch (err: unknown) {
@@ -408,7 +410,7 @@ export function MajorStudentsView({
             }}
             student={editingStudent}
             onSuccess={() => {
-              queryClient.invalidateQueries({ queryKey: departmentQueryKeys.students() });
+              qc.invalidateQueries({ queryKey: departmentQueryKeys.students() });
             }}
           />
 
@@ -418,7 +420,7 @@ export function MajorStudentsView({
             majorName={activeMajor.name}
             onClose={() => setIsImportModalOpen(false)}
             onSuccess={() => {
-              queryClient.invalidateQueries({ queryKey: departmentQueryKeys.students() });
+              qc.invalidateQueries({ queryKey: departmentQueryKeys.students() });
             }}
           />
         </>
@@ -436,7 +438,7 @@ export function MajorStudentsView({
           setEditingMajor(null);
         }}
         onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
+          qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
         }}
       />
 
