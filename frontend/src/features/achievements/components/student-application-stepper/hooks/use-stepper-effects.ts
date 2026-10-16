@@ -13,6 +13,7 @@ import type {
   CachedApplicationDraft,
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
 import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
+import { criterionHasApprovedDeclaration } from '@/features/achievements/lib/criterion-declaration-limit';
 import type {
   ApplicationFormPrefillResponse,
   StudentAchievement,
@@ -128,13 +129,16 @@ export function useStepperEffects({
       }
     }
 
-    dispatch({ application, cachedDraft, type: 'initialize' });
+    dispatch({ application, cachedDraft, type: 'initialize', useDraft: !readOnly && !isHistory });
     // Gộp marker khai báo mới ngay khi khởi tạo: cache nháp cũ (stale) không
     // được làm mất minh chứng vừa khai báo ở tab/form khác.
     if (!isHistory) {
       const pending = consumePendingCriterionSelections(cycleId);
       if (pending.length > 0) {
         for (const item of pending) {
+          if (criterionHasApprovedDeclaration(application.selections ?? [], item.criterionCode)) {
+            continue;
+          }
           dispatch({
             criterionCode: item.criterionCode,
             ids: item.achievementIds,
@@ -312,6 +316,9 @@ export function useStepperEffects({
       }
       let mergedAny = false;
       for (const item of pending) {
+        if (criterionHasApprovedDeclaration(application?.selections ?? [], item.criterionCode)) {
+          continue;
+        }
         const previous = selections[item.criterionCode] ?? [];
         const fresh = item.achievementIds.filter((id) => !previous.includes(id));
         if (fresh.length === 0) {
@@ -344,7 +351,15 @@ export function useStepperEffects({
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('focus', consumeMarkers);
     };
-  }, [cycleId, dispatch, isHistory, queryClient, screenInitialized, selections]);
+  }, [
+    application?.selections,
+    cycleId,
+    dispatch,
+    isHistory,
+    queryClient,
+    screenInitialized,
+    selections,
+  ]);
 
   // Apply prefill once prefill data arrives and if fields are not filled
   useEffect(() => {

@@ -31,6 +31,7 @@ export type ApplicationScreenAction =
   | {
       application: StudentApplication;
       cachedDraft?: CachedApplicationDraft | null;
+      useDraft?: boolean;
       type: 'initialize';
     }
   | { criterionCode: string; ids: string[]; type: 'select' }

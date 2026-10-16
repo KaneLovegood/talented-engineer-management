@@ -19,7 +19,7 @@ export class ApplicationCriterionSelectionDto {
   criterionCode!: string;
 
   @IsArray()
-  @ArrayMaxSize(50)
+  @ArrayMaxSize(1, { message: 'Mỗi tiêu chí chỉ được khai báo tối đa 1 thành tích.' })
   @IsUUID('7', { each: true })
   achievementIds!: string[];
 }

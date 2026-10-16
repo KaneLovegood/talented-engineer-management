@@ -162,13 +162,8 @@ function readPendingSelections(): PendingCriterionSelection[] {
 export function pushPendingCriterionSelection(selection: PendingCriterionSelection) {
   try {
     const all = readPendingSelections();
-    const previousIds =
-      all.find(
-        (item) =>
-          item.cycleId === selection.cycleId && item.criterionCode === selection.criterionCode,
-      )?.achievementIds ?? [];
-    // Gộp dồn id (không ghi đè): 2 tab khai báo cùng lúc vẫn giữ đủ minh chứng.
-    const achievementIds = [...new Set([...previousIds, ...selection.achievementIds])];
+    // The latest declaration replaces the previous choice for this criterion.
+    const achievementIds = [...new Set(selection.achievementIds)].slice(-1);
     const kept = all.filter(
       (item) =>
         item.cycleId !== selection.cycleId || item.criterionCode !== selection.criterionCode,

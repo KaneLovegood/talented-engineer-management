@@ -9,6 +9,7 @@ import {
   uploadAchievementEvidence,
 } from '@/features/achievements/api/achievements.api';
 import { appendAchievementsToDraftSelections } from '@/features/achievements/lib/application-draft-append';
+import { getCriterionDeclarationBlock } from '@/features/achievements/lib/criterion-declaration-limit';
 import type { AchievementInput } from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { validateEvidenceFile } from '@/features/achievements/utils/evidence-file-rules';
@@ -16,7 +17,6 @@ import { CriterionFormRenderer } from '@/features/scoring/components/scoring-cri
 import {
   CRITERION_PREVIEW_STORAGE_KEY,
   type CriterionPreviewDraftData,
-  pushPendingCriterionSelection,
 } from '@/features/scoring/utils/criterion-preview';
 import {
   scoreAchievement,
@@ -266,6 +266,17 @@ export default function CriterionPreviewPage() {
 
     setIsSubmittingOfficial(true);
     try {
+      // Mỗi tiêu chí chỉ 1 thành tích: chặn nộp thêm khi đã có minh chứng
+      // (trừ tiêu chí được yêu cầu bổ sung => nộp mới để thay minh chứng cũ).
+      const declarationBlock = await getCriterionDeclarationBlock(
+        official.cycleId,
+        official.criterionCode,
+      );
+      if (declarationBlock) {
+        notification.error(declarationBlock);
+        return;
+      }
+
       // Dựng input đúng quy ước của AchievementForm: tiêu đề theo tiêu chí,
       // đơn vị mặc định IUH, ngày lấy từ trường date (nếu có) hoặc hôm nay.
       // Giá trị File trong attributes bị loại (minh chứng đi đường upload riêng).
@@ -346,14 +357,6 @@ export default function CriterionPreviewPage() {
           professionalTrainingConfig: official.floorSource?.professionalTrainingConfig,
         });
         if (!floorCheck.isBelow) {
-          // Ghi marker trước để trang hồ sơ tự check ngay cả khi lưu nháp
-          // server thất bại (marker là đường nhanh, nháp server là đường chậm).
-          pushPendingCriterionSelection({
-            achievementIds: [created.id],
-            createdAt: Date.now(),
-            criterionCode: official.criterionCode,
-            cycleId: official.cycleId,
-          });
           await appendAchievementsToDraftSelections(official.cycleId, official.criterionCode, [
             created.id,
           ]);

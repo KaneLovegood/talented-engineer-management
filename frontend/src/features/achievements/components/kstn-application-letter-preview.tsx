@@ -1053,13 +1053,6 @@ export function KstnApplicationLetterPreview({
 
   return (
     <div className="space-y-4">
-      {/* Top Action Bar for Document Preview */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 print:hidden">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-          <FileText className="text-accent size-4" />
-          <span>Bản xem trước Đơn xin xét tuyển (theo mẫu Phụ lục 1)</span>
-        </div>
-      </div>
 
       {/* A4 Paper Document Preview Container */}
       <article

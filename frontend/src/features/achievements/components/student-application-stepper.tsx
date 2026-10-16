@@ -59,8 +59,6 @@ export function StudentApplicationStepper({
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({});
-  // Trạng thái mở/rút gọn riêng cho mục xem lại ở bước 4 (mặc định gọn).
-  const [reviewExpanded, setReviewExpanded] = useState<Record<string, boolean>>({});
   const [showFormErrors, setShowFormErrors] = useState(false);
   const [isSubmittingApplication, setIsSubmittingApplication] = useState(false);
   // Sinh viên sửa hồ sơ ĐÃ nộp để nộp lại: mặc định vẫn chỉ xem, chỉ mở
@@ -367,18 +365,10 @@ export function StudentApplicationStepper({
                     dispatch({ step: 4, type: 'step' });
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  onCollapseAllReview={() => setReviewExpanded({})}
                   onEditSubmitted={() => {
                     setEditingSubmitted(true);
                     dispatch({ step: 2, type: 'step' });
                     window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onExpandAllReview={() => {
-                    const all: Record<string, boolean> = {};
-                    data.reviewCriteria.forEach((c) => {
-                      all[c.code] = true;
-                    });
-                    setReviewExpanded(all);
                   }}
                   onExportPdf={() => void submit.handleExportPdf()}
                   onPreviewDocChange={setPreviewDoc}
@@ -390,13 +380,9 @@ export function StudentApplicationStepper({
                         : [...previous, id],
                     )
                   }
-                  onToggleReviewExpand={(code) =>
-                    setReviewExpanded((prev) => ({ ...prev, [code]: !prev[code] }))
-                  }
                   previewDoc={previewDoc}
                   requiresCriteriaResubmission={data.requiresCriteriaResubmission}
                   reviewCriteria={data.reviewCriteria}
-                  reviewExpanded={reviewExpanded}
                   selections={selections}
                   statusPresentation={viewState.statusPresentation}
                   studentProfile={data.studentProfile}

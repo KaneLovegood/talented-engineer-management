@@ -6,6 +6,10 @@ import type {
   ApplicationScreenState,
   ApplicationStep,
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
+import {
+  getApplicationDraftSelections,
+  singleAchievementIds,
+} from '@/features/achievements/lib/application-draft-selections';
 import { applyEmptyFormDefaults } from '@/features/achievements/lib/student-application-prefill';
 
 export const initialScreenState: ApplicationScreenState = {
@@ -24,6 +28,10 @@ export const initialScreenState: ApplicationScreenState = {
   submissionMethod: 'ONLINE',
 };
 
+// Mỗi tiêu chí chỉ được giữ tối đa 1 thành tích (chặn dữ liệu cũ/lỗi
+// từ server, cache nháp hay hành động cũ còn lưu nhiều id).
+const capSingleSelection = singleAchievementIds;
+
 export function applicationScreenReducer(
   state: ApplicationScreenState,
   action: ApplicationScreenAction,
@@ -33,19 +41,30 @@ export function applicationScreenReducer(
       const app = action.application;
       const serverPlan = app.studyPlan;
       const cached = action.cachedDraft;
+      const useDraft = action.useDraft !== false;
 
-      const baseForm = (app.applicationForm ??
+      const baseForm = ((useDraft ? app.draft?.applicationForm : null) ??
+        app.applicationForm ??
         state.applicationForm) as Partial<ApplicationFormData>;
       const mergedForm = cached?.applicationForm
         ? { ...baseForm, ...cached.applicationForm }
         : baseForm;
 
       const serverSelections = Object.fromEntries(
-        (app.selections ?? []).map((item) => [item.criterionCode, item.achievementIds]),
+        (useDraft ? getApplicationDraftSelections(app) : (app.selections ?? [])).map((item) => [
+          item.criterionCode,
+          item.achievementIds,
+        ]),
       );
-      const mergedSelections = cached?.selections
+      const merged = cached?.selections
         ? { ...serverSelections, ...cached.selections }
         : serverSelections;
+      const mergedSelections = Object.fromEntries(
+        Object.entries(merged).map(([code, ids]) => [
+          code,
+          useDraft ? capSingleSelection(ids as string[]) : ids,
+        ]),
+      );
 
       const basePlan = {
         ...state.studyPlan,
@@ -103,14 +122,14 @@ export function applicationScreenReducer(
         ...state,
         selections: {
           ...state.selections,
-          [action.criterionCode]: action.ids,
+          [action.criterionCode]: capSingleSelection(action.ids),
         },
       };
     case 'merge_select': {
-      // Chỉ cộng thêm id mới (từ tab nộp minh chứng), không bao giờ xóa lựa chọn hiện có.
+      // A newly declared item replaces this criterion's previous selection.
       const previous = state.selections[action.criterionCode] ?? [];
-      const next = [...previous, ...action.ids.filter((id) => !previous.includes(id))];
-      if (next.length === previous.length) {
+      const next = capSingleSelection(action.ids);
+      if (next.length === 0 || (previous.length === 1 && previous[0] === next[0])) {
         return state;
       }
       return {

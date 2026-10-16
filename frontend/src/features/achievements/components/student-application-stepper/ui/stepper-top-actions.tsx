@@ -1,9 +1,11 @@
 'use client';
 
-import { Eye, FileText, LoaderCircle, RotateCcw, Send } from 'lucide-react';
+import { ChevronDown, Eye, FileText, LoaderCircle, RotateCcw, Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { buildSupplementGroups } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 
 interface StepperTopActionsProps {
   activeTab: 'CRITERIA_INFO' | 'APPLY_STEPPER';
@@ -39,6 +41,34 @@ export function StepperTopActions({
   submitted,
 }: StepperTopActionsProps) {
   const router = useRouter();
+  const [showReviewerComment, setShowReviewerComment] = useState(false);
+  const reviewerComment =
+    typeof application?.decisionReason === 'string' ? application.decisionReason.trim() : '';
+  // Nhóm nhận xét theo từng tiêu chí để sinh viên biết comment nào của tiêu
+  // chí nào (thay vì 1 nhận xét chung + danh sách tên rời rạc).
+  const supplementGroups = useMemo(
+    () => buildSupplementGroups(application ?? null, []),
+    [application],
+  );
+  const groupedComments = useMemo(
+    () => new Set(supplementGroups.flatMap((group) => group.comments)),
+    [supplementGroups],
+  );
+  const generalComment =
+    reviewerComment && !groupedComments.has(reviewerComment) ? reviewerComment : '';
+
+  useEffect(() => {
+    if (!showReviewerComment) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowReviewerComment(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [showReviewerComment]);
 
   const statusHeaderAction = submitted ? (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -59,12 +89,103 @@ export function StepperTopActions({
       )}
       <div className="flex items-center gap-2">
         <span className="text-xs font-semibold text-slate-500">Trạng thái hồ sơ:</span>
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusPresentation.badgeClassName}`}
-        >
-          <span className={`size-1.5 rounded-full ${statusPresentation.dotClassName}`} />
-          {statusPresentation.label}
-        </span>
+        {reviewerComment ? (
+          <div className="relative">
+            <button
+              type="button"
+              title="Nhấp để xem nhận xét của giảng viên"
+              aria-expanded={showReviewerComment}
+              onClick={() => setShowReviewerComment((previous) => !previous)}
+              className={`focus-visible:ring-accent/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-2xs transition outline-none hover:shadow-xs hover:brightness-95 focus-visible:ring-2 ${statusPresentation.badgeClassName}`}
+            >
+              <span className={`size-1.5 rounded-full ${statusPresentation.dotClassName}`} />
+              {statusPresentation.label}
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-3 opacity-70 transition-transform duration-200 ${showReviewerComment ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {showReviewerComment && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Đóng nhận xét của giảng viên"
+                  onClick={() => setShowReviewerComment(false)}
+                  className="fixed inset-0 z-10 cursor-default bg-transparent"
+                />
+                <div
+                  role="note"
+                  className="absolute top-full right-0 z-20 mt-1.5 w-72 rounded-xl border border-amber-200 bg-white p-3 text-left shadow-lg"
+                >
+                  {supplementGroups.length > 0 ? (
+                    <>
+                      <p className="text-[11px] font-bold text-amber-900">
+                        Cần bổ sung ({supplementGroups.length}) tiêu chí:
+                      </p>
+                      <ul className="mt-1.5 space-y-1.5">
+                        {supplementGroups.map((group) => (
+                          <li
+                            key={group.criterionCode}
+                            className="rounded-md bg-amber-50 px-2 py-1.5"
+                          >
+                            <p className="text-xs font-bold text-amber-950">
+                              {group.criterionName}
+                            </p>
+                            {group.comments.length > 0 ? (
+                              <ul className="mt-0.5 space-y-0.5">
+                                {group.comments.map((comment, index) => (
+                                  <li
+                                    key={`${group.criterionCode}-comment-${index}`}
+                                    className="text-xs leading-relaxed text-slate-700"
+                                  >
+                                    “{comment}”
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              generalComment && (
+                                <p className="mt-0.5 text-xs leading-relaxed text-slate-700">
+                                  “{generalComment}”
+                                </p>
+                              )
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      {generalComment &&
+                        supplementGroups.every((group) => group.comments.length > 0) && (
+                          <div className="mt-2 border-t border-amber-100 pt-2">
+                            <p className="text-[11px] font-bold text-amber-900">Nhận xét chung:</p>
+                            <p className="mt-0.5 text-xs leading-relaxed text-slate-700">
+                              “{generalComment}”
+                            </p>
+                          </div>
+                        )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[11px] font-bold text-amber-900">
+                        {application?.status === 'REJECTED'
+                          ? 'Lý do từ chối:'
+                          : 'Nội dung cần bổ sung:'}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                        {reviewerComment}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusPresentation.badgeClassName}`}
+          >
+            <span className={`size-1.5 rounded-full ${statusPresentation.dotClassName}`} />
+            {statusPresentation.label}
+          </span>
+        )}
       </div>
     </div>
   ) : null;

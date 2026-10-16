@@ -152,24 +152,50 @@ export function useStepperData({
     [applicationForm, cycle?.criteria, effectiveAchievements, selections, studyPlan],
   );
 
+  // Id đã chọn nhưng không còn tồn tại trong kho (xóa / snapshot lệch)
+  // phải bị coi như chưa chọn: tránh badge ma "(1)", review hiện tiêu chí
+  // trống và payload gửi tiêu chí không có minh chứng.
+  const validAchievementIds = useMemo(
+    () => new Set(effectiveAchievements.map((achievement) => achievement.id)),
+    [effectiveAchievements],
+  );
+  const hasAchievementList = effectiveAchievements.length > 0;
+
   // Bước 4 chỉ hiện tiêu chí đã khai báo để gọn. Tiêu chí bắt buộc còn thiếu
   // vẫn được giữ lại để sinh viên thấy lý do nút Nộp bị khóa.
   const reviewCriteria = useMemo(() => {
     const missingCodes = new Set(
       (validation.missingMandatoryCriteria ?? []).map((item) => item.code),
     );
-    return (cycle?.criteria ?? []).filter(
-      (criterion) =>
-        (selections[criterion.code]?.length ?? 0) > 0 || missingCodes.has(criterion.code),
-    );
-  }, [cycle?.criteria, selections, validation.missingMandatoryCriteria]);
+    return (cycle?.criteria ?? []).filter((criterion) => {
+      if (missingCodes.has(criterion.code)) {
+        return true;
+      }
+      const ids = selections[criterion.code] ?? [];
+      if (!hasAchievementList) {
+        return ids.length > 0;
+      }
+      return ids.some((id) => validAchievementIds.has(id));
+    });
+  }, [
+    cycle?.criteria,
+    selections,
+    validation.missingMandatoryCriteria,
+    validAchievementIds,
+    hasAchievementList,
+  ]);
 
   const payloadSelections = useMemo(
     () =>
       Object.entries(selections)
-        .filter(([, achievementIds]) => achievementIds.length)
-        .map(([criterionCode, achievementIds]) => ({ criterionCode, achievementIds })),
-    [selections],
+        .map(([criterionCode, achievementIds]) => ({
+          achievementIds: hasAchievementList
+            ? achievementIds.filter((id) => validAchievementIds.has(id))
+            : achievementIds,
+          criterionCode,
+        }))
+        .filter((selection) => selection.achievementIds.length),
+    [selections, validAchievementIds, hasAchievementList],
   );
 
   const applicationPayload = {
