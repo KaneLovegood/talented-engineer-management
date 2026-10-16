@@ -35,7 +35,7 @@ describe('submit draft revision synchronization', () => {
         return Promise.reject(error);
       });
       // Exercise mutation functions directly; no browser or HTTP side effects.
-      // eslint-disable-next-line react-hooks/rules-of-hooks -- Hooks are supplied by the test harness.
+
       const mutations = useStepperMutations({
         application: { ...saved, draftRevision: 4 },
         applicationPayload: {

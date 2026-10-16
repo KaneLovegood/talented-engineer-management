@@ -16,7 +16,6 @@ import { AchievementSelector } from '@/features/achievements/components/achievem
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { SubmittedReviewPanel } from '@/features/achievements/components/student-application-stepper/ui/submitted-review-panel';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
-import { resubmissionBadge } from '@/features/achievements/lib/student-application-state';
 
 interface StepperReviewProps {
   application: any;

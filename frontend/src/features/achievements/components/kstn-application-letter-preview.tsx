@@ -1,6 +1,5 @@
 'use client';
 
-import { FileText } from 'lucide-react';
 import { useMemo } from 'react';
 
 import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
@@ -1053,7 +1052,6 @@ export function KstnApplicationLetterPreview({
 
   return (
     <div className="space-y-4">
-
       {/* A4 Paper Document Preview Container */}
       <article
         id="kstn-application-letter"
