@@ -239,6 +239,26 @@ describe('AchievementsService - application submission', () => {
       });
     });
 
+    it('rejects submission if a criterion holds more than one achievement', async () => {
+      applicationModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...mockApp,
+          draftSelections: [{ achievementIds: ['ach-1', 'ach-2'], criterionCode: 'GPA' }],
+        }),
+        session: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
+      };
+
+      await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
+        response: {
+          code: 'CRITERION_SINGLE_DECLARATION_ONLY',
+        },
+      });
+    });
+
     it('rejects submission if required declaration attribute is missing', async () => {
       applicationModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(mockApp),

@@ -330,7 +330,6 @@ export function StepperForm({
                   isExpanded={Boolean(expandedCriteria[criterion.code])}
                   onToggleExpand={() => onToggleExpand(criterion.code)}
                   onChange={(ids) => onSelect(criterion.code, ids)}
-                  singleSelect={Boolean(supplement) && !readOnly}
                   supplement={
                     supplement && !readOnly
                       ? {

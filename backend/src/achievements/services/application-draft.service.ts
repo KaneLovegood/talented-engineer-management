@@ -252,6 +252,13 @@ export class ApplicationDraftService {
         throw new BadRequestException(`Tiêu chí ${selection.criterionCode} bị khai báo lặp.`);
       }
       seenCodes.add(selection.criterionCode);
+      if (selection.achievementIds.length > 1) {
+        throw new BadRequestException({
+          code: 'CRITERION_SINGLE_DECLARATION_ONLY',
+          criterionCode: selection.criterionCode,
+          message: `Tiêu chí ${selection.criterionCode} chỉ được khai báo tối đa 1 thành tích.`,
+        });
+      }
       for (const id of selection.achievementIds) {
         const pair = `${selection.criterionCode}:${id}`;
         if (seenPairs.has(pair)) {

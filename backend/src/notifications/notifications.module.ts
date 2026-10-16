@@ -14,6 +14,7 @@ import {
 } from '../enrollments/schemas/program-enrollment.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { SystemConfigModule } from '../system-config/system-config.module';
 import { MailerService } from './mailer.service';
 import { NotificationEntity, NotificationSchema } from './notification.schema';
 import { NotificationsController } from './notifications.controller';
@@ -22,6 +23,7 @@ import { NotificationsService } from './notifications.service';
 @Module({
   imports: [
     AuthModule,
+    SystemConfigModule,
     MongooseModule.forFeature([
       { name: NotificationEntity.name, schema: NotificationSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },

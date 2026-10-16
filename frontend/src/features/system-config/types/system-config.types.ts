@@ -24,6 +24,15 @@ export interface SystemConfig {
   ogImageUrl: string;
   robotsIndexing: boolean;
 
+  // SMTP Email Server Config
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
+  smtpUser?: string;
+  smtpPassword?: string;
+  smtpFromEmail?: string;
+  smtpFromName?: string;
+
   updatedAt?: string;
 }
 
@@ -96,4 +105,12 @@ Tài liệu hướng dẫn nghiệp vụ dành cho Cán bộ Quản trị, Trư�
   ogDescription: 'Hệ thống quản lý xét tuyển và đào tạo Kỹ sư Tài năng - Khoa CNTT, IUH',
   ogImageUrl: '/login/logo.webp',
   robotsIndexing: true,
+
+  smtpHost: '',
+  smtpPort: 587,
+  smtpSecure: false,
+  smtpUser: '',
+  smtpPassword: '',
+  smtpFromEmail: '',
+  smtpFromName: '',
 };

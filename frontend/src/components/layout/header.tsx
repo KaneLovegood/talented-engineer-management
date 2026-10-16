@@ -75,8 +75,8 @@ export function DashboardHeader({
         <button
           type="button"
           onClick={() => setIsGuideOpen(true)}
-          aria-label="Trợ giúp & Hướng dẫn sử dụng"
-          title="Trợ giúp & Hướng dẫn sử dụng"
+          aria-label="Hướng dẫn sử dụng hệ thống"
+          title="Hướng dẫn sử dụng hệ thống"
           className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 grid size-9 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
         >
           <CircleHelp aria-hidden="true" className="text-fg-subtle size-[18px]" />

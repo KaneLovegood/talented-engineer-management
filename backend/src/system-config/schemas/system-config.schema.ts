@@ -115,6 +115,27 @@ export class SystemConfigEntity {
 
   @Prop({ default: DEFAULT_STAFF_GUIDE, type: String })
   staffGuide!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  smtpHost!: string;
+
+  @Prop({ default: 587, type: Number })
+  smtpPort!: number;
+
+  @Prop({ default: false, type: Boolean })
+  smtpSecure!: boolean;
+
+  @Prop({ default: '', trim: true, type: String })
+  smtpUser!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  smtpPassword!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  smtpFromEmail!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  smtpFromName!: string;
 }
 
 export type SystemConfigDocument = HydratedDocument<SystemConfigEntity>;

@@ -57,6 +57,7 @@ export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise
     if (res.data) {
       if (typeof window !== 'undefined') {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+        window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: res.data }));
       }
       return res.data;
     }
@@ -66,12 +67,17 @@ export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise
       if (res.data) {
         if (typeof window !== 'undefined') {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+          window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: res.data }));
         }
         return res.data;
       }
     } catch {
       // Backend endpoint might not be deployed yet; local cache already updated
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: updatedConfig }));
   }
 
   return updatedConfig;

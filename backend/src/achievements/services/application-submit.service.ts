@@ -82,6 +82,24 @@ export class ApplicationSubmitService {
     private readonly submissionContent: SubmissionContentService,
   ) {}
 
+  /**
+   * Mỗi tiêu chí chỉ được gắn tối đa 1 thành tích (kể cả bản nháp cũ còn
+   * lưu 2 id): chặn cả đường nộp trực tiếp lẫn đường suy ra từ links cũ.
+   */
+  private assertSingleAchievementPerCriterion(
+    selections: Array<{ achievementIds: string[]; criterionCode: string }>,
+  ): void {
+    for (const selection of selections) {
+      if (selection.achievementIds.length > 1) {
+        throw new BadRequestException({
+          code: 'CRITERION_SINGLE_DECLARATION_ONLY',
+          criterionCode: selection.criterionCode,
+          message: `Tiêu chí ${selection.criterionCode} chỉ được khai báo tối đa 1 thành tích.`,
+        });
+      }
+    }
+  }
+
   async submitApplication(
     user: AuthUser,
     cycleId: string,
@@ -165,6 +183,7 @@ export class ApplicationSubmitService {
       achievementIds: [...new Set(selection.achievementIds)],
       criterionCode: selection.criterionCode.trim().toUpperCase(),
     }));
+    this.assertSingleAchievementPerCriterion(normalizedSubmissionSelections);
     const selectedCodes = new Set(
       normalizedSubmissionSelections.map((selection) => selection.criterionCode),
     );
@@ -267,6 +286,7 @@ export class ApplicationSubmitService {
                   criterionCode,
                 }));
               })();
+        this.assertSingleAchievementPerCriterion(lockedSelectionSource);
         const submissionLines = await this.submissionLines.buildSubmissionLines(
           user.id,
           profile,

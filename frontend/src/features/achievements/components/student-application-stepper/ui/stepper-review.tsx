@@ -16,7 +16,6 @@ import { AchievementSelector } from '@/features/achievements/components/achievem
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { SubmittedReviewPanel } from '@/features/achievements/components/student-application-stepper/ui/submitted-review-panel';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
-import { resubmissionBadge } from '@/features/achievements/lib/student-application-state';
 
 interface StepperReviewProps {
   application: any;
@@ -33,18 +32,14 @@ interface StepperReviewProps {
   isSupplementMode: boolean;
   isViewingSubmitted: boolean;
   onCancelEdit: () => void;
-  onCollapseAllReview: () => void;
   onEditSubmitted: () => void;
-  onExpandAllReview: () => void;
   onExportPdf: () => void;
   onPreviewDocChange: (doc: 'LETTER' | 'STUDY_PLAN') => void;
   onShowSavedPdf: () => void;
   onToggleExplicit: (id: string) => void;
-  onToggleReviewExpand: (code: string) => void;
   previewDoc: 'LETTER' | 'STUDY_PLAN';
   requiresCriteriaResubmission: boolean;
   reviewCriteria: any[];
-  reviewExpanded: Record<string, boolean>;
   selections: Record<string, string[]>;
   statusPresentation: { badgeClassName: string; dotClassName: string; label: string };
   studentProfile: any;
@@ -69,18 +64,14 @@ export function StepperReview({
   isSupplementMode,
   isViewingSubmitted,
   onCancelEdit,
-  onCollapseAllReview,
   onEditSubmitted,
-  onExpandAllReview,
   onExportPdf,
   onPreviewDocChange,
   onShowSavedPdf,
   onToggleExplicit,
-  onToggleReviewExpand,
   previewDoc,
   requiresCriteriaResubmission,
   reviewCriteria,
-  reviewExpanded,
   selections,
   statusPresentation,
   studentProfile,
@@ -88,7 +79,7 @@ export function StepperReview({
   submitted,
 }: StepperReviewProps) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Sửa + nộp lại hồ sơ đã nộp (VD: thêm thành tích mới) */}
       {isViewingSubmitted && canEditSubmitted && !editingSubmitted && (
         <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-blue-900 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
@@ -153,46 +144,26 @@ export function StepperReview({
           onToggleExplicit={onToggleExplicit}
         />
       )}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div>
-            <h4 className="text-xs font-bold text-slate-900">
-              Tiêu chí & thành tích đã khai báo ({reviewCriteria.length})
-            </h4>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Xem lại các minh chứng đã chọn cho từng tiêu chí trước khi nộp hồ sơ cho giảng viên
-              duyệt.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onExpandAllReview}
-              className="h-7 border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            >
-              Mở rộng tất cả
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onCollapseAllReview}
-              className="h-7 border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            >
-              Thu gọn tất cả
-            </Button>
-          </div>
+      <section
+        aria-labelledby="review-criteria-heading"
+        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs"
+      >
+        <div className="border-b border-slate-100 px-4 py-3">
+          <h4 id="review-criteria-heading" className="text-sm font-bold text-slate-900">
+            1. Minh chứng đã khai báo ({reviewCriteria.length})
+          </h4>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Xem lại các minh chứng đã chọn cho từng tiêu chí trước khi nộp cho giảng viên duyệt.
+          </p>
         </div>
 
-        <div className="max-h-[420px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+        <div className="p-3 sm:p-4">
           {reviewCriteria.length === 0 ? (
-            <p className="p-4 text-center text-xs text-slate-500">
+            <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">
               Chưa khai báo tiêu chí nào. Vui lòng quay lại bước Chọn thành tích để chọn minh chứng.
             </p>
           ) : (
-            <div className="grid gap-3">
+            <div className="grid gap-2.5">
               {reviewCriteria.map((criterion) => (
                 <AchievementSelector
                   key={criterion.code}
@@ -201,34 +172,27 @@ export function StepperReview({
                   achievements={effectiveAchievements}
                   disabled
                   selectedIds={selections[criterion.code] ?? []}
-                  isExpanded={Boolean(reviewExpanded[criterion.code])}
-                  onToggleExpand={() => onToggleReviewExpand(criterion.code)}
                   onChange={() => undefined}
                 />
               ))}
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* PDF Download / Print Toolbar */}
-      <div className="shadow-3xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="min-w-0">
-          <h4 className="text-xs font-bold text-slate-900">
-            {previewDoc === 'LETTER' ? 'Xem trước Đơn xin xét tuyển' : 'Xem trước Kế hoạch học tập'}
+      {/* Đơn & kế hoạch: toolbar gọn + preview trên nền tách khỏi giấy */}
+      <section
+        aria-labelledby="review-docs-heading"
+        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          <h4 id="review-docs-heading" className="text-sm font-bold text-slate-900">
+            2. Đơn xin xét tuyển & kế hoạch học tập
           </h4>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            {previewDoc === 'LETTER'
-              ? 'Kiểm tra lại Đơn xin xét tuyển trước khi nộp hồ sơ cho giảng viên duyệt.'
-              : 'Kiểm tra lại Kế hoạch học tập trước khi nộp hồ sơ cho giảng viên duyệt.'}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label="Chọn tài liệu xem trước"
-            className="flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 p-1"
+            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
           >
             <button
               type="button"
@@ -257,20 +221,26 @@ export function StepperReview({
               Kế hoạch học tập
             </button>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5">
+          <span className="mr-auto text-xs text-slate-500">
+            {previewDoc === 'LETTER' ? 'Đang xem: Đơn xin xét tuyển' : 'Đang xem: Kế hoạch học tập'}
+          </span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={onExportPdf}
             disabled={isExportingPdf}
-            className="cursor-pointer border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="h-8 cursor-pointer border-slate-200 text-xs font-semibold text-slate-700 hover:bg-white"
           >
             {isExportingPdf ? (
               <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
             ) : (
               <Download className="text-accent mr-1.5 size-3.5" />
             )}
-            Tải file PDF
+            Tải PDF
           </Button>
 
           <Button
@@ -278,10 +248,10 @@ export function StepperReview({
             variant="outline"
             size="sm"
             onClick={() => window.print()}
-            className="cursor-pointer border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="h-8 cursor-pointer border-slate-200 text-xs font-semibold text-slate-700 hover:bg-white"
           >
             <Printer className="text-accent mr-1.5 size-3.5" />
-            In hồ sơ (PDF)
+            In hồ sơ
           </Button>
 
           {application?.applicationPdfFileId && (
@@ -290,101 +260,49 @@ export function StepperReview({
               variant="outline"
               size="sm"
               onClick={onShowSavedPdf}
-              className="border-accent/40 bg-accent-soft text-accent hover:bg-accent-soft cursor-pointer text-xs font-semibold"
+              className="border-accent/40 bg-accent-soft text-accent hover:bg-accent-soft h-8 cursor-pointer text-xs font-semibold"
             >
               <Eye className="mr-1.5 size-3.5" />
-              Xem PDF đã lưu
+              PDF đã lưu
             </Button>
           )}
         </div>
-      </div>
 
-      {/* Printable document container (gồm Đơn xin xét tuyển & Kế hoạch học tập) */}
-      <div id="kstn-combined-application-document" className="space-y-8">
-        {/* Đơn xin xét tuyển (Phụ lục 1) */}
-        <div
-          data-preview-doc="letter"
-          className={previewDoc === 'LETTER' ? undefined : 'hidden print:block'}
-        >
-          <KstnApplicationLetterPreview
-            achievements={effectiveAchievements}
-            applicationForm={applicationForm}
-            cycle={cycle}
-            selections={selections}
-            submittedAt={application?.submittedAt}
-          />
-        </div>
-
-        {/* Official Study Plan Document (Phụ lục đính kèm) */}
-        <div
-          data-preview-doc="study-plan"
-          className={previewDoc === 'STUDY_PLAN' ? undefined : 'hidden print:block'}
-        >
-          <StudyPlanDocument
-            studyPlan={studyPlan}
-            studentName={applicationForm.fullName || studentProfile?.name || ''}
-            studentCode={applicationForm.studentCode || studentProfile?.studentCode || ''}
-            submittedAt={application?.submittedAt}
-            defaultProgramName={cycle.programName || cycle.name}
-            defaultAcademicYear={cycle.academicYear || ''}
-            defaultCohortCode={studentProfile?.cohort || ''}
-          />
-        </div>
-      </div>
-
-      {/* Trạng thái hồ sơ */}
-      {submitted && (
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-semibold text-slate-500">Trạng thái hồ sơ:</span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusPresentation.badgeClassName}`}
+        {/* Printable document container (gồm Đơn xin xét tuyển & Kế hoạch học tập) */}
+        <div id="kstn-combined-application-document" className="bg-slate-100/70 p-3 sm:p-5">
+          <div className="mx-auto max-w-3xl space-y-8">
+            {/* Đơn xin xét tuyển (Phụ lục 1) */}
+            <div
+              data-preview-doc="letter"
+              className={previewDoc === 'LETTER' ? undefined : 'hidden print:block'}
             >
-              <span className={`size-1.5 rounded-full ${statusPresentation.dotClassName}`} />
-              {statusPresentation.label}
-            </span>
-            {application?.outcomeStatus && (
-              <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
-                {application.outcomeStatus === 'CLASS_ASSIGNED'
-                  ? 'Đã xếp lớp'
-                  : application.outcomeStatus === 'CONTINUED'
-                    ? 'Tiếp tục học'
-                    : 'Đã hoàn thành'}
-              </span>
-            )}
-            {resubmissionBadge(application) && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                {resubmissionBadge(application)}
-              </span>
-            )}
-          </div>
-          {application?.submissionMethod === 'PAPER' && (
-            <div className="text-xs text-slate-500">
-              Hình thức nộp: <strong className="text-slate-700">Hồ sơ giấy tại Khoa</strong>
-              {application.paperReceivedAt && (
-                <>
-                  {' ('}
-                  <strong className="text-slate-700">
-                    Đã tiếp nhận ngày{' '}
-                    {new Date(application.paperReceivedAt).toLocaleDateString('vi-VN')}
-                  </strong>
-                  {')'}
-                </>
-              )}
+              <KstnApplicationLetterPreview
+                achievements={effectiveAchievements}
+                applicationForm={applicationForm}
+                cycle={cycle}
+                selections={selections}
+                submittedAt={application?.submittedAt}
+              />
             </div>
-          )}
-        </div>
-      )}
 
-      {(application?.status === 'REJECTED' || application?.status === 'NEEDS_SUPPLEMENT') &&
-        application.decisionReason && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-            <strong>
-              {application.status === 'REJECTED' ? 'Lý do từ chối:' : 'Nội dung cần bổ sung:'}
-            </strong>{' '}
-            {application.decisionReason}
+            {/* Official Study Plan Document (Phụ lục đính kèm) */}
+            <div
+              data-preview-doc="study-plan"
+              className={previewDoc === 'STUDY_PLAN' ? undefined : 'hidden print:block'}
+            >
+              <StudyPlanDocument
+                studyPlan={studyPlan}
+                studentName={applicationForm.fullName || studentProfile?.name || ''}
+                studentCode={applicationForm.studentCode || studentProfile?.studentCode || ''}
+                submittedAt={application?.submittedAt}
+                defaultProgramName={cycle.programName || cycle.name}
+                defaultAcademicYear={cycle.academicYear || ''}
+                defaultCohortCode={studentProfile?.cohort || ''}
+              />
+            </div>
           </div>
-        )}
+        </div>
+      </section>
 
       {isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">

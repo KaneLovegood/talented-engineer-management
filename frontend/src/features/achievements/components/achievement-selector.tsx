@@ -24,6 +24,7 @@ import {
 import React, { useMemo, useState } from 'react';
 
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
+import { APPROVED_DECLARATION_MESSAGE } from '@/features/achievements/lib/criterion-declaration-limit';
 import type {
   AchievementAttributeField,
   AchievementType,
@@ -379,7 +380,7 @@ function formatFieldDisplayValue(rawVal: unknown, field: AchievementAttributeFie
   return String(rawVal);
 }
 
-function getAchievementAttributeSummary(
+export function getAchievementAttributeSummary(
   achievements: StudentAchievement[],
   dataFields: AchievementAttributeField[],
 ): string {
@@ -516,7 +517,6 @@ export function AchievementSelector({
   isExpanded: isExpandedProp,
   onToggleExpand,
   supplement,
-  singleSelect,
 }: {
   achievements: StudentAchievement[];
   criterion: ActiveCycleCriterion;
@@ -532,11 +532,6 @@ export function AchievementSelector({
    * "Cần bổ sung", trỏ/chạm vào nhãn sẽ hiện nhận xét của giảng viên.
    */
   supplement?: CriterionSupplementInfo | null;
-  /**
-   * Chỉ cho chọn đúng 1 minh chứng (dùng cho tiêu chí cần bổ sung:
-   * nộp lại minh chứng mới thay cho minh chứng cũ).
-   */
-  singleSelect?: boolean;
 }) {
   const [previewFile, setPreviewFile] = useState<{
     fileId: string;
@@ -548,6 +543,10 @@ export function AchievementSelector({
   // Mở tab mới với form nộp minh chứng chính thức (tái dùng form xem trước).
   // Trang hồ sơ giữ nguyên; gửi xong đóng tab quay lại, tiêu chí tự check.
   const openDeclarePage = () => {
+    if (selectedIds.some((id) => immutableIds.includes(id))) {
+      notification.error(APPROVED_DECLARATION_MESSAGE);
+      return;
+    }
     openOfficialCriterionTab({ criterion, cycleId });
   };
 
@@ -584,6 +583,9 @@ export function AchievementSelector({
   const isExpanded = isExpandedProp !== undefined ? isExpandedProp : internalExpanded;
 
   const handleToggleExpand = () => {
+    if (isApproved) {
+      return;
+    }
     if (onToggleExpand) {
       onToggleExpand();
     } else {
@@ -606,7 +608,20 @@ export function AchievementSelector({
     return achievements.filter((ach) => selectedIds.includes(ach.id));
   }, [achievements, selectedIds]);
 
-  const isSelected = selectedIds.length > 0;
+  // Id đã chọn nhưng không còn trong danh sách (xóa / lệch snapshot) phải bị
+  // coi như chưa chọn: tránh badge ma "Đã khai báo (1)" trong khi không có
+  // dòng nào được tick.
+  const validSelectedIds = useMemo(() => {
+    if (achievements.length === 0) {
+      return selectedIds;
+    }
+    const knownIds = new Set(achievements.map((ach) => ach.id));
+    return selectedIds.filter((id) => knownIds.has(id));
+  }, [achievements, selectedIds]);
+
+  const isSelected = validSelectedIds.length > 0;
+  // Tiêu chí đã duyệt đạt: khóa mở rộng + nộp lại để tránh lỗi.
+  const isApproved = selectedIds.some((id) => immutableIds.includes(id));
   const isFulfilled = !criterion.isMandatory || isSelected;
   const floorRule = useMemo(() => getCriterionFloorRule(criterion), [criterion]);
 
@@ -632,9 +647,10 @@ export function AchievementSelector({
     if (disabled) {
       return;
     }
+    // Thành tích đã duyệt đạt bị khóa: không bỏ chọn, không thay bằng id khác.
     if (
       immutableIds.includes(id) ||
-      (singleSelect && selectedIds.some((selectedId) => immutableIds.includes(selectedId)))
+      selectedIds.some((selectedId) => immutableIds.includes(selectedId))
     ) {
       notification.error('Thành tích đã duyệt đạt không thể thay đổi.');
       return;
@@ -649,19 +665,17 @@ export function AchievementSelector({
         return;
       }
     }
-    // Chế độ bổ sung: mỗi tiêu chí chỉ giữ đúng 1 minh chứng, bấm vào
-    // minh chứng khác sẽ thay thế (không cho bỏ trống).
-    if (singleSelect) {
-      if (!selectedIds.includes(id)) {
-        onChange([id]);
+    // Mỗi tiêu chí chỉ giữ đúng 1 thành tích: bấm minh chứng khác để thay thế,
+    // bấm minh chứng đang chọn để bỏ khai báo. Tiêu chí cần bổ sung bắt buộc
+    // giữ luôn đúng 1 (nộp minh chứng mới thay minh chứng cũ, không bỏ trống).
+    if (selectedIds.includes(id)) {
+      if (supplement) {
+        return;
       }
+      onChange(selectedIds.filter((item) => item !== id));
       return;
     }
-    if (selectedIds.includes(id)) {
-      onChange(selectedIds.filter((item) => item !== id));
-    } else {
-      onChange([...selectedIds, id]);
-    }
+    onChange([id]);
   };
 
   return (
@@ -676,8 +690,8 @@ export function AchievementSelector({
     >
       {/* Clickable Header */}
       <div
-        role="button"
-        tabIndex={0}
+        role={isApproved ? undefined : 'button'}
+        tabIndex={isApproved ? undefined : 0}
         onClick={handleToggleExpand}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -685,21 +699,31 @@ export function AchievementSelector({
             handleToggleExpand();
           }
         }}
-        className={`flex cursor-pointer flex-col gap-3 p-4 transition-colors select-none hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${
-          isExpanded ? 'border-b border-slate-100 bg-slate-50/30' : ''
-        }`}
+        className={`flex flex-col gap-3 p-4 transition-colors select-none sm:flex-row sm:items-center sm:justify-between sm:p-5 ${
+          isApproved ? 'cursor-default' : 'cursor-pointer hover:bg-slate-50/80'
+        } ${isExpanded ? 'border-b border-slate-100 bg-slate-50/30' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-3.5">
-          <div
-            className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold transition ${
-              isSelected
-                ? 'bg-accent text-white shadow-xs'
-                : criterion.isMandatory
-                  ? 'bg-amber-100 text-amber-900'
-                  : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            <CriterionIcon code={criterion.code} className="size-5" />
+          <div className="relative shrink-0">
+            <div
+              className={`grid size-10 place-items-center rounded-xl font-bold transition ${
+                isSelected
+                  ? 'bg-accent text-white shadow-xs'
+                  : criterion.isMandatory
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              <CriterionIcon code={criterion.code} className="size-5" />
+            </div>
+            {isSelected && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-emerald-500 text-white shadow-xs"
+              >
+                <Check className="size-3" strokeWidth={3.5} />
+              </span>
+            )}
           </div>
 
           <div className="min-w-0 space-y-0.5">
@@ -716,6 +740,12 @@ export function AchievementSelector({
               >
                 {criterion.isMandatory ? '★ Bắt buộc khai báo' : 'Tùy chọn khai báo'}
               </span>
+              {isApproved && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                  <Check className="size-3" strokeWidth={3.5} />
+                  Đạt
+                </span>
+              )}
               {supplement && !disabled && (
                 <span
                   tabIndex={0}
@@ -815,8 +845,8 @@ export function AchievementSelector({
             <span className="bg-accent inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs">
               <Check className="size-3.5" />{' '}
               {disabled
-                ? `Đã đính kèm (${selectedIds.length})`
-                : `Đã khai báo (${selectedIds.length})`}
+                ? `Đã đính kèm (${validSelectedIds.length})`
+                : `Đã khai báo (${validSelectedIds.length})`}
             </span>
           ) : disabled ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
@@ -832,16 +862,22 @@ export function AchievementSelector({
             </span>
           )}
 
-          <div className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-700">
-            <ChevronDown
-              className={`size-5 transition-transform duration-200 ${isExpanded ? 'text-accent rotate-180' : ''}`}
-            />
-          </div>
+          {isApproved ? (
+            <div title="Đã duyệt đạt, không thể thay đổi" className="rounded-lg p-1 text-slate-400">
+              <LockKeyhole className="size-5" />
+            </div>
+          ) : (
+            <div className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-700">
+              <ChevronDown
+                className={`size-5 transition-transform duration-200 ${isExpanded ? 'text-accent rotate-180' : ''}`}
+              />
+            </div>
+          )}
         </div>
       </div>
 
       {/* Body: Matching Achievements (Only visible when expanded) */}
-      {isExpanded && (
+      {isExpanded && !isApproved && (
         <div className="animate-in fade-in p-4 duration-150 sm:p-5">
           {!criterion.requiresStudentSelection ? (
             <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-800">
@@ -891,9 +927,7 @@ export function AchievementSelector({
               {!disabled && (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                   <span className="text-xs font-semibold text-slate-600">
-                    {singleSelect
-                      ? `Chọn 1 minh chứng phù hợp (${matchingAchievements.length} khả dụng):`
-                      : `Chọn minh chứng phù hợp (${matchingAchievements.length} khả dụng):`}
+                    {`Chọn 1 minh chứng phù hợp (${matchingAchievements.length} khả dụng):`}
                   </span>
                   <button
                     type="button"
@@ -910,7 +944,7 @@ export function AchievementSelector({
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                      <th scope="col" className="w-10 px-3 py-2.5 text-center">
+                      <th scope="col" className="w-24 px-3 py-2.5 text-center">
                         <span className="sr-only">Chọn</span>
                       </th>
                       <th scope="col" className="min-w-[200px] px-3 py-2.5">
@@ -974,30 +1008,35 @@ export function AchievementSelector({
                                     : 'bg-surface cursor-pointer'
                             }
                           >
-                            {/* Checkbox */}
                             <td
                               className="px-3 py-3 text-center align-top"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <input
-                                type={singleSelect ? 'radio' : 'checkbox'}
-                                name={`criterion-${criterion.code}`}
+                              <button
+                                type="button"
+                                role="radio"
+                                aria-label={`Chọn thành tích ${achievement.title}`}
+                                aria-checked={selected}
                                 disabled={
-                                  disabled || isBelowFloor || immutableIds.includes(achievement.id)
+                                  disabled ||
+                                  isBelowFloor ||
+                                  immutableIds.includes(achievement.id) ||
+                                  selectedIds.some((id) => immutableIds.includes(id))
                                 }
-                                checked={selected && !isBelowFloor}
-                                onChange={() => {
-                                  if (isBelowFloor) {
-                                    return;
-                                  }
-                                  toggleSelect(achievement.id);
-                                }}
-                                className={`accent-accent size-4 ${singleSelect ? '' : 'rounded'} ${
-                                  disabled || isBelowFloor || immutableIds.includes(achievement.id)
-                                    ? 'cursor-not-allowed opacity-40'
-                                    : 'cursor-pointer'
-                                }`}
-                              />
+                                onClick={() => toggleSelect(achievement.id)}
+                                className="focus-visible:ring-accent inline-flex items-center justify-center rounded-full p-1 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors ${
+                                    selected
+                                      ? 'border-accent bg-accent text-white'
+                                      : 'border-slate-300 bg-white'
+                                  }`}
+                                >
+                                  {selected && <Check className="size-3" strokeWidth={3.5} />}
+                                </span>
+                              </button>
                             </td>
 
                             {/* Title & Type */}

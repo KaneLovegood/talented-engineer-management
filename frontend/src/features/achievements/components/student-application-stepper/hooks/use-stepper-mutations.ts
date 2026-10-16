@@ -89,6 +89,8 @@ export function useStepperMutations({
         applicationPdfFileId: input?.pdfFileId ?? applicationPayload.applicationPdfFileId,
         expectedDraftRevision: application?.draftRevision,
       });
+      // Keep our successful draft write even if the subsequent submit fails.
+      queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
       return submitApplication(cycleId, {
         expectedSubmissionRevision: savedApp.submissionRevision,
         resubmitAchievementIds: input?.resubmitAchievementIds,

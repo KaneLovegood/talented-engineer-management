@@ -6,6 +6,7 @@ import {
   Building,
   Eye,
   FileCode,
+  Globe,
   GraduationCap,
   Info,
   Mail,
@@ -23,11 +24,12 @@ import { cn } from '@/lib/utils';
 import { getSystemConfig, updateSystemConfig } from '../api/system-config.api';
 import { DEFAULT_SYSTEM_CONFIG, type SystemConfig } from '../types/system-config.types';
 import { MarkdownViewer } from './markdown-viewer';
+import { SmtpConfigCard } from './smtp-config-card';
 
 export function SystemConfigView() {
   const queryClient = useQueryClient();
 
-  const { data: config = DEFAULT_SYSTEM_CONFIG, isLoading } = useQuery({
+  const { data: config = DEFAULT_SYSTEM_CONFIG } = useQuery({
     queryKey: ['system-config'],
     queryFn: getSystemConfig,
   });
@@ -156,15 +158,58 @@ export function SystemConfigView() {
 
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Đường dẫn Favicon (.ico)
+                        Đường dẫn Favicon (.ico / .png)
                       </label>
-                      <input
-                        type="text"
-                        value={formState.faviconUrl}
-                        onChange={(e) => handleChange('faviconUrl', e.target.value)}
-                        placeholder="/favicon.ico"
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={formState.faviconUrl}
+                          onChange={(e) => handleChange('faviconUrl', e.target.value)}
+                          placeholder="/favicon.ico"
+                          className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+                        />
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-1">
+                          {formState.faviconUrl ? (
+                            <img
+                              src={formState.faviconUrl}
+                              alt="Favicon Preview"
+                              className="size-5 object-contain"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <Globe className="size-4 text-slate-400" />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Browser Tab Simulation Preview */}
+                  <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                    <p className="mb-1.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                      Xem trước tab trình duyệt (Favicon & Tiêu đề)
+                    </p>
+                    <div className="inline-flex max-w-full items-center gap-2 rounded-t-lg border border-b-0 border-slate-200 bg-white px-3 py-1.5 shadow-2xs sm:max-w-xs">
+                      <div className="flex size-4 shrink-0 items-center justify-center overflow-hidden">
+                        {formState.faviconUrl ? (
+                          <img
+                            src={formState.faviconUrl}
+                            alt="Tab Favicon"
+                            className="size-4 object-contain"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <Globe className="size-3.5 text-slate-400" />
+                        )}
+                      </div>
+                      <span className="truncate text-xs font-medium text-slate-700">
+                        {formState.shortName || formState.systemName || 'KSTN IUH'}
+                      </span>
+                      <span className="ml-auto text-[10px] text-slate-400">×</span>
                     </div>
                   </div>
 
@@ -181,12 +226,14 @@ export function SystemConfigView() {
                         className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
                       />
                       {formState.logoUrl && (
-                        <div className="grid h-8 w-24 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50 p-1">
+                        <div className="flex h-8 max-w-32 min-w-24 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
                           <img
                             src={formState.logoUrl}
                             alt="Logo Preview"
                             className="max-h-full max-w-full object-contain"
-                            onError={(e) => ((e.target as HTMLElement).style.display = 'none')}
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = 'none';
+                            }}
                           />
                         </div>
                       )}
@@ -267,6 +314,9 @@ export function SystemConfigView() {
                   </div>
                 </div>
               </div>
+
+              {/* Email SMTP Server Configuration Card */}
+              <SmtpConfigCard formState={formState} onChange={handleChange} />
             </div>
 
             {/* Right Column: User Guides Editor (5 cols) */}

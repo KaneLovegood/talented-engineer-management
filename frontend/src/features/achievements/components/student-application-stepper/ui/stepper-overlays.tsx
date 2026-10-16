@@ -9,7 +9,6 @@ import {
   invalidatedImpactLines,
   type ResubmissionImpactLine,
 } from '@/features/achievements/lib/application-resubmission';
-import { criterionReviewStatusLabel } from '@/features/admission-cycles/lib/review-status-vocabulary';
 
 interface StepperOverlaysProps {
   busy: boolean;
@@ -60,7 +59,7 @@ export function StepperOverlays({
       {/* File Preview Modal for PDF */}
       <FilePreviewModal file={pdfPreviewFile} onClose={onClosePreview} />
 
-      {/* Modal xác nhận nộp lại: liệt kê đúng thành tích mất hiệu lực */}
+      {/* Modal xác nhận nộp lại: liệt kê tiêu chí sẽ gửi chấm lại */}
       {showResubmitConfirm && (
         <div
           role="dialog"
@@ -75,8 +74,8 @@ export function StepperOverlays({
           >
             <h3 className="text-base font-bold text-slate-900">Xác nhận nộp lại hồ sơ</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
-              Kết quả duyệt trước của các thành tích này sẽ không còn hiệu lực sau khi nộp lại.
-              Thành tích chuyển về Chờ duyệt và cần được giảng viên duyệt lại.
+              Bạn đã bổ sung minh chứng theo yêu cầu. Các tiêu chí dưới đây sẽ được gửi lại cho
+              giảng viên chấm.
             </p>
             <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
               {invalidatedImpactLines(confirmImpact).map((line) => (
@@ -90,15 +89,13 @@ export function StepperOverlays({
                       ({line.criterionName ?? line.criterionCode})
                     </span>
                   </span>
-                  <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                    {line.previousReviewStatus === 'APPROVED'
-                      ? 'Đạt sẽ bị hủy hiệu lực'
-                      : criterionReviewStatusLabel(line.previousReviewStatus ?? '')}
+                  <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
+                    Nộp lại
                   </span>
                 </li>
               ))}
               {invalidatedImpactLines(confirmImpact).length === 0 && (
-                <li className="text-xs text-slate-500">Không có kết quả duyệt nào bị ảnh hưởng.</li>
+                <li className="text-xs text-slate-500">Không có tiêu chí nào thay đổi.</li>
               )}
             </ul>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -108,7 +105,7 @@ export function StepperOverlays({
                 onClick={onCloseResubmitConfirm}
                 className="cursor-pointer border-slate-300"
               >
-                Hủy, giữ kết quả cũ
+                Hủy
               </Button>
               <Button
                 type="button"
@@ -121,7 +118,7 @@ export function StepperOverlays({
                 ) : (
                   <Send className="mr-1.5 size-4" />
                 )}
-                Xác nhận nộp lại
+                Nộp lại
               </Button>
             </div>
           </div>

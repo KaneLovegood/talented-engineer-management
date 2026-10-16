@@ -42,4 +42,26 @@ describe('SystemConfigController', () => {
     expect(result).toBe(updated);
     expect(mockService.updateConfig).toHaveBeenCalledWith(dto);
   });
+
+  it('updateConfig should handle SMTP fields in dto', async () => {
+    const dto = {
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 587,
+      smtpSecure: false,
+      smtpUser: 'kstn@iuh.edu.vn',
+    };
+    const updated = {
+      shortName: 'KSTN',
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 587,
+      smtpSecure: false,
+      smtpUser: 'kstn@iuh.edu.vn',
+      systemName: 'KSTN',
+    };
+    mockService.updateConfig.mockResolvedValue(updated);
+
+    const result = await controller.updateConfig(dto);
+    expect(result).toBe(updated);
+    expect(mockService.updateConfig).toHaveBeenCalledWith(dto);
+  });
 });
