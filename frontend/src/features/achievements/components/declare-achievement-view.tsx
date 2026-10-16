@@ -23,6 +23,7 @@ import {
   admissionCycleQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { appendAchievementsToDraftSelections } from '@/features/achievements/lib/application-draft-append';
+import { getCriterionDeclarationBlock } from '@/features/achievements/lib/criterion-declaration-limit';
 import type {
   AchievementAttachment,
   AchievementInput,
@@ -125,6 +126,17 @@ export function DeclareAchievementView() {
     evidence?: { attachmentId?: string },
   ) {
     try {
+      // Only approved submitted evidence is immutable.
+      if (declareCycleId && targetCriterion) {
+        const declarationBlock = await getCriterionDeclarationBlock(
+          declareCycleId,
+          targetCriterion.code,
+        );
+        if (declarationBlock) {
+          notification.error(declarationBlock);
+          return;
+        }
+      }
       let created: StudentAchievement;
       if (evidence?.attachmentId) {
         created = await createSubmittedAchievement({

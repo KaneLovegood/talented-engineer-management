@@ -63,6 +63,7 @@ export function StepperFooter({
             onSelectStep((step - 1) as ApplicationStep);
             scrollToStepperTop();
           }}
+          disabled={busy}
           className="border-slate-300"
         >
           <ArrowLeft className="mr-1.5 size-4" /> Quay lại
@@ -118,6 +119,7 @@ export function StepperFooter({
           <Button
             type="button"
             onClick={onNext}
+            disabled={busy}
             className="bg-accent hover:bg-accent-strong text-white"
           >
             Tiếp tục <ArrowRight className="ml-1.5 size-4" />

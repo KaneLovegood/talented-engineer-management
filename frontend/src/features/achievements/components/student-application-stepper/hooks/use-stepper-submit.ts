@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import type { Dispatch, SetStateAction } from 'react';
+import { type Dispatch, type SetStateAction, useState } from 'react';
 
 import {
   saveApplicationDraft,
@@ -112,9 +112,10 @@ export function useStepperSubmit({
 }: UseStepperSubmitArgs) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [savingStep, setSavingStep] = useState(false);
 
   const isSubmitting = isSubmittingApplication || submitMutation.isPending;
-  const busy = isSubmitting || saveDraftPending;
+  const busy = isSubmitting || saveDraftPending || savingStep;
 
   /** Sends the student to the step that blocks them and reveals the relevant criterion. */
   const reportBlockingIssue = (issue: ApplicationValidationIssue) => {
@@ -131,7 +132,7 @@ export function useStepperSubmit({
   };
 
   const handleNext = () => {
-    if (step === 4) {
+    if (busy || step === 4) {
       return;
     }
     // Only the step being left is checked here.
@@ -148,6 +149,7 @@ export function useStepperSubmit({
     scrollToStepperTop();
 
     if (!readOnly && application?.id && application.status === 'DRAFT') {
+      setSavingStep(true);
       const nextStepId = STEP_ID_BY_NUMBER[nextStep];
       void saveApplicationDraft(cycleId, {
         ...applicationPayload,
@@ -160,6 +162,9 @@ export function useStepperSubmit({
         })
         .catch(() => {
           // Bỏ qua lỗi ngầm khi tự động đồng bộ bước
+        })
+        .finally(() => {
+          setSavingStep(false);
         });
     }
   };
