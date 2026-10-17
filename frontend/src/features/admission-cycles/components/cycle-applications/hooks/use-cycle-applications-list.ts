@@ -30,6 +30,7 @@ interface UseCycleApplicationsListArgs {
   methodFilter: string;
   onAutoSelectCriterion: (code: string) => void;
   page: number;
+  pageSize?: number;
   searchQuery: string;
   sortAttrKey: string | null;
   sortDimension: SortDimension;
@@ -47,11 +48,13 @@ export function useCycleApplicationsList({
   methodFilter,
   onAutoSelectCriterion,
   page,
+  pageSize,
   searchQuery,
   sortAttrKey,
   sortDimension,
   sortDirection,
 }: UseCycleApplicationsListArgs) {
+  const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
   // Queries. Nguồn danh sách duy nhất là API phân trang cursor server-side
   // (không tải full-list fallback) để danh sách 1.000+ hồ sơ không lag client.
   // Server-side filter + sort + cursor pagination: tìm kiếm (debounce),
@@ -78,6 +81,7 @@ export function useCycleApplicationsList({
     decisionGroup: appListTab,
     method: methodFilter,
     order: serverOrder,
+    pageSize: effectivePageSize,
     q: debouncedSearch.trim(),
     sortBy: serverSortBy,
     criterionCode: serverCriterionCode ?? null,
@@ -94,7 +98,7 @@ export function useCycleApplicationsList({
         cursor: pageParam,
         cycleId,
         decisionGroup: appListTab,
-        limit: REVIEWER_PAGE_SIZE,
+        limit: effectivePageSize,
         order: serverOrder,
         q: debouncedSearch.trim() || undefined,
         sortBy: serverSortBy,
@@ -322,12 +326,13 @@ export function useCycleApplicationsList({
       });
     }
     // Chỉ hiện lát cắt của trang đang xem.
-    const start = (page - 1) * REVIEWER_PAGE_SIZE;
-    return ordered.slice(start, start + REVIEWER_PAGE_SIZE);
+    const start = (page - 1) * effectivePageSize;
+    return ordered.slice(start, start + effectivePageSize);
   }, [
     applications,
     criterionFilterCode,
     criterionSubmissionByAppId,
+    effectivePageSize,
     page,
     readyForClassIds,
     sortDimension,
@@ -337,7 +342,11 @@ export function useCycleApplicationsList({
   // Xác nhận là bước riêng sau duyệt đạt: hồ sơ APPROVED đủ điều kiện
   // (mọi tiêu chí đã nộp đều Đạt + đủ tiêu chí bắt buộc).
   const canConfirmApp = (app: any) =>
-    readyForClassIds.has(app.id) && canApprove && app.status === 'APPROVED' && !app.enrolled;
+    readyForClassIds.has(app.id) &&
+    canApprove &&
+    app.status === 'APPROVED' &&
+    !app.enrolled &&
+    app.outcomeStatus !== 'CLASS_ASSIGNED';
 
   // Các hồ sơ đạt điều kiện để xác nhận hàng loạt (theo tab + bộ lọc đang
   // hiển thị).

@@ -80,7 +80,7 @@ export function CriteriaAppraisalTableView({
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>('desc');
 
   const debouncedMatrixSearch = useDebounce(searchTerm, 300);
-  const MATRIX_PAGE_SIZE = 50;
+  const [pageSize, setPageSize] = useState<number>(10);
   const serverMatrixSortBy =
     sortColumn === 'score' ||
     sortColumn === 'studentName' ||
@@ -114,7 +114,7 @@ export function CriteriaAppraisalTableView({
       getCycleCriteriaAppraisal(cycleId, undefined, {
         criterionCode: selectedCriterionCode || undefined,
         cursor: pageParam,
-        limit: selectedCriterionCode ? MATRIX_PAGE_SIZE : 1,
+        limit: selectedCriterionCode ? pageSize : 1,
         order: sortDirection ?? 'desc',
         q: debouncedMatrixSearch.trim() || undefined,
         reviewStatus:
@@ -124,7 +124,14 @@ export function CriteriaAppraisalTableView({
         sortBy: serverMatrixSortBy,
       }),
     getNextPageParam: (lastPage: CriteriaAppraisalResponse) => lastPage.nextCursor ?? undefined,
-    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId, 'paged', matrixListFilter],
+    queryKey: [
+      'reviewer',
+      'cycle-criteria-appraisal',
+      cycleId,
+      'paged',
+      matrixListFilter,
+      pageSize,
+    ],
   });
   const data = appraisalQuery.data?.pages[0];
   const isLoading = appraisalQuery.isPending;
@@ -934,12 +941,29 @@ export function CriteriaAppraisalTableView({
           </div>
           {/* Cursor pagination: tổng số do server đếm (đã áp dụng bộ lọc) */}
           {processedRows.length > 0 && (
-            <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-              <span>
-                Hiển thị{' '}
-                <span className="font-semibold text-slate-900">{processedRows.length}</span> /{' '}
-                <span className="font-semibold text-slate-900">{matrixTotal}</span> thí sinh
-              </span>
+            <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <span className="whitespace-nowrap">Hiển thị:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    aria-label="Số bản ghi trên mỗi trang"
+                    className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-8 cursor-pointer rounded-lg border px-2 text-xs font-medium shadow-2xs transition outline-none focus:ring-2"
+                  >
+                    {[10, 20, 50].map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt} / trang
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span>
+                  Hiển thị{' '}
+                  <span className="font-semibold text-slate-900">{processedRows.length}</span> /{' '}
+                  <span className="font-semibold text-slate-900">{matrixTotal}</span> thí sinh
+                </span>
+              </div>
               {matrixHasNextPage && (
                 <button
                   type="button"

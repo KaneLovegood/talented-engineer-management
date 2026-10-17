@@ -66,6 +66,7 @@ export function AdmissionCycleApplicationsView() {
     methodFilter: filters.methodFilter,
     onAutoSelectCriterion: filters.setCriterionFilterCode,
     page: filters.page,
+    pageSize: filters.pageSize,
     searchQuery: filters.searchQuery,
     sortAttrKey: filters.sortAttrKey,
     sortDimension: filters.sortDimension,
@@ -221,6 +222,8 @@ export function AdmissionCycleApplicationsView() {
             onSort={filters.handleTableSort}
             onPageChange={filters.setPage}
             page={filters.page}
+            pageSize={filters.pageSize}
+            onPageSizeChange={filters.setPageSize}
             isPageLoading={list.isPageLoading}
             reviewerAppsIsPending={list.reviewerAppsQuery.isPending}
             reviewerAppsIsFetching={list.reviewerAppsQuery.isFetching}
