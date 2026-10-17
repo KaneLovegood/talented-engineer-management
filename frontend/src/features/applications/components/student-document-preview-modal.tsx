@@ -89,6 +89,7 @@ export function StudentDocumentPreviewModal({
 
   return (
     <div
+      id="student-document-preview-modal"
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
@@ -226,6 +227,69 @@ export function StudentDocumentPreviewModal({
           </div>
         </div>
       </div>
+
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 0;
+          }
+          *,
+          *::before,
+          *::after {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+          }
+          ::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+          }
+          html,
+          body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          body * {
+            visibility: hidden !important;
+          }
+          #student-document-preview-modal,
+          #student-document-preview-modal * {
+            visibility: visible !important;
+          }
+          #student-document-preview-modal {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            display: block !important;
+          }
+          #student-document-preview-modal header,
+          #student-document-preview-modal button {
+            display: none !important;
+          }
+          #student-document-preview-modal div {
+            overflow: visible !important;
+            max-height: none !important;
+            height: auto !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            transform: none !important;
+            box-shadow: none !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

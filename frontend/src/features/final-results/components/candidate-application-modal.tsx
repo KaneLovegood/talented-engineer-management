@@ -269,6 +269,7 @@ export function CandidateApplicationModal({
 
   return (
     <div
+      id="candidate-application-modal"
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
@@ -459,6 +460,59 @@ export function CandidateApplicationModal({
 
       {/* Lightbox File Preview Modal */}
       {previewFile && <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />}
+
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 0;
+          }
+          *,
+          *::before,
+          *::after {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+          }
+          ::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+          }
+          html,
+          body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            overflow: visible !important;
+          }
+          body * {
+            visibility: hidden !important;
+          }
+          #candidate-application-modal,
+          #candidate-application-modal * {
+            visibility: visible !important;
+          }
+          #candidate-application-modal {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            background: #fff !important;
+            overflow: visible !important;
+            display: block !important;
+          }
+          #candidate-application-modal header,
+          #candidate-application-modal button,
+          #candidate-application-modal nav {
+            display: none !important;
+          }
+          #candidate-application-modal div {
+            overflow: visible !important;
+            max-height: none !important;
+            height: auto !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

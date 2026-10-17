@@ -920,27 +920,74 @@ export function ClassAppendixPdfDialog({
       {/* Global CSS for browser print */}
       <style jsx global>{`
         @media print {
+          @page {
+            size: ${isLandscape ? 'A4 landscape' : 'A4 portrait'};
+            margin: 0;
+          }
+          *,
+          *::before,
+          *::after {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+          }
+          ::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+          }
+          html,
+          body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
           body * {
-            visibility: hidden;
+            visibility: hidden !important;
           }
           #${containerId}, #${containerId} * {
-            visibility: visible;
+            visibility: visible !important;
           }
           #${containerId} {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            background: white !important;
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            display: block !important;
           }
-          header {
+          #${containerId} header,
+          #${containerId} nav,
+          #${containerId} button {
             display: none !important;
+          }
+          #${containerId} div {
+            overflow: visible !important;
+            max-height: none !important;
+            height: auto !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
           }
           .appendix-page-sheet {
             box-shadow: none !important;
-            margin: 0 !important;
-            page-break-after: always;
-            break-after: page;
+            margin: 0 auto !important;
+            border: none !important;
+            page-break-after: always !important;
+            break-after: page !important;
+            overflow: hidden !important;
+            width: ${isLandscape ? '297mm' : '210mm'} !important;
+            max-width: ${isLandscape ? '297mm' : '210mm'} !important;
+            min-height: ${isLandscape ? '210mm' : '297mm'} !important;
+            box-sizing: border-box !important;
+            padding: ${isLandscape ? '12mm 15mm' : '15mm 18mm'} !important;
           }
         }
       `}</style>

@@ -10,6 +10,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { CycleApplicationsSkeleton } from '@/components/ui/skeleton';
 import { getCycleProposal } from '@/features/admission-cycles/api/admission-cycles.api';
+import { ApplicationsFilterCard } from '@/features/admission-cycles/components/applications-filter-card';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { useCycleApplicationsFilters } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
 import { useCycleApplicationsList } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-list';
@@ -172,53 +173,58 @@ export function AdmissionCycleApplicationsView() {
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         <CycleApplicationsHeader
-          activeCycleTab={activeCycleTab}
-          appListTab={filters.appListTab}
           cycle={cycle}
           cycleId={cycleId}
-          decidedCount={list.decidedCount}
           hasUpdatePermission={hasUpdatePermission}
-          onActiveCycleTabChange={setActiveCycleTab}
-          onAppListTabChange={filters.setAppListTab}
           onOpenPaperDialog={() => paper.openPaperDialog()}
-          pendingCount={list.pendingCount}
           primaryClass={primaryClass}
           program={program}
           proposalDetail={proposalDetail}
           proposalStatus={proposalStatus}
         />
 
+        <ApplicationsFilterCard
+          activeCycleTab={activeCycleTab}
+          appListTab={filters.appListTab}
+          pendingCount={list.pendingCount}
+          decidedCount={list.decidedCount}
+          onActiveCycleTabChange={setActiveCycleTab}
+          onAppListTabChange={filters.setAppListTab}
+          searchQuery={filters.searchQuery}
+          onSearchChange={filters.setSearchQuery}
+          methodFilter={filters.methodFilter}
+          onMethodChange={filters.setMethodFilter}
+          sortDimension={filters.sortDimension}
+          onSelectSortDimension={filters.selectSortDimension}
+          criteria={list.appraisalCriteria}
+          isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
+          criterionFilterCode={filters.criterionFilterCode}
+          onCriterionFilterCodeChange={filters.setCriterionFilterCode}
+          onClearCriterionSelection={() => filters.setCriterionFilterCode('ALL')}
+          isFilterActive={filters.isFilterActive}
+          onResetFilters={filters.handleResetFilters}
+          activeFilterCount={filters.activeFilterCount}
+        />
+
         {activeCycleTab === 'APPLICATIONS' ? (
           <CycleApplicationsTable
-            activeFilterCount={filters.activeFilterCount}
             appListTab={filters.appListTab}
-            appraisalCriteria={list.appraisalCriteria}
             bulkConfirmTargets={list.bulkConfirmTargets}
             canApprove={canApprove}
             canConfirmApp={list.canConfirmApp}
             confirmActionLabel={confirmActionLabel}
             criterionDisplayFields={list.criterionDisplayFields}
-            criterionFilterCode={filters.criterionFilterCode}
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
-            isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
             isCriterionMode={list.isCriterionMode}
-            isFilterActive={filters.isFilterActive}
             loadingDocId={evaluation.loadingDocId}
-            methodFilter={filters.methodFilter}
             onBulkConfirmOpen={() => outcome.setIsBulkConfirmOpen(true)}
-            onClearCriterionSelection={filters.setCriterionFilterCode.bind(null, 'ALL')}
             onConfirmOutcome={outcome.setOutcomeApp}
-            onCriterionFilterCodeChange={filters.setCriterionFilterCode}
-            onMethodChange={filters.setMethodFilter}
             onOpenLetter={(app) => void evaluation.handleOpenLetter(app)}
             onOpenPaperDialog={paper.openPaperDialog}
             onOpenPlan={(app) => void evaluation.handleOpenPlan(app)}
             onReceiptConfirm={paper.openReceiptConfirm}
-            onResetFilters={filters.handleResetFilters}
-            onSearchChange={filters.setSearchQuery}
-            onSelectSortDimension={filters.selectSortDimension}
             onSort={filters.handleTableSort}
             onPageChange={filters.setPage}
             page={filters.page}
@@ -227,7 +233,6 @@ export function AdmissionCycleApplicationsView() {
             isPageLoading={list.isPageLoading}
             reviewerAppsIsPending={list.reviewerAppsQuery.isPending}
             reviewerAppsIsFetching={list.reviewerAppsQuery.isFetching}
-            searchQuery={filters.searchQuery}
             selectedCriterion={list.selectedCriterion}
             sortAttrKey={filters.sortAttrKey}
             sortDimension={filters.sortDimension}
