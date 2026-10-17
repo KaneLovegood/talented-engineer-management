@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { ArrowUpDown, Building2, ChevronDown, ChevronUp, Plus, Search, Trash2 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -35,6 +35,8 @@ const ROLE_LABELS: Record<string, string> = {
   SYSTEM_ADMINISTRATOR: 'Quản trị viên toàn trường',
 };
 
+type LecturerSortField = 'code' | 'name' | 'email' | 'faculty' | 'major' | 'role' | 'status';
+
 export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecturersViewProps) {
   const hookQueryClient = useQueryClient();
   const qc = queryClient ?? hookQueryClient;
@@ -42,15 +44,8 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [columnFilters, setColumnFilters] = useState({
-    code: '',
-    name: '',
-    email: '',
-    faculty: '',
-    major: '',
-    role: '',
-    status: '',
-  });
+  const [sortField, setSortField] = useState<LecturerSortField>('code');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
   const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
   const [deletingFaculty, setDeletingFaculty] = useState<Faculty | null>(null);
@@ -89,74 +84,55 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
   const lecturers = lecturersData?.items ?? [];
   const pagination = lecturersData?.pagination;
 
-  const handleColumnFilterChange = (key: keyof typeof columnFilters, value: string) => {
-    setColumnFilters((prev) => ({ ...prev, [key]: value }));
+  const handleSort = (field: LecturerSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
   };
 
-  const hasActiveColumnFilters = Object.values(columnFilters).some(Boolean);
-  const resetColumnFilters = () => {
-    setColumnFilters({
-      code: '',
-      name: '',
-      email: '',
-      faculty: '',
-      major: '',
-      role: '',
-      status: '',
-    });
+  const renderSortIcon = (field: LecturerSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
   };
 
-  const filteredLecturers = useMemo(() => {
-    return lecturers.filter((lecturer) => {
-      if (
-        columnFilters.code &&
-        !lecturer.institutionalCode.toLowerCase().includes(columnFilters.code.toLowerCase().trim())
-      ) {
-        return false;
+  const sortedLecturers = useMemo(() => {
+    return [...lecturers].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'code') {
+        cmp = (a.institutionalCode || '').localeCompare(b.institutionalCode || '', 'vi');
+      } else if (sortField === 'name') {
+        cmp = (a.name || '').localeCompare(b.name || '', 'vi');
+      } else if (sortField === 'email') {
+        cmp = (a.email || '').localeCompare(b.email || '');
+      } else if (sortField === 'faculty') {
+        const fA = (a.facultyCodes || []).join(', ');
+        const fB = (b.facultyCodes || []).join(', ');
+        cmp = fA.localeCompare(fB, 'vi');
+      } else if (sortField === 'major') {
+        const mA = (a.majorCodes || []).join(', ');
+        const mB = (b.majorCodes || []).join(', ');
+        cmp = mA.localeCompare(mB, 'vi');
+      } else if (sortField === 'role') {
+        const rA = ROLE_LABELS[a.role] ?? a.role;
+        const rB = ROLE_LABELS[b.role] ?? b.role;
+        cmp = rA.localeCompare(rB, 'vi');
+      } else if (sortField === 'status') {
+        cmp = a.status.localeCompare(b.status);
       }
-      if (
-        columnFilters.name &&
-        !lecturer.name.toLowerCase().includes(columnFilters.name.toLowerCase().trim())
-      ) {
-        return false;
-      }
-      if (
-        columnFilters.email &&
-        !lecturer.email.toLowerCase().includes(columnFilters.email.toLowerCase().trim())
-      ) {
-        return false;
-      }
-      if (
-        columnFilters.faculty &&
-        !(lecturer.facultyCodes || []).some((f) =>
-          f.toLowerCase().includes(columnFilters.faculty.toLowerCase().trim()),
-        )
-      ) {
-        return false;
-      }
-      if (
-        columnFilters.major &&
-        !(lecturer.majorCodes || []).some((m) =>
-          m.toLowerCase().includes(columnFilters.major.toLowerCase().trim()),
-        )
-      ) {
-        return false;
-      }
-      if (columnFilters.role) {
-        const roleLabel = ROLE_LABELS[lecturer.role] ?? lecturer.role;
-        const matchesRole =
-          lecturer.role === columnFilters.role ||
-          roleLabel.toLowerCase().includes(columnFilters.role.toLowerCase().trim());
-        if (!matchesRole) {
-          return false;
-        }
-      }
-      if (columnFilters.status && lecturer.status !== columnFilters.status) {
-        return false;
-      }
-      return true;
+      return sortDirection === 'asc' ? cmp : -cmp;
     });
-  }, [lecturers, columnFilters]);
+  }, [lecturers, sortField, sortDirection]);
 
   const handleDeleteFaculty = async () => {
     if (!deletingFaculty) {
@@ -276,93 +252,54 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <tr>
                 <th className="w-12 px-4 py-3.5 text-center">STT</th>
-                <th className="px-4 py-3.5">Mã GV / Cán bộ</th>
-                <th className="px-4 py-3.5">Họ và tên</th>
-                <th className="px-4 py-3.5">Email</th>
-                <th className="px-4 py-3.5">Khoa</th>
-                <th className="px-4 py-3.5">Ngành</th>
-                <th className="px-4 py-3.5">Chức vụ / Vai trò</th>
-                <th className="px-4 py-3.5 text-center">Trạng thái</th>
-              </tr>
-              <tr className="border-t border-slate-200/80 bg-slate-50/20 dark:border-slate-800 dark:bg-slate-800/10">
-                <th className="p-1.5 text-center font-normal">
-                  {hasActiveColumnFilters && (
-                    <button
-                      type="button"
-                      onClick={resetColumnFilters}
-                      title="Xóa bộ lọc cột"
-                      className="inline-flex size-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-700"
-                    >
-                      <RotateCcw className="size-3" />
-                    </button>
-                  )}
+                <th
+                  scope="col"
+                  onClick={() => handleSort('code')}
+                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  Mã GV / Cán bộ {renderSortIcon('code')}
                 </th>
-                <th className="p-1.5 font-normal">
-                  <Input
-                    value={columnFilters.code}
-                    onChange={(e) => handleColumnFilterChange('code', e.target.value)}
-                    placeholder="Lọc mã..."
-                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                  />
+                <th
+                  scope="col"
+                  onClick={() => handleSort('name')}
+                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  Họ và tên {renderSortIcon('name')}
                 </th>
-                <th className="p-1.5 font-normal">
-                  <Input
-                    value={columnFilters.name}
-                    onChange={(e) => handleColumnFilterChange('name', e.target.value)}
-                    placeholder="Lọc họ tên..."
-                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                  />
+                <th
+                  scope="col"
+                  onClick={() => handleSort('email')}
+                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  Email {renderSortIcon('email')}
                 </th>
-                <th className="p-1.5 font-normal">
-                  <Input
-                    value={columnFilters.email}
-                    onChange={(e) => handleColumnFilterChange('email', e.target.value)}
-                    placeholder="Lọc email..."
-                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                  />
+                <th
+                  scope="col"
+                  onClick={() => handleSort('faculty')}
+                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  Khoa {renderSortIcon('faculty')}
                 </th>
-                <th className="p-1.5 font-normal">
-                  <Input
-                    value={columnFilters.faculty}
-                    onChange={(e) => handleColumnFilterChange('faculty', e.target.value)}
-                    placeholder="Lọc khoa..."
-                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                  />
+                <th
+                  scope="col"
+                  onClick={() => handleSort('major')}
+                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  Ngành {renderSortIcon('major')}
                 </th>
-                <th className="p-1.5 font-normal">
-                  <Input
-                    value={columnFilters.major}
-                    onChange={(e) => handleColumnFilterChange('major', e.target.value)}
-                    placeholder="Lọc ngành..."
-                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                  />
+                <th
+                  scope="col"
+                  onClick={() => handleSort('role')}
+                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  Chức vụ / Vai trò {renderSortIcon('role')}
                 </th>
-                <th className="p-1.5 font-normal">
-                  <select
-                    value={columnFilters.role}
-                    onChange={(e) => handleColumnFilterChange('role', e.target.value)}
-                    aria-label="Lọc theo chức vụ"
-                    className="h-7 w-full rounded border border-slate-200 bg-white px-1 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  >
-                    <option value="">Tất cả</option>
-                    {Object.entries(ROLE_LABELS).map(([val, label]) => (
-                      <option key={val} value={val}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </th>
-                <th className="p-1.5 text-center font-normal">
-                  <select
-                    value={columnFilters.status}
-                    onChange={(e) => handleColumnFilterChange('status', e.target.value)}
-                    aria-label="Lọc theo trạng thái"
-                    className="h-7 w-full rounded border border-slate-200 bg-white px-1 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  >
-                    <option value="">Tất cả</option>
-                    <option value="ACTIVE">Hoạt động</option>
-                    <option value="DISABLED">Đã khóa</option>
-                  </select>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('status')}
+                  className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  Trạng thái {renderSortIcon('status')}
                 </th>
               </tr>
             </thead>
@@ -373,14 +310,14 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
                     Đang tải danh sách giảng viên...
                   </td>
                 </tr>
-              ) : filteredLecturers.length === 0 ? (
+              ) : sortedLecturers.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
                     Không tìm thấy giảng viên hoặc cán bộ nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                filteredLecturers.map((lecturer, idx) => (
+                sortedLecturers.map((lecturer, idx) => (
                   <tr key={lecturer.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
                     <td className="px-4 py-3.5 text-center text-xs text-slate-400">
                       {(page - 1) * pageSize + idx + 1}

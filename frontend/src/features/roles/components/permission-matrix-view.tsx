@@ -71,9 +71,13 @@ const RESOURCE_INFO: Record<string, { label: string; description: string }> = {
     label: 'Quản lý Người phụ trách',
     description: 'Phân công và quản lý giảng viên phụ trách chương trình KSTN',
   },
-  ACADEMIC_UNIT: {
-    label: 'Quản lý Khoa & Ngành',
-    description: 'Danh sách khoa, ngành đào tạo, cán bộ giảng viên và sinh viên',
+  FACULTY: {
+    label: 'Quản lý khoa',
+    description: 'Danh sách khoa đào tạo và cán bộ giảng viên',
+  },
+  MAJOR: {
+    label: 'Quản lý ngành',
+    description: 'Danh sách ngành đào tạo và sinh viên theo ngành',
   },
   SYSTEM_CONFIG: {
     label: 'Cấu hình hệ thống & SEO',
@@ -94,10 +98,11 @@ const RESOURCE_MENU_ORDER: Record<string, number> = {
   PROGRAM_CYCLE: 2,
   CRITERIA: 3,
   COORDINATOR: 4,
-  ACADEMIC_UNIT: 5,
-  SYSTEM_CONFIG: 6,
-  USER: 7,
-  ROLE: 8,
+  FACULTY: 5,
+  MAJOR: 6,
+  SYSTEM_CONFIG: 7,
+  USER: 8,
+  ROLE: 9,
 };
 
 const SCOPE_LABELS: Record<RbacScope, { label: string; desc: string }> = {
@@ -238,11 +243,19 @@ export function PermissionMatrixView() {
       }
     }
 
-    // Always ensure ACADEMIC_UNIT and SYSTEM_CONFIG are available in matrix
-    if (!map.has('ACADEMIC_UNIT')) {
-      map.set('ACADEMIC_UNIT', {
-        label: RESOURCE_INFO.ACADEMIC_UNIT.label,
-        description: RESOURCE_INFO.ACADEMIC_UNIT.description,
+    // Always ensure FACULTY, MAJOR and SYSTEM_CONFIG are available in matrix
+    if (!map.has('FACULTY')) {
+      map.set('FACULTY', {
+        label: RESOURCE_INFO.FACULTY.label,
+        description: RESOURCE_INFO.FACULTY.description,
+        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
+      });
+    }
+
+    if (!map.has('MAJOR')) {
+      map.set('MAJOR', {
+        label: RESOURCE_INFO.MAJOR.label,
+        description: RESOURCE_INFO.MAJOR.description,
         actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
       });
     }
@@ -324,7 +337,7 @@ export function PermissionMatrixView() {
   // Group resources into 4 groups matching sidebar menu
   const categorizedResources = useMemo(() => {
     const PROGRAM_RESOURCES = new Set(['PROGRAM', 'PROGRAM_CYCLE', 'CRITERIA', 'COORDINATOR']);
-    const ACADEMIC_UNIT_RESOURCES = new Set(['ACADEMIC_UNIT']);
+    const ACADEMIC_UNIT_RESOURCES = new Set(['FACULTY', 'MAJOR']);
     const CONFIG_RESOURCES = new Set(['SYSTEM_CONFIG']);
     const programList: typeof dynamicResources = [];
     const academicUnitList: typeof dynamicResources = [];
