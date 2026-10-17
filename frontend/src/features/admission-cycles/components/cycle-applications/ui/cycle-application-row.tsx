@@ -47,6 +47,7 @@ interface CycleApplicationRowProps {
   onOpenPlan: (app: any) => void;
   onReceiptConfirm: (app: any) => void;
   selectedCriterion: any;
+  showStatusColumn?: boolean;
 }
 
 // Một dòng hồ sơ trong bảng danh sách (không đổi UI).
@@ -67,6 +68,7 @@ export function CycleApplicationRow({
   onOpenPlan,
   onReceiptConfirm,
   selectedCriterion,
+  showStatusColumn = true,
 }: CycleApplicationRowProps) {
   const router = useRouter();
 
@@ -213,48 +215,49 @@ export function CycleApplicationRow({
         )}
       </td>
 
-      {/* Trạng thái: khi lọc theo tiêu chí thì hiện trạng thái
-          của tiêu chí đang lọc; mặc định hiện trạng thái hồ sơ. */}
-      <td className="px-4 py-3.5 text-center whitespace-nowrap">
-        {isCriterionMode ? (
-          <span
-            className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
-              const st =
-                criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING';
-              if (st === 'APPROVED') {
-                return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
-              }
-              if (st === 'NEEDS_SUPPLEMENT') {
-                return 'border border-amber-200 bg-amber-50 text-amber-700';
-              }
-              if (st === 'REJECTED') {
-                return 'border border-rose-200 bg-rose-50 text-rose-700';
-              }
-              return 'border border-blue-200 bg-blue-50 text-blue-700';
-            })()}`}
-          >
-            {criterionReviewStatusLabel(
-              criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING',
-            )}
-          </span>
-        ) : (
-          <div className="inline-flex flex-col items-center gap-1">
+      {/* Trạng thái: chỉ hiển thị khi không phải tab Chờ duyệt */}
+      {showStatusColumn && (
+        <td className="px-4 py-3.5 text-center whitespace-nowrap">
+          {isCriterionMode ? (
             <span
-              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                statusClassNames[displayStatus] ||
-                'border border-slate-200 bg-slate-100 text-slate-600'
-              }`}
+              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
+                const st =
+                  criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING';
+                if (st === 'APPROVED') {
+                  return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
+                }
+                if (st === 'NEEDS_SUPPLEMENT') {
+                  return 'border border-amber-200 bg-amber-50 text-amber-700';
+                }
+                if (st === 'REJECTED') {
+                  return 'border border-rose-200 bg-rose-50 text-rose-700';
+                }
+                return 'border border-blue-200 bg-blue-50 text-blue-700';
+              })()}`}
             >
-              {statusDisplayNames[displayStatus] || displayStatus}
+              {criterionReviewStatusLabel(
+                criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING',
+              )}
             </span>
-            {app.requiresCriteriaResubmission && (
-              <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
-                Cần nộp lại tiêu chí
+          ) : (
+            <div className="inline-flex flex-col items-center gap-1">
+              <span
+                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  statusClassNames[displayStatus] ||
+                  'border border-slate-200 bg-slate-100 text-slate-600'
+                }`}
+              >
+                {statusDisplayNames[displayStatus] || displayStatus}
               </span>
-            )}
-          </div>
-        )}
-      </td>
+              {app.requiresCriteriaResubmission && (
+                <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                  Cần nộp lại tiêu chí
+                </span>
+              )}
+            </div>
+          )}
+        </td>
+      )}
 
       {/* Thao tác: gom thành menu 3 chấm */}
       <td className="px-4 py-3.5 text-center whitespace-nowrap">
