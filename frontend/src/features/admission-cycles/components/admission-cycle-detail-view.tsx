@@ -457,9 +457,7 @@ export function AdmissionCycleDetailView({
                 <span className="rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-xs font-semibold text-slate-700">
                   Năm học: {cycle.academicYear}
                 </span>
-                <span className="rounded-md border border-blue-200 bg-blue-50/80 px-2 py-0.5 text-xs font-semibold text-blue-800">
-                  Đợt {cycle.roundNumber}
-                </span>
+
                 {!isRosterCycle &&
                   cycle.eligibleUniversityYear !== null &&
                   cycle.eligibleUniversityYear !== undefined && (

@@ -1,7 +1,16 @@
 'use client';
 
-import { Download, LoaderCircle, Printer, X } from 'lucide-react';
-import React, { useEffect } from 'react';
+import {
+  Download,
+  FileText,
+  LoaderCircle,
+  Printer,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 
@@ -16,6 +25,10 @@ interface StudentDocumentPreviewModalProps {
   title: string;
 }
 
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 2.0;
+const ZOOM_STEP = 0.15;
+
 export function StudentDocumentPreviewModal({
   children,
   isExportingPdf = false,
@@ -26,6 +39,14 @@ export function StudentDocumentPreviewModal({
   subtitle = 'Văn bản định dạng hành chính chính thức theo mẫu biểu của Nhà trường',
   title,
 }: StudentDocumentPreviewModalProps) {
+  const [zoom, setZoom] = useState(1);
+
+  useEffect(() => {
+    if (isOpen) {
+      setZoom(1);
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -42,85 +63,167 @@ export function StudentDocumentPreviewModal({
     };
   }, [isOpen, onClose]);
 
+  const handleZoomIn = () => {
+    setZoom((prev) => Math.min(ZOOM_MAX, +(prev + ZOOM_STEP).toFixed(2)));
+  };
+
+  const handleZoomOut = () => {
+    setZoom((prev) => Math.max(ZOOM_MIN, +(prev - ZOOM_STEP).toFixed(2)));
+  };
+
+  const handleResetZoom = () => {
+    setZoom(1);
+  };
+
+  const handlePrint = () => {
+    if (onPrint) {
+      onPrint();
+    } else {
+      window.print();
+    }
+  };
+
   if (!isOpen) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal Card */}
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-slate-200 bg-slate-100 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-950">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
+    >
+      {/* Top Header */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3 text-white sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-600/20 text-rose-400">
+            <FileText className="size-5" />
           </div>
-          <div className="flex items-center gap-2">
-            {onExportPdf && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isExportingPdf}
-                onClick={onExportPdf}
-                className="h-8 gap-1.5 border-slate-300 text-xs font-semibold dark:border-slate-700"
-              >
-                {isExportingPdf ? (
-                  <LoaderCircle className="text-accent size-3.5 animate-spin dark:text-blue-400" />
-                ) : (
-                  <Download className="size-3.5" />
-                )}
-                Tải PDF
-              </Button>
-            )}
-            {onPrint && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onPrint}
-                className="h-8 gap-1.5 border-slate-300 text-xs font-semibold dark:border-slate-700"
-              >
-                <Printer className="size-3.5" /> In
-              </Button>
-            )}
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-bold text-white sm:text-base" title={title}>
+              {title}
+            </h2>
+            <p className="truncate text-xs text-slate-400" title={subtitle}>
+              {subtitle}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Zoom Controls */}
+          <div className="flex items-center rounded-lg border border-slate-700 bg-slate-800 p-0.5 text-xs text-slate-300">
             <button
               type="button"
-              onClick={onClose}
-              className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-              title="Đóng (Esc)"
+              onClick={handleZoomOut}
+              disabled={zoom <= ZOOM_MIN}
+              className="grid size-7 cursor-pointer place-items-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+              title="Thu nhỏ (-)"
+              aria-label="Thu nhỏ"
             >
-              <X className="size-4" />
+              <ZoomOut className="size-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetZoom}
+              className="min-w-[44px] px-1 text-center font-mono text-xs font-semibold text-slate-200 transition-colors hover:text-white"
+              title="Nhấp để đặt lại về 100%"
+              aria-label="Đặt lại phóng to 100%"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              disabled={zoom >= ZOOM_MAX}
+              className="grid size-7 cursor-pointer place-items-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+              title="Phóng to (+)"
+              aria-label="Phóng to"
+            >
+              <ZoomIn className="size-3.5" />
+            </button>
+
+            <div className="mx-0.5 h-4 w-px bg-slate-700" />
+
+            <button
+              type="button"
+              onClick={handleResetZoom}
+              disabled={zoom === 1}
+              className="grid size-7 cursor-pointer place-items-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+              title="Đặt lại về mặc định (100%)"
+              aria-label="Đặt lại về mặc định"
+            >
+              <RotateCcw className="size-3.5" />
             </button>
           </div>
-        </div>
 
-        {/* Document Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8">
-          <div className="mx-auto max-w-[720px] rounded-xl bg-white p-2 shadow-sm dark:bg-white">
-            {children}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-6 py-3 dark:border-slate-800 dark:bg-slate-950">
+          {/* In Button */}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={onClose}
-            className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+            onClick={handlePrint}
+            className="h-9 border-slate-700 bg-slate-800 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white"
           >
-            Đóng
+            <Printer className="mr-1.5 size-3.5" /> In trang
           </Button>
+
+          {/* Tải PDF Button */}
+          {onExportPdf && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isExportingPdf}
+              onClick={onExportPdf}
+              className="h-9 bg-rose-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-rose-500"
+            >
+              {isExportingPdf ? (
+                <>
+                  <LoaderCircle className="mr-1.5 size-3.5 animate-spin" /> Đang tạo PDF...
+                </>
+              ) : (
+                <>
+                  <Download className="mr-1.5 size-3.5" /> Tải file PDF
+                </>
+              )}
+            </Button>
+          )}
+
+          {/* Close Button */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            title="Đóng (Esc)"
+            aria-label="Đóng"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+      </header>
+
+      {/* Document Body */}
+      <div className="flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950">
+        <div
+          className="mx-auto flex justify-center"
+          style={{
+            width: zoom > 1 ? `${Math.round(850 * zoom)}px` : '100%',
+          }}
+        >
+          <div
+            style={{
+              maxWidth: '100%',
+              transform: `scale(${zoom})`,
+              transformOrigin: 'top center',
+              transition: 'transform 0.15s ease-out',
+              width: '850px',
+            }}
+          >
+            <div className="mx-auto min-h-[1100px] max-w-[850px] rounded-xs bg-white p-8 text-black shadow-xl sm:p-12">
+              {children}
+            </div>
+          </div>
         </div>
       </div>
     </div>
