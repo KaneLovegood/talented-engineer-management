@@ -104,8 +104,23 @@ export class SystemConfigEntity {
   @Prop({ default: '', trim: true, type: String })
   ogImageUrl!: string;
 
+  @Prop({ default: '', trim: true, type: String })
+  ogImageStorageKey!: string;
+
   @Prop({ default: 'INDEX_FOLLOW', trim: true, type: String })
   robotsIndexing!: string;
+
+  @Prop({ default: true, type: Boolean })
+  sitemapEnabled!: boolean;
+
+  @Prop({ default: 'weekly', trim: true, type: String })
+  sitemapChangeFreq!: string;
+
+  @Prop({ default: 0.8, type: Number })
+  sitemapPriority!: number;
+
+  @Prop({ default: '', trim: true, type: String })
+  sitemapCustomUrls!: string;
 
   @Prop({ default: '', trim: true, type: String })
   googleAnalyticsId!: string;
