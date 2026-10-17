@@ -1,24 +1,22 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
+import { GraduationCap, Search } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Input } from '@/components/ui/input';
 
-import { deleteMajor, deleteStudent, exportStudentsExcel } from '../api/departments.api';
+import { deleteStudent, exportStudentsExcel } from '../api/departments.api';
 import {
   departmentQueryKeys,
   facultiesQueryOptions,
   majorsQueryOptions,
   studentsQueryOptions,
 } from '../hooks/departments.queries';
-import type { Major, Student } from '../types/departments.types';
+import type { Student } from '../types/departments.types';
 import { ImportExcelModal } from './import-excel-modal';
-import { MajorModal } from './major-modal';
 import { MajorStudentsTable } from './major-students-table';
 import { StudentModal } from './student-modal';
 
@@ -49,10 +47,6 @@ export function MajorStudentsView({
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-
-  const [isMajorModalOpen, setIsMajorModalOpen] = useState(false);
-  const [editingMajor, setEditingMajor] = useState<Major | null>(null);
-  const [deletingMajor, setDeletingMajor] = useState<Major | null>(null);
 
   const facultiesQuery = useQuery(facultiesQueryOptions());
   const faculties = facultiesQuery.data ?? [];
@@ -122,22 +116,6 @@ export function MajorStudentsView({
     }
   };
 
-  const handleDeleteMajor = async () => {
-    if (!deletingMajor) {
-      return;
-    }
-    try {
-      await deleteMajor(deletingMajor.code);
-      toast.success(`Đã xóa ngành ${deletingMajor.code}`);
-      qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
-      setDeletingMajor(null);
-      setSelectedMajorCode('');
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Không thể xóa ngành');
-    }
-  };
-
   return (
     <div className="space-y-4">
       {/* Top Filter & Major Switcher */}
@@ -185,39 +163,6 @@ export function MajorStudentsView({
               ))}
             </select>
           </div>
-
-          {(isAllScope || isFacultyScope) && activeMajor && (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  setEditingMajor(activeMajor);
-                  setIsMajorModalOpen(true);
-                }}
-              >
-                Sửa ngành
-              </Button>
-              <Button variant="destructive" size="xs" onClick={() => setDeletingMajor(activeMajor)}>
-                <Trash2 className="size-3" />
-              </Button>
-            </div>
-          )}
-
-          {(isAllScope || isFacultyScope) && (
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                setEditingMajor(null);
-                setIsMajorModalOpen(true);
-              }}
-              className="gap-1 text-[11px]"
-            >
-              <Plus className="size-3" />
-              Thêm Ngành
-            </Button>
-          )}
         </div>
 
         {/* Search */}
@@ -291,22 +236,6 @@ export function MajorStudentsView({
         </>
       )}
 
-      <MajorModal
-        isOpen={isMajorModalOpen}
-        faculties={faculties}
-        selectedFacultyCode={
-          selectedFacultyCode !== 'ALL' ? selectedFacultyCode : faculties[0]?.code
-        }
-        major={editingMajor}
-        onClose={() => {
-          setIsMajorModalOpen(false);
-          setEditingMajor(null);
-        }}
-        onSuccess={() => {
-          qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
-        }}
-      />
-
       <ConfirmationModal
         isOpen={Boolean(deletingStudent)}
         onClose={() => setDeletingStudent(null)}
@@ -315,16 +244,6 @@ export function MajorStudentsView({
         description={`Bạn có chắc chắn muốn xóa sinh viên ${deletingStudent?.fullName} (MSSV: ${deletingStudent?.studentCode}) khỏi ngành?`}
         variant="danger"
         confirmText="Xóa sinh viên"
-      />
-
-      <ConfirmationModal
-        isOpen={Boolean(deletingMajor)}
-        onClose={() => setDeletingMajor(null)}
-        onConfirm={handleDeleteMajor}
-        title="Xóa Ngành"
-        description={`Bạn có chắc chắn muốn xóa ngành ${deletingMajor?.name} (${deletingMajor?.code}) không?`}
-        variant="danger"
-        confirmText="Xóa ngành"
       />
     </div>
   );

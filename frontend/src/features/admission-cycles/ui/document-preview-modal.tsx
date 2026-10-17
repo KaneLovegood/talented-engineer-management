@@ -238,12 +238,12 @@ export function DocumentPreviewModal({
       </header>
 
       {/* Main Document Scrollable Viewport */}
-      <div className="flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950">
+      <div className="flex-1 overflow-y-auto bg-slate-900/95 p-4 sm:p-8">
         <div
           className="mx-auto flex justify-center"
           style={{
             height: contentHeight ? `${Math.round(contentHeight * zoom)}px` : undefined,
-            width: zoom > 1 ? `${Math.round(850 * zoom)}px` : '100%',
+            width: zoom > 1 ? `${Math.round(794 * zoom)}px` : '100%',
           }}
         >
           <div
@@ -252,13 +252,13 @@ export function DocumentPreviewModal({
               transform: `scale(${zoom})`,
               transformOrigin: 'top center',
               transition: 'transform 0.15s ease-out',
-              width: '850px',
+              width: '794px',
             }}
           >
             <div
               ref={contentRef}
               id={printZoneId}
-              className="mx-auto min-h-[1100px] max-w-[850px] rounded-xs bg-white p-8 text-black shadow-xl sm:p-12"
+              className="kstn-a4-print-zone mx-auto w-full text-slate-900"
             >
               {children}
             </div>
@@ -269,6 +269,27 @@ export function DocumentPreviewModal({
       {/* Global Print Stylesheet for this document preview */}
       <style>{`
         @media print {
+          @page {
+            size: A4 portrait;
+            margin: 0;
+          }
+          *, *::before, *::after {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+          }
+          ::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+          }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
           body * {
             visibility: hidden !important;
           }
@@ -280,18 +301,29 @@ export function DocumentPreviewModal({
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
+            width: 210mm !important;
+            max-width: 210mm !important;
             margin: 0 !important;
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            background: white !important;
+            background: #ffffff !important;
             transform: none !important;
           }
-          @page {
-            size: A4 portrait;
-            margin: 10mm;
+          #${printZoneId} article,
+          #${printZoneId} .kstn-a4-paper {
+            width: 210mm !important;
+            max-width: 210mm !important;
+            min-height: auto !important;
+            margin: 0 !important;
+            padding: 12mm 16mm !important;
+            box-sizing: border-box !important;
+            border: none !important;
+            box-shadow: none !important;
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
           }
         }
       `}</style>

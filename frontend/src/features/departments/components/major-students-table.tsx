@@ -120,15 +120,6 @@ export function MajorStudentsTable({
         <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
       )}
       <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40">
-        <div>
-          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-            Sinh viên ngành: {activeMajor?.name ?? 'Chưa chọn'} ({activeMajor?.code})
-          </span>
-          <div className="text-[11px] text-slate-500">
-            Tổng số sinh viên: {pagination?.total ?? 0} sinh viên
-          </div>
-        </div>
-
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="outline"

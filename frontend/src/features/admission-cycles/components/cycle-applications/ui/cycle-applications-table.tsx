@@ -4,43 +4,28 @@ import { ArrowDown, ArrowUp, ArrowUpDown, FileText, UserPlus } from 'lucide-reac
 
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
-import {
-  ApplicationsFilterCard,
-  type SortDimension,
-} from '@/features/admission-cycles/components/applications-filter-card';
+import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
 import type { CycleTableSortColumn } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
 import { REVIEWER_PAGE_SIZE } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationRow } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row';
 
 interface CycleApplicationsTableProps {
-  activeFilterCount: number;
   appListTab: 'PENDING' | 'DECIDED';
-  appraisalCriteria: any[];
   bulkConfirmTargets: any[];
   canApprove: boolean;
   canConfirmApp: (app: any) => boolean;
   confirmActionLabel: string;
   criterionDisplayFields: any[];
-  criterionFilterCode: string;
   criterionSubmissionByAppId: Map<string, any>;
   hasUpdatePermission: boolean;
-  isCriteriaLoading: boolean;
   isCriterionMode: boolean;
-  isFilterActive: boolean;
   loadingDocId: string | null;
-  methodFilter: string;
   onBulkConfirmOpen: () => void;
-  onClearCriterionSelection: () => void;
   onConfirmOutcome: (app: any) => void;
-  onCriterionFilterCodeChange: (code: string) => void;
-  onMethodChange: (value: string) => void;
   onOpenPaperDialog: (studentCode: string) => void;
   onOpenLetter: (app: any) => void;
   onOpenPlan: (app: any) => void;
   onReceiptConfirm: (app: any) => void;
-  onResetFilters: () => void;
-  onSearchChange: (value: string) => void;
-  onSelectSortDimension: (dimension: SortDimension) => void;
   onSort: (column: CycleTableSortColumn) => void;
   onPageChange: (page: number) => void;
   page: number;
@@ -49,7 +34,6 @@ interface CycleApplicationsTableProps {
   isPageLoading: boolean;
   reviewerAppsIsPending: boolean;
   reviewerAppsIsFetching?: boolean;
-  searchQuery: string;
   selectedCriterion: any;
   sortAttrKey: string | null;
   sortDimension: SortDimension;
@@ -60,38 +44,25 @@ interface CycleApplicationsTableProps {
   cycleId: string;
 }
 
-// Filter + bảng danh sách hồ sơ + phân trang, tách từ
-// admission-cycle-applications-view.tsx (không đổi UI).
+// Bảng danh sách hồ sơ + phân trang, tách từ admission-cycle-applications-view.tsx
 export function CycleApplicationsTable({
-  activeFilterCount,
   appListTab,
-  appraisalCriteria,
   bulkConfirmTargets,
   canApprove,
   canConfirmApp,
   confirmActionLabel,
   criterionDisplayFields,
-  criterionFilterCode,
   criterionSubmissionByAppId,
   cycleId,
   hasUpdatePermission,
-  isCriteriaLoading,
   isCriterionMode,
-  isFilterActive,
   loadingDocId,
-  methodFilter,
   onBulkConfirmOpen,
-  onClearCriterionSelection,
   onConfirmOutcome,
-  onCriterionFilterCodeChange,
-  onMethodChange,
   onOpenLetter,
   onOpenPaperDialog,
   onOpenPlan,
   onReceiptConfirm,
-  onResetFilters,
-  onSearchChange,
-  onSelectSortDimension,
   onSort,
   onPageChange,
   page,
@@ -100,7 +71,6 @@ export function CycleApplicationsTable({
   isPageLoading,
   reviewerAppsIsPending,
   reviewerAppsIsFetching = false,
-  searchQuery,
   selectedCriterion,
   sortAttrKey,
   sortDimension,
@@ -134,24 +104,6 @@ export function CycleApplicationsTable({
 
   return (
     <div className="space-y-6">
-      {/* Filter Card */}
-      <ApplicationsFilterCard
-        searchQuery={searchQuery}
-        onSearchChange={onSearchChange}
-        methodFilter={methodFilter}
-        onMethodChange={onMethodChange}
-        sortDimension={sortDimension}
-        onSelectSortDimension={onSelectSortDimension}
-        criteria={appraisalCriteria}
-        isCriteriaLoading={isCriteriaLoading}
-        criterionFilterCode={criterionFilterCode}
-        onCriterionFilterCodeChange={onCriterionFilterCodeChange}
-        onClearCriterionSelection={onClearCriterionSelection}
-        isFilterActive={isFilterActive}
-        onResetFilters={onResetFilters}
-        activeFilterCount={activeFilterCount}
-      />
-
       {/* Nút xác nhận nhanh toàn bộ hồ sơ đạt trong danh sách đang hiển thị */}
       {canApprove && bulkConfirmTargets.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
@@ -267,9 +219,11 @@ export function CycleApplicationsTable({
                     {renderTableSortIcon('score')}
                   </button>
                 </th>
-                <th scope="col" className="w-44 px-4 py-3.5 text-center">
-                  Trạng thái
-                </th>
+                {appListTab !== 'PENDING' && (
+                  <th scope="col" className="w-44 px-4 py-3.5 text-center">
+                    Trạng thái
+                  </th>
+                )}
                 <th scope="col" className="w-24 px-4 py-3.5 text-center">
                   Thao tác
                 </th>
@@ -278,13 +232,19 @@ export function CycleApplicationsTable({
             <tbody className="divide-y divide-slate-100">
               {visibleApps.length === 0 && (reviewerAppsIsPending || isPageLoading) ? (
                 <TableRowsSkeleton
-                  columns={7 + (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)}
+                  columns={
+                    (appListTab !== 'PENDING' ? 7 : 6) +
+                    (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)
+                  }
                   rows={effectivePageSize}
                 />
               ) : visibleApps.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7 + (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)}
+                    colSpan={
+                      (appListTab !== 'PENDING' ? 7 : 6) +
+                      (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)
+                    }
                     className="p-12 text-center text-slate-400"
                   >
                     <FileText className="mx-auto size-10 text-slate-400" />
@@ -306,6 +266,7 @@ export function CycleApplicationsTable({
                   <CycleApplicationRow
                     key={app.id}
                     app={app}
+                    showStatusColumn={appListTab !== 'PENDING'}
                     canConfirmApp={canConfirmApp}
                     confirmActionLabel={confirmActionLabel}
                     criterionDisplayFields={criterionDisplayFields}

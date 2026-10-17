@@ -2,12 +2,10 @@
 
 import {
   AlertCircle,
-  Award,
   CheckCircle2,
   Clock,
   ExternalLink,
   Eye,
-  FileCheck,
   GraduationCap,
   Menu,
   ShieldCheck,
@@ -25,40 +23,26 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 
 export type CycleTab = 'APPLICATIONS' | 'CRITERIA_APPRAISAL';
 
 interface CycleApplicationsHeaderProps {
-  activeCycleTab: CycleTab;
-  appListTab: AppListTab;
   cycle: any;
   cycleId: string;
-  decidedCount: number;
   hasUpdatePermission: boolean;
-  onActiveCycleTabChange: (tab: CycleTab) => void;
-  onAppListTabChange: (tab: AppListTab) => void;
   onOpenPaperDialog: () => void;
-  pendingCount: number;
   primaryClass?: { id: string; name?: string } | null;
   program?: { name?: string } | null;
   proposalDetail: any;
   proposalStatus: string;
 }
 
-// Header trang + tab Chờ duyệt/Đã duyệt/Duyệt theo tiêu chí, tách từ
-// admission-cycle-applications-view.tsx (không đổi UI).
+// Header trang đợt xét tuyển
 export function CycleApplicationsHeader({
-  activeCycleTab,
-  appListTab,
   cycle,
   cycleId,
-  decidedCount,
   hasUpdatePermission,
-  onActiveCycleTabChange,
-  onAppListTabChange,
   onOpenPaperDialog,
-  pendingCount,
   primaryClass,
   program,
   proposalDetail,
@@ -204,66 +188,6 @@ export function CycleApplicationsHeader({
           </div>
         </div>
       )}
-
-      {/* Tab Selection */}
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200">
-        {(
-          [
-            {
-              key: 'PENDING',
-              label: 'Chờ duyệt',
-              Icon: Users,
-              count: pendingCount,
-            },
-            {
-              key: 'DECIDED',
-              label: 'Đã duyệt',
-              Icon: FileCheck,
-              count: decidedCount,
-            },
-          ] as const
-        ).map(({ key, label, Icon, count }) => {
-          const isActive = activeCycleTab === 'APPLICATIONS' && appListTab === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                onActiveCycleTabChange('APPLICATIONS');
-                onAppListTabChange(key);
-              }}
-              className={`flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-                isActive
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Icon className="size-4" />
-              <span>{label}</span>
-              <span
-                className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  isActive ? 'bg-accent/10 text-accent' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => onActiveCycleTabChange('CRITERIA_APPRAISAL')}
-          className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-            activeCycleTab === 'CRITERIA_APPRAISAL'
-              ? 'border-accent text-accent'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Award className="size-4" />
-          <span>Duyệt theo tiêu chí</span>
-        </button>
-      </div>
     </>
   );
 }

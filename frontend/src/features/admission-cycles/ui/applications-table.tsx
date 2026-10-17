@@ -184,9 +184,11 @@ export function ApplicationsTable({
                     {renderTableSortIcon('score')}
                   </button>
                 </th>
-                <th scope="col" className="w-44 px-4 py-3.5 text-center">
-                  Trạng thái
-                </th>
+                {appListTab !== 'PENDING' && (
+                  <th scope="col" className="w-44 px-4 py-3.5 text-center">
+                    Trạng thái
+                  </th>
+                )}
                 <th scope="col" className="w-24 px-4 py-3.5 text-center">
                   Thao tác
                 </th>
@@ -196,7 +198,7 @@ export function ApplicationsTable({
               {isPending ? (
                 <TableRowsSkeleton
                   columns={
-                    6 +
+                    (appListTab !== 'PENDING' ? 7 : 6) +
                     (isCriterionMode
                       ? criterionDisplayFields.length > 0
                         ? criterionDisplayFields.length
@@ -209,7 +211,7 @@ export function ApplicationsTable({
                 <tr>
                   <td
                     colSpan={
-                      6 +
+                      (appListTab !== 'PENDING' ? 7 : 6) +
                       (isCriterionMode
                         ? criterionDisplayFields.length > 0
                           ? criterionDisplayFields.length
@@ -238,6 +240,7 @@ export function ApplicationsTable({
                     key={app.id}
                     app={app}
                     index={index}
+                    showStatusColumn={appListTab !== 'PENDING'}
                     canApprove={canApprove}
                     canConfirmApp={canConfirmApp}
                     confirmActionLabel={confirmActionLabel}
