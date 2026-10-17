@@ -2,17 +2,12 @@
 
 import {
   AlertTriangle,
-  Download,
-  Eye,
   FileCheck2,
   FileText,
-  LoaderCircle,
   MoreVertical,
-  Paperclip,
   Pencil,
   RotateCcw,
   Trash2,
-  X,
 } from 'lucide-react';
 import React, { useState } from 'react';
 
@@ -26,10 +21,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
+import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
+import {
+  AchievementDetailModal,
+  formatKstnYear,
+} from '@/features/achievements/components/achievement-detail-modal';
+import { AchievementFileChips } from '@/features/achievements/components/achievement-file-chips';
+import { AchievementTableRow } from '@/features/achievements/components/achievement-table-row';
 import type { PendingEvidenceUpload } from '@/features/achievements/hooks/use-save-achievement';
 import type {
   AchievementEvidence,
-  AchievementType,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
 import { cleanAchievementTitle } from '@/features/achievements/utils/clean-achievement-title';
@@ -37,113 +38,18 @@ import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notifyApiError } from '@/lib/notification';
 
-function AchievementFileChips({
-  evidence,
-  onPreview,
-  onDownload,
-  loadingPreviewId,
-  onViewAll,
-}: {
-  evidence: AchievementEvidence[];
-  onPreview: (ev: AchievementEvidence) => void;
-  onDownload: (ev: AchievementEvidence) => void;
-  loadingPreviewId: string | null;
-  onViewAll: () => void;
-}) {
-  if (!evidence || evidence.length === 0) {
-    return <span className="text-xs text-slate-400 italic">Chưa có tệp</span>;
-  }
-
-  if (evidence.length === 1) {
-    const file = evidence[0];
-    const isLoading = loadingPreviewId === file.fileId;
-    return (
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={(e) => {
-          e.stopPropagation();
-          void onPreview(file);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            e.stopPropagation();
-            void onPreview(file);
-          }
-        }}
-        className="group hover:border-accent/40 focus:ring-accent/20 flex w-[230px] max-w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-all hover:bg-slate-50 focus:ring-2 focus:outline-hidden"
-        title={`Bấm để xem trước tệp minh chứng: ${file.originalName}`}
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {isLoading ? (
-            <LoaderCircle className="text-accent size-3.5 shrink-0 animate-spin" />
-          ) : (
-            <FileText className="text-accent size-3.5 shrink-0" />
-          )}
-          <span
-            className="truncate text-[11.5px] font-medium text-slate-800"
-            title={file.originalName}
-          >
-            {file.originalName}
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center border-l border-slate-200 pl-1.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              void onDownload(file);
-            }}
-            className="grid size-6 place-items-center rounded text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-            title="Tải xuống tệp"
-          >
-            <Download className="size-3.5" />
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // 2+ files
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={(e) => {
-        e.stopPropagation();
-        onViewAll();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.stopPropagation();
-          onViewAll();
-        }
-      }}
-      className="group hover:border-accent/40 focus:ring-accent/20 flex w-[230px] max-w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-all hover:bg-slate-50 focus:ring-2 focus:outline-hidden"
-      title="Bấm để xem danh sách tất cả các tệp minh chứng"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <Paperclip className="text-accent size-3.5 shrink-0" />
-        <span className="text-accent truncate text-[11.5px] font-semibold">
-          {evidence.length} tệp minh chứng
-        </span>
-      </div>
-    </div>
-  );
-}
-
 interface ListProps {
   achievements: StudentAchievement[];
-  totalCount?: number;
-  onResetFilters?: () => void;
   busyId: string | null;
-  uploads: Record<string, PendingEvidenceUpload>;
+  isFetching?: boolean;
+  isLoading?: boolean;
   onDelete: (id: string) => Promise<void>;
   onEdit: (achievement: StudentAchievement) => void;
-  onUpload: (id: string, file: File) => Promise<void>;
   onReplace: (id: string, files: File[], removed: AchievementEvidence[]) => Promise<void>;
+  onResetFilters?: () => void;
+  onUpload: (id: string, file: File) => Promise<void>;
+  totalCount?: number;
+  uploads: Record<string, PendingEvidenceUpload>;
 }
 
 export function AchievementsList(props: ListProps) {
@@ -155,8 +61,8 @@ export function AchievementsList(props: ListProps) {
   const [deletingAchievement, setDeletingAchievement] = useState<StudentAchievement | null>(null);
   const [previewFile, setPreviewFile] = useState<{
     originalName: string;
-    url: string;
     sizeBytes: number;
+    url: string;
   } | null>(null);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
 
@@ -170,8 +76,8 @@ export function AchievementsList(props: ListProps) {
       const url = URL.createObjectURL(response.data);
       setPreviewFile({
         originalName: evidence.originalName,
-        url,
         sizeBytes: evidence.sizeBytes,
+        url,
       });
     } catch (error) {
       notifyApiError(error, {
@@ -211,6 +117,62 @@ export function AchievementsList(props: ListProps) {
       });
     }
   };
+
+  if (props.isLoading) {
+    return (
+      <div className="flex flex-col space-y-4">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="h-0.5 w-full overflow-hidden bg-blue-100">
+            <div className="h-full w-full animate-pulse bg-blue-600" />
+          </div>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap uppercase">
+                  <th scope="col" className="w-12 px-3.5 py-3 text-center whitespace-nowrap">
+                    #
+                  </th>
+                  <th scope="col" className="min-w-[240px] px-4 py-3 whitespace-nowrap">
+                    Thành tích
+                  </th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                    Năm KSTN
+                  </th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                    Ngày nộp
+                  </th>
+                  <th scope="col" className="w-[260px] min-w-[250px] px-4 py-3 whitespace-nowrap">
+                    Tệp minh chứng
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <TableRowsSkeleton columns={6} rows={5} />
+              </tbody>
+            </table>
+          </div>
+          <div className="divide-y divide-slate-100 md:hidden">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="space-y-3 p-4">
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="size-6 rounded-lg" />
+                </div>
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5">
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+                <Skeleton className="h-8 w-full rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (props.achievements.length === 0) {
     if (props.totalCount !== undefined && props.totalCount > 0) {
@@ -272,6 +234,11 @@ export function AchievementsList(props: ListProps) {
     <div className="flex flex-col space-y-4">
       {/* Tabular Container */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        {props.isFetching && (
+          <div className="h-0.5 w-full overflow-hidden bg-blue-100">
+            <div className="h-full w-full animate-pulse bg-blue-600" />
+          </div>
+        )}
         {/* Desktop Table View */}
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse text-left text-sm">
@@ -298,119 +265,22 @@ export function AchievementsList(props: ListProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {props.achievements.map((achievement, index) => {
-                const submissionDate = achievement.submittedAt || achievement.createdAt;
-                const formattedSubmissionDate = submissionDate
-                  ? new Intl.DateTimeFormat('vi-VN').format(new Date(submissionDate))
-                  : '—';
-
-                const isBusy = props.busyId === achievement.id;
-
-                return (
-                  <tr
-                    key={achievement.id}
-                    onClick={() => setSelectedForDetail(achievement)}
-                    className="group bg-surface cursor-pointer"
-                  >
-                    {/* # Column */}
-                    <td className="px-3.5 py-4 text-center align-middle font-mono text-xs text-slate-400">
-                      {index + 1}
-                    </td>
-
-                    {/* Tên minh chứng + Tag Loại minh chứng gộp */}
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900">
-                            {cleanAchievementTitle(
-                              achievement.title && achievement.title !== 'Thành tích'
-                                ? achievement.title
-                                : achievement.achievementType?.name || achievement.title,
-                              achievement.numericValue,
-                            )}
-                          </span>
-                        </div>
-
-                        {achievement.reviewerComment && (
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-amber-800">
-                            <AlertTriangle className="size-3 shrink-0 text-amber-600" />
-                            <span className="truncate" title={achievement.reviewerComment}>
-                              Phản hồi: {achievement.reviewerComment}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Năm KSTN */}
-                    <td className="px-4 py-3.5 align-middle text-xs font-semibold whitespace-nowrap text-slate-800">
-                      {formatKstnYear(achievement.achievementYear)}
-                    </td>
-
-                    {/* Ngày nộp */}
-                    <td className="px-4 py-3.5 align-middle text-xs whitespace-nowrap">
-                      <span className="font-medium text-slate-700">{formattedSubmissionDate}</span>
-                    </td>
-
-                    {/* Tệp minh chứng: Dùng FileChip */}
-                    <td className="w-[260px] px-4 py-3.5 align-middle">
-                      <AchievementFileChips
-                        evidence={achievement.evidence}
-                        onPreview={handlePreview}
-                        onDownload={handleDownload}
-                        loadingPreviewId={loadingPreviewId}
-                        onViewAll={() => setSelectedForDetail(achievement)}
-                      />
-                    </td>
-
-                    {/* Thao tác: Overflow Menu ⋮ */}
-                    <td className="px-4 py-3.5 text-right align-middle">
-                      <div className="flex justify-end">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            type="button"
-                            onClick={(e) => e.stopPropagation()}
-                            className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-900"
-                            title="Thao tác"
-                          >
-                            <MoreVertical className="size-4" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent side="bottom" align="end" className="w-44">
-                            {canUpdateAchievement && (
-                              <DropdownMenuItem
-                                disabled={isBusy}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  props.onEdit(achievement);
-                                }}
-                              >
-                                <Pencil className="mr-2 size-3.5 text-blue-600" />
-                                <span>Chỉnh sửa</span>
-                              </DropdownMenuItem>
-                            )}
-                            {canDeleteAchievement && (
-                              <>
-                                {canUpdateAchievement && <DropdownMenuSeparator />}
-                                <DropdownMenuItem
-                                  destructive
-                                  disabled={isBusy}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDeletingAchievement(achievement);
-                                  }}
-                                >
-                                  <Trash2 className="mr-2 size-3.5 text-rose-600" />
-                                  <span>Xóa thành tích</span>
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+              {props.achievements.map((achievement, index) => (
+                <AchievementTableRow
+                  key={achievement.id}
+                  achievement={achievement}
+                  index={index}
+                  isBusy={props.busyId === achievement.id}
+                  canUpdate={Boolean(canUpdateAchievement)}
+                  canDelete={Boolean(canDeleteAchievement)}
+                  loadingPreviewId={loadingPreviewId}
+                  onSelect={() => setSelectedForDetail(achievement)}
+                  onEdit={() => props.onEdit(achievement)}
+                  onDelete={() => setDeletingAchievement(achievement)}
+                  onPreview={handlePreview}
+                  onDownload={handleDownload}
+                />
+              ))}
             </tbody>
           </table>
         </div>
@@ -584,307 +454,4 @@ export function AchievementsList(props: ListProps) {
       <FilePreviewModal file={previewFile} onClose={closePreview} />
     </div>
   );
-}
-
-interface DetailModalProps {
-  achievement: StudentAchievement;
-  canEdit: boolean;
-  onClose: () => void;
-  onEdit: () => void;
-  onPreview: (evidence: AchievementEvidence) => void;
-  onDownload: (evidence: AchievementEvidence) => void;
-  loadingPreviewId: string | null;
-}
-
-function AchievementDetailModal({
-  achievement,
-  canEdit,
-  loadingPreviewId,
-  onClose,
-  onDownload,
-  onEdit,
-  onPreview,
-}: DetailModalProps) {
-  const formattedSubmissionDate =
-    achievement.submittedAt || achievement.createdAt
-      ? new Intl.DateTimeFormat('vi-VN').format(
-          new Date(achievement.submittedAt || achievement.createdAt),
-        )
-      : '—';
-
-  const schemaFields =
-    achievement.achievementType?.attributesSchema ??
-    achievement.achievementType?.schemas?.[0]?.fields ??
-    [];
-  const fieldOrderMap = new Map<string, number>();
-  schemaFields.forEach((field, index) => {
-    fieldOrderMap.set(field.key.toUpperCase(), index);
-  });
-
-  const rawAttributes = Object.entries(achievement.attributes || {}).filter(([, val]) => {
-    if (
-      val === null ||
-      val === undefined ||
-      String(val).trim() === '' ||
-      String(val).trim() === '—'
-    ) {
-      return false;
-    }
-    const strVal = String(val).trim().toLowerCase();
-    return (
-      strVal !== 'chưa cập nhật' &&
-      strVal !== 'chua cap nhat' &&
-      strVal !== 'null' &&
-      strVal !== 'undefined'
-    );
-  });
-
-  const sortedAttributes = [...rawAttributes].sort(([keyA], [keyB]) => {
-    const orderA = fieldOrderMap.get(keyA.toUpperCase()) ?? 999;
-    const orderB = fieldOrderMap.get(keyB.toUpperCase()) ?? 999;
-    return orderA - orderB;
-  });
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-      onClick={onClose}
-    >
-      <div
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-100 bg-slate-50/70 p-5">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-accent text-[11px] font-bold tracking-wider uppercase">
-                {achievement.achievementType?.name}
-              </span>
-            </div>
-            <h3 className="mt-1.5 font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900">
-              {cleanAchievementTitle(achievement.title, achievement.numericValue)}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-          >
-            <X className="size-4.5" />
-          </button>
-        </div>
-
-        {/* Body Content */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          {/* Metadata Grid */}
-          <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-            <h4 className="mb-3 text-xs font-bold tracking-wider text-slate-500 uppercase">
-              Thông tin minh chứng
-            </h4>
-            <div className="grid gap-3 text-xs sm:grid-cols-2">
-              <MetaField label="Loại thành tích" value={achievement.achievementType?.name} />
-              <MetaField label="Năm KSTN" value={formatKstnYear(achievement.achievementYear)} />
-              <MetaField label="Ngày nộp thành tích" value={formattedSubmissionDate} />
-              {sortedAttributes.map(([key, value]) => (
-                <MetaField
-                  key={key}
-                  label={getFieldLabel(key, achievement.achievementType)}
-                  value={formatAttributeValue(value)}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Evidence Files List */}
-          <div className="rounded-xl border border-slate-200 p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h4 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-700 uppercase">
-                <Paperclip className="text-accent size-3.5" />
-                Tệp minh chứng đính kèm ({achievement.evidence.length})
-              </h4>
-              <span className="text-[11px] text-slate-400">Tối đa 5 tệp</span>
-            </div>
-
-            {achievement.evidence.length === 0 ? (
-              <p className="py-2 text-xs text-slate-400 italic">
-                Chưa có tệp minh chứng nào được đính kèm.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {achievement.evidence.map((evidence) => (
-                  <li
-                    key={evidence.fileId}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs transition-colors hover:bg-slate-50"
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <FileText className="text-accent size-4 shrink-0" />
-                      <span className="truncate font-medium text-slate-800">
-                        {evidence.originalName}
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        ({(evidence.sizeBytes / 1024).toFixed(1)} KB)
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={loadingPreviewId === evidence.fileId}
-                        onClick={() => onPreview(evidence)}
-                        className="h-7 px-2 text-xs"
-                        title="Xem trước"
-                      >
-                        {loadingPreviewId === evidence.fileId ? (
-                          <LoaderCircle className="text-accent size-3 animate-spin" />
-                        ) : (
-                          <Eye className="size-3 text-slate-600" />
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onDownload(evidence)}
-                        className="h-7 px-2 text-xs"
-                        title="Tải về"
-                      >
-                        <Download className="size-3 text-slate-600" />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            Đóng
-          </Button>
-
-          {canEdit && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={onEdit}
-              className="bg-accent hover:bg-accent-strong gap-1.5 text-white"
-            >
-              <Pencil className="size-3.5" />
-              <span>Chỉnh sửa thông tin</span>
-            </Button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MetaField({ label, value }: { label: string; value?: string | null }) {
-  if (!value) {
-    return null;
-  }
-  return (
-    <div>
-      <span className="block text-[10px] font-semibold text-slate-400 uppercase">{label}</span>
-      <span className="mt-0.5 block font-medium break-words text-slate-800">{value}</span>
-    </div>
-  );
-}
-
-function formatAttributeValue(value: unknown): string {
-  if (value === null || value === undefined) {
-    return '';
-  }
-  if (typeof value === 'boolean') {
-    return value ? 'Có' : 'Không';
-  }
-  if (Array.isArray(value)) {
-    return value.map(formatAttributeValue).join(', ');
-  }
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value.trim())) {
-    const d = new Date(value.trim());
-    if (!isNaN(d.getTime())) {
-      return new Intl.DateTimeFormat('vi-VN').format(d);
-    }
-  }
-  return String(value);
-}
-
-function formatKstnYear(year?: number | null): string {
-  if (year !== null && year !== undefined && year >= 1 && year <= 10) {
-    return `Năm ${year}`;
-  }
-  return 'Năm 1';
-}
-
-const standardFieldLabels: Record<string, string> = {
-  ACCUMULATED_CREDITS: 'Số tín chỉ tích lũy',
-  AWARD_LEVEL: 'Cấp độ giải thưởng',
-  AWARD_RANK: 'Hạng / Giải thưởng',
-  CERTIFICATECODE: 'Số hiệu / Mã chứng chỉ',
-  CERTIFICATE_CODE: 'Số hiệu / Mã chứng chỉ',
-  CERTIFICATE_TYPE: 'Loại chứng chỉ',
-  COMPETITION_NAME: 'Tên cuộc thi',
-  COMPETITION_SCOPE: 'Cấp tổ chức',
-  CONDUCT_SCORE: 'Điểm rèn luyện',
-  COURSE_NAME: 'Tên khóa học liên quan đến ngành học',
-  CREDITS: 'Số tín chỉ',
-  CUMULATIVE_GPA_4: 'Điểm GPA tích lũy hệ 4',
-  DATE_OF_ISSUE: 'Ngày cấp chứng chỉ',
-  DIEM_REN_LUYEN: 'Điểm rèn luyện',
-  DOI: 'DOI / Đường dẫn công bố',
-  DURATION: 'Thời gian',
-  EXPIRYDATE: 'Ngày hết hạn',
-  EXPIRY_DATE: 'Ngày hết hạn',
-  FORMAT: 'Hình thức',
-  GPA: 'Điểm trung bình tích lũy (GPA)',
-  JOURNAL_NAME: 'Tên tạp chí / Hội nghị',
-  ORGANIZER: 'Đơn vị tổ chức',
-  ORGANIZATION: 'Đơn vị tổ chức',
-  OUTSTANDING_CREDITS: 'Số tín chỉ nợ / chưa đạt',
-  PROJECT_NAME: 'Tên dự án',
-  RESEARCH_TOPIC: 'Tên đề tài nghiên cứu',
-  ROLE: 'Vai trò tham gia',
-  SCORE_AVG_4: 'Điểm GPA hệ 4',
-  SEMESTER_ACADEMIC_PERFORMANCE: 'Xếp loại học lực',
-  TEN_CUOC_THI: 'Tên cuộc thi',
-  TEN_KHOA_HOC_LIEN_QUAN_DEN_NGANH_HOC: 'Tên khóa học liên quan đến ngành học',
-  THOI_GIAN: 'Thời gian',
-  HINH_THUC: 'Hình thức',
-  DON_VI_THOI_GIAN: 'Đơn vị thời gian',
-  TIME_UNIT: 'Đơn vị thời gian',
-  TOTAL_CREDITS: 'Tổng số tín chỉ',
-  TRAINING_HOURS: 'Số giờ bồi dưỡng',
-  VOLUNTEER_HOURS: 'Số giờ hoạt động tình nguyện',
-};
-
-function getFieldLabel(key: string, type?: AchievementType): string {
-  const upper = key.trim().toUpperCase();
-  if (type) {
-    const field = type.attributesSchema?.find((f) => f.key.toUpperCase() === upper);
-    if (field?.label) {
-      return field.label;
-    }
-    if (type.schemas) {
-      for (const s of type.schemas) {
-        const sf = s.fields?.find((f) => f.key.toUpperCase() === upper);
-        if (sf?.label) {
-          return sf.label;
-        }
-      }
-    }
-  }
-  if (standardFieldLabels[upper]) {
-    return standardFieldLabels[upper];
-  }
-  return key
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
 }

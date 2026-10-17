@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
   getAdmissionCycle,
@@ -94,6 +94,7 @@ export const admissionCyclesQueryOptions = (
 ) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: () => listAdmissionCycles(params),
     queryKey: admissionCycleQueryKeys.list(params),
     staleTime: 30_000,
@@ -105,6 +106,7 @@ export const paginatedAdmissionCyclesQueryOptions = (
 ) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: () => listPaginatedAdmissionCycles(params),
     queryKey: admissionCycleQueryKeys.paginatedList(params),
     staleTime: 30_000,

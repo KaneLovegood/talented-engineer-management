@@ -49,7 +49,7 @@ export function SmtpConfigCard({ formState, onChange }: SmtpConfigCardProps) {
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-slate-600">
               <Info className="size-3 text-slate-500" />
-              <span>Dùng SMTP mặc định (ENV)</span>
+              <span>Dùng SMTP mặc định</span>
             </span>
           )}
         </div>

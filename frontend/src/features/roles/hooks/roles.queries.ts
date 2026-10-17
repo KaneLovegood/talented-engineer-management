@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
   getRole,
@@ -20,6 +20,7 @@ export const rolesQueryOptions = () =>
   queryOptions({
     queryKey: rolesQueryKeys.lists(),
     queryFn: listRoles,
+    placeholderData: keepPreviousData,
   });
 
 export const roleDetailQueryOptions = (code: string) =>
@@ -27,6 +28,7 @@ export const roleDetailQueryOptions = (code: string) =>
     queryKey: rolesQueryKeys.detail(code),
     queryFn: () => getRole(code),
     enabled: Boolean(code),
+    placeholderData: keepPreviousData,
   });
 
 export const permissionsCatalogQueryOptions = () =>
@@ -40,4 +42,5 @@ export const userEffectivePermissionsQueryOptions = (userId: string) =>
     queryKey: rolesQueryKeys.effectivePermissions(userId),
     queryFn: () => getUserEffectivePermissions(userId),
     enabled: Boolean(userId),
+    placeholderData: keepPreviousData,
   });

@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
   getAchievementType,
@@ -35,6 +35,7 @@ export const achievementQueryKeys = {
 export const achievementTypesQueryOptions = (enabled = true) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: getAchievementTypes,
     queryKey: achievementQueryKeys.types(),
     staleTime: 5 * 60_000,
@@ -43,13 +44,16 @@ export const achievementTypesQueryOptions = (enabled = true) =>
 export const myAchievementsQueryOptions = (enabled = true) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: getMyAchievements,
     queryKey: achievementQueryKeys.mine(),
+    staleTime: 30_000,
   });
 
 export const admissionCyclesQueryOptions = (enabled = true) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: getAdmissionCycles,
     queryKey: achievementQueryKeys.cycles(),
     staleTime: 30_000,
@@ -58,6 +62,7 @@ export const admissionCyclesQueryOptions = (enabled = true) =>
 export const admissionCycleQueryOptions = (cycleId: string, enabled = true) =>
   queryOptions({
     enabled: enabled && Boolean(cycleId),
+    placeholderData: keepPreviousData,
     queryFn: () => getAdmissionCycle(cycleId),
     queryKey: achievementQueryKeys.cycle(cycleId),
     staleTime: 30_000,
@@ -66,12 +71,14 @@ export const admissionCycleQueryOptions = (cycleId: string, enabled = true) =>
 export const achievementTypeQueryOptions = (id: string, enabled = true) =>
   queryOptions({
     enabled: enabled && Boolean(id),
+    placeholderData: keepPreviousData,
     queryFn: () => getAchievementType(id),
     queryKey: ['achievements', 'types', id] as const,
   });
 export const myApplicationsQueryOptions = (enabled = true) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: getMyApplications,
     queryKey: achievementQueryKeys.applications(),
     staleTime: 15_000,

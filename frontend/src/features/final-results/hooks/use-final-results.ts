@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -31,6 +31,7 @@ export function useFinalResults(initialCycleId?: string) {
   // Load available cycles
   const cyclesQuery = useQuery({
     queryKey: ['program-cycles', 'list-for-final-results'],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await apiClient.get<any>('/program-cycles', { params: { limit: 100 } });
       return Array.isArray(res.data) ? res.data : (res.data.items ?? []);
@@ -140,6 +141,7 @@ export function useFinalResults(initialCycleId?: string) {
   // Query proposal details for selected cycle
   const proposalQuery = useQuery({
     enabled: Boolean(selectedCycleId),
+    placeholderData: keepPreviousData,
     queryKey: ['program-cycles', selectedCycleId, 'proposal'],
     queryFn: () => getCycleProposal(selectedCycleId),
   });

@@ -46,7 +46,6 @@ import {
   ADMISSION_CYCLE_STATUS_LABELS,
   AdmissionCycleStatusBadge,
   getAdmissionCycleStatusOptions,
-  IntakePausedBadge,
 } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   admissionCycleQueryKeys,
@@ -450,8 +449,10 @@ export function AdmissionCycleDetailView({
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5">
-                    <AdmissionCycleStatusBadge status={cycle.status} />
-                    {cycle.status === 'IN_PROGRESS' && cycle.intakePaused && <IntakePausedBadge />}
+                    <AdmissionCycleStatusBadge
+                      status={cycle.status}
+                      intakePaused={cycle.intakePaused}
+                    />
                   </div>
                 )}
                 <span className="rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-xs font-semibold text-slate-700">

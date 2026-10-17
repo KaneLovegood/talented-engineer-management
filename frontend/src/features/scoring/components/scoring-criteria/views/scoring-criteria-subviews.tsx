@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import {
   activateVersion,
   cloneVersion,
@@ -695,68 +695,106 @@ export function ScoringCriteriaManagerList({
         </div>
       ) : null}
 
-      {/* Loading Skeleton */}
-      {isLoading && (
-        <div className="mt-6">
-          <TableSkeleton rows={5} label="Đang tải danh sách bộ tiêu chí..." />
-        </div>
-      )}
-
       {/* Data Table View */}
-      {!isLoading && visibleRuleSets.length > 0 && (
-        <div className="mt-6 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+      <div className="mt-6 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+        {isSearching && (
+          <div className="bg-accent/10 h-0.5 w-full overflow-hidden">
+            <div className="bg-accent h-full w-1/3 animate-[pulse_1s_ease-in-out_infinite]" />
+          </div>
+        )}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              <tr>
+                <th scope="col" className="w-12 px-4 py-3 text-center">
+                  STT
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('cohort')}
+                  className="group w-24 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Khóa {renderSortIcon('cohort')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('name')}
+                  className="group min-w-[240px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Tên bộ tiêu chí {renderSortIcon('name')}
+                </th>
+                <th scope="col" className="min-w-[180px] px-4 py-3">
+                  Ngành / Khoa
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('kind')}
+                  className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Loại tiêu chí {renderSortIcon('kind')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('version')}
+                  className="group w-24 cursor-pointer px-4 py-3 text-center select-none hover:bg-slate-100/70"
+                >
+                  Phiên bản {renderSortIcon('version')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('status')}
+                  className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Trạng thái {renderSortIcon('status')}
+                </th>
+                <th scope="col" className="w-32 px-4 py-3 text-right">
+                  Thao tác
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <TableRowsSkeleton columns={8} rows={5} />
+              ) : visibleRuleSets.length === 0 ? (
                 <tr>
-                  <th scope="col" className="w-12 px-4 py-3 text-center">
-                    STT
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('cohort')}
-                    className="group w-24 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Khóa {renderSortIcon('cohort')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('name')}
-                    className="group min-w-[240px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Tên bộ tiêu chí {renderSortIcon('name')}
-                  </th>
-                  <th scope="col" className="min-w-[180px] px-4 py-3">
-                    Ngành / Khoa
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('kind')}
-                    className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Loại tiêu chí {renderSortIcon('kind')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('version')}
-                    className="group w-24 cursor-pointer px-4 py-3 text-center select-none hover:bg-slate-100/70"
-                  >
-                    Phiên bản {renderSortIcon('version')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('status')}
-                    className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Trạng thái {renderSortIcon('status')}
-                  </th>
-                  <th scope="col" className="w-32 px-4 py-3 text-right">
-                    Thao tác
-                  </th>
+                  <td colSpan={8} className="p-10 text-center">
+                    <BookOpenCheck aria-hidden="true" className="text-accent mx-auto size-10" />
+                    <h3 className="mt-3 text-base font-semibold text-slate-800">
+                      {rawRuleSets.length > 0
+                        ? 'Không tìm thấy bộ tiêu chí phù hợp'
+                        : 'Chưa có bộ tiêu chí nào'}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {rawRuleSets.length > 0
+                        ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ danh sách.'
+                        : 'Bắt đầu bằng cách tạo bộ tiêu chí mới.'}
+                    </p>
+                    <div className="mt-4 flex items-center justify-center gap-2">
+                      {isFilterActive ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleResetFilters}
+                          className="h-9 gap-1.5 text-xs font-semibold"
+                        >
+                          <RotateCcw className="size-3.5" />
+                          Xóa bộ lọc
+                        </Button>
+                      ) : canCreate ? (
+                        <Button
+                          type="button"
+                          onClick={() => onCreate()}
+                          className="bg-accent hover:bg-accent-strong h-9 gap-1.5 text-xs text-white"
+                        >
+                          <Plus className="size-3.5" />
+                          Tạo bộ tiêu chí mới
+                        </Button>
+                      ) : null}
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {sortedRuleSets.map((ruleSet, index) => {
+              ) : (
+                sortedRuleSets.map((ruleSet, index) => {
                   const latestVersion = ruleSet.latestVersion;
                   const status = getRuleSetCardStatus(ruleSet);
                   const needsNewVersionToEdit =
@@ -929,63 +967,24 @@ export function ScoringCriteriaManagerList({
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination Footer */}
-          {pagination && pagination.totalPages > 1 && (
-            <Pagination
-              page={page}
-              totalPages={pagination.totalPages}
-              hasPreviousPage={pagination.hasPreviousPage}
-              hasNextPage={pagination.hasNextPage}
-              onPageChange={(newPage) => setPage(newPage)}
-              variant="bordered"
-            />
-          )}
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      )}
 
-      {/* Empty State */}
-      {!isLoading && visibleRuleSets.length === 0 && (
-        <section className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-xs">
-          <BookOpenCheck aria-hidden="true" className="text-accent mx-auto size-10" />
-          <h3 className="mt-3 text-base font-semibold text-slate-800">
-            {rawRuleSets.length > 0
-              ? 'Không tìm thấy bộ tiêu chí phù hợp'
-              : 'Chưa có bộ tiêu chí nào'}
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">
-            {rawRuleSets.length > 0
-              ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ danh sách.'
-              : 'Bắt đầu bằng cách tạo bộ tiêu chí mới.'}
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-2">
-            {isFilterActive ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleResetFilters}
-                className="h-9 gap-1.5 text-xs font-semibold"
-              >
-                <RotateCcw className="size-3.5" />
-                Xóa bộ lọc
-              </Button>
-            ) : canCreate ? (
-              <Button
-                type="button"
-                onClick={() => onCreate()}
-                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 text-xs text-white"
-              >
-                <Plus className="size-3.5" />
-                Tạo bộ tiêu chí mới
-              </Button>
-            ) : null}
-          </div>
-        </section>
-      )}
+        {/* Pagination Footer */}
+        {pagination && pagination.totalPages > 1 && (
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages}
+            hasPreviousPage={pagination.hasPreviousPage}
+            hasNextPage={pagination.hasNextPage}
+            onPageChange={(newPage) => setPage(newPage)}
+            variant="bordered"
+          />
+        )}
+      </div>
 
       <ConfirmationModal
         isOpen={Boolean(pendingStatusChange)}

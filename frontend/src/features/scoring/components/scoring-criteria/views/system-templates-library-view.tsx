@@ -30,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import {
   activateRuleSet,
   deactivateRuleSet,
@@ -355,65 +355,103 @@ export function SystemTemplatesLibraryView({
         </div>
       </section>
 
-      {/* Loading Skeleton */}
-      {isLoading && <TableSkeleton className="mt-6" label="Đang tải thư viện mẫu..." rows={4} />}
-
       {/* Templates Table */}
-      {!isLoading && filteredTemplates.length > 0 && (
-        <div className="mt-6 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] border-collapse text-left text-xs sm:text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+      <div className="mt-6 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[800px] border-collapse text-left text-xs sm:text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              <tr>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('code')}
+                  className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Mã mẫu {renderSortIcon('code')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('name')}
+                  className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Tên bộ tiêu chí mẫu {renderSortIcon('name')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('kind')}
+                  className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Loại quy trình {renderSortIcon('kind')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('count')}
+                  className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Số tiêu chí {renderSortIcon('count')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('version')}
+                  className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Phiên bản {renderSortIcon('version')}
+                </th>
+                <th
+                  scope="col"
+                  onClick={() => handleSort('status')}
+                  className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                >
+                  Trạng thái {renderSortIcon('status')}
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Thao tác
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 font-normal">
+              {isLoading ? (
+                <TableRowsSkeleton columns={7} rows={4} />
+              ) : filteredTemplates.length === 0 ? (
                 <tr>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('code')}
-                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Mã mẫu {renderSortIcon('code')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('name')}
-                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Tên bộ tiêu chí mẫu {renderSortIcon('name')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('kind')}
-                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Loại quy trình {renderSortIcon('kind')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('count')}
-                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Số tiêu chí {renderSortIcon('count')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('version')}
-                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Phiên bản {renderSortIcon('version')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('status')}
-                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Trạng thái {renderSortIcon('status')}
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-right">
-                    Thao tác
-                  </th>
+                  <td colSpan={7} className="p-10 text-center">
+                    <BookOpen aria-hidden="true" className="text-accent mx-auto size-10" />
+                    <h3 className="mt-3 text-base font-semibold text-slate-800">
+                      {rawTemplates.length > 0
+                        ? 'Không tìm thấy bộ tiêu chí mẫu phù hợp'
+                        : 'Chưa có bộ tiêu chí mẫu nào'}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {rawTemplates.length > 0
+                        ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ danh sách.'
+                        : 'Bắt đầu bằng cách tạo bộ tiêu chí mẫu hệ thống đầu tiên.'}
+                    </p>
+                    <div className="mt-4 flex items-center justify-center gap-2">
+                      {isFilterActive && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleResetFilters}
+                          className="h-9 gap-1.5 text-xs font-semibold"
+                        >
+                          <RotateCcw className="size-3.5" />
+                          Xóa bộ lọc
+                        </Button>
+                      )}
+                      {!isFilterActive && canManageSystemTemplates && (
+                        <Button
+                          type="button"
+                          onClick={onCreateSystemTemplate}
+                          className="bg-accent hover:bg-accent-strong h-9 gap-1.5 text-xs text-white"
+                        >
+                          <Plus className="size-3.5" />
+                          Tạo mẫu hệ thống
+                        </Button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-normal">
-                {sortedTemplates.map((template) => {
+              ) : (
+                sortedTemplates.map((template) => {
                   const status = getTemplateStatus(template);
                   const badgeConfig = getStatusBadgeConfig(status);
                   const kindConfig = TEMPLATE_KIND_LABELS[template.templateKind] ?? {
@@ -529,59 +567,21 @@ export function SystemTemplatesLibraryView({
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
 
-          {/* Table Bottom Summary */}
+        {/* Table Bottom Summary */}
+        {!isLoading && filteredTemplates.length > 0 && (
           <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
             Hiển thị{' '}
             <span className="font-semibold text-slate-900">{filteredTemplates.length}</span> /{' '}
             <span className="font-semibold text-slate-900">{rawTemplates.length}</span> mẫu hệ thống
           </div>
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!isLoading && filteredTemplates.length === 0 && (
-        <section className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-xs">
-          <BookOpen aria-hidden="true" className="text-accent mx-auto size-10" />
-          <h3 className="mt-3 text-base font-semibold text-slate-800">
-            {rawTemplates.length > 0
-              ? 'Không tìm thấy bộ tiêu chí mẫu phù hợp'
-              : 'Chưa có bộ tiêu chí mẫu nào'}
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">
-            {rawTemplates.length > 0
-              ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ danh sách.'
-              : 'Bắt đầu bằng cách tạo bộ tiêu chí mẫu hệ thống đầu tiên.'}
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-2">
-            {isFilterActive && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleResetFilters}
-                className="h-9 gap-1.5 text-xs font-semibold"
-              >
-                <RotateCcw className="size-3.5" />
-                Xóa bộ lọc
-              </Button>
-            )}
-            {!isFilterActive && canManageSystemTemplates && (
-              <Button
-                type="button"
-                onClick={onCreateSystemTemplate}
-                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 text-xs text-white"
-              >
-                <Plus className="size-3.5" />
-                Tạo mẫu hệ thống
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
+        )}
+      </div>
 
       {/* Status Change Confirmation Modal */}
       <ConfirmationModal
