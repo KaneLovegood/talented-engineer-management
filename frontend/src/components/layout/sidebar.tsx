@@ -62,15 +62,6 @@ const staffNavigationGroups: NavigationGroup[] = [
     items: [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
       {
-        children: [
-          { href: '/dashboard/departments/faculties', label: 'Quản lý khoa' },
-          { href: '/dashboard/departments/majors', label: 'Quản lý ngành' },
-        ],
-        href: '/dashboard/departments',
-        icon: Building2,
-        label: 'Khoa & Ngành',
-      },
-      {
         href: '/dashboard/admission-cycles',
         icon: CalendarDays,
         label: 'Đợt xét duyệt',
@@ -81,6 +72,15 @@ const staffNavigationGroups: NavigationGroup[] = [
         label: 'Tiêu chí đánh giá',
       },
       { href: '/dashboard/coordinators', icon: UserCheck, label: 'Người phụ trách' },
+    ],
+  },
+  {
+    id: 'departments',
+    label: 'KHOA & NGÀNH',
+    icon: Building2,
+    items: [
+      { href: '/dashboard/departments/faculties', icon: Building2, label: 'Quản lý khoa' },
+      { href: '/dashboard/departments/majors', icon: GraduationCap, label: 'Quản lý ngành' },
     ],
   },
   {
@@ -174,6 +174,7 @@ export function DashboardSidebar({
   // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     programs: true,
+    departments: true,
     configuration: true,
     applications: true,
     management: true,

@@ -412,14 +412,20 @@ export function ApplicationsTable({
                           <div className="inline-flex flex-col items-center gap-1">
                             <span
                               className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                statusClassNames[app.status] ||
-                                'border border-slate-200 bg-slate-100 text-slate-600'
+                                statusClassNames[
+                                  app.outcomeStatus === 'CLASS_ASSIGNED'
+                                    ? 'CLASS_ASSIGNED'
+                                    : app.status
+                                ] || 'border border-slate-200 bg-slate-100 text-slate-600'
                               }`}
                             >
-                              {statusDisplayNames[app.status] || app.status}
-                              {app.outcomeStatus
-                                ? ` · ${statusDisplayNames[app.outcomeStatus] || app.outcomeStatus}`
-                                : ''}
+                              {app.outcomeStatus === 'CLASS_ASSIGNED'
+                                ? statusDisplayNames.CLASS_ASSIGNED
+                                : `${statusDisplayNames[app.status] || app.status}${
+                                    app.outcomeStatus
+                                      ? ` · ${statusDisplayNames[app.outcomeStatus] || app.outcomeStatus}`
+                                      : ''
+                                  }`}
                             </span>
                             {app.requiresCriteriaResubmission && (
                               <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">

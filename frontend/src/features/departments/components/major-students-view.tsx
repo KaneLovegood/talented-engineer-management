@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, GraduationCap, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -19,6 +19,7 @@ import {
 import type { Major, Student } from '../types/departments.types';
 import { ImportExcelModal } from './import-excel-modal';
 import { MajorModal } from './major-modal';
+import { MajorStudentsTable } from './major-students-table';
 import { StudentModal } from './student-modal';
 
 interface MajorStudentsViewProps {
@@ -40,6 +41,7 @@ export function MajorStudentsView({
   const [selectedMajorCode, setSelectedMajorCode] = useState<string>('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Modals state
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
@@ -79,7 +81,7 @@ export function MajorStudentsView({
 
   const studentsQuery = useQuery(
     studentsQueryOptions({
-      limit: 20,
+      limit: pageSize,
       majorCode: activeMajor?.code,
       page,
       search: search.trim() || undefined,
@@ -233,170 +235,32 @@ export function MajorStudentsView({
         </div>
       </div>
 
-      {/* Student Management Header with Actions */}
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40">
-          <div>
-            <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              Sinh viên ngành: {activeMajor?.name ?? 'Chưa chọn ngành'} ({activeMajor?.code ?? '-'})
-            </h3>
-            <p className="text-[11px] text-slate-500">
-              Tổng số sinh viên: {pagination?.total ?? 0} sinh viên
-            </p>
-          </div>
-
-          {activeMajor && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExport}
-                disabled={isExporting}
-                className="gap-1.5 text-xs"
-              >
-                <Download className="size-3.5" />
-                {isExporting ? 'Đang xuất...' : 'Xuất Excel'}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsImportModalOpen(true)}
-                className="gap-1.5 text-xs"
-              >
-                <Upload className="size-3.5" />
-                Import Excel
-              </Button>
-
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingStudent(null);
-                  setIsStudentModalOpen(true);
-                }}
-                className="gap-1.5 text-xs"
-              >
-                <Plus className="size-3.5" />
-                Thêm sinh viên
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* Minimalist Student Table strictly following user format */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-            <thead className="border-b border-slate-200 bg-slate-50/40 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/20">
-              <tr>
-                <th className="w-12 px-3.5 py-2.5 text-center">STT</th>
-                <th className="px-3.5 py-2.5">MSSV</th>
-                <th className="px-3.5 py-2.5">Họ tên</th>
-                <th className="px-3.5 py-2.5">Lớp</th>
-                <th className="px-3.5 py-2.5 text-center">Năm sinh</th>
-                <th className="px-3.5 py-2.5 text-center">Giới tính</th>
-                <th className="px-3.5 py-2.5">Quê Quán</th>
-                <th className="px-3.5 py-2.5">Số điện thoại</th>
-                <th className="w-20 px-3.5 py-2.5 text-center">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {studentsQuery.isLoading ? (
-                <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400">
-                    Đang tải danh sách sinh viên...
-                  </td>
-                </tr>
-              ) : students.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400">
-                    Chưa có sinh viên nào trong ngành này. Bạn có thể bấm &quot;Thêm sinh viên&quot;
-                    hoặc &quot;Import Excel&quot;.
-                  </td>
-                </tr>
-              ) : (
-                students.map((student, idx) => (
-                  <tr key={student.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                    <td className="px-3.5 py-2.5 text-center text-slate-400">
-                      {(page - 1) * 20 + idx + 1}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200">
-                      {student.studentCode}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-medium text-slate-900 dark:text-slate-100">
-                      {student.fullName}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[11px]">
-                      {student.className || '-'}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-center text-slate-600 dark:text-slate-400">
-                      {student.dateOfBirth || '-'}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-center text-slate-600 dark:text-slate-400">
-                      {student.gender || '-'}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-slate-600 dark:text-slate-400">
-                      {student.placeOfBirth || '-'}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                      {student.phone || '-'}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          type="button"
-                          title="Sửa"
-                          onClick={() => {
-                            setEditingStudent(student);
-                            setIsStudentModalOpen(true);
-                          }}
-                          className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                        >
-                          <Pencil className="size-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Xóa"
-                          onClick={() => setDeletingStudent(student)}
-                          className="rounded p-1 text-red-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Minimalist Pagination */}
-        {pagination && pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500 dark:border-slate-800">
-            <span>
-              Trang {pagination.page} / {pagination.totalPages}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={!pagination.hasPreviousPage}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trước
-              </Button>
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={!pagination.hasNextPage}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Sau
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
+      {/* Student Table */}
+      <MajorStudentsTable
+        activeMajor={activeMajor}
+        students={students}
+        isLoading={studentsQuery.isLoading}
+        pagination={pagination}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(newSize) => {
+          setPageSize(newSize);
+          setPage(1);
+        }}
+        onEditStudent={(student) => {
+          setEditingStudent(student);
+          setIsStudentModalOpen(true);
+        }}
+        onDeleteStudent={setDeletingStudent}
+        onExportExcel={handleExport}
+        onOpenImportModal={() => setIsImportModalOpen(true)}
+        onOpenCreateStudentModal={() => {
+          setEditingStudent(null);
+          setIsStudentModalOpen(true);
+        }}
+        isExporting={isExporting}
+      />
 
       {/* Modals */}
       {activeMajor && (

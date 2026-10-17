@@ -151,6 +151,9 @@ export function ApplicationDetailView() {
     form.cohortCode ? `Khóa: ${form.cohortCode}` : null,
   ].filter(Boolean) as string[];
 
+  const isClassAssigned =
+    detail.outcomeStatus === 'CLASS_ASSIGNED' || detail.status === 'CLASS_ASSIGNED';
+
   return (
     <main className="bg-bg text-fg min-h-dvh transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 lg:px-8">
@@ -208,7 +211,8 @@ export function ApplicationDetailView() {
       </div>
 
       {/* Các quyết định được gắn trực tiếp ở cuối biểu mẫu tiêu chí đang chọn. */}
-      {selectedItem?.hasSubmission &&
+      {!isClassAssigned &&
+        selectedItem?.hasSubmission &&
         selectedCriterion &&
         decisionHost &&
         createPortal(

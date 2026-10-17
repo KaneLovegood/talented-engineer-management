@@ -47,6 +47,9 @@ export function DetailHeader({
   studentMetaParts,
   validTotalScore,
 }: DetailHeaderProps) {
+  const isClassAssigned =
+    detail?.outcomeStatus === 'CLASS_ASSIGNED' || detail?.status === 'CLASS_ASSIGNED';
+
   return (
     <>
       {/* Header */}
@@ -72,12 +75,16 @@ export function DetailHeader({
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <span
-            title={`Tạm tính (gồm cả tiêu chí chưa đạt): ${previewTotalScore.toFixed(2)}đ. Điểm đạt chỉ cộng tiêu chí Đạt.`}
+            title={
+              isClassAssigned
+                ? `Tổng điểm: ${validTotalScore.toFixed(2)}đ`
+                : `Tạm tính (gồm cả tiêu chí chưa đạt): ${previewTotalScore.toFixed(2)}đ. Điểm đạt chỉ cộng tiêu chí Đạt.`
+            }
             className="inline-flex items-center rounded-lg border border-blue-200/80 bg-blue-50/70 px-2 py-1 font-mono text-xs font-bold text-[#1a428a]"
           >
-            Điểm đạt: {validTotalScore.toFixed(2)}đ
+            {isClassAssigned ? 'Tổng điểm' : 'Điểm đạt'}: {validTotalScore.toFixed(2)}đ
           </span>
-          {deductedPoints > 0 ? (
+          {!isClassAssigned && deductedPoints > 0 ? (
             <span
               title="Điểm tạm trừ do có tiêu chí Không đạt / Cần bổ sung (0đ). Sẽ cộng lại khi bổ sung và được duyệt Đạt."
               className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500"
@@ -99,19 +106,21 @@ export function DetailHeader({
               {(detail.resubmitCount ?? 0) > 1 ? ` (lần ${detail.resubmitCount})` : ''}
             </span>
           )}
-          <Button
-            type="button"
-            disabled={!canFinishReview || isStaleRevision || finishPending}
-            onClick={onFinishClick}
-            title={
-              isStaleRevision
-                ? 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.'
-                : 'Hoàn tất thẩm định hồ sơ'
-            }
-            className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-4 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {finishPending ? 'Đang xử lý...' : 'Xong'}
-          </Button>
+          {!isClassAssigned && (
+            <Button
+              type="button"
+              disabled={!canFinishReview || isStaleRevision || finishPending}
+              onClick={onFinishClick}
+              title={
+                isStaleRevision
+                  ? 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.'
+                  : 'Hoàn tất thẩm định hồ sơ'
+              }
+              className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-4 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {finishPending ? 'Đang xử lý...' : 'Xong'}
+            </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger
               type="button"

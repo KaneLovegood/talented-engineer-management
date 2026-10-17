@@ -113,7 +113,13 @@ export function canConfirmApplication(
   readyForClassIds: Set<string>,
   canApprove: boolean,
 ): boolean {
-  return readyForClassIds.has(app.id) && canApprove && app.status === 'APPROVED' && !app.enrolled;
+  return (
+    readyForClassIds.has(app.id) &&
+    canApprove &&
+    app.status === 'APPROVED' &&
+    !app.enrolled &&
+    app.outcomeStatus !== 'CLASS_ASSIGNED'
+  );
 }
 
 // Nhãn thao tác xác nhận sau APPROVED theo loại đợt.
