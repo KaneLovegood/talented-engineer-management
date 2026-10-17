@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp, ArrowUpDown, FileText, UserPlus } from 'lucide-react';
 
+import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   ApplicationsFilterCard,
@@ -43,6 +44,8 @@ interface CycleApplicationsTableProps {
   onSort: (column: CycleTableSortColumn) => void;
   onPageChange: (page: number) => void;
   page: number;
+  pageSize?: number;
+  onPageSizeChange?: (pageSize: number) => void;
   isPageLoading: boolean;
   reviewerAppsIsPending: boolean;
   reviewerAppsIsFetching?: boolean;
@@ -57,27 +60,7 @@ interface CycleApplicationsTableProps {
   cycleId: string;
 }
 
-// Dãy số trang gọn: hiện hết khi ít trang, thu gọn bằng … khi nhiều.
-function pageNumbers(totalPages: number, page: number): Array<number | '…'> {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-  const window: number[] = [page - 1, page, page + 1].filter((n) => n > 1 && n < totalPages);
-  const items: Array<number | '…'> = [1];
-  const first = window[0];
-  const last = window[window.length - 1];
-  if (first !== undefined && first > 2) {
-    items.push('…');
-  }
-  items.push(...window);
-  if (last !== undefined && last < totalPages - 1) {
-    items.push('…');
-  }
-  items.push(totalPages);
-  return items;
-}
-
-// Filter + bảng danh sách hồ sơ + phân trang cursor, tách từ
+// Filter + bảng danh sách hồ sơ + phân trang, tách từ
 // admission-cycle-applications-view.tsx (không đổi UI).
 export function CycleApplicationsTable({
   activeFilterCount,
@@ -112,6 +95,8 @@ export function CycleApplicationsTable({
   onSort,
   onPageChange,
   page,
+  pageSize,
+  onPageSizeChange,
   isPageLoading,
   reviewerAppsIsPending,
   reviewerAppsIsFetching = false,
@@ -124,6 +109,7 @@ export function CycleApplicationsTable({
   tabTotal,
   visibleApps,
 }: CycleApplicationsTableProps) {
+  const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
   const renderTableSortIcon = (column: CycleTableSortColumn) => {
     // Cột thuộc tính so theo mã trường đang sort, cột cố định so theo chiều.
     if (column.startsWith('attr:')) {
@@ -144,7 +130,7 @@ export function CycleApplicationsTable({
     );
   };
 
-  const totalPages = Math.max(1, Math.ceil(tabTotal / REVIEWER_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(tabTotal / effectivePageSize));
 
   return (
     <div className="space-y-6">
@@ -318,7 +304,7 @@ export function CycleApplicationsTable({
                     criterionSubmissionByAppId={criterionSubmissionByAppId}
                     cycleId={cycleId}
                     hasUpdatePermission={hasUpdatePermission}
-                    index={(page - 1) * REVIEWER_PAGE_SIZE + index}
+                    index={(page - 1) * effectivePageSize + index}
                     isCriterionMode={isCriterionMode}
                     loadingDocId={loadingDocId}
                     onConfirmOutcome={onConfirmOutcome}
@@ -334,59 +320,17 @@ export function CycleApplicationsTable({
           </div>
 
           {/* Table Bottom: số lượng + phân trang số */}
-          <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Tổng số <span className="font-semibold text-slate-900">{tabTotal}</span> hồ sơ
-            </span>
-            {totalPages > 1 && (
-              <nav
-                aria-label="Phân trang danh sách hồ sơ"
-                className="flex items-center gap-1 self-end sm:self-auto"
-              >
-                <button
-                  type="button"
-                  onClick={() => onPageChange(page - 1)}
-                  disabled={page <= 1}
-                  aria-label="Về trang trước"
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-semibold whitespace-nowrap transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <span aria-hidden="true">‹</span> Trước
-                </button>
-                {pageNumbers(totalPages, page).map((item, idx) =>
-                  item === '…' ? (
-                    <span key={`gap-${idx}`} className="px-1 text-slate-400" aria-hidden="true">
-                      …
-                    </span>
-                  ) : (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => onPageChange(item)}
-                      disabled={item === page}
-                      aria-label={`Trang ${item}`}
-                      aria-current={item === page ? 'page' : undefined}
-                      className={`grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border px-2 font-semibold transition-colors disabled:cursor-default ${
-                        item === page
-                          ? 'border-accent bg-accent text-white'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      {item}
-                    </button>
-                  ),
-                )}
-                <button
-                  type="button"
-                  onClick={() => onPageChange(page + 1)}
-                  disabled={page >= totalPages}
-                  aria-label="Sang trang sau"
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-semibold whitespace-nowrap transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Sau <span aria-hidden="true">›</span>
-                </button>
-              </nav>
-            )}
-          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={tabTotal}
+            itemLabel="hồ sơ"
+            pageSize={effectivePageSize}
+            pageSizeOptions={[10, 20, 50]}
+            onPageSizeChange={onPageSizeChange}
+            onPageChange={onPageChange}
+            className="border-t border-slate-100 bg-slate-50/50 px-4 py-3"
+          />
         </div>
       )}
     </div>

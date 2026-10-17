@@ -93,6 +93,13 @@ export function CycleApplicationRow({
       : null
     : totalScoreValue;
 
+  const isClassAssigned = app.outcomeStatus === 'CLASS_ASSIGNED' || app.status === 'CLASS_ASSIGNED';
+  const displayStatus = isClassAssigned
+    ? 'CLASS_ASSIGNED'
+    : app.outcomeStatus && statusDisplayNames[app.outcomeStatus]
+      ? app.outcomeStatus
+      : app.status;
+
   return (
     <tr className="bg-surface">
       {/* STT */}
@@ -234,11 +241,11 @@ export function CycleApplicationRow({
           <div className="inline-flex flex-col items-center gap-1">
             <span
               className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                statusClassNames[app.status] ||
+                statusClassNames[displayStatus] ||
                 'border border-slate-200 bg-slate-100 text-slate-600'
               }`}
             >
-              {statusDisplayNames[app.status] || app.status}
+              {statusDisplayNames[displayStatus] || displayStatus}
             </span>
             {app.requiresCriteriaResubmission && (
               <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
@@ -286,7 +293,7 @@ export function CycleApplicationRow({
                 <span>Xem kế hoạch học tập</span>
               </DropdownMenuItem>
 
-              {canConfirmApp(app) && (
+              {canConfirmApp(app) && !isClassAssigned && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => onConfirmOutcome(app)}>

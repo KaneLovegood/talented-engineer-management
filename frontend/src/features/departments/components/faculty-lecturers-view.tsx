@@ -1,13 +1,14 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Input } from '@/components/ui/input';
+import { Pagination } from '@/components/ui/pagination';
 
 import { deleteFaculty } from '../api/departments.api';
 import {
@@ -40,6 +41,16 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
   const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [columnFilters, setColumnFilters] = useState({
+    code: '',
+    name: '',
+    email: '',
+    faculty: '',
+    major: '',
+    role: '',
+    status: '',
+  });
   const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
   const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
   const [deletingFaculty, setDeletingFaculty] = useState<Faculty | null>(null);
@@ -68,7 +79,7 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
   const lecturersQuery = useQuery(
     lecturersQueryOptions({
       facultyCode: effectiveFacultyCode,
-      limit: 20,
+      limit: pageSize,
       page,
       search: search.trim() || undefined,
     }),
@@ -77,6 +88,75 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
   const lecturersData = lecturersQuery.data;
   const lecturers = lecturersData?.items ?? [];
   const pagination = lecturersData?.pagination;
+
+  const handleColumnFilterChange = (key: keyof typeof columnFilters, value: string) => {
+    setColumnFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const hasActiveColumnFilters = Object.values(columnFilters).some(Boolean);
+  const resetColumnFilters = () => {
+    setColumnFilters({
+      code: '',
+      name: '',
+      email: '',
+      faculty: '',
+      major: '',
+      role: '',
+      status: '',
+    });
+  };
+
+  const filteredLecturers = useMemo(() => {
+    return lecturers.filter((lecturer) => {
+      if (
+        columnFilters.code &&
+        !lecturer.institutionalCode.toLowerCase().includes(columnFilters.code.toLowerCase().trim())
+      ) {
+        return false;
+      }
+      if (
+        columnFilters.name &&
+        !lecturer.name.toLowerCase().includes(columnFilters.name.toLowerCase().trim())
+      ) {
+        return false;
+      }
+      if (
+        columnFilters.email &&
+        !lecturer.email.toLowerCase().includes(columnFilters.email.toLowerCase().trim())
+      ) {
+        return false;
+      }
+      if (
+        columnFilters.faculty &&
+        !(lecturer.facultyCodes || []).some((f) =>
+          f.toLowerCase().includes(columnFilters.faculty.toLowerCase().trim()),
+        )
+      ) {
+        return false;
+      }
+      if (
+        columnFilters.major &&
+        !(lecturer.majorCodes || []).some((m) =>
+          m.toLowerCase().includes(columnFilters.major.toLowerCase().trim()),
+        )
+      ) {
+        return false;
+      }
+      if (columnFilters.role) {
+        const roleLabel = ROLE_LABELS[lecturer.role] ?? lecturer.role;
+        const matchesRole =
+          lecturer.role === columnFilters.role ||
+          roleLabel.toLowerCase().includes(columnFilters.role.toLowerCase().trim());
+        if (!matchesRole) {
+          return false;
+        }
+      }
+      if (columnFilters.status && lecturer.status !== columnFilters.status) {
+        return false;
+      }
+      return true;
+    });
+  }, [lecturers, columnFilters]);
 
   const handleDeleteFaculty = async () => {
     if (!deletingFaculty) {
@@ -113,7 +193,7 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
             }}
             className="h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
-            {isAllScope && <option value="ALL">Toàn trường (Tất cả các khoa)</option>}
+            {isAllScope && <option value="ALL">Tất cả các khoa</option>}
             {faculties.map((f) => (
               <option key={f.code} value={f.code}>
                 {f.name} ({f.code})
@@ -192,17 +272,98 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-            <thead className="border-b border-slate-200 bg-slate-50/40 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/20">
+          <table className="w-full min-w-[900px] border-collapse text-left text-xs sm:text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <tr>
-                <th className="w-12 px-3.5 py-2.5 text-center">STT</th>
-                <th className="px-3.5 py-2.5">Mã GV / Cán bộ</th>
-                <th className="px-3.5 py-2.5">Họ và tên</th>
-                <th className="px-3.5 py-2.5">Email</th>
-                <th className="px-3.5 py-2.5">Khoa</th>
-                <th className="px-3.5 py-2.5">Ngành</th>
-                <th className="px-3.5 py-2.5">Chức vụ / Vai trò</th>
-                <th className="px-3.5 py-2.5 text-center">Trạng thái</th>
+                <th className="w-12 px-4 py-3.5 text-center">STT</th>
+                <th className="px-4 py-3.5">Mã GV / Cán bộ</th>
+                <th className="px-4 py-3.5">Họ và tên</th>
+                <th className="px-4 py-3.5">Email</th>
+                <th className="px-4 py-3.5">Khoa</th>
+                <th className="px-4 py-3.5">Ngành</th>
+                <th className="px-4 py-3.5">Chức vụ / Vai trò</th>
+                <th className="px-4 py-3.5 text-center">Trạng thái</th>
+              </tr>
+              <tr className="border-t border-slate-200/80 bg-slate-50/20 dark:border-slate-800 dark:bg-slate-800/10">
+                <th className="p-1.5 text-center font-normal">
+                  {hasActiveColumnFilters && (
+                    <button
+                      type="button"
+                      onClick={resetColumnFilters}
+                      title="Xóa bộ lọc cột"
+                      className="inline-flex size-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-700"
+                    >
+                      <RotateCcw className="size-3" />
+                    </button>
+                  )}
+                </th>
+                <th className="p-1.5 font-normal">
+                  <Input
+                    value={columnFilters.code}
+                    onChange={(e) => handleColumnFilterChange('code', e.target.value)}
+                    placeholder="Lọc mã..."
+                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </th>
+                <th className="p-1.5 font-normal">
+                  <Input
+                    value={columnFilters.name}
+                    onChange={(e) => handleColumnFilterChange('name', e.target.value)}
+                    placeholder="Lọc họ tên..."
+                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </th>
+                <th className="p-1.5 font-normal">
+                  <Input
+                    value={columnFilters.email}
+                    onChange={(e) => handleColumnFilterChange('email', e.target.value)}
+                    placeholder="Lọc email..."
+                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </th>
+                <th className="p-1.5 font-normal">
+                  <Input
+                    value={columnFilters.faculty}
+                    onChange={(e) => handleColumnFilterChange('faculty', e.target.value)}
+                    placeholder="Lọc khoa..."
+                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </th>
+                <th className="p-1.5 font-normal">
+                  <Input
+                    value={columnFilters.major}
+                    onChange={(e) => handleColumnFilterChange('major', e.target.value)}
+                    placeholder="Lọc ngành..."
+                    className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </th>
+                <th className="p-1.5 font-normal">
+                  <select
+                    value={columnFilters.role}
+                    onChange={(e) => handleColumnFilterChange('role', e.target.value)}
+                    aria-label="Lọc theo chức vụ"
+                    className="h-7 w-full rounded border border-slate-200 bg-white px-1 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    <option value="">Tất cả</option>
+                    {Object.entries(ROLE_LABELS).map(([val, label]) => (
+                      <option key={val} value={val}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </th>
+                <th className="p-1.5 text-center font-normal">
+                  <select
+                    value={columnFilters.status}
+                    onChange={(e) => handleColumnFilterChange('status', e.target.value)}
+                    aria-label="Lọc theo trạng thái"
+                    className="h-7 w-full rounded border border-slate-200 bg-white px-1 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    <option value="">Tất cả</option>
+                    <option value="ACTIVE">Hoạt động</option>
+                    <option value="DISABLED">Đã khóa</option>
+                  </select>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -212,33 +373,37 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
                     Đang tải danh sách giảng viên...
                   </td>
                 </tr>
-              ) : lecturers.length === 0 ? (
+              ) : filteredLecturers.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
                     Không tìm thấy giảng viên hoặc cán bộ nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                lecturers.map((lecturer, idx) => (
+                filteredLecturers.map((lecturer, idx) => (
                   <tr key={lecturer.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                    <td className="px-3.5 py-2.5 text-center text-slate-400">
-                      {(page - 1) * 20 + idx + 1}
+                    <td className="px-4 py-3.5 text-center text-xs text-slate-400">
+                      {(page - 1) * pageSize + idx + 1}
                     </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200">
+                    <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
                       {lecturer.institutionalCode}
                     </td>
-                    <td className="px-3.5 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                    <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
                       {lecturer.name}
                     </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
                       {lecturer.email}
                     </td>
-                    <td className="px-3.5 py-2.5">{lecturer.facultyCodes?.join(', ') || '-'}</td>
-                    <td className="px-3.5 py-2.5">{lecturer.majorCodes?.join(', ') || '-'}</td>
-                    <td className="px-3.5 py-2.5 text-slate-600 dark:text-slate-400">
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
+                      {lecturer.facultyCodes?.join(', ') || '-'}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
+                      {lecturer.majorCodes?.join(', ') || '-'}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
                       {ROLE_LABELS[lecturer.role] ?? lecturer.role}
                     </td>
-                    <td className="px-3.5 py-2.5 text-center">
+                    <td className="px-4 py-3.5 text-center">
                       <span
                         className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           lecturer.status === 'ACTIVE'
@@ -256,31 +421,22 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
           </table>
         </div>
 
-        {/* Minimalist Pagination */}
-        {pagination && pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500 dark:border-slate-800">
-            <span>
-              Trang {pagination.page} / {pagination.totalPages}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={!pagination.hasPreviousPage}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trước
-              </Button>
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={!pagination.hasNextPage}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Sau
-              </Button>
-            </div>
-          </div>
+        {/* Pagination */}
+        {pagination && (
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.total}
+            itemLabel="nhân sự"
+            pageSize={pageSize}
+            pageSizeOptions={[10, 20, 50]}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setPage(1);
+            }}
+            onPageChange={setPage}
+            className="border-t border-slate-100 px-4 py-3 dark:border-slate-800"
+          />
         )}
       </div>
 
