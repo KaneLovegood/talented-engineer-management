@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -6,6 +11,7 @@ import { v7 as uuidv7 } from 'uuid';
 import type { AuthUser } from '../../auth/auth.types';
 import { isRosterCycleType } from '../../cycles/cycle-type';
 import type { StudentApplicationResponse } from '../achievement.types';
+import { isAdmissionCycleType } from '../application-eligibility';
 import {
   canStartAnotherAttempt,
   MAX_APPLICATION_ATTEMPTS_PER_CYCLE,
@@ -90,6 +96,16 @@ export class ApplicationReapplyService {
       allowSupplement: true,
       checkUniqueActiveProgramApplication: true,
     });
+    if (isAdmissionCycleType(cycle.type)) {
+      const currentAssignment = await this.applicationLookups.findCurrentClassAssignment(user.id);
+      if (currentAssignment) {
+        throw new ForbiddenException({
+          code: 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT',
+          message:
+            'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được.',
+        });
+      }
+    }
     if (isRosterCycleType(cycle.type)) {
       throw new ConflictException({
         code: 'ROSTER_APPLICATION_NOT_REAPPLIABLE',

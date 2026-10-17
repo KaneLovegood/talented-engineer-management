@@ -13,6 +13,7 @@ import type { AuthUser } from '../../auth/auth.types';
 import { isRosterCycleType } from '../../cycles/cycle-type';
 import { type EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
 import type { StudentApplicationResponse } from '../achievement.types';
+import { isAdmissionCycleType } from '../application-eligibility';
 import { APPLICATION_SUBMISSION_CHANGED } from '../application-submission';
 import {
   hasSubmittedSuccessfully as hasSubmittedSuccessfullyFor,
@@ -99,6 +100,16 @@ export class ApplicationDraftService {
       allowSupplement: true,
       checkUniqueActiveProgramApplication: true,
     });
+    if (isAdmissionCycleType(cycle.type)) {
+      const currentAssignment = await this.applicationLookups.findCurrentClassAssignment(user.id);
+      if (currentAssignment) {
+        throw new ForbiddenException({
+          code: 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT',
+          message:
+            'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được.',
+        });
+      }
+    }
     const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
     void profile;
     const existing = await this.applicationLookups.findCurrentApplication(cycle._id, user.id);

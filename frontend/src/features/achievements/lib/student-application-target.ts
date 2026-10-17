@@ -21,15 +21,17 @@ export function resolveStudentApplicationTarget(input: {
     }
     const normalizedId = input.id.toLowerCase();
     const match = input.applications.find(
-      (application) => application.id?.toLowerCase() === normalizedId,
+      (application) =>
+        application.id?.toLowerCase() === normalizedId ||
+        application.cycleId?.toLowerCase() === normalizedId,
     );
-    if (!match?.id) {
+    if (!match?.id && !match?.cycleId) {
       return { kind: 'NOT_FOUND' };
     }
     if (match.status === 'DRAFT') {
       return { cycleId: match.cycleId, kind: 'CURRENT' };
     }
-    return { applicationId: match.id, cycleId: match.cycleId, kind: 'HISTORY' };
+    return { applicationId: match.id || match.cycleId, cycleId: match.cycleId, kind: 'HISTORY' };
   }
   if (input.cycleId) {
     return { cycleId: input.cycleId, kind: 'CURRENT' };
