@@ -1,18 +1,8 @@
 'use client';
 
-import {
-  ArrowUpDown,
-  ChevronDown,
-  ChevronUp,
-  Download,
-  Pencil,
-  Plus,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { ArrowUpDown, ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
@@ -37,10 +27,6 @@ export interface MajorStudentsTableProps {
   onPageSizeChange: (pageSize: number) => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
-  onExportExcel: () => void;
-  onOpenImportModal: () => void;
-  onOpenCreateStudentModal: () => void;
-  isExporting: boolean;
 }
 
 type StudentSortField =
@@ -58,10 +44,6 @@ export function MajorStudentsTable({
   onPageSizeChange,
   onEditStudent,
   onDeleteStudent,
-  onExportExcel,
-  onOpenImportModal,
-  onOpenCreateStudentModal,
-  isExporting,
 }: MajorStudentsTableProps) {
   const [sortField, setSortField] = useState<StudentSortField>('studentCode');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -119,28 +101,6 @@ export function MajorStudentsTable({
       {isFetching && (
         <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
       )}
-      <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={onExportExcel}
-            disabled={isExporting || students.length === 0}
-            className="gap-1 text-xs"
-          >
-            <Download className="size-3" />
-            Xuất Excel
-          </Button>
-          <Button variant="outline" size="xs" onClick={onOpenImportModal} className="gap-1 text-xs">
-            <Upload className="size-3" />
-            Import Excel
-          </Button>
-          <Button size="xs" onClick={onOpenCreateStudentModal} className="gap-1 text-xs">
-            <Plus className="size-3" />
-            Thêm sinh viên
-          </Button>
-        </div>
-      </div>
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] border-collapse text-left text-xs sm:text-sm">

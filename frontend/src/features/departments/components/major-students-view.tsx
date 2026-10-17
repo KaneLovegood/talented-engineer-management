@@ -1,10 +1,11 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GraduationCap, Search } from 'lucide-react';
+import { Download, GraduationCap, Plus, Search, Upload } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Input } from '@/components/ui/input';
 
@@ -36,7 +37,7 @@ export function MajorStudentsView({
   const hookQueryClient = useQueryClient();
   const qc = queryClient ?? hookQueryClient;
   const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
-  const [selectedMajorCode, setSelectedMajorCode] = useState<string>('');
+  const [selectedMajorCode, setSelectedMajorCode] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -58,11 +59,12 @@ export function MajorStudentsView({
 
   // Active major determination
   const activeMajor = useMemo(() => {
-    if (selectedMajorCode) {
-      const found = majors.find((m) => m.code === selectedMajorCode);
-      if (found) {
-        return found;
-      }
+    if (selectedMajorCode === 'ALL' || !selectedMajorCode) {
+      return null;
+    }
+    const found = majors.find((m) => m.code === selectedMajorCode);
+    if (found) {
+      return found;
     }
     if (userMajorCodes.length > 0 && !isAllScope && !isFacultyScope) {
       const match = majors.find((m) => userMajorCodes.includes(m.code));
@@ -70,11 +72,12 @@ export function MajorStudentsView({
         return match;
       }
     }
-    return majors[0] ?? null;
+    return null;
   }, [selectedMajorCode, majors, userMajorCodes, isAllScope, isFacultyScope]);
 
   const studentsQuery = useQuery(
     studentsQueryOptions({
+      facultyCode: selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode,
       limit: pageSize,
       majorCode: activeMajor?.code,
       page,
@@ -86,14 +89,23 @@ export function MajorStudentsView({
   const students = studentsData?.items ?? [];
   const pagination = studentsData?.pagination;
 
+  const modalMajor =
+    activeMajor ??
+    (editingStudent?.majorCode
+      ? majors.find((m) => m.code === editingStudent.majorCode)
+      : majors[0]) ??
+    null;
+
   const handleExport = async () => {
-    if (!activeMajor) {
+    const targetMajor = activeMajor ?? majors[0];
+    if (!targetMajor) {
+      toast.info('Không có ngành nào để xuất file');
       return;
     }
     setIsExporting(true);
     try {
-      await exportStudentsExcel(activeMajor.code, activeMajor.name);
-      toast.success('Đã xuất file Excel danh sách sinh viên thành công');
+      await exportStudentsExcel(targetMajor.code, targetMajor.name);
+      toast.success(`Đã xuất file Excel danh sách sinh viên (${targetMajor.name}) thành công`);
     } catch {
       toast.error('Có lỗi xảy ra khi xuất file Excel');
     } finally {
@@ -101,12 +113,30 @@ export function MajorStudentsView({
     }
   };
 
+  const handleOpenCreate = () => {
+    if (!activeMajor && majors.length === 0) {
+      toast.error('Chưa có ngành nào để thêm sinh viên');
+      return;
+    }
+    setEditingStudent(null);
+    setIsStudentModalOpen(true);
+  };
+
+  const handleOpenImport = () => {
+    if (!activeMajor && majors.length === 0) {
+      toast.error('Chưa có ngành nào để import sinh viên');
+      return;
+    }
+    setIsImportModalOpen(true);
+  };
+
   const handleDeleteStudent = async () => {
-    if (!deletingStudent || !activeMajor) {
+    const targetMajorCode = deletingStudent?.majorCode || activeMajor?.code || majors[0]?.code;
+    if (!deletingStudent || !targetMajorCode) {
       return;
     }
     try {
-      await deleteStudent(activeMajor.code, deletingStudent.studentCode);
+      await deleteStudent(targetMajorCode, deletingStudent.studentCode);
       toast.success(`Đã xóa sinh viên ${deletingStudent.studentCode}`);
       qc.invalidateQueries({ queryKey: departmentQueryKeys.students() });
       setDeletingStudent(null);
@@ -118,8 +148,8 @@ export function MajorStudentsView({
 
   return (
     <div className="space-y-4">
-      {/* Top Filter & Major Switcher */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+      {/* Top Filter & Actions Row (Gom tất cả trên 1 hàng) */}
+      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Faculty select for Admin */}
           {isAllScope && (
@@ -129,7 +159,7 @@ export function MajorStudentsView({
                 value={selectedFacultyCode}
                 onChange={(e) => {
                   setSelectedFacultyCode(e.target.value);
-                  setSelectedMajorCode('');
+                  setSelectedMajorCode('ALL');
                   setPage(1);
                 }}
                 className="h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
@@ -144,18 +174,19 @@ export function MajorStudentsView({
             </div>
           )}
 
-          {/* Major Select */}
+          {/* Major Select with Default 'Tất cả ngành' */}
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
             <GraduationCap className="size-4 text-slate-500" />
             <span>Ngành:</span>
             <select
-              value={activeMajor?.code ?? ''}
+              value={selectedMajorCode}
               onChange={(e) => {
                 setSelectedMajorCode(e.target.value);
                 setPage(1);
               }}
               className="h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
+              <option value="ALL">Tất cả ngành</option>
               {majors.map((m) => (
                 <option key={m.code} value={m.code}>
                   {m.name} ({m.code})
@@ -165,18 +196,50 @@ export function MajorStudentsView({
           </div>
         </div>
 
-        {/* Search */}
-        <div className="relative w-full sm:w-60">
-          <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm MSSV, họ tên, lớp..."
-            className="h-8.5 pl-8 text-xs"
-          />
+        {/* Right side: Search + Action Buttons (On the same toolbar) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-56">
+            <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm MSSV, họ tên, lớp..."
+              className="h-8.5 pl-8 text-xs"
+            />
+          </div>
+
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={handleExport}
+            disabled={isExporting || students.length === 0}
+            className="h-8.5 gap-1 text-xs"
+          >
+            <Download className="size-3" />
+            Xuất Excel
+          </Button>
+
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={handleOpenImport}
+            className="h-8.5 gap-1 text-xs"
+          >
+            <Upload className="size-3" />
+            Import Excel
+          </Button>
+
+          <Button
+            size="xs"
+            onClick={handleOpenCreate}
+            className="bg-accent hover:bg-accent-strong h-8.5 gap-1 text-xs font-medium text-white shadow-xs"
+          >
+            <Plus className="size-3" />
+            Thêm sinh viên
+          </Button>
         </div>
       </div>
 
@@ -199,21 +262,14 @@ export function MajorStudentsView({
           setIsStudentModalOpen(true);
         }}
         onDeleteStudent={setDeletingStudent}
-        onExportExcel={handleExport}
-        onOpenImportModal={() => setIsImportModalOpen(true)}
-        onOpenCreateStudentModal={() => {
-          setEditingStudent(null);
-          setIsStudentModalOpen(true);
-        }}
-        isExporting={isExporting}
       />
 
       {/* Modals */}
-      {activeMajor && (
+      {modalMajor && (
         <>
           <StudentModal
             isOpen={isStudentModalOpen}
-            majorCode={activeMajor.code}
+            majorCode={editingStudent?.majorCode || modalMajor.code}
             onClose={() => {
               setIsStudentModalOpen(false);
               setEditingStudent(null);
@@ -226,8 +282,8 @@ export function MajorStudentsView({
 
           <ImportExcelModal
             isOpen={isImportModalOpen}
-            majorCode={activeMajor.code}
-            majorName={activeMajor.name}
+            majorCode={modalMajor.code}
+            majorName={modalMajor.name}
             onClose={() => setIsImportModalOpen(false)}
             onSuccess={() => {
               qc.invalidateQueries({ queryKey: departmentQueryKeys.students() });
