@@ -265,7 +265,7 @@ export function FacultyLecturersView({ isAllScope, queryClient }: FacultyLecture
                   onClick={() => handleSort('code')}
                   className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                 >
-                  Mã GV / Cán bộ {renderSortIcon('code')}
+                  Mã Giảng Viên {renderSortIcon('code')}
                 </th>
                 <th
                   scope="col"

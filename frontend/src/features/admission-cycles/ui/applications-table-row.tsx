@@ -44,6 +44,7 @@ export interface ApplicationsTableRowProps {
   onOpenLetter: (app: any) => void;
   onOpenPlan: (app: any) => void;
   onUpdatePaperApp: (app: any) => void;
+  showStatusColumn?: boolean;
 }
 
 export function ApplicationsTableRow({
@@ -64,6 +65,7 @@ export function ApplicationsTableRow({
   onOpenLetter,
   onOpenPlan,
   onUpdatePaperApp,
+  showStatusColumn = true,
 }: ApplicationsTableRowProps) {
   const isPaper = Boolean(app.isPaperSubmission);
   const isPaperReceived = Boolean(app.paperReceivedAt);
@@ -205,67 +207,69 @@ export function ApplicationsTableRow({
         )}
       </td>
 
-      {/* Trạng thái */}
-      <td className="px-4 py-3.5 text-center whitespace-nowrap">
-        {isCriterionMode ? (
-          <span
-            className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
-              const st =
-                criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING';
-              if (st === 'APPROVED') {
-                return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
-              }
-              if (st === 'NEEDS_SUPPLEMENT') {
-                return 'border border-amber-200 bg-amber-50 text-amber-700';
-              }
-              if (st === 'REJECTED') {
-                return 'border border-rose-200 bg-rose-50 text-rose-700';
-              }
-              return 'border border-blue-200 bg-blue-50 text-blue-700';
-            })()}`}
-          >
-            {criterionReviewStatusLabel(
-              criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING',
-            )}
-          </span>
-        ) : (
-          <div className="inline-flex flex-col items-center gap-1">
+      {/* Trạng thái: chỉ hiển thị khi không phải tab Chờ duyệt */}
+      {showStatusColumn && (
+        <td className="px-4 py-3.5 text-center whitespace-nowrap">
+          {isCriterionMode ? (
             <span
-              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                statusClassNames[
-                  app.outcomeStatus === 'CLASS_ASSIGNED' ? 'CLASS_ASSIGNED' : app.status
-                ] || 'border border-slate-200 bg-slate-100 text-slate-600'
-              }`}
+              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
+                const st =
+                  criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING';
+                if (st === 'APPROVED') {
+                  return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
+                }
+                if (st === 'NEEDS_SUPPLEMENT') {
+                  return 'border border-amber-200 bg-amber-50 text-amber-700';
+                }
+                if (st === 'REJECTED') {
+                  return 'border border-rose-200 bg-rose-50 text-rose-700';
+                }
+                return 'border border-blue-200 bg-blue-50 text-blue-700';
+              })()}`}
             >
-              {app.outcomeStatus === 'CLASS_ASSIGNED'
-                ? statusDisplayNames.CLASS_ASSIGNED
-                : `${statusDisplayNames[app.status] || app.status}${
-                    app.outcomeStatus
-                      ? ` · ${statusDisplayNames[app.outcomeStatus] || app.outcomeStatus}`
-                      : ''
-                  }`}
+              {criterionReviewStatusLabel(
+                criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING',
+              )}
             </span>
-            {app.requiresCriteriaResubmission && (
-              <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
-                Cần nộp lại tiêu chí
-              </span>
-            )}
-            {(app.resubmitCount ?? 0) > 0 && (
+          ) : (
+            <div className="inline-flex flex-col items-center gap-1">
               <span
-                title={`Sinh viên đã sửa và nộp lại hồ sơ này ${app.resubmitCount} lần${
-                  app.lastResubmittedAt
-                    ? `, lần cuối lúc ${formatDateTime(app.lastResubmittedAt)}`
-                    : ''
-                }.`}
-                className="rounded border border-violet-200 bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-800"
+                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  statusClassNames[
+                    app.outcomeStatus === 'CLASS_ASSIGNED' ? 'CLASS_ASSIGNED' : app.status
+                  ] || 'border border-slate-200 bg-slate-100 text-slate-600'
+                }`}
               >
-                Nộp lại
-                {(app.resubmitCount ?? 0) > 1 ? ` ×${app.resubmitCount}` : ''}
+                {app.outcomeStatus === 'CLASS_ASSIGNED'
+                  ? statusDisplayNames.CLASS_ASSIGNED
+                  : `${statusDisplayNames[app.status] || app.status}${
+                      app.outcomeStatus
+                        ? ` · ${statusDisplayNames[app.outcomeStatus] || app.outcomeStatus}`
+                        : ''
+                    }`}
               </span>
-            )}
-          </div>
-        )}
-      </td>
+              {app.requiresCriteriaResubmission && (
+                <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                  Cần nộp lại tiêu chí
+                </span>
+              )}
+              {(app.resubmitCount ?? 0) > 0 && (
+                <span
+                  title={`Sinh viên đã sửa và nộp lại hồ sơ này ${app.resubmitCount} lần${
+                    app.lastResubmittedAt
+                      ? `, lần cuối lúc ${formatDateTime(app.lastResubmittedAt)}`
+                      : ''
+                  }.`}
+                  className="rounded border border-violet-200 bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-800"
+                >
+                  Nộp lại
+                  {(app.resubmitCount ?? 0) > 1 ? ` ×${app.resubmitCount}` : ''}
+                </span>
+              )}
+            </div>
+          )}
+        </td>
+      )}
 
       {/* Thao tác */}
       <td className="px-4 py-3.5 text-center whitespace-nowrap">

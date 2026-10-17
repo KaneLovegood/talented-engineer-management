@@ -39,8 +39,12 @@ export function StudyPlanDocument({
     <article
       id="kstn-study-plan-document"
       spellCheck={false}
-      className="mx-auto max-w-[680px] border border-slate-300 bg-white p-6 text-slate-900 shadow-md sm:p-10 print:m-0 print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
-      style={{ fontFamily: '"Times New Roman", Times, serif' }}
+      className="kstn-a4-paper mx-auto w-full max-w-[794px] bg-white p-8 text-slate-900 shadow-xl sm:p-12 print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
+      style={{
+        boxSizing: 'border-box',
+        fontFamily: '"Times New Roman", Times, serif',
+        minHeight: '1123px',
+      }}
     >
       {/* Quốc hiệu & Tiêu ngữ */}
       <div className="text-center">

@@ -267,9 +267,11 @@ export function CycleApplicationsTable({
                     {renderTableSortIcon('score')}
                   </button>
                 </th>
-                <th scope="col" className="w-44 px-4 py-3.5 text-center">
-                  Trạng thái
-                </th>
+                {appListTab !== 'PENDING' && (
+                  <th scope="col" className="w-44 px-4 py-3.5 text-center">
+                    Trạng thái
+                  </th>
+                )}
                 <th scope="col" className="w-24 px-4 py-3.5 text-center">
                   Thao tác
                 </th>
@@ -278,13 +280,19 @@ export function CycleApplicationsTable({
             <tbody className="divide-y divide-slate-100">
               {visibleApps.length === 0 && (reviewerAppsIsPending || isPageLoading) ? (
                 <TableRowsSkeleton
-                  columns={7 + (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)}
+                  columns={
+                    (appListTab !== 'PENDING' ? 7 : 6) +
+                    (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)
+                  }
                   rows={effectivePageSize}
                 />
               ) : visibleApps.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7 + (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)}
+                    colSpan={
+                      (appListTab !== 'PENDING' ? 7 : 6) +
+                      (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)
+                    }
                     className="p-12 text-center text-slate-400"
                   >
                     <FileText className="mx-auto size-10 text-slate-400" />
@@ -306,6 +314,7 @@ export function CycleApplicationsTable({
                   <CycleApplicationRow
                     key={app.id}
                     app={app}
+                    showStatusColumn={appListTab !== 'PENDING'}
                     canConfirmApp={canConfirmApp}
                     confirmActionLabel={confirmActionLabel}
                     criterionDisplayFields={criterionDisplayFields}
