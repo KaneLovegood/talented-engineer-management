@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
   getUser,
@@ -21,6 +21,7 @@ export const usersQueryKeys = {
 
 export function usersQueryOptions(query: ListUsersQuery = {}) {
   return queryOptions({
+    placeholderData: keepPreviousData,
     queryKey: usersQueryKeys.list(query),
     queryFn: () => listUsers(query),
     staleTime: 30_000,
@@ -56,6 +57,7 @@ export function paginatedCoordinatorsQueryOptions(
   enabled = true,
 ) {
   return queryOptions({
+    placeholderData: keepPreviousData,
     queryKey: [...usersQueryKeys.coordinators(), query],
     queryFn: () => listPaginatedCoordinators(query),
     enabled,

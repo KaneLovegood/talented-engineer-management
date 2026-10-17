@@ -240,6 +240,7 @@ export function MajorStudentsView({
         activeMajor={activeMajor}
         students={students}
         isLoading={studentsQuery.isLoading}
+        isFetching={studentsQuery.isFetching}
         pagination={pagination}
         page={page}
         pageSize={pageSize}

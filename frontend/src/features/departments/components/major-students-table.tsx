@@ -14,6 +14,7 @@ import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import type { Major, Student } from '../types/departments.types';
 
@@ -21,6 +22,7 @@ export interface MajorStudentsTableProps {
   activeMajor: Major | null;
   students: Student[];
   isLoading: boolean;
+  isFetching?: boolean;
   pagination?: {
     hasNextPage: boolean;
     hasPreviousPage: boolean;
@@ -48,6 +50,7 @@ export function MajorStudentsTable({
   activeMajor,
   students,
   isLoading,
+  isFetching,
   pagination,
   page,
   pageSize,
@@ -108,7 +111,14 @@ export function MajorStudentsTable({
   }, [students, sortField, sortDirection]);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div
+      className={`relative overflow-hidden rounded-lg border border-slate-200 bg-white transition-opacity duration-200 dark:border-slate-800 dark:bg-slate-900 ${
+        isFetching ? 'opacity-90' : 'opacity-100'
+      }`}
+    >
+      {isFetching && (
+        <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
+      )}
       <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40">
         <div>
           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -201,12 +211,8 @@ export function MajorStudentsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {isLoading ? (
-              <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-400">
-                  Đang tải danh sách sinh viên...
-                </td>
-              </tr>
+            {isLoading && students.length === 0 ? (
+              <TableRowsSkeleton columns={9} rows={pageSize} />
             ) : sortedStudents.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-8 text-center text-slate-400">

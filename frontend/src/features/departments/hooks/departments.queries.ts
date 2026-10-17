@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import { getFaculties, getLecturers, getMajors, getStudents } from '../api/departments.api';
 import type { ListLecturersParams, ListStudentsParams } from '../types/departments.types';
@@ -27,12 +27,14 @@ export const majorsQueryOptions = (facultyCode?: string) =>
 
 export const lecturersQueryOptions = (params: ListLecturersParams = {}) =>
   queryOptions({
+    placeholderData: keepPreviousData,
     queryFn: () => getLecturers(params),
     queryKey: departmentQueryKeys.lecturers(params),
   });
 
 export const studentsQueryOptions = (params: ListStudentsParams = {}) =>
   queryOptions({
+    placeholderData: keepPreviousData,
     queryFn: () => getStudents(params),
     queryKey: departmentQueryKeys.students(params),
   });

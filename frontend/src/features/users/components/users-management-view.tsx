@@ -21,7 +21,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
@@ -580,70 +580,77 @@ export function UsersManagementView() {
           </section>
 
           {/* Table Card: Rounded 14px, fixed max-height (560px), sticky header */}
-          <div className="overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs">
-            {usersQuery.isLoading && (
-              <TableSkeleton label="Đang tải danh sách tài khoản..." rows={limit} />
+          <div
+            className={`relative overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs transition-opacity duration-200 ${
+              usersQuery.isFetching ? 'opacity-90' : 'opacity-100'
+            }`}
+          >
+            {usersQuery.isFetching && (
+              <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
             )}
-
-            {!usersQuery.isLoading && items.length === 0 && (
-              <EmptyState
-                icon={<Users className="size-6" />}
-                title="Không tìm thấy tài khoản"
-                description="Thử thay đổi bộ lọc tìm kiếm hoặc tạo tài khoản mới."
-              />
-            )}
-
-            {!usersQuery.isLoading && items.length > 0 && (
-              <div className="max-h-[560px] overflow-auto">
-                <table className="w-full min-w-[860px] text-left text-sm">
-                  <thead className="sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
+            <div className="max-h-[560px] overflow-auto">
+              <table className="w-full min-w-[860px] text-left text-sm">
+                <thead className="sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
+                  <tr>
+                    <th className="px-6 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('code')}
+                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                      >
+                        <span>Mã định danh</span>
+                        {renderSortIcon('code')}
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('name')}
+                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                      >
+                        <span>Người dùng</span>
+                        {renderSortIcon('name')}
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('role')}
+                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                      >
+                        <span>Vai trò</span>
+                        {renderSortIcon('role')}
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5 whitespace-nowrap">Phạm vi gán</th>
+                    <th className="px-6 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('status')}
+                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                      >
+                        <span>Trạng thái</span>
+                        {renderSortIcon('status')}
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5 text-right whitespace-nowrap">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {usersQuery.isLoading && items.length === 0 ? (
+                    <TableRowsSkeleton columns={6} rows={limit} />
+                  ) : items.length === 0 ? (
                     <tr>
-                      <th className="px-6 py-3.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleSort('code')}
-                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
-                        >
-                          <span>Mã định danh</span>
-                          {renderSortIcon('code')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleSort('name')}
-                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
-                        >
-                          <span>Người dùng</span>
-                          {renderSortIcon('name')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleSort('role')}
-                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
-                        >
-                          <span>Vai trò</span>
-                          {renderSortIcon('role')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">Phạm vi gán</th>
-                      <th className="px-6 py-3.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleSort('status')}
-                          className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
-                        >
-                          <span>Trạng thái</span>
-                          {renderSortIcon('status')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3.5 text-right whitespace-nowrap">Thao tác</th>
+                      <td colSpan={6} className="py-12 text-center text-slate-400">
+                        <EmptyState
+                          icon={<Users className="size-6" />}
+                          title="Không tìm thấy tài khoản"
+                          description="Thử thay đổi bộ lọc tìm kiếm hoặc tạo tài khoản mới."
+                        />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {sortedItems.map((item) => {
+                  ) : (
+                    sortedItems.map((item) => {
                       const roleConfig = ROLE_BADGE_CONFIG[item.role] ?? {
                         badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
                         dotStyle: 'bg-slate-400',
@@ -748,11 +755,11 @@ export function UsersManagementView() {
                           </td>
                         </tr>
                       );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
 
             {/* Table Footer: Rows per page (10, 20, 50) + Pagination */}
             <div className="flex flex-col gap-3 border-t border-[#E4E8EF] bg-slate-50/50 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">

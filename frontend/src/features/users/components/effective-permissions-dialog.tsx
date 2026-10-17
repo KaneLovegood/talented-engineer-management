@@ -16,7 +16,7 @@ import {
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { userEffectivePermissionsQueryOptions } from '@/features/roles/hooks/roles.queries';
 
 import type { User } from '../types/users.types';
@@ -258,41 +258,54 @@ export function EffectivePermissionsDialog({
               </div>
             )}
 
-            {isLoading ? (
-              <TableSkeleton rows={5} />
-            ) : permissions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
-                Vai trò này hiện chưa được cấu hình quyền hạn nào trong ma trận phân quyền.
-              </div>
-            ) : filteredPermissions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                <p className="font-semibold text-slate-700">Không tìm thấy quyền hạn phù hợp</p>
-                <p className="mt-1 text-slate-400">
-                  Không có quyền nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={resetFilters}
-                  className="mt-3 h-7 gap-1 rounded-md text-xs font-medium text-slate-700"
-                >
-                  <RotateCcw className="size-3" />
-                  <span>Đặt lại bộ lọc</span>
-                </Button>
-              </div>
-            ) : (
-              <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-600 uppercase">
-                      <th className="px-4 py-2.5">Tài nguyên / Quyền hạn</th>
-                      <th className="px-3 py-2.5">Hành động</th>
-                      <th className="px-4 py-2.5 text-right">Phạm vi</th>
+            <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-600 uppercase">
+                    <th className="px-4 py-2.5">Tài nguyên / Quyền hạn</th>
+                    <th className="px-3 py-2.5">Hành động</th>
+                    <th className="px-4 py-2.5 text-right">Phạm vi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {isLoading ? (
+                    <TableRowsSkeleton
+                      columns={[
+                        { header: 'Tài nguyên' },
+                        { header: 'Hành động', align: 'center' },
+                        { header: 'Phạm vi', align: 'right' },
+                      ]}
+                      rows={5}
+                    />
+                  ) : permissions.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="p-8 text-center text-sm text-slate-500">
+                        Vai trò này hiện chưa được cấu hình quyền hạn nào trong ma trận phân quyền.
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredPermissions.map((p) => {
+                  ) : filteredPermissions.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="p-6 text-center text-xs text-slate-500">
+                        <p className="font-semibold text-slate-700">
+                          Không tìm thấy quyền hạn phù hợp
+                        </p>
+                        <p className="mt-1 text-slate-400">
+                          Không có quyền nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={resetFilters}
+                          className="mt-3 h-7 gap-1 rounded-md text-xs font-medium text-slate-700"
+                        >
+                          <RotateCcw className="size-3" />
+                          <span>Đặt lại bộ lọc</span>
+                        </Button>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredPermissions.map((p) => {
                       const scopeBadge = SCOPE_BADGES[p.scope] || SCOPE_BADGES.ALL;
                       return (
                         <tr key={p.permissionCode} className="bg-surface">
@@ -318,11 +331,11 @@ export function EffectivePermissionsDialog({
                           </td>
                         </tr>
                       );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 

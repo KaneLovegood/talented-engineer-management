@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
   getMyClass,
@@ -42,6 +42,7 @@ export const programsQueryOptions = () =>
 
 export const paginatedProgramsQueryOptions = (params: ListProgramsParams = {}) =>
   queryOptions({
+    placeholderData: keepPreviousData,
     queryFn: () => getPaginatedPrograms(params),
     queryKey: ['programs', 'paginated', params] as const,
   });
@@ -74,6 +75,7 @@ export const classStudentsQueryOptions = (
 ) =>
   queryOptions({
     enabled: enabled && Boolean(programId) && Boolean(classId),
+    placeholderData: keepPreviousData,
     queryFn: () => listClassStudents(programId, classId, params),
     queryKey: programQueryKeys.classStudents(programId, classId, params),
   });
@@ -95,6 +97,7 @@ export const myClassQueryOptions = (enabled = true) =>
 export const myClassMembersQueryOptions = (params?: ListClassStudentsParams, enabled = true) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: () => listMyClassMembers(params),
     queryKey: programQueryKeys.myClassMembers(params),
   });

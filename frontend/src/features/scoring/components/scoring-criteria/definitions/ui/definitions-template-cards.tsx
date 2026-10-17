@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
 import type { CriterionTemplateResponse } from '@/features/scoring/types/scoring.types';
 
@@ -56,7 +56,61 @@ export function DefinitionsTemplatesGrid({
   onResetFilters: () => void;
 }) {
   if (isLoading) {
-    return <TableSkeleton rows={4} label="Đang tải danh sách mẫu..." />;
+    if (isSplit) {
+      return (
+        <div className="space-y-2.5">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="size-8 rounded-lg" />
+                  <div className="space-y-1">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+                <Skeleton className="h-4 w-16 rounded-full" />
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div
+            key={i}
+            className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+          >
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="size-9 rounded-xl" />
+                  <div className="space-y-1">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                </div>
+                <Skeleton className="h-5 w-20 rounded-full" />
+              </div>
+              <div className="mt-4 space-y-1.5">
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-4/5" />
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-6 w-16 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
   }
   if (error) {
     return (

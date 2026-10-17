@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { updateProgramStatus } from '@/features/programs/api/programs.api';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
@@ -459,59 +459,105 @@ export function ProgramsView() {
         )}
 
         {/* Program Table View (Minimalist Design) */}
-        {isLoading && <TableSkeleton rows={5} label="Đang tải danh sách chương trình..." />}
-
-        {!isLoading && programs.length > 0 && (
-          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/70 text-[13px] font-medium tracking-[0.03em] text-slate-500 uppercase">
+        <div
+          className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
+            programsQuery.isFetching ? 'opacity-90' : 'opacity-100'
+          }`}
+        >
+          {programsQuery.isFetching && (
+            <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50/70 text-[13px] font-medium tracking-[0.03em] text-slate-500 uppercase">
+                <tr>
+                  <th scope="col" className="w-12 px-4 py-3 text-center">
+                    STT
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('code')}
+                    className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Mã {renderSortIcon('code')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('name')}
+                    className="group min-w-[200px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Tên chương trình {renderSortIcon('name')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('major')}
+                    className="group min-w-[180px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Ngành {renderSortIcon('major')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('cohort')}
+                    className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Khóa {renderSortIcon('cohort')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('status')}
+                    className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                  >
+                    Trạng thái {renderSortIcon('status')}
+                  </th>
+                  <th scope="col" className="w-36 px-4 py-3 text-right">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {isLoading && programs.length === 0 ? (
+                  <TableRowsSkeleton columns={7} rows={ITEMS_PER_PAGE} />
+                ) : programs.length === 0 ? (
                   <tr>
-                    <th scope="col" className="w-12 px-4 py-3 text-center">
-                      STT
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('code')}
-                      className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Mã {renderSortIcon('code')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('name')}
-                      className="group min-w-[200px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Tên chương trình {renderSortIcon('name')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('major')}
-                      className="group min-w-[180px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Ngành {renderSortIcon('major')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('cohort')}
-                      className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Khóa {renderSortIcon('cohort')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('status')}
-                      className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Trạng thái {renderSortIcon('status')}
-                    </th>
-                    <th scope="col" className="w-36 px-4 py-3 text-right">
-                      Thao tác
-                    </th>
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
+                      <div className="flex flex-col items-center justify-center p-6 text-center">
+                        <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
+                          <GraduationCap aria-hidden="true" className="size-6" />
+                        </span>
+                        <h2 className="font-heading mt-4 text-base font-semibold text-slate-900">
+                          {isFilterActive ? 'Không có chương trình phù hợp' : emptyStateTitles[tab]}
+                        </h2>
+                        <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
+                          {isFilterActive
+                            ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
+                            : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
+                        </p>
+                        {isFilterActive ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleResetFilters}
+                            className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            <RotateCcw className="size-3.5" />
+                            Xóa bộ lọc
+                          </Button>
+                        ) : canCreateProgram ? (
+                          <div className="mt-4">
+                            <Button
+                              nativeButton={false}
+                              render={<Link href="/dashboard/programs/new" />}
+                              className="bg-accent hover:bg-accent-strong text-white"
+                            >
+                              <Plus className="mr-1.5 size-4" /> Thêm chương trình ngay
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sortedPrograms.map((program, index) => {
+                ) : (
+                  sortedPrograms.map((program, index) => {
                     const isActive = program.status === 'ACTIVE';
                     const isDraft = program.status === 'DRAFT';
                     const isInactive = program.status === 'INACTIVE';
@@ -710,60 +756,22 @@ export function ProgramsView() {
                         </td>
                       </tr>
                     );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination Footer */}
-            {totalPages > 1 && (
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onPageChange={(newPage) => setPage(newPage)}
-                variant="bordered"
-              />
-            )}
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
 
-        {/* Empty State */}
-        {!isLoading && programs.length === 0 && (
-          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
-            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
-              <GraduationCap aria-hidden="true" className="size-6" />
-            </span>
-            <h2 className="font-heading mt-4 text-lg font-semibold text-slate-900">
-              {isFilterActive ? 'Không có chương trình phù hợp' : emptyStateTitles[tab]}
-            </h2>
-            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
-              {isFilterActive
-                ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
-                : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
-            </p>
-            {isFilterActive ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleResetFilters}
-                className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <RotateCcw className="size-3.5" />
-                Xóa bộ lọc
-              </Button>
-            ) : canCreateProgram ? (
-              <div className="mt-4">
-                <Button
-                  nativeButton={false}
-                  render={<Link href="/dashboard/programs/new" />}
-                  className="bg-accent hover:bg-accent-strong text-white"
-                >
-                  <Plus className="mr-1.5 size-4" /> Thêm chương trình ngay
-                </Button>
-              </div>
-            ) : null}
-          </section>
-        )}
+          {/* Pagination Footer */}
+          {totalPages > 1 && (
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={(newPage) => setPage(newPage)}
+              variant="bordered"
+            />
+          )}
+        </div>
       </div>
     </main>
   );

@@ -21,15 +21,42 @@ export function getAdmissionCycleStatusOptions(status: AdmissionCycleStatus) {
   }));
 }
 
+export function IntakePausedBadge({
+  variant = 'pill',
+  className = '',
+}: {
+  className?: string;
+  variant?: 'pill' | 'dot';
+}) {
+  return (
+    <span
+      className={
+        variant === 'dot'
+          ? `inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-amber-700 ${className}`
+          : `inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 ${className}`
+      }
+    >
+      <span className="size-1.5 rounded-full bg-amber-500" />
+      Tạm dừng nhận hồ sơ
+    </span>
+  );
+}
+
 export function AdmissionCycleStatusBadge({
   status,
+  intakePaused,
   variant = 'pill',
   className = '',
 }: {
   className?: string;
   status: AdmissionCycleStatus;
+  intakePaused?: boolean;
   variant?: 'pill' | 'dot';
 }) {
+  if (status === 'IN_PROGRESS' && intakePaused) {
+    return <IntakePausedBadge variant={variant} className={className} />;
+  }
+
   const colors = (
     {
       DRAFT: ['border-amber-200/80 bg-amber-50 text-amber-700', 'bg-amber-500'],
@@ -51,17 +78,6 @@ export function AdmissionCycleStatusBadge({
         className={`size-1.5 rounded-full ${colors[1]} ${status === 'IN_PROGRESS' ? 'animate-pulse' : ''}`}
       />
       {ADMISSION_CYCLE_STATUS_LABELS[status] ?? status}
-    </span>
-  );
-}
-
-export function IntakePausedBadge({ className = '' }: { className?: string }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 ${className}`}
-    >
-      <span className="size-1.5 rounded-full bg-amber-500" />
-      Tạm dừng nhận hồ sơ
     </span>
   );
 }
