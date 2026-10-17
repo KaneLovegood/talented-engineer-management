@@ -80,8 +80,12 @@ const RESOURCE_INFO: Record<string, { label: string; description: string }> = {
     description: 'Danh sách ngành đào tạo và sinh viên theo ngành',
   },
   SYSTEM_CONFIG: {
-    label: 'Cấu hình hệ thống & SEO',
-    description: 'Cấu hình thông tin hệ thống, giao diện, SEO metadata và trang hướng dẫn',
+    label: 'Cấu hình hệ thống',
+    description: 'Cấu hình thông tin trường, hệ thống, giao diện và trang hướng dẫn',
+  },
+  SEO_CONFIG: {
+    label: 'Quản lý SEO',
+    description: 'Cấu hình SEO metadata, thẻ meta mạng xã hội và công cụ phân tích',
   },
   USER: {
     label: 'Quản lý tài khoản',
@@ -101,8 +105,9 @@ const RESOURCE_MENU_ORDER: Record<string, number> = {
   FACULTY: 5,
   MAJOR: 6,
   SYSTEM_CONFIG: 7,
-  USER: 8,
-  ROLE: 9,
+  SEO_CONFIG: 8,
+  USER: 9,
+  ROLE: 10,
 };
 
 const SCOPE_LABELS: Record<RbacScope, { label: string; desc: string }> = {
@@ -243,7 +248,7 @@ export function PermissionMatrixView() {
       }
     }
 
-    // Always ensure FACULTY, MAJOR and SYSTEM_CONFIG are available in matrix
+    // Always ensure FACULTY, MAJOR, SYSTEM_CONFIG and SEO_CONFIG are available in matrix
     if (!map.has('FACULTY')) {
       map.set('FACULTY', {
         label: RESOURCE_INFO.FACULTY.label,
@@ -264,6 +269,14 @@ export function PermissionMatrixView() {
       map.set('SYSTEM_CONFIG', {
         label: RESOURCE_INFO.SYSTEM_CONFIG.label,
         description: RESOURCE_INFO.SYSTEM_CONFIG.description,
+        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
+      });
+    }
+
+    if (!map.has('SEO_CONFIG')) {
+      map.set('SEO_CONFIG', {
+        label: RESOURCE_INFO.SEO_CONFIG.label,
+        description: RESOURCE_INFO.SEO_CONFIG.description,
         actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
       });
     }
@@ -338,7 +351,7 @@ export function PermissionMatrixView() {
   const categorizedResources = useMemo(() => {
     const PROGRAM_RESOURCES = new Set(['PROGRAM', 'PROGRAM_CYCLE', 'CRITERIA', 'COORDINATOR']);
     const ACADEMIC_UNIT_RESOURCES = new Set(['FACULTY', 'MAJOR']);
-    const CONFIG_RESOURCES = new Set(['SYSTEM_CONFIG']);
+    const CONFIG_RESOURCES = new Set(['SYSTEM_CONFIG', 'SEO_CONFIG']);
     const programList: typeof dynamicResources = [];
     const academicUnitList: typeof dynamicResources = [];
     const configList: typeof dynamicResources = [];

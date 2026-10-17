@@ -124,7 +124,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/seo-config',
-    requiredPermission: 'SYSTEM_CONFIG_READ',
+    requiredPermission: 'SEO_CONFIG_READ',
     roles: STAFF_ROLES,
   },
   {

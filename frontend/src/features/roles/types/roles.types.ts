@@ -12,9 +12,10 @@ export const RBAC_RESOURCES = [
   'COORDINATOR',
   'FACULTY',
   'MAJOR',
+  'SYSTEM_CONFIG',
+  'SEO_CONFIG',
   'USER',
   'ROLE',
-  'SYSTEM_CONFIG',
 ] as const;
 export type RbacResource = (typeof RBAC_RESOURCES)[number];
 

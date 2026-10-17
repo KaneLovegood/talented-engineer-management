@@ -12,7 +12,10 @@ export type RbacResource =
   | 'COORDINATOR'
   | 'USER'
   | 'ROLE'
-  | 'SYSTEM_CONFIG';
+  | 'SYSTEM_CONFIG'
+  | 'SEO_CONFIG'
+  | 'FACULTY'
+  | 'MAJOR';
 
 export interface ResourceContext {
   facultyCode?: string;

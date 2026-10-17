@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { RequireAnyPermission } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { SystemConfigService } from './system-config.service';
@@ -20,7 +20,7 @@ export class SystemConfigController {
 
   @ApiBearerAuth('bearer-auth')
   @Put()
-  @RequirePermission('SYSTEM_CONFIG_UPDATE')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE', 'SEO_CONFIG_UPDATE')
   @ApiOperation({ summary: 'Cập nhật cấu hình hệ thống, SEO và hướng dẫn' })
   async updateConfig(@Body() dto: UpdateSystemConfigDto) {
     return this.configService.updateConfig(dto);

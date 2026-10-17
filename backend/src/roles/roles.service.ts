@@ -154,6 +154,39 @@ export class RolesService implements OnModuleInit {
       await r.save();
     }
 
+    // Ensure roles with SYSTEM_CONFIG permissions receive SEO_CONFIG
+    const sysConfigPerms = await this.rolePermissionModel
+      .find({ permissionCode: { $regex: /^SYSTEM_CONFIG_/ } })
+      .lean()
+      .exec();
+    for (const p of sysConfigPerms) {
+      const action = p.permissionCode.replace('SYSTEM_CONFIG_', '');
+      await this.rolePermissionModel.updateOne(
+        { roleCode: p.roleCode, permissionCode: `SEO_CONFIG_${action}` },
+        { $setOnInsert: { scope: p.scope, scopes: p.scopes } },
+        { upsert: true },
+      );
+    }
+
+    const rolesWithSysConfig = await this.roleModel.find({
+      'permissions.permissionCode': { $regex: /^SYSTEM_CONFIG_/ },
+    });
+    for (const r of rolesWithSysConfig) {
+      const perms = r.permissions || [];
+      const hasSeo = perms.some((p) => p.permissionCode.startsWith('SEO_CONFIG_'));
+      if (!hasSeo) {
+        const added = perms
+          .filter((p) => p.permissionCode.startsWith('SYSTEM_CONFIG_'))
+          .map((p) => ({
+            permissionCode: p.permissionCode.replace('SYSTEM_CONFIG_', 'SEO_CONFIG_'),
+            scope: p.scope,
+            scopes: p.scopes,
+          }));
+        r.permissions = [...perms, ...added];
+        await r.save();
+      }
+    }
+
     // Clean up obsolete permissions not present in SYSTEM_PERMISSIONS
     const validCodes = SYSTEM_PERMISSIONS.map((p) => p.code);
     await this.permissionModel.deleteMany({ code: { $nin: validCodes } });
