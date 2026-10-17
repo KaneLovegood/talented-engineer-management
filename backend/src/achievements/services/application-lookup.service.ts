@@ -192,11 +192,17 @@ export class ApplicationLookupService {
     if (isAdmissionCycleType(cycle.type)) {
       const currentAssignment = await this.findCurrentClassAssignment(user.id);
       if (currentAssignment) {
-        throw new ForbiddenException({
-          code: 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT',
-          message:
-            'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được.',
+        const hasApplication = await this.applicationModel.exists({
+          evaluationCycleId: cycle._id,
+          studentId: user.id,
         });
+        if (!hasApplication && !options?.allowClosed) {
+          throw new ForbiddenException({
+            code: 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT',
+            message:
+              'Bạn đang có lớp KSTN nên không thể nộp hồ sơ xét tuyển đầu vào. Hồ sơ lịch sử vẫn xem được.',
+          });
+        }
       }
     }
     if (options?.checkUniqueActiveProgramApplication) {
