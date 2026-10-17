@@ -1,5 +1,9 @@
+import { Readable } from 'node:stream';
+
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { Model } from 'mongoose';
 
+import type { MinioStorageService } from '../storage/minio-storage.service';
 import type { SystemConfigDocument } from './schemas/system-config.schema';
 import { SystemConfigService } from './system-config.service';
 
@@ -10,21 +14,38 @@ interface MockConfigModel {
 
 interface MockConfigDocument {
   _id: string;
+  ogImageStorageKey?: string;
   save: jest.Mock;
   shortName?: string;
+  sitemapEnabled?: boolean;
   systemName: string;
 }
 
 describe('SystemConfigService', () => {
   let service: SystemConfigService;
   let mockConfigModel: MockConfigModel;
+  let mockMinioStorageService: {
+    deleteFile: jest.Mock;
+    getFileStream: jest.Mock;
+    isEnabled: jest.Mock;
+    uploadFile: jest.Mock;
+  };
 
   beforeEach(() => {
     mockConfigModel = {
       create: jest.fn(),
       findOne: jest.fn(),
     };
-    service = new SystemConfigService(mockConfigModel as unknown as Model<SystemConfigDocument>);
+    mockMinioStorageService = {
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+      getFileStream: jest.fn(),
+      isEnabled: jest.fn().mockReturnValue(true),
+      uploadFile: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new SystemConfigService(
+      mockConfigModel as unknown as Model<SystemConfigDocument>,
+      mockMinioStorageService as unknown as MinioStorageService,
+    );
   });
 
   describe('getConfig', () => {
@@ -97,7 +118,7 @@ describe('SystemConfigService', () => {
       expect(result).toBe(createdConfig);
     });
 
-    it('updates SMTP configuration fields correctly', async () => {
+    it('updates sitemap configuration fields correctly', async () => {
       const existingConfig: MockConfigDocument & Record<string, unknown> = {
         _id: 'config-1',
         save: jest.fn().mockResolvedValue(true),
@@ -108,22 +129,84 @@ describe('SystemConfigService', () => {
       });
 
       const dto = {
-        smtpFromEmail: 'kstn@iuh.edu.vn',
-        smtpFromName: 'Hội đồng KSTN',
-        smtpHost: 'smtp.gmail.com',
-        smtpPassword: 'secretpassword',
-        smtpPort: 465,
-        smtpSecure: true,
-        smtpUser: 'kstn@iuh.edu.vn',
+        sitemapChangeFreq: 'daily',
+        sitemapCustomUrls: '/admissions',
+        sitemapEnabled: false,
+        sitemapPriority: 0.7,
       };
 
       const result = await service.updateConfig(dto);
       expect(result).toBe(existingConfig);
-      expect(existingConfig.smtpHost).toBe('smtp.gmail.com');
-      expect(existingConfig.smtpPort).toBe(465);
-      expect(existingConfig.smtpSecure).toBe(true);
-      expect(existingConfig.smtpUser).toBe('kstn@iuh.edu.vn');
+      expect(existingConfig.sitemapEnabled).toBe(false);
+      expect(existingConfig.sitemapChangeFreq).toBe('daily');
+      expect(existingConfig.sitemapPriority).toBe(0.7);
+      expect(existingConfig.sitemapCustomUrls).toBe('/admissions');
       expect(existingConfig.save).toHaveBeenCalled();
+    });
+  });
+
+  describe('uploadOgImage', () => {
+    it('rejects unsupported mime types', async () => {
+      await expect(
+        service.uploadOgImage({
+          mimetype: 'application/pdf',
+          originalname: 'document.pdf',
+          path: '/tmp/doc.pdf',
+          size: 1024,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('uploads valid image to minio and updates config', async () => {
+      const existingConfig: MockConfigDocument & Record<string, unknown> = {
+        _id: 'config-1',
+        ogImageStorageKey: 'system-assets/old.png',
+        save: jest.fn().mockResolvedValue(true),
+        systemName: 'IUH KSTN',
+      };
+      mockConfigModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existingConfig),
+      });
+
+      const file = {
+        mimetype: 'image/png',
+        originalname: 'og-share.png',
+        path: '/tmp/fake-og.png',
+        size: 2048,
+      };
+
+      const result = await service.uploadOgImage(file);
+      expect(result.success).toBe(true);
+      expect(result.url).toMatch(/^\/api\/system-config\/asset\/og-image-/);
+      expect(mockMinioStorageService.uploadFile).toHaveBeenCalled();
+      expect(mockMinioStorageService.deleteFile).toHaveBeenCalledWith('system-assets/old.png');
+    });
+  });
+
+  describe('getAssetStream', () => {
+    it('throws BadRequestException for invalid filenames with path traversal', async () => {
+      await expect(service.getAssetStream('../../secret.txt')).rejects.toThrow(BadRequestException);
+    });
+
+    it('returns stream from minio if enabled', async () => {
+      const stream = new Readable();
+      stream.push(null);
+      mockMinioStorageService.getFileStream.mockResolvedValue(stream);
+
+      const result = await service.getAssetStream('test-image.png');
+      expect(result.mimeType).toBe('image/png');
+      expect(result.stream).toBe(stream);
+      expect(mockMinioStorageService.getFileStream).toHaveBeenCalledWith(
+        'system-assets/test-image.png',
+      );
+    });
+
+    it('throws NotFoundException if minio fails with NotFound and local file does not exist', async () => {
+      mockMinioStorageService.getFileStream.mockRejectedValue(
+        new NotFoundException('Key not found'),
+      );
+
+      await expect(service.getAssetStream('missing-image.png')).rejects.toThrow(NotFoundException);
     });
   });
 });

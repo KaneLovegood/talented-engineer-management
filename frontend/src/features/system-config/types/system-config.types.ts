@@ -22,7 +22,14 @@ export interface SystemConfig {
   ogTitle: string;
   ogDescription: string;
   ogImageUrl: string;
+  ogImageStorageKey?: string;
   robotsIndexing: boolean;
+
+  // Sitemap Config
+  sitemapEnabled: boolean;
+  sitemapChangeFreq: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
+  sitemapPriority: number;
+  sitemapCustomUrls: string;
 
   // SMTP Email Server Config
   smtpHost?: string;
@@ -105,6 +112,11 @@ Tài liệu hướng dẫn nghiệp vụ dành cho Cán bộ Quản trị, Trư�
   ogDescription: 'Hệ thống quản lý xét tuyển và đào tạo Kỹ sư Tài năng - Khoa CNTT, IUH',
   ogImageUrl: '/login/logo.webp',
   robotsIndexing: true,
+
+  sitemapEnabled: true,
+  sitemapChangeFreq: 'weekly',
+  sitemapPriority: 0.8,
+  sitemapCustomUrls: '',
 
   smtpHost: '',
   smtpPort: 587,
