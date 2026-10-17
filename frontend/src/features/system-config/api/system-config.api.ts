@@ -82,3 +82,21 @@ export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise
 
   return updatedConfig;
 }
+
+export async function uploadOgImage(
+  file: File,
+): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await apiClient.post<{
+    message: string;
+    storageKey: string;
+    success: boolean;
+    url: string;
+  }>('/system-config/upload-og-image', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return res.data;
+}

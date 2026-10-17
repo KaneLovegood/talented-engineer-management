@@ -103,8 +103,37 @@ export class UpdateSystemConfigDto {
   @Transform(trim)
   @IsOptional()
   @IsString()
+  @MaxLength(500)
+  ogImageStorageKey?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
   @MaxLength(50)
   robotsIndexing?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  sitemapEnabled?: boolean;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  sitemapChangeFreq?: string;
+
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  sitemapPriority?: number;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  sitemapCustomUrls?: string;
 
   @Transform(trim)
   @IsOptional()
