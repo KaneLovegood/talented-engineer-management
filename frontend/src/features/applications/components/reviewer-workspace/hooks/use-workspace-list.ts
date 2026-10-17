@@ -1,6 +1,6 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
 import {
@@ -82,6 +82,7 @@ export function useWorkspaceList() {
     order: appSortDirection,
   };
   const workspaceAppsQuery = useInfiniteQuery({
+    placeholderData: keepPreviousData,
     queryKey: ['reviewer', 'applications', 'workspace', workspaceListFilter],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }: { pageParam: string | undefined }) =>

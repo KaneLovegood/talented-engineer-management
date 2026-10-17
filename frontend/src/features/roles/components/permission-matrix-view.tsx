@@ -30,7 +30,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -80,8 +80,12 @@ const RESOURCE_INFO: Record<string, { label: string; description: string }> = {
     description: 'Danh sách ngành đào tạo và sinh viên theo ngành',
   },
   SYSTEM_CONFIG: {
-    label: 'Cấu hình hệ thống & SEO',
-    description: 'Cấu hình thông tin hệ thống, giao diện, SEO metadata và trang hướng dẫn',
+    label: 'Cấu hình hệ thống',
+    description: 'Cấu hình thông tin trường, hệ thống, giao diện và trang hướng dẫn',
+  },
+  SEO_CONFIG: {
+    label: 'Quản lý SEO',
+    description: 'Cấu hình SEO metadata, thẻ meta mạng xã hội và công cụ phân tích',
   },
   USER: {
     label: 'Quản lý tài khoản',
@@ -101,8 +105,9 @@ const RESOURCE_MENU_ORDER: Record<string, number> = {
   FACULTY: 5,
   MAJOR: 6,
   SYSTEM_CONFIG: 7,
-  USER: 8,
-  ROLE: 9,
+  SEO_CONFIG: 8,
+  USER: 9,
+  ROLE: 10,
 };
 
 const SCOPE_LABELS: Record<RbacScope, { label: string; desc: string }> = {
@@ -243,7 +248,7 @@ export function PermissionMatrixView() {
       }
     }
 
-    // Always ensure FACULTY, MAJOR and SYSTEM_CONFIG are available in matrix
+    // Always ensure FACULTY, MAJOR, SYSTEM_CONFIG and SEO_CONFIG are available in matrix
     if (!map.has('FACULTY')) {
       map.set('FACULTY', {
         label: RESOURCE_INFO.FACULTY.label,
@@ -264,6 +269,14 @@ export function PermissionMatrixView() {
       map.set('SYSTEM_CONFIG', {
         label: RESOURCE_INFO.SYSTEM_CONFIG.label,
         description: RESOURCE_INFO.SYSTEM_CONFIG.description,
+        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
+      });
+    }
+
+    if (!map.has('SEO_CONFIG')) {
+      map.set('SEO_CONFIG', {
+        label: RESOURCE_INFO.SEO_CONFIG.label,
+        description: RESOURCE_INFO.SEO_CONFIG.description,
         actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
       });
     }
@@ -338,7 +351,7 @@ export function PermissionMatrixView() {
   const categorizedResources = useMemo(() => {
     const PROGRAM_RESOURCES = new Set(['PROGRAM', 'PROGRAM_CYCLE', 'CRITERIA', 'COORDINATOR']);
     const ACADEMIC_UNIT_RESOURCES = new Set(['FACULTY', 'MAJOR']);
-    const CONFIG_RESOURCES = new Set(['SYSTEM_CONFIG']);
+    const CONFIG_RESOURCES = new Set(['SYSTEM_CONFIG', 'SEO_CONFIG']);
     const programList: typeof dynamicResources = [];
     const academicUnitList: typeof dynamicResources = [];
     const configList: typeof dynamicResources = [];
@@ -657,8 +670,23 @@ export function PermissionMatrixView() {
             {/* Left Column: Role List (4 cols) */}
             <div className="flex flex-col gap-2.5 pr-1 pb-1 max-lg:max-h-[500px] max-lg:overflow-y-auto lg:col-span-4">
               {isLoadingRoles ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                  <TableSkeleton rows={5} />
+                <div className="space-y-2.5">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-4 w-14 rounded" />
+                      </div>
+                      <Skeleton className="mt-2 h-3 w-48" />
+                      <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2">
+                        <Skeleton className="h-4 w-16 rounded-md" />
+                        <Skeleton className="h-4 w-20 rounded-md" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : filteredRoles.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
@@ -926,28 +954,26 @@ export function PermissionMatrixView() {
 
               {/* Permission Matrix Table */}
               <div className="flex flex-1 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                {isLoadingRoleDetail ? (
-                  <div className="p-6">
-                    <TableSkeleton rows={8} />
-                  </div>
-                ) : (
-                  <div className="flex flex-1 flex-col overflow-x-auto">
-                    <table className="h-full w-full border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-100 bg-slate-50/90 font-semibold tracking-wider text-slate-700 uppercase">
-                          <th className="py-3.5 pr-2 pl-4">Tài nguyên</th>
-                          <th className="w-10 px-1 py-3.5 text-center">Xem</th>
-                          <th className="w-10 px-1 py-3.5 text-center">Tạo</th>
-                          <th className="w-10 px-1 py-3.5 text-center">Sửa</th>
-                          <th className="w-10 px-1 py-3 text-center">Xóa</th>
-                          <th className="w-10 px-1 py-3 text-center">Duyệt</th>
-                          {canEditCurrentRole && (
-                            <th className="w-28 py-3 pr-4 pl-1 text-center">Thao tác</th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-slate-800">
-                        {matrixGroups.map((group) => {
+                <div className="flex flex-1 flex-col overflow-x-auto">
+                  <table className="h-full w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 bg-slate-50/90 font-semibold tracking-wider text-slate-700 uppercase">
+                        <th className="py-3.5 pr-2 pl-4">Tài nguyên</th>
+                        <th className="w-10 px-1 py-3.5 text-center">Xem</th>
+                        <th className="w-10 px-1 py-3.5 text-center">Tạo</th>
+                        <th className="w-10 px-1 py-3.5 text-center">Sửa</th>
+                        <th className="w-10 px-1 py-3 text-center">Xóa</th>
+                        <th className="w-10 px-1 py-3 text-center">Duyệt</th>
+                        {canEditCurrentRole && (
+                          <th className="w-28 py-3 pr-4 pl-1 text-center">Thao tác</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-800">
+                      {isLoadingRoleDetail ? (
+                        <TableRowsSkeleton columns={canEditCurrentRole ? 7 : 6} rows={8} />
+                      ) : (
+                        matrixGroups.map((group) => {
                           if (group.resources.length === 0) {
                             return null;
                           }
@@ -1083,11 +1109,11 @@ export function PermissionMatrixView() {
                               })}
                             </Fragment>
                           );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Sticky Bottom Save Bar (Only shown when modified and allowed to edit) */}

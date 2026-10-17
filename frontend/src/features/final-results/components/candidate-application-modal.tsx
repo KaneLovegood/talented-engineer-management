@@ -5,7 +5,6 @@ import {
   AlertCircle,
   Clock,
   Download,
-  Eye,
   FileText,
   GraduationCap,
   ListChecks,
@@ -28,7 +27,7 @@ import type {
 } from '@/features/achievements/types/achievement.types';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { apiClient } from '@/features/auth/api/auth.api';
-import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
+import { CandidateCriteriaTab } from '@/features/final-results/components/candidate-criteria-tab';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
@@ -269,336 +268,193 @@ export function CandidateApplicationModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs sm:p-4">
-      <div className="flex h-full max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-950">
-          <div className="flex items-center gap-3">
-            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-              <FileText className="size-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-                {detail ? `Hồ sơ đăng ký: ${detail.studentName}` : 'Đang tải hồ sơ...'}
-              </h2>
-              {detail && (
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  <span>
-                    MSSV:{' '}
-                    <strong className="font-mono text-slate-800 dark:text-slate-200">
-                      {detail.studentCode}
-                    </strong>
-                  </span>
-                  {detail.applicationForm?.className && (
-                    <span>
-                      • Lớp:{' '}
-                      <strong className="text-slate-800 dark:text-slate-200">
-                        {detail.applicationForm.className}
-                      </strong>
-                    </span>
-                  )}
-                  {detail.submittedAt && (
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="size-3 text-slate-400" />
-                      Nộp lúc: {formatDateTime(detail.submittedAt)}
-                    </span>
-                  )}
-                </p>
-              )}
-            </div>
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
+    >
+      {/* Top Header */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3 text-white sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-600/20 text-rose-400">
+            <FileText className="size-5" />
           </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handlePrint}
-              className="hidden h-8 text-xs font-semibold sm:inline-flex"
-            >
-              <Printer className="mr-1 size-3.5" />
-              In
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isExportingPdf || !detail}
-              onClick={handleExportPdf}
-              className="h-8 text-xs font-semibold"
-            >
-              {isExportingPdf ? (
-                <LoaderCircle className="mr-1 size-3.5 animate-spin" />
-              ) : (
-                <Download className="mr-1 size-3.5" />
-              )}
-              {isExportingPdf ? 'Đang xuất...' : 'Tải PDF'}
-            </Button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-              title="Đóng (Esc)"
-            >
-              <X className="size-5" />
-            </button>
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-bold text-white sm:text-base">
+              {detail ? `Hồ sơ đăng ký: ${detail.studentName}` : 'Đang tải hồ sơ...'}
+            </h2>
+            {detail && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">
+                <span>
+                  MSSV: <strong className="font-mono text-white">{detail.studentCode}</strong>
+                </span>
+                {detail.applicationForm?.className && (
+                  <span>
+                    • Lớp:{' '}
+                    <strong className="text-white">{detail.applicationForm.className}</strong>
+                  </span>
+                )}
+                {detail.submittedAt && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="size-3 text-slate-400" />
+                    Nộp lúc: {formatDateTime(detail.submittedAt)}
+                  </span>
+                )}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-5 sm:px-6 dark:border-slate-800 dark:bg-slate-950">
-          <button
-            type="button"
-            onClick={() => setActiveTab('LETTER')}
-            className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-bold transition-colors ${
-              activeTab === 'LETTER'
-                ? 'border-accent text-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <FileText className="size-3.5" />
-            Đơn xin xét tuyển (Phụ lục 1)
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('CRITERIA')}
-            className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-bold transition-colors ${
-              activeTab === 'CRITERIA'
-                ? 'border-accent text-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <ListChecks className="size-3.5" />
-            Tiêu chí & Minh chứng đã nộp
-            {submittedCriteriaItems.length > 0 && (
-              <span className="py-0.2 rounded-full bg-slate-200/80 px-1.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                {submittedCriteriaItems.length}
-              </span>
-            )}
-          </button>
-
-          {hasStudyPlan && (
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Tab Navigation in Header */}
+          <div className="flex rounded-lg bg-slate-800 p-1 text-xs">
             <button
               type="button"
-              onClick={() => setActiveTab('STUDY_PLAN')}
-              className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-bold transition-colors ${
-                activeTab === 'STUDY_PLAN'
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              onClick={() => setActiveTab('LETTER')}
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
+                activeTab === 'LETTER'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
-              <GraduationCap className="size-3.5" />
-              Kế hoạch học tập
+              <FileText className="size-3.5" /> Đơn xét tuyển
             </button>
-          )}
-        </div>
 
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {detailQuery.isLoading ? (
-            <DocumentSkeleton label="Đang tải hồ sơ ứng tuyển..." />
-          ) : detailQuery.isError || !detail ? (
-            <div className="rounded-2xl border border-dashed border-rose-300 bg-white p-12 text-center">
-              <AlertCircle className="mx-auto size-10 text-rose-500" />
-              <h3 className="mt-3 text-base font-bold text-slate-800">
-                Không thể tải thông tin hồ sơ
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* TAB 1: ĐƠN XIN XÉT TUYỂN (PHỤ LỤC 1) */}
-              {activeTab === 'LETTER' && (
-                <div
-                  id="candidate-modal-application-letter"
-                  className="mx-auto max-w-[850px] rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8"
-                >
-                  <KstnApplicationLetterPreview
-                    achievements={mappedAchievements}
-                    applicationForm={detail.applicationForm || {}}
-                    cycle={cycleForPreview}
-                    selections={selections}
-                    submittedAt={detail.submittedAt}
-                    readOnly
-                  />
-                </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('CRITERIA')}
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
+                activeTab === 'CRITERIA'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <ListChecks className="size-3.5" /> Tiêu chí & Minh chứng
+              {submittedCriteriaItems.length > 0 && (
+                <span className="py-0.2 rounded-full bg-slate-700 px-1.5 text-[10px] font-bold text-slate-200">
+                  {submittedCriteriaItems.length}
+                </span>
               )}
+            </button>
 
-              {/* TAB 2: BIỂU MẪU TIÊU CHÍ & MINH CHỨNG */}
-              {activeTab === 'CRITERIA' && (
-                <div className="mx-auto max-w-[850px] space-y-4">
-                  {submittedCriteriaItems.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-xs">
-                      <p className="text-sm font-medium text-slate-500">
-                        Sinh viên chưa đính kèm tiêu chí riêng nào.
-                      </p>
-                    </div>
-                  ) : (
-                    submittedCriteriaItems.map((item: any) => {
-                      const crit = item.criterion;
-                      const hasInputSchema = Boolean(crit.inputSchema?.length);
-                      return (
-                        <div
-                          key={crit.code}
-                          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                            <div className="flex items-center gap-2">
-                              <span className="text-accent text-sm font-bold">{crit.name}</span>
-                              {crit.isMandatory && (
-                                <span className="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600">
-                                  Bắt buộc
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-xs font-semibold text-slate-500">
-                              Điểm tối đa: {crit.maxScore}đ
-                            </span>
-                          </div>
+            {hasStudyPlan && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('STUDY_PLAN')}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
+                  activeTab === 'STUDY_PLAN'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <GraduationCap className="size-3.5" /> Kế hoạch học tập
+              </button>
+            )}
+          </div>
 
-                          {/* Criterion Questions and Student Answers */}
-                          <div className="mt-4">
-                            {hasInputSchema ? (
-                              <CriterionFormRenderer
-                                mode="readonly"
-                                fields={crit.inputSchema}
-                                values={item.attributes}
-                                hideFileQuestions
-                              />
-                            ) : Object.keys(item.attributes).length > 0 ? (
-                              <div className="grid gap-2 text-xs sm:grid-cols-2">
-                                {Object.entries(item.attributes).map(([key, value]) => (
-                                  <div
-                                    key={key}
-                                    className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"
-                                  >
-                                    <span className="font-medium text-slate-500">{key}:</span>
-                                    <span className="text-right font-semibold text-slate-800">
-                                      {String(value)}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="text-xs text-slate-400 italic">
-                                Tiêu chí này không yêu cầu biểu mẫu nhập liệu riêng.
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Attached Evidence Files */}
-                          {item.evidenceFiles.length > 0 && (
-                            <div className="mt-4 border-t border-slate-100 pt-3">
-                              <h5 className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                                Tệp minh chứng đính kèm ({item.evidenceFiles.length})
-                              </h5>
-                              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                                {item.evidenceFiles.map((file: any) => {
-                                  const fileId = file.fileId || file.id;
-                                  const fileName =
-                                    file.originalName || file.name || 'Tệp minh chứng đính kèm';
-                                  if (!fileId) {
-                                    return null;
-                                  }
-                                  return (
-                                    <div
-                                      key={fileId}
-                                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs transition-colors"
-                                    >
-                                      <div className="flex min-w-0 items-center gap-2">
-                                        <FileText className="text-accent size-4 shrink-0" />
-                                        <span
-                                          className="truncate font-medium text-slate-800"
-                                          title={fileName}
-                                        >
-                                          {fileName}
-                                        </span>
-                                      </div>
-                                      <div className="flex shrink-0 items-center gap-1">
-                                        <button
-                                          type="button"
-                                          disabled={isLoadingFileId === fileId}
-                                          onClick={() =>
-                                            void handlePreviewFile({
-                                              fileId,
-                                              originalName: fileName,
-                                            })
-                                          }
-                                          className="text-accent hover:border-accent-line hover:bg-accent-soft grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white transition-colors disabled:opacity-50"
-                                          title="Xem trực tiếp tệp"
-                                          aria-label={`Xem trực tiếp tệp ${fileName}`}
-                                        >
-                                          {isLoadingFileId === fileId ? (
-                                            <LoaderCircle className="text-accent size-3.5 animate-spin" />
-                                          ) : (
-                                            <Eye className="size-3.5" />
-                                          )}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            void handleDownloadFile({
-                                              fileId,
-                                              originalName: fileName,
-                                            })
-                                          }
-                                          className="grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                                          title="Tải về"
-                                          aria-label={`Tải tệp ${fileName} về`}
-                                        >
-                                          <Download className="size-3.5" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-
-              {/* TAB 3: KẾ HOẠCH HỌC TẬP */}
-              {activeTab === 'STUDY_PLAN' && hasStudyPlan && (
-                <div
-                  id="candidate-modal-study-plan"
-                  className="mx-auto max-w-[850px] rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8"
-                >
-                  <StudyPlanDocument
-                    studyPlan={detail.studyPlan}
-                    studentName={detail.studentName}
-                    studentCode={detail.studentCode}
-                    submittedAt={detail.submittedAt}
-                    defaultProgramName={detail.cycleName}
-                  />
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-200 bg-white px-5 py-3 sm:px-6 dark:border-slate-800 dark:bg-slate-950">
-          <span className="text-xs text-slate-500">
-            {detail ? `Đang xem hồ sơ của ${detail.studentName}` : ''}
-          </span>
+          {/* In trang button */}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={onClose}
-            className="text-xs font-semibold"
+            onClick={handlePrint}
+            className="h-9 border-slate-700 bg-slate-800 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white"
           >
-            Đóng
+            <Printer className="mr-1.5 size-3.5" /> In trang
           </Button>
+
+          {/* Tải PDF button */}
+          <Button
+            type="button"
+            size="sm"
+            disabled={isExportingPdf || !detail}
+            onClick={handleExportPdf}
+            className="h-9 bg-rose-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-rose-500"
+          >
+            {isExportingPdf ? (
+              <>
+                <LoaderCircle className="mr-1.5 size-3.5 animate-spin" /> Đang tạo PDF...
+              </>
+            ) : (
+              <>
+                <Download className="mr-1.5 size-3.5" /> Tải file PDF
+              </>
+            )}
+          </Button>
+
+          {/* Close button */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            title="Đóng (Esc)"
+            aria-label="Đóng"
+          >
+            <X className="size-5" />
+          </button>
         </div>
+      </header>
+
+      {/* Modal Body */}
+      <div className="flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950">
+        {detailQuery.isLoading ? (
+          <DocumentSkeleton label="Đang tải hồ sơ ứng tuyển..." />
+        ) : detailQuery.isError || !detail ? (
+          <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-rose-300 bg-white p-12 text-center">
+            <AlertCircle className="mx-auto size-10 text-rose-500" />
+            <h3 className="mt-3 text-base font-bold text-slate-800">
+              Không thể tải thông tin hồ sơ
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* TAB 1: ĐƠN XIN XÉT TUYỂN (PHỤ LỤC 1) */}
+            {activeTab === 'LETTER' && (
+              <div
+                id="candidate-modal-application-letter"
+                className="mx-auto min-h-[1100px] max-w-[850px] rounded-xs bg-white p-8 text-black shadow-xl sm:p-12"
+              >
+                <KstnApplicationLetterPreview
+                  achievements={mappedAchievements}
+                  applicationForm={detail.applicationForm || {}}
+                  cycle={cycleForPreview}
+                  selections={selections}
+                  submittedAt={detail.submittedAt}
+                  readOnly
+                />
+              </div>
+            )}
+
+            {/* TAB 2: BIỂU MẪU TIÊU CHÍ & MINH CHỨNG */}
+            {activeTab === 'CRITERIA' && (
+              <CandidateCriteriaTab
+                isLoadingFileId={isLoadingFileId}
+                onDownloadFile={handleDownloadFile}
+                onPreviewFile={handlePreviewFile}
+                submittedCriteriaItems={submittedCriteriaItems}
+              />
+            )}
+
+            {/* TAB 3: KẾ HOẠCH HỌC TẬP */}
+            {activeTab === 'STUDY_PLAN' && hasStudyPlan && (
+              <div
+                id="candidate-modal-study-plan"
+                className="mx-auto min-h-[1100px] max-w-[850px] rounded-xs bg-white p-8 text-black shadow-xl sm:p-12"
+              >
+                <StudyPlanDocument
+                  studyPlan={detail.studyPlan}
+                  studentName={detail.studentName}
+                  studentCode={detail.studentCode}
+                  submittedAt={detail.submittedAt}
+                  defaultProgramName={detail.cycleName}
+                />
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* Lightbox File Preview Modal */}

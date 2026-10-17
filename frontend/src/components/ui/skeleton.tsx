@@ -19,6 +19,130 @@ function LoadingStatus({ label }: { label: string }) {
   return <span className="sr-only">{label}</span>;
 }
 
+export interface TableColumnSpec {
+  align?: 'left' | 'center' | 'right';
+  header?: string;
+  width?: string;
+}
+
+export function TableRowsSkeleton({
+  columns = 6,
+  rows = 5,
+}: {
+  columns?: number | Array<string | TableColumnSpec>;
+  rows?: number;
+}) {
+  const colSpecs: TableColumnSpec[] = Array.isArray(columns)
+    ? columns.map((col) => (typeof col === 'string' ? { header: col } : col))
+    : Array.from({ length: columns }, () => ({}));
+
+  return (
+    <>
+      {Array.from({ length: rows }, (_, rowIdx) => (
+        <tr
+          key={rowIdx}
+          className="border-b border-slate-100 transition-colors last:border-0 dark:border-slate-800"
+        >
+          {colSpecs.map((col, colIdx) => {
+            const isCenter = col.align === 'center';
+            const isRight = col.align === 'right';
+            const isFirst = colIdx === 0;
+            const isLast = colIdx === colSpecs.length - 1;
+
+            return (
+              <td
+                key={colIdx}
+                className={cn('px-4 py-3.5', isCenter && 'text-center', isRight && 'text-right')}
+                style={col.width ? { width: col.width } : undefined}
+              >
+                <Skeleton
+                  className={cn(
+                    'h-4',
+                    isCenter && 'mx-auto w-12',
+                    isRight && 'ml-auto size-7 rounded-lg',
+                    !isCenter &&
+                      !isRight &&
+                      (isFirst
+                        ? 'w-10'
+                        : isLast
+                          ? 'ml-auto size-7 rounded-lg'
+                          : colIdx === 1
+                            ? 'w-24'
+                            : 'w-3/4 max-w-[180px]'),
+                  )}
+                />
+              </td>
+            );
+          })}
+        </tr>
+      ))}
+    </>
+  );
+}
+
+export function TableSkeleton({
+  className,
+  columns = 6,
+  label = 'Đang tải danh sách',
+  rows = 5,
+}: {
+  className?: string;
+  columns?: number | Array<string | TableColumnSpec>;
+  label?: string;
+  rows?: number;
+}) {
+  const totalCols = typeof columns === 'number' ? columns : 6;
+  const colSpecs: TableColumnSpec[] = Array.isArray(columns)
+    ? columns.map((col) => (typeof col === 'string' ? { header: col } : col))
+    : Array.from({ length: totalCols }, (_, idx) => {
+        if (idx === 0) {
+          return { align: 'center', width: '3.5rem' };
+        }
+        if (idx === totalCols - 1) {
+          return { align: 'right', width: '5rem' };
+        }
+        return {};
+      });
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(
+        'overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900',
+        className,
+      )}
+    >
+      <LoadingStatus label={label} />
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+              {colSpecs.map((col, idx) => (
+                <th
+                  key={idx}
+                  scope="col"
+                  style={col.width ? { width: col.width } : undefined}
+                  className={cn(
+                    'px-4 py-3.5',
+                    col.align === 'center' && 'text-center',
+                    col.align === 'right' && 'text-right',
+                  )}
+                >
+                  {col.header ?? <Skeleton className="h-3 w-16" />}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+            <TableRowsSkeleton columns={colSpecs} rows={rows} />
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function CardGridSkeleton({
   className,
   count = 3,
@@ -38,16 +162,13 @@ export function CardGridSkeleton({
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="flex min-h-64 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+          className="flex min-h-64 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
         >
           <div>
-            {/* Header: icon + status badge */}
             <div className="flex items-start justify-between gap-4">
               <Skeleton className="size-10 rounded-xl" />
               <Skeleton className="h-5 w-24 rounded-full" />
             </div>
-
-            {/* Body: title + subtitle + description lines */}
             <div className="mt-4 space-y-2">
               <Skeleton className="h-5 w-3/4" />
               <Skeleton className="h-3.5 w-1/2 opacity-70" />
@@ -57,110 +178,12 @@ export function CardGridSkeleton({
               <Skeleton className="h-3.5 w-4/5" />
             </div>
           </div>
-
-          {/* Footer: action button skeleton */}
-          <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+          <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-9 w-28 rounded-lg" />
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-export function TableSkeleton({
-  className,
-  label = 'Đang tải danh sách',
-  rows = 5,
-}: {
-  className?: string;
-  label?: string;
-  rows?: number;
-}) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cn(
-        'overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs',
-        className,
-      )}
-    >
-      <LoadingStatus label={label} />
-      {/* Desktop Table View */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              <th scope="col" className="w-14 px-4 py-3.5 text-center">
-                STT
-              </th>
-              <th scope="col" className="w-28 px-4 py-3.5">
-                Mã / ID
-              </th>
-              <th scope="col" className="min-w-48 px-4 py-3.5">
-                Tên / Tiêu đề
-              </th>
-              <th scope="col" className="px-4 py-3.5">
-                Chi tiết
-              </th>
-              <th scope="col" className="w-32 px-4 py-3.5 text-center">
-                Trạng thái
-              </th>
-              <th scope="col" className="w-20 px-4 py-3.5 text-right">
-                Thao tác
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 bg-white">
-            {Array.from({ length: rows }, (_, index) => (
-              <tr key={index} className="transition-colors">
-                <td className="px-4 py-3.5 text-center">
-                  <Skeleton className="mx-auto h-3.5 w-6" />
-                </td>
-                <td className="px-4 py-3.5">
-                  <Skeleton className="h-4 w-20" />
-                </td>
-                <td className="px-4 py-3.5">
-                  <div className="space-y-1.5">
-                    <Skeleton className="h-4 w-44" />
-                    <Skeleton className="h-3 w-28 opacity-70" />
-                  </div>
-                </td>
-                <td className="px-4 py-3.5">
-                  <Skeleton className="h-3.5 w-32" />
-                </td>
-                <td className="px-4 py-3.5 text-center">
-                  <Skeleton className="mx-auto h-5 w-24 rounded-full" />
-                </td>
-                <td className="px-4 py-3.5 text-right">
-                  <Skeleton className="ml-auto size-7 rounded-lg" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Mobile Table View */}
-      <div className="divide-y divide-slate-100 bg-white md:hidden">
-        {Array.from({ length: Math.min(rows, 4) }, (_, index) => (
-          <div key={index} className="space-y-3 p-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-1">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-24 opacity-70" />
-              </div>
-              <Skeleton className="h-5 w-20 rounded-full" />
-            </div>
-            <div className="flex items-center justify-between gap-4 pt-1">
-              <Skeleton className="h-3.5 w-28" />
-              <Skeleton className="size-7 rounded-lg" />
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -183,7 +206,7 @@ export function FormSkeleton({
         {[4, 3].map((fieldCount, sectionIndex) => (
           <div
             key={sectionIndex}
-            className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
+            className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900"
           >
             <Skeleton className="h-5 w-44" />
             <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -197,9 +220,9 @@ export function FormSkeleton({
           </div>
         ))}
       </div>
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs xl:col-span-4">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs xl:col-span-4 dark:border-slate-800 dark:bg-slate-900">
         <Skeleton className="h-5 w-36" />
-        <div className="mt-4 divide-y divide-slate-100">
+        <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
           {Array.from({ length: 5 }, (_, index) => (
             <div key={index} className="flex justify-between py-3.5 text-xs">
               <Skeleton className="h-4 w-24" />
@@ -207,7 +230,7 @@ export function FormSkeleton({
             </div>
           ))}
         </div>
-        <div className="mt-6 flex gap-2 border-t border-slate-100 pt-4">
+        <div className="mt-6 flex gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
           <Skeleton className="h-9 flex-1 rounded-lg" />
           <Skeleton className="h-9 flex-1 rounded-lg" />
         </div>
@@ -226,8 +249,7 @@ export function DetailSkeleton({
   return (
     <div role="status" aria-live="polite" className={cn('space-y-6', className)}>
       <LoadingStatus label={label} />
-      {/* Header card skeleton */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3.5">
             <Skeleton className="size-11 rounded-xl" />
@@ -241,9 +263,7 @@ export function DetailSkeleton({
             <Skeleton className="h-8 w-28 rounded-lg" />
           </div>
         </div>
-
-        {/* Overview metadata pills / grid */}
-        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-4 dark:border-slate-800">
           {Array.from({ length: 4 }, (_, idx) => (
             <div key={idx} className="space-y-1.5">
               <Skeleton className="h-3 w-16 opacity-70" />
@@ -252,9 +272,7 @@ export function DetailSkeleton({
           ))}
         </div>
       </div>
-
-      {/* Content section cards */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <Skeleton className="h-5 w-40" />
         <div className="mt-4 space-y-3">
           <Skeleton className="h-4 w-full" />
@@ -277,7 +295,10 @@ export function ApplicationSkeleton({
     <div
       role="status"
       aria-live="polite"
-      className={cn('rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs', className)}
+      className={cn(
+        'rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900',
+        className,
+      )}
     >
       <LoadingStatus label={label} />
       <div className="flex items-start justify-between gap-4">
@@ -289,20 +310,17 @@ export function ApplicationSkeleton({
         <Skeleton className="h-6 w-24 rounded-full" />
       </div>
       <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-5 w-24" />
-        </div>
-        <div className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="h-5 w-28" />
-        </div>
-        <div className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-5 w-20" />
-        </div>
+        {[16, 20, 16].map((w, idx) => (
+          <div
+            key={idx}
+            className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
+          >
+            <Skeleton className={`h-3 w-${w}`} />
+            <Skeleton className="h-5 w-24" />
+          </div>
+        ))}
       </div>
-      <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+      <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-9 w-32 rounded-lg" />
       </div>
@@ -324,12 +342,12 @@ export function ListSkeleton({
       role="status"
       aria-live="polite"
       className={cn(
-        'overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs',
+        'overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900',
         className,
       )}
     >
       <LoadingStatus label={label} />
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {Array.from({ length: count }, (_, index) => (
           <li
             key={index}
@@ -365,19 +383,16 @@ export function DocumentSkeleton({
       role="status"
       aria-live="polite"
       className={cn(
-        'mx-auto max-w-[850px] space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8',
+        'mx-auto max-w-[850px] space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900',
         className,
       )}
     >
       <LoadingStatus label={label} />
-      {/* Document Header (National Emblem / Header text) */}
-      <div className="space-y-2 border-b border-slate-100 pb-5 text-center">
+      <div className="space-y-2 border-b border-slate-100 pb-5 text-center dark:border-slate-800">
         <Skeleton className="mx-auto h-3.5 w-64" />
         <Skeleton className="mx-auto h-3 w-48 opacity-70" />
         <Skeleton className="mx-auto mt-4 h-6 w-80" />
       </div>
-
-      {/* Info fields */}
       <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
         {Array.from({ length: 6 }, (_, index) => (
           <div key={index} className="flex items-center gap-2">
@@ -386,13 +401,11 @@ export function DocumentSkeleton({
           </div>
         ))}
       </div>
-
-      {/* Document Table / Content */}
-      <div className="mt-6 overflow-hidden rounded-xl border border-slate-200">
-        <div className="border-b border-slate-200 bg-slate-50 p-3">
+      <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+        <div className="border-b border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800">
           <Skeleton className="h-4 w-40" />
         </div>
-        <div className="space-y-3 divide-y divide-slate-100 p-3">
+        <div className="space-y-3 divide-y divide-slate-100 p-3 dark:divide-slate-800">
           {Array.from({ length: 3 }, (_, index) => (
             <div key={index} className="flex justify-between py-2">
               <Skeleton className="h-3.5 w-48" />
@@ -401,8 +414,6 @@ export function DocumentSkeleton({
           ))}
         </div>
       </div>
-
-      {/* Signature block */}
       <div className="mt-8 flex justify-end pt-4">
         <div className="w-48 space-y-2 text-center">
           <Skeleton className="mx-auto h-3 w-32 opacity-70" />
@@ -423,8 +434,7 @@ export function CycleApplicationsSkeleton({
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         <span className="sr-only">{label}</span>
-        {/* Header Skeleton */}
-        <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <Skeleton className="size-8 rounded-lg" />
             <Skeleton className="size-8 rounded-lg" />
@@ -438,24 +448,18 @@ export function CycleApplicationsSkeleton({
             <Skeleton className="size-8 rounded-lg" />
           </div>
         </div>
-
-        {/* Tab Bar Skeleton */}
-        <div className="flex items-center gap-3 border-b border-slate-200 pb-2">
+        <div className="flex items-center gap-3 border-b border-slate-200 pb-2 dark:border-slate-800">
           <Skeleton className="h-8 w-28 rounded-lg" />
           <Skeleton className="h-8 w-28 rounded-lg" />
           <Skeleton className="h-8 w-36 rounded-lg" />
         </div>
-
-        {/* Filter Bar Skeleton */}
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
           <Skeleton className="h-9 w-full rounded-lg sm:w-72" />
           <div className="flex items-center gap-2">
             <Skeleton className="h-9 w-32 rounded-lg" />
             <Skeleton className="h-9 w-28 rounded-lg" />
           </div>
         </div>
-
-        {/* Table Skeleton */}
         <TableSkeleton rows={6} label={label} />
       </div>
     </main>
@@ -476,15 +480,12 @@ export function SearchLoadingSkeleton({
   if (layout === 'table') {
     return <TableSkeleton className={className} label={label} rows={count} />;
   }
-
   if (layout === 'detail') {
     return <DetailSkeleton className={className} label={label} />;
   }
-
   if (layout === 'list') {
     return <ListSkeleton className={className} count={count} label={label} />;
   }
-
   return (
     <div role="status" aria-live="polite" className={cn('space-y-4', className)}>
       <LoadingStatus label={label} />

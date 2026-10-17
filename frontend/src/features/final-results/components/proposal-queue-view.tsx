@@ -3,7 +3,7 @@
 import { ChevronRight, Inbox, RotateCcw, Search, ShieldCheck, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import type { UseFinalResultsReturn } from '@/features/final-results/hooks/use-final-results';
 import { getProposalStatusBadge } from '@/features/final-results/lib/proposal-status';
 
@@ -144,35 +144,44 @@ export function ProposalQueueView({ data }: ProposalQueueViewProps) {
       </div>
 
       {/* Proposals List Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-        {cyclesQuery.isLoading ? (
-          <TableSkeleton rows={4} label="Đang tải danh sách đợt xét tuyển..." />
-        ) : filteredSubmittedProposals.length === 0 ? (
-          <div className="p-12 text-center">
-            <Inbox className="mx-auto size-10 text-slate-300" />
-            <h3 className="mt-3 text-sm font-bold text-slate-800">
-              Chưa có đợt xét tuyển nào trong mục này
-            </h3>
-            <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-              Chỉ các đợt xét tuyển đã được đơn vị đào tạo bấm &quot;Trình Phòng Đào tạo&quot; mới
-              xuất hiện tại đây để thẩm định và phê duyệt.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+      <div
+        className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
+          cyclesQuery.isFetching ? 'opacity-90' : 'opacity-100'
+        }`}
+      >
+        {cyclesQuery.isFetching && (
+          <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
+        )}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+              <tr>
+                <th className="px-4 py-3">Đợt xét tuyển & Năm học</th>
+                <th className="px-4 py-3">Chương trình</th>
+                <th className="px-3 py-3 text-center">Ứng viên đề xuất</th>
+                <th className="px-4 py-3">Người trình / Ngày trình</th>
+                <th className="px-4 py-3 text-center">Trạng thái</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {cyclesQuery.isLoading ? (
+                <TableRowsSkeleton columns={6} rows={4} />
+              ) : filteredSubmittedProposals.length === 0 ? (
                 <tr>
-                  <th className="px-4 py-3">Đợt xét tuyển & Năm học</th>
-                  <th className="px-4 py-3">Chương trình</th>
-                  <th className="px-3 py-3 text-center">Ứng viên đề xuất</th>
-                  <th className="px-4 py-3">Người trình / Ngày trình</th>
-                  <th className="px-4 py-3 text-center">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                  <td colSpan={6} className="p-12 text-center">
+                    <Inbox className="mx-auto size-10 text-slate-300" />
+                    <h3 className="mt-3 text-sm font-bold text-slate-800">
+                      Chưa có đợt xét tuyển nào trong mục này
+                    </h3>
+                    <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                      Chỉ các đợt xét tuyển đã được đơn vị đào tạo bấm &quot;Trình Phòng Đào
+                      tạo&quot; mới xuất hiện tại đây để thẩm định và phê duyệt.
+                    </p>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredSubmittedProposals.map((cycle: any) => {
+              ) : (
+                filteredSubmittedProposals.map((cycle: any) => {
                   const badge = getProposalStatusBadge(cycle.proposal?.status);
                   const candidateCount = cycle.proposal?.proposedCandidateIds?.length ?? 0;
                   return (
@@ -221,11 +230,11 @@ export function ProposalQueueView({ data }: ProposalQueueViewProps) {
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
