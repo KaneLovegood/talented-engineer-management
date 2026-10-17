@@ -1,10 +1,18 @@
 'use client';
 
-import { Download, Pencil, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';
+import {
+  ArrowUpDown,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 
 import type { Major, Student } from '../types/departments.types';
@@ -33,15 +41,8 @@ export interface MajorStudentsTableProps {
   isExporting: boolean;
 }
 
-interface StudentColumnFilters {
-  className: string;
-  dateOfBirth: string;
-  fullName: string;
-  gender: string;
-  phone: string;
-  placeOfBirth: string;
-  studentCode: string;
-}
+type StudentSortField =
+  'studentCode' | 'fullName' | 'className' | 'dateOfBirth' | 'gender' | 'placeOfBirth' | 'phone';
 
 export function MajorStudentsTable({
   activeMajor,
@@ -59,82 +60,52 @@ export function MajorStudentsTable({
   onOpenCreateStudentModal,
   isExporting,
 }: MajorStudentsTableProps) {
-  const [columnFilters, setColumnFilters] = useState<StudentColumnFilters>({
-    className: '',
-    dateOfBirth: '',
-    fullName: '',
-    gender: '',
-    phone: '',
-    placeOfBirth: '',
-    studentCode: '',
-  });
+  const [sortField, setSortField] = useState<StudentSortField>('studentCode');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  const handleFilterChange = (key: keyof StudentColumnFilters, value: string) => {
-    setColumnFilters((prev) => ({ ...prev, [key]: value }));
+  const handleSort = (field: StudentSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
   };
 
-  const hasActiveFilters = Object.values(columnFilters).some(Boolean);
-
-  const resetFilters = () => {
-    setColumnFilters({
-      className: '',
-      dateOfBirth: '',
-      fullName: '',
-      gender: '',
-      phone: '',
-      placeOfBirth: '',
-      studentCode: '',
-    });
+  const renderSortIcon = (field: StudentSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ChevronUp className="text-accent ml-1 inline size-3" />
+    ) : (
+      <ChevronDown className="text-accent ml-1 inline size-3" />
+    );
   };
 
-  const filteredStudents = useMemo(() => {
-    return students.filter((student) => {
-      if (
-        columnFilters.studentCode &&
-        !student.studentCode.toLowerCase().includes(columnFilters.studentCode.toLowerCase().trim())
-      ) {
-        return false;
+  const sortedStudents = useMemo(() => {
+    return [...students].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'studentCode') {
+        cmp = a.studentCode.localeCompare(b.studentCode, 'vi');
+      } else if (sortField === 'fullName') {
+        cmp = a.fullName.localeCompare(b.fullName, 'vi');
+      } else if (sortField === 'className') {
+        cmp = (a.className || '').localeCompare(b.className || '', 'vi');
+      } else if (sortField === 'dateOfBirth') {
+        cmp = (a.dateOfBirth || '').localeCompare(b.dateOfBirth || '');
+      } else if (sortField === 'gender') {
+        cmp = (a.gender || '').localeCompare(b.gender || '', 'vi');
+      } else if (sortField === 'placeOfBirth') {
+        cmp = (a.placeOfBirth || '').localeCompare(b.placeOfBirth || '', 'vi');
+      } else if (sortField === 'phone') {
+        cmp = (a.phone || '').localeCompare(b.phone || '');
       }
-      if (
-        columnFilters.fullName &&
-        !student.fullName.toLowerCase().includes(columnFilters.fullName.toLowerCase().trim())
-      ) {
-        return false;
-      }
-      if (
-        columnFilters.className &&
-        !(student.className || '')
-          .toLowerCase()
-          .includes(columnFilters.className.toLowerCase().trim())
-      ) {
-        return false;
-      }
-      if (
-        columnFilters.dateOfBirth &&
-        !(student.dateOfBirth || '').includes(columnFilters.dateOfBirth.trim())
-      ) {
-        return false;
-      }
-      if (
-        columnFilters.gender &&
-        !(student.gender || '').toLowerCase().includes(columnFilters.gender.toLowerCase().trim())
-      ) {
-        return false;
-      }
-      if (
-        columnFilters.placeOfBirth &&
-        !(student.placeOfBirth || '')
-          .toLowerCase()
-          .includes(columnFilters.placeOfBirth.toLowerCase().trim())
-      ) {
-        return false;
-      }
-      if (columnFilters.phone && !(student.phone || '').includes(columnFilters.phone.trim())) {
-        return false;
-      }
-      return true;
+      return sortDirection === 'asc' ? cmp : -cmp;
     });
-  }, [students, columnFilters]);
+  }, [students, sortField, sortDirection]);
 
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -175,89 +146,58 @@ export function MajorStudentsTable({
           <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
             <tr>
               <th className="w-12 px-4 py-3.5 text-center">STT</th>
-              <th className="px-4 py-3.5">MSSV</th>
-              <th className="px-4 py-3.5">Họ tên</th>
-              <th className="px-4 py-3.5">Lớp</th>
-              <th className="px-4 py-3.5 text-center">Năm sinh</th>
-              <th className="px-4 py-3.5 text-center">Giới tính</th>
-              <th className="px-4 py-3.5">Quê Quán</th>
-              <th className="px-4 py-3.5">Số điện thoại</th>
-              <th className="px-4 py-3.5 text-center">Thao tác</th>
-            </tr>
-            <tr className="border-t border-slate-200/80 bg-slate-50/20 dark:border-slate-800 dark:bg-slate-800/10">
-              <th className="p-1.5 text-center font-normal">
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    title="Xóa bộ lọc cột"
-                    className="inline-flex size-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-700"
-                  >
-                    <RotateCcw className="size-3" />
-                  </button>
-                )}
+              <th
+                scope="col"
+                onClick={() => handleSort('studentCode')}
+                className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                MSSV {renderSortIcon('studentCode')}
               </th>
-              <th className="p-1.5 font-normal">
-                <Input
-                  value={columnFilters.studentCode}
-                  onChange={(e) => handleFilterChange('studentCode', e.target.value)}
-                  placeholder="Lọc MSSV..."
-                  className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                />
+              <th
+                scope="col"
+                onClick={() => handleSort('fullName')}
+                className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                Họ tên {renderSortIcon('fullName')}
               </th>
-              <th className="p-1.5 font-normal">
-                <Input
-                  value={columnFilters.fullName}
-                  onChange={(e) => handleFilterChange('fullName', e.target.value)}
-                  placeholder="Lọc họ tên..."
-                  className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                />
+              <th
+                scope="col"
+                onClick={() => handleSort('className')}
+                className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                Lớp {renderSortIcon('className')}
               </th>
-              <th className="p-1.5 font-normal">
-                <Input
-                  value={columnFilters.className}
-                  onChange={(e) => handleFilterChange('className', e.target.value)}
-                  placeholder="Lọc lớp..."
-                  className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                />
+              <th
+                scope="col"
+                onClick={() => handleSort('dateOfBirth')}
+                className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                Năm sinh {renderSortIcon('dateOfBirth')}
               </th>
-              <th className="p-1.5 font-normal">
-                <Input
-                  value={columnFilters.dateOfBirth}
-                  onChange={(e) => handleFilterChange('dateOfBirth', e.target.value)}
-                  placeholder="Lọc năm sinh..."
-                  className="h-7 border-slate-200 bg-white px-2 text-center text-xs dark:border-slate-700 dark:bg-slate-900"
-                />
+              <th
+                scope="col"
+                onClick={() => handleSort('gender')}
+                className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                Giới tính {renderSortIcon('gender')}
               </th>
-              <th className="p-1.5 font-normal">
-                <select
-                  value={columnFilters.gender}
-                  onChange={(e) => handleFilterChange('gender', e.target.value)}
-                  aria-label="Lọc theo giới tính"
-                  className="h-7 w-full rounded border border-slate-200 bg-white px-1 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                >
-                  <option value="">Tất cả</option>
-                  <option value="Nam">Nam</option>
-                  <option value="Nữ">Nữ</option>
-                </select>
+              <th
+                scope="col"
+                onClick={() => handleSort('placeOfBirth')}
+                className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                Quê Quán {renderSortIcon('placeOfBirth')}
               </th>
-              <th className="p-1.5 font-normal">
-                <Input
-                  value={columnFilters.placeOfBirth}
-                  onChange={(e) => handleFilterChange('placeOfBirth', e.target.value)}
-                  placeholder="Lọc quê quán..."
-                  className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                />
+              <th
+                scope="col"
+                onClick={() => handleSort('phone')}
+                className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                Số điện thoại {renderSortIcon('phone')}
               </th>
-              <th className="p-1.5 font-normal">
-                <Input
-                  value={columnFilters.phone}
-                  onChange={(e) => handleFilterChange('phone', e.target.value)}
-                  placeholder="Lọc SĐT..."
-                  className="h-7 border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-                />
+              <th scope="col" className="px-4 py-3.5 text-center">
+                Thao tác
               </th>
-              <th className="p-1.5 text-center font-normal" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -267,16 +207,16 @@ export function MajorStudentsTable({
                   Đang tải danh sách sinh viên...
                 </td>
               </tr>
-            ) : filteredStudents.length === 0 ? (
+            ) : sortedStudents.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-8 text-center text-slate-400">
                   {students.length === 0
                     ? 'Chưa có sinh viên nào trong ngành này. Bạn có thể bấm "Thêm sinh viên" hoặc "Import Excel".'
-                    : 'Không tìm thấy sinh viên nào phù hợp với bộ lọc.'}
+                    : 'Không tìm thấy sinh viên nào.'}
                 </td>
               </tr>
             ) : (
-              filteredStudents.map((student, idx) => (
+              sortedStudents.map((student, idx) => (
                 <tr key={student.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
                   <td className="px-4 py-3.5 text-center text-xs text-slate-400">
                     {(page - 1) * pageSize + idx + 1}
