@@ -217,6 +217,9 @@ export function AdmissionCycleApplicationsView() {
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
+            isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
+            isCriteriaError={list.criteriaAppraisalQuery.isError}
+            onRetryCriteria={() => void list.criteriaAppraisalQuery.refetch()}
             isCriterionMode={list.isCriterionMode}
             loadingDocId={evaluation.loadingDocId}
             onBulkConfirmOpen={() => outcome.setIsBulkConfirmOpen(true)}

@@ -18,6 +18,9 @@ interface CycleApplicationsTableProps {
   criterionDisplayFields: any[];
   criterionSubmissionByAppId: Map<string, any>;
   hasUpdatePermission: boolean;
+  isCriteriaLoading: boolean;
+  isCriteriaError: boolean;
+  onRetryCriteria: () => void;
   isCriterionMode: boolean;
   loadingDocId: string | null;
   onBulkConfirmOpen: () => void;
@@ -55,6 +58,9 @@ export function CycleApplicationsTable({
   criterionSubmissionByAppId,
   cycleId,
   hasUpdatePermission,
+  isCriteriaLoading,
+  isCriteriaError,
+  onRetryCriteria,
   isCriterionMode,
   loadingDocId,
   onBulkConfirmOpen,
@@ -104,6 +110,22 @@ export function CycleApplicationsTable({
 
   return (
     <div className="space-y-6">
+      {isCriterionMode && isCriteriaError && (
+        <div
+          role="alert"
+          className="border-danger/20 bg-danger-soft text-danger flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-sm"
+        >
+          <span>Không thể tải minh chứng và kết quả duyệt tiêu chí.</span>
+          <button
+            type="button"
+            onClick={onRetryCriteria}
+            className="focus-visible:ring-ring cursor-pointer rounded-lg px-3 py-2 font-semibold underline focus-visible:ring-2"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+
       {/* Nút xác nhận nhanh toàn bộ hồ sơ đạt trong danh sách đang hiển thị */}
       {canApprove && bulkConfirmTargets.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
@@ -163,6 +185,11 @@ export function CycleApplicationsTable({
                     {renderTableSortIcon('submittedAt')}
                   </button>
                 </th>
+                {isCriterionMode && (
+                  <th scope="col" className="min-w-48 px-4 py-3.5 text-center">
+                    Minh chứng
+                  </th>
+                )}
                 {/* Khi lọc theo tiêu chí: hiện các trường đã nộp của tiêu
                       chí đó ngay trong danh sách (mỗi inputSchema 1 cột;
                       tiêu chí không có schema thì 1 cột Nội dung nộp). */}
@@ -230,11 +257,12 @@ export function CycleApplicationsTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleApps.length === 0 && (reviewerAppsIsPending || isPageLoading) ? (
+              {visibleApps.length === 0 &&
+              (reviewerAppsIsPending || isPageLoading || (isCriterionMode && isCriteriaLoading)) ? (
                 <TableRowsSkeleton
                   columns={
                     (appListTab !== 'PENDING' ? 7 : 6) +
-                    (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)
+                    (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 0)
                   }
                   rows={effectivePageSize}
                 />
@@ -243,7 +271,7 @@ export function CycleApplicationsTable({
                   <td
                     colSpan={
                       (appListTab !== 'PENDING' ? 7 : 6) +
-                      (isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0)
+                      (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 0)
                     }
                     className="p-12 text-center text-slate-400"
                   >
@@ -267,6 +295,7 @@ export function CycleApplicationsTable({
                     key={app.id}
                     app={app}
                     showStatusColumn={appListTab !== 'PENDING'}
+                    canReviewCriterion={canApprove && appListTab === 'PENDING' && !isCriteriaError}
                     canConfirmApp={canConfirmApp}
                     confirmActionLabel={confirmActionLabel}
                     criterionDisplayFields={criterionDisplayFields}
