@@ -1,6 +1,11 @@
 'use client';
 
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowDown,
@@ -9,7 +14,6 @@ import {
   Award,
   Calculator,
   Check,
-  Clock,
   Download,
   ExternalLink,
   Eye,
@@ -30,7 +34,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { Skeleton, TableRowsSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   type CriteriaAppraisalCriterion,
   type CriteriaAppraisalResponse,
@@ -80,7 +84,7 @@ export function CriteriaAppraisalTableView({
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>('desc');
 
   const debouncedMatrixSearch = useDebounce(searchTerm, 300);
-  const MATRIX_PAGE_SIZE = 50;
+  const [pageSize, setPageSize] = useState<number>(10);
   const serverMatrixSortBy =
     sortColumn === 'score' ||
     sortColumn === 'studentName' ||
@@ -114,7 +118,7 @@ export function CriteriaAppraisalTableView({
       getCycleCriteriaAppraisal(cycleId, undefined, {
         criterionCode: selectedCriterionCode || undefined,
         cursor: pageParam,
-        limit: selectedCriterionCode ? MATRIX_PAGE_SIZE : 1,
+        limit: selectedCriterionCode ? pageSize : 1,
         order: sortDirection ?? 'desc',
         q: debouncedMatrixSearch.trim() || undefined,
         reviewStatus:
@@ -124,7 +128,15 @@ export function CriteriaAppraisalTableView({
         sortBy: serverMatrixSortBy,
       }),
     getNextPageParam: (lastPage: CriteriaAppraisalResponse) => lastPage.nextCursor ?? undefined,
-    queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId, 'paged', matrixListFilter],
+    placeholderData: keepPreviousData,
+    queryKey: [
+      'reviewer',
+      'cycle-criteria-appraisal',
+      cycleId,
+      'paged',
+      matrixListFilter,
+      pageSize,
+    ],
   });
   const data = appraisalQuery.data?.pages[0];
   const isLoading = appraisalQuery.isPending;
@@ -469,16 +481,45 @@ export function CriteriaAppraisalTableView({
   const matrixHasNextPage = appraisalQuery.hasNextPage ?? false;
   const matrixRemaining = Math.max(matrixTotal - processedRows.length, 0);
 
-  if (isLoading) {
+  if (isLoading && !data) {
     return (
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <Clock className="text-accent size-5 animate-spin" />
-          <span className="text-sm font-semibold text-slate-700">
-            Đang tải dữ liệu duyệt theo tiêu chí...
-          </span>
+      <div className="space-y-3.5">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                Tiêu chí:
+              </span>
+              <Skeleton className="h-7 w-32 rounded-lg" />
+              <Skeleton className="h-7 w-36 rounded-lg" />
+              <Skeleton className="h-7 w-28 rounded-lg" />
+              <Skeleton className="h-7 w-32 rounded-lg" />
+            </div>
+            <Skeleton className="h-4 w-40" />
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <Skeleton className="h-8 w-60 rounded-lg" />
+              <Skeleton className="h-8 w-36 rounded-lg" />
+            </div>
+            <Skeleton className="h-4 w-28" />
+          </div>
         </div>
-        <TableSkeleton rows={6} />
+        <TableSkeleton
+          columns={[
+            '#',
+            'MSSV',
+            'Họ và tên',
+            'Xếp hạng bài báo / tạp chí',
+            'Vai trò tác giả',
+            'Minh chứng',
+            'Điểm',
+            'Thẩm định',
+            'Thao tác',
+          ]}
+          rows={pageSize}
+          label="Đang tải dữ liệu duyệt theo tiêu chí..."
+        />
       </div>
     );
   }
@@ -608,8 +649,11 @@ export function CriteriaAppraisalTableView({
             </div>
           </div>
 
-          <span className="text-[11px] font-medium text-slate-500">
-            Hiển thị {processedRows.length}/{matrixTotal} thí sinh
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+            {appraisalQuery.isFetching && <Loader2 className="text-accent size-3 animate-spin" />}
+            <span>
+              Hiển thị {processedRows.length}/{matrixTotal} thí sinh
+            </span>
           </span>
         </div>
       </div>
@@ -617,6 +661,7 @@ export function CriteriaAppraisalTableView({
       {/* 3. APPRAISAL TABLE */}
       {activeCriterion && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+          {appraisalQuery.isFetching && <div className="bg-accent h-0.5 w-full animate-pulse" />}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
@@ -697,8 +742,19 @@ export function CriteriaAppraisalTableView({
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
-                {processedRows.length === 0 ? (
+              <tbody
+                className={`divide-y divide-slate-100 ${
+                  appraisalQuery.isFetching && processedRows.length > 0
+                    ? 'opacity-70 transition-opacity'
+                    : ''
+                }`}
+              >
+                {processedRows.length === 0 && appraisalQuery.isPending ? (
+                  <TableRowsSkeleton
+                    columns={6 + (displayFields.length > 0 ? displayFields.length : 1)}
+                    rows={pageSize}
+                  />
+                ) : processedRows.length === 0 ? (
                   <tr>
                     <td
                       colSpan={
@@ -934,12 +990,29 @@ export function CriteriaAppraisalTableView({
           </div>
           {/* Cursor pagination: tổng số do server đếm (đã áp dụng bộ lọc) */}
           {processedRows.length > 0 && (
-            <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-              <span>
-                Hiển thị{' '}
-                <span className="font-semibold text-slate-900">{processedRows.length}</span> /{' '}
-                <span className="font-semibold text-slate-900">{matrixTotal}</span> thí sinh
-              </span>
+            <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <span className="whitespace-nowrap">Hiển thị:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    aria-label="Số bản ghi trên mỗi trang"
+                    className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-8 cursor-pointer rounded-lg border px-2 text-xs font-medium shadow-2xs transition outline-none focus:ring-2"
+                  >
+                    {[10, 20, 50].map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt} / trang
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span>
+                  Hiển thị{' '}
+                  <span className="font-semibold text-slate-900">{processedRows.length}</span> /{' '}
+                  <span className="font-semibold text-slate-900">{matrixTotal}</span> thí sinh
+                </span>
+              </div>
               {matrixHasNextPage && (
                 <button
                   type="button"

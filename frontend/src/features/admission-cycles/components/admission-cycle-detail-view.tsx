@@ -33,7 +33,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { DetailSkeleton } from '@/components/ui/skeleton';
 import { getReviewerApplicationsPage } from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
@@ -46,7 +46,6 @@ import {
   ADMISSION_CYCLE_STATUS_LABELS,
   AdmissionCycleStatusBadge,
   getAdmissionCycleStatusOptions,
-  IntakePausedBadge,
 } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   admissionCycleQueryKeys,
@@ -378,7 +377,7 @@ export function AdmissionCycleDetailView({
     return (
       <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét duyệt..." />
+          <DetailSkeleton label="Đang tải thông tin đợt xét duyệt..." />
         </div>
       </main>
     );
@@ -450,16 +449,16 @@ export function AdmissionCycleDetailView({
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5">
-                    <AdmissionCycleStatusBadge status={cycle.status} />
-                    {cycle.status === 'IN_PROGRESS' && cycle.intakePaused && <IntakePausedBadge />}
+                    <AdmissionCycleStatusBadge
+                      status={cycle.status}
+                      intakePaused={cycle.intakePaused}
+                    />
                   </div>
                 )}
                 <span className="rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-xs font-semibold text-slate-700">
                   Năm học: {cycle.academicYear}
                 </span>
-                <span className="rounded-md border border-blue-200 bg-blue-50/80 px-2 py-0.5 text-xs font-semibold text-blue-800">
-                  Đợt {cycle.roundNumber}
-                </span>
+
                 {!isRosterCycle &&
                   cycle.eligibleUniversityYear !== null &&
                   cycle.eligibleUniversityYear !== undefined && (

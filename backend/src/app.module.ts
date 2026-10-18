@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
+import { AcademicUnitsModule } from './academic-units/academic-units.module';
 import { AchievementsModule } from './achievements/achievements.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
@@ -22,6 +23,7 @@ import { ProgramsModule } from './programs/programs.module';
 import { RolesModule } from './roles/roles.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { StorageModule } from './storage/storage.module';
+import { SystemConfigModule } from './system-config/system-config.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -44,6 +46,7 @@ import { UsersModule } from './users/users.module';
     ]),
     ScheduleModule.forRoot(),
     DatabaseModule,
+    AcademicUnitsModule,
     AuthModule,
     UsersModule,
     RolesModule,
@@ -55,6 +58,7 @@ import { UsersModule } from './users/users.module';
     ProgramClassesModule,
     NotificationsModule,
     StorageModule,
+    SystemConfigModule,
   ],
   controllers: [AppController],
   providers: [

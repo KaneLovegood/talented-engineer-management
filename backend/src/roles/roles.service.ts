@@ -119,6 +119,74 @@ export class RolesService implements OnModuleInit {
       })),
     );
 
+    // Migrate legacy ACADEMIC_UNIT permissions to FACULTY and MAJOR
+    const academicUnitPerms = await this.rolePermissionModel
+      .find({ permissionCode: { $regex: /^ACADEMIC_UNIT_/ } })
+      .lean()
+      .exec();
+    for (const p of academicUnitPerms) {
+      const action = p.permissionCode.replace('ACADEMIC_UNIT_', '');
+      for (const res of ['FACULTY', 'MAJOR']) {
+        await this.rolePermissionModel.updateOne(
+          { roleCode: p.roleCode, permissionCode: `${res}_${action}` },
+          { $set: { scope: p.scope, scopes: p.scopes } },
+          { upsert: true },
+        );
+      }
+    }
+    await this.rolePermissionModel.deleteMany({ permissionCode: { $regex: /^ACADEMIC_UNIT_/ } });
+
+    const rolesWithLegacy = await this.roleModel.find({
+      'permissions.permissionCode': { $regex: /^ACADEMIC_UNIT_/ },
+    });
+    for (const r of rolesWithLegacy) {
+      const newPerms = [...(r.permissions || [])];
+      for (const p of r.permissions || []) {
+        if (p.permissionCode.startsWith('ACADEMIC_UNIT_')) {
+          const action = p.permissionCode.replace('ACADEMIC_UNIT_', '');
+          newPerms.push(
+            { permissionCode: `FACULTY_${action}`, scope: p.scope, scopes: p.scopes },
+            { permissionCode: `MAJOR_${action}`, scope: p.scope, scopes: p.scopes },
+          );
+        }
+      }
+      r.permissions = newPerms.filter((p) => !p.permissionCode.startsWith('ACADEMIC_UNIT_'));
+      await r.save();
+    }
+
+    // Ensure roles with SYSTEM_CONFIG permissions receive SEO_CONFIG
+    const sysConfigPerms = await this.rolePermissionModel
+      .find({ permissionCode: { $regex: /^SYSTEM_CONFIG_/ } })
+      .lean()
+      .exec();
+    for (const p of sysConfigPerms) {
+      const action = p.permissionCode.replace('SYSTEM_CONFIG_', '');
+      await this.rolePermissionModel.updateOne(
+        { roleCode: p.roleCode, permissionCode: `SEO_CONFIG_${action}` },
+        { $setOnInsert: { scope: p.scope, scopes: p.scopes } },
+        { upsert: true },
+      );
+    }
+
+    const rolesWithSysConfig = await this.roleModel.find({
+      'permissions.permissionCode': { $regex: /^SYSTEM_CONFIG_/ },
+    });
+    for (const r of rolesWithSysConfig) {
+      const perms = r.permissions || [];
+      const hasSeo = perms.some((p) => p.permissionCode.startsWith('SEO_CONFIG_'));
+      if (!hasSeo) {
+        const added = perms
+          .filter((p) => p.permissionCode.startsWith('SYSTEM_CONFIG_'))
+          .map((p) => ({
+            permissionCode: p.permissionCode.replace('SYSTEM_CONFIG_', 'SEO_CONFIG_'),
+            scope: p.scope,
+            scopes: p.scopes,
+          }));
+        r.permissions = [...perms, ...added];
+        await r.save();
+      }
+    }
+
     // Clean up obsolete permissions not present in SYSTEM_PERMISSIONS
     const validCodes = SYSTEM_PERMISSIONS.map((p) => p.code);
     await this.permissionModel.deleteMany({ code: { $nin: validCodes } });

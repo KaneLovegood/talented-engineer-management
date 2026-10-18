@@ -31,7 +31,13 @@ export function useCycleApplicationsFilters() {
   // Trang hiện tại của phân trang số. Đổi bất kỳ điều kiện nào cũng về trang 1;
   // chuyển trang giữ nguyên mọi điều kiện.
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSizeRaw] = useState(10);
   const resetPage = () => setPage(1);
+
+  const setPageSize = (size: number) => {
+    setPageSizeRaw(size);
+    resetPage();
+  };
 
   // Đổi bất kỳ điều kiện nào cũng về trang 1 (giữ nguyên khi chuyển trang).
   const setSearchQuery = (value: string) => {
@@ -149,12 +155,14 @@ export function useCycleApplicationsFilters() {
     isFilterActive,
     methodFilter,
     page,
+    pageSize,
     searchQuery,
     selectSortDimension,
     setAppListTab,
     setCriterionFilterCode,
     setMethodFilter,
     setPage,
+    setPageSize,
     setSearchQuery,
     setSortDirection,
     sortAttrKey,

@@ -26,32 +26,33 @@ export async function exportApplicationAndStudyPlanPdf(
     format: 'a4',
   });
 
-  const pageWidth = 210;
-  const pageHeight = 297;
+  const A4_WIDTH_MM = 210;
+  const A4_HEIGHT_MM = 297;
+  const A4_PIXEL_WIDTH = 794 * 2;
+  const A4_PIXEL_HEIGHT = 1123 * 2;
   let isFirstPage = true;
 
   for (const el of validElements) {
-    const isApplicationLetter =
-      el.id.includes('letter') ||
-      el.id === 'kstn-application-letter' ||
-      el.id === 'kstn-export-full-letter' ||
-      el.id === 'kstn-export-reviewer-letter';
+    // Luôn ưu tiên chọn chính xác phần tử tài liệu (article) để không chụp nhầm khung modal
+    const targetEl =
+      (el.querySelector(
+        '#kstn-application-letter, #kstn-study-plan-document, #kstn-export-full-letter, #kstn-export-reviewer-letter, #kstn-export-reviewer-plan, article',
+      ) as HTMLElement) || el;
 
-    const canvas = await html2canvas(el, {
+    const canvas = await html2canvas(targetEl, {
       scale: 2,
       useCORS: true,
       logging: false,
       backgroundColor: '#ffffff',
       onclone: (clonedDoc, clonedEl) => {
-        // 0. Hiện lại tài liệu đang bị ẩn bởi toggle xem trước (chỉ trong bản clone
-        // để xuất PDF luôn đủ cả Đơn xét tuyển + Kế hoạch học tập).
+        // 0. Hiện lại tài liệu đang bị ẩn bởi toggle xem trước
         clonedDoc.querySelectorAll('[data-preview-doc].hidden').forEach((node) => {
           if (node instanceof HTMLElement) {
             node.style.setProperty('display', 'block', 'important');
           }
         });
 
-        // 1. Reset any offscreen positioning from parent containers in the clone
+        // 1. Reset vị trí cha nếu có relative / fixed
         let parent: HTMLElement | null = clonedEl;
         while (parent && parent !== clonedDoc.body) {
           if (
@@ -66,37 +67,19 @@ export async function exportApplicationAndStudyPlanPdf(
         }
 
         // 2. Định dạng kích thước chuẩn khổ in A4 (794px tại 96 DPI tương ứng 210mm)
-        // Bỏ khung preview, viền card, bóng đổ và áp dụng lề in chuẩn văn bản hành chính Việt Nam (Nghị định 30/2020/NĐ-CP)
-        const candidateElements = [
-          clonedEl,
-          ...Array.from(
-            clonedDoc.querySelectorAll(
-              '#kstn-application-letter, #kstn-export-full-letter, #kstn-export-reviewer-letter, #kstn-study-plan-document, #kstn-export-reviewer-plan, article',
-            ),
-          ),
-        ];
+        // Áp dụng trực tiếp lên clonedEl để tài liệu vừa khít trang A4
+        clonedEl.style.setProperty('width', '794px', 'important');
+        clonedEl.style.setProperty('max-width', '794px', 'important');
+        clonedEl.style.setProperty('min-width', '794px', 'important');
+        clonedEl.style.setProperty('box-sizing', 'border-box', 'important');
+        clonedEl.style.setProperty('background-color', '#ffffff', 'important');
+        clonedEl.style.setProperty('border', 'none', 'important');
+        clonedEl.style.setProperty('box-shadow', 'none', 'important');
+        clonedEl.style.setProperty('outline', 'none', 'important');
+        clonedEl.style.setProperty('margin', '0', 'important');
+        clonedEl.style.setProperty('padding', '36px 48px 30px 48px', 'important');
 
-        for (const item of candidateElements) {
-          if (item instanceof HTMLElement) {
-            item.style.setProperty('width', '794px', 'important');
-            item.style.setProperty('max-width', '794px', 'important');
-            item.style.setProperty('min-width', '794px', 'important');
-            item.style.setProperty('box-sizing', 'border-box', 'important');
-            item.style.setProperty('background-color', '#ffffff', 'important');
-            item.style.setProperty('border', 'none', 'important');
-            item.style.setProperty('border-top', 'none', 'important');
-            item.style.setProperty('border-bottom', 'none', 'important');
-            item.style.setProperty('border-left', 'none', 'important');
-            item.style.setProperty('border-right', 'none', 'important');
-            item.style.setProperty('box-shadow', 'none', 'important');
-            item.style.setProperty('outline', 'none', 'important');
-            item.style.setProperty('margin', '0 auto', 'important');
-            item.style.setProperty('padding', '32px 48px 24px 48px', 'important');
-          }
-        }
-
-        // 3. Chuyển đổi các thẻ span đường kẻ chấm dot-leader (border-dotted) thành các chấm ký tự text thực.
-        // Chỉ áp dụng cho thẻ span rỗng (leader lines), tuyệt đối không ghi đè container hoặc phần tử có nội dung
+        // 3. Chuyển đổi các thẻ span đường kẻ chấm dot-leader (border-dotted) thành các chấm ký tự text thực
         const dottedSpans = clonedDoc.querySelectorAll(
           'span.border-dotted, span[data-dotted-leader], span.border-b.border-dotted',
         );
@@ -123,44 +106,59 @@ export async function exportApplicationAndStudyPlanPdf(
       },
     });
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-    const imgHeight = (canvas.height * pageWidth) / canvas.width;
+    // Trường hợp 1: Nội dung vừa vặn trên 1 trang A4 (dung sai nhẹ 5% để không vô tình tách trang)
+    if (canvas.height <= A4_PIXEL_HEIGHT * 1.05) {
+      if (!isFirstPage) {
+        pdf.addPage('a4', 'portrait');
+      } else {
+        isFirstPage = false;
+      }
 
-    if (!isFirstPage) {
-      pdf.addPage();
-    } else {
-      isFirstPage = false;
+      const a4Canvas = document.createElement('canvas');
+      a4Canvas.width = A4_PIXEL_WIDTH;
+      a4Canvas.height = A4_PIXEL_HEIGHT;
+      const a4Ctx = a4Canvas.getContext('2d');
+      if (a4Ctx) {
+        a4Ctx.fillStyle = '#ffffff';
+        a4Ctx.fillRect(0, 0, A4_PIXEL_WIDTH, A4_PIXEL_HEIGHT);
+        a4Ctx.drawImage(canvas, 0, 0, A4_PIXEL_WIDTH, Math.min(canvas.height, A4_PIXEL_HEIGHT));
+      }
+      const pageData = a4Canvas.toDataURL('image/jpeg', 0.98);
+      pdf.addImage(pageData, 'JPEG', 0, 0, A4_WIDTH_MM, A4_HEIGHT_MM);
     }
-
-    // Đơn xin xét tuyển (Phụ lục 1) và Bản kế hoạch học tập theo quy chuẩn hành chính ưu tiên vừa vặn trên 1 trang A4.
-    // Ngưỡng co trang an toàn (1.35x cho đơn, 1.25x cho kế hoạch) đảm bảo tài liệu không bao giờ bị cắt rớt 1-2 dòng sang trang 2.
-    const fitsSinglePageThreshold = isApplicationLetter ? pageHeight * 1.35 : pageHeight * 1.25;
-
-    // Trường hợp 1: Nội dung vừa khít hoặc ngắn hơn 1 trang A4
-    if (imgHeight <= pageHeight) {
-      pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, imgHeight);
-    }
-    // Trường hợp 2: Chiều cao tràn trang nhẹ (hoặc là Đơn xét tuyển 1 trang)
-    // Tự động co tỷ lệ (scale) vừa khít 1 trang A4, tránh tràn 1 dòng kẻ hay khoảng trắng sang trang 2
-    else if (imgHeight <= fitsSinglePageThreshold || isApplicationLetter) {
-      const scale = pageHeight / imgHeight;
-      const renderWidth = pageWidth * scale;
-      const offsetX = (pageWidth - renderWidth) / 2;
-      pdf.addImage(imgData, 'JPEG', offsetX, 0, renderWidth, pageHeight);
-    }
-    // Trường hợp 3: Tài liệu nhiều trang thực sự (Lộ trình học tập nhiều học kỳ)
+    // Trường hợp 2: Tài liệu dài thực sự (Lộ trình học tập nhiều học kỳ) -> Cắt trang theo từng khổ A4
     else {
-      let heightLeft = imgHeight;
-      let position = 0;
+      const totalPages = Math.ceil(canvas.height / A4_PIXEL_HEIGHT);
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        if (!isFirstPage) {
+          pdf.addPage('a4', 'portrait');
+        } else {
+          isFirstPage = false;
+        }
 
-      pdf.addImage(imgData, 'JPEG', 0, position, pageWidth, imgHeight);
-      heightLeft -= pageHeight;
-
-      while (heightLeft > 20) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, position, pageWidth, imgHeight);
-        heightLeft -= pageHeight;
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = A4_PIXEL_WIDTH;
+        pageCanvas.height = A4_PIXEL_HEIGHT;
+        const pageCtx = pageCanvas.getContext('2d');
+        if (pageCtx) {
+          pageCtx.fillStyle = '#ffffff';
+          pageCtx.fillRect(0, 0, A4_PIXEL_WIDTH, A4_PIXEL_HEIGHT);
+          const sourceY = pageIdx * A4_PIXEL_HEIGHT;
+          const sourceH = Math.min(A4_PIXEL_HEIGHT, canvas.height - sourceY);
+          pageCtx.drawImage(
+            canvas,
+            0,
+            sourceY,
+            A4_PIXEL_WIDTH,
+            sourceH,
+            0,
+            0,
+            A4_PIXEL_WIDTH,
+            sourceH,
+          );
+        }
+        const pageData = pageCanvas.toDataURL('image/jpeg', 0.98);
+        pdf.addImage(pageData, 'JPEG', 0, 0, A4_WIDTH_MM, A4_HEIGHT_MM);
       }
     }
   }

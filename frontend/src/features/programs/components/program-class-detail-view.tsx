@@ -9,6 +9,7 @@ import {
   Bell,
   BellRing,
   Calendar,
+  CalendarDays,
   CheckCircle,
   Clock,
   Edit,
@@ -37,7 +38,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
-import { TableSkeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   decideCycleProposal,
   forwardCycleProposal,
@@ -699,6 +700,24 @@ export function ProgramClassDetailView() {
                 </>
               )}
 
+              <Link
+                href={
+                  primaryCycle?.id
+                    ? `/dashboard/admission-cycles/${primaryCycle.id}/applications`
+                    : `/dashboard/admission-cycles?programId=${programId}`
+                }
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+                >
+                  <CalendarDays className="mr-1.5 size-3.5 text-slate-600" />
+                  Đi đến đợt xét tuyển
+                </Button>
+              </Link>
+
               {currentClass && (
                 <Button
                   type="button"
@@ -812,73 +831,82 @@ export function ProgramClassDetailView() {
         </section>
 
         {/* Student Roster Table */}
-        {studentsQuery.isLoading ? (
-          <TableSkeleton rows={5} label="Đang tải danh sách sinh viên..." />
-        ) : students.length === 0 ? (
-          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
-            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
-              <Users aria-hidden="true" className="size-6" />
-            </span>
-            <h2 className="mt-4 text-base font-semibold text-slate-900">
-              {searchQuery ? 'Không tìm thấy sinh viên phù hợp' : 'Chưa có sinh viên nào trong lớp'}
-            </h2>
-            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
-              {searchQuery
-                ? 'Thử thay đổi từ khóa để tìm kiếm lại.'
-                : 'Lớp hiện tại chưa có sinh viên trúng tuyển nào được xếp vào.'}
-            </p>
-          </section>
-        ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+          {studentsQuery.isFetching && (
+            <div className="bg-accent/10 h-0.5 w-full overflow-hidden">
+              <div className="bg-accent h-full w-1/3 animate-[pulse_1s_ease-in-out_infinite]" />
+            </div>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                <tr>
+                  <th scope="col" className="w-12 px-4 py-3 text-center">
+                    STT
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('studentCode')}
+                    className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Mã SV {renderSortIcon('studentCode')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('name')}
+                    className="group min-w-[200px] cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Họ và tên {renderSortIcon('name')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('institutionalEmail')}
+                    className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Email {renderSortIcon('institutionalEmail')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('phone')}
+                    className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Số điện thoại {renderSortIcon('phone')}
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => handleSort('dateOfBirth')}
+                    className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Ngày sinh {renderSortIcon('dateOfBirth')}
+                  </th>
+                  <th scope="col" className="w-36 px-4 py-3 text-right">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {studentsQuery.isLoading ? (
+                  <TableRowsSkeleton columns={7} rows={5} />
+                ) : students.length === 0 ? (
                   <tr>
-                    <th scope="col" className="w-12 px-4 py-3 text-center">
-                      STT
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('studentCode')}
-                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      Mã SV {renderSortIcon('studentCode')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('name')}
-                      className="group min-w-[200px] cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      Họ và tên {renderSortIcon('name')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('institutionalEmail')}
-                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      Email {renderSortIcon('institutionalEmail')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('phone')}
-                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      Số điện thoại {renderSortIcon('phone')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('dateOfBirth')}
-                      className="group cursor-pointer px-4 py-3 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      Ngày sinh {renderSortIcon('dateOfBirth')}
-                    </th>
-                    <th scope="col" className="w-36 px-4 py-3 text-right">
-                      Thao tác
-                    </th>
+                    <td colSpan={7} className="p-10 text-center">
+                      <span className="bg-accent-soft text-accent mx-auto grid size-12 place-items-center rounded-full">
+                        <Users aria-hidden="true" className="size-6" />
+                      </span>
+                      <h2 className="mt-4 text-base font-semibold text-slate-900">
+                        {searchQuery
+                          ? 'Không tìm thấy sinh viên phù hợp'
+                          : 'Chưa có sinh viên nào trong lớp'}
+                      </h2>
+                      <p className="mx-auto mt-1.5 max-w-md text-xs leading-5 text-slate-500">
+                        {searchQuery
+                          ? 'Thử thay đổi từ khóa để tìm kiếm lại.'
+                          : 'Lớp hiện tại chưa có sinh viên trúng tuyển nào được xếp vào.'}
+                      </p>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sortedStudents.map((st, idx) => {
+                ) : (
+                  sortedStudents.map((st, idx) => {
                     const stt = ((pagination?.page ?? 1) - 1) * (pagination?.limit ?? 20) + idx + 1;
                     const candidate = candidateByStudentCodeMap.get(st.studentCode);
 
@@ -1006,27 +1034,27 @@ export function ProgramClassDetailView() {
                         </td>
                       </tr>
                     );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination Footer */}
-            {pagination && pagination.totalPages > 1 && (
-              <Pagination
-                page={pagination.page}
-                totalPages={pagination.totalPages}
-                totalItems={pagination.total}
-                currentCount={students.length}
-                itemLabel="sinh viên"
-                hasPreviousPage={pagination.hasPreviousPage}
-                hasNextPage={pagination.hasNextPage}
-                onPageChange={(newPage) => setCurrentPage(newPage)}
-                variant="bordered"
-              />
-            )}
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
+
+          {/* Pagination Footer */}
+          {pagination && pagination.totalPages > 1 && (
+            <Pagination
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.total}
+              currentCount={students.length}
+              itemLabel="sinh viên"
+              hasPreviousPage={pagination.hasPreviousPage}
+              hasNextPage={pagination.hasNextPage}
+              onPageChange={(newPage) => setCurrentPage(newPage)}
+              variant="bordered"
+            />
+          )}
+        </div>
 
         {/* View Profile Dialog */}
         {selectedStudentForView && (

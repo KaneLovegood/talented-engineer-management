@@ -2,14 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowUpDown,
   CalendarDays,
-  CalendarPlus,
-  ChevronDown,
-  ChevronUp,
-  Edit,
-  ExternalLink,
-  Eye,
   FileText,
   LayoutGrid,
   PlayCircle,
@@ -17,7 +10,6 @@ import {
   RotateCcw,
   Search,
   StopCircle,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
@@ -25,12 +17,10 @@ import React, { useMemo, useState } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { Pagination } from '@/components/ui/pagination';
-import { TableSkeleton } from '@/components/ui/skeleton';
 import {
-  AdmissionCycleStatusBadge,
-  IntakePausedBadge,
-} from '@/features/admission-cycles/components/admission-cycle-status-badge';
+  AdmissionCyclesTable,
+  type CycleSortField,
+} from '@/features/admission-cycles/components/admission-cycles-table';
 import { paginatedAdmissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   type AdmissionCycleStatus,
@@ -39,7 +29,6 @@ import {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
-import { formatDateTime } from '@/lib/utils';
 
 const cycleStatusTabs = [
   { icon: LayoutGrid, key: 'ALL', label: 'Tất cả' },
@@ -133,7 +122,6 @@ export function AdmissionCyclesView() {
     setSelectedType('ALL');
   };
 
-  type CycleSortField = 'code' | 'name' | 'type' | 'cohort' | 'deadline' | 'status';
   const [sortField, setSortField] = useState<CycleSortField>('deadline');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
@@ -144,19 +132,6 @@ export function AdmissionCyclesView() {
       setSortField(field);
       setSortDirection('asc');
     }
-  };
-
-  const renderSortIcon = (field: CycleSortField) => {
-    if (sortField !== field) {
-      return (
-        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
-      );
-    }
-    return sortDirection === 'asc' ? (
-      <ChevronUp className="text-accent ml-1 inline size-3" />
-    ) : (
-      <ChevronDown className="text-accent ml-1 inline size-3" />
-    );
   };
 
   const sortedCycles = useMemo(() => {
@@ -329,232 +304,23 @@ export function AdmissionCyclesView() {
           </div>
         </section>
 
-        {/* Data Table View (Minimalist Design Matching Programs) */}
-        {isLoading && <TableSkeleton rows={5} label="Đang tải danh sách đợt xét duyệt..." />}
-
-        {!isLoading && cycles.length > 0 && (
-          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  <tr>
-                    <th scope="col" className="w-12 px-4 py-3 text-center">
-                      STT
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('code')}
-                      className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Mã {renderSortIcon('code')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('name')}
-                      className="group min-w-[220px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Tên {renderSortIcon('name')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('type')}
-                      className="group min-w-[140px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Loại đợt {renderSortIcon('type')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('cohort')}
-                      className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Khóa {renderSortIcon('cohort')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('deadline')}
-                      className="group w-40 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Hạn nhận hồ sơ {renderSortIcon('deadline')}
-                    </th>
-                    <th
-                      scope="col"
-                      onClick={() => handleSort('status')}
-                      className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                    >
-                      Trạng thái {renderSortIcon('status')}
-                    </th>
-                    <th scope="col" className="w-36 px-4 py-3 text-right">
-                      Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sortedCycles.map((cycle, index) => {
-                    const program = programMap.get(cycle.programId);
-                    const isSupplementary = cycle.roundNumber > 1;
-                    const canEditCycle = hasUpdatePermission && cycle.status === 'DRAFT';
-                    const cohortLabel = program?.entryCohortCode
-                      ? program.entryCohortCode.startsWith('K') ||
-                        program.entryCohortCode.startsWith('k')
-                        ? program.entryCohortCode.toUpperCase()
-                        : `K${program.entryCohortCode}`
-                      : '—';
-
-                    return (
-                      <tr key={cycle.id} className="bg-surface">
-                        {/* STT */}
-                        <td className="px-4 py-3.5 text-center text-xs text-slate-400">
-                          {(page - 1) * ITEMS_PER_PAGE + index + 1}
-                        </td>
-
-                        {/* Mã chương trình */}
-                        <td className="px-4 py-3.5">
-                          {cycle.programId ? (
-                            <Link
-                              href={`/dashboard/programs/${cycle.programId}`}
-                              className="hover:text-accent inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-900 hover:underline"
-                              title="Xem chương trình KSTN"
-                            >
-                              <span>{program?.code ?? '—'}</span>
-                              <ExternalLink className="size-2.5 text-slate-400" />
-                            </Link>
-                          ) : (
-                            <span className="font-mono text-xs font-semibold text-slate-900">
-                              {program?.code ?? '—'}
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Tên đợt xét duyệt */}
-                        <td className="px-4 py-3.5">
-                          <Link
-                            href={`/dashboard/admission-cycles/${cycle.id}/applications`}
-                            className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
-                          >
-                            {cycle.name}
-                          </Link>
-                        </td>
-
-                        {/* Loại đợt */}
-                        <td className="px-4 py-3.5">
-                          <div className="font-medium text-slate-900">
-                            {REVIEW_CYCLE_TYPE_LABELS[cycle.type]}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
-                          </div>
-                        </td>
-
-                        {/* Khóa / Năm học */}
-                        <td className="px-4 py-3.5">
-                          <span className="font-medium text-slate-900">{cohortLabel}</span>
-                          <div className="text-[11px] text-slate-500">{cycle.academicYear}</div>
-                        </td>
-
-                        {/* Hạn nhận hồ sơ */}
-                        <td className="px-4 py-3.5">
-                          <div className="text-xs font-medium text-slate-700">
-                            {formatDateTime(cycle.applicationEndAt)}
-                          </div>
-                        </td>
-
-                        {/* Trạng thái */}
-                        <td className="px-4 py-3.5">
-                          <div className="flex flex-col items-start gap-1">
-                            <AdmissionCycleStatusBadge status={cycle.status} variant="dot" />
-                            {cycle.status === 'IN_PROGRESS' && cycle.intakePaused && (
-                              <IntakePausedBadge />
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Thao tác */}
-                        <td className="px-4 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Link
-                              href={`/dashboard/admission-cycles/${cycle.id}/applications`}
-                              title="Danh sách hồ sơ ứng tuyển"
-                              aria-label={`Danh sách hồ sơ ứng tuyển đợt ${cycle.name}`}
-                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                            >
-                              <Users className="size-4" />
-                            </Link>
-                            {canEditCycle && (
-                              <Link
-                                href={`/dashboard/admission-cycles/${cycle.id}/edit`}
-                                title="Chỉnh sửa đợt xét duyệt"
-                                aria-label={`Chỉnh sửa đợt ${cycle.name}`}
-                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                              >
-                                <Edit className="size-4" />
-                              </Link>
-                            )}
-                            <Link
-                              href={`/dashboard/admission-cycles/${cycle.id}`}
-                              title="Xem chi tiết đợt"
-                              aria-label={`Xem chi tiết đợt ${cycle.name}`}
-                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                            >
-                              <Eye className="size-4" />
-                            </Link>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination Footer */}
-            {totalPages > 1 && (
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onPageChange={(newPage) => setPage(newPage)}
-                variant="bordered"
-              />
-            )}
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!isLoading && cycles.length === 0 && (
-          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
-            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
-              <CalendarDays aria-hidden="true" className="size-6" />
-            </span>
-            <h2 className="mt-4 text-base font-semibold text-slate-900">
-              {isFilterActive ? 'Không có đợt xét duyệt phù hợp' : 'Chưa có đợt xét duyệt nào'}
-            </h2>
-            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
-              {isFilterActive
-                ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
-                : 'Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn "Tạo đợt xét duyệt" để tạo đợt mới.'}
-            </p>
-            {isFilterActive ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleResetFilters}
-                className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <RotateCcw className="size-3.5" />
-                Xóa bộ lọc
-              </Button>
-            ) : hasCreatePermission ? (
-              <div className="mt-4">
-                <Button
-                  nativeButton={false}
-                  render={<Link href="/dashboard/admission-cycles/new" />}
-                  className="bg-accent hover:bg-accent-strong text-white"
-                >
-                  <CalendarPlus className="mr-1.5 size-4" /> Tạo đợt xét duyệt ngay
-                </Button>
-              </div>
-            ) : null}
-          </section>
-        )}
+        {/* Data Table View */}
+        <AdmissionCyclesTable
+          canUpdatePermission={hasUpdatePermission}
+          cycles={sortedCycles}
+          hasActiveFilters={isFilterActive}
+          isFetching={cyclesQuery.isFetching}
+          isLoading={isLoading}
+          onPageChange={(newPage) => setPage(newPage)}
+          onResetFilters={handleResetFilters}
+          onSort={handleSort}
+          page={page}
+          pageSize={ITEMS_PER_PAGE}
+          programMap={programMap}
+          sortDirection={sortDirection}
+          sortField={sortField}
+          totalPages={totalPages}
+        />
       </div>
     </main>
   );

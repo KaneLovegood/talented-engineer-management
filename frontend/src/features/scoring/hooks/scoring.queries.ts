@@ -103,6 +103,7 @@ export const criterionTemplateQueryOptions = (id: string, enabled = true) =>
 export const ruleSetsQueryOptions = (params: RuleSetListParams = {}, enabled = true) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: () => listRuleSets(params),
     queryKey: scoringQueryKeys.ruleSets(params),
     staleTime: 30_000,

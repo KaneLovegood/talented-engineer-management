@@ -10,7 +10,7 @@
  * theo góc nhìn sinh viên, không dùng chung module này.
  */
 export const APPLICATION_STATUS_LABELS: Record<string, string> = {
-  APPROVED: 'Đạt',
+  APPROVED: 'Đạt và chờ xếp lớp',
   CLASS_ASSIGNED: 'Đã xếp lớp',
   COMPLETED: 'Hoàn thành',
   CONTINUED: 'Tiếp tục học',

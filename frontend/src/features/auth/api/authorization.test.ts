@@ -94,6 +94,9 @@ describe('dashboard page authorization', () => {
       '/dashboard/permissions',
       '/dashboard/roles',
       '/dashboard/coordinators',
+      '/dashboard/departments',
+      '/dashboard/departments/faculties',
+      '/dashboard/departments/majors',
       '/dashboard/reviewer-assignments',
     ];
     for (const path of adminPaths) {

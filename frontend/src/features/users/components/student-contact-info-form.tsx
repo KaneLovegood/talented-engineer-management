@@ -16,7 +16,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
-interface StudentContactInfoFormProps {
+export interface StudentContactInfoFormProps {
   initialProfile?: StudentProfile | null;
 }
 

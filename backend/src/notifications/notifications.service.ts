@@ -13,6 +13,10 @@ import {
   EvaluationCycleEntity,
 } from '../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../auth/auth.types';
+import {
+  AuthorizationEngineService,
+  type ResourceContext,
+} from '../auth/authorization-engine.service';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import {
   type ProgramEnrollmentDocument,
@@ -51,6 +55,7 @@ export class NotificationsService implements OnModuleInit {
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly mailerService: MailerService,
+    private readonly authEngine: AuthorizationEngineService,
   ) {}
 
   onModuleInit() {
@@ -213,7 +218,7 @@ export class NotificationsService implements OnModuleInit {
 
     const program = await this.programModel
       .findById(cycle.programId)
-      .select({ facultyCode: 1, majorCode: 1, name: 1 })
+      .select({ facultyCode: 1, majorCode: 1, name: 1, code: 1 })
       .lean()
       .exec();
 
@@ -300,7 +305,7 @@ export class NotificationsService implements OnModuleInit {
 
     const program = await this.programModel
       .findById(cycle.programId)
-      .select({ facultyCode: 1, majorCode: 1, name: 1 })
+      .select({ facultyCode: 1, majorCode: 1, name: 1, code: 1 })
       .lean()
       .exec();
 
@@ -850,11 +855,44 @@ export class NotificationsService implements OnModuleInit {
           { programIds: cycle.programId },
         ],
       })
-      .select({ _id: 1 })
       .lean()
       .exec();
 
-    return [...new Set(users.map((u) => u._id.toString()))];
+    const allowedUserIds: string[] = [];
+    const context: ResourceContext = {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+      programCode: program.code,
+      programId: cycle.programId?.toString(),
+    };
+
+    for (const u of users) {
+      const authUser: AuthUser = {
+        id: u._id.toString(),
+        institutionalCode: u.institutionalCode ?? '',
+        email: u.institutionalEmail ?? '',
+        institutionalEmail: u.institutionalEmail ?? '',
+        facultyCodes: u.facultyCodes ?? [],
+        majorCodes: u.majorCodes ?? [],
+        programIds: u.programIds ?? [],
+        roleCodes: u.role ? [u.role] : [],
+        role: u.role,
+        name: u.name ?? '',
+        displayName: u.name ?? '',
+        createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : null,
+      };
+
+      const hasAccess = await this.authEngine.checkAccess(
+        authUser,
+        'PROGRAM_CYCLE_APPROVE',
+        context,
+      );
+      if (hasAccess) {
+        allowedUserIds.push(authUser.id);
+      }
+    }
+
+    return [...new Set(allowedUserIds)];
   }
 
   private async findAcademicAffairsUserIds(): Promise<string[]> {

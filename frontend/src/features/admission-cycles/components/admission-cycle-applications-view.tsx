@@ -8,8 +8,9 @@ import { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { CycleApplicationsSkeleton } from '@/components/ui/skeleton';
 import { getCycleProposal } from '@/features/admission-cycles/api/admission-cycles.api';
+import { ApplicationsFilterCard } from '@/features/admission-cycles/components/applications-filter-card';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { useCycleApplicationsFilters } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
 import { useCycleApplicationsList } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-list';
@@ -26,6 +27,7 @@ import { CycleEvaluationOverlay } from '@/features/admission-cycles/components/c
 import { admissionCycleQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { isRosterCycleType } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { programClassesQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 // Màn hình hồ sơ xét tuyển của đợt (đã tách logic ra hooks/lib/ui trong
 // ./cycle-applications). Component này chỉ điều phối + render khung trang.
@@ -65,6 +67,7 @@ export function AdmissionCycleApplicationsView() {
     methodFilter: filters.methodFilter,
     onAutoSelectCriterion: filters.setCriterionFilterCode,
     page: filters.page,
+    pageSize: filters.pageSize,
     searchQuery: filters.searchQuery,
     sortAttrKey: filters.sortAttrKey,
     sortDimension: filters.sortDimension,
@@ -75,6 +78,11 @@ export function AdmissionCycleApplicationsView() {
   const paper = useCyclePaperIntake(cycleId);
 
   const cycle = cycleQuery.data;
+  const classesQuery = useQuery(
+    programClassesQueryOptions(cycle?.programId ?? '', Boolean(cycle?.programId)),
+  );
+  const primaryClass = classesQuery.data?.[0];
+
   const program = list.programsQuery.data?.find((p) => p.id === cycle?.programId);
   const isRosterCycle = cycle ? isRosterCycleType(cycle.type) : false;
   // Nhãn thao tác xác nhận sau APPROVED theo loại đợt.
@@ -83,7 +91,7 @@ export function AdmissionCycleApplicationsView() {
       ? 'Xác nhận tiếp tục học'
       : cycle?.type === 'COMPLETION'
         ? 'Xác nhận hoàn thành'
-        : 'Xác nhận xếp lớp';
+        : 'Cho vào lớp';
 
   const evaluation = useCycleEvaluation({
     applications: list.applications,
@@ -135,13 +143,7 @@ export function AdmissionCycleApplicationsView() {
   }
 
   if (cycleQuery.isLoading) {
-    return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={2} label="Đang tải danh sách hồ sơ ứng tuyển..." />
-        </div>
-      </main>
-    );
+    return <CycleApplicationsSkeleton label="Đang tải danh sách hồ sơ ứng tuyển..." />;
   }
 
   if (!cycle) {
@@ -171,58 +173,66 @@ export function AdmissionCycleApplicationsView() {
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         <CycleApplicationsHeader
-          activeCycleTab={activeCycleTab}
-          appListTab={filters.appListTab}
           cycle={cycle}
           cycleId={cycleId}
-          decidedCount={list.decidedCount}
           hasUpdatePermission={hasUpdatePermission}
-          onActiveCycleTabChange={setActiveCycleTab}
-          onAppListTabChange={filters.setAppListTab}
           onOpenPaperDialog={() => paper.openPaperDialog()}
-          pendingCount={list.pendingCount}
+          primaryClass={primaryClass}
           program={program}
           proposalDetail={proposalDetail}
           proposalStatus={proposalStatus}
         />
 
+        <ApplicationsFilterCard
+          activeCycleTab={activeCycleTab}
+          appListTab={filters.appListTab}
+          pendingCount={list.pendingCount}
+          decidedCount={list.decidedCount}
+          onActiveCycleTabChange={setActiveCycleTab}
+          onAppListTabChange={filters.setAppListTab}
+          searchQuery={filters.searchQuery}
+          onSearchChange={filters.setSearchQuery}
+          methodFilter={filters.methodFilter}
+          onMethodChange={filters.setMethodFilter}
+          sortDimension={filters.sortDimension}
+          onSelectSortDimension={filters.selectSortDimension}
+          criteria={list.appraisalCriteria}
+          isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
+          criterionFilterCode={filters.criterionFilterCode}
+          onCriterionFilterCodeChange={filters.setCriterionFilterCode}
+          onClearCriterionSelection={() => filters.setCriterionFilterCode('ALL')}
+          isFilterActive={filters.isFilterActive}
+          onResetFilters={filters.handleResetFilters}
+          activeFilterCount={filters.activeFilterCount}
+        />
+
         {activeCycleTab === 'APPLICATIONS' ? (
           <CycleApplicationsTable
-            activeFilterCount={filters.activeFilterCount}
             appListTab={filters.appListTab}
-            appraisalCriteria={list.appraisalCriteria}
             bulkConfirmTargets={list.bulkConfirmTargets}
             canApprove={canApprove}
             canConfirmApp={list.canConfirmApp}
             confirmActionLabel={confirmActionLabel}
             criterionDisplayFields={list.criterionDisplayFields}
-            criterionFilterCode={filters.criterionFilterCode}
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
-            isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
             isCriterionMode={list.isCriterionMode}
-            isFilterActive={filters.isFilterActive}
             loadingDocId={evaluation.loadingDocId}
-            methodFilter={filters.methodFilter}
             onBulkConfirmOpen={() => outcome.setIsBulkConfirmOpen(true)}
-            onClearCriterionSelection={filters.setCriterionFilterCode.bind(null, 'ALL')}
             onConfirmOutcome={outcome.setOutcomeApp}
-            onCriterionFilterCodeChange={filters.setCriterionFilterCode}
-            onMethodChange={filters.setMethodFilter}
             onOpenLetter={(app) => void evaluation.handleOpenLetter(app)}
             onOpenPaperDialog={paper.openPaperDialog}
             onOpenPlan={(app) => void evaluation.handleOpenPlan(app)}
             onReceiptConfirm={paper.openReceiptConfirm}
-            onResetFilters={filters.handleResetFilters}
-            onSearchChange={filters.setSearchQuery}
-            onSelectSortDimension={filters.selectSortDimension}
             onSort={filters.handleTableSort}
             onPageChange={filters.setPage}
             page={filters.page}
+            pageSize={filters.pageSize}
+            onPageSizeChange={filters.setPageSize}
             isPageLoading={list.isPageLoading}
             reviewerAppsIsPending={list.reviewerAppsQuery.isPending}
-            searchQuery={filters.searchQuery}
+            reviewerAppsIsFetching={list.reviewerAppsQuery.isFetching}
             selectedCriterion={list.selectedCriterion}
             sortAttrKey={filters.sortAttrKey}
             sortDimension={filters.sortDimension}

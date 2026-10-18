@@ -3,6 +3,7 @@
 import React from 'react';
 
 import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
+import { formatStudyPlanTimeRange } from '@/features/achievements/utils/study-plan-date';
 
 interface StudyPlanDocumentProps {
   studyPlan: StudyPlanData | null | undefined;
@@ -38,8 +39,12 @@ export function StudyPlanDocument({
     <article
       id="kstn-study-plan-document"
       spellCheck={false}
-      className="mx-auto max-w-[680px] border border-slate-300 bg-white p-6 text-slate-900 shadow-md sm:p-10 print:m-0 print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
-      style={{ fontFamily: '"Times New Roman", Times, serif' }}
+      className="kstn-a4-paper mx-auto w-full max-w-[794px] bg-white p-8 text-slate-900 shadow-xl sm:p-12 print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
+      style={{
+        boxSizing: 'border-box',
+        fontFamily: '"Times New Roman", Times, serif',
+        minHeight: '1123px',
+      }}
     >
       {/* Quốc hiệu & Tiêu ngữ */}
       <div className="text-center">
@@ -127,7 +132,7 @@ export function StudyPlanDocument({
             <thead>
               <tr className="bg-slate-100 text-center font-bold text-slate-800">
                 <th className="w-10 border border-slate-400 p-2 text-center">STT</th>
-                <th className="w-36 border border-slate-400 p-2 text-center">
+                <th className="min-w-[170px] border border-slate-400 p-2 text-center whitespace-nowrap">
                   Thời gian thực hiện
                 </th>
                 <th className="border border-slate-400 p-2 text-center">
@@ -149,34 +154,21 @@ export function StudyPlanDocument({
               ) : (
                 items.map((item, index) => (
                   <tr key={item.id || index} className="align-top">
-                    <td className="border border-slate-400 p-2 text-center font-medium text-slate-600">
+                    <td className="border border-slate-400 p-2 text-center align-top font-medium text-slate-600">
                       {index + 1}
                     </td>
-                    <td className="border border-slate-400 p-2 text-xs text-slate-800">
-                      {item.startDate || item.endDate ? (
-                        <div className="space-y-0.5">
-                          <div>
-                            <span className="text-[11px] text-slate-500">Từ:</span>{' '}
-                            {item.startDate ? item.startDate.split('-').reverse().join('/') : '—'}
-                          </div>
-                          <div>
-                            <span className="text-[11px] text-slate-500">Đến:</span>{' '}
-                            {item.endDate ? item.endDate.split('-').reverse().join('/') : '—'}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
+                    <td className="border border-slate-400 p-2 text-center align-top text-xs whitespace-nowrap text-slate-800">
+                      {formatStudyPlanTimeRange(item.startDate, item.endDate)}
                     </td>
-                    <td className="border border-slate-400 p-2 leading-relaxed text-slate-900">
+                    <td className="border border-slate-400 p-2 align-top leading-relaxed break-words text-slate-900">
                       {item.title && item.title !== (item.description || item.goals) && (
-                        <div className="font-semibold text-slate-900">{item.title}</div>
+                        <div className="font-semibold break-words text-slate-900">{item.title}</div>
                       )}
-                      <div className="whitespace-pre-line text-slate-800">
+                      <div className="break-words whitespace-pre-line text-slate-800">
                         {item.description || item.goals || item.title || '—'}
                       </div>
                     </td>
-                    <td className="border border-slate-400 p-2 leading-relaxed whitespace-pre-line text-slate-900">
+                    <td className="border border-slate-400 p-2 align-top leading-relaxed break-words whitespace-pre-line text-slate-900">
                       {item.expectedOutcome || '—'}
                     </td>
                   </tr>

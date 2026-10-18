@@ -43,6 +43,10 @@ const mockMailerService = () => ({
   sendMail: jest.fn().mockResolvedValue(undefined),
 });
 
+const mockAuthEngine = () => ({
+  checkAccess: jest.fn().mockResolvedValue(true),
+});
+
 function createService(mocks?: {
   notifications?: ReturnType<typeof mockNotificationModel>;
   authUsers?: ReturnType<typeof mockAuthUserModel>;
@@ -52,6 +56,7 @@ function createService(mocks?: {
   majors?: ReturnType<typeof mockMajorModel>;
   enrollments?: ReturnType<typeof mockEnrollmentModel>;
   mailer?: ReturnType<typeof mockMailerService>;
+  authEngine?: ReturnType<typeof mockAuthEngine>;
 }) {
   const notifications = mocks?.notifications ?? mockNotificationModel();
   const authUsers = mocks?.authUsers ?? mockAuthUserModel();
@@ -61,6 +66,7 @@ function createService(mocks?: {
   const majors = mocks?.majors ?? mockMajorModel();
   const enrollments = mocks?.enrollments ?? mockEnrollmentModel();
   const mailer = mocks?.mailer ?? mockMailerService();
+  const authEngine = mocks?.authEngine ?? mockAuthEngine();
 
   const service = new NotificationsService(
     notifications as never,
@@ -71,6 +77,7 @@ function createService(mocks?: {
     majors as never,
     enrollments as never,
     mailer as never,
+    authEngine as never,
   );
 
   return {
@@ -83,6 +90,7 @@ function createService(mocks?: {
     majors,
     enrollments,
     mailer,
+    authEngine,
   };
 }
 
@@ -396,13 +404,12 @@ describe('NotificationsService', () => {
           name: 'KSTN CNTT',
           facultyCode: 'FIT',
           majorCode: 'SE',
+          code: 'KSTN-CNTT-K18',
         }),
       );
       authUsers.find.mockReturnValue({
-        select: () => ({
-          lean: () => ({
-            exec: () => Promise.resolve([{ _id: 'coordinator-1' }]),
-          }),
+        lean: () => ({
+          exec: () => Promise.resolve([{ _id: 'coordinator-1', role: 'KSTN_PROGRAM_COORDINATOR' }]),
         }),
       });
 
@@ -411,6 +418,57 @@ describe('NotificationsService', () => {
       expect(authUsers.find).toHaveBeenCalledWith(
         expect.objectContaining({
           role: { $in: expect.arrayContaining(['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR']) },
+        }),
+      );
+    });
+
+    it('filters out coordinators who do not have PROGRAM_CYCLE_APPROVE permission (e.g. MAJOR_HEAD)', async () => {
+      const { service, applications, cycles, programs, authUsers, authEngine, notifications } =
+        createService();
+
+      applications.findById.mockReturnValue(
+        leanChain({
+          _id: 'app-1',
+          studentId: 'student-1',
+          evaluationCycleId: 'cycle-1',
+        }),
+      );
+      cycles.findById.mockReturnValue(
+        leanChain({
+          _id: 'cycle-1',
+          programId: 'program-1',
+          name: 'Đợt 1',
+        }),
+      );
+      programs.findById.mockReturnValue(
+        selectChain({
+          _id: 'program-1',
+          name: 'KSTN CNTT',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          code: 'KSTN-CNTT-K18',
+        }),
+      );
+      authUsers.find.mockReturnValue({
+        lean: () => ({
+          exec: () =>
+            Promise.resolve([
+              { _id: 'major-head-1', role: 'MAJOR_HEAD' },
+              { _id: 'coordinator-1', role: 'KSTN_PROGRAM_COORDINATOR' },
+            ]),
+        }),
+      });
+
+      authEngine.checkAccess.mockImplementation(async (user: { role?: string }) => {
+        return user.role === 'KSTN_PROGRAM_COORDINATOR';
+      });
+
+      await service.notifyApplicationSubmitted('app-1');
+
+      expect(notifications.create).toHaveBeenCalledTimes(1);
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientUserId: 'coordinator-1',
         }),
       );
     });

@@ -27,7 +27,7 @@ import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { Skeleton, TableRowsSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   decideCycleProposal,
   getCycleProposal,
@@ -565,56 +565,63 @@ export function FinalResultsView({
         </div>
 
         {/* Proposals List Table */}
-        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-          {cyclesQuery.isLoading || programsQuery.isLoading ? (
-            <div className="p-6">
-              <CardGridSkeleton count={3} />
-            </div>
-          ) : filteredSubmittedProposals.length === 0 ? (
-            <div className="p-12 text-center">
-              <Inbox className="mx-auto size-10 text-slate-300" />
-              <h3 className="mt-3 text-sm font-bold text-slate-800">
-                Chưa có đợt xét tuyển nào trong mục này
-              </h3>
-              <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                Chỉ các đợt xét tuyển đã được đơn vị đào tạo bấm &quot;Trình Phòng Đào tạo&quot; mới
-                xuất hiện tại đây để thẩm định và phê duyệt.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+        <div
+          className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
+            cyclesQuery.isFetching || programsQuery.isFetching ? 'opacity-90' : 'opacity-100'
+          }`}
+        >
+          {(cyclesQuery.isFetching || programsQuery.isFetching) && (
+            <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+                <tr>
+                  <th
+                    onClick={() => handleProposalSort('name')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
+                  >
+                    Đợt xét tuyển & Năm học {renderProposalSortIcon('name')}
+                  </th>
+                  <th
+                    onClick={() => handleProposalSort('program')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
+                  >
+                    Chương trình {renderProposalSortIcon('program')}
+                  </th>
+                  <th
+                    onClick={() => handleProposalSort('date')}
+                    className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
+                  >
+                    Người trình / Ngày trình {renderProposalSortIcon('date')}
+                  </th>
+                  <th
+                    onClick={() => handleProposalSort('status')}
+                    className="group cursor-pointer px-4 py-3 text-center select-none hover:bg-slate-200/60"
+                  >
+                    Trạng thái {renderProposalSortIcon('status')}
+                  </th>
+                  <th className="px-4 py-3 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {cyclesQuery.isLoading || programsQuery.isLoading ? (
+                  <TableRowsSkeleton columns={5} rows={4} />
+                ) : filteredSubmittedProposals.length === 0 ? (
                   <tr>
-                    <th
-                      onClick={() => handleProposalSort('name')}
-                      className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
-                    >
-                      Đợt xét tuyển & Năm học {renderProposalSortIcon('name')}
-                    </th>
-                    <th
-                      onClick={() => handleProposalSort('program')}
-                      className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
-                    >
-                      Chương trình {renderProposalSortIcon('program')}
-                    </th>
-                    <th
-                      onClick={() => handleProposalSort('date')}
-                      className="group cursor-pointer px-4 py-3 select-none hover:bg-slate-200/60"
-                    >
-                      Người trình / Ngày trình {renderProposalSortIcon('date')}
-                    </th>
-                    <th
-                      onClick={() => handleProposalSort('status')}
-                      className="group cursor-pointer px-4 py-3 text-center select-none hover:bg-slate-200/60"
-                    >
-                      Trạng thái {renderProposalSortIcon('status')}
-                    </th>
-                    <th className="px-4 py-3 text-right">Thao tác</th>
+                    <td colSpan={5} className="p-12 text-center">
+                      <Inbox className="mx-auto size-10 text-slate-300" />
+                      <h3 className="mt-3 text-sm font-bold text-slate-800">
+                        Chưa có đợt xét tuyển nào trong mục này
+                      </h3>
+                      <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                        Chỉ các đợt xét tuyển đã được đơn vị đào tạo bấm &quot;Trình Phòng Đào
+                        tạo&quot; mới xuất hiện tại đây để thẩm định và phê duyệt.
+                      </p>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sortedSubmittedProposals.map((cycle: any) => {
+                ) : (
+                  sortedSubmittedProposals.map((cycle: any) => {
                     const badge = getProposalStatusBadge(cycle.proposal?.status);
                     const programName =
                       programMap.get(cycle.programId) ||
@@ -659,11 +666,11 @@ export function FinalResultsView({
                         </td>
                       </tr>
                     );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     );
@@ -718,7 +725,17 @@ export function FinalResultsView({
       </div>
 
       {proposalQuery.isLoading ? (
-        <CardGridSkeleton count={4} />
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="mt-2 h-6 w-16" />
+              </div>
+            ))}
+          </div>
+          <TableSkeleton rows={5} columns={10} label="Đang tải danh sách đề xuất..." />
+        </div>
       ) : !detail ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <AlertCircle className="mx-auto size-10 text-slate-400" />

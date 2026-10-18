@@ -9,7 +9,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { FormSkeleton } from '@/components/ui/skeleton';
 import {
   createAchievement,
   createSubmittedAchievement,
@@ -176,7 +176,7 @@ export function DeclareAchievementView() {
 
   function renderContent() {
     if (isLoadingTypes) {
-      return <CardGridSkeleton count={2} label="Đang tải dữ liệu" />;
+      return <FormSkeleton label="Đang tải dữ liệu biểu mẫu..." />;
     }
 
     if (loadError) {
@@ -201,7 +201,7 @@ export function DeclareAchievementView() {
 
     if (isCriterionDeclare) {
       if (cycleQuery.isPending) {
-        return <CardGridSkeleton count={2} label="Đang tải thông tin tiêu chí" />;
+        return <FormSkeleton label="Đang tải thông tin tiêu chí..." />;
       }
       if (!targetCriterion) {
         return (

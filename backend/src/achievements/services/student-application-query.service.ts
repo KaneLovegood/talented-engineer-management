@@ -184,6 +184,7 @@ export class StudentApplicationQueryService {
   async getMyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
     assertStudent(user);
     const cycle = await this.applicationLookups.loadCycleForStudent(user, cycleId, {
+      allowClosed: true,
       allowSupplement: true,
     });
     const application = await this.applicationLookups.findCurrentApplication(cycle._id, user.id);
@@ -249,7 +250,9 @@ export class StudentApplicationQueryService {
 
   async getApplicationFormPrefill(user: AuthUser, cycleId: string) {
     assertStudent(user);
-    const cycle = await this.applicationLookups.loadCycleForStudent(user, cycleId);
+    const cycle = await this.applicationLookups.loadCycleForStudent(user, cycleId, {
+      allowClosed: true,
+    });
     const program = await this.programModel.findById(cycle.programId).lean().exec();
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình.');

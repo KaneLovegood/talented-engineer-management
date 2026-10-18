@@ -10,6 +10,10 @@ export const RBAC_RESOURCES = [
   'ACHIEVEMENT',
   'PROGRAM_CYCLE',
   'COORDINATOR',
+  'FACULTY',
+  'MAJOR',
+  'SYSTEM_CONFIG',
+  'SEO_CONFIG',
   'USER',
   'ROLE',
 ] as const;

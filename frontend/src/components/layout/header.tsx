@@ -4,6 +4,7 @@ import { ChevronDown, CircleHelp, LogOut, Menu, User } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
+import { AboutGuideModal } from '@/components/layout/about-guide-modal';
 import { useSidebar } from '@/components/layout/sidebar-context';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
@@ -20,10 +21,12 @@ export function DashboardHeader({
   avatarUrl,
   isLoggingOut,
   onLogout,
+  roleCodes,
   userName,
 }: DashboardHeaderProps) {
   const { toggleMobileSidebar } = useSidebar();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -71,8 +74,10 @@ export function DashboardHeader({
         <NotificationBell />
         <button
           type="button"
-          aria-label="Trợ giúp"
-          className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 hidden size-9 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 md:grid"
+          onClick={() => setIsGuideOpen(true)}
+          aria-label="Hướng dẫn sử dụng hệ thống"
+          title="Hướng dẫn sử dụng hệ thống"
+          className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 grid size-9 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
         >
           <CircleHelp aria-hidden="true" className="text-fg-subtle size-[18px]" />
         </button>
@@ -139,6 +144,12 @@ export function DashboardHeader({
           )}
         </div>
       </div>
+
+      <AboutGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        roleCodes={roleCodes}
+      />
     </header>
   );
 }

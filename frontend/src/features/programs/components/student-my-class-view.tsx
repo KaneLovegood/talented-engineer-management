@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { ListSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { StudentAvatar } from '@/features/programs/components/student-avatar';
 import {
@@ -66,7 +66,21 @@ export function StudentMyClassView() {
     return (
       <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={1} label="Đang tải thông tin lớp của bạn..." />
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-10 rounded-xl" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-6 w-44" />
+              <Skeleton className="h-3.5 w-72 opacity-70" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1.5">
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-4 w-60 opacity-70" />
+            </div>
+            <Skeleton className="h-9 w-64 rounded-lg" />
+          </div>
+          <ListSkeleton count={6} label="Đang tải thông tin lớp của bạn..." />
         </div>
       </main>
     );
@@ -142,7 +156,7 @@ export function StudentMyClassView() {
 
             {/* Classmates List */}
             {membersQuery.isLoading ? (
-              <CardGridSkeleton count={2} label="Đang tải danh sách bạn cùng lớp..." />
+              <ListSkeleton count={5} label="Đang tải danh sách bạn cùng lớp..." />
             ) : items.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <Users className="mx-auto size-8 text-slate-400" />

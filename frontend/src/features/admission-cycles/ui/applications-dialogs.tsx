@@ -1,14 +1,14 @@
 'use client';
 
-import { FileText, GraduationCap, UploadCloud, X } from 'lucide-react';
+import { FileText, GraduationCap, UploadCloud } from 'lucide-react';
 import React from 'react';
 
-import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
 import { PaperApplicationDialog } from '@/features/admission-cycles/components/paper-application-dialog';
+import { DocumentPreviewModal } from '@/features/admission-cycles/ui/document-preview-modal';
 
 interface ApplicationsDialogsProps {
   bulkConfirmCount: number;
@@ -162,111 +162,53 @@ export function ApplicationsDialogs({
 
       {/* MODAL RIÊNG: XEM ĐƠN XÉT TUYỂN (A4 LETTER) */}
       {viewingLetterApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3">
-              <div className="flex items-center gap-2">
-                <FileText className="text-accent size-4" />
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Đơn xin xét tuyển — {viewingLetterApp.studentName}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">MSSV: {viewingLetterApp.studentCode}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onCloseLetter}
-                className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 scrollbar-thin overflow-y-auto bg-slate-100 p-4 sm:p-6">
-              <div className="mx-auto max-w-[850px] rounded-xl bg-white p-6 shadow-md sm:p-8">
-                <KstnApplicationLetterPreview
-                  achievements={(viewingLetterApp.achievements as any) || []}
-                  applicationForm={viewingLetterApp.applicationForm as any}
-                  cycle={
-                    {
-                      ...cycle,
-                      criteria: viewingLetterApp.criteria?.length
-                        ? viewingLetterApp.criteria
-                        : (cycle as any)?.criteria?.length
-                          ? (cycle as any).criteria
-                          : detail?.criteria || [],
-                    } as any
-                  }
-                  selections={viewingLetterApp.selections || {}}
-                  submittedAt={viewingLetterApp.submittedAt}
-                  readOnly
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end border-t border-slate-200 bg-white px-5 py-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onCloseLetter}
-                className="h-7.5 text-xs font-semibold"
-              >
-                Đóng
-              </Button>
-            </div>
-          </div>
-        </div>
+        <DocumentPreviewModal
+          isOpen={Boolean(viewingLetterApp)}
+          onClose={onCloseLetter}
+          title={`Đơn xin xét tuyển — ${viewingLetterApp.studentName}`}
+          subtitle={`MSSV: ${viewingLetterApp.studentCode}`}
+          icon={<FileText className="text-accent size-4" />}
+          exportFileName={`Don_xet_tuyen_${(viewingLetterApp.studentCode || 'SV').replace(/[/\\?%*:|"<>]/g, '-')}.pdf`}
+        >
+          <KstnApplicationLetterPreview
+            achievements={(viewingLetterApp.achievements as any) || []}
+            applicationForm={viewingLetterApp.applicationForm as any}
+            cycle={
+              {
+                ...cycle,
+                criteria: viewingLetterApp.criteria?.length
+                  ? viewingLetterApp.criteria
+                  : (cycle as any)?.criteria?.length
+                    ? (cycle as any).criteria
+                    : detail?.criteria || [],
+              } as any
+            }
+            selections={viewingLetterApp.selections || {}}
+            submittedAt={viewingLetterApp.submittedAt}
+            readOnly
+          />
+        </DocumentPreviewModal>
       )}
 
       {/* MODAL RIÊNG: XEM KẾ HOẠCH HỌC TẬP (A4 DOCUMENT) */}
       {viewingPlanApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3">
-              <div className="flex items-center gap-2">
-                <GraduationCap className="size-4 text-emerald-600" />
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Bản kế hoạch học tập — {viewingPlanApp.studentName}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">MSSV: {viewingPlanApp.studentCode}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onClosePlan}
-                className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 scrollbar-thin overflow-y-auto bg-slate-100 p-4 sm:p-6">
-              <div className="mx-auto max-w-[850px] rounded-xl bg-white p-6 shadow-md sm:p-8">
-                <StudyPlanDocument
-                  studyPlan={viewingPlanApp.studyPlan as unknown as StudyPlanData}
-                  studentName={viewingPlanApp.studentName}
-                  studentCode={viewingPlanApp.studentCode}
-                  submittedAt={viewingPlanApp.submittedAt}
-                  defaultProgramName={cycle?.name}
-                  defaultAcademicYear={cycle?.academicYear}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end border-t border-slate-200 bg-white px-5 py-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClosePlan}
-                className="h-7.5 text-xs font-semibold"
-              >
-                Đóng
-              </Button>
-            </div>
-          </div>
-        </div>
+        <DocumentPreviewModal
+          isOpen={Boolean(viewingPlanApp)}
+          onClose={onClosePlan}
+          title={`Bản kế hoạch học tập — ${viewingPlanApp.studentName}`}
+          subtitle={`MSSV: ${viewingPlanApp.studentCode}`}
+          icon={<GraduationCap className="size-4 text-emerald-600" />}
+          exportFileName={`Ke_hoach_hoc_tap_${(viewingPlanApp.studentCode || 'SV').replace(/[/\\?%*:|"<>]/g, '-')}.pdf`}
+        >
+          <StudyPlanDocument
+            studyPlan={viewingPlanApp.studyPlan as unknown as StudyPlanData}
+            studentName={viewingPlanApp.studentName}
+            studentCode={viewingPlanApp.studentCode}
+            submittedAt={viewingPlanApp.submittedAt}
+            defaultProgramName={cycle?.name}
+            defaultAcademicYear={cycle?.academicYear}
+          />
+        </DocumentPreviewModal>
       )}
     </>
   );

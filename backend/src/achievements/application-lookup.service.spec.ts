@@ -148,5 +148,90 @@ describe('ApplicationLookupService', () => {
       const loaded = await service.loadCycleForStudent(k18User, 'cycle-k18');
       expect(loaded._id).toBe('cycle-k18');
     });
+
+    it('should throw ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT if student has a class and no application in open admission cycle', async () => {
+      const now = new Date();
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-adm',
+          applicationEndAt: new Date(now.getTime() + 10000),
+          applicationStartAt: new Date(now.getTime() - 10000),
+          programId: 'program-1',
+          status: 'IN_PROGRESS',
+          type: 'ADMISSION',
+        }),
+      });
+      programModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'CS' }),
+        }),
+      });
+      jest.spyOn(service, 'findCurrentClassAssignment').mockResolvedValue({
+        classId: 'class-1',
+        enrollmentId: 'enr-1',
+        programId: 'program-1',
+      });
+      applicationModel.exists.mockResolvedValue(false);
+
+      await expect(service.loadCycleForStudent(user, 'cycle-adm')).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('should allow loading cycle if student has class assignment but already has an application in the cycle', async () => {
+      const now = new Date();
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-adm',
+          applicationEndAt: new Date(now.getTime() + 10000),
+          applicationStartAt: new Date(now.getTime() - 10000),
+          programId: 'program-1',
+          status: 'IN_PROGRESS',
+          type: 'ADMISSION',
+        }),
+      });
+      programModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'CS' }),
+        }),
+      });
+      jest.spyOn(service, 'findCurrentClassAssignment').mockResolvedValue({
+        classId: 'class-1',
+        enrollmentId: 'enr-1',
+        programId: 'program-1',
+      });
+      applicationModel.exists.mockResolvedValue(true);
+
+      const loaded = await service.loadCycleForStudent(user, 'cycle-adm');
+      expect(loaded._id).toBe('cycle-adm');
+    });
+
+    it('should allow loading cycle if student has class assignment when allowClosed is true', async () => {
+      const now = new Date();
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-adm',
+          applicationEndAt: new Date(now.getTime() + 10000),
+          applicationStartAt: new Date(now.getTime() - 10000),
+          programId: 'program-1',
+          status: 'IN_PROGRESS',
+          type: 'ADMISSION',
+        }),
+      });
+      programModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'CS' }),
+        }),
+      });
+      jest.spyOn(service, 'findCurrentClassAssignment').mockResolvedValue({
+        classId: 'class-1',
+        enrollmentId: 'enr-1',
+        programId: 'program-1',
+      });
+      applicationModel.exists.mockResolvedValue(false);
+
+      const loaded = await service.loadCycleForStudent(user, 'cycle-adm', { allowClosed: true });
+      expect(loaded._id).toBe('cycle-adm');
+    });
   });
 });
