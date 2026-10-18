@@ -55,6 +55,8 @@ export interface RuleSetSetupProps {
   initialSystemTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
+  initialFacultyCode?: string;
+  initialMajorCode?: string;
   initialName?: string;
   initialDescription?: string;
   onCreated?: (ruleSet: ScoringRuleSet) => Promise<void>;
@@ -71,6 +73,8 @@ export function RuleSetSetup({
   onUpdated,
   initialTemplateKind,
   initialApplicableCohort,
+  initialFacultyCode,
+  initialMajorCode,
   initialName,
   initialDescription,
   onCreated,
@@ -99,10 +103,10 @@ export function RuleSetSetup({
   const authorName = (user?.name ?? '').trim() || 'Quản trị hệ thống';
   const authorRole = defaultAuthorRole.trim() || 'Quản trị viên hệ thống';
   const [managingDepartment, setManagingDepartment] = useState(() =>
-    isDetailMode && ruleSet ? ruleSet.managingDepartment || '' : '',
+    isDetailMode && ruleSet ? ruleSet.managingDepartment || '' : (initialFacultyCode ?? ''),
   );
   const [majorCode, setMajorCode] = useState<string>(() =>
-    isDetailMode && ruleSet ? ruleSet.majorCode || '' : '',
+    isDetailMode && ruleSet ? ruleSet.majorCode || '' : (initialMajorCode ?? ''),
   );
   const [majorName, setMajorName] = useState<string>(() =>
     isDetailMode && ruleSet ? ruleSet.majorName || 'Kỹ thuật Phần mềm' : 'Kỹ thuật Phần mềm',
@@ -206,6 +210,9 @@ export function RuleSetSetup({
   }, [managingDepartment, organizationUnits, isDetailMode]);
 
   useEffect(() => {
+    if (!organizationOptionsQuery.isSuccess) {
+      return;
+    }
     if (availableMajors.length === 0) {
       if (!isDetailMode) {
         setMajorCode('');
@@ -213,7 +220,9 @@ export function RuleSetSetup({
       }
       return;
     }
-    const match = availableMajors.find((m) => m.code === majorCode || m.name === majorName);
+    const match =
+      availableMajors.find((m) => m.code === majorCode) ??
+      availableMajors.find((m) => m.name === majorName);
     if (match) {
       setMajorCode(match.code);
       setMajorName(match.name);
@@ -221,7 +230,7 @@ export function RuleSetSetup({
       setMajorCode(availableMajors[0].code);
       setMajorName(availableMajors[0].name);
     }
-  }, [availableMajors, majorCode, majorName, isDetailMode]);
+  }, [availableMajors, majorCode, majorName, isDetailMode, organizationOptionsQuery.isSuccess]);
 
   const isDirty = useMemo(() => {
     if (!isDetailMode || !ruleSet) {

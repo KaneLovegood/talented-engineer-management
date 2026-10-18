@@ -74,6 +74,8 @@ export class CycleQueries {
 
         return {
           entryCohortCode: program.entryCohortCode,
+          facultyCode: program.facultyCode,
+          majorCode: program.majorCode,
           id: program._id,
           name: program.name,
           nextRoundNumber: (highestRoundByProgramId.get(program._id) ?? 0) + 1,

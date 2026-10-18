@@ -80,6 +80,8 @@ export function getCriteriaUnselectableReasonLabel(
 
 export interface CycleCreationOption {
   entryCohortCode: string;
+  facultyCode: string;
+  majorCode: string;
   id: string;
   name: string;
   nextRoundNumber: number;

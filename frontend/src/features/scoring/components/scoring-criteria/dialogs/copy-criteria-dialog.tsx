@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpenCheck, Copy, FileText, Layers, LoaderCircle, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -15,6 +15,7 @@ import {
 import type { ReusableSourceKind } from '@/features/scoring/types/scoring.types';
 import { useDebounce } from '@/hooks/use-debounce';
 
+import { CopyCriteriaActions } from './copy-criteria-actions';
 import { ReusableCriterionCard } from './reusable-criterion-card';
 
 const selectFieldClass =
@@ -38,6 +39,8 @@ export function CopyCriteriaDialog({
   const [criteriaPage, setCriteriaPage] = useState(1);
   const [selectedCriterionIds, setSelectedCriterionIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [copyFormTemplate, setCopyFormTemplate] = useState(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     setSourcePage(1);
@@ -98,14 +101,35 @@ export function CopyCriteriaDialog({
   const criteriaPagination = criteriaQuery.data?.pagination;
 
   const copyMutation = useMutation({
-    mutationFn: (criterionIds: string[]) => copyCriteria(targetVersionId, criterionIds),
+    mutationFn: (criterionIds: string[]) =>
+      copyCriteria(
+        targetVersionId,
+        criterionIds,
+        copyFormTemplate ? { copyFormTemplate: true, sourceVersionId: selectedVersionId } : {},
+      ),
   });
   const isCopying = copyMutation.isPending;
+
+  function changeSourceKind(kind: ReusableSourceKind) {
+    setSourceKind(kind);
+    setSearch('');
+    setSourcePage(1);
+    setSelectedSourceId('');
+    setSelectedVersionId('');
+    setSelectedCriterionIds([]);
+    setCriteriaPage(1);
+  }
 
   async function submit() {
     setError(null);
     try {
-      const copied = await copyMutation.mutateAsync(selectedCriterionIds);
+      const copied = await copyMutation.mutateAsync(copyFormTemplate ? [] : selectedCriterionIds);
+      if (copyFormTemplate) {
+        await queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] === 'scoring' && query.queryKey[3] === 'form-template',
+        });
+      }
       await onCopied(copied.length);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
@@ -139,7 +163,6 @@ export function CopyCriteriaDialog({
         onMouseDown={(event) => event.stopPropagation()}
         className="border-line-strong/80 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_20px_60px_rgba(0,27,61,0.25)]"
       >
-        {/* Header */}
         <header className="border-line flex items-start justify-between gap-4 border-b px-6 py-5">
           <div className="flex items-start gap-3.5">
             <span className="bg-accent-soft text-accent grid size-10 shrink-0 place-items-center rounded-xl">
@@ -166,7 +189,6 @@ export function CopyCriteriaDialog({
           </button>
         </header>
 
-        {/* Body Content */}
         <div className="space-y-5 overflow-y-auto p-6">
           {/* Source Selection Card */}
           <div className="border-line bg-bg space-y-4 rounded-xl border p-4.5">
@@ -175,15 +197,7 @@ export function CopyCriteriaDialog({
               <div className="border-line bg-surface-2 grid h-10 grid-cols-2 items-center rounded-lg border p-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSourceKind('SYSTEM');
-                    setSearch('');
-                    setSourcePage(1);
-                    setSelectedSourceId('');
-                    setSelectedVersionId('');
-                    setSelectedCriterionIds([]);
-                    setCriteriaPage(1);
-                  }}
+                  onClick={() => changeSourceKind('SYSTEM')}
                   className={`flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all ${
                     sourceKind === 'SYSTEM'
                       ? 'text-accent bg-white shadow-xs'
@@ -195,15 +209,7 @@ export function CopyCriteriaDialog({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSourceKind('RULE_SET');
-                    setSearch('');
-                    setSourcePage(1);
-                    setSelectedSourceId('');
-                    setSelectedVersionId('');
-                    setSelectedCriterionIds([]);
-                    setCriteriaPage(1);
-                  }}
+                  onClick={() => changeSourceKind('RULE_SET')}
                   className={`flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all ${
                     sourceKind === 'RULE_SET'
                       ? 'text-accent bg-white shadow-xs'
@@ -361,7 +367,10 @@ export function CopyCriteriaDialog({
               <div className="flex items-center gap-2">
                 <h3 className="text-fg font-semibold">Danh sách tiêu chí</h3>
                 <span className="bg-accent-soft text-accent rounded-full px-2.5 py-0.5 text-xs font-bold">
-                  {selectedCriterionIds.length} đã chọn
+                  {copyFormTemplate
+                    ? (criteriaPagination?.total ?? 0)
+                    : selectedCriterionIds.length}{' '}
+                  đã chọn
                 </span>
                 {criteriaPagination?.total ? (
                   <span className="text-fg-subtle text-xs">
@@ -370,7 +379,7 @@ export function CopyCriteriaDialog({
                 ) : null}
               </div>
 
-              {selectedVersionId && criteria.length ? (
+              {!copyFormTemplate && selectedVersionId && criteria.length ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -411,12 +420,13 @@ export function CopyCriteriaDialog({
               <div className="space-y-3">
                 <div className="grid gap-3">
                   {criteria.map((criterion) => {
-                    const checked = selectedCriterionIds.includes(criterion.id);
+                    const checked = copyFormTemplate || selectedCriterionIds.includes(criterion.id);
                     return (
                       <ReusableCriterionCard
                         key={criterion.id}
                         criterion={criterion}
                         checked={checked}
+                        selectionDisabled={copyFormTemplate || isCopying}
                         onToggleSelect={() =>
                           setSelectedCriterionIds((current) =>
                             checked
@@ -471,32 +481,18 @@ export function CopyCriteriaDialog({
           </div>
         </div>
 
-        {/* Footer */}
-        <footer className="border-line bg-bg flex flex-col-reverse gap-2.5 border-t px-6 py-4 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isCopying}
-            onClick={onClose}
-            className="border-line-strong h-10 px-5 text-sm"
-          >
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            disabled={isCopying || selectedCriterionIds.length === 0}
-            onClick={() => void submit()}
-            className="bg-accent hover:bg-accent-strong h-10 px-5 text-sm font-medium text-white shadow-xs disabled:opacity-50"
-          >
-            {isCopying ? (
-              <LoaderCircle aria-hidden="true" className="animate-spin" />
-            ) : (
-              <Copy aria-hidden="true" className="size-4" />
-            )}
-            Sao chép{' '}
-            {selectedCriterionIds.length ? `${selectedCriterionIds.length} tiêu chí` : 'tiêu chí'}
-          </Button>
-        </footer>
+        <CopyCriteriaActions
+          copyFormTemplate={copyFormTemplate}
+          isCopying={isCopying}
+          sourceReady={
+            Boolean(selectedVersionId) && !criteriaQuery.isFetching && !criteriaQuery.isError
+          }
+          selectedCount={selectedCriterionIds.length}
+          totalCount={criteriaPagination?.total ?? 0}
+          onCopyFormTemplateChange={setCopyFormTemplate}
+          onClose={onClose}
+          onSubmit={() => void submit()}
+        />
       </section>
     </div>
   );

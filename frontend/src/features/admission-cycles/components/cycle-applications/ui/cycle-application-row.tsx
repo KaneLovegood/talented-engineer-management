@@ -27,11 +27,14 @@ import {
   getCriterionSubmissionFor,
   resolveCriterionAttributeText,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { CycleCriterionEvidence } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-evidence';
+import { CycleCriterionReview } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-review';
 import { criterionReviewStatusLabel } from '@/features/admission-cycles/lib/review-status-vocabulary';
 import { formatDateTime } from '@/lib/utils';
 
 interface CycleApplicationRowProps {
   app: any;
+  canReviewCriterion: boolean;
   canConfirmApp: (app: any) => boolean;
   confirmActionLabel: string;
   criterionDisplayFields: any[];
@@ -53,6 +56,7 @@ interface CycleApplicationRowProps {
 // Một dòng hồ sơ trong bảng danh sách (không đổi UI).
 export function CycleApplicationRow({
   app,
+  canReviewCriterion,
   canConfirmApp,
   confirmActionLabel,
   criterionDisplayFields,
@@ -120,7 +124,7 @@ export function CycleApplicationRow({
         {isPaper ? (
           <div className="inline-flex flex-col items-center gap-0.5">
             <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-              Hồ sơ giấy
+              Nộp giấy
             </span>
             <span className="text-[10px] text-slate-500">
               {isPaperReceived ? '(Đã nhận)' : '(Chờ nộp)'}
@@ -139,6 +143,11 @@ export function CycleApplicationRow({
       </td>
 
       {/* Các trường đã nộp của tiêu chí đang lọc */}
+      {isCriterionMode && (
+        <td className="px-4 py-3.5 text-center">
+          <CycleCriterionEvidence key={selectedCriterion?.code} submission={criterionSubmission} />
+        </td>
+      )}
       {isCriterionMode &&
         (criterionDisplayFields.length > 0 ? (
           criterionDisplayFields.map((field: any) => {
@@ -220,6 +229,7 @@ export function CycleApplicationRow({
         <td className="px-4 py-3.5 text-center whitespace-nowrap">
           {isCriterionMode ? (
             <span
+              title={criterionSubmission?.reviewerComment || undefined}
               className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
                 const st =
                   criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING';
@@ -261,7 +271,20 @@ export function CycleApplicationRow({
 
       {/* Thao tác: gom thành menu 3 chấm */}
       <td className="px-4 py-3.5 text-center whitespace-nowrap">
-        <div className="flex justify-center">
+        <div className="flex items-center justify-center gap-1">
+          {isCriterionMode && (
+            <CycleCriterionReview
+              key={selectedCriterion?.code}
+              applicationId={app.id}
+              studentName={app.studentName || 'Sinh viên'}
+              criterionName={selectedCriterion?.name || 'Tiêu chí'}
+              cycleId={cycleId}
+              canReview={canReviewCriterion && app.status === 'PENDING'}
+              submission={criterionSubmission}
+              expectedSubmissionRevision={app.submissionRevision}
+              expectedReviewRevision={app.reviewRevision}
+            />
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger
               type="button"

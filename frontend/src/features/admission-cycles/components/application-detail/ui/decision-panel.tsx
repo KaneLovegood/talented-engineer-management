@@ -8,6 +8,7 @@ interface DecisionPanelProps {
   acceptScore: number;
   autoScore: number;
   comment: string;
+  currentReviewStatus?: string | null;
   decisionBusy: string | null;
   isDecisionDisabled: boolean;
   maxScore: number;
@@ -29,6 +30,7 @@ export function DecisionPanel({
   acceptScore,
   autoScore,
   comment,
+  currentReviewStatus,
   decisionBusy,
   isDecisionDisabled,
   maxScore,
@@ -233,28 +235,58 @@ export function DecisionPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isDecisionDisabled}
+                  disabled={isDecisionDisabled || currentReviewStatus === 'APPROVED'}
+                  title={currentReviewStatus === 'APPROVED' ? 'Tiêu chí hiện đang Đạt' : undefined}
                   onClick={() => onMenuDecision('APPROVED')}
-                  className="h-10 border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800"
+                  className={`h-10 border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800 ${
+                    currentReviewStatus === 'APPROVED'
+                      ? 'border-emerald-300 bg-emerald-50/80 font-bold text-emerald-800 disabled:opacity-60'
+                      : ''
+                  }`}
                 >
+                  {currentReviewStatus === 'APPROVED' && (
+                    <CheckCircle2 className="mr-1.5 size-3.5" />
+                  )}
                   Đạt
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isDecisionDisabled}
+                  disabled={isDecisionDisabled || currentReviewStatus === 'NEEDS_SUPPLEMENT'}
+                  title={
+                    currentReviewStatus === 'NEEDS_SUPPLEMENT'
+                      ? 'Tiêu chí hiện đang Cần bổ sung'
+                      : undefined
+                  }
                   onClick={onSupplementView}
-                  className="h-10 border-amber-300 text-amber-800 hover:bg-amber-50 hover:text-amber-800"
+                  className={`h-10 border-amber-300 text-amber-800 hover:bg-amber-50 hover:text-amber-800 ${
+                    currentReviewStatus === 'NEEDS_SUPPLEMENT'
+                      ? 'border-amber-300 bg-amber-50/80 font-bold text-amber-800 disabled:opacity-60'
+                      : ''
+                  }`}
                 >
+                  {currentReviewStatus === 'NEEDS_SUPPLEMENT' && (
+                    <CheckCircle2 className="mr-1.5 size-3.5" />
+                  )}
                   Cần bổ sung
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isDecisionDisabled}
+                  disabled={isDecisionDisabled || currentReviewStatus === 'REJECTED'}
+                  title={
+                    currentReviewStatus === 'REJECTED' ? 'Tiêu chí hiện đang Không đạt' : undefined
+                  }
                   onClick={onRejectView}
-                  className="h-10 border-rose-300 text-rose-800 hover:bg-rose-50 hover:text-rose-800"
+                  className={`h-10 border-rose-300 text-rose-800 hover:bg-rose-50 hover:text-rose-800 ${
+                    currentReviewStatus === 'REJECTED'
+                      ? 'border-rose-300 bg-rose-50/80 font-bold text-rose-800 disabled:opacity-60'
+                      : ''
+                  }`}
                 >
+                  {currentReviewStatus === 'REJECTED' && (
+                    <CheckCircle2 className="mr-1.5 size-3.5" />
+                  )}
                   Không đạt
                 </Button>
               </div>

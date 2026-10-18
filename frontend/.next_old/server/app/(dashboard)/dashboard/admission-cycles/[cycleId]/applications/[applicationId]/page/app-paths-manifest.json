@@ -1,0 +1,3 @@
+{
+  "/(dashboard)/dashboard/admission-cycles/[cycleId]/applications/[applicationId]/page": "app/(dashboard)/dashboard/admission-cycles/[cycleId]/applications/[applicationId]/page.js"
+}

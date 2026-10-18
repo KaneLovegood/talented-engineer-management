@@ -97,6 +97,23 @@ describe('Scoring Criteria Reuse - API Layer', () => {
     expect(capturedRequest?.url).toBe('/scoring/versions/target-version-456/criteria/copy');
     expect(JSON.parse(capturedRequest?.data as string)).toEqual({ criterionIds: ids });
   });
+
+  it('requests the entire source version when copying its form template', async () => {
+    await Reflect.apply(copyCriteria, undefined, [
+      'target-version',
+      [],
+      {
+        copyFormTemplate: true,
+        sourceVersionId: 'source-version',
+      },
+    ]);
+
+    expect(JSON.parse(capturedRequest?.data as string)).toEqual({
+      criterionIds: [],
+      copyFormTemplate: true,
+      sourceVersionId: 'source-version',
+    });
+  });
 });
 
 describe('Scoring Criteria Reuse - Query Keys & Options', () => {

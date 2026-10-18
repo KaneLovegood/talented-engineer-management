@@ -305,7 +305,7 @@ export class ScoringController {
     @Param('versionId', UUID_V7_PIPE) versionId: string,
     @Body() dto: CopyCriteriaDto,
   ): Promise<EvaluationCriterionResponse[]> {
-    return this.scoringService.copyCriteria(user, versionId, dto.criterionIds);
+    return this.scoringService.copyCriteria(user, versionId, dto.criterionIds, dto);
   }
 
   @Put('criteria/:criterionId')
