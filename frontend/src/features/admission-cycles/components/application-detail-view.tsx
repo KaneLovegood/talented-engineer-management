@@ -220,6 +220,9 @@ export function ApplicationDetailView() {
             acceptScore={actions.acceptScore}
             autoScore={autoScore}
             comment={actions.comment}
+            currentReviewStatus={
+              selectedItem?.reviewStatus ?? selected.selectedAch?.reviewStatus ?? null
+            }
             decisionBusy={actions.decisionBusy}
             isDecisionDisabled={
               actions.decisionBusy !== null || detail.status !== 'PENDING' || isStaleRevision

@@ -77,10 +77,10 @@ import { CriterionErrorBoundary } from '../criterion/criterion-error-boundary';
 import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
-import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
 import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
+import { ScoringCriteriaReuseView } from './scoring-criteria-reuse-view';
 import {
   Page,
   ScoringCriteriaCreateView,
@@ -105,11 +105,13 @@ function EvaluationCriteriaManageView({
   initialRuleSetId,
   initialVersionId,
   onExit,
+  onOpenReuse,
   isSystemTemplate = false,
 }: {
   initialRuleSetId?: string;
   initialVersionId?: string;
   onExit?: () => void;
+  onOpenReuse?: (ruleSetId: string, versionId: string) => void;
   isSystemTemplate?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -461,6 +463,21 @@ function EvaluationCriteriaManageView({
     );
   }
 
+  if (showReuseLibrary && selectedVersionId) {
+    return (
+      <ScoringCriteriaReuseView
+        targetRuleSet={selectedRuleSet}
+        targetVersionId={selectedVersionId}
+        onExit={() => setShowReuseLibrary(false)}
+        onCopied={async (copiedCount) => {
+          await refreshSelection();
+          setShowReuseLibrary(false);
+          notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
+        }}
+      />
+    );
+  }
+
   if (showForm || Boolean(editing)) {
     return (
       <CriterionErrorBoundary>
@@ -760,7 +777,13 @@ function EvaluationCriteriaManageView({
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => setShowReuseLibrary(true)}
+                        onClick={() => {
+                          if (onOpenReuse && selectedRuleSetId && selectedVersionId) {
+                            onOpenReuse(selectedRuleSetId, selectedVersionId);
+                          } else {
+                            setShowReuseLibrary(true);
+                          }
+                        }}
                         title="Dùng lại tiêu chí cũ"
                         className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                       >
@@ -827,7 +850,13 @@ function EvaluationCriteriaManageView({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setShowReuseLibrary(true)}
+                      onClick={() => {
+                        if (onOpenReuse && selectedRuleSetId && selectedVersionId) {
+                          onOpenReuse(selectedRuleSetId, selectedVersionId);
+                        } else {
+                          setShowReuseLibrary(true);
+                        }
+                      }}
                       title="Dùng lại tiêu chí cũ"
                       className="h-9 rounded-lg border-slate-200 bg-white text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                     >
@@ -876,17 +905,6 @@ function EvaluationCriteriaManageView({
         <ScoringCriterionScoreExampleDialog
           criterion={previewing}
           onClose={() => setPreviewing(null)}
-        />
-      ) : null}
-      {showReuseLibrary && selectedVersionId ? (
-        <CopyCriteriaDialog
-          targetVersionId={selectedVersionId}
-          onClose={() => setShowReuseLibrary(false)}
-          onCopied={async (copiedCount) => {
-            await refreshSelection();
-            setShowReuseLibrary(false);
-            notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
-          }}
         />
       ) : null}
       <ConfirmationModal
@@ -1066,6 +1084,8 @@ export function ScoringCriteriaView() {
   const systemTemplateIdParam = searchParams.get('systemTemplateId');
   const nameParam = searchParams.get('name') ?? searchParams.get('ruleSetName');
   const descriptionParam = searchParams.get('description');
+  const facultyCodeParam = searchParams.get('facultyCode');
+  const majorCodeParam = searchParams.get('majorCode');
   const ruleSetIdParam = searchParams.get('ruleSetId') ?? searchParams.get('id');
   const versionIdParam = searchParams.get('versionId');
 
@@ -1076,19 +1096,31 @@ export function ScoringCriteriaView() {
         systemTemplateId?: string;
         templateKind?: CreateRuleSetInput['templateKind'];
         applicableCohort?: string;
+        facultyCode?: string;
+        majorCode?: string;
         name?: string;
         description?: string;
       }
     | { mode: 'manage'; ruleSetId?: string; versionId?: string }
+    | { mode: 'reuse'; ruleSetId?: string; versionId?: string }
     | { mode: 'system-template-create' }
     | { mode: 'system-template-manage'; ruleSetId: string; versionId?: string }
   >(() => {
+    if (actionParam === 'reuse' && (ruleSetIdParam || versionIdParam)) {
+      return {
+        mode: 'reuse',
+        ruleSetId: ruleSetIdParam ?? undefined,
+        versionId: versionIdParam ?? undefined,
+      };
+    }
     if (actionParam === 'create') {
       return {
         mode: 'create',
         systemTemplateId: systemTemplateIdParam ?? undefined,
         templateKind: (templateKindParam as CreateRuleSetInput['templateKind']) ?? undefined,
         applicableCohort: cohortParam ?? undefined,
+        facultyCode: facultyCodeParam ?? undefined,
+        majorCode: majorCodeParam ?? undefined,
         name: nameParam ?? undefined,
         description: descriptionParam ?? undefined,
       };
@@ -1104,12 +1136,20 @@ export function ScoringCriteriaView() {
   });
 
   useEffect(() => {
-    if (actionParam === 'create') {
+    if (actionParam === 'reuse' && (ruleSetIdParam || versionIdParam)) {
+      setRoute({
+        mode: 'reuse',
+        ruleSetId: ruleSetIdParam ?? undefined,
+        versionId: versionIdParam ?? undefined,
+      });
+    } else if (actionParam === 'create') {
       setRoute({
         mode: 'create',
         systemTemplateId: systemTemplateIdParam ?? undefined,
         templateKind: (templateKindParam as CreateRuleSetInput['templateKind']) ?? undefined,
         applicableCohort: cohortParam ?? undefined,
+        facultyCode: facultyCodeParam ?? undefined,
+        majorCode: majorCodeParam ?? undefined,
         name: nameParam ?? undefined,
         description: descriptionParam ?? undefined,
       });
@@ -1121,7 +1161,9 @@ export function ScoringCriteriaView() {
       });
     } else if (!actionParam && !ruleSetIdParam && !versionIdParam) {
       setRoute((prev) =>
-        prev.mode === 'create' || prev.mode === 'manage' ? { mode: 'list' } : prev,
+        prev.mode === 'create' || prev.mode === 'manage' || prev.mode === 'reuse'
+          ? { mode: 'list' }
+          : prev,
       );
     }
   }, [
@@ -1133,6 +1175,8 @@ export function ScoringCriteriaView() {
     cohortParam,
     nameParam,
     descriptionParam,
+    facultyCodeParam,
+    majorCodeParam,
   ]);
 
   const tabParam = searchParams.get('tab');
@@ -1213,6 +1257,8 @@ export function ScoringCriteriaView() {
         initialSystemTemplateId={route.systemTemplateId}
         initialTemplateKind={route.templateKind}
         initialApplicableCohort={route.applicableCohort}
+        initialFacultyCode={route.facultyCode}
+        initialMajorCode={route.majorCode}
         initialName={route.name}
         initialDescription={route.description}
         onCancel={() => setRoute({ mode: 'list' })}
@@ -1235,9 +1281,41 @@ export function ScoringCriteriaView() {
         key={`${route.ruleSetId}-${route.versionId ?? 'default'}`}
         initialRuleSetId={route.ruleSetId}
         initialVersionId={route.versionId}
+        onOpenReuse={(ruleSetId, versionId) => {
+          router.push(
+            `/dashboard/scoring?action=reuse&ruleSetId=${encodeURIComponent(ruleSetId)}&versionId=${encodeURIComponent(versionId)}`,
+          );
+          setRoute({ mode: 'reuse', ruleSetId, versionId });
+        }}
         onExit={() => {
           router.replace('/dashboard/scoring');
           setRoute({ mode: 'list' });
+        }}
+      />
+    );
+  }
+
+  if (route.mode === 'reuse' && route.versionId) {
+    return (
+      <ScoringCriteriaReuseView
+        key={`${route.ruleSetId}-${route.versionId}`}
+        targetRuleSetId={route.ruleSetId}
+        targetVersionId={route.versionId}
+        onExit={() => {
+          router.push(
+            `/dashboard/scoring?action=manage&ruleSetId=${encodeURIComponent(route.ruleSetId ?? '')}&versionId=${encodeURIComponent(route.versionId ?? '')}`,
+          );
+          setRoute({ mode: 'manage', ruleSetId: route.ruleSetId, versionId: route.versionId });
+        }}
+        onCopied={async (copiedCount) => {
+          await queryClient.invalidateQueries({
+            predicate: (query) => query.queryKey[0] === 'scoring',
+          });
+          notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
+          router.push(
+            `/dashboard/scoring?action=manage&ruleSetId=${encodeURIComponent(route.ruleSetId ?? '')}&versionId=${encodeURIComponent(route.versionId ?? '')}`,
+          );
+          setRoute({ mode: 'manage', ruleSetId: route.ruleSetId, versionId: route.versionId });
         }}
       />
     );
@@ -1270,6 +1348,12 @@ export function ScoringCriteriaView() {
         initialRuleSetId={route.ruleSetId}
         initialVersionId={route.versionId}
         isSystemTemplate
+        onOpenReuse={(ruleSetId, versionId) => {
+          router.push(
+            `/dashboard/scoring?action=reuse&ruleSetId=${encodeURIComponent(ruleSetId)}&versionId=${encodeURIComponent(versionId)}`,
+          );
+          setRoute({ mode: 'reuse', ruleSetId, versionId });
+        }}
         onExit={() => setRoute({ mode: 'list' })}
       />
     );

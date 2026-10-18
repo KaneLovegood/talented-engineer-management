@@ -1,10 +1,27 @@
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsString } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 
 export class CopyCriteriaDto {
   @IsArray()
-  @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ArrayUnique()
   @IsString({ each: true })
-  criterionIds!: string[];
+  criterionIds: string[] = [];
+
+  @IsOptional()
+  @IsBoolean()
+  copyFormTemplate?: boolean;
+
+  @IsOptional()
+  @IsUUID('7')
+  sourceVersionId?: string;
 }
+
+export type CopyCriteriaOptions = Pick<CopyCriteriaDto, 'copyFormTemplate' | 'sourceVersionId'>;

@@ -101,6 +101,8 @@ export function useAdmissionCycleCreate() {
     return `/dashboard/scoring?${new URLSearchParams({
       action: 'create',
       templateKind: type,
+      facultyCode: selectedProgram.facultyCode,
+      majorCode: selectedProgram.majorCode,
       cohort: selectedProgram.entryCohortCode?.replace(/^K/i, '') ?? '',
       name: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type]} - ${selectedProgram.name}`,
       description: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type].toLowerCase()} áp dụng cho ${selectedProgram.name}.`,

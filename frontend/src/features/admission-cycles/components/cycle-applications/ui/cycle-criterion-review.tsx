@@ -93,15 +93,48 @@ export function CycleCriterionReview({
     return null;
   }
 
+  const currentStatus = submission.reviewStatus;
+  const isApproved = currentStatus === 'APPROVED';
+  const isNeedsSupplement = currentStatus === 'NEEDS_SUPPLEMENT';
+  const isRejected = currentStatus === 'REJECTED';
+
+  const triggerConfig = isApproved
+    ? {
+        title: 'Đã duyệt: Đạt (Nhấn để đổi kết quả)',
+        ariaLabel: `Tiêu chí ${criterionName} của ${studentName}: Đã duyệt Đạt`,
+        colorClass:
+          'text-emerald-600 hover:bg-emerald-50 focus-visible:ring-emerald-500 data-[state=open]:bg-emerald-100',
+      }
+    : isNeedsSupplement
+      ? {
+          title: 'Cần bổ sung (Nhấn để đổi kết quả)',
+          ariaLabel: `Tiêu chí ${criterionName} của ${studentName}: Cần bổ sung`,
+          colorClass:
+            'text-amber-600 hover:bg-amber-50 focus-visible:ring-amber-500 data-[state=open]:bg-amber-100',
+        }
+      : isRejected
+        ? {
+            title: 'Không đạt (Nhấn để đổi kết quả)',
+            ariaLabel: `Tiêu chí ${criterionName} của ${studentName}: Không đạt`,
+            colorClass:
+              'text-rose-600 hover:bg-rose-50 focus-visible:ring-rose-500 data-[state=open]:bg-rose-100',
+          }
+        : {
+            title: 'Duyệt nhanh tiêu chí',
+            ariaLabel: `Duyệt nhanh ${criterionName} của ${studentName}`,
+            colorClass:
+              'text-accent hover:bg-accent/5 focus-visible:ring-ring data-[state=open]:bg-surface-2',
+          };
+
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
           type="button"
           disabled={review.isPending}
-          title="Duyệt nhanh tiêu chí"
-          aria-label={`Duyệt nhanh ${criterionName} của ${studentName}`}
-          className="text-accent hover:bg-accent/5 focus-visible:ring-ring data-[state=open]:bg-surface-2 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors focus-visible:ring-2 disabled:cursor-wait disabled:opacity-50"
+          title={triggerConfig.title}
+          aria-label={triggerConfig.ariaLabel}
+          className={`grid size-8 cursor-pointer place-items-center rounded-lg transition-colors focus-visible:ring-2 disabled:cursor-wait disabled:opacity-50 ${triggerConfig.colorClass}`}
         >
           {review.isPending ? (
             <LoaderCircle className="size-4 animate-spin" />
@@ -113,9 +146,7 @@ export function CycleCriterionReview({
           {reviewOptions.map(({ status, label, Icon, color }) => (
             <DropdownMenuItem
               key={status}
-              disabled={
-                review.isPending || (status === 'APPROVED' && submission.reviewStatus === status)
-              }
+              disabled={review.isPending || submission.reviewStatus === status}
               onClick={() => {
                 if (status === 'APPROVED') {
                   review.mutate({ status });
@@ -127,6 +158,9 @@ export function CycleCriterionReview({
             >
               <Icon aria-hidden="true" className={`size-4 ${color}`} />
               <span>{label}</span>
+              {submission.reviewStatus === status && (
+                <span className="ml-auto text-[10px] font-medium text-slate-400">(Đã duyệt)</span>
+              )}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

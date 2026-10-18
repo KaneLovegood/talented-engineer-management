@@ -124,7 +124,7 @@ export function CycleApplicationRow({
         {isPaper ? (
           <div className="inline-flex flex-col items-center gap-0.5">
             <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-              Hồ sơ giấy
+              Nộp giấy
             </span>
             <span className="text-[10px] text-slate-500">
               {isPaperReceived ? '(Đã nhận)' : '(Chờ nộp)'}

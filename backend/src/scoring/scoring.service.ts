@@ -16,6 +16,7 @@ import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+import type { CopyCriteriaOptions } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import {
@@ -316,8 +317,9 @@ export class ScoringService {
     user: AuthUser,
     targetVersionId: string,
     criterionIds: string[],
+    options: CopyCriteriaOptions = {},
   ): Promise<EvaluationCriterionResponse[]> {
-    return this.criteriaWrite.copyCriteria(user, targetVersionId, criterionIds);
+    return this.criteriaWrite.copyCriteria(user, targetVersionId, criterionIds, options);
   }
 
   async updateCriterion(

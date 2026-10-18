@@ -150,6 +150,8 @@ export function ScoringCriteriaCreateView({
   initialSystemTemplateId,
   initialTemplateKind,
   initialApplicableCohort,
+  initialFacultyCode,
+  initialMajorCode,
   initialName,
   initialDescription,
   onCancel,
@@ -158,6 +160,8 @@ export function ScoringCriteriaCreateView({
   initialSystemTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
+  initialFacultyCode?: string;
+  initialMajorCode?: string;
   initialName?: string;
   initialDescription?: string;
   onCancel: () => void;
@@ -175,6 +179,8 @@ export function ScoringCriteriaCreateView({
         initialSystemTemplateId={initialSystemTemplateId}
         initialTemplateKind={initialTemplateKind}
         initialApplicableCohort={initialApplicableCohort}
+        initialFacultyCode={initialFacultyCode}
+        initialMajorCode={initialMajorCode}
         initialName={initialName}
         initialDescription={initialDescription}
         onCancel={onCancel}

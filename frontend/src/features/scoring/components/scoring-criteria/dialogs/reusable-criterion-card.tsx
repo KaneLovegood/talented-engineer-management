@@ -15,10 +15,12 @@ export function ReusableCriterionCard({
   checked,
   criterion,
   onToggleSelect,
+  selectionDisabled = false,
 }: {
   checked: boolean;
   criterion: ReusableCriterionSummary;
   onToggleSelect: () => void;
+  selectionDisabled?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -37,6 +39,7 @@ export function ReusableCriterionCard({
         <input
           type="checkbox"
           checked={checked}
+          disabled={selectionDisabled}
           onChange={onToggleSelect}
           aria-label={`Chọn tiêu chí ${criterion.name}`}
           className="accent-accent mt-1 size-4.5 shrink-0 cursor-pointer"
@@ -44,7 +47,7 @@ export function ReusableCriterionCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h4
-              onClick={onToggleSelect}
+              onClick={selectionDisabled ? undefined : onToggleSelect}
               className="text-fg hover:text-accent cursor-pointer text-base font-bold"
             >
               {criterion.name}

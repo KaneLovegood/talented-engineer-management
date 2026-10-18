@@ -7,14 +7,13 @@ import {
   ChevronUp,
   Edit,
   ExternalLink,
-  Eye,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
 
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { AdmissionCycleStatusAction } from '@/features/admission-cycles/components/admission-cycle-status-action';
 import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   type AdmissionCycle,
@@ -248,14 +247,6 @@ export function AdmissionCyclesTable({
                     {/* Thao tác */}
                     <td className="px-4 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <Link
-                          href={`/dashboard/admission-cycles/${cycle.id}/applications`}
-                          title="Danh sách hồ sơ ứng tuyển"
-                          aria-label={`Danh sách hồ sơ ứng tuyển đợt ${cycle.name}`}
-                          className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                        >
-                          <Users className="size-4" />
-                        </Link>
                         {canEditCycle && (
                           <Link
                             href={`/dashboard/admission-cycles/${cycle.id}/edit`}
@@ -266,14 +257,7 @@ export function AdmissionCyclesTable({
                             <Edit className="size-4" />
                           </Link>
                         )}
-                        <Link
-                          href={`/dashboard/admission-cycles/${cycle.id}`}
-                          title="Xem chi tiết đợt"
-                          aria-label={`Xem chi tiết đợt ${cycle.name}`}
-                          className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                        >
-                          <Eye className="size-4" />
-                        </Link>
+                        {canUpdatePermission && <AdmissionCycleStatusAction cycle={cycle} />}
                       </div>
                     </td>
                   </tr>

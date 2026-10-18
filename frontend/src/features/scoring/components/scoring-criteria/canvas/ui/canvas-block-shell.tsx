@@ -33,6 +33,7 @@ export function CanvasBlockShell({
   return (
     <div
       key={block.id}
+      data-block-id={block.id}
       draggable
       onDragStart={onDragStart}
       onDragOver={onDragOver}
