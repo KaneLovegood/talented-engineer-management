@@ -222,10 +222,12 @@ export async function saveCriterion(
 export async function copyCriteria(
   versionId: string,
   criterionIds: string[],
+  options: { copyFormTemplate?: boolean; sourceVersionId?: string } = {},
 ): Promise<EvaluationCriterion[]> {
   return (
     await apiClient.post<EvaluationCriterion[]>(`/scoring/versions/${versionId}/criteria/copy`, {
       criterionIds,
+      ...options,
     })
   ).data;
 }

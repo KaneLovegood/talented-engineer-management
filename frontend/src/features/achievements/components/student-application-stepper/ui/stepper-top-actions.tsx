@@ -74,7 +74,7 @@ export function StepperTopActions({
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
       {application?.submissionMethod === 'PAPER' && (
         <span className="text-xs text-slate-500">
-          Hình thức nộp: <strong className="text-slate-700">Hồ sơ giấy tại Khoa</strong>
+          Hình thức nộp: <strong className="text-slate-700">Nộp giấy tại Khoa</strong>
           {application.paperReceivedAt && (
             <>
               {' ('}

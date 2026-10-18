@@ -4,8 +4,10 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AchievementAttributeField } from '../../achievements/achievement.types';
 import type { AuthUser } from '../../auth/auth.types';
+import type { CopyCriteriaOptions } from '../dto/copy-criteria.dto';
 import type { CriterionDto, PatchCriterionDto } from '../dto/criterion.dto';
 import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
+import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { EvaluationCriterionResponse } from '../scoring.types';
 import type { ScoringValidatorService } from '../scoring-validator.service';
 import type { ScoringAccessScope } from './scoring-access-scope';
@@ -27,6 +29,7 @@ export class CriteriaWrite {
     private readonly snapshot: CriterionSnapshot,
     private readonly audit: ScoringAudit,
     private readonly versions: ScoringVersions,
+    private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
   ) {}
 
   async createCriterion(
@@ -96,20 +99,49 @@ export class CriteriaWrite {
     user: AuthUser,
     targetVersionId: string,
     criterionIds: string[],
+    options: CopyCriteriaOptions = {},
   ): Promise<EvaluationCriterionResponse[]> {
-    await this.accessScope.requireEditableVersion(user, targetVersionId);
+    const targetVersion = await this.accessScope.requireEditableVersion(user, targetVersionId);
+    let formTemplate: Record<string, unknown> | null = null;
+    if (options.copyFormTemplate) {
+      if (!options.sourceVersionId) {
+        throw new BadRequestException('Cần chọn phiên bản nguồn để sao chép cả mẫu đơn.');
+      }
+      const sourceVersion = await this.reusableScope.requireReusableSourceVersion(
+        user,
+        options.sourceVersionId,
+      );
+      const source = await this.reusableScope.requireReusableSource(
+        user,
+        sourceVersion.scoringRuleSetId,
+      );
+      if (!source.applicationFormTemplate) {
+        throw new BadRequestException(
+          'Bộ tiêu chí nguồn chưa có mẫu đơn đã lưu. Hãy bỏ chọn sao chép mẫu đơn và tự thiết kế.',
+        );
+      }
+      formTemplate = structuredClone(source.applicationFormTemplate);
+    } else if (!criterionIds.length) {
+      throw new BadRequestException('Cần chọn ít nhất một tiêu chí để sao chép.');
+    }
     const sourceCriteria = await this.criterionModel
-      .find({ _id: { $in: criterionIds } })
+      .find(
+        options.copyFormTemplate
+          ? { scoringRuleSetVersionId: options.sourceVersionId }
+          : { _id: { $in: criterionIds } },
+      )
       .lean()
       .exec();
-    if (sourceCriteria.length !== criterionIds.length) {
+    if (
+      !sourceCriteria.length ||
+      (!options.copyFormTemplate && sourceCriteria.length !== criterionIds.length)
+    ) {
       throw new NotFoundException('Một hoặc nhiều tiêu chí nguồn không còn tồn tại.');
     }
-    for (const criterion of sourceCriteria) {
-      await this.reusableScope.requireReusableSourceVersion(
-        user,
-        criterion.scoringRuleSetVersionId,
-      );
+    if (!options.copyFormTemplate) {
+      for (const versionId of new Set(sourceCriteria.map((item) => item.scoringRuleSetVersionId))) {
+        await this.reusableScope.requireReusableSourceVersion(user, versionId);
+      }
     }
 
     const existingCodes = await this.criterionModel
@@ -157,13 +189,35 @@ export class CriteriaWrite {
           );
           copiedCriterionIds.push(copiedCriterionId);
         }
+        if (formTemplate) {
+          await this.ruleSetModel.updateOne(
+            { _id: targetVersion.scoringRuleSetId },
+            { $set: { applicationFormTemplate: formTemplate } },
+            { session },
+          );
+          await this.audit.createAudit(
+            user,
+            'UPDATE',
+            'ScoringRuleSet',
+            targetVersion.scoringRuleSetId,
+            {
+              updatedFields: { applicationFormTemplate: true },
+              sourceVersionId: options.sourceVersionId,
+            },
+            session,
+          );
+        }
         await this.versions.touchVersion(targetVersionId, session);
         await this.audit.createAudit(
           user,
           'COPY',
           'ScoringRuleSetVersion',
           targetVersionId,
-          { sourceCriterionIds: criterionIds, copiedCriterionIds },
+          {
+            sourceCriterionIds: sourceCriteria.map((item) => item._id),
+            copiedCriterionIds,
+            copyFormTemplate: options.copyFormTemplate ?? false,
+          },
           session,
         );
       });

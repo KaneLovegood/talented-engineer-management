@@ -202,6 +202,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     snapshot,
     scoringAudit,
     versions,
+    ruleSetModel,
   );
   const templates = new ScoringTemplates(
     connection,

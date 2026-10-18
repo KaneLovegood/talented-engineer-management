@@ -794,7 +794,7 @@ export function CriteriaAppraisalTableView({
                           <div>{row.studentName || '—'}</div>
                           {row.submissionMethod === 'PAPER' && (
                             <span className="py-0.2 mt-0.5 inline-block rounded bg-amber-50 px-1 text-[9px] font-bold text-amber-700">
-                              Hồ sơ giấy
+                              Nộp giấy
                             </span>
                           )}
                         </td>
@@ -1077,7 +1077,7 @@ export function CriteriaAppraisalTableView({
                         </strong>
                         {viewingCriterionModal.row.submissionMethod === 'PAPER' && (
                           <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                            Hồ sơ giấy
+                            Nộp giấy
                           </span>
                         )}
                       </p>
