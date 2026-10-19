@@ -176,7 +176,7 @@ export function AdmissionCycleApplicationsView() {
           cycle={cycle}
           cycleId={cycleId}
           hasUpdatePermission={hasUpdatePermission}
-          onOpenPaperDialog={() => paper.openPaperDialog()}
+          onOpenPaperDialog={paper.openPaperDialog}
           primaryClass={primaryClass}
           program={program}
           proposalDetail={proposalDetail}
@@ -217,7 +217,11 @@ export function AdmissionCycleApplicationsView() {
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
-            isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
+            isCriteriaLoading={
+              list.criteriaAppraisalQuery.isPending ||
+              list.criteriaAppraisalQuery.isPlaceholderData ||
+              list.reviewerAppsQuery.isPlaceholderData
+            }
             isCriteriaError={list.criteriaAppraisalQuery.isError}
             onRetryCriteria={() => void list.criteriaAppraisalQuery.refetch()}
             isCriterionMode={list.isCriterionMode}

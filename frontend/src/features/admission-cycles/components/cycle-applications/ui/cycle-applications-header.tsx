@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { memo } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
@@ -38,7 +39,7 @@ interface CycleApplicationsHeaderProps {
 }
 
 // Header trang đợt xét tuyển
-export function CycleApplicationsHeader({
+export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
   cycle,
   cycleId,
   hasUpdatePermission,
@@ -168,7 +169,7 @@ export function CycleApplicationsHeader({
               )}
 
               {cycle.allowPaperSubmission && hasUpdatePermission && (
-                <DropdownMenuItem onClick={onOpenPaperDialog}>
+                <DropdownMenuItem onClick={() => onOpenPaperDialog()}>
                   <UserPlus className="size-4" aria-hidden="true" />
                   <span>Tiếp nhận hồ sơ giấy</span>
                 </DropdownMenuItem>
@@ -190,4 +191,4 @@ export function CycleApplicationsHeader({
       )}
     </>
   );
-}
+});

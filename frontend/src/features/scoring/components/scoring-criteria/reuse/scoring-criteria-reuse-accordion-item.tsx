@@ -16,13 +16,13 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
-import { ReusableCriterionCard } from '@/features/scoring/components/scoring-criteria/dialogs/reusable-criterion-card';
 import {
   reusableCriteriaQueryOptions,
   reusableSourceVersionsQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
 import type { ReusableSourceSummary } from '@/features/scoring/types/scoring.types';
 
+import { ReusableCriteriaTable } from './reusable-criteria-table';
 import { ReuseFormTemplatePreview } from './reuse-form-template-preview';
 
 const TEMPLATE_KIND_LABELS: Record<string, { label: string; className: string }> = {
@@ -51,6 +51,7 @@ interface ScoringCriteriaReuseAccordionItemProps {
   copyFormTemplate: boolean;
   onSelectAsActiveSource: (sourceId: string, versionId: string, totalCriteria: number) => void;
   onCopyAllWithTemplate?: (sourceId: string, versionId: string) => void;
+  onCopySelectedCriteria?: (criterionIds: string[]) => void;
   isCopying: boolean;
 }
 
@@ -65,6 +66,7 @@ export function ScoringCriteriaReuseAccordionItem({
   copyFormTemplate,
   onSelectAsActiveSource,
   onCopyAllWithTemplate,
+  onCopySelectedCriteria,
   isCopying,
 }: ScoringCriteriaReuseAccordionItemProps) {
   const [selectedVersionId, setSelectedVersionId] = useState('');
@@ -245,7 +247,7 @@ export function ScoringCriteriaReuseAccordionItem({
               </button>
             </div>
 
-            {activeTab === 'criteria' && criteria.length > 0 ? (
+            {activeTab === 'template' && (
               <Button
                 type="button"
                 variant="outline"
@@ -259,9 +261,9 @@ export function ScoringCriteriaReuseAccordionItem({
                 ) : (
                   <Copy aria-hidden="true" className="size-4" />
                 )}
-                Chọn toàn bộ & sao chép mẫu đơn
+                Sao chép mẫu đơn & toàn bộ tiêu chí
               </Button>
-            ) : null}
+            )}
           </div>
 
           {/* Tab 1: Danh sách tiêu chí */}
@@ -278,21 +280,21 @@ export function ScoringCriteriaReuseAccordionItem({
                 </p>
               ) : criteria.length > 0 ? (
                 <div className="space-y-3">
-                  <div className="grid gap-3">
-                    {criteria.map((criterion) => {
-                      const checked =
-                        copyFormTemplate || selectedCriterionIds.includes(criterion.id);
-                      return (
-                        <ReusableCriterionCard
-                          key={criterion.id}
-                          criterion={criterion}
-                          checked={checked}
-                          selectionDisabled={copyFormTemplate || isCopying}
-                          onToggleSelect={() => onToggleSelectCriterion(criterion.id)}
-                        />
-                      );
-                    })}
-                  </div>
+                  <ReusableCriteriaTable
+                    criteria={criteria}
+                    selectedCriterionIds={selectedCriterionIds}
+                    copyFormTemplate={copyFormTemplate}
+                    selectionDisabled={copyFormTemplate || isCopying}
+                    isCopying={isCopying}
+                    onToggleSelectCriterion={onToggleSelectCriterion}
+                    onSelectMultipleCriteria={onSelectMultipleCriteria}
+                    onCopySelectedCriteria={onCopySelectedCriteria}
+                    onCopyAllWithTemplate={
+                      selectedVersionId
+                        ? () => onCopyAllWithTemplate?.(source.id, selectedVersionId)
+                        : undefined
+                    }
+                  />
 
                   {/* Phân trang danh sách tiêu chí */}
                   {criteriaPagination && criteriaPagination.totalPages > 1 ? (

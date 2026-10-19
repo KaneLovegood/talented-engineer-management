@@ -132,6 +132,22 @@ export function ScoringCriteriaReuseView({
     [],
   );
 
+  async function handleCopySelectedCriteria(criterionIds: string[]) {
+    if (!criterionIds.length) {
+      return;
+    }
+    setError(null);
+    try {
+      const copied = await copyCriteria(targetVersionId, criterionIds, {});
+      await queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === 'scoring',
+      });
+      await onCopied(copied.length);
+    } catch (cause) {
+      setError(scoringErrorMessage(cause));
+    }
+  }
+
   async function handleCopyAllWithTemplate(sourceId: string, versionId: string) {
     setError(null);
     setActiveSourceInfo({ sourceId, versionId, totalCriteria: 0 });
@@ -244,6 +260,7 @@ export function ScoringCriteriaReuseView({
               copyFormTemplate={copyFormTemplate}
               onSelectAsActiveSource={handleSelectAsActiveSource}
               onCopyAllWithTemplate={handleCopyAllWithTemplate}
+              onCopySelectedCriteria={handleCopySelectedCriteria}
               isCopying={copyMutation.isPending}
             />
           ))

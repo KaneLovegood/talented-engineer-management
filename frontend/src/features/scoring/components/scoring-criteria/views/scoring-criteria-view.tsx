@@ -75,6 +75,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 
 import { CriterionErrorBoundary } from '../criterion/criterion-error-boundary';
 import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
+import { ScoringCriterionDetailDrawer } from '../criterion/scoring-criterion-detail-drawer';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
@@ -119,6 +120,7 @@ function EvaluationCriteriaManageView({
   const [selectedVersionId, setSelectedVersionId] = useState(initialVersionId ?? '');
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
+  const [detailing, setDetailing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(false);
   const [showTemplateDesigner, setShowTemplateDesigner] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -887,6 +889,7 @@ function EvaluationCriteriaManageView({
                 }
                 onEdit={(criterion) => setEditing(criterion)}
                 onPreview={(criterion) => openCriterionPreviewFromCriterion(criterion)}
+                onDetail={(criterion) => setDetailing(criterion)}
               />
             )}
             {isDraft && canApproveCriteria && (
@@ -905,6 +908,17 @@ function EvaluationCriteriaManageView({
         <ScoringCriterionScoreExampleDialog
           criterion={previewing}
           onClose={() => setPreviewing(null)}
+        />
+      ) : null}
+      {detailing ? (
+        <ScoringCriterionDetailDrawer
+          criterion={detailing}
+          isEditable={isEditable}
+          onClose={() => setDetailing(null)}
+          onEdit={(criterion) => {
+            setDetailing(null);
+            setEditing(criterion);
+          }}
         />
       ) : null}
       <ConfirmationModal
