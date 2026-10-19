@@ -7,10 +7,20 @@ import {
   ChevronUp,
   Edit,
   ExternalLink,
+  Eye,
+  MoreVertical,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import React from 'react';
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleStatusAction } from '@/features/admission-cycles/components/admission-cycle-status-action';
@@ -57,6 +67,8 @@ export function AdmissionCyclesTable({
   sortField,
   totalPages,
 }: AdmissionCyclesTableProps) {
+  const router = useRouter();
+
   const renderSortIcon = (field: CycleSortField) => {
     if (sortField !== field) {
       return (
@@ -89,16 +101,16 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('code')}
-                className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                className="group min-w-[150px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
               >
-                Mã {renderSortIcon('code')}
+                Mã chương trình {renderSortIcon('code')}
               </th>
               <th
                 scope="col"
                 onClick={() => onSort('name')}
                 className="group min-w-[220px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
               >
-                Tên {renderSortIcon('name')}
+                Tên đợt {renderSortIcon('name')}
               </th>
               <th
                 scope="col"
@@ -258,6 +270,32 @@ export function AdmissionCyclesTable({
                           </Link>
                         )}
                         {canUpdatePermission && <AdmissionCycleStatusAction cycle={cycle} />}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            type="button"
+                            title="Thao tác khác"
+                            aria-label={`Thao tác khác cho đợt ${cycle.name}`}
+                            className="hover:text-accent data-[popup-open]:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[popup-open]:bg-slate-100"
+                          >
+                            <MoreVertical className="size-4" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent side="bottom" align="end" className="min-w-[190px]">
+                            <DropdownMenuItem
+                              onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}`)}
+                            >
+                              <Eye className="size-4 text-slate-500" aria-hidden="true" />
+                              <span>Xem chi tiết đợt</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                router.push(`/dashboard/admission-cycles/${cycle.id}/applications`)
+                              }
+                            >
+                              <Users className="size-4 text-slate-500" aria-hidden="true" />
+                              <span>Xem danh sách hồ sơ</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </td>
                   </tr>

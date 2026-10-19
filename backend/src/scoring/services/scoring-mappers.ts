@@ -54,7 +54,10 @@ export function pagination(page: number, limit: number, total: number) {
   };
 }
 
-export function mapReusableSource(source: Record<string, any>): ReusableSourceSummary {
+export function mapReusableSource(
+  source: Record<string, any>,
+  criterionCount?: number,
+): ReusableSourceSummary {
   const kind: ReusableSourceKind = source.isSystemTemplate ? 'SYSTEM' : 'RULE_SET';
   return {
     id: source._id,
@@ -62,6 +65,7 @@ export function mapReusableSource(source: Record<string, any>): ReusableSourceSu
     name: source.name,
     entryCohortCode: source.entryCohortCode,
     ...(source.templateKind ? { templateKind: source.templateKind } : {}),
+    ...(criterionCount !== undefined ? { criterionCount } : {}),
   };
 }
 

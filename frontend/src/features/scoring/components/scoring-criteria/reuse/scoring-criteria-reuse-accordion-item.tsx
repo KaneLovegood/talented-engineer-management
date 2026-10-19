@@ -5,9 +5,11 @@ import {
   BookOpenCheck,
   ChevronDown,
   ChevronUp,
+  Copy,
   FileSpreadsheet,
   FileText,
   Layers,
+  LoaderCircle,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
@@ -23,6 +25,21 @@ import type { ReusableSourceSummary } from '@/features/scoring/types/scoring.typ
 
 import { ReuseFormTemplatePreview } from './reuse-form-template-preview';
 
+const TEMPLATE_KIND_LABELS: Record<string, { label: string; className: string }> = {
+  ADMISSION: {
+    label: 'Tuyển đầu vào',
+    className: 'bg-sky-50 text-sky-700',
+  },
+  PROMOTION: {
+    label: 'Xét chuyển giai đoạn',
+    className: 'bg-purple-50 text-purple-700',
+  },
+  COMPLETION: {
+    label: 'Xét tốt nghiệp',
+    className: 'bg-amber-50 text-amber-700',
+  },
+};
+
 interface ScoringCriteriaReuseAccordionItemProps {
   source: ReusableSourceSummary;
   isExpanded: boolean;
@@ -33,6 +50,7 @@ interface ScoringCriteriaReuseAccordionItemProps {
   onSelectMultipleCriteria: (criterionIds: string[], select: boolean) => void;
   copyFormTemplate: boolean;
   onSelectAsActiveSource: (sourceId: string, versionId: string, totalCriteria: number) => void;
+  onCopyAllWithTemplate?: (sourceId: string, versionId: string) => void;
   isCopying: boolean;
 }
 
@@ -46,6 +64,7 @@ export function ScoringCriteriaReuseAccordionItem({
   onSelectMultipleCriteria,
   copyFormTemplate,
   onSelectAsActiveSource,
+  onCopyAllWithTemplate,
   isCopying,
 }: ScoringCriteriaReuseAccordionItemProps) {
   const [selectedVersionId, setSelectedVersionId] = useState('');
@@ -83,15 +102,6 @@ export function ScoringCriteriaReuseAccordionItem({
       onSelectAsActiveSource(source.id, selectedVersionId, criteriaPagination?.total ?? 0);
     }
   }, [isExpanded, selectedVersionId, source.id, criteriaPagination?.total, onSelectAsActiveSource]);
-
-  const allCurrentPageSelected =
-    criteria.length > 0 &&
-    criteria.every((criterion) => selectedCriterionIds.includes(criterion.id));
-
-  function toggleSelectAllCurrentPage() {
-    const pageIds = criteria.map((c) => c.id);
-    onSelectMultipleCriteria(pageIds, !allCurrentPageSelected);
-  }
 
   const selectedCountInSource = selectedCriterionIds.filter((id) =>
     criteria.some((c) => c.id === id),
@@ -132,8 +142,12 @@ export function ScoringCriteriaReuseAccordionItem({
                 </span>
               ) : null}
               {source.templateKind ? (
-                <span className="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">
-                  {source.templateKind}
+                <span
+                  className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                    TEMPLATE_KIND_LABELS[source.templateKind]?.className ?? 'bg-sky-50 text-sky-700'
+                  }`}
+                >
+                  {TEMPLATE_KIND_LABELS[source.templateKind]?.label ?? source.templateKind}
                 </span>
               ) : null}
             </div>
@@ -231,15 +245,21 @@ export function ScoringCriteriaReuseAccordionItem({
               </button>
             </div>
 
-            {activeTab === 'criteria' && !copyFormTemplate && criteria.length > 0 ? (
+            {activeTab === 'criteria' && criteria.length > 0 ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={toggleSelectAllCurrentPage}
-                className="border-line text-accent hover:bg-accent-soft h-8 text-xs font-semibold"
+                disabled={isCopying || !selectedVersionId}
+                onClick={() => onCopyAllWithTemplate?.(source.id, selectedVersionId)}
+                className="border-line text-accent hover:bg-accent-soft h-8 text-xs font-semibold whitespace-normal"
               >
-                {allCurrentPageSelected ? 'Bỏ chọn trang này' : 'Chọn tất cả trang này'}
+                {isCopying ? (
+                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                ) : (
+                  <Copy aria-hidden="true" className="size-4" />
+                )}
+                Chọn toàn bộ & sao chép mẫu đơn
               </Button>
             ) : null}
           </div>
