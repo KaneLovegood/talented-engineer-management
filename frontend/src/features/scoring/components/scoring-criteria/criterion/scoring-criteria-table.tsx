@@ -12,6 +12,7 @@ export interface ScoringCriteriaTableProps {
   onEdit: (criterion: EvaluationCriterion) => void;
   onDelete?: (criterionId: string) => void;
   onPreview?: (criterion: EvaluationCriterion) => void;
+  onDetail?: (criterion: EvaluationCriterion) => void;
 }
 
 export function ScoringCriteriaTable({
@@ -21,6 +22,7 @@ export function ScoringCriteriaTable({
   onEdit,
   onDelete,
   onPreview,
+  onDetail,
 }: ScoringCriteriaTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [mandatoryFilter, setMandatoryFilter] = useState<'ALL' | 'MANDATORY' | 'OPTIONAL'>('ALL');
@@ -215,9 +217,9 @@ export function ScoringCriteriaTable({
                     <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"
-                        onClick={() => onEdit(criterion)}
-                        title="Xem chi tiết & chỉnh sửa tiêu chí"
-                        aria-label={`Xem chi tiết tiêu chí ${criterion.name}`}
+                        onClick={() => (onDetail ? onDetail(criterion) : onEdit(criterion))}
+                        title="Xem nhanh chi tiết tiêu chí"
+                        aria-label={`Xem nhanh chi tiết tiêu chí ${criterion.name}`}
                         className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                       >
                         <Eye className="size-4" />

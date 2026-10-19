@@ -1,6 +1,6 @@
 'use client';
 
-import { Award, Check, FileCheck, RotateCcw, Search, Users } from 'lucide-react';
+import { Check, FileCheck, RotateCcw, Search, Users } from 'lucide-react';
 import React from 'react';
 
 export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
@@ -129,22 +129,6 @@ export function ApplicationsFilterCard({
               >
                 {decidedCount ?? 0}
               </span>
-            </button>
-
-            {/* Tab 3: Duyệt theo tiêu chí */}
-            <button
-              type="button"
-              onClick={() => {
-                onActiveCycleTabChange?.('CRITERIA_APPRAISAL');
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                activeCycleTab === 'CRITERIA_APPRAISAL'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Award className="size-3.5" aria-hidden="true" />
-              <span>Duyệt theo tiêu chí</span>
             </button>
           </div>
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ChangeEvent, useState } from 'react';
+import { type ChangeEvent, useCallback, useState } from 'react';
 
 import { uploadAchievementAttachment } from '@/features/achievements/api/achievements.api';
 import {
@@ -70,10 +70,10 @@ export function useCyclePaperIntake(cycleId: string) {
     }
   }
 
-  const openPaperDialog = (studentCode = '') => {
+  const openPaperDialog = useCallback((studentCode = '') => {
     setPaperStudentCode(studentCode);
     setIsPaperDialogOpen(true);
-  };
+  }, []);
 
   const openReceiptConfirm = (app: CycleApplicationSummary) => {
     setConfirmApp(app);

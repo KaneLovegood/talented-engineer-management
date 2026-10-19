@@ -111,6 +111,8 @@ export function useCycleApplicationsList({
   const otherTab = appListTab === 'PENDING' ? 'DECIDED' : 'PENDING';
   const otherTabCountQuery = useQuery({
     enabled: hasReadPermission && Boolean(cycleId),
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
     queryFn: () =>
       getReviewerApplicationsPage({
         criterionCode: serverCriterionCode,
@@ -150,7 +152,15 @@ export function useCycleApplicationsList({
     return ids;
   }, [reviewerAppsQuery.data]);
   const criteriaAppraisalQuery = useQuery({
-    enabled: hasReadPermission && Boolean(cycleId) && reviewerAppsQuery.data !== undefined,
+    enabled:
+      hasReadPermission &&
+      Boolean(cycleId) &&
+      reviewerAppsQuery.data !== undefined &&
+      !reviewerAppsQuery.isPlaceholderData,
+    // Keep the selector/schema mounted while the next application's evidence loads.
+    // Evidence from another cycle must never be shown as placeholder data.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
     queryFn: () =>
       getCycleCriteriaAppraisal(cycleId, loadedAppIds.length > 0 ? loadedAppIds : undefined),
     queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId, { apps: loadedAppIds }],
@@ -161,7 +171,11 @@ export function useCycleApplicationsList({
   const readyForClassIds = useMemo(() => {
     const ready = new Set<string>();
     const appraisal = criteriaAppraisalQuery.data;
-    if (!appraisal) {
+    if (
+      !appraisal ||
+      criteriaAppraisalQuery.isPlaceholderData ||
+      reviewerAppsQuery.isPlaceholderData
+    ) {
       return ready;
     }
     const mandatoryCodes = new Set(
@@ -183,7 +197,11 @@ export function useCycleApplicationsList({
       ready.add(row.applicationId);
     }
     return ready;
-  }, [criteriaAppraisalQuery.data]);
+  }, [
+    criteriaAppraisalQuery.data,
+    criteriaAppraisalQuery.isPlaceholderData,
+    reviewerAppsQuery.isPlaceholderData,
+  ]);
 
   // Danh sách tiêu chí của đợt (dùng cho menu Lọc). Mọi lọc/sort theo tiêu
   // chí đều thực hiện ở server qua API phân trang — client không tự
@@ -275,9 +293,7 @@ export function useCycleApplicationsList({
     }
   }, [loadedPages, page, reviewerAppsQuery]);
   const isPageLoading =
-    reviewerAppsQuery.isPending ||
-    reviewerAppsQuery.isFetching ||
-    (loadedPages < page && reviewerAppsQuery.hasNextPage);
+    reviewerAppsQuery.isPending || (loadedPages < page && reviewerAppsQuery.hasNextPage);
   const visibleApps = useMemo(() => {
     const baseList = [...applications];
     let ordered: any[];

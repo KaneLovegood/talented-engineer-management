@@ -226,13 +226,7 @@ export function CanvasPaper({
     <main className="flex-1 overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 shadow-inner sm:p-6 print:overflow-visible print:border-0 print:bg-white print:p-0 print:shadow-none">
       {/* Top Control Bar for Canvas Paper */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
-        <div className="flex items-center gap-2 font-semibold text-slate-700">
-          <FileText className="text-accent size-4" />
-          <span>Bản mẫu đơn chuẩn A4 (Hiển thị phân trang chuẩn Word)</span>
-          <span className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 shadow-2xs">
-            {pages.length} trang A4
-          </span>
-        </div>
+        {/* Đã xoá nhãn/badge phân trang theo góp ý thiết kế */}
 
         {/* Nút chuyển chế độ xem: Thiết kế rỗng ↔ Xem trước với dữ liệu mẫu */}
         <div className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
@@ -326,20 +320,9 @@ export function CanvasPaper({
               )}
             </div>
 
-            {/* Dải phân cách giữa các trang theo phong cách Word */}
+            {/* Khoảng trống giữa các trang theo phong cách Word (khoảng xám giữa 2 tờ giấy) */}
             {pageIndex < pages.length - 1 && (
-              <div
-                className="my-8 flex items-center justify-center gap-3 select-none print:hidden"
-                aria-hidden="true"
-              >
-                <div className="h-px max-w-[210mm] flex-1 border-t border-dashed border-slate-300" />
-                <div className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-1 font-sans text-[11px] font-medium text-slate-500 shadow-2xs">
-                  <span>Hết trang {pageIndex + 1}</span>
-                  <span className="text-slate-300">•</span>
-                  <span className="text-accent font-semibold">Sang trang {pageIndex + 2}</span>
-                </div>
-                <div className="h-px max-w-[210mm] flex-1 border-t border-dashed border-slate-300" />
-              </div>
+              <div className="h-16 w-full print:hidden" aria-hidden="true" />
             )}
           </React.Fragment>
         ))}
