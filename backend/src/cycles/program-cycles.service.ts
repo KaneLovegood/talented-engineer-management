@@ -151,6 +151,7 @@ export class ProgramCyclesService {
       authUserModel,
       this.access,
       this.audit,
+      notificationsService,
     );
     this.queries = new CycleQueries(
       connection,
@@ -176,6 +177,7 @@ export class ProgramCyclesService {
       this.audit,
       this.criteriaScope,
       this.lifecycle,
+      notificationsService,
     );
     this.applications = new CycleApplications(
       applicationModel,

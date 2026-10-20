@@ -1,8 +1,9 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Edit2, GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { Building2, Edit2, GraduationCap, Plus, Search, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,11 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
   const [editingMajor, setEditingMajor] = useState<Major | null>(null);
   const [deletingMajor, setDeletingMajor] = useState<Major | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setHeaderTarget(document.getElementById('page-header-actions-target'));
+  }, []);
 
   const facultiesQuery = useQuery(facultiesQueryOptions());
   const faculties = facultiesQuery.data ?? [];
@@ -82,52 +88,65 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
     }
   };
 
+  const actionButton = canManage ? (
+    <Button
+      variant="navy"
+      size="default"
+      onClick={() => {
+        setEditingMajor(null);
+        setIsMajorModalOpen(true);
+      }}
+      className="h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs"
+    >
+      <Plus className="size-3.5" />
+      <span>Thêm ngành</span>
+    </Button>
+  ) : null;
+
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <Building2 className="size-4 text-slate-500" />
-            <span>Khoa:</span>
-          </div>
-          <select
-            value={selectedFacultyCode}
-            onChange={(e) => setSelectedFacultyCode(e.target.value)}
-            className="h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          >
-            <option value="ALL">Tất cả khoa</option>
-            {faculties.map((f) => (
-              <option key={f.code} value={f.code}>
-                {f.name} ({f.code})
-              </option>
-            ))}
-          </select>
+      {headerTarget && actionButton ? createPortal(actionButton, headerTarget) : null}
 
-          <div className="relative w-full sm:w-60">
-            <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo mã hoặc tên ngành..."
-              className="h-8.5 pl-8 text-xs"
-            />
-          </div>
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <Building2 className="size-4 shrink-0 text-slate-500" />
+          <span className="shrink-0">Khoa:</span>
+        </div>
+        <select
+          value={selectedFacultyCode}
+          onChange={(e) => setSelectedFacultyCode(e.target.value)}
+          className="focus:border-accent h-8.5 max-w-[200px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        >
+          <option value="ALL">Tất cả khoa</option>
+          {faculties.map((f) => (
+            <option key={f.code} value={f.code}>
+              {f.name} ({f.code})
+            </option>
+          ))}
+        </select>
+
+        <div className="relative w-full sm:w-60 lg:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm theo mã hoặc tên ngành..."
+            className="focus:border-accent h-8.5 rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+              title="Xóa tìm kiếm"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
 
-        {canManage && (
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingMajor(null);
-              setIsMajorModalOpen(true);
-            }}
-            className="gap-1.5 text-xs font-semibold"
-          >
-            <Plus className="size-3.5" />
-            Thêm Ngành mới
-          </Button>
-        )}
+        {!headerTarget && actionButton && <div className="ml-auto">{actionButton}</div>}
       </div>
 
       {/* Majors Table */}
@@ -150,119 +169,104 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
                   STT
                 </th>
                 <th scope="col" className="w-32 px-4 py-3">
-                  Mã Ngành
+                  Mã ngành
                 </th>
                 <th scope="col" className="px-4 py-3">
-                  Tên Ngành
+                  Tên ngành
                 </th>
-                <th scope="col" className="w-56 px-4 py-3">
+                <th scope="col" className="px-4 py-3">
                   Khoa trực thuộc
                 </th>
                 {canManage && (
-                  <th scope="col" className="w-28 px-4 py-3 text-center">
+                  <th scope="col" className="w-24 px-4 py-3 text-right">
                     Thao tác
                   </th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800 dark:divide-slate-800 dark:text-slate-200">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {majorsQuery.isLoading ? (
-                <TableRowsSkeleton columns={canManage ? 5 : 4} rows={4} />
+                <TableRowsSkeleton columns={canManage ? 5 : 4} rows={5} />
               ) : filteredMajors.length === 0 ? (
                 <tr>
                   <td
                     colSpan={canManage ? 5 : 4}
-                    className="py-12 text-center text-xs text-slate-500 dark:text-slate-400"
+                    className="px-4 py-8 text-center text-xs text-slate-500 italic"
                   >
-                    Không tìm thấy ngành đào tạo nào phù hợp
+                    Không tìm thấy ngành đào tạo nào
                   </td>
                 </tr>
               ) : (
-                filteredMajors.map((major, idx) => {
-                  const facultyName = facultyMap.get(major.facultyCode) ?? major.facultyCode;
-                  return (
-                    <tr
-                      key={major.code}
-                      className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
-                    >
-                      <td className="px-4 py-3.5 text-center text-xs text-slate-500">{idx + 1}</td>
-                      <td className="px-4 py-3.5 font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-                          {major.code}
-                        </span>
+                filteredMajors.map((m, idx) => (
+                  <tr
+                    key={m.code}
+                    className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
+                  >
+                    <td className="px-4 py-3 text-center text-xs text-slate-500">{idx + 1}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
+                      {m.code}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
+                      {m.name}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
+                      {facultyMap.get(m.facultyCode) || m.facultyCode}
+                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            title="Chỉnh sửa"
+                            onClick={() => {
+                              setEditingMajor(m);
+                              setIsMajorModalOpen(true);
+                            }}
+                            className="hover:text-accent rounded-md p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            <Edit2 className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Xóa ngành"
+                            onClick={() => setDeletingMajor(m)}
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-slate-100">
-                        {major.name}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400">
-                        <span className="font-medium text-slate-800 dark:text-slate-200">
-                          {facultyName}
-                        </span>{' '}
-                        <span className="text-slate-400">({major.facultyCode})</span>
-                      </td>
-                      {canManage && (
-                        <td className="px-4 py-3.5 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => {
-                                setEditingMajor(major);
-                                setIsMajorModalOpen(true);
-                              }}
-                              className="h-7 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                              title="Chỉnh sửa ngành"
-                            >
-                              <Edit2 className="size-3.5" />
-                              <span className="ml-1 text-[11px]">Sửa</span>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => setDeletingMajor(major)}
-                              className="h-7 px-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
-                              title="Xóa ngành"
-                            >
-                              <Trash2 className="size-3.5" />
-                              <span className="ml-1 text-[11px]">Xóa</span>
-                            </Button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })
+                    )}
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Edit / Create Major Modal */}
       <MajorModal
-        faculties={faculties}
         isOpen={isMajorModalOpen}
-        major={editingMajor}
         onClose={() => {
           setIsMajorModalOpen(false);
           setEditingMajor(null);
         }}
+        major={editingMajor}
+        faculties={faculties}
         onSuccess={() => {
           qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
         }}
-        selectedFacultyCode={selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode}
       />
 
-      {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={Boolean(deletingMajor)}
-        title="Xóa Ngành đào tạo"
-        description={`Bạn có chắc chắn muốn xóa ngành "${deletingMajor?.name}" (${deletingMajor?.code})? Hành động này không thể hoàn tác.`}
-        confirmText="Xác nhận xóa"
-        variant="danger"
-        isLoading={isDeleting}
-        onConfirm={handleDeleteMajor}
         onClose={() => setDeletingMajor(null)}
+        onConfirm={handleDeleteMajor}
+        title="Xóa Ngành đào tạo"
+        description={`Bạn có chắc chắn muốn xóa ngành ${deletingMajor?.name} (${deletingMajor?.code})? Hành động này không thể hoàn tác.`}
+        variant="danger"
+        confirmText="Xóa ngành"
+        isLoading={isDeleting}
       />
     </div>
   );

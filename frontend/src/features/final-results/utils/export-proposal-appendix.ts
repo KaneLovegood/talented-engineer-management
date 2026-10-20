@@ -21,7 +21,7 @@ export async function exportProposalAppendixPdf(
     throw new Error('Không tìm thấy nội dung để xuất PDF.');
   }
 
-  const orientation = options.orientation ?? 'portrait';
+  const orientation = options.orientation ?? 'landscape';
   const isLandscape = orientation === 'landscape';
 
   const pdf = new jsPDF({
@@ -30,7 +30,10 @@ export async function exportProposalAppendixPdf(
     unit: 'mm',
   });
 
+  const pageWidthMm = isLandscape ? 297 : 210;
+  const pageHeightMm = isLandscape ? 210 : 297;
   const targetWidthPx = isLandscape ? 1123 : 794;
+  const targetHeightPx = isLandscape ? 794 : 1123;
   let isFirstPage = true;
 
   for (const el of validElements) {
@@ -43,16 +46,18 @@ export async function exportProposalAppendixPdf(
         clonedEl.style.setProperty('width', `${targetWidthPx}px`, 'important');
         clonedEl.style.setProperty('max-width', `${targetWidthPx}px`, 'important');
         clonedEl.style.setProperty('min-width', `${targetWidthPx}px`, 'important');
+        clonedEl.style.setProperty('height', `${targetHeightPx}px`, 'important');
+        clonedEl.style.setProperty('max-height', `${targetHeightPx}px`, 'important');
+        clonedEl.style.setProperty('min-height', `${targetHeightPx}px`, 'important');
         clonedEl.style.setProperty('box-sizing', 'border-box', 'important');
         clonedEl.style.setProperty('background-color', '#ffffff', 'important');
         clonedEl.style.setProperty('box-shadow', 'none', 'important');
         clonedEl.style.setProperty('border', 'none', 'important');
+        clonedEl.style.setProperty('margin', '0 auto', 'important');
       },
     });
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-    const pageWidthMm = isLandscape ? 297 : 210;
-    const pageHeightMm = isLandscape ? 210 : 297;
+    const imgData = canvas.toDataURL('image/jpeg', 0.98);
 
     if (!isFirstPage) {
       pdf.addPage('a4', orientation);
@@ -98,20 +103,16 @@ export function exportProposalAppendixExcel(
     return `"${str.replace(/"/g, '""')}"`;
   };
 
-  // Build CSV with UTF-8 BOM
   const headers = [
     'STT',
-    'Mã số sinh viên',
+    'MSSV',
     'Họ và tên',
     'Lớp',
     'Ngành / Chuyên ngành',
-    'Kết quả học tập',
+    'Điểm học tập',
     'Chứng chỉ ngoại ngữ',
-    'Kết quả rèn luyện',
+    'Điểm rèn luyện',
     'Thành tích NCKH',
-    'Tổng điểm',
-    'Xếp hạng',
-    'Kết quả đề xuất',
     'Ghi chú',
   ];
 
@@ -125,32 +126,26 @@ export function exportProposalAppendixExcel(
     escapeCsv(c.languageCert),
     escapeCsv(c.conductScore),
     escapeCsv(c.researchAchievements),
-    escapeCsv(c.totalScore),
-    escapeCsv(c.rank ?? ''),
-    escapeCsv(c.recommendationStatus),
-    escapeCsv(c.note),
+    escapeCsv(c.note ?? ''),
   ]);
 
   const csvContent = `\uFEFF${[
-    escapeCsv(title),
-    escapeCsv(subTitle),
-    escapeCsv(decisionNo),
+    `"${title}"`,
+    `"${subTitle}"`,
+    `"${decisionNo}"`,
     '',
-    headers.map(escapeCsv).join(','),
+    headers.join(','),
     ...rows.map((r) => r.join(',')),
-    '',
-    `${escapeCsv('ĐẠI DIỆN PHÒNG ĐÀO TẠO')},,${escapeCsv('TRƯỞNG ĐƠN VỊ ĐÀO TẠO')},,,${escapeCsv('BAN GIÁM HIỆU PHÊ DUYỆT')}`,
-    `${escapeCsv(proposal.academicAffairsReviewedBy?.name || '')},,${escapeCsv(proposal.proposedBy?.name || '')},,,${escapeCsv(proposal.rectorSignerName || '')}`,
   ].join('\r\n')}`;
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
   const safeName = cycle.name.replace(/[/\\?%*:|"<>]/g, '-').replace(/\s+/g, '_');
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Phu_luc_2_Danh_sach_trung_tuyen_${safeName}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  link.setAttribute('download', `Phu_luc_2_Danh_sach_trung_tuyen_${safeName}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
