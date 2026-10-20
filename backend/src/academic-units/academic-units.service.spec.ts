@@ -117,6 +117,66 @@ describe('AcademicUnitsService', () => {
     });
   });
 
+  describe('Lecturers scoping', () => {
+    it('excludes users without faculties for SYSTEM_ADMINISTRATOR when facultyCode not provided', async () => {
+      mockAuthUserModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(1),
+      });
+      mockAuthUserModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              select: jest.fn().mockReturnValue({
+                exec: jest.fn().mockResolvedValue([
+                  {
+                    _id: 'lec-1',
+                    facultyCodes: ['FIT'],
+                    institutionalCode: 'demo.lecturer',
+                    institutionalEmail: 'demo.lecturer@iuh.edu.vn',
+                    majorCodes: ['SE'],
+                    name: 'Demo Lecturer',
+                    role: 'FACULTY_ADMINISTRATOR',
+                    status: 'ACTIVE',
+                  },
+                ]),
+              }),
+            }),
+          }),
+        }),
+      });
+
+      const result = await service.getLecturers(adminUser, { limit: 10, page: 1 });
+      expect(result.items).toHaveLength(1);
+      expect(mockAuthUserModel.countDocuments).toHaveBeenCalledWith({
+        facultyCodes: { $exists: true, $not: { $size: 0 } },
+        role: { $ne: 'STUDENT' },
+      });
+    });
+
+    it('scopes lecturers by user faculty for FACULTY_ADMINISTRATOR', async () => {
+      mockAuthUserModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(1),
+      });
+      mockAuthUserModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              select: jest.fn().mockReturnValue({
+                exec: jest.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        }),
+      });
+
+      await service.getLecturers(facultyUser, { limit: 10, page: 1 });
+      expect(mockAuthUserModel.countDocuments).toHaveBeenCalledWith({
+        facultyCodes: { $in: ['FIT'] },
+        role: { $ne: 'STUDENT' },
+      });
+    });
+  });
+
   describe('Majors scoping', () => {
     it('returns all majors for SYSTEM_ADMINISTRATOR', async () => {
       mockMajorModel.find.mockReturnValue({

@@ -10,6 +10,7 @@ import type { Major, Student } from '../types/departments.types';
 
 export interface MajorStudentsTableProps {
   activeMajor: Major | null;
+  canManage?: boolean;
   students: Student[];
   isLoading: boolean;
   isFetching?: boolean;
@@ -79,6 +80,7 @@ export function formatStudentCohort(student: {
 
 export function MajorStudentsTable({
   activeMajor,
+  canManage = true,
   students,
   isLoading,
   isFetching,
@@ -210,19 +212,21 @@ export function MajorStudentsTable({
               >
                 Số điện thoại {renderSortIcon('phone')}
               </th>
-              <th scope="col" className="px-4 py-3.5 text-center">
-                Thao tác
-              </th>
+              {canManage && (
+                <th scope="col" className="px-4 py-3.5 text-center">
+                  Thao tác
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {isLoading && students.length === 0 ? (
-              <TableRowsSkeleton columns={10} rows={pageSize} />
+              <TableRowsSkeleton columns={canManage ? 10 : 9} rows={pageSize} />
             ) : sortedStudents.length === 0 ? (
               <tr>
-                <td colSpan={10} className="py-8 text-center text-slate-400">
+                <td colSpan={canManage ? 10 : 9} className="py-8 text-center text-slate-400">
                   {students.length === 0
-                    ? 'Chưa có sinh viên nào trong ngành này. Bạn có thể bấm "Thêm sinh viên" hoặc "Import Excel".'
+                    ? 'Chưa có sinh viên nào trong ngành này.'
                     : 'Không tìm thấy sinh viên nào.'}
                 </td>
               </tr>
@@ -258,26 +262,28 @@ export function MajorStudentsTable({
                   <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
                     {student.phone || '-'}
                   </td>
-                  <td className="px-4 py-3.5 text-center">
-                    <div className="flex items-center justify-center gap-1">
-                      <button
-                        type="button"
-                        title="Sửa"
-                        onClick={() => onEditStudent(student)}
-                        className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                      >
-                        <Pencil className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Xóa"
-                        onClick={() => onDeleteStudent(student)}
-                        className="rounded p-1 text-red-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                  </td>
+                  {canManage && (
+                    <td className="px-4 py-3.5 text-center">
+                      <div className="flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          title="Sửa"
+                          onClick={() => onEditStudent(student)}
+                          className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Xóa"
+                          onClick={() => onDeleteStudent(student)}
+                          className="rounded p-1 text-red-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))
             )}

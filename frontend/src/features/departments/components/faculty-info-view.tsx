@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Edit2, Plus, Search, Trash2 } from 'lucide-react';
+import { Edit2, Plus, Search, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -20,11 +20,19 @@ import type { Faculty } from '../types/departments.types';
 import { FacultyModal } from './faculty-modal';
 
 interface FacultyInfoViewProps {
+  canManage?: boolean;
   isAllScope: boolean;
+  isFacultyScope?: boolean;
   queryClient?: any;
+  userFacultyCodes?: readonly string[];
 }
 
-export function FacultyInfoView({ isAllScope, queryClient }: FacultyInfoViewProps) {
+export function FacultyInfoView({
+  canManage = false,
+  isAllScope,
+  queryClient,
+  userFacultyCodes,
+}: FacultyInfoViewProps) {
   const hookQueryClient = useQueryClient();
   const qc = queryClient ?? hookQueryClient;
 
@@ -40,16 +48,18 @@ export function FacultyInfoView({ isAllScope, queryClient }: FacultyInfoViewProp
   const majorsQuery = useQuery(majorsQueryOptions());
   const majors = majorsQuery.data ?? [];
 
-  // Filter faculties by search
+  // Filter faculties by scope and search
   const filteredFaculties = useMemo(() => {
+    let list = faculties;
+    if (!isAllScope && userFacultyCodes && userFacultyCodes.length > 0) {
+      list = list.filter((f) => userFacultyCodes.includes(f.code));
+    }
     const q = search.trim().toLowerCase();
     if (!q) {
-      return faculties;
+      return list;
     }
-    return faculties.filter(
-      (f) => f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q),
-    );
-  }, [faculties, search]);
+    return list.filter((f) => f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q));
+  }, [faculties, isAllScope, userFacultyCodes, search]);
 
   // Major count map by faculty code
   const majorCountByFaculty = useMemo(() => {
@@ -92,7 +102,7 @@ export function FacultyInfoView({ isAllScope, queryClient }: FacultyInfoViewProp
           />
         </div>
 
-        {isAllScope && (
+        {canManage && (
           <Button
             size="sm"
             onClick={() => {
@@ -108,47 +118,32 @@ export function FacultyInfoView({ isAllScope, queryClient }: FacultyInfoViewProp
       </div>
 
       {/* Faculties Table */}
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
-          <div className="flex items-center gap-2">
-            <Building2 className="size-4 text-slate-500" />
-            <span>Danh sách các Khoa</span>
-          </div>
-          <span className="text-[11px] font-normal text-slate-500">
-            Tổng số: {filteredFaculties.length} khoa
-          </span>
-        </div>
-
+      <div
+        className={`relative overflow-hidden rounded-lg border border-slate-200 bg-white transition-opacity duration-200 dark:border-slate-800 dark:bg-slate-900 ${
+          facultiesQuery.isFetching ? 'opacity-90' : 'opacity-100'
+        }`}
+      >
+        {facultiesQuery.isFetching && (
+          <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
+        )}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] border-collapse text-left text-xs sm:text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <tr>
-                <th scope="col" className="w-14 px-4 py-3 text-center">
-                  STT
-                </th>
-                <th scope="col" className="w-32 px-4 py-3">
-                  Mã Khoa
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Tên Khoa
-                </th>
-                <th scope="col" className="w-44 px-4 py-3 text-center">
-                  Số ngành trực thuộc
-                </th>
-                {isAllScope && (
-                  <th scope="col" className="w-28 px-4 py-3 text-center">
-                    Thao tác
-                  </th>
-                )}
+                <th className="w-14 px-4 py-3.5 text-center">STT</th>
+                <th className="w-28 px-4 py-3.5">Mã Khoa</th>
+                <th className="px-4 py-3.5">Tên Khoa</th>
+                <th className="w-36 px-4 py-3.5 text-center">Số Ngành</th>
+                {canManage && <th className="w-32 px-4 py-3.5 text-center">Thao tác</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800 dark:divide-slate-800 dark:text-slate-200">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {facultiesQuery.isLoading ? (
-                <TableRowsSkeleton columns={isAllScope ? 5 : 4} rows={4} />
+                <TableRowsSkeleton columns={canManage ? 5 : 4} rows={5} />
               ) : filteredFaculties.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={isAllScope ? 5 : 4}
+                    colSpan={canManage ? 5 : 4}
                     className="py-12 text-center text-xs text-slate-500 dark:text-slate-400"
                   >
                     Không tìm thấy khoa nào phù hợp
@@ -176,7 +171,7 @@ export function FacultyInfoView({ isAllScope, queryClient }: FacultyInfoViewProp
                           {majorCount} ngành
                         </span>
                       </td>
-                      {isAllScope && (
+                      {canManage && (
                         <td className="px-4 py-3.5 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <Button
@@ -214,29 +209,29 @@ export function FacultyInfoView({ isAllScope, queryClient }: FacultyInfoViewProp
         </div>
       </div>
 
-      {/* Edit / Create Faculty Modal */}
+      {/* Modal create / update */}
       <FacultyModal
-        faculty={editingFaculty}
         isOpen={isFacultyModalOpen}
         onClose={() => {
           setIsFacultyModalOpen(false);
           setEditingFaculty(null);
         }}
+        faculty={editingFaculty}
         onSuccess={() => {
           qc.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
         }}
       />
 
-      {/* Delete Confirmation Modal */}
+      {/* Confirmation modal delete */}
       <ConfirmationModal
         isOpen={Boolean(deletingFaculty)}
-        title="Xóa Khoa"
-        description={`Bạn có chắc chắn muốn xóa khoa "${deletingFaculty?.name}" (${deletingFaculty?.code})? Hành động này không thể hoàn tác.`}
-        confirmText="Xác nhận xóa"
-        variant="danger"
-        isLoading={isDeleting}
-        onConfirm={handleDeleteFaculty}
         onClose={() => setDeletingFaculty(null)}
+        onConfirm={handleDeleteFaculty}
+        title="Xóa Khoa"
+        description={`Bạn có chắc chắn muốn xóa khoa "${deletingFaculty?.name}" (${deletingFaculty?.code})? Thao tác này chỉ có thể thực hiện khi khoa không còn ngành trực thuộc.`}
+        variant="danger"
+        confirmText="Xóa khoa"
+        isLoading={isDeleting}
       />
     </div>
   );

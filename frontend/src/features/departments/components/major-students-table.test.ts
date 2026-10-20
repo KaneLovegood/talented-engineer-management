@@ -96,4 +96,25 @@ describe('MajorStudentsTable', () => {
     expect(html).toContain('22680910');
     expect(html).toContain('Dương Thị Lan');
   });
+
+  it('hides "Thao tác" column and action buttons when canManage is false', () => {
+    const html = renderToStaticMarkup(
+      createElement(MajorStudentsTable, {
+        activeMajor: { code: 'SE', facultyCode: 'FIT', isActive: true, name: 'Kỹ thuật phần mềm' },
+        canManage: false,
+        isLoading: false,
+        onDeleteStudent: () => {},
+        onEditStudent: () => {},
+        onPageChange: () => {},
+        onPageSizeChange: () => {},
+        page: 1,
+        pageSize: 10,
+        students: sampleStudents,
+      }),
+    );
+
+    expect(html).not.toContain('Thao tác');
+    expect(html).not.toContain('title="Sửa"');
+    expect(html).not.toContain('title="Xóa"');
+  });
 });

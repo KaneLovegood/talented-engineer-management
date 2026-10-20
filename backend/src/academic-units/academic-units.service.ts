@@ -262,6 +262,8 @@ export class AcademicUnitsService {
     if (this.isAllScope(user)) {
       if (query.facultyCode) {
         filter.facultyCodes = query.facultyCode.toUpperCase();
+      } else {
+        filter.facultyCodes = { $exists: true, $not: { $size: 0 } };
       }
       if (query.majorCode) {
         filter.majorCodes = query.majorCode.toUpperCase();
@@ -274,7 +276,9 @@ export class AcademicUnitsService {
         filter.majorCodes = query.majorCode.toUpperCase();
       }
     } else {
-      filter.majorCodes = { $in: user.majorCodes };
+      filter.majorCodes = query.majorCode
+        ? { $in: user.majorCodes.filter((m) => m === query.majorCode?.toUpperCase()) }
+        : { $in: user.majorCodes };
     }
 
     if (query.search?.trim()) {
