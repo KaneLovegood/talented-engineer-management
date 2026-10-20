@@ -96,6 +96,10 @@ export class ImportStudentRowDto {
   @IsOptional()
   @IsString()
   phone?: string;
+
+  @IsOptional()
+  @IsString()
+  cohort?: string;
 }
 
 export class ImportStudentsDto {

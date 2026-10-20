@@ -62,6 +62,7 @@ export interface ListLecturersParams {
 }
 
 export interface ListStudentsParams {
+  cohort?: string;
   facultyCode?: string;
   limit?: number;
   majorCode?: string;
@@ -111,6 +112,7 @@ export interface UpdateMajorInput {
 
 export interface ImportStudentRow {
   className?: string;
+  cohort?: string;
   dateOfBirth?: string;
   fullName: string;
   gender?: string;
