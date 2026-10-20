@@ -13,6 +13,8 @@ describe('SystemConfigController', () => {
     getConfig: jest.Mock;
     updateConfig: jest.Mock;
     uploadOgImage: jest.Mock;
+    uploadFavicon: jest.Mock;
+    uploadLogo: jest.Mock;
   };
 
   beforeEach(() => {
@@ -21,6 +23,8 @@ describe('SystemConfigController', () => {
       getConfig: jest.fn(),
       updateConfig: jest.fn(),
       uploadOgImage: jest.fn(),
+      uploadFavicon: jest.fn(),
+      uploadLogo: jest.fn(),
     };
     controller = new SystemConfigController(mockService as unknown as SystemConfigService);
   });
@@ -97,6 +101,54 @@ describe('SystemConfigController', () => {
     const result = await controller.uploadOgImage(file);
     expect(result).toBe(uploadResult);
     expect(mockService.uploadOgImage).toHaveBeenCalledWith(file);
+  });
+
+  it('uploadFavicon should throw BadRequestException if no file', async () => {
+    await expect(controller.uploadFavicon(undefined)).rejects.toThrow(BadRequestException);
+  });
+
+  it('uploadFavicon should delegate to service', async () => {
+    const file = {
+      mimetype: 'image/x-icon',
+      originalname: 'favicon.ico',
+      path: '/tmp/favicon.ico',
+      size: 512,
+    };
+    const uploadResult = {
+      message: 'Tải favicon thành công',
+      storageKey: 'system-assets/favicon-123.ico',
+      success: true,
+      url: '/api/system-config/asset/favicon-123.ico',
+    };
+    mockService.uploadFavicon.mockResolvedValue(uploadResult);
+
+    const result = await controller.uploadFavicon(file);
+    expect(result).toBe(uploadResult);
+    expect(mockService.uploadFavicon).toHaveBeenCalledWith(file);
+  });
+
+  it('uploadLogo should throw BadRequestException if no file', async () => {
+    await expect(controller.uploadLogo(undefined)).rejects.toThrow(BadRequestException);
+  });
+
+  it('uploadLogo should delegate to service', async () => {
+    const file = {
+      mimetype: 'image/png',
+      originalname: 'logo.png',
+      path: '/tmp/logo.png',
+      size: 1024,
+    };
+    const uploadResult = {
+      message: 'Tải logo thành công',
+      storageKey: 'system-assets/logo-123.png',
+      success: true,
+      url: '/api/system-config/asset/logo-123.png',
+    };
+    mockService.uploadLogo.mockResolvedValue(uploadResult);
+
+    const result = await controller.uploadLogo(file);
+    expect(result).toBe(uploadResult);
+    expect(mockService.uploadLogo).toHaveBeenCalledWith(file);
   });
 
   it('getAsset should set response headers and return StreamableFile', async () => {

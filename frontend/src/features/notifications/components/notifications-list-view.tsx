@@ -8,6 +8,8 @@ import React, { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PageHeader } from '@/components/ui/page-header';
+import { getAdmissionCycle } from '@/features/admission-cycles/api/admission-cycles.api';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   deleteAllNotifications,
   deleteNotification,
@@ -18,6 +20,7 @@ import { NotificationListItem } from '@/features/notifications/components/notifi
 import { useNotifications } from '@/features/notifications/hooks/use-notifications';
 import { useNotificationsStore } from '@/features/notifications/stores/notifications.store';
 import type { NotificationResponse } from '@/features/notifications/types/notifications.types';
+import { listProgramClasses } from '@/features/programs/api/programs.api';
 import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +28,8 @@ type FilterTab = 'ALL' | 'UNREAD' | 'READ';
 
 export function NotificationsListView() {
   const router = useRouter();
+  const { user } = useRbac();
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const queryClient = useQueryClient();
   useNotifications();
 
@@ -118,7 +123,7 @@ export function NotificationsListView() {
     }
   };
 
-  const handleItemClick = (notif: NotificationResponse) => {
+  const handleItemClick = async (notif: NotificationResponse) => {
     if (!notif.read) {
       void handleMarkRead(notif.id);
     }
@@ -126,11 +131,23 @@ export function NotificationsListView() {
     if (notif.data?.applicationId) {
       const appId = String(notif.data.applicationId);
       const cycleId = notif.data?.cycleId ? String(notif.data.cycleId) : null;
-      router.push(
-        cycleId
-          ? `/dashboard/applications?id=${encodeURIComponent(appId)}&cycleId=${encodeURIComponent(cycleId)}`
-          : '/dashboard/applications',
-      );
+      if (!isStudent && cycleId) {
+        if (notif.type === 'APPLICATION_SUBMITTED') {
+          router.push(
+            `/dashboard/admission-cycles/${encodeURIComponent(cycleId)}/applications?appTab=pending`,
+          );
+        } else {
+          router.push(
+            `/dashboard/admission-cycles/${encodeURIComponent(cycleId)}/applications?id=${encodeURIComponent(appId)}`,
+          );
+        }
+      } else {
+        router.push(
+          cycleId
+            ? `/dashboard/applications?id=${encodeURIComponent(appId)}&cycleId=${encodeURIComponent(cycleId)}`
+            : `/dashboard/applications?id=${encodeURIComponent(appId)}`,
+        );
+      }
     } else if (
       notif.data?.classId ||
       notif.type === 'STUDENT_ADDED_TO_CLASS' ||
@@ -143,9 +160,40 @@ export function NotificationsListView() {
       notif.type === 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR' ||
       notif.type === 'CYCLE_PROPOSAL_REJECTED'
     ) {
+      const classId = notif.data?.classId ? String(notif.data.classId) : null;
+      let programId = notif.data?.programId ? String(notif.data.programId) : null;
+
+      if (classId && programId) {
+        router.push(
+          `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classId)}`,
+        );
+        return;
+      }
+
+      try {
+        if (!programId && notif.data?.cycleId) {
+          const cycle = await getAdmissionCycle(String(notif.data.cycleId));
+          programId = cycle?.programId ? String(cycle.programId) : null;
+        }
+
+        if (programId) {
+          const classes = await listProgramClasses(programId);
+          if (classes && classes.length > 0 && classes[0]?.id) {
+            router.push(
+              `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classes[0].id)}`,
+            );
+            return;
+          }
+          router.push(`/dashboard/programs/${encodeURIComponent(programId)}`);
+          return;
+        }
+      } catch {
+        // Fallback below
+      }
+
       router.push(
         notif.data?.cycleId
-          ? `/dashboard/final-results?cycleId=${notif.data.cycleId}`
+          ? `/dashboard/final-results?cycleId=${encodeURIComponent(String(notif.data.cycleId))}`
           : '/dashboard/final-results',
       );
     } else if (notif.data?.cycleId) {

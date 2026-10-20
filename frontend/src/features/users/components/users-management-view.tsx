@@ -25,56 +25,47 @@ import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
+import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 
 import { userCreationOptionsQueryOptions, usersQueryOptions } from '../hooks/users.queries';
+import { ROLE_LABELS } from '../lib/profile-role-meta';
 import type { User, UserStatus } from '../types/users.types';
 import { CreateUserDialog } from './create-user-dialog';
 import { EditUserDialog } from './edit-user-dialog';
 import { EffectivePermissionsDialog } from './effective-permissions-dialog';
 
-const ROLE_LABELS: Record<RoleCode, string> = {
-  STUDENT: 'Sinh viên',
-  MAJOR_HEAD: 'Chủ nhiệm ngành',
-  KSTN_PROGRAM_COORDINATOR: 'Người phụ trách KSTN',
-  FACULTY_ADMINISTRATOR: 'Quản trị viên Khoa',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
-  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
-  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
-};
-
-const ROLE_BADGE_CONFIG: Record<RoleCode, { badgeStyle: string; dotStyle: string }> = {
+const ROLE_BADGE_CONFIG: Record<string, { badgeStyle: string; dotStyle: string }> = {
   STUDENT: {
+    badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotStyle: 'bg-slate-500',
+  },
+  MAJOR_HEAD: {
     badgeStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
     dotStyle: 'bg-emerald-500',
   },
-  MAJOR_HEAD: {
+  KSTN_PROGRAM_COORDINATOR: {
+    badgeStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    dotStyle: 'bg-emerald-500',
+  },
+  FACULTY_ADMINISTRATOR: {
     badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
     dotStyle: 'bg-blue-500',
   },
-  KSTN_PROGRAM_COORDINATOR: {
+  FACULTY_LEADERSHIP_REPRESENTATIVE: {
+    badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
+    dotStyle: 'bg-blue-500',
+  },
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: {
     badgeStyle: 'bg-purple-50 text-purple-700 border-purple-200/80',
     dotStyle: 'bg-purple-500',
   },
-  FACULTY_ADMINISTRATOR: {
-    badgeStyle: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
-    dotStyle: 'bg-indigo-500',
-  },
-  FACULTY_LEADERSHIP_REPRESENTATIVE: {
-    badgeStyle: 'bg-cyan-50 text-cyan-700 border-cyan-200/80',
-    dotStyle: 'bg-cyan-500',
-  },
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: {
-    badgeStyle: 'bg-amber-50 text-amber-800 border-amber-200/80',
-    dotStyle: 'bg-amber-500',
-  },
   SCHOOL_LEADERSHIP: {
-    badgeStyle: 'bg-rose-50 text-rose-700 border-rose-200/80',
-    dotStyle: 'bg-rose-500',
+    badgeStyle: 'bg-purple-50 text-purple-700 border-purple-200/80',
+    dotStyle: 'bg-purple-500',
   },
   SYSTEM_ADMINISTRATOR: {
-    badgeStyle: 'bg-red-50 text-red-700 border-red-200/80',
-    dotStyle: 'bg-red-500',
+    badgeStyle: 'bg-rose-50 text-rose-700 border-rose-200/80',
+    dotStyle: 'bg-rose-500',
   },
 };
 
@@ -141,6 +132,19 @@ export function UsersManagementView() {
 
   const optionsQuery = useQuery(userCreationOptionsQueryOptions());
   const options = optionsQuery.data;
+
+  const rolesQuery = useQuery(rolesQueryOptions());
+  const rolesList = rolesQuery.data ?? [];
+
+  const roleLabelMap = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = { ...ROLE_LABELS };
+    for (const r of rolesList) {
+      if (r.code && r.name) {
+        map[r.code] = r.name;
+      }
+    }
+    return map;
+  }, [rolesList]);
 
   const [hasInitializedScope, setHasInitializedScope] = useState(false);
 
@@ -328,8 +332,8 @@ export function UsersManagementView() {
           comparison = (a.name || '').localeCompare(b.name || '', 'vi');
           break;
         case 'role': {
-          const labelA = ROLE_LABELS[a.role] || a.role;
-          const labelB = ROLE_LABELS[b.role] || b.role;
+          const labelA = roleLabelMap[a.role] || ROLE_LABELS[a.role] || a.role;
+          const labelB = roleLabelMap[b.role] || ROLE_LABELS[b.role] || b.role;
           comparison = labelA.localeCompare(labelB, 'vi');
           break;
         }
@@ -485,7 +489,7 @@ export function UsersManagementView() {
                 >
                   {allowedRoles.map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {roleLabelMap[r] ?? ROLE_LABELS[r] ?? r}
                     </option>
                   ))}
                 </select>
@@ -651,10 +655,30 @@ export function UsersManagementView() {
                     </tr>
                   ) : (
                     sortedItems.map((item) => {
-                      const roleConfig = ROLE_BADGE_CONFIG[item.role] ?? {
-                        badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
-                        dotStyle: 'bg-slate-400',
-                      };
+                      const matchedRole = rolesList.find((r) => r.code === item.role);
+                      const roleConfig =
+                        ROLE_BADGE_CONFIG[item.role] ??
+                        (matchedRole?.scopeType === 'ALL'
+                          ? {
+                              badgeStyle: 'bg-purple-50 text-purple-700 border-purple-200/80',
+                              dotStyle: 'bg-purple-500',
+                            }
+                          : matchedRole?.scopeType === 'FACULTY'
+                            ? {
+                                badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
+                                dotStyle: 'bg-blue-500',
+                              }
+                            : matchedRole?.scopeType === 'MAJOR' ||
+                                matchedRole?.scopeType === 'PROGRAM'
+                              ? {
+                                  badgeStyle:
+                                    'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+                                  dotStyle: 'bg-emerald-500',
+                                }
+                              : {
+                                  badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
+                                  dotStyle: 'bg-slate-400',
+                                });
 
                       const scopes: string[] = [
                         ...(item.facultyCodes?.map((f) => `Khoa ${f}`) ?? []),
@@ -685,7 +709,7 @@ export function UsersManagementView() {
                               <span
                                 className={`mr-1.5 size-1.5 shrink-0 rounded-full ${roleConfig.dotStyle}`}
                               />
-                              {ROLE_LABELS[item.role] ?? item.role}
+                              {roleLabelMap[item.role] ?? ROLE_LABELS[item.role] ?? item.role}
                             </span>
                           </td>
 
