@@ -105,4 +105,31 @@ describe('ApplicationFormCriterionList', () => {
     expect(html).toContain('border-dotted');
     expect(html).not.toContain('grid-cols-2');
   });
+
+  it('renders multiple items inline with commas when inline is true', () => {
+    const html = renderToStaticMarkup(
+      createElement(ApplicationFormCriterionList, {
+        sectionLabel: 'Thành tích học thuật, nghiên cứu',
+        showItemTitles: false,
+        inline: true,
+        items: [
+          {
+            code: 'AWARD_1',
+            name: 'Giải thưởng',
+            fields: [{ key: 'TITLE', label: 'Giải', type: 'text', value: 'Giải Nhất Olympic' }],
+          },
+          {
+            code: 'PAPER_1',
+            name: 'Bài báo',
+            fields: [{ key: 'TITLE', label: 'Bài báo', type: 'text', value: 'Hội nghị Quốc tế' }],
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('Thành tích học thuật, nghiên cứu:');
+    expect(html).toContain('Giải:');
+    expect(html).toContain('Giải Nhất Olympic');
+    expect(html).toContain('Hội nghị Quốc tế');
+    expect(html).not.toContain('space-y-1');
+  });
 });

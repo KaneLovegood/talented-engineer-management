@@ -69,7 +69,9 @@ export function CanvasCustomBlocks({
           />
           <div className="flex items-baseline gap-1">
             {isPreviewWithSample && (
-              <strong className="font-bold text-slate-950">{SAMPLE_STUDENT_DATA.majorName}</strong>
+              <strong className="font-bold text-slate-950">
+                {`Chương trình KSTN ${SAMPLE_STUDENT_DATA.cohortCode || 'K18'} - ngành ${SAMPLE_STUDENT_DATA.specialization || SAMPLE_STUDENT_DATA.majorName || 'Kỹ thuật phần mềm'}`}
+              </strong>
             )}
             <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-500" />
           </div>

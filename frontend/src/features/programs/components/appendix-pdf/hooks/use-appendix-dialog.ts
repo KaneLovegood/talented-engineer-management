@@ -118,6 +118,13 @@ export function useAppendixDialog(
 
   // Browser print
   const handlePrint = () => {
+    if (activeTab !== 'preview') {
+      setActiveTab('preview');
+      setTimeout(() => {
+        window.print();
+      }, 150);
+      return;
+    }
     window.print();
   };
 
