@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Edit2, GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, Edit2, GraduationCap, Plus, Search, Trash2, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -85,16 +85,16 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <Building2 className="size-4 text-slate-500" />
-            <span>Khoa:</span>
+            <Building2 className="size-4 shrink-0 text-slate-500" />
+            <span className="shrink-0">Khoa:</span>
           </div>
           <select
             value={selectedFacultyCode}
             onChange={(e) => setSelectedFacultyCode(e.target.value)}
-            className="h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="focus:border-accent h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
             <option value="ALL">Tất cả khoa</option>
             {faculties.map((f) => (
@@ -104,28 +104,39 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
             ))}
           </select>
 
-          <div className="relative w-full sm:w-60">
-            <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+          <div className="relative w-full sm:w-60 lg:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm theo mã hoặc tên ngành..."
-              className="h-8.5 pl-8 text-xs"
+              className="focus:border-accent h-8.5 rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                title="Xóa tìm kiếm"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
         {canManage && (
           <Button
-            size="sm"
+            variant="navy"
+            size="default"
             onClick={() => {
               setEditingMajor(null);
               setIsMajorModalOpen(true);
             }}
-            className="gap-1.5 text-xs font-semibold"
+            className="h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs"
           >
             <Plus className="size-3.5" />
-            Thêm Ngành mới
+            <span>Thêm ngành</span>
           </Button>
         )}
       </div>

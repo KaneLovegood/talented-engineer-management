@@ -271,12 +271,25 @@ function StudentDashboardContent() {
     return !isExpired;
   });
 
+  const openCycleIds = useMemo(
+    () => new Set(openCycles.map((c) => c.id.toLowerCase())),
+    [openCycles],
+  );
+
+  const currentApplications = useMemo(
+    () =>
+      applications.filter((app) =>
+        app.cycleId ? openCycleIds.has(app.cycleId.toLowerCase()) : false,
+      ),
+    [applications, openCycleIds],
+  );
+
   const [appSearchQuery, setAppSearchQuery] = useState('');
   const [appStatusFilter, setAppStatusFilter] = useState('ALL');
 
   const filteredApplications = useMemo(() => {
     const q = appSearchQuery.trim().toLowerCase();
-    return applications.filter((app) => {
+    return currentApplications.filter((app) => {
       const matchingCycle = cycles.find((c) => c.id === app.cycleId);
       const cycleName = (app.cycleName || matchingCycle?.name || '').toLowerCase();
       const programName = (app.programName || matchingCycle?.programName || '').toLowerCase();
@@ -293,7 +306,7 @@ function StudentDashboardContent() {
 
       return matchesSearch && matchesStatus;
     });
-  }, [applications, cycles, appSearchQuery, appStatusFilter]);
+  }, [currentApplications, cycles, appSearchQuery, appStatusFilter]);
 
   const hasAppFilters = Boolean(appSearchQuery.trim()) || appStatusFilter !== 'ALL';
 
@@ -432,11 +445,11 @@ function StudentDashboardContent() {
                 <FileCheck2 className="text-accent size-5" />
                 Hồ sơ đã nộp
               </h2>
-              {applications.length > 0 && (
+              {currentApplications.length > 0 && (
                 <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-                  {filteredApplications.length === applications.length
-                    ? `${applications.length} hồ sơ`
-                    : `${filteredApplications.length} / ${applications.length} hồ sơ`}
+                  {filteredApplications.length === currentApplications.length
+                    ? `${currentApplications.length} hồ sơ`
+                    : `${filteredApplications.length} / ${currentApplications.length} hồ sơ`}
                 </span>
               )}
             </div>
@@ -447,7 +460,7 @@ function StudentDashboardContent() {
             </Link>
           </div>
 
-          {applications.length > 0 && (
+          {currentApplications.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs">
               <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2.5">
                 {/* Search */}
@@ -505,14 +518,15 @@ function StudentDashboardContent() {
           )}
 
           <div className="border-line-strong/40 overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
-            {applications.length === 0 ? (
+            {currentApplications.length === 0 ? (
               <div className="p-8 text-center">
                 <FileText className="mx-auto mb-2 size-10 text-slate-400" />
                 <p className="text-sm font-semibold text-slate-700">
-                  Bạn chưa nộp hoặc tạo bản nháp hồ sơ xét tuyển nào.
+                  Bạn chưa nộp hoặc tạo bản nháp hồ sơ cho đợt xét tuyển hiện hành nào.
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  Chọn một đợt xét tuyển khả dụng ở trên để bắt đầu nộp hồ sơ.
+                  Chọn một đợt xét tuyển khả dụng ở trên để bắt đầu nộp hồ sơ, hoặc xem lại các đợt
+                  đã qua tại mục tất cả hồ sơ.
                 </p>
                 <div className="mt-4">
                   <Link href="/dashboard/cycles">

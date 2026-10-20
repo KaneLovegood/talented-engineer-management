@@ -79,7 +79,7 @@ export function CycleCreateBasicInfoCard({
                   id="cycle-program"
                   value={programId}
                   onChange={(e) => onProgramChange(e.target.value)}
-                  disabled={isLoadingOptions || isRefreshing}
+                  disabled={isLoadingOptions && options.length === 0}
                   className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none disabled:bg-slate-50 disabled:text-slate-400"
                 >
                   <option value="">-- Chọn chương trình trong phạm vi quản lý --</option>

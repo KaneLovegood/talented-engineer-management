@@ -7,6 +7,7 @@ import type { EvaluationCycleDocument } from '../../achievements/schemas/program
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
+import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { canTransition, type CycleStatus, cycleTransitionErrorMessage } from '../cycle-status';
 import {
@@ -33,6 +34,7 @@ export class CycleLifecycle {
     private readonly authUserModel: Model<AuthUserDocument>,
     private readonly access: CycleAccess,
     private readonly audit: CycleAudit,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async endExpiredCycles(): Promise<void> {
@@ -89,6 +91,7 @@ export class CycleLifecycle {
 
   async updateStatus(user: AuthUser, cycleId: string, status: CycleStatus) {
     const cycle = await this.access.requireManagedCycle(user, cycleId);
+    const initialStatus = cycle.status;
 
     const session = await this.connection.startSession();
     let updated: EvaluationCycleDocument | null = null;
@@ -129,6 +132,11 @@ export class CycleLifecycle {
       throw error;
     } finally {
       await session.endSession();
+    }
+    const wasInProgress = initialStatus === 'IN_PROGRESS';
+    const isNowInProgress = status === 'IN_PROGRESS';
+    if (!wasInProgress && isNowInProgress && this.notificationsService) {
+      void this.notificationsService.notifyCycleOpened(cycleId).catch(() => {});
     }
     return mapCycle(updated!);
   }

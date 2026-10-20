@@ -68,18 +68,21 @@ export function useProgramDetailData(programId: string) {
   );
   const programCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
 
+  const activeProgramCycles = useMemo(
+    () => programCycles.filter((c) => c.status !== 'ENDED'),
+    [programCycles],
+  );
+
   // Find active admission cycle (new admission or supplementary admission)
   const activeAdmissionCycle = useMemo(() => {
     return (
       programCycles.find(
         (c) => c.type === 'ADMISSION' && (c.status === 'IN_PROGRESS' || c.status === 'DRAFT'),
-      ) ??
-      programCycles.find((c) => c.type === 'ADMISSION') ??
-      null
+      ) ?? null
     );
   }, [programCycles]);
 
-  const primaryCycle = activeAdmissionCycle ?? programCycles[0];
+  const primaryCycle = activeAdmissionCycle ?? activeProgramCycles[0] ?? null;
 
   // Proposal query & Program-level approval workflow states
   const proposalQuery = useQuery({
@@ -143,6 +146,7 @@ export function useProgramDetailData(programId: string) {
 
   return {
     activeAdmissionCycle,
+    activeProgramCycles,
     assignedCoordinators,
     canCreateCycle,
     canDeleteProgram,

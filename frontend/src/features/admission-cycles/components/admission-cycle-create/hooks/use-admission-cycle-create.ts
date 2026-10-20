@@ -181,8 +181,9 @@ export function useAdmissionCycleCreate() {
   function handleTypeChange(nextType: AdmissionCycleType) {
     setType(nextType);
     setScoringRuleSetVersionId('');
-    setName('');
-    setIsNameCustomized(false);
+    if (selectedProgram && !isNameCustomized) {
+      setName(buildAutoCycleName(selectedProgram, nextType, getSmartEligibleYear(selectedProgram)));
+    }
     setCriteriaSearch('');
     setErrorMessage(null);
   }
