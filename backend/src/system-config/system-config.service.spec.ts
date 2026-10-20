@@ -183,6 +183,82 @@ describe('SystemConfigService', () => {
     });
   });
 
+  describe('uploadFavicon', () => {
+    it('rejects unsupported mime and extension', async () => {
+      await expect(
+        service.uploadFavicon({
+          mimetype: 'application/pdf',
+          originalname: 'document.pdf',
+          path: '/tmp/doc.pdf',
+          size: 1024,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('uploads valid favicon and updates config', async () => {
+      const existingConfig: MockConfigDocument & Record<string, unknown> = {
+        _id: 'config-1',
+        faviconStorageKey: 'system-assets/old-fav.ico',
+        save: jest.fn().mockResolvedValue(true),
+        systemName: 'IUH KSTN',
+      };
+      mockConfigModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existingConfig),
+      });
+
+      const file = {
+        mimetype: 'image/x-icon',
+        originalname: 'favicon.ico',
+        path: '/tmp/favicon.ico',
+        size: 512,
+      };
+
+      const result = await service.uploadFavicon(file);
+      expect(result.success).toBe(true);
+      expect(result.url).toMatch(/^\/api\/system-config\/asset\/favicon-/);
+      expect(mockMinioStorageService.uploadFile).toHaveBeenCalled();
+      expect(mockMinioStorageService.deleteFile).toHaveBeenCalledWith('system-assets/old-fav.ico');
+    });
+  });
+
+  describe('uploadLogo', () => {
+    it('rejects unsupported mime and extension', async () => {
+      await expect(
+        service.uploadLogo({
+          mimetype: 'text/plain',
+          originalname: 'file.txt',
+          path: '/tmp/file.txt',
+          size: 1024,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('uploads valid logo and updates config', async () => {
+      const existingConfig: MockConfigDocument & Record<string, unknown> = {
+        _id: 'config-1',
+        logoStorageKey: 'system-assets/old-logo.png',
+        save: jest.fn().mockResolvedValue(true),
+        systemName: 'IUH KSTN',
+      };
+      mockConfigModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existingConfig),
+      });
+
+      const file = {
+        mimetype: 'image/png',
+        originalname: 'logo.png',
+        path: '/tmp/logo.png',
+        size: 2048,
+      };
+
+      const result = await service.uploadLogo(file);
+      expect(result.success).toBe(true);
+      expect(result.url).toMatch(/^\/api\/system-config\/asset\/logo-/);
+      expect(mockMinioStorageService.uploadFile).toHaveBeenCalled();
+      expect(mockMinioStorageService.deleteFile).toHaveBeenCalledWith('system-assets/old-logo.png');
+    });
+  });
+
   describe('getAssetStream', () => {
     it('throws BadRequestException for invalid filenames with path traversal', async () => {
       await expect(service.getAssetStream('../../secret.txt')).rejects.toThrow(BadRequestException);

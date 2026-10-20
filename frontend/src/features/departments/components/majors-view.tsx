@@ -40,6 +40,12 @@ export function MajorsView() {
             icon={GraduationCap}
             title="Quản lý Ngành"
             subtitle="Quản lý danh sách các ngành đào tạo và danh sách sinh viên theo ngành"
+            actions={
+              <div
+                id="page-header-actions-target"
+                className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-2.5"
+              />
+            }
           />
 
           {/* Tab Navigation */}

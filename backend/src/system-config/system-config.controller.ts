@@ -69,6 +69,52 @@ export class SystemConfigController {
     return this.configService.uploadOgImage(file);
   }
 
+  @ApiBearerAuth('bearer-auth')
+  @Post('upload-favicon')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE', 'SEO_CONFIG_UPDATE')
+  @ApiOperation({ summary: 'Tải lên biểu tượng favicon của hệ thống (.ico, .png, .svg)' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+      storage: diskStorage({
+        destination: tmpdir(),
+        filename: (_req, file, cb) =>
+          cb(null, `${uuidv7()}${extname(file.originalname).toLowerCase()}`),
+      }),
+    }),
+  )
+  async uploadFavicon(
+    @UploadedFile() file: UploadedAssetFile | undefined,
+  ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn tệp biểu tượng để tải lên.');
+    }
+    return this.configService.uploadFavicon(file);
+  }
+
+  @ApiBearerAuth('bearer-auth')
+  @Post('upload-logo')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE', 'SEO_CONFIG_UPDATE')
+  @ApiOperation({ summary: 'Tải lên hình ảnh logo của hệ thống' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+      storage: diskStorage({
+        destination: tmpdir(),
+        filename: (_req, file, cb) =>
+          cb(null, `${uuidv7()}${extname(file.originalname).toLowerCase()}`),
+      }),
+    }),
+  )
+  async uploadLogo(
+    @UploadedFile() file: UploadedAssetFile | undefined,
+  ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn tệp hình ảnh logo để tải lên.');
+    }
+    return this.configService.uploadLogo(file);
+  }
+
   @Public()
   @Get('asset/:filename')
   @ApiOperation({ summary: 'Truy xuất tài nguyên hệ thống (ảnh Open Graph, logo, favicon)' })

@@ -305,7 +305,7 @@ export function ProgramDetailView() {
                 onRemoveCoordinator={(id) =>
                   form.setAssignedCoordinatorIds((prev) => prev.filter((cid) => cid !== id))
                 }
-                programCycles={data.programCycles}
+                programCycles={data.activeProgramCycles}
                 programId={programId}
               />
             </div>

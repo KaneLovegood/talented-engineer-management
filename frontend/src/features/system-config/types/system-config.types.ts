@@ -4,7 +4,9 @@ export interface SystemConfig {
   systemName: string;
   shortName: string;
   faviconUrl: string;
+  faviconStorageKey?: string;
   logoUrl: string;
+  logoStorageKey?: string;
   contactEmail: string;
   contactPhone: string;
   address: string;

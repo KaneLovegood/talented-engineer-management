@@ -35,12 +35,12 @@ import {
 
 const ROLE_TITLE_LABELS: Record<string, string> = {
   STUDENT: 'Sinh viên',
-  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
+  SCHOOL_LEADERSHIP: 'Ban giám hiệu',
   ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
-  KSTN_PROGRAM_COORDINATOR: 'Chủ nhiệm chương trình KSTN',
-  MAJOR_HEAD: 'Chủ nhiệm ngành',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
-  FACULTY_ADMINISTRATOR: 'Quản trị viên Khoa',
+  KSTN_PROGRAM_COORDINATOR: 'Người phụ trách chương trình',
+  MAJOR_HEAD: 'Trưởng Ngành',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Lãnh đạo Khoa',
+  FACULTY_ADMINISTRATOR: 'Giáo vụ Khoa',
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };
 

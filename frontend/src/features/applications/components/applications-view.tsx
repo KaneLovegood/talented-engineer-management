@@ -1,6 +1,7 @@
 'use client';
 
 import { Clock, FileUser } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { PageHeader } from '@/components/ui/page-header';
@@ -25,14 +26,35 @@ function ApplicationsContent() {
   const { canApprove: canApproveRbac } = useRbac();
   const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
 
-  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const idFromUrl = searchParams.get('id') ?? searchParams.get('appId');
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(() => idFromUrl);
+
+  useEffect(() => {
+    const id = searchParams.get('id') ?? searchParams.get('appId');
+    if (id) {
+      setSelectedAppId(id);
+    }
+  }, [searchParams]);
+
+  const handleCloseDetail = () => {
+    setSelectedAppId(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('id') || url.searchParams.has('appId')) {
+        url.searchParams.delete('id');
+        url.searchParams.delete('appId');
+        window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
+      }
+    }
+  };
 
   const list = useWorkspaceList();
   const detail = useWorkspaceDetail(selectedAppId);
   const scoring = useWorkspaceScoring({
     canApprove,
     detail: detail.detail,
-    onCloseDetail: () => setSelectedAppId(null),
+    onCloseDetail: handleCloseDetail,
     selectedAppId,
   });
 
@@ -120,7 +142,7 @@ function ApplicationsContent() {
             isSaving={scoring.updateAppStatusMutation.isPending}
             onAdjust={() => scoring.setIsAdjusting(true)}
             onCancelAdjust={() => scoring.setIsAdjusting(false)}
-            onClose={() => setSelectedAppId(null)}
+            onClose={handleCloseDetail}
             onSave={scoring.handleSaveEvaluation}
             totalScore={scoring.scoringDetails.totalScore}
           />

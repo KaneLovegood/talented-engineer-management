@@ -345,7 +345,7 @@ export function ProgramSideSections({
 
           {!cyclesLoading && programCycles.length === 0 && (
             <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500">
-              Chưa có đợt xét duyệt nào cho chương trình này.
+              Chưa có đợt xét duyệt nào đang diễn ra cho chương trình này.
             </div>
           )}
 

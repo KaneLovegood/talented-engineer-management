@@ -18,13 +18,13 @@ interface FacultyLecturersViewProps {
 }
 
 const DEFAULT_ROLE_LABELS: Record<string, string> = {
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Đại diện Phòng Đào tạo',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
   FACULTY_ADMINISTRATOR: 'Giáo vụ Khoa',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
-  KSTN_PROGRAM_COORDINATOR: 'Người phụ trách KSTN',
-  MAJOR_HEAD: 'Chủ nhiệm ngành',
-  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
-  SYSTEM_ADMINISTRATOR: 'Quản trị viên',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Lãnh đạo Khoa',
+  KSTN_PROGRAM_COORDINATOR: 'Người phụ trách chương trình',
+  MAJOR_HEAD: 'Trưởng Ngành',
+  SCHOOL_LEADERSHIP: 'Ban giám hiệu',
+  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };
 
 type LecturerSortField = 'code' | 'name' | 'email' | 'faculty' | 'major' | 'role' | 'status';

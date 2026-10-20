@@ -33,25 +33,25 @@ export function ProposalAppendixPdfDialog({
   const candidates = customCandidates ?? detail.candidates;
 
   // Configuration States
-  const [decisionNo, setDecisionNo] = useState(proposal.rectorDecisionNo || '2342/QĐ-ĐHCN');
-  const [decisionDate, setDecisionDate] = useState(
+  const [decisionNo] = useState(proposal.rectorDecisionNo || '2342/QĐ-ĐHCN');
+  const [decisionDate] = useState(
     proposal.rectorDecisionDate ? new Date(proposal.rectorDecisionDate).getDate().toString() : '24',
   );
-  const [decisionMonth, setDecisionMonth] = useState(
+  const [decisionMonth] = useState(
     proposal.rectorDecisionDate
       ? (new Date(proposal.rectorDecisionDate).getMonth() + 1).toString()
       : '7',
   );
-  const [decisionYear, setDecisionYear] = useState(
+  const [decisionYear] = useState(
     proposal.rectorDecisionDate
       ? new Date(proposal.rectorDecisionDate).getFullYear().toString()
       : '2025',
   );
 
-  const [facultyName, setFacultyName] = useState(cycle.facultyName || 'KHOA CÔNG NGHỆ THÔNG TIN');
-  const [facultySigner, setFacultySigner] = useState(proposal.proposedBy?.name || 'Trưởng khoa');
+  const [facultyName] = useState(cycle.facultyName || 'KHOA CÔNG NGHỆ THÔNG TIN');
+  const [facultySigner] = useState(proposal.proposedBy?.name || 'Trưởng khoa');
 
-  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [rowsPerPage] = useState<number>(10);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -83,8 +83,9 @@ export function ProposalAppendixPdfDialog({
       });
       result.download();
       notification.success('Đã xuất file PDF thành công!');
-    } catch (err: any) {
-      notification.error(err.message || 'Lỗi khi xuất file PDF');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Lỗi khi xuất file PDF';
+      notification.error(msg);
     } finally {
       setIsExporting(false);
     }
@@ -114,7 +115,8 @@ export function ProposalAppendixPdfDialog({
               Danh sách sinh viên trúng tuyển
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Đợt xét tuyển: {cycle.name} • {candidates.length} sinh viên được hiển thị
+              Đợt xét tuyển: {cycle.name} • {candidates.length} sinh viên được hiển thị • Khổ in:{' '}
+              {isLandscape ? 'A4 Ngang (Mặc định)' : 'A4 Dọc'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -124,7 +126,7 @@ export function ProposalAppendixPdfDialog({
               onClick={() => setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape')}
               className="text-xs font-semibold"
             >
-              Khổ in: {orientation === 'portrait' ? 'Dọc A4 (Mặc định)' : 'Ngang'}
+              Khổ in: {orientation === 'landscape' ? 'Ngang A4 (Mặc định)' : 'Dọc A4'}
             </Button>
             <Button variant="outline" size="sm" onClick={handlePrint} className="text-xs">
               <Printer className="mr-1 size-3.5" />
@@ -162,13 +164,13 @@ export function ProposalAppendixPdfDialog({
                 data-print-page={containerId}
                 className="relative bg-white text-black shadow-lg"
                 style={{
-                  width: orientation === 'landscape' ? '1123px' : '794px',
-                  minHeight: orientation === 'landscape' ? '794px' : '1123px',
-                  padding: '30px 40px',
+                  width: orientation === 'landscape' ? '297mm' : '210mm',
+                  minHeight: orientation === 'landscape' ? '210mm' : '297mm',
+                  padding: orientation === 'landscape' ? '12mm 16mm' : '16mm 14mm',
                   boxSizing: 'border-box',
                   fontFamily: '"Times New Roman", Times, serif',
-                  fontSize: '11pt',
-                  lineHeight: '1.3',
+                  fontSize: orientation === 'landscape' ? '9.5pt' : '8pt',
+                  lineHeight: '1.25',
                 }}
               >
                 {/* Tiêu đề Phụ lục & Quyết định (Căn giữa góc trên) */}
@@ -184,7 +186,7 @@ export function ProposalAppendixPdfDialog({
                 </div>
 
                 {/* Hai cột cơ quan ban hành và Quốc hiệu */}
-                <div className="mb-5 grid grid-cols-12 items-start gap-4 text-center leading-tight">
+                <div className="mb-4 grid grid-cols-12 items-start gap-4 text-center leading-tight">
                   <div className="col-span-6 flex flex-col items-center">
                     <div className="text-[10.5pt] font-normal uppercase">
                       TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP
@@ -198,7 +200,7 @@ export function ProposalAppendixPdfDialog({
                           : `KHOA/VIỆN: ${facultyName}`
                         : 'KHOA/VIỆN: ................................'}
                     </div>
-                    <div className="mt-1.5 h-[1px] w-28 bg-black" />
+                    <div className="mt-1 h-[1px] w-28 bg-black" />
                   </div>
 
                   <div className="col-span-6 flex flex-col items-center">
@@ -206,12 +208,12 @@ export function ProposalAppendixPdfDialog({
                       CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
                     </div>
                     <div className="mt-0.5 text-[11pt] font-bold">Độc lập - Tự do - Hạnh phúc</div>
-                    <div className="mt-1.5 h-[1px] w-36 bg-black" />
+                    <div className="mt-1 h-[1px] w-36 bg-black" />
                   </div>
                 </div>
 
                 {/* Tiêu đề danh sách */}
-                <div className="mb-5 space-y-1 text-center">
+                <div className="mb-4 space-y-1 text-center">
                   <h1 className="text-[13.5pt] font-bold tracking-tight uppercase">
                     DANH SÁCH SINH VIÊN TRÚNG TUYỂN
                   </h1>
@@ -221,37 +223,37 @@ export function ProposalAppendixPdfDialog({
                 </div>
 
                 {/* Bảng danh sách chuẩn Phụ lục 2 */}
-                <table className="my-3 w-full border-collapse text-[10pt]">
+                <table className="my-3 w-full border-collapse text-[9.5pt]">
                   <thead>
                     <tr className="bg-slate-50 text-center font-bold">
-                      <th style={{ border: '1px solid black', padding: '6px 3px', width: '4%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 3px', width: '4%' }}>
                         STT
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '11%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 4px', width: '10%' }}>
                         MSSV
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '18%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 5px', width: '16%' }}>
                         Họ và tên
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '10%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 4px', width: '9%' }}>
                         Lớp
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 6px', width: '15%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 4px', width: '14%' }}>
                         Ngành / Chuyên ngành
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
-                        Điểm học tập
+                      <th style={{ border: '1px solid black', padding: '5px 3px', width: '9%' }}>
+                        Kết quả học tập
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 3px', width: '10%' }}>
                         Chứng chỉ ngoại ngữ
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
-                        Điểm rèn luyện
+                      <th style={{ border: '1px solid black', padding: '5px 3px', width: '10%' }}>
+                        Kết quả rèn luyện
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '8%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 4px', width: '11%' }}>
                         Thành tích NCKH
                       </th>
-                      <th style={{ border: '1px solid black', padding: '6px 4px', width: '10%' }}>
+                      <th style={{ border: '1px solid black', padding: '5px 3px', width: '7%' }}>
                         Ghi chú
                       </th>
                     </tr>
@@ -284,7 +286,7 @@ export function ProposalAppendixPdfDialog({
                           </td>
                           <td
                             className="font-semibold"
-                            style={{ border: '1px solid black', padding: '5px 6px' }}
+                            style={{ border: '1px solid black', padding: '5px 5px' }}
                           >
                             {row.name}
                           </td>
@@ -294,31 +296,31 @@ export function ProposalAppendixPdfDialog({
                           >
                             {row.className}
                           </td>
-                          <td style={{ border: '1px solid black', padding: '5px 6px' }}>
+                          <td style={{ border: '1px solid black', padding: '5px 4px' }}>
                             {row.major}
                           </td>
                           <td
                             className="text-center"
-                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                            style={{ border: '1px solid black', padding: '5px 3px' }}
                           >
                             {row.academicScore}
                           </td>
                           <td
                             className="text-center"
-                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                            style={{ border: '1px solid black', padding: '5px 3px' }}
                           >
                             {row.languageCert}
                           </td>
                           <td
                             className="text-center"
-                            style={{ border: '1px solid black', padding: '5px 4px' }}
+                            style={{ border: '1px solid black', padding: '5px 3px' }}
                           >
                             {row.conductScore}
                           </td>
                           <td style={{ border: '1px solid black', padding: '5px 4px' }}>
                             {row.researchAchievements}
                           </td>
-                          <td style={{ border: '1px solid black', padding: '5px 4px' }}>
+                          <td style={{ border: '1px solid black', padding: '5px 3px' }}>
                             {row.note || ''}
                           </td>
                         </tr>
@@ -329,35 +331,37 @@ export function ProposalAppendixPdfDialog({
 
                 {/* Chân trang ký tên (Chỉ hiển thị ở trang cuối cùng) - Theo chuẩn Phụ lục 2 */}
                 {pageIdx === pagedCandidates.length - 1 && (
-                  <div className="mt-8 flex justify-end text-black">
+                  <div className="mt-6 flex justify-end text-black">
                     <div className="w-80 text-center leading-normal">
                       <div className="text-[10.5pt] italic">
                         Thành phố Hồ Chí Minh, ngày {decisionDate || '......'} tháng{' '}
                         {decisionMonth || '......'} năm {decisionYear || '.........'}
                       </div>
-                      <div className="mt-1 text-[11pt] font-bold">Trưởng khoa</div>
+                      <div className="mt-1 text-[11pt] font-bold uppercase">Trưởng khoa</div>
                       <div className="mt-0.5 text-[9.5pt] text-slate-700 italic">
                         (Ký và ghi rõ họ tên)
                       </div>
-                      <div className="h-20" />
+                      <div className="h-16" />
                       {facultySigner ? (
-                        <div className="text-[11pt] font-bold">{facultySigner}</div>
+                        <div className="text-[11pt] font-bold uppercase">{facultySigner}</div>
                       ) : null}
                     </div>
                   </div>
                 )}
 
                 {/* Footer page number */}
-                <div className="absolute right-8 bottom-3 text-[9pt] text-slate-400 italic">
-                  Trang {pageIdx + 1} / {pagedCandidates.length}
-                </div>
+                {pagedCandidates.length > 1 && (
+                  <div className="absolute right-8 bottom-3 text-[9pt] text-slate-400 italic">
+                    Trang {pageIdx + 1} / {pagedCandidates.length}
+                  </div>
+                )}
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <style jsx global>{`
+      <style>{`
         @media print {
           @page {
             size: ${isLandscape ? 'A4 landscape' : 'A4 portrait'};
@@ -379,11 +383,15 @@ export function ProposalAppendixPdfDialog({
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;
+            width: ${isLandscape ? '297mm' : '210mm'} !important;
+            min-width: ${isLandscape ? '297mm' : '210mm'} !important;
+            height: auto !important;
+            min-height: 100% !important;
             overflow: visible !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          body * {
+          body > * {
             visibility: hidden !important;
           }
           #${containerId}, #${containerId} * {
@@ -393,7 +401,8 @@ export function ProposalAppendixPdfDialog({
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
-            width: 100% !important;
+            width: ${isLandscape ? '297mm' : '210mm'} !important;
+            min-width: ${isLandscape ? '297mm' : '210mm'} !important;
             height: auto !important;
             min-height: 100% !important;
             margin: 0 !important;
@@ -401,6 +410,7 @@ export function ProposalAppendixPdfDialog({
             background: #ffffff !important;
             overflow: visible !important;
             display: block !important;
+            z-index: 999999 !important;
           }
           #${containerId} header,
           #${containerId} .border-b,
@@ -423,12 +433,22 @@ export function ProposalAppendixPdfDialog({
             border: none !important;
             page-break-after: always !important;
             break-after: page !important;
-            overflow: hidden !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
             width: ${isLandscape ? '297mm' : '210mm'} !important;
             max-width: ${isLandscape ? '297mm' : '210mm'} !important;
+            min-width: ${isLandscape ? '297mm' : '210mm'} !important;
+            height: ${isLandscape ? '210mm' : '297mm'} !important;
             min-height: ${isLandscape ? '210mm' : '297mm'} !important;
+            max-height: ${isLandscape ? '210mm' : '297mm'} !important;
             box-sizing: border-box !important;
-            padding: ${isLandscape ? '12mm 15mm' : '15mm 18mm'} !important;
+            padding: ${isLandscape ? '12mm 16mm' : '16mm 14mm'} !important;
+            background: #ffffff !important;
+            overflow: hidden !important;
+          }
+          [data-print-page='${containerId}']:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
           }
         }
       `}</style>

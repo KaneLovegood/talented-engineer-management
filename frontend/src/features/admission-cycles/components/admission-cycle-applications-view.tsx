@@ -41,13 +41,34 @@ export function AdmissionCycleApplicationsView() {
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   const filters = useCycleApplicationsFilters();
-  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
-
   const searchParams = useSearchParams();
+  const idFromUrl = searchParams.get('id') ?? searchParams.get('appId');
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(() => idFromUrl);
+
   const tabParam = searchParams.get('tab');
   const [activeCycleTab, setActiveCycleTab] = useState<CycleTab>(() =>
     tabParam === 'criteria' ? 'CRITERIA_APPRAISAL' : 'APPLICATIONS',
   );
+
+  useEffect(() => {
+    const id = searchParams.get('id') ?? searchParams.get('appId');
+    if (id) {
+      setActiveCycleTab('APPLICATIONS');
+      setSelectedAppId(id);
+    }
+  }, [searchParams]);
+
+  const handleCloseDetail = () => {
+    setSelectedAppId(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('id') || url.searchParams.has('appId')) {
+        url.searchParams.delete('id');
+        url.searchParams.delete('appId');
+        window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
+      }
+    }
+  };
 
   useEffect(() => {
     if (tabParam === 'criteria') {
@@ -98,7 +119,7 @@ export function AdmissionCycleApplicationsView() {
     canApprove,
     cycleId,
     isRosterCycle,
-    onCloseDetail: () => setSelectedAppId(null),
+    onCloseDetail: handleCloseDetail,
     selectedAppId,
   });
 
@@ -134,7 +155,7 @@ export function AdmissionCycleApplicationsView() {
   }, [appTabParam]);
 
   const handleConfirmOutcomeFromOverlay = (app: any) => {
-    setSelectedAppId(null);
+    handleCloseDetail();
     outcome.setOutcomeApp(app);
   };
 

@@ -53,7 +53,13 @@ export class SystemConfigEntity {
   logoUrl!: string;
 
   @Prop({ default: '', trim: true, type: String })
+  logoStorageKey?: string;
+
+  @Prop({ default: '', trim: true, type: String })
   faviconUrl!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  faviconStorageKey?: string;
 
   @Prop({ default: 'fit@iuh.edu.vn', trim: true, type: String })
   contactEmail!: string;

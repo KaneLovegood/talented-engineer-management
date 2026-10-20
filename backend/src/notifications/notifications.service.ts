@@ -809,30 +809,82 @@ export class NotificationsService implements OnModuleInit {
 
     const studentIds = enrollments.map((e) => e.studentId).filter(Boolean);
     const validObjectIds = studentIds.filter((sid) => Types.ObjectId.isValid(sid));
-    const users = await this.authUserModel
-      .find({
-        role: 'STUDENT',
-        $or: [
-          ...(validObjectIds.length > 0 ? [{ _id: { $in: validObjectIds } }] : []),
-          { institutionalCode: { $in: studentIds } },
-        ],
-      })
-      .select({ _id: 1 })
-      .lean()
-      .exec();
+    const orConditions: Array<Record<string, unknown>> = [
+      { institutionalCode: { $in: studentIds } },
+    ];
+    if (validObjectIds.length > 0) {
+      orConditions.unshift({ _id: { $in: validObjectIds } });
+    }
 
-    return users.map((u) => u._id.toString());
+    try {
+      const users = await this.authUserModel
+        .find({
+          role: 'STUDENT',
+          $or: orConditions,
+        })
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+
+      if (users.length > 0) {
+        return users.map((u) => u._id.toString());
+      }
+    } catch {
+      // ignore Mongoose CastError and fallback
+    }
+
+    if (typeof this.authUserModel.collection?.find === 'function') {
+      try {
+        const rawUsers = await this.authUserModel.collection
+          .find({
+            role: 'STUDENT',
+            $or: [
+              { _id: { $in: studentIds as never[] } },
+              { institutionalCode: { $in: studentIds } },
+            ],
+          })
+          .project({ _id: 1 })
+          .toArray();
+
+        return rawUsers.map((u) => u._id.toString());
+      } catch {
+        // Fallback to empty if raw query fails
+      }
+    }
+
+    return [];
   }
 
   private async findStudentUserByStudentId(studentId: string): Promise<AuthUserDocument | null> {
     const isObjectId = Types.ObjectId.isValid(studentId);
-    return this.authUserModel
-      .findOne({
-        $or: [...(isObjectId ? [{ _id: studentId }] : []), { institutionalCode: studentId }],
-        role: 'STUDENT',
-      })
-      .lean()
-      .exec();
+    try {
+      const user = await this.authUserModel
+        .findOne({
+          $or: [...(isObjectId ? [{ _id: studentId }] : []), { institutionalCode: studentId }],
+          role: 'STUDENT',
+        })
+        .lean()
+        .exec();
+      if (user) {
+        return user;
+      }
+    } catch {
+      // ignore
+    }
+
+    if (typeof this.authUserModel.collection?.findOne === 'function') {
+      try {
+        const raw = await this.authUserModel.collection.findOne({
+          $or: [{ _id: studentId as never }, { institutionalCode: studentId }],
+          role: 'STUDENT',
+        });
+        return raw as AuthUserDocument | null;
+      } catch {
+        // ignore
+      }
+    }
+
+    return null;
   }
 
   private async findCoordinatorUserIds(

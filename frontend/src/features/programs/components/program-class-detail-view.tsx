@@ -132,13 +132,10 @@ export function ProgramClassDetailView() {
     return (
       programCycles.find(
         (c) => c.type === 'ADMISSION' && (c.status === 'IN_PROGRESS' || c.status === 'DRAFT'),
-      ) ??
-      programCycles.find((c) => c.type === 'ADMISSION') ??
-      programCycles[0] ??
-      null
+      ) ?? null
     );
   }, [programCycles]);
-  const primaryCycle = activeAdmissionCycle;
+  const primaryCycle = activeAdmissionCycle ?? programCycles[0] ?? null;
 
   const proposalQuery = useQuery({
     enabled: Boolean(primaryCycle?.id),
@@ -535,7 +532,7 @@ export function ProgramClassDetailView() {
                       <span>Chờ BGH phê duyệt</span>
                     </span>
                   )}
-                  {proposalStatus === 'APPROVED_BY_RECTOR' && (
+                  {proposalStatus === 'APPROVED_BY_RECTOR' && !currentClass?.isAnnounced && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                       <CheckCircle className="size-3 text-emerald-600" />
                       <span>
@@ -675,6 +672,7 @@ export function ProgramClassDetailView() {
                   {/* Nút Công bố danh sách lớp học (sau khi BGH phê duyệt hoặc cho phép) */}
                   {canManageClasses &&
                     currentClass &&
+                    primaryCycle?.status !== 'ENDED' &&
                     (proposalStatus === 'APPROVED_BY_RECTOR' || currentClass.isAnnounced) &&
                     (!currentClass.isAnnounced ? (
                       <Button
@@ -700,23 +698,19 @@ export function ProgramClassDetailView() {
                 </>
               )}
 
-              <Link
-                href={
-                  primaryCycle?.id
-                    ? `/dashboard/admission-cycles/${primaryCycle.id}/applications`
-                    : `/dashboard/admission-cycles?programId=${programId}`
-                }
-              >
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-                >
-                  <CalendarDays className="mr-1.5 size-3.5 text-slate-600" />
-                  Đi đến đợt xét tuyển
-                </Button>
-              </Link>
+              {primaryCycle && primaryCycle.status !== 'ENDED' && (
+                <Link href={`/dashboard/admission-cycles/${primaryCycle.id}/applications`}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+                  >
+                    <CalendarDays className="mr-1.5 size-3.5 text-slate-600" />
+                    Đi đến đợt xét tuyển
+                  </Button>
+                </Link>
+              )}
 
               {currentClass && (
                 <Button
