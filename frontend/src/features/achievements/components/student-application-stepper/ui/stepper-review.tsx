@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   NotebookPen,
   Pencil,
-  Printer,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -241,17 +240,6 @@ export function StepperReview({
               <Download className="text-accent mr-1.5 size-3.5" />
             )}
             Tải PDF
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => window.print()}
-            className="h-8 cursor-pointer border-slate-200 text-xs font-semibold text-slate-700 hover:bg-white"
-          >
-            <Printer className="text-accent mr-1.5 size-3.5" />
-            In hồ sơ
           </Button>
 
           {application?.applicationPdfFileId && (

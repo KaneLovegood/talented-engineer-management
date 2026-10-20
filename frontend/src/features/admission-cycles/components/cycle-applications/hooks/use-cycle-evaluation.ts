@@ -19,6 +19,7 @@ interface UseCycleEvaluationArgs {
   cycleId: string;
   isRosterCycle: boolean;
   onCloseDetail: () => void;
+  onEvaluationComplete?: () => void;
   selectedAppId: string | null;
 }
 
@@ -30,6 +31,7 @@ export function useCycleEvaluation({
   cycleId,
   isRosterCycle,
   onCloseDetail,
+  onEvaluationComplete,
   selectedAppId,
 }: UseCycleEvaluationArgs) {
   const queryClient = useQueryClient();
@@ -204,6 +206,37 @@ export function useCycleEvaluation({
 
       setAutoScoring(autoMap);
       setManualScores(scoreMap);
+
+      const isAlreadyDecided =
+        detail.status === 'APPROVED' ||
+        detail.status === 'REJECTED' ||
+        detail.status === 'NEEDS_SUPPLEMENT';
+
+      if (!isAlreadyDecided) {
+        const submittedAchs = detail.achievements ?? [];
+        const allReviewed =
+          submittedAchs.length > 0 &&
+          submittedAchs.every(
+            (ach: any) =>
+              (statuses[ach.sourceAchievementId] || ach.reviewStatus || 'PENDING') !== 'PENDING',
+          );
+        const hasBlockingMandatory = (detail.criteria ?? []).some((crit: any) => {
+          if (!crit.isMandatory) {
+            return false;
+          }
+          const matchedAch = submittedAchs.find((a: any) => a.criterionCode === crit.code);
+          if (!matchedAch) {
+            return true;
+          }
+          const st =
+            statuses[matchedAch.sourceAchievementId] || matchedAch.reviewStatus || 'PENDING';
+          return st !== 'APPROVED';
+        });
+
+        if (allReviewed && !hasBlockingMandatory) {
+          setAppStatus('APPROVED');
+        }
+      }
     }
   }, [detail]);
 
@@ -364,6 +397,7 @@ export function useCycleEvaluation({
       notification.success('Đã lưu quyết định phê duyệt hồ sơ thành công!');
       setIsAdjusting(false);
       onCloseDetail();
+      onEvaluationComplete?.();
     },
     onError: (err) => {
       notification.error(admissionCycleErrorMessage(err));

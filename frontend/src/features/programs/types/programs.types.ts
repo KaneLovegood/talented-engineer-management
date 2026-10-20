@@ -195,6 +195,7 @@ export interface StudentProfile {
   avatarUrl?: string | null;
   className?: string | null;
   cohort?: string | null;
+  currentKstnYear?: number | null;
   dateOfBirth?: string | null;
   id: string;
   institutionalEmail?: string;
@@ -217,6 +218,7 @@ export interface UpdateMyProfileInput {
 
 export interface MyClassInfo {
   class: { code: string | null; id: string; name: string | null } | null;
+  currentKstnYear?: number | null;
   enrollmentId: string | null;
   program: {
     code: string | null;

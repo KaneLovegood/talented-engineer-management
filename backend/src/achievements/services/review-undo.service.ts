@@ -303,6 +303,9 @@ export class ReviewUndoService {
         await this.enrollmentsService.reopenCompletedEnrollment(enrollmentId, session);
       } else if (enrollment.status !== 'ACTIVE') {
         throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
+      } else if (outcome === 'PROMOTED' && effect.beforeKstnYear) {
+        enrollment.currentKstnYear = Number(effect.beforeKstnYear);
+        await enrollment.save({ session });
       }
       const progression = await this.enrollmentsService.findProgression(
         enrollmentId,

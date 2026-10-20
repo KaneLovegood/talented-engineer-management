@@ -5,8 +5,9 @@ import { Building2, Users } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { PageHeader } from '@/components/ui/page-header';
-import { useAuthSessionStore } from '@/stores/auth.store';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 
+import { evaluateUserDepartmentScope } from '../lib/department-scope';
 import { FacultyInfoView } from './faculty-info-view';
 import { FacultyLecturersView } from './faculty-lecturers-view';
 
@@ -15,15 +16,16 @@ type FacultyTab = 'lecturers' | 'info';
 export function FacultiesView() {
   const [activeTab, setActiveTab] = useState<FacultyTab>('lecturers');
   const queryClient = useQueryClient();
-  const user = useAuthSessionStore((state) => state.user);
+  const { user, isSystemAdmin } = useRbac();
 
   const roleCodes = user?.roleCodes ?? [];
+  const facultyCodes = user?.facultyCodes ?? [];
+  const majorCodes = user?.majorCodes ?? [];
 
-  const isAllScope = useMemo(() => {
-    return roleCodes.some((r) =>
-      ['SYSTEM_ADMINISTRATOR', 'SCHOOL_LEADERSHIP', 'ACADEMIC_AFFAIRS_REPRESENTATIVE'].includes(r),
-    );
-  }, [roleCodes]);
+  const { isAllScope, isFacultyScope, isMajorScope, canManageFaculties } = useMemo(
+    () => evaluateUserDepartmentScope(user, isSystemAdmin),
+    [user, isSystemAdmin],
+  );
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
@@ -68,11 +70,21 @@ export function FacultiesView() {
           {activeTab === 'lecturers' ? (
             <FacultyLecturersView
               isAllScope={isAllScope}
+              isFacultyScope={isFacultyScope}
+              isMajorScope={isMajorScope}
+              userFacultyCodes={facultyCodes}
+              userMajorCodes={majorCodes}
               queryClient={queryClient}
               userRoleCodes={roleCodes}
             />
           ) : (
-            <FacultyInfoView isAllScope={isAllScope} queryClient={queryClient} />
+            <FacultyInfoView
+              canManage={canManageFaculties}
+              isAllScope={isAllScope}
+              isFacultyScope={isFacultyScope}
+              userFacultyCodes={facultyCodes}
+              queryClient={queryClient}
+            />
           )}
         </div>
       </div>

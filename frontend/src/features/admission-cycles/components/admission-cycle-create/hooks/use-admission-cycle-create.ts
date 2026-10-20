@@ -227,6 +227,11 @@ export function useAdmissionCycleCreate() {
       setErrorMessage('Vui lòng kiểm tra lại khung thời gian.');
       return;
     }
+    if (start < Date.now() - 60000) {
+      setErrorMessage('Thời gian bắt đầu không được ở trong quá khứ.');
+      notification.error('Thời gian bắt đầu không được ở trong quá khứ.');
+      return;
+    }
     if (start >= end) {
       setErrorMessage('Thời gian bắt đầu phải trước thời gian kết thúc.');
       return;

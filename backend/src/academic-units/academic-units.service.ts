@@ -28,15 +28,25 @@ function resolveStudentCohort(
   className?: string | null,
   studentCode?: string | null,
 ): string {
-  if (cohort?.trim()) {
-    const raw = cohort.trim();
-    return raw.toUpperCase().startsWith('K') ? raw.toUpperCase() : `K${raw}`;
-  }
   if (className?.trim()) {
-    const match = className.match(/(?:DH)?[A-Z]+(\d{2})/i) || className.match(/K(\d+)/i);
+    const match =
+      className.match(/(?:DH)?[A-Z]+(\d{2})/i) ||
+      className.match(/K(\d+)/i) ||
+      className.match(/^(\d{2})/);
     if (match?.[1]) {
       return `K${match[1]}`;
     }
+  }
+  if (cohort?.trim()) {
+    const raw = cohort.trim().toUpperCase();
+    const normalized = raw.startsWith('K') ? raw : `K${raw}`;
+    if (studentCode?.trim() && /^\d{2}/.test(studentCode.trim())) {
+      const yr = parseInt(studentCode.trim().slice(0, 2), 10);
+      if (yr >= 15 && yr <= 35 && normalized === `K${yr}`) {
+        return `K${yr - 4}`;
+      }
+    }
+    return normalized;
   }
   if (studentCode?.trim()) {
     const prefix = studentCode.trim().slice(0, 2);
@@ -252,6 +262,8 @@ export class AcademicUnitsService {
     if (this.isAllScope(user)) {
       if (query.facultyCode) {
         filter.facultyCodes = query.facultyCode.toUpperCase();
+      } else {
+        filter.facultyCodes = { $exists: true, $not: { $size: 0 } };
       }
       if (query.majorCode) {
         filter.majorCodes = query.majorCode.toUpperCase();
@@ -264,7 +276,9 @@ export class AcademicUnitsService {
         filter.majorCodes = query.majorCode.toUpperCase();
       }
     } else {
-      filter.majorCodes = { $in: user.majorCodes };
+      filter.majorCodes = query.majorCode
+        ? { $in: user.majorCodes.filter((m) => m === query.majorCode?.toUpperCase()) }
+        : { $in: user.majorCodes };
     }
 
     if (query.search?.trim()) {
@@ -357,20 +371,28 @@ export class AcademicUnitsService {
       const cohortRegex = new RegExp(`^${trimmedCohort}$`, 'i');
       const numRegex = new RegExp(`^${numPart}$`, 'i');
       const classRegex = new RegExp(`(?:DH)?[A-Z]+${numPart}`, 'i');
-      const studentCodeRegex = new RegExp(`^${numPart}`, 'i');
 
       const yr = parseInt(numPart, 10);
+      // Quy ước IUH: Khóa K{yr} nhập học năm (yr + 2004), tiền tố MSSV là (yr + 4).
+      // Ví dụ: K18 nhập học 2022 -> MSSV bắt đầu bằng 22. K22 nhập học 2026 -> MSSV bắt đầu bằng 26.
+      // MSSV không bao giờ bắt đầu bằng số thứ tự khóa (numPart).
       const yrCodeRegex =
-        Number.isInteger(yr) && yr >= 14 && yr <= 30 ? new RegExp(`^${yr + 4}`) : undefined;
+        Number.isInteger(yr) && yr >= 14 && yr <= 35 ? new RegExp(`^${yr + 4}`) : undefined;
+      const legacyBuggyCohortRegex =
+        Number.isInteger(yr) && yr >= 14 && yr <= 35
+          ? new RegExp(`^(?:K)?${yr + 4}$`, 'i')
+          : undefined;
 
       const cohortOrConditions: Array<Record<string, unknown>> = [
         { cohort: cohortRegex },
         { cohort: numRegex },
         { className: classRegex },
-        { studentCode: studentCodeRegex },
       ];
       if (yrCodeRegex) {
         cohortOrConditions.push({ studentCode: yrCodeRegex });
+      }
+      if (legacyBuggyCohortRegex) {
+        cohortOrConditions.push({ cohort: legacyBuggyCohortRegex });
       }
 
       conditions.push({ $or: cohortOrConditions });

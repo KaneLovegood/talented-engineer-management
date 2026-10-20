@@ -13,7 +13,11 @@ import { facultiesQueryOptions, lecturersQueryOptions } from '../hooks/departmen
 
 interface FacultyLecturersViewProps {
   isAllScope: boolean;
+  isFacultyScope?: boolean;
+  isMajorScope?: boolean;
   queryClient?: any;
+  userFacultyCodes?: readonly string[];
+  userMajorCodes?: readonly string[];
   userRoleCodes: readonly string[];
 }
 
@@ -29,14 +33,13 @@ const DEFAULT_ROLE_LABELS: Record<string, string> = {
 
 type LecturerSortField = 'code' | 'name' | 'email' | 'faculty' | 'major' | 'role' | 'status';
 
-export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) {
-  const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [sortField, setSortField] = useState<LecturerSortField>('code');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-
+export function FacultyLecturersView({
+  isAllScope,
+  isFacultyScope = false,
+  isMajorScope = false,
+  userFacultyCodes = [],
+  userMajorCodes = [],
+}: FacultyLecturersViewProps) {
   const rolesQuery = useQuery(rolesQueryOptions());
   const roles = rolesQuery.data ?? [];
 
@@ -55,13 +58,54 @@ export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) 
   const facultiesQuery = useQuery(facultiesQueryOptions());
   const faculties = facultiesQuery.data ?? [];
 
-  useEffect(() => {
-    if (!isAllScope && selectedFacultyCode === 'ALL' && faculties.length > 0) {
-      setSelectedFacultyCode(faculties[0]?.code ?? '');
+  const availableFaculties = useMemo(() => {
+    if (isAllScope) {
+      return faculties;
     }
-  }, [isAllScope, selectedFacultyCode, faculties]);
+    if (userFacultyCodes && userFacultyCodes.length > 0) {
+      const filtered = faculties.filter((f) => userFacultyCodes.includes(f.code));
+      if (filtered.length > 0) {
+        return filtered;
+      }
+      return userFacultyCodes.map((code) => ({ code, name: code, isActive: true }));
+    }
+    return faculties;
+  }, [faculties, isAllScope, userFacultyCodes]);
 
-  // If not ALL scope, select first faculty by default
+  const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>(() => {
+    if (!isAllScope && userFacultyCodes && userFacultyCodes.length > 0) {
+      return userFacultyCodes[0];
+    }
+    if (isAllScope && userFacultyCodes && userFacultyCodes.length > 0) {
+      return userFacultyCodes[0];
+    }
+    return 'ALL';
+  });
+
+  const [hasInitializedScope, setHasInitializedScope] = useState(false);
+
+  useEffect(() => {
+    if (hasInitializedScope) {
+      return;
+    }
+    if (!isAllScope && userFacultyCodes?.length) {
+      setSelectedFacultyCode(userFacultyCodes[0]);
+      setHasInitializedScope(true);
+    } else if (isAllScope && userFacultyCodes?.length && selectedFacultyCode === 'ALL') {
+      setSelectedFacultyCode(userFacultyCodes[0]);
+      setHasInitializedScope(true);
+    }
+  }, [isAllScope, userFacultyCodes, hasInitializedScope, selectedFacultyCode]);
+
+  const isFacultyLocked = !isAllScope && availableFaculties.length <= 1;
+
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortField, setSortField] = useState<LecturerSortField>('code');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  // Compute effective filter code
   const effectiveFacultyCode = useMemo(() => {
     if (selectedFacultyCode !== 'ALL') {
       return selectedFacultyCode;
@@ -69,13 +113,21 @@ export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) 
     if (isAllScope) {
       return undefined;
     }
-    return faculties[0]?.code;
-  }, [selectedFacultyCode, isAllScope, faculties]);
+    return userFacultyCodes?.[0] ?? faculties[0]?.code;
+  }, [selectedFacultyCode, isAllScope, userFacultyCodes, faculties]);
+
+  const effectiveMajorCode = useMemo(() => {
+    if (isMajorScope && userMajorCodes && userMajorCodes.length > 0) {
+      return userMajorCodes[0];
+    }
+    return undefined;
+  }, [isMajorScope, userMajorCodes]);
 
   const lecturersQuery = useQuery(
     lecturersQueryOptions({
       facultyCode: effectiveFacultyCode,
       limit: pageSize,
+      majorCode: effectiveMajorCode,
       page,
       search: search.trim() || undefined,
     }),
@@ -145,15 +197,19 @@ export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) 
             <span>Khoa:</span>
           </div>
           <select
+            disabled={isFacultyLocked}
             value={selectedFacultyCode}
             onChange={(e) => {
               setSelectedFacultyCode(e.target.value);
               setPage(1);
             }}
-            className="h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className={`h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
+              isFacultyLocked ? 'cursor-not-allowed bg-slate-100 opacity-80 dark:bg-slate-800' : ''
+            }`}
+            title={isFacultyLocked ? 'Phạm vi vai trò được cố định theo khoa của bạn' : undefined}
           >
             {isAllScope && <option value="ALL">Tất cả các khoa</option>}
-            {faculties.map((f) => (
+            {availableFaculties.map((f) => (
               <option key={f.code} value={f.code}>
                 {f.name} ({f.code})
               </option>
@@ -203,7 +259,7 @@ export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) 
                   onClick={() => handleSort('name')}
                   className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                 >
-                  Họ và tên {renderSortIcon('name')}
+                  Họ và Tên {renderSortIcon('name')}
                 </th>
                 <th
                   scope="col"
@@ -215,14 +271,14 @@ export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) 
                 <th
                   scope="col"
                   onClick={() => handleSort('faculty')}
-                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                 >
                   Khoa {renderSortIcon('faculty')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('major')}
-                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                 >
                   Ngành {renderSortIcon('major')}
                 </th>
@@ -242,48 +298,62 @@ export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) 
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {lecturersQuery.isLoading && lecturers.length === 0 ? (
-                <TableRowsSkeleton columns={8} rows={pageSize} />
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {lecturersQuery.isLoading ? (
+                <TableRowsSkeleton columns={8} rows={6} />
               ) : sortedLecturers.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
-                    Không tìm thấy giảng viên hoặc cán bộ nào phù hợp.
+                  <td
+                    colSpan={8}
+                    className="py-12 text-center text-xs text-slate-500 dark:text-slate-400"
+                  >
+                    Không tìm thấy cán bộ, giảng viên nào phù hợp
                   </td>
                 </tr>
               ) : (
-                sortedLecturers.map((lecturer, idx) => (
-                  <tr key={lecturer.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                    <td className="px-4 py-3.5 text-center text-xs text-slate-400">
+                sortedLecturers.map((lec, idx) => (
+                  <tr
+                    key={lec.id}
+                    className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
+                  >
+                    <td className="px-4 py-3.5 text-center text-xs text-slate-500">
                       {(page - 1) * pageSize + idx + 1}
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
-                      {lecturer.institutionalCode}
+                    <td className="px-4 py-3.5 font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {lec.institutionalCode || '-'}
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
-                      {lecturer.name}
+                      {lec.name}
                     </td>
                     <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
-                      {lecturer.email}
+                      {lec.email || '-'}
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
-                      {lecturer.facultyCodes?.join(', ') || '-'}
+                    <td className="px-4 py-3.5 text-center">
+                      <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                        {lec.facultyCodes && lec.facultyCodes.length > 0
+                          ? lec.facultyCodes.join(', ')
+                          : '-'}
+                      </span>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
-                      {lecturer.majorCodes?.join(', ') || '-'}
+                    <td className="px-4 py-3.5 text-center">
+                      <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                        {lec.majorCodes && lec.majorCodes.length > 0
+                          ? lec.majorCodes.join(', ')
+                          : '-'}
+                      </span>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
-                      {getRoleLabel(lecturer.role)}
+                    <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300">
+                      {getRoleLabel(lec.role)}
                     </td>
                     <td className="px-4 py-3.5 text-center">
                       <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          lecturer.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          lec.status === 'ACTIVE'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                            : 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300'
                         }`}
                       >
-                        {lecturer.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
+                        {lec.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
                       </span>
                     </td>
                   </tr>
@@ -299,7 +369,7 @@ export function FacultyLecturersView({ isAllScope }: FacultyLecturersViewProps) 
             page={page}
             totalPages={pagination.totalPages}
             totalItems={pagination.total}
-            itemLabel="nhân sự"
+            itemLabel="cán bộ, giảng viên"
             pageSize={pageSize}
             pageSizeOptions={[10, 20, 50]}
             onPageSizeChange={(newSize) => {

@@ -281,6 +281,9 @@ export class ReviewConfirmService {
       outcome,
       session,
     );
+    const fromKstnYear = enrollment.currentKstnYear || 1;
+    const toKstnYear = outcome === 'PROMOTED' ? fromKstnYear + 1 : fromKstnYear;
+
     if (!existingProgression) {
       await this.enrollmentsService.applyRosterOutcome(
         {
@@ -294,12 +297,16 @@ export class ReviewConfirmService {
       );
     }
     return {
+      afterKstnYear: outcome === 'PROMOTED' ? toKstnYear : enrollment.currentKstnYear,
       afterStatus: outcome === 'COMPLETED' ? 'COMPLETED' : 'ACTIVE',
       appliedAt: appliedAt.toISOString(),
+      beforeKstnYear: fromKstnYear,
       beforeStatus: 'ACTIVE',
       enrollmentId: String(enrollment._id),
+      fromKstnYear: outcome === 'PROMOTED' ? fromKstnYear : undefined,
       kind: 'ROSTER_OUTCOME',
       outcome,
+      toKstnYear: outcome === 'PROMOTED' ? toKstnYear : undefined,
     };
   }
 

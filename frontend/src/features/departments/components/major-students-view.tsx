@@ -30,37 +30,36 @@ import {
 } from '../hooks/departments.queries';
 import type { Student } from '../types/departments.types';
 import { ImportExcelModal } from './import-excel-modal';
-import { MajorStudentsTable } from './major-students-table';
+import { formatStudentCohort, MajorStudentsTable } from './major-students-table';
 import { StudentModal } from './student-modal';
 
 interface MajorStudentsViewProps {
+  canManageStudents?: boolean;
   isAllScope: boolean;
   isFacultyScope: boolean;
+  isMajorScope?: boolean;
   queryClient?: any;
-  userMajorCodes: readonly string[];
+  userFacultyCodes?: readonly string[];
+  userMajorCodes?: readonly string[];
 }
 
 export function MajorStudentsView({
+  canManageStudents = false,
   isAllScope,
-  isFacultyScope,
+  isFacultyScope: _isFacultyScope,
+  isMajorScope = false,
   queryClient,
-  userMajorCodes,
+  userFacultyCodes = [],
+  userMajorCodes = [],
 }: MajorStudentsViewProps) {
   const hookQueryClient = useQueryClient();
   const qc = queryClient ?? hookQueryClient;
-  const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
-  const [selectedMajorCode, setSelectedMajorCode] = useState<string>('ALL');
-  const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
 
+  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setHeaderTarget(document.getElementById('page-header-actions-target'));
   }, []);
 
-  // Modals state
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
@@ -70,70 +69,145 @@ export function MajorStudentsView({
   const facultiesQuery = useQuery(facultiesQueryOptions());
   const faculties = facultiesQuery.data ?? [];
 
-  const majorsQuery = useQuery(
-    majorsQueryOptions(selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode),
-  );
-  const majors = majorsQuery.data ?? [];
+  const availableFaculties = useMemo(() => {
+    if (isAllScope) {
+      return faculties;
+    }
+    if (userFacultyCodes.length > 0) {
+      const filtered = faculties.filter((f) => userFacultyCodes.includes(f.code));
+      return filtered.length > 0
+        ? filtered
+        : userFacultyCodes.map((code) => ({ code, isActive: true, name: code }));
+    }
+    return faculties;
+  }, [faculties, isAllScope, userFacultyCodes]);
+
+  const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>(() => {
+    if (userFacultyCodes.length > 0) {
+      return userFacultyCodes[0];
+    }
+    return 'ALL';
+  });
+
+  const [hasInitializedScope, setHasInitializedScope] = useState(false);
+  useEffect(() => {
+    if (hasInitializedScope) {
+      return;
+    }
+    if (userFacultyCodes.length && (!isAllScope || selectedFacultyCode === 'ALL')) {
+      setSelectedFacultyCode(userFacultyCodes[0]);
+      setHasInitializedScope(true);
+    }
+  }, [isAllScope, userFacultyCodes, hasInitializedScope, selectedFacultyCode]);
+
+  const isFacultyLocked = !isAllScope && availableFaculties.length <= 1;
+  const effectiveFacultyCode = selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode;
+
+  const majorsQuery = useQuery(majorsQueryOptions(effectiveFacultyCode));
+  const rawMajors = majorsQuery.data ?? [];
+
+  const availableMajors = useMemo(() => {
+    if (isMajorScope && userMajorCodes.length > 0) {
+      const filtered = rawMajors.filter((m) => userMajorCodes.includes(m.code));
+      return filtered.length > 0
+        ? filtered
+        : userMajorCodes.map((code) => ({
+            code,
+            facultyCode: selectedFacultyCode,
+            isActive: true,
+            name: code,
+          }));
+    }
+    return rawMajors;
+  }, [rawMajors, isMajorScope, userMajorCodes, selectedFacultyCode]);
+
+  const [selectedMajorCode, setSelectedMajorCode] = useState<string>(() => {
+    if (isMajorScope && userMajorCodes.length > 0) {
+      return userMajorCodes[0];
+    }
+    return 'ALL';
+  });
+
+  useEffect(() => {
+    if (isMajorScope && userMajorCodes.length) {
+      setSelectedMajorCode(userMajorCodes[0]);
+    }
+  }, [isMajorScope, userMajorCodes]);
+
+  const isMajorLocked = isMajorScope && availableMajors.length <= 1;
+  const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const programsQuery = useQuery(programsQueryOptions());
   const programs = programsQuery.data ?? [];
 
-  // Active major determination
   const activeMajor = useMemo(() => {
     if (selectedMajorCode === 'ALL' || !selectedMajorCode) {
       return null;
     }
-    const found = majors.find((m) => m.code === selectedMajorCode);
+    const found = availableMajors.find((m) => m.code === selectedMajorCode);
     if (found) {
       return found;
     }
-    if (userMajorCodes.length > 0 && !isAllScope && !isFacultyScope) {
-      const match = majors.find((m) => userMajorCodes.includes(m.code));
-      if (match) {
-        return match;
-      }
+    if (userMajorCodes.length > 0) {
+      return availableMajors.find((m) => userMajorCodes.includes(m.code)) ?? null;
     }
     return null;
-  }, [selectedMajorCode, majors, userMajorCodes, isAllScope, isFacultyScope]);
+  }, [selectedMajorCode, availableMajors, userMajorCodes]);
+
+  const effectiveQueryFaculty = useMemo(() => {
+    if (selectedFacultyCode !== 'ALL') {
+      return selectedFacultyCode;
+    }
+    if (!isAllScope && userFacultyCodes.length) {
+      return userFacultyCodes[0];
+    }
+    return undefined;
+  }, [selectedFacultyCode, isAllScope, userFacultyCodes]);
+
+  const effectiveQueryMajor = useMemo(() => {
+    if (activeMajor?.code) {
+      return activeMajor.code;
+    }
+    if (selectedMajorCode !== 'ALL') {
+      return selectedMajorCode;
+    }
+    if (isMajorScope && userMajorCodes.length) {
+      return userMajorCodes[0];
+    }
+    return undefined;
+  }, [activeMajor, selectedMajorCode, isMajorScope, userMajorCodes]);
 
   const studentsQuery = useQuery(
     studentsQueryOptions({
       cohort: selectedCohort === 'ALL' ? undefined : selectedCohort,
-      facultyCode: selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode,
+      facultyCode: effectiveQueryFaculty,
       limit: pageSize,
-      majorCode: activeMajor?.code,
+      majorCode: effectiveQueryMajor,
       page,
       search: search.trim() || undefined,
     }),
   );
 
-  const studentsData = studentsQuery.data;
-  const students = studentsData?.items ?? [];
-  const pagination = studentsData?.pagination;
+  const students = studentsQuery.data?.items ?? [];
+  const pagination = studentsQuery.data?.pagination;
 
   const cohortOptions = useMemo(() => {
-    const set = new Set<string>();
-    ['K16', 'K17', 'K18', 'K19', 'K20', 'K21', 'K22'].forEach((k) => set.add(k));
-
+    const set = new Set<string>(['K16', 'K17', 'K18', 'K19', 'K20', 'K21']);
     for (const p of programs) {
       if (p.entryCohortCode) {
         const match = p.entryCohortCode.match(/K\d+/i);
         set.add(match ? match[0].toUpperCase() : p.entryCohortCode.toUpperCase());
       }
     }
-
     for (const s of students) {
-      if (s.cohort) {
-        const match = s.cohort.match(/K\d+/i);
-        set.add(match ? match[0].toUpperCase() : s.cohort.toUpperCase());
-      } else if (s.className) {
-        const match = s.className.match(/(?:DH)?[A-Z]+(\d{2})/i) || s.className.match(/K(\d+)/i);
-        if (match?.[1]) {
-          set.add(`K${match[1]}`);
-        }
+      const c = formatStudentCohort(s);
+      if (c && c !== '-') {
+        set.add(c);
       }
     }
-
     return Array.from(set).sort((a, b) => {
       const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
       const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
@@ -144,15 +218,14 @@ export function MajorStudentsView({
   const modalMajor =
     activeMajor ??
     (editingStudent?.majorCode
-      ? majors.find((m) => m.code === editingStudent.majorCode)
-      : majors[0]) ??
+      ? availableMajors.find((m) => m.code === editingStudent.majorCode)
+      : availableMajors[0]) ??
     null;
 
   const handleExport = async () => {
-    const targetMajor = activeMajor ?? majors[0];
+    const targetMajor = activeMajor ?? availableMajors[0];
     if (!targetMajor) {
-      toast.info('Không có ngành nào để xuất file');
-      return;
+      return void toast.info('Không có ngành nào để xuất file');
     }
     setIsExporting(true);
     try {
@@ -166,24 +239,23 @@ export function MajorStudentsView({
   };
 
   const handleOpenCreate = () => {
-    if (!activeMajor && majors.length === 0) {
-      toast.error('Chưa có ngành nào để thêm sinh viên');
-      return;
+    if (!activeMajor && availableMajors.length === 0) {
+      return void toast.error('Chưa có ngành nào để thêm sinh viên');
     }
     setEditingStudent(null);
     setIsStudentModalOpen(true);
   };
 
   const handleOpenImport = () => {
-    if (!activeMajor && majors.length === 0) {
-      toast.error('Chưa có ngành nào để import sinh viên');
-      return;
+    if (!activeMajor && availableMajors.length === 0) {
+      return void toast.error('Chưa có ngành nào để import sinh viên');
     }
     setIsImportModalOpen(true);
   };
 
   const handleDeleteStudent = async () => {
-    const targetMajorCode = deletingStudent?.majorCode || activeMajor?.code || majors[0]?.code;
+    const targetMajorCode =
+      deletingStudent?.majorCode || activeMajor?.code || availableMajors[0]?.code;
     if (!deletingStudent || !targetMajorCode) {
       return;
     }
@@ -201,13 +273,13 @@ export function MajorStudentsView({
   const isFilterActive =
     Boolean(search.trim()) ||
     (isAllScope && selectedFacultyCode !== 'ALL') ||
-    selectedMajorCode !== 'ALL' ||
+    (!isMajorScope && selectedMajorCode !== 'ALL') ||
     selectedCohort !== 'ALL';
 
   const handleResetFilters = () => {
     setSearch('');
-    setSelectedFacultyCode('ALL');
-    setSelectedMajorCode('ALL');
+    setSelectedFacultyCode(userFacultyCodes[0] ?? 'ALL');
+    setSelectedMajorCode(isMajorScope && userMajorCodes.length ? userMajorCodes[0] : 'ALL');
     setSelectedCohort('ALL');
     setPage(1);
   };
@@ -225,25 +297,29 @@ export function MajorStudentsView({
         <span>Xuất Excel</span>
       </Button>
 
-      <Button
-        variant="outline"
-        size="default"
-        onClick={handleOpenImport}
-        className="h-8.5 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-      >
-        <Upload className="size-3.5" />
-        <span>Import Excel</span>
-      </Button>
+      {canManageStudents && (
+        <>
+          <Button
+            variant="outline"
+            size="default"
+            onClick={handleOpenImport}
+            className="h-8.5 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Upload className="size-3.5" />
+            <span>Import Excel</span>
+          </Button>
 
-      <Button
-        variant="navy"
-        size="default"
-        onClick={handleOpenCreate}
-        className="h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs"
-      >
-        <Plus className="size-3.5" />
-        <span>Thêm sinh viên</span>
-      </Button>
+          <Button
+            variant="navy"
+            size="default"
+            onClick={handleOpenCreate}
+            className="h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs"
+          >
+            <Plus className="size-3.5" />
+            <span>Thêm sinh viên</span>
+          </Button>
+        </>
+      )}
     </div>
   );
 
@@ -253,44 +329,52 @@ export function MajorStudentsView({
 
       {/* Top Filter Row */}
       <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {/* Faculty select for Admin */}
-        {isAllScope && (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <Building2 className="size-4 shrink-0 text-slate-500" />
-            <span className="shrink-0">Khoa:</span>
-            <select
-              value={selectedFacultyCode}
-              onChange={(e) => {
-                setSelectedFacultyCode(e.target.value);
-                setSelectedMajorCode('ALL');
-                setPage(1);
-              }}
-              className="focus:border-accent h-8.5 max-w-[200px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            >
-              <option value="ALL">Tất cả khoa</option>
-              {faculties.map((f) => (
-                <option key={f.code} value={f.code}>
-                  {f.name} ({f.code})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        {/* Faculty select */}
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <Building2 className="size-4 shrink-0 text-slate-500" />
+          <span className="shrink-0">Khoa:</span>
+          <select
+            disabled={isFacultyLocked}
+            value={selectedFacultyCode}
+            onChange={(e) => {
+              setSelectedFacultyCode(e.target.value);
+              setSelectedMajorCode(
+                isMajorScope && userMajorCodes.length ? userMajorCodes[0] : 'ALL',
+              );
+              setPage(1);
+            }}
+            className={`focus:border-accent h-8.5 max-w-[200px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
+              isFacultyLocked ? 'cursor-not-allowed bg-slate-100 opacity-80 dark:bg-slate-800' : ''
+            }`}
+            title={isFacultyLocked ? 'Phạm vi vai trò được cố định theo khoa của bạn' : undefined}
+          >
+            {isAllScope && <option value="ALL">Tất cả khoa</option>}
+            {availableFaculties.map((f) => (
+              <option key={f.code} value={f.code}>
+                {f.name} ({f.code})
+              </option>
+            ))}
+          </select>
+        </div>
 
-        {/* Major Select with Default 'Tất cả ngành' */}
+        {/* Major Select */}
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
           <GraduationCap className="size-4 shrink-0 text-slate-500" />
           <span className="shrink-0">Ngành:</span>
           <select
+            disabled={isMajorLocked}
             value={selectedMajorCode}
             onChange={(e) => {
               setSelectedMajorCode(e.target.value);
               setPage(1);
             }}
-            className="focus:border-accent h-8.5 max-w-[220px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className={`focus:border-accent h-8.5 max-w-[220px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
+              isMajorLocked ? 'cursor-not-allowed bg-slate-100 opacity-80 dark:bg-slate-800' : ''
+            }`}
+            title={isMajorLocked ? 'Phạm vi vai trò được cố định theo ngành của bạn' : undefined}
           >
-            <option value="ALL">Tất cả ngành</option>
-            {majors.map((m) => (
+            {!isMajorScope && <option value="ALL">Tất cả ngành</option>}
+            {availableMajors.map((m) => (
               <option key={m.code} value={m.code}>
                 {m.name} ({m.code})
               </option>
@@ -298,7 +382,7 @@ export function MajorStudentsView({
           </select>
         </div>
 
-        {/* Cohort Select with Default 'Tất cả khóa' */}
+        {/* Cohort Select */}
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
           <Calendar className="size-4 shrink-0 text-slate-500" />
           <span className="shrink-0">Khóa:</span>
@@ -359,7 +443,6 @@ export function MajorStudentsView({
           </button>
         )}
 
-        {/* Fallback if portal target not found */}
         {!headerTarget && (
           <div className="ml-auto flex shrink-0 items-center gap-2">{actionButtons}</div>
         )}
@@ -368,6 +451,7 @@ export function MajorStudentsView({
       {/* Student Table */}
       <MajorStudentsTable
         activeMajor={activeMajor}
+        canManage={canManageStudents}
         students={students}
         isLoading={studentsQuery.isLoading}
         isFetching={studentsQuery.isFetching}
