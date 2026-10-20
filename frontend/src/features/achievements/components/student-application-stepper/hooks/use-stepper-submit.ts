@@ -172,17 +172,33 @@ export function useStepperSubmit({
   const handleExportPdf = async () => {
     try {
       setIsExportingPdf(true);
-      const letterEl = document.getElementById('kstn-application-letter');
-      const planEl = document.getElementById('kstn-study-plan-document');
-      const elementsToExport = [letterEl, planEl].filter(Boolean) as HTMLElement[];
-      const { download } = await exportApplicationAndStudyPlanPdf(
-        elementsToExport,
-        `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+      // Tạm thời gỡ bỏ class hidden trên tài liệu xem trước để cả Đơn xin xét tuyển và Kế hoạch học tập được html2canvas chụp đầy đủ
+      const hiddenDocs = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '#kstn-combined-application-document [data-preview-doc].hidden',
+        ),
       );
-      download();
-      notification.success('Đã xuất và tải xuống file PDF hồ sơ xét tuyển.');
+      hiddenDocs.forEach((doc) => {
+        doc.classList.remove('hidden');
+      });
+
+      try {
+        const letterEl = document.getElementById('kstn-application-letter');
+        const planEl = document.getElementById('kstn-study-plan-document');
+        const elementsToExport = [letterEl, planEl].filter(Boolean) as HTMLElement[];
+        const { download } = await exportApplicationAndStudyPlanPdf(
+          elementsToExport,
+          `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+        );
+        download();
+        notification.success('Đã xuất và tải xuống file PDF hồ sơ xét tuyển.');
+      } finally {
+        hiddenDocs.forEach((doc) => {
+          doc.classList.add('hidden');
+        });
+      }
     } catch (err) {
-      notification.error('Không thể xuất file PDF. Vui lòng thử lại hoặc dùng nút In hồ sơ.');
+      notification.error('Không thể xuất file PDF. Vui lòng thử lại.');
     } finally {
       setIsExportingPdf(false);
     }
@@ -248,6 +264,15 @@ export function useStepperSubmit({
     dispatch({ message: null, type: 'message' });
 
     let generatedPdfFileId = application?.applicationPdfFileId || undefined;
+    const hiddenDocs = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '#kstn-combined-application-document [data-preview-doc].hidden',
+      ),
+    );
+    hiddenDocs.forEach((doc) => {
+      doc.classList.remove('hidden');
+    });
+
     try {
       const letterEl = document.getElementById('kstn-application-letter');
       const planEl = document.getElementById('kstn-study-plan-document');
@@ -267,6 +292,10 @@ export function useStepperSubmit({
       }
     } catch (pdfError) {
       console.warn('Could not auto-generate PDF file on submit:', pdfError);
+    } finally {
+      hiddenDocs.forEach((doc) => {
+        doc.classList.add('hidden');
+      });
     }
 
     try {

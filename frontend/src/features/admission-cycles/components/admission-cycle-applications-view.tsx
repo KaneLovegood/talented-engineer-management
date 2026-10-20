@@ -68,6 +68,14 @@ export function AdmissionCycleApplicationsView() {
         window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
       }
     }
+    const currentDetailStatus = evaluation?.detail?.status;
+    if (
+      currentDetailStatus === 'APPROVED' ||
+      currentDetailStatus === 'REJECTED' ||
+      currentDetailStatus === 'NEEDS_SUPPLEMENT'
+    ) {
+      filters.setAppListTab('DECIDED');
+    }
   };
 
   useEffect(() => {
@@ -120,6 +128,9 @@ export function AdmissionCycleApplicationsView() {
     cycleId,
     isRosterCycle,
     onCloseDetail: handleCloseDetail,
+    onEvaluationComplete: () => {
+      filters.setAppListTab('DECIDED');
+    },
     selectedAppId,
   });
 

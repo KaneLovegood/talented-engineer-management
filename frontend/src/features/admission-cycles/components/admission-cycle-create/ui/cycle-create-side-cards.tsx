@@ -10,7 +10,7 @@ import {
   type CycleCriteriaVersionOption,
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
-import { cn } from '@/lib/utils';
+import { cn, toLocalDatetimeString } from '@/lib/utils';
 
 import { getScopeLabel } from '../lib/cycle-create-utils';
 
@@ -237,6 +237,7 @@ export function CycleCreateSideCards({
                 id="cycle-start"
                 type="datetime-local"
                 value={startDate}
+                min={toLocalDatetimeString(new Date())}
                 onChange={(e) => onStartDateChange(e.target.value)}
                 className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
               />

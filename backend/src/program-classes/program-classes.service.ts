@@ -32,6 +32,7 @@ export interface ProgramClassRecord {
 export interface EnrollmentRecord {
   _id: string;
   classId: string | null;
+  currentKstnYear?: number | null;
   entryCycleId?: string;
   lastClassId?: string | null;
   programId: string;
@@ -395,15 +396,23 @@ export class ProgramClassesService {
 
   async getMyProfile(user: AuthUser) {
     this.assertStudent(user);
-    const [student, profile] = await Promise.all([
+    const [student, profile, enrollment] = await Promise.all([
       this.repository.findStudent(user.id),
       this.repository.findProfile(user.id),
+      this.repository.findActiveEnrollment(user.id),
     ]);
     if (!student) {
       throw new NotFoundException('Không tìm thấy sinh viên.');
     }
     return this.presentStudent(user, {
-      enrollment: { _id: '', classId: null, programId: '', status: 'ACTIVE', studentId: user.id },
+      enrollment: enrollment ?? {
+        _id: '',
+        classId: null,
+        currentKstnYear: 1,
+        programId: '',
+        status: 'ACTIVE',
+        studentId: user.id,
+      },
       profile,
       user: student,
     });
@@ -489,6 +498,7 @@ export class ProgramClassesService {
         programClass && isClassAnnounced && programClass.programId === program._id
           ? { code: programClass.code ?? null, id: programClass._id, name: programClass.name }
           : null,
+      currentKstnYear: enrollment.currentKstnYear ?? 1,
       enrollmentId: enrollment._id,
       isAnnounced: isClassAnnounced,
       program: {
@@ -699,6 +709,7 @@ export class ProgramClassesService {
         : null);
     return {
       classId: item.enrollment.classId,
+      currentKstnYear: (item.enrollment as any).currentKstnYear ?? 1,
       avatarUrl,
       enrollmentId: item.enrollment._id,
       id: item.user._id,

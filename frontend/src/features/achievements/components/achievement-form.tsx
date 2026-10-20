@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { FileCheck2, FileUp, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
@@ -21,6 +22,11 @@ import {
   getCriterionFloorRule,
   isFailedCreditsField,
 } from '@/features/achievements/utils/criterion-floor';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
+import {
+  myClassQueryOptions,
+  myProfileQueryOptions,
+} from '@/features/programs/hooks/programs.queries';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import type { CriterionFormLayout } from '@/features/scoring/types/scoring.types';
 import { findExclusiveViolation } from '@/features/scoring/utils/exclusive-options';
@@ -222,6 +228,14 @@ export function AchievementForm({
     onProgress: (percentage: number) => void,
   ) => Promise<AchievementAttachment>;
 }) {
+  const { user } = useRbac();
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+  const classQuery = useQuery(myClassQueryOptions(isStudent));
+  const profileQuery = useQuery(myProfileQueryOptions(isStudent));
+
+  const currentStudentKstnYear =
+    classQuery.data?.currentKstnYear ?? profileQuery.data?.currentKstnYear ?? 1;
+
   const allAvailableTypes = useMemo(() => {
     const list = [...achievementTypes];
     if (
@@ -803,7 +817,7 @@ export function AchievementForm({
     const achievementYear =
       achievement?.achievementYear && achievement.achievementYear <= 10
         ? achievement.achievementYear
-        : 1;
+        : currentStudentKstnYear || 1;
 
     try {
       await onSave(

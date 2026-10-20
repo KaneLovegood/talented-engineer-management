@@ -1,39 +1,31 @@
 'use client';
 
 import {
-  Activity,
   AlertCircle,
-  Award,
-  BookOpen,
-  Briefcase,
-  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
-  Eye,
-  FileText,
-  GraduationCap,
   Info,
-  Languages,
-  LoaderCircle,
   LockKeyhole,
-  Newspaper,
   Plus,
-  Trophy,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
+import {
+  CriterionIcon,
+  type CriterionSupplementInfo,
+  getAchievementAttributeSummary,
+  isAchievementMatchingCriterion,
+} from '@/features/achievements/components/achievement-selector-helpers';
+import { AchievementSuggestionList } from '@/features/achievements/components/achievement-suggestion-list';
+import { SelectedAchievementCard } from '@/features/achievements/components/selected-achievement-card';
 import { APPROVED_DECLARATION_MESSAGE } from '@/features/achievements/lib/criterion-declaration-limit';
 import type {
-  AchievementAttributeField,
-  AchievementType,
   ActiveCycleCriterion,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
-import { cleanAchievementTitle } from '@/features/achievements/utils/clean-achievement-title';
 import {
-  getAchievementScoreValue,
   getCriterionFloorRule,
   isAchievementBelowFloor,
 } from '@/features/achievements/utils/criterion-floor';
@@ -41,470 +33,13 @@ import { apiClient } from '@/features/auth/api/auth.api';
 import { openOfficialCriterionTab } from '@/features/scoring/utils/criterion-preview';
 import { notification } from '@/lib/notification';
 
-export function isAchievementMatchingCriterion(
-  _criterionCode: string,
-  achievement: StudentAchievement,
-  achievementTypeId?: string | null,
-): boolean {
-  if (achievementTypeId) {
-    return (
-      achievement.achievementType?.id === achievementTypeId ||
-      (achievement as { achievementTypeId?: string }).achievementTypeId === achievementTypeId
-    );
-  }
-  return false;
-}
-
-export function getMissingRequiredFields(
-  schema: AchievementAttributeField[] | undefined,
-  achievement: StudentAchievement,
-): AchievementAttributeField[] {
-  if (!schema || schema.length === 0) {
-    return [];
-  }
-  const attrs = (achievement.attributes as Record<string, unknown>) ?? {};
-  return schema.filter((field) => {
-    if (!field.required) {
-      return false;
-    }
-    // Câu hỏi loại file không lưu trong attributes (tệp đi đường upload
-    // riêng vào achievement.evidence), nên có tệp đính kèm là đủ.
-    if (field.type === 'file' && achievement.evidence && achievement.evidence.length > 0) {
-      return false;
-    }
-    const valByKey = attrs[field.key];
-    if (valByKey !== undefined && valByKey !== null && valByKey !== '') {
-      return false;
-    }
-    if (
-      field.mapsTo &&
-      attrs[field.mapsTo] !== undefined &&
-      attrs[field.mapsTo] !== null &&
-      attrs[field.mapsTo] !== ''
-    ) {
-      return false;
-    }
-    if (
-      (field.mapsTo === 'GPA' ||
-        field.mapsTo === 'CONDUCT_SCORE' ||
-        field.key === 'GPA' ||
-        field.key === 'CONDUCT_SCORE') &&
-      achievement.numericValue !== null &&
-      achievement.numericValue !== undefined
-    ) {
-      return false;
-    }
-    if (
-      (field.mapsTo === 'CERTIFICATE_TYPE' || field.mapsTo === 'AWARD_RANK') &&
-      achievement.level
-    ) {
-      return false;
-    }
-    return true;
-  });
-}
-
-function getCriterionIcon(code: string) {
-  const norm = (code || '').toUpperCase();
-  if (norm.includes('GPA')) {
-    return GraduationCap;
-  }
-  if (norm.includes('CREDIT')) {
-    return BookOpen;
-  }
-  if (norm.includes('CONDUCT')) {
-    return Award;
-  }
-  if (norm.includes('LANGUAGE')) {
-    return Languages;
-  }
-  if (norm.includes('PUBLICATION')) {
-    return Newspaper;
-  }
-  if (norm.includes('COMPETITION') || norm.includes('AWARD')) {
-    return Trophy;
-  }
-  if (norm.includes('TRAINING')) {
-    return Briefcase;
-  }
-  if (norm.includes('ACTIVITY')) {
-    return Activity;
-  }
-  return FileText;
-}
-
-function cleanColumnLabel(label?: string | null): string {
-  if (!label) {
-    return '';
-  }
-  return label
-    .replace(/\s*\(\*\)\s*/g, '')
-    .replace(/\s*\*\s*/g, '')
-    .trim();
-}
-
-function isValidIssuer(issuer?: string | null): boolean {
-  if (!issuer) {
-    return false;
-  }
-  const trimmed = issuer.trim();
-  if (!trimmed) {
-    return false;
-  }
-  const lower = trimmed.toLowerCase();
-  return (
-    lower !== 'chưa cập nhật' &&
-    lower !== 'chua cap nhat' &&
-    lower !== '—' &&
-    lower !== '-' &&
-    lower !== 'null' &&
-    lower !== 'undefined' &&
-    lower !== 'trường đại học công nghiệp tp.hcm'
-  );
-}
-
-const standardFieldLabels: Record<string, string> = {
-  ACCUMULATED_CREDITS: 'Số tín chỉ tích lũy',
-  AWARD_LEVEL: 'Cấp độ giải thưởng',
-  AWARD_RANK: 'Hạng / Giải thưởng',
-  CERTIFICATECODE: 'Số hiệu / Mã chứng chỉ',
-  CERTIFICATE_CODE: 'Số hiệu / Mã chứng chỉ',
-  CERTIFICATE_TYPE: 'Loại chứng chỉ',
-  CERTIFICATE_SCORE: 'Điểm chứng chỉ / bậc VSTEP',
-  COMPETITION_NAME: 'Tên cuộc thi',
-  COMPETITION_SCOPE: 'Cấp tổ chức',
-  CONDUCT_SCORE: 'Điểm rèn luyện',
-  COURSE_NAME: 'Tên khóa học liên quan đến ngành học',
-  CREDITS: 'Số tín chỉ',
-  CREDITS_PASSED: 'Số tín chỉ đạt (tích lũy)',
-  CREDITS_FAILED: 'Số tín chỉ nợ / không đạt',
-  CUMULATIVE_GPA_4: 'Điểm GPA tích lũy hệ 4',
-  DATE_OF_ISSUE: 'Ngày cấp chứng chỉ',
-  DIEM_REN_LUYEN: 'Điểm rèn luyện',
-  DOI: 'DOI / Đường dẫn công bố',
-  DURATION: 'Thời gian',
-  EXPIRYDATE: 'Ngày hết hạn',
-  EXPIRY_DATE: 'Ngày hết hạn',
-  FORMAT: 'Hình thức',
-  GPA: 'Điểm trung bình tích lũy (GPA)',
-  JOURNAL_NAME: 'Tên tạp chí / Hội nghị',
-  ORGANIZER: 'Đơn vị tổ chức',
-  ORGANIZATION: 'Đơn vị tổ chức',
-  OUTSTANDING_CREDITS: 'Số tín chỉ nợ / chưa đạt',
-  PROJECT_NAME: 'Tên dự án',
-  PUBLICATION_RANK: 'Xếp hạng bài báo / tạp chí',
-  AUTHOR_ROLE: 'Vai trò tác giả',
-  RESEARCH_TOPIC: 'Tên đề tài nghiên cứu',
-  ROLE: 'Vai trò tham gia',
-  SCORE_AVG_4: 'Điểm GPA hệ 4',
-  SEMESTER_ACADEMIC_PERFORMANCE: 'Xếp loại học lực',
-  TOTAL_CREDITS: 'Tổng số tín chỉ',
-  TRAINING_HOURS: 'Số giờ bồi dưỡng',
-  TRAINING_TYPE: 'Hình thức bồi dưỡng',
-  VOLUNTEER_HOURS: 'Số giờ hoạt động tình nguyện',
-};
-
-function getFieldLabel(key: string, type?: AchievementType): string {
-  const upper = key.trim().toUpperCase();
-  if (type) {
-    const field = type.attributesSchema?.find((f) => f.key.toUpperCase() === upper);
-    if (field?.label) {
-      return field.label;
-    }
-    if (type.schemas) {
-      for (const s of type.schemas) {
-        const sf = s.fields?.find((f) => f.key.toUpperCase() === upper);
-        if (sf?.label) {
-          return sf.label;
-        }
-      }
-    }
-  }
-  if (standardFieldLabels[upper]) {
-    return standardFieldLabels[upper];
-  }
-  return key
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function getFieldRawValue(
-  achievement: StudentAchievement,
-  field: AchievementAttributeField,
-): unknown {
-  const attrs = (achievement.attributes as Record<string, unknown>) ?? {};
-  const fKey = (field.key || '').trim();
-  const fMapsTo = (field.mapsTo || '').trim();
-
-  // 1. Direct match by key
-  let rawVal = attrs[fKey];
-
-  // 2. Case-insensitive key match
-  if (rawVal === undefined || rawVal === null || rawVal === '') {
-    const lowerKey = fKey.toLowerCase();
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k.toLowerCase() === lowerKey && v !== undefined && v !== null && v !== '') {
-        rawVal = v;
-        break;
-      }
-    }
-  }
-
-  // 3. Match by mapsTo
-  if ((rawVal === undefined || rawVal === null || rawVal === '') && fMapsTo) {
-    rawVal = attrs[fMapsTo];
-    if (rawVal === undefined || rawVal === null || rawVal === '') {
-      const lowerMaps = fMapsTo.toLowerCase();
-      for (const [k, v] of Object.entries(attrs)) {
-        if (k.toLowerCase() === lowerMaps && v !== undefined && v !== null && v !== '') {
-          rawVal = v;
-          break;
-        }
-      }
-    }
-  }
-
-  // 4. Common standard aliases & fallbacks
-  const normKey = (fMapsTo || fKey).toUpperCase();
-  if (rawVal === undefined || rawVal === null || rawVal === '') {
-    if (normKey === 'GPA' || normKey.includes('GPA')) {
-      if (achievement.numericValue !== null && achievement.numericValue !== undefined) {
-        rawVal = achievement.numericValue;
-      } else if (attrs.score !== undefined) {
-        rawVal = attrs.score;
-      } else if (attrs.gpa !== undefined) {
-        rawVal = attrs.gpa;
-      }
-    } else if (
-      normKey === 'CONDUCT_SCORE' ||
-      normKey.includes('CONDUCT') ||
-      normKey.includes('REN_LUYEN')
-    ) {
-      if (achievement.numericValue !== null && achievement.numericValue !== undefined) {
-        rawVal = achievement.numericValue;
-      } else if (attrs.conductScore !== undefined) {
-        rawVal = attrs.conductScore;
-      }
-    } else if (
-      normKey === 'CREDITS_PASSED' ||
-      normKey === 'TOTAL_CREDITS' ||
-      normKey === 'ACCUMULATED_CREDITS' ||
-      normKey === 'CREDITS'
-    ) {
-      if (achievement.numericValue !== null && achievement.numericValue !== undefined) {
-        rawVal = achievement.numericValue;
-      } else if (attrs.credits !== undefined) {
-        rawVal = attrs.credits;
-      } else if (attrs.passedCredits !== undefined) {
-        rawVal = attrs.passedCredits;
-      }
-    } else if (normKey === 'CREDITS_FAILED' || normKey === 'OUTSTANDING_CREDITS') {
-      if (attrs.failedCredits !== undefined) {
-        rawVal = attrs.failedCredits;
-      } else if (attrs.creditsFailed !== undefined) {
-        rawVal = attrs.creditsFailed;
-      } else {
-        rawVal = 0;
-      }
-    } else if (normKey === 'CERTIFICATE_TYPE' || normKey === 'AWARD_LEVEL') {
-      if (achievement.level) {
-        rawVal = achievement.level;
-      } else if (achievement.textValue) {
-        rawVal = achievement.textValue;
-      }
-    } else if (normKey === 'CERTIFICATE_SCORE' || normKey === 'TRAINING_HOURS') {
-      if (achievement.numericValue !== null && achievement.numericValue !== undefined) {
-        rawVal = achievement.numericValue;
-      }
-    } else if (normKey === 'AWARD_RANK' || normKey === 'PUBLICATION_RANK') {
-      if (achievement.level) {
-        rawVal = achievement.level;
-      } else if (achievement.textValue) {
-        rawVal = achievement.textValue;
-      }
-    } else if (normKey === 'ISSUER' || normKey === 'ORGANIZATION' || normKey === 'ORGANIZER') {
-      if (achievement.issuer && isValidIssuer(achievement.issuer)) {
-        rawVal = achievement.issuer;
-      }
-    }
-  }
-
-  // 5. Fallback for number fields if numericValue exists
-  if ((rawVal === undefined || rawVal === null || rawVal === '') && field.type === 'number') {
-    if (achievement.numericValue !== null && achievement.numericValue !== undefined) {
-      rawVal = achievement.numericValue;
-    }
-  }
-
-  return rawVal;
-}
-
-function formatFieldDisplayValue(rawVal: unknown, field: AchievementAttributeField): string | null {
-  if (rawVal === undefined || rawVal === null || rawVal === '' || rawVal === '—') {
-    return null;
-  }
-
-  // Options matching
-  if (field.options && Array.isArray(field.options)) {
-    const rawStr = String(rawVal).toLowerCase();
-    const matched = field.options.find((opt) => {
-      if (typeof opt === 'string') {
-        return opt.toLowerCase() === rawStr;
-      }
-      return String((opt as { value: string }).value ?? '').toLowerCase() === rawStr;
-    });
-    if (matched) {
-      return typeof matched === 'string' ? matched : (matched as { label: string }).label;
-    }
-  }
-
-  // Format array
-  if (Array.isArray(rawVal)) {
-    return rawVal.join(', ');
-  }
-
-  // Format number
-  if (typeof rawVal === 'number') {
-    return Number.isInteger(rawVal) ? rawVal.toString() : rawVal.toFixed(2);
-  }
-
-  // Format date
-  if (field.type === 'date') {
-    const d = new Date(String(rawVal));
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString('vi-VN');
-    }
-  }
-
-  return String(rawVal);
-}
-
-export function getAchievementAttributeSummary(
-  achievements: StudentAchievement[],
-  dataFields: AchievementAttributeField[],
-): string {
-  const parts: string[] = [];
-
-  for (const ach of achievements) {
-    const achParts: string[] = [];
-    if (dataFields.length > 0) {
-      for (const field of dataFields) {
-        const raw = getFieldRawValue(ach, field);
-        const formatted = formatFieldDisplayValue(raw, field);
-        if (formatted !== null && formatted !== undefined && formatted !== '') {
-          const label = field.label || cleanColumnLabel(field.key);
-          achParts.push(`${label}: ${formatted}`);
-        }
-      }
-    }
-
-    if (achParts.length === 0) {
-      if (ach.numericValue !== null && ach.numericValue !== undefined) {
-        achParts.push(`Điểm: ${ach.numericValue}`);
-      } else if (ach.level) {
-        achParts.push(`Mức: ${ach.level}`);
-      } else if (ach.textValue) {
-        achParts.push(ach.textValue);
-      } else if (ach.attributes && typeof ach.attributes === 'object') {
-        for (const [k, v] of Object.entries(ach.attributes)) {
-          if (v !== null && v !== undefined && v !== '' && v !== '—') {
-            const lower = String(v).trim().toLowerCase();
-            if (lower !== 'chưa cập nhật' && lower !== 'null' && lower !== 'undefined') {
-              const label = getFieldLabel(k, ach.achievementType);
-              const formattedVal =
-                typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(2)) : String(v);
-              achParts.push(`${label}: ${formattedVal}`);
-            }
-          }
-        }
-      }
-    }
-
-    if (achParts.length > 0) {
-      parts.push(achParts.join(' • '));
-    } else if (ach.title) {
-      parts.push(ach.title);
-    }
-  }
-
-  return parts.join('; ') || 'Đã khai báo';
-}
-
-function resolveFieldValue(
-  achievement: StudentAchievement,
-  field: AchievementAttributeField,
-  isFloorField?: boolean,
-  isBelowFloor?: boolean,
-): React.ReactNode {
-  const rawVal = getFieldRawValue(achievement, field);
-
-  if (rawVal === undefined || rawVal === null || rawVal === '' || rawVal === '—') {
-    return <span className="text-slate-400">—</span>;
-  }
-
-  // Options matching
-  if (field.options && Array.isArray(field.options)) {
-    const rawStr = String(rawVal).toLowerCase();
-    const matched = field.options.find((opt) => {
-      if (typeof opt === 'string') {
-        return opt.toLowerCase() === rawStr;
-      }
-      return String((opt as { value: string }).value ?? '').toLowerCase() === rawStr;
-    });
-    if (matched) {
-      const label = typeof matched === 'string' ? matched : (matched as { label: string }).label;
-      return <span className="font-semibold text-slate-800">{label}</span>;
-    }
-  }
-
-  // Format array
-  if (Array.isArray(rawVal)) {
-    return <span className="font-medium text-slate-800">{rawVal.join(', ')}</span>;
-  }
-
-  // Format number
-  if (typeof rawVal === 'number') {
-    const displayNum = Number.isInteger(rawVal) ? rawVal.toString() : rawVal.toFixed(2);
-    if (isFloorField && isBelowFloor) {
-      return (
-        <span className="inline-block rounded border border-rose-200 bg-rose-100/70 px-2 py-0.5 font-bold text-rose-800">
-          {displayNum}
-        </span>
-      );
-    }
-    return (
-      <span className="text-accent inline-block rounded bg-blue-50/80 px-2 py-0.5 font-bold">
-        {displayNum}
-      </span>
-    );
-  }
-
-  // Format date
-  if (field.type === 'date') {
-    const d = new Date(String(rawVal));
-    if (!Number.isNaN(d.getTime())) {
-      return (
-        <span className="inline-flex items-center gap-1 text-xs text-slate-700">
-          <Calendar className="size-3 text-slate-400" />
-          {d.toLocaleDateString('vi-VN')}
-        </span>
-      );
-    }
-  }
-
-  return <span className="font-medium text-slate-800">{String(rawVal)}</span>;
-}
-
-function CriterionIcon({ code, className }: { code: string; className?: string }) {
-  const Icon = getCriterionIcon(code);
-  return <Icon className={className} />;
-}
-
-export interface CriterionSupplementInfo {
-  evidenceCount: number;
-  comments: string[];
-}
+export {
+  CriterionIcon,
+  type CriterionSupplementInfo,
+  getAchievementAttributeSummary,
+  getMissingRequiredFields,
+  isAchievementMatchingCriterion,
+} from '@/features/achievements/components/achievement-selector-helpers';
 
 export function AchievementSelector({
   achievements,
@@ -539,6 +74,7 @@ export function AchievementSelector({
     url: string;
   } | null>(null);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
+  const [isRechoosing, setIsRechoosing] = useState(false);
 
   // Mở tab mới với form nộp minh chứng chính thức (tái dùng form xem trước).
   // Trang hồ sơ giữ nguyên; gửi xong đóng tab quay lại, tiêu chí tự check.
@@ -622,7 +158,6 @@ export function AchievementSelector({
   const isSelected = validSelectedIds.length > 0;
   // Tiêu chí đã duyệt đạt: khóa mở rộng + nộp lại để tránh lỗi.
   const isApproved = selectedIds.some((id) => immutableIds.includes(id));
-  const isFulfilled = !criterion.isMandatory || isSelected;
   const floorRule = useMemo(() => getCriterionFloorRule(criterion), [criterion]);
 
   const dataFields = useMemo(() => {
@@ -631,17 +166,6 @@ export function AchievementSelector({
     }
     return criterion.inputSchema.filter((f) => f.type !== 'file');
   }, [criterion.inputSchema]);
-
-  const isFloorField = (field: AchievementAttributeField): boolean => {
-    if (!floorRule?.fieldKey) {
-      return false;
-    }
-    const target = floorRule.fieldKey.toUpperCase();
-    return Boolean(
-      (field.key && field.key.toUpperCase() === target) ||
-      (field.mapsTo && field.mapsTo.toUpperCase() === target),
-    );
-  };
 
   const toggleSelect = (id: string) => {
     if (disabled) {
@@ -666,8 +190,7 @@ export function AchievementSelector({
       }
     }
     // Mỗi tiêu chí chỉ giữ đúng 1 thành tích: bấm minh chứng khác để thay thế,
-    // bấm minh chứng đang chọn để bỏ khai báo. Tiêu chí cần bổ sung bắt buộc
-    // giữ luôn đúng 1 (nộp minh chứng mới thay minh chứng cũ, không bỏ trống).
+    // bấm minh chứng đang chọn để bỏ khai báo.
     if (selectedIds.includes(id)) {
       if (supplement) {
         return;
@@ -813,7 +336,7 @@ export function AchievementSelector({
                     {criterion.isMandatory ? 'Chưa khai báo minh chứng' : 'Chưa khai báo'}
                   </span>
                 ) : (
-                  <span>Nhấn để xem chi tiết và khai báo minh chứng</span>
+                  <span>Nhấn để xem chi tiết và chọn minh chứng</span>
                 )}
               </div>
             ) : (
@@ -921,307 +444,40 @@ export function AchievementSelector({
                 </div>
               )}
             </div>
+          ) : selectedAchievements.length > 0 && !isRechoosing ? (
+            /* Selected Achievement Card (Collapsed View) */
+            <SelectedAchievementCard
+              achievement={selectedAchievements[0]}
+              criterion={criterion}
+              dataFields={dataFields}
+              floorRule={floorRule}
+              disabled={disabled}
+              isApproved={isApproved}
+              loadingPreviewId={loadingPreviewId}
+              onDeclareNew={openDeclarePage}
+              onPreviewFile={handlePreviewFile}
+              onRechoose={() => setIsRechoosing(true)}
+            />
           ) : (
-            /* List of Matching Achievements */
-            <div className="space-y-3">
-              {!disabled && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                  <span className="text-xs font-semibold text-slate-600">
-                    {`Chọn 1 minh chứng phù hợp (${matchingAchievements.length} khả dụng):`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={openDeclarePage}
-                    className="border-accent/20 bg-accent/5 text-accent hover:bg-accent/10 hover:text-accent-strong inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition"
-                  >
-                    <Plus className="size-3.5" /> Khai báo thêm
-                  </button>
-                </div>
-              )}
-
-              {/* Tabular Table View */}
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                      <th scope="col" className="w-24 px-3 py-2.5 text-center">
-                        <span className="sr-only">Chọn</span>
-                      </th>
-                      <th scope="col" className="min-w-[200px] px-3 py-2.5">
-                        Tên thành tích
-                      </th>
-                      {dataFields.length > 0 ? (
-                        dataFields.map((field) => (
-                          <th
-                            key={field.key}
-                            scope="col"
-                            className="min-w-[120px] px-3 py-2.5 font-bold text-slate-700"
-                          >
-                            {cleanColumnLabel(field.label || field.key)}
-                            {field.required && <span className="ml-0.5 text-rose-500">*</span>}
-                          </th>
-                        ))
-                      ) : (
-                        <th
-                          scope="col"
-                          className="min-w-[140px] px-3 py-2.5 font-bold text-slate-700"
-                        >
-                          Thông tin chi tiết
-                        </th>
-                      )}
-                      <th scope="col" className="min-w-[160px] px-3 py-2.5 text-right">
-                        Tệp minh chứng
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {matchingAchievements.map((achievement) => {
-                      const selected = selectedIds.includes(achievement.id);
-                      const missingRequiredFields = selected
-                        ? getMissingRequiredFields(criterion.inputSchema, achievement)
-                        : [];
-                      const floorCheck = isAchievementBelowFloor(achievement, criterion);
-                      const isBelowFloor = floorCheck.isBelow;
-                      const effectiveScore =
-                        achievement.numericValue ??
-                        getAchievementScoreValue(achievement, floorRule?.fieldKey);
-
-                      return (
-                        <React.Fragment key={achievement.id}>
-                          <tr
-                            onClick={() => {
-                              if (isBelowFloor) {
-                                notification.warning(
-                                  `Thành tích "${achievement.title}" có điểm (${effectiveScore ?? 'chưa đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}) của tiêu chí "${criterion.name}". Không thể chọn vào hồ sơ.`,
-                                );
-                                return;
-                              }
-                              toggleSelect(achievement.id);
-                            }}
-                            className={
-                              disabled
-                                ? 'cursor-default bg-slate-50/40'
-                                : isBelowFloor
-                                  ? 'cursor-not-allowed bg-rose-50/30 text-slate-500'
-                                  : selected
-                                    ? 'bg-accent-soft/70 cursor-pointer font-medium'
-                                    : 'bg-surface cursor-pointer'
-                            }
-                          >
-                            <td
-                              className="px-3 py-3 text-center align-top"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                role="radio"
-                                aria-label={`Chọn thành tích ${achievement.title}`}
-                                aria-checked={selected}
-                                disabled={
-                                  disabled ||
-                                  isBelowFloor ||
-                                  immutableIds.includes(achievement.id) ||
-                                  selectedIds.some((id) => immutableIds.includes(id))
-                                }
-                                onClick={() => toggleSelect(achievement.id)}
-                                className="focus-visible:ring-accent inline-flex items-center justify-center rounded-full p-1 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className={`grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors ${
-                                    selected
-                                      ? 'border-accent bg-accent text-white'
-                                      : 'border-slate-300 bg-white'
-                                  }`}
-                                >
-                                  {selected && <Check className="size-3" strokeWidth={3.5} />}
-                                </span>
-                              </button>
-                            </td>
-
-                            {/* Title & Type */}
-                            <td className="px-3 py-3 align-top">
-                              <div className="space-y-0.5">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="leading-snug font-semibold text-slate-900">
-                                    {cleanAchievementTitle(
-                                      achievement.title,
-                                      achievement.numericValue,
-                                    )}
-                                  </span>
-                                  {isBelowFloor && (
-                                    <span className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                                      <AlertCircle className="size-2.5 shrink-0" />
-                                      Không đạt điểm sàn (&lt; {floorCheck.floor})
-                                    </span>
-                                  )}
-                                </div>
-                                {achievement.locked && (
-                                  <div className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-                                    <LockKeyhole aria-hidden="true" className="size-2.5" />
-                                    Đang được khóa bởi hồ sơ
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-
-                            {/* Dynamic Attribute Columns or Fallback Details */}
-                            {dataFields.length > 0 ? (
-                              dataFields.map((field) => (
-                                <td
-                                  key={field.key}
-                                  className="px-3 py-3 align-top font-medium text-slate-800"
-                                >
-                                  {resolveFieldValue(
-                                    achievement,
-                                    field,
-                                    isFloorField(field),
-                                    isBelowFloor,
-                                  )}
-                                </td>
-                              ))
-                            ) : (
-                              <td className="px-3 py-3 align-top">
-                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                  {effectiveScore !== null && effectiveScore !== undefined ? (
-                                    <span
-                                      className={`inline-block rounded px-2 py-0.5 font-semibold ${
-                                        isBelowFloor
-                                          ? 'border border-rose-200 bg-rose-100/70 text-rose-800'
-                                          : 'text-accent bg-blue-50'
-                                      }`}
-                                    >
-                                      Điểm: {effectiveScore}
-                                    </span>
-                                  ) : achievement.level ? (
-                                    <span className="text-accent inline-block rounded bg-blue-50 px-2 py-0.5 font-semibold">
-                                      Mức: {achievement.level}
-                                    </span>
-                                  ) : achievement.textValue ? (
-                                    <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-slate-700">
-                                      {achievement.textValue}
-                                    </span>
-                                  ) : null}
-
-                                  {Object.entries(achievement.attributes || {})
-                                    .filter(([k, v]) => {
-                                      if (v === null || v === undefined || v === '' || v === '—') {
-                                        return false;
-                                      }
-                                      const lower = String(v).trim().toLowerCase();
-                                      return (
-                                        lower !== 'chưa cập nhật' &&
-                                        lower !== 'null' &&
-                                        lower !== 'undefined'
-                                      );
-                                    })
-                                    .slice(0, 3)
-                                    .map(([k, v]) => (
-                                      <span
-                                        key={k}
-                                        className="inline-block rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
-                                      >
-                                        <span className="font-medium text-slate-500">
-                                          {getFieldLabel(k, achievement.achievementType)}:
-                                        </span>{' '}
-                                        {typeof v === 'number'
-                                          ? Number.isInteger(v)
-                                            ? v
-                                            : v.toFixed(2)
-                                          : Array.isArray(v)
-                                            ? v.join(', ')
-                                            : String(v)}
-                                      </span>
-                                    ))}
-
-                                  {isValidIssuer(achievement.issuer) && (
-                                    <span className="text-[11px] text-slate-500">
-                                      Cấp bởi: {achievement.issuer}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                            )}
-
-                            {/* Evidence Files & Preview */}
-                            <td className="px-3 py-3 align-top">
-                              {achievement.evidence && achievement.evidence.length > 0 ? (
-                                <div className="flex flex-col gap-1.5">
-                                  {achievement.evidence.map((ev) => (
-                                    <div
-                                      key={ev.id || ev.fileId}
-                                      className="group/file hover:border-accent inline-flex max-w-[220px] items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:bg-blue-50/40"
-                                    >
-                                      <FileText className="text-accent size-3.5 shrink-0" />
-                                      <span
-                                        className="truncate text-[11px]"
-                                        title={ev.originalName}
-                                      >
-                                        {ev.originalName}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        title="Xem trước tệp"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          void handlePreviewFile({
-                                            fileId: ev.fileId,
-                                            originalName: ev.originalName,
-                                          });
-                                        }}
-                                        disabled={loadingPreviewId === ev.fileId}
-                                        className="hover:bg-accent/10 hover:text-accent ml-auto inline-flex size-5 shrink-0 items-center justify-center rounded text-slate-400"
-                                      >
-                                        {loadingPreviewId === ev.fileId ? (
-                                          <LoaderCircle className="text-accent size-3 animate-spin" />
-                                        ) : (
-                                          <Eye className="size-3" />
-                                        )}
-                                      </button>
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-slate-400 italic">Không có tệp</span>
-                              )}
-                            </td>
-                          </tr>
-
-                          {/* Missing required fields alert sub-row */}
-                          {selected && missingRequiredFields.length > 0 && (
-                            <tr className="bg-amber-50/70">
-                              <td
-                                colSpan={dataFields.length > 0 ? 3 + dataFields.length : 4}
-                                className="px-4 py-2"
-                              >
-                                <div className="flex items-start gap-2 text-xs text-amber-900">
-                                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                                  <div>
-                                    <span className="font-semibold">
-                                      Thiếu thông tin bắt buộc theo tiêu chí:{' '}
-                                    </span>
-                                    <span>
-                                      {missingRequiredFields
-                                        .map((f) => f.label || f.key)
-                                        .join(', ')}
-                                      .{' '}
-                                    </span>
-                                    <span className="text-[11px] text-amber-800">
-                                      Vui lòng cập nhật bổ sung trong Kho thành tích trước khi nộp
-                                      đơn.
-                                    </span>
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            /* Suggestion list of matching achievements */
+            <AchievementSuggestionList
+              criterion={criterion}
+              dataFields={dataFields}
+              disabled={disabled}
+              floorRule={floorRule}
+              hasSelectedAchievement={selectedAchievements.length > 0}
+              immutableIds={immutableIds}
+              loadingPreviewId={loadingPreviewId}
+              matchingAchievements={matchingAchievements}
+              onCancelRechoose={() => setIsRechoosing(false)}
+              onDeclareNew={openDeclarePage}
+              onPreviewFile={handlePreviewFile}
+              onSelect={(id) => {
+                toggleSelect(id);
+                setIsRechoosing(false);
+              }}
+              selectedIds={selectedIds}
+            />
           )}
         </div>
       )}
