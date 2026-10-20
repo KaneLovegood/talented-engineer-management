@@ -35,61 +35,60 @@ export function ReusableCriterionCard({
           : 'border-line-strong hover:border-fg-subtle bg-white'
       }`}
     >
-      <div className="flex items-start gap-3.5 p-4">
+      <div className="flex items-start gap-3 p-3">
         <input
           type="checkbox"
           checked={checked}
           disabled={selectionDisabled}
           onChange={onToggleSelect}
           aria-label={`Chọn tiêu chí ${criterion.name}`}
-          className="accent-accent mt-1 size-4.5 shrink-0 cursor-pointer"
+          className="accent-accent mt-0.5 size-4 shrink-0 cursor-pointer"
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h4
               onClick={selectionDisabled ? undefined : onToggleSelect}
-              className="text-fg hover:text-accent cursor-pointer text-base font-bold"
+              className="text-fg hover:text-accent cursor-pointer text-sm font-bold"
             >
               {criterion.name}
             </h4>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-accent font-semibold">
-                Điểm tối đa: {criterion.maxScore} điểm
-              </span>
-              <span className="text-fg-subtle">· Trọng số {criterion.weight}</span>
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="text-accent font-semibold">{criterion.maxScore} đ</span>
+              <span className="text-fg-subtle">· w {criterion.weight}</span>
             </div>
           </div>
 
           {criterion.description ? (
-            <p className="text-fg-subtle mt-1 text-[13px] leading-4">{criterion.description}</p>
+            <p className="text-fg-subtle mt-1 line-clamp-2 text-xs leading-4">
+              {criterion.description}
+            </p>
           ) : null}
 
-          <div className="border-line mt-3 rounded-lg border bg-white/80 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-accent inline-flex items-center gap-1.5 text-xs font-semibold">
-                <BookOpenCheck aria-hidden="true" className="size-4" />
-                {groupsCount > 0 ? `${groupsCount} nhóm quy tắc chấm` : 'Quy tắc chấm'}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((prev) => !prev);
-                }}
-                className="text-accent hover:bg-accent-soft h-7 px-2 text-xs"
-              >
-                {expanded ? (
-                  <>
-                    Thu gọn <ChevronUp className="ml-1 size-3.5" />
-                  </>
-                ) : (
-                  <>
-                    Chi tiết quy tắc <ChevronDown className="ml-1 size-3.5" />
-                  </>
-                )}
-              </Button>
-            </div>
+          <div className="mt-2 flex items-center justify-between gap-2 pt-1">
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+              <BookOpenCheck aria-hidden="true" className="size-3 text-slate-500" />
+              {groupsCount > 0 ? `${groupsCount} nhóm quy tắc` : 'Quy tắc chấm'}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpanded((prev) => !prev);
+              }}
+              className="text-accent hover:bg-accent-soft h-6 px-2 text-[11px]"
+            >
+              {expanded ? (
+                <>
+                  Thu gọn <ChevronUp className="ml-1 size-3" />
+                </>
+              ) : (
+                <>
+                  Chi tiết quy tắc <ChevronDown className="ml-1 size-3" />
+                </>
+              )}
+            </Button>
           </div>
 
           {expanded ? (

@@ -178,6 +178,13 @@ export class ScoringReusable {
         .exec(),
       this.accessScope.getProgramLinkedRuleSetIds(user),
     ]);
+    const criterionCountByVersionId = new Map<string, number>();
+    for (const version of versions) {
+      const count = await this.criterionModel
+        .countDocuments({ scoringRuleSetVersionId: version._id })
+        .exec();
+      criterionCountByVersionId.set(String(version._id), count);
+    }
     const versionsBySource = new Map<string, Array<(typeof versions)[number]>>();
     for (const version of versions) {
       const items = versionsBySource.get(version.scoringRuleSetId) ?? [];
@@ -199,7 +206,14 @@ export class ScoringReusable {
             .slice(0, 1)
         : sourceVersions.filter((version) => canManage || version.status === 'PUBLISHED');
       if (reusableVersions.length) {
-        reusableSources.push(mapReusableSource(source));
+        const criterionCount = reusableVersions.reduce(
+          (sum, version) => sum + (criterionCountByVersionId.get(String(version._id)) ?? 0),
+          0,
+        );
+        if (criterionCount <= 0) {
+          continue;
+        }
+        reusableSources.push(mapReusableSource(source, criterionCount));
       }
     }
     return paginateReusableSources(reusableSources, page, limit);

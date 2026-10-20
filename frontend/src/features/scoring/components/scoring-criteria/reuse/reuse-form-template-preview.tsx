@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, FileText, Info } from 'lucide-react';
+import { AlertCircle, ExternalLink, FileText, Info, Printer, X } from 'lucide-react';
 import React, { useMemo, useRef, useState } from 'react';
 
 import { DetailSkeleton } from '@/components/ui/skeleton';
@@ -12,11 +12,13 @@ import { ruleSetFormTemplateQueryOptions } from '@/features/scoring/hooks/scorin
 interface ReuseFormTemplatePreviewProps {
   sourceRuleSetId: string;
   sourceName?: string;
+  fullPage?: boolean;
 }
 
 export function ReuseFormTemplatePreview({
   sourceRuleSetId,
   sourceName,
+  fullPage = false,
 }: ReuseFormTemplatePreviewProps) {
   const paperRef = useRef<HTMLDivElement | null>(null);
   const [isPreviewWithSample, setIsPreviewWithSample] = useState(true);
@@ -89,6 +91,65 @@ export function ReuseFormTemplatePreview({
     );
   }
 
+  if (fullPage) {
+    return (
+      <div className="space-y-4">
+        <div className="border-line bg-surface-1 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-xs shadow-xs sm:p-5">
+          <div className="flex items-center gap-3">
+            <span className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl">
+              <FileText className="size-5" />
+            </span>
+            <div>
+              <h1 className="text-fg text-sm font-bold sm:text-base">
+                {sourceName ? `Mẫu đơn xét tuyển: ${sourceName}` : 'Xem trước mẫu đơn xét tuyển'}
+              </h1>
+              <p className="text-fg-subtle mt-0.5 text-xs">
+                Mẫu gồm {blocks.length} khối nội dung · Khổ giấy chuẩn A4 (210 x 297 mm)
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="border-line text-fg hover:bg-surface-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
+              title="In hoặc lưu dạng PDF"
+            >
+              <Printer className="size-3.5" />
+              <span>In / PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.close()}
+              className="border-line text-fg hover:bg-surface-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
+              title="Đóng tab này"
+            >
+              <X className="size-3.5" />
+              <span>Đóng tab</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex justify-center rounded-2xl border border-slate-200 bg-slate-100/60 p-6 shadow-inner sm:p-10">
+          <CanvasPaper
+            activeBlockId={null}
+            blocks={blocks}
+            ctx={ctx}
+            dragOverIndex={null}
+            isPreviewWithSample={isPreviewWithSample}
+            onDragOver={() => {}}
+            onDragStart={() => {}}
+            onDrop={() => {}}
+            onPreviewChange={setIsPreviewWithSample}
+            onSelectBlock={() => {}}
+            pageGuideOffsets={[]}
+            paperRef={paperRef}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="border-line bg-surface-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs">
@@ -96,8 +157,18 @@ export function ReuseFormTemplatePreview({
           <FileText className="text-accent size-4" />
           <span className="text-fg font-medium">Mẫu đơn gồm {blocks.length} khối nội dung</span>
         </div>
-        <div className="text-fg-subtle flex items-center gap-3">
-          <span>Khổ giấy chuẩn: A4 (210 x 297 mm)</span>
+        <div className="flex items-center gap-3">
+          <span className="text-fg-subtle hidden sm:inline">Khổ giấy chuẩn: A4 (210 x 297 mm)</span>
+          <a
+            href={`/preview/form-template?sourceRuleSetId=${sourceRuleSetId}&name=${encodeURIComponent(sourceName || '')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-accent hover:border-accent inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+            title="Mở mẫu đơn trong tab mới cho rộng"
+          >
+            <span>Mở tab mới</span>
+            <ExternalLink className="size-3.5" />
+          </a>
         </div>
       </div>
 

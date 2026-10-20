@@ -86,6 +86,7 @@ export function CycleApplicationsTable({
   visibleApps,
 }: CycleApplicationsTableProps) {
   const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
+  const isUpdating = isPageLoading || reviewerAppsIsFetching || isCriteriaLoading;
   const renderTableSortIcon = (column: CycleTableSortColumn) => {
     // Cột thuộc tính so theo mã trường đang sort, cột cố định so theo chiều.
     if (column.startsWith('attr:')) {
@@ -146,11 +147,12 @@ export function CycleApplicationsTable({
 
       {/* Applications Table View (Minimalist Design Matching Programs) */}
       <div
+        aria-busy={isUpdating}
         className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
-          isPageLoading || reviewerAppsIsFetching ? 'opacity-70' : 'opacity-100'
+          isUpdating ? 'opacity-70' : 'opacity-100'
         }`}
       >
-        {(isPageLoading || reviewerAppsIsFetching) && (
+        {isUpdating && (
           <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
         )}
         {/* Danh sách cuộn dọc trong khung cố định để không phải cuộn cả
@@ -295,7 +297,12 @@ export function CycleApplicationsTable({
                     key={app.id}
                     app={app}
                     showStatusColumn={appListTab !== 'PENDING'}
-                    canReviewCriterion={canApprove && appListTab === 'PENDING' && !isCriteriaError}
+                    canReviewCriterion={
+                      canApprove &&
+                      appListTab === 'PENDING' &&
+                      !isCriteriaError &&
+                      !isCriteriaLoading
+                    }
                     canConfirmApp={canConfirmApp}
                     confirmActionLabel={confirmActionLabel}
                     criterionDisplayFields={criterionDisplayFields}

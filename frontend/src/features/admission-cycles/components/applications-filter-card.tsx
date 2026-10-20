@@ -1,6 +1,6 @@
 'use client';
 
-import { Award, Check, FileCheck, RotateCcw, Search, Users } from 'lucide-react';
+import { Check, FileCheck, RotateCcw, Search, Users } from 'lucide-react';
 import React from 'react';
 
 export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
@@ -67,7 +67,6 @@ export function ApplicationsFilterCard({
   isFilterActive,
   onResetFilters,
   activeFilterCount,
-  criterionScopeNotice = 'Lọc theo tiêu chí thực hiện ở máy chủ trên toàn bộ đợt.',
   className = '',
 }: ApplicationsFilterCardProps) {
   const hasTabs = Boolean(onActiveCycleTabChange);
@@ -129,22 +128,6 @@ export function ApplicationsFilterCard({
               >
                 {decidedCount ?? 0}
               </span>
-            </button>
-
-            {/* Tab 3: Duyệt theo tiêu chí */}
-            <button
-              type="button"
-              onClick={() => {
-                onActiveCycleTabChange?.('CRITERIA_APPRAISAL');
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                activeCycleTab === 'CRITERIA_APPRAISAL'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Award className="size-3.5" aria-hidden="true" />
-              <span>Duyệt theo tiêu chí</span>
             </button>
           </div>
 
@@ -260,10 +243,6 @@ export function ApplicationsFilterCard({
                   <span className="text-xs text-slate-400">Đang tải tiêu chí...</span>
                 )}
               </div>
-
-              {criterionFilterCode !== 'ALL' && criterionScopeNotice && (
-                <p className="mt-1 text-[11px] text-slate-400">{criterionScopeNotice}</p>
-              )}
             </div>
           )}
         </div>

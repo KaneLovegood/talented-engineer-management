@@ -57,15 +57,37 @@ export function CycleCreateSideCards({
     <div className="flex h-full flex-col gap-5 lg:col-span-5">
       {/* Card 1: Bộ tiêu chí áp dụng */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
             Bộ tiêu chí áp dụng <span className="text-rose-600">*</span>
           </h2>
+          {selectedProgram && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onRefreshOptions}
+                disabled={isRefreshing}
+                className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+              >
+                <RefreshCw
+                  className={`size-3.5 ${isRefreshing ? 'text-accent animate-spin' : ''}`}
+                />
+                Làm mới
+              </button>
+              <Link
+                href={scoringCreateHref}
+                className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+              >
+                <Plus className="size-3.5" />
+                <span>Tạo bộ mới</span>
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Criteria Content */}
         <div className="mt-3">
-          {isRefreshing ? (
+          {isRefreshing && availableVersions.length === 0 ? (
             <div className="border-accent/30 bg-accent-soft/70 rounded-xl border border-dashed p-4 text-center">
               <RefreshCw className="text-accent mx-auto size-5 animate-spin" />
               <p className="text-accent mt-2 text-xs font-bold">
@@ -119,32 +141,6 @@ export function CycleCreateSideCards({
             </div>
           ) : (
             <div className="space-y-2.5">
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-600">
-                Gợi ý {availableVersions.length} bộ tiêu chí phù hợp bên dưới — bạn có thể chọn một
-                bộ hoặc tạo bộ mới.
-              </p>
-
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={onRefreshOptions}
-                  disabled={isRefreshing}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                >
-                  <RefreshCw
-                    className={`size-3.5 ${isRefreshing ? 'text-accent animate-spin' : ''}`}
-                  />
-                  Làm mới
-                </button>
-                <Link
-                  href={scoringCreateHref}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                >
-                  <Plus className="size-3.5" />
-                  <span>Tạo bộ mới</span>
-                </Link>
-              </div>
-
               {availableVersions.length > 2 && (
                 <div className="relative">
                   <Search className="absolute top-2.5 left-2.5 size-4 text-slate-400" />

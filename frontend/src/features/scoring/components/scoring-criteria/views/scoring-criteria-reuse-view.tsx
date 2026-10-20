@@ -69,16 +69,17 @@ export function ScoringCriteriaReuseView({
       limit: 10,
     }),
   );
-  const sources = sourcesQuery.data?.items ?? [];
+  const sources = (sourcesQuery.data?.items ?? []).filter(
+    (source) => (source.criterionCount ?? 0) > 0,
+  );
   const sourcesPagination = sourcesQuery.data?.pagination;
 
-  // Tự động mở rộng bộ tiêu chí đầu tiên khi tải danh sách
+  // Mặc định thu gọn mọi bộ tiêu chí khi mới vào trang, chỉ dọn dẹp ID đang mở nếu không còn trong danh sách
   useEffect(() => {
-    if (sources.length > 0) {
-      if (!expandedSourceId || !sources.some((s) => s.id === expandedSourceId)) {
-        setExpandedSourceId(sources[0].id);
-      }
-    } else if (!sourcesQuery.isPending) {
+    if (expandedSourceId && sources.length > 0 && !sources.some((s) => s.id === expandedSourceId)) {
+      setExpandedSourceId('');
+      setActiveSourceInfo(null);
+    } else if (!sourcesQuery.isPending && sources.length === 0) {
       setExpandedSourceId('');
       setActiveSourceInfo(null);
     }
@@ -131,37 +132,47 @@ export function ScoringCriteriaReuseView({
     [],
   );
 
-  async function handleSubmit() {
+  async function handleCopySelectedCriteria(criterionIds: string[]) {
+    if (!criterionIds.length) {
+      return;
+    }
     setError(null);
     try {
-      const copied = await copyMutation.mutateAsync(copyFormTemplate ? [] : selectedCriterionIds);
-      if (copyFormTemplate) {
-        await queryClient.invalidateQueries({
-          predicate: (query) =>
-            query.queryKey[0] === 'scoring' && query.queryKey[3] === 'form-template',
-        });
-      }
+      const copied = await copyCriteria(targetVersionId, criterionIds, {});
+      await queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === 'scoring',
+      });
       await onCopied(copied.length);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
     }
   }
 
-  const totalSelected = copyFormTemplate
-    ? (activeSourceInfo?.totalCriteria ?? 0)
-    : selectedCriterionIds.length;
-  const canSubmit =
-    !copyMutation.isPending &&
-    (copyFormTemplate
-      ? Boolean(activeSourceInfo?.versionId && (activeSourceInfo?.totalCriteria ?? 0) > 0)
-      : selectedCriterionIds.length > 0);
+  async function handleCopyAllWithTemplate(sourceId: string, versionId: string) {
+    setError(null);
+    setActiveSourceInfo({ sourceId, versionId, totalCriteria: 0 });
+    setCopyFormTemplate(true);
+    try {
+      const copied = await copyCriteria(targetVersionId, [], {
+        copyFormTemplate: true,
+        sourceVersionId: versionId,
+      });
+      await queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === 'scoring' && query.queryKey[3] === 'form-template',
+      });
+      await onCopied(copied.length);
+    } catch (cause) {
+      setError(scoringErrorMessage(cause));
+    }
+  }
 
   return (
     <Page>
       <PageHeader
         backButton={<BackButton onClick={onExit} title="Quay lại danh sách tiêu chí" />}
         icon={Copy}
-        title="Dùng lại tiêu chí & Mẫu đơn"
+        title="Dùng Lại Tiêu Chí & Mẫu Đơn"
         subtitle={
           resolvedTargetRuleSet
             ? `Áp dụng vào bộ tiêu chí: ${resolvedTargetRuleSet.name} · Bản sao tiêu chí hoạt động độc lập và chỉnh sửa tự do`
@@ -248,6 +259,8 @@ export function ScoringCriteriaReuseView({
               onSelectMultipleCriteria={handleSelectMultipleCriteria}
               copyFormTemplate={copyFormTemplate}
               onSelectAsActiveSource={handleSelectAsActiveSource}
+              onCopyAllWithTemplate={handleCopyAllWithTemplate}
+              onCopySelectedCriteria={handleCopySelectedCriteria}
               isCopying={copyMutation.isPending}
             />
           ))
@@ -286,57 +299,7 @@ export function ScoringCriteriaReuseView({
         ) : null}
       </div>
 
-      {/* 3. Sticky Action Footer ở chân trang */}
-      <footer className="border-line fixed right-0 bottom-0 left-0 z-40 border-t bg-white/95 px-6 py-4 shadow-lg backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <label className="text-fg flex cursor-pointer items-start gap-3 text-xs select-none">
-            <input
-              type="checkbox"
-              checked={copyFormTemplate}
-              disabled={copyMutation.isPending || !activeSourceInfo?.versionId}
-              onChange={(e) => setCopyFormTemplate(e.target.checked)}
-              className="accent-accent mt-0.5 size-4 shrink-0"
-            />
-            <div>
-              <span className="text-fg font-bold">Sao chép cả mẫu đơn xét tuyển</span>
-              <span className="text-fg-subtle block text-xs">
-                Khi bật, áp dụng toàn bộ tiêu chí của phiên bản đang mở và thay mẫu đơn hiện tại
-                bằng bản sao mẫu nguồn.
-              </span>
-            </div>
-          </label>
-
-          <div className="flex shrink-0 items-center justify-end gap-3">
-            <span className="text-fg-subtle mr-2 text-xs font-semibold">
-              {copyFormTemplate
-                ? `Đã chọn: Toàn bộ tiêu chí & mẫu đơn`
-                : `Đã chọn: ${totalSelected} tiêu chí`}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={copyMutation.isPending}
-              onClick={onExit}
-              className="border-line-strong h-10 px-5 text-xs font-semibold"
-            >
-              Hủy
-            </Button>
-            <Button
-              type="button"
-              disabled={!canSubmit}
-              onClick={() => void handleSubmit()}
-              className="bg-accent hover:bg-accent-strong h-10 px-6 text-xs font-semibold text-white shadow-xs disabled:opacity-50"
-            >
-              {copyMutation.isPending ? (
-                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-              ) : (
-                <Copy aria-hidden="true" className="size-4" />
-              )}
-              Sao chép
-            </Button>
-          </div>
-        </div>
-      </footer>
+      {/* Đã xoá thanh footer cố định theo góp ý thiết kế */}
     </Page>
   );
 }
