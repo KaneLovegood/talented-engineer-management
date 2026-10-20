@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 import { REUSABLE_SOURCE_KINDS } from '../scoring.types';
 
@@ -24,4 +24,8 @@ export class ListReusableSourcesQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+
+  @IsOptional()
+  @IsUUID('7')
+  excludeRuleSetId?: string;
 }

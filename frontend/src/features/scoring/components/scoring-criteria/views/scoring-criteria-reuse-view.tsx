@@ -41,6 +41,7 @@ export function ScoringCriteriaReuseView({
     enabled: Boolean(targetRuleSetId && !targetRuleSet),
   });
   const resolvedTargetRuleSet = targetRuleSet ?? ruleSetQuery.data ?? null;
+  const currentTargetRuleSetId = targetRuleSet?.id ?? targetRuleSetId ?? resolvedTargetRuleSet?.id;
 
   const [sourceKind, setSourceKind] = useState<ReusableSourceKind>('SYSTEM');
   const [search, setSearch] = useState('');
@@ -67,10 +68,11 @@ export function ScoringCriteriaReuseView({
       search: debouncedSearch,
       page: sourcePage,
       limit: 10,
+      excludeRuleSetId: currentTargetRuleSetId,
     }),
   );
   const sources = (sourcesQuery.data?.items ?? []).filter(
-    (source) => (source.criterionCount ?? 0) > 0,
+    (source) => (source.criterionCount ?? 0) > 0 && source.id !== currentTargetRuleSetId,
   );
   const sourcesPagination = sourcesQuery.data?.pagination;
 

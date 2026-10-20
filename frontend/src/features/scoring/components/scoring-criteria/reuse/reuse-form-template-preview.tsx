@@ -31,6 +31,20 @@ export function ReuseFormTemplatePreview({
   const template = templateQuery.data?.applicationFormTemplate;
   const blocks = useMemo(() => template?.blocks ?? [], [template?.blocks]);
 
+  const handleCloseTab = () => {
+    window.close();
+    // Fallback nếu trình duyệt chặn window.close() (tab được mở trực tiếp hoặc đã reload)
+    setTimeout(() => {
+      if (!window.closed) {
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.href = '/dashboard/scoring';
+        }
+      }
+    }, 150);
+  };
+
   const ctx: BlockRenderCtx = useMemo(
     () => ({
       criteriaMode: false,
@@ -120,9 +134,9 @@ export function ReuseFormTemplatePreview({
             </button>
             <button
               type="button"
-              onClick={() => window.close()}
+              onClick={handleCloseTab}
               className="border-line text-fg hover:bg-surface-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
-              title="Đóng tab này"
+              title="Đóng tab này hoặc quay lại"
             >
               <X className="size-3.5" />
               <span>Đóng tab</span>
@@ -159,16 +173,20 @@ export function ReuseFormTemplatePreview({
         </div>
         <div className="flex items-center gap-3">
           <span className="text-fg-subtle hidden sm:inline">Khổ giấy chuẩn: A4 (210 x 297 mm)</span>
-          <a
-            href={`/preview/form-template?sourceRuleSetId=${sourceRuleSetId}&name=${encodeURIComponent(sourceName || '')}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-accent hover:border-accent inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+          <button
+            type="button"
+            onClick={() => {
+              window.open(
+                `/preview/form-template?sourceRuleSetId=${sourceRuleSetId}&name=${encodeURIComponent(sourceName || '')}`,
+                '_blank',
+              );
+            }}
+            className="hover:text-accent hover:border-accent inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
             title="Mở mẫu đơn trong tab mới cho rộng"
           >
             <span>Mở tab mới</span>
             <ExternalLink className="size-3.5" />
-          </a>
+          </button>
         </div>
       </div>
 

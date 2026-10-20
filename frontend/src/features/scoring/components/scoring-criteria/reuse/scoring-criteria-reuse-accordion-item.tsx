@@ -1,16 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  BookOpenCheck,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  FileSpreadsheet,
-  FileText,
-  Layers,
-  LoaderCircle,
-} from 'lucide-react';
+import { BookOpenCheck, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -23,7 +14,6 @@ import {
 import type { ReusableSourceSummary } from '@/features/scoring/types/scoring.types';
 
 import { ReusableCriteriaTable } from './reusable-criteria-table';
-import { ReuseFormTemplatePreview } from './reuse-form-template-preview';
 
 const TEMPLATE_KIND_LABELS: Record<string, { label: string; className: string }> = {
   ADMISSION: {
@@ -70,7 +60,6 @@ export function ScoringCriteriaReuseAccordionItem({
   isCopying,
 }: ScoringCriteriaReuseAccordionItemProps) {
   const [selectedVersionId, setSelectedVersionId] = useState('');
-  const [activeTab, setActiveTab] = useState<'criteria' | 'template'>('criteria');
   const [criteriaPage, setCriteriaPage] = useState(1);
 
   const versionsQuery = useQuery(
@@ -209,137 +198,74 @@ export function ScoringCriteriaReuseAccordionItem({
       {/* 2. Nội dung mở rộng khi sổ xuống */}
       {isExpanded && (
         <div className="border-line space-y-4 border-t bg-slate-50/50 p-4 sm:p-6">
-          {/* Tabs chuyển đổi giữa Tiêu chí và Mẫu đơn */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="border-line bg-surface-2 flex items-center rounded-xl border p-1">
-              <button
-                type="button"
-                onClick={() => setActiveTab('criteria')}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
-                  activeTab === 'criteria'
-                    ? 'text-accent bg-white shadow-xs'
-                    : 'text-fg-subtle hover:text-fg'
-                }`}
+          {/* Danh sách tiêu chí */}
+          <div>
+            {criteriaQuery.isPending && !criteria.length ? (
+              <DetailSkeleton label="Đang tải danh sách tiêu chí..." />
+            ) : criteriaQuery.error ? (
+              <p
+                role="alert"
+                className="text-danger bg-danger-soft rounded-xl p-4 text-xs font-medium"
               >
-                <FileSpreadsheet className="size-4" />
-                <span>Danh sách tiêu chí</span>
-                {criteriaPagination?.total ? (
-                  <span className="bg-accent-soft text-accent rounded-full px-2 py-0.5 text-[11px] font-bold">
-                    {criteriaPagination.total}
-                  </span>
+                {scoringErrorMessage(criteriaQuery.error)}
+              </p>
+            ) : criteria.length > 0 ? (
+              <div className="space-y-3">
+                <ReusableCriteriaTable
+                  criteria={criteria}
+                  selectedCriterionIds={selectedCriterionIds}
+                  copyFormTemplate={copyFormTemplate}
+                  selectionDisabled={copyFormTemplate || isCopying}
+                  isCopying={isCopying}
+                  onToggleSelectCriterion={onToggleSelectCriterion}
+                  onSelectMultipleCriteria={onSelectMultipleCriteria}
+                  onCopySelectedCriteria={onCopySelectedCriteria}
+                  onCopyAllWithTemplate={
+                    selectedVersionId
+                      ? () => onCopyAllWithTemplate?.(source.id, selectedVersionId)
+                      : undefined
+                  }
+                  previewUrl={`/preview/form-template?sourceRuleSetId=${source.id}&name=${encodeURIComponent(source.name)}`}
+                />
+
+                {/* Phân trang danh sách tiêu chí */}
+                {criteriaPagination && criteriaPagination.totalPages > 1 ? (
+                  <div className="border-line text-fg-subtle flex items-center justify-between border-t pt-3 text-xs">
+                    <span>
+                      Trang {criteriaPagination.page} / {criteriaPagination.totalPages} (
+                      {criteriaPagination.total} tiêu chí)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!criteriaPagination.hasPreviousPage || criteriaQuery.isFetching}
+                        onClick={() => setCriteriaPage((p) => Math.max(1, p - 1))}
+                        className="h-7.5 px-3 text-xs"
+                      >
+                        Trang trước
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!criteriaPagination.hasNextPage || criteriaQuery.isFetching}
+                        onClick={() => setCriteriaPage((p) => p + 1)}
+                        className="h-7.5 px-3 text-xs"
+                      >
+                        Trang sau
+                      </Button>
+                    </div>
+                  </div>
                 ) : null}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('template')}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
-                  activeTab === 'template'
-                    ? 'text-accent bg-white shadow-xs'
-                    : 'text-fg-subtle hover:text-fg'
-                }`}
-              >
-                <FileText className="size-4" />
-                <span>Xem thử mẫu đơn</span>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                  Chuẩn A4
-                </span>
-              </button>
-            </div>
-
-            {activeTab === 'template' && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isCopying || !selectedVersionId}
-                onClick={() => onCopyAllWithTemplate?.(source.id, selectedVersionId)}
-                className="border-line text-accent hover:bg-accent-soft h-8 text-xs font-semibold whitespace-normal"
-              >
-                {isCopying ? (
-                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-                ) : (
-                  <Copy aria-hidden="true" className="size-4" />
-                )}
-                Sao chép mẫu đơn & toàn bộ tiêu chí
-              </Button>
+              </div>
+            ) : (
+              <div className="border-line text-fg-subtle rounded-xl border border-dashed bg-white p-8 text-center text-xs">
+                Bộ tiêu chí này chưa có tiêu chí để sao chép.
+              </div>
             )}
           </div>
-
-          {/* Tab 1: Danh sách tiêu chí */}
-          {activeTab === 'criteria' && (
-            <div>
-              {criteriaQuery.isPending && !criteria.length ? (
-                <DetailSkeleton label="Đang tải danh sách tiêu chí..." />
-              ) : criteriaQuery.error ? (
-                <p
-                  role="alert"
-                  className="text-danger bg-danger-soft rounded-xl p-4 text-xs font-medium"
-                >
-                  {scoringErrorMessage(criteriaQuery.error)}
-                </p>
-              ) : criteria.length > 0 ? (
-                <div className="space-y-3">
-                  <ReusableCriteriaTable
-                    criteria={criteria}
-                    selectedCriterionIds={selectedCriterionIds}
-                    copyFormTemplate={copyFormTemplate}
-                    selectionDisabled={copyFormTemplate || isCopying}
-                    isCopying={isCopying}
-                    onToggleSelectCriterion={onToggleSelectCriterion}
-                    onSelectMultipleCriteria={onSelectMultipleCriteria}
-                    onCopySelectedCriteria={onCopySelectedCriteria}
-                    onCopyAllWithTemplate={
-                      selectedVersionId
-                        ? () => onCopyAllWithTemplate?.(source.id, selectedVersionId)
-                        : undefined
-                    }
-                  />
-
-                  {/* Phân trang danh sách tiêu chí */}
-                  {criteriaPagination && criteriaPagination.totalPages > 1 ? (
-                    <div className="border-line text-fg-subtle flex items-center justify-between border-t pt-3 text-xs">
-                      <span>
-                        Trang {criteriaPagination.page} / {criteriaPagination.totalPages} (
-                        {criteriaPagination.total} tiêu chí)
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!criteriaPagination.hasPreviousPage || criteriaQuery.isFetching}
-                          onClick={() => setCriteriaPage((p) => Math.max(1, p - 1))}
-                          className="h-7.5 px-3 text-xs"
-                        >
-                          Trang trước
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!criteriaPagination.hasNextPage || criteriaQuery.isFetching}
-                          onClick={() => setCriteriaPage((p) => p + 1)}
-                          className="h-7.5 px-3 text-xs"
-                        >
-                          Trang sau
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="border-line text-fg-subtle rounded-xl border border-dashed bg-white p-8 text-center text-xs">
-                  Bộ tiêu chí này chưa có tiêu chí để sao chép.
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Tab 2: Xem thử mẫu đơn */}
-          {activeTab === 'template' && (
-            <ReuseFormTemplatePreview sourceRuleSetId={source.id} sourceName={source.name} />
-          )}
         </div>
       )}
     </article>

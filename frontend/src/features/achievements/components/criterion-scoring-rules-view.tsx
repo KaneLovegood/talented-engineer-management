@@ -22,6 +22,7 @@ import type {
   ActiveCycleCriterion,
 } from '@/features/achievements/types/achievement.types';
 import type { ScoringGroup, ScoringMethod } from '@/features/scoring/types/scoring.types';
+import { formatMatrixAxisLabel } from '@/features/scoring/utils/format-matrix-axis';
 
 const FIELD_TYPE_LABELS: Record<string, string> = {
   date: 'Ngày tháng',
@@ -73,22 +74,6 @@ function formatTierCondition(t: {
     return `Đạt ${t.maxInclusive ? '≤ ' : '< '}${max}`;
   }
   return 'Mọi giá trị khác';
-}
-
-function formatAxisLabel(axis: { max?: number; min?: number; optionValue?: string }): string {
-  if (axis.optionValue) {
-    return axis.optionValue;
-  }
-  if (axis.min !== undefined && axis.max !== undefined) {
-    return `${axis.min} – ${axis.max}`;
-  }
-  if (axis.min !== undefined) {
-    return `≥ ${axis.min}`;
-  }
-  if (axis.max !== undefined) {
-    return `≤ ${axis.max}`;
-  }
-  return 'Khác';
 }
 
 function formatValidationBounds(val?: {
@@ -316,8 +301,8 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
 
                   <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {(group.matrix ?? []).map((cell, cIdx) => {
-                      const rowText = formatAxisLabel(cell.row);
-                      const colText = formatAxisLabel(cell.column);
+                      const rowText = formatMatrixAxisLabel(cell.row);
+                      const colText = formatMatrixAxisLabel(cell.column);
                       const score = Number(cell.score) || 0;
                       return (
                         <div
