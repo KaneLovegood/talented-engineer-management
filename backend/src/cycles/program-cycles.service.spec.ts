@@ -103,6 +103,9 @@ function createService(options?: {
   proposal?: any;
   ruleSetTemplateKind?: string | null;
   versionStatus?: string;
+  notificationsService?: {
+    notifyCycleOpened?: jest.Mock;
+  };
 }) {
   const now = new Date('2026-09-01T00:00:00.000Z');
   const cycle = {
@@ -282,6 +285,7 @@ function createService(options?: {
     {} as never,
     enrollmentModel as never,
     { countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)) } as never,
+    options?.notificationsService as never,
   );
   return Object.assign(service, {
     testModels: {
@@ -293,6 +297,7 @@ function createService(options?: {
       cycleModel,
       enrollmentModel,
       auditModel,
+      notificationsService: options?.notificationsService,
     },
   });
 }
@@ -618,6 +623,16 @@ describe('ProgramCyclesService', () => {
     expect(result).toMatchObject({ status: 'ENDED', endReason: 'MANUAL' });
     expect(enrollmentsService.applyAdmissionOutcomes).not.toHaveBeenCalled();
     expect(service.testModels.applicationModel.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('dispatches cycle opened notification when cycle is opened', async () => {
+    const notifyCycleOpened = jest.fn().mockResolvedValue(undefined);
+    const service = createService({
+      cycleStatus: 'DRAFT',
+      notificationsService: { notifyCycleOpened },
+    });
+    await service.updateStatus(manager, cycleId, 'IN_PROGRESS');
+    expect(notifyCycleOpened).toHaveBeenCalledWith(cycleId);
   });
 
   it('pauses intake without creating another lifecycle status', async () => {

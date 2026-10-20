@@ -67,7 +67,6 @@ export function ApplicationsFilterCard({
   isFilterActive,
   onResetFilters,
   activeFilterCount,
-  criterionScopeNotice = 'Lọc theo tiêu chí thực hiện ở máy chủ trên toàn bộ đợt.',
   className = '',
 }: ApplicationsFilterCardProps) {
   const hasTabs = Boolean(onActiveCycleTabChange);
@@ -244,10 +243,6 @@ export function ApplicationsFilterCard({
                   <span className="text-xs text-slate-400">Đang tải tiêu chí...</span>
                 )}
               </div>
-
-              {criterionFilterCode !== 'ALL' && criterionScopeNotice && (
-                <p className="mt-1 text-[11px] text-slate-400">{criterionScopeNotice}</p>
-              )}
             </div>
           )}
         </div>

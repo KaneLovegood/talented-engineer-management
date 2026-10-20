@@ -14,6 +14,7 @@ import type { AchievementFileStorageService } from '../../achievements/services/
 import type { AuthUser } from '../../auth/auth.types';
 import type { EnrollmentProgressionHistoryDocument } from '../../enrollments/schemas/enrollment-progression-history.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
+import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../default-application-template';
 import type { CreateCycleDto } from '../dto/create-cycle.dto';
@@ -39,6 +40,7 @@ export class CycleMutations {
     private readonly audit: CycleAudit,
     private readonly criteriaScope: CycleCriteriaScope,
     private readonly lifecycle: CycleLifecycle,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async createCycle(user: AuthUser, dto: CreateCycleDto) {
@@ -107,11 +109,15 @@ export class CycleMutations {
     } finally {
       await session.endSession();
     }
+    if (created?.status === 'IN_PROGRESS' && this.notificationsService) {
+      void this.notificationsService.notifyCycleOpened(created._id).catch(() => {});
+    }
     return mapCycle(created!);
   }
 
   async updateCycle(user: AuthUser, cycleId: string, dto: UpdateCycleDto) {
     const cycle = await this.access.requireManagedCycle(user, cycleId);
+    const initialStatus = cycle.status;
     const requestedStatus = dto.status;
     const isReplacingCriteria =
       Boolean(dto.scoringRuleSetVersionId) &&
@@ -283,6 +289,11 @@ export class CycleMutations {
       throw error;
     } finally {
       await session.endSession();
+    }
+    const wasInProgress = initialStatus === 'IN_PROGRESS';
+    const isNowInProgress = requestedStatus === 'IN_PROGRESS';
+    if (!wasInProgress && isNowInProgress && this.notificationsService) {
+      void this.notificationsService.notifyCycleOpened(cycleId).catch(() => {});
     }
     return mapCycle(updated!);
   }

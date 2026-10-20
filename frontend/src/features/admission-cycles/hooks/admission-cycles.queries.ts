@@ -64,6 +64,7 @@ export const cycleCreationOptionsQueryOptions = (
 ) =>
   queryOptions({
     enabled,
+    placeholderData: keepPreviousData,
     queryFn: () => getCycleCreationOptions(params),
     queryKey: admissionCycleQueryKeys.creationOptions(params),
     staleTime: 30_000,
