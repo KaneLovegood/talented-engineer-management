@@ -571,8 +571,7 @@ export function ProgramClassDetailView() {
                   {/* Ban Giám hiệu */}
                   {isSchoolLeadership && (
                     <>
-                      {(proposalStatus === 'SUBMITTED_TO_RECTOR' ||
-                        proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS') && (
+                      {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
                         <>
                           <Button
                             type="button"
@@ -596,6 +595,18 @@ export function ProgramClassDetailView() {
                             Yêu cầu điều chỉnh
                           </Button>
                         </>
+                      )}
+                      {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled
+                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
+                          title="Đang chờ Phòng Đào tạo thẩm định và trình lên Ban Giám hiệu"
+                        >
+                          <Clock className="mr-1.5 size-4 text-amber-600" />
+                          Chờ PĐT thẩm định
+                        </Button>
                       )}
                     </>
                   )}

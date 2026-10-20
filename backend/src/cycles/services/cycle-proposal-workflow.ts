@@ -197,6 +197,13 @@ export class CycleProposalWorkflow {
           'Chỉ Ban Giám hiệu mới có quyền phê duyệt danh sách trúng tuyển.',
         );
       }
+      if (cycle.proposal?.status !== 'SUBMITTED_TO_RECTOR') {
+        throw new BadRequestException({
+          code: 'PROPOSAL_NOT_SUBMITTED_TO_RECTOR',
+          message:
+            'Dự thảo phải được Phòng Đào tạo thẩm định và trình lên Ban Giám hiệu trước khi phê duyệt.',
+        });
+      }
     } else if (!isLeadership && !isAcademicAffairs) {
       throw new ForbiddenException(
         'Chỉ Ban Giám hiệu hoặc Phòng Đào tạo mới có quyền yêu cầu điều chỉnh danh sách.',
