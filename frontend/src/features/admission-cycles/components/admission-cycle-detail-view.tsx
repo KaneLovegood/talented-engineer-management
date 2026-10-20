@@ -52,7 +52,6 @@ import {
   admissionCycleQueryOptions,
   cycleCreationOptionsQueryOptions,
   cycleEndSummaryQueryOptions,
-  cycleRosterPreviewQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   type AdmissionCycleStatus,
@@ -65,6 +64,35 @@ import { programsQueryOptions } from '@/features/programs/hooks/programs.queries
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import { notification } from '@/lib/notification';
 import { cn, formatDateTime, toLocalDatetimeString } from '@/lib/utils';
+
+function formatProgramDisplayName(
+  program?: { name: string; entryCohortCode?: string; majorCode?: string } | null,
+  fallbackId?: string,
+): string {
+  if (!program) {
+    return fallbackId || '—';
+  }
+
+  const cohort = program.entryCohortCode?.trim();
+  const cohortNum = cohort?.replace(/^K/i, '');
+  const nameLower = program.name.toLowerCase();
+
+  const alreadyHasCohort = Boolean(
+    cohort &&
+    (nameLower.includes(cohort.toLowerCase()) ||
+      (cohortNum && nameLower.includes(`k${cohortNum.toLowerCase()}`))),
+  );
+
+  if (alreadyHasCohort) {
+    return program.name;
+  }
+
+  if (cohort) {
+    return `${program.name} (${cohort})`;
+  }
+
+  return program.name;
+}
 
 interface AdmissionCycleDetailViewProps {
   initialEditMode?: boolean;
@@ -106,13 +134,6 @@ export function AdmissionCycleDetailView({
   const selectedProgramOption = cycleOptions.find((opt) => opt.id === cycle?.programId);
   const availableScoringVersions = selectedProgramOption?.scoringRuleSetVersions ?? [];
 
-  const rosterPreviewQuery = useQuery(
-    cycleRosterPreviewQueryOptions(
-      cycle?.programId ?? '',
-      isRosterCycle && cycle?.status === 'DRAFT',
-    ),
-  );
-
   // Tổng số hồ sơ của đợt do server đếm (đã loại bản nháp), không tải list.
   const applicationCount = reviewerAppsCountQuery.data?.total ?? 0;
 
@@ -141,6 +162,18 @@ export function AdmissionCycleDetailView({
 
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+
+  const isDraftStartPast = useMemo(() => {
+    if (cycle?.status !== 'DRAFT') {
+      return false;
+    }
+    const targetDate = isEditing ? startDate : cycle.applicationStartAt;
+    if (!targetDate) {
+      return false;
+    }
+    const time = new Date(targetDate).getTime();
+    return !isNaN(time) && time < Date.now();
+  }, [cycle?.status, cycle?.applicationStartAt, isEditing, startDate]);
 
   // Sync state when cycle loads
   useEffect(() => {
@@ -325,6 +358,10 @@ export function AdmissionCycleDetailView({
       notification.error('Vui lòng kiểm tra lại khung thời gian.');
       return;
     }
+    if (cycle.status === 'DRAFT' && start < Date.now() - 60000) {
+      notification.error('Thời gian bắt đầu không được ở trong quá khứ.');
+      return;
+    }
     if (start >= end) {
       notification.error('Thời gian bắt đầu phải trước thời gian kết thúc.');
       return;
@@ -427,18 +464,16 @@ export function AdmissionCycleDetailView({
                   {isEditing ? 'Chỉnh sửa đợt xét duyệt' : 'Chi tiết đợt xét duyệt'}
                 </h1>
                 {isEditing ? (
-                  <div className="flex flex-col gap-0.5">
-                    <label
-                      className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase"
-                      htmlFor="cycle-status"
-                    >
+                  <div className="flex items-center">
+                    <label htmlFor="cycle-status" className="sr-only">
                       Trạng thái
                     </label>
                     <select
                       id="cycle-status"
+                      aria-label="Trạng thái"
                       value={status}
                       onChange={(e) => setStatus(e.target.value as AdmissionCycleStatus)}
-                      className="focus:border-accent focus:ring-accent h-8 rounded-full border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:ring-1"
+                      className="focus:border-accent focus:ring-accent h-7 cursor-pointer rounded-full border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:ring-1"
                     >
                       {statusOptions.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -591,11 +626,7 @@ export function AdmissionCycleDetailView({
           <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
             {/* Left Column: Thông tin cơ bản (7 cols) */}
             <div className="flex h-full flex-col lg:col-span-7">
-              <div
-                className={`flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6 ${
-                  isRosterCycle && program ? '' : 'h-full'
-                }`}
-              >
+              <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
                 <div>
                   <div className="flex items-center justify-between">
                     <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
@@ -606,40 +637,19 @@ export function AdmissionCycleDetailView({
                   <div className="mt-4 space-y-4 sm:space-y-4.5">
                     {/* Row 1: Chương trình & Loại đợt */}
                     <div className="grid gap-4 sm:grid-cols-3">
-                      <div
-                        className={
-                          isRosterCycle ? 'min-w-0 sm:col-span-1' : 'min-w-0 sm:col-span-2'
-                        }
-                      >
-                        <div className="flex items-center justify-between">
-                          <label
-                            className="block text-xs font-semibold text-slate-700 uppercase"
-                            htmlFor="cycle-program"
-                          >
-                            ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
-                          </label>
-                          {cycle.programId && (
-                            <Link
-                              href={`/dashboard/programs/${cycle.programId}`}
-                              className="text-accent hover:text-accent-strong inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-                            >
-                              <span>Đi đến chương trình</span>
-                              <ExternalLink className="size-3" />
-                            </Link>
-                          )}
-                        </div>
+                      <div className="min-w-0 sm:col-span-2">
+                        <label
+                          className="block text-xs font-semibold text-slate-700 uppercase"
+                          htmlFor="cycle-program"
+                        >
+                          ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
+                        </label>
                         <div
-                          title={
-                            program
-                              ? `${program.name} (${program.entryCohortCode})`
-                              : cycle.programId
-                          }
+                          title={formatProgramDisplayName(program, cycle.programId)}
                           className="bg-bg mt-1.5 flex h-10 min-w-0 items-center justify-between rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800"
                         >
                           <span className="truncate">
-                            {program
-                              ? `${program.name} (${program.entryCohortCode})`
-                              : cycle.programId}
+                            {formatProgramDisplayName(program, cycle.programId)}
                           </span>
                           {cycle.programId && (
                             <Link
@@ -823,45 +833,6 @@ export function AdmissionCycleDetailView({
                         </div>
                       )}
                     </div>
-
-                    {/* Roster Preview (chỉ khi là đợt Roster) */}
-                    {isRosterCycle && program && (
-                      <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 text-xs sm:text-sm">
-                        <div className="text-accent flex items-center gap-2 font-bold">
-                          <Users className="size-4" />
-                          Danh sách sinh viên được xét duyệt
-                          {!rosterPreviewQuery.isPending &&
-                            ` (${rosterPreviewQuery.data?.length ?? 0})`}
-                        </div>
-                        {rosterPreviewQuery.isPending ? (
-                          <p className="mt-1.5 text-slate-600">Đang tải danh sách sinh viên...</p>
-                        ) : rosterPreviewQuery.isError ? (
-                          <p className="mt-1.5 text-rose-700">
-                            Không tải được danh sách sinh viên.
-                          </p>
-                        ) : (rosterPreviewQuery.data?.length ?? 0) === 0 ? (
-                          <p className="mt-1.5 text-amber-800">
-                            Chương trình chưa có sinh viên đang học.
-                          </p>
-                        ) : (
-                          <ul className="mt-2.5 max-h-32 space-y-1.5 overflow-y-auto pr-1">
-                            {rosterPreviewQuery.data?.map((entry) => (
-                              <li
-                                key={entry.enrollmentId}
-                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700"
-                              >
-                                <span className="truncate font-medium">
-                                  {entry.studentName ?? entry.studentId}
-                                </span>
-                                <span className="shrink-0 font-mono text-[11px] text-slate-500">
-                                  {entry.studentCode ?? '—'}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
@@ -1016,9 +987,27 @@ export function AdmissionCycleDetailView({
               {/* Card 2: Khung thời gian tổ chức đợt */}
               <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
                 <div>
-                  <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
-                    Khung thời gian tổ chức đợt
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
+                      Khung thời gian tổ chức đợt
+                    </h2>
+                    {isDraftStartPast && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                        <AlertCircle className="size-3.5 shrink-0 text-amber-600" />
+                        Đã quá giờ bắt đầu dự kiến
+                      </span>
+                    )}
+                  </div>
+
+                  {isDraftStartPast && (
+                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900">
+                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                      <span>
+                        Thời gian bắt đầu dự kiến đã qua. Vui lòng cập nhật lại thời gian bắt đầu
+                        khi kích hoạt.
+                      </span>
+                    </div>
+                  )}
 
                   <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
                     <div>
@@ -1033,6 +1022,9 @@ export function AdmissionCycleDetailView({
                           id="cycle-start"
                           type="datetime-local"
                           value={startDate}
+                          min={
+                            cycle.status === 'DRAFT' ? toLocalDatetimeString(new Date()) : undefined
+                          }
                           onChange={(e) => setStartDate(e.target.value)}
                           className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                         />
@@ -1116,7 +1108,9 @@ export function AdmissionCycleDetailView({
           description={
             pendingEditPayload
               ? `Trạng thái: ${ADMISSION_CYCLE_STATUS_LABELS[cycle.status]} → ${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!]}. Các thay đổi khác của đợt cũng sẽ được lưu cùng lúc.`
-              : `Bạn có chắc chắn muốn chuyển trạng thái đợt xét tuyển sang "${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!] || statusTarget}"?`
+              : statusTarget === 'IN_PROGRESS' && isDraftStartPast
+                ? `Thời gian bắt đầu dự kiến của đợt đã qua (${formatDateTime(cycle.applicationStartAt)}). Bạn có chắc chắn muốn kích hoạt bắt đầu đợt ngay bây giờ không? Khung thời gian có thể cần được cập nhật lại.`
+                : `Bạn có chắc chắn muốn chuyển trạng thái đợt xét tuyển sang "${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!] || statusTarget}"?`
           }
           confirmText={pendingEditPayload ? 'Lưu thay đổi' : 'Xác nhận chuyển'}
           cancelText="Hủy"

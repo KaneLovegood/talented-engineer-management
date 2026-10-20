@@ -296,6 +296,22 @@ export class EnrollmentsRepository {
       .exec();
   }
 
+  async promoteEnrollment(
+    enrollment: ProgramEnrollmentDocument,
+    nextKstnYear: number,
+    session?: ClientSession,
+  ) {
+    enrollment.currentKstnYear = nextKstnYear;
+    if (typeof (enrollment as any).save === 'function') {
+      await enrollment.save({ session });
+    } else if (enrollment._id) {
+      await this.enrollmentModel
+        .findByIdAndUpdate(enrollment._id, { currentKstnYear: nextKstnYear }, { session })
+        .exec();
+    }
+    return enrollment;
+  }
+
   findProgression(
     enrollmentId: string,
     cycleId: string,

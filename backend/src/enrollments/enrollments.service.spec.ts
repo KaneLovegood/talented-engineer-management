@@ -165,6 +165,11 @@ class InMemoryProgressionRepository extends InMemoryEnrollmentsRepository {
     return enrollment;
   }
 
+  async promoteEnrollment(enrollment: Record<string, unknown>, nextKstnYear: number) {
+    enrollment.currentKstnYear = nextKstnYear;
+    return enrollment;
+  }
+
   async completeEnrollmentById(enrollmentId: string) {
     const enrollment = await this.findEnrollmentById(enrollmentId);
     if (enrollment) {
@@ -309,7 +314,7 @@ describe('EnrollmentsService', () => {
     });
   });
 
-  it('records a roster promotion without changing class or KSTN-year history', async () => {
+  it('records a roster promotion and increments KSTN year', async () => {
     const repository = new InMemoryProgressionRepository();
     const service = new EnrollmentsService(repository as never);
 
@@ -323,17 +328,17 @@ describe('EnrollmentsService', () => {
 
     expect(repository.enrollments[0]).toMatchObject({
       classId: 'class-a',
-      currentKstnYear: 1,
+      currentKstnYear: 2,
       status: 'ACTIVE',
     });
     expect(repository.progressionHistory[0]).toMatchObject({
-      fromKstnYear: null,
+      fromKstnYear: 1,
       result: 'PROMOTED',
-      toKstnYear: null,
+      toKstnYear: 2,
     });
   });
 
-  it('keeps the enrollment year unchanged for a published promotion result', async () => {
+  it('increments the enrollment year for a published promotion result', async () => {
     const repository = new InMemoryProgressionRepository();
     const service = new EnrollmentsService(repository as never);
     const input = {
@@ -349,16 +354,16 @@ describe('EnrollmentsService', () => {
     await service.applyPublishedOutcome(input as never);
     await service.applyPublishedOutcome(input as never);
 
-    expect(repository.enrollments[0]).toMatchObject({ currentKstnYear: 1, status: 'ACTIVE' });
+    expect(repository.enrollments[0]).toMatchObject({ currentKstnYear: 2, status: 'ACTIVE' });
     expect(repository.progressionHistory).toEqual([
       {
         cycleId: '01991f90-5f6b-7000-8000-000000000005',
         decidedByUserId: '01991f90-5f6b-7000-8000-000000000099',
         effectiveAt: new Date('2027-08-31T00:00:00.000Z'),
         enrollment: repository.enrollments[0],
-        fromKstnYear: null,
+        fromKstnYear: 1,
         result: 'PROMOTED',
-        toKstnYear: null,
+        toKstnYear: 2,
       },
     ]);
   });

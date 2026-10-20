@@ -28,43 +28,40 @@ export function ApplicationFormCriterionList({
   if (inline) {
     return (
       <section className="min-w-0 leading-relaxed">
-        <div className="flex items-baseline gap-1">
-          <h3
-            className="shrink-0 font-normal text-slate-900"
-            style={{ fontFamily: 'inherit', fontSize: 'inherit' }}
-          >
-            {sectionLabel}
-            {!sectionLabel.trimEnd().endsWith(':') ? ':' : ''}
-          </h3>
-          <div className="min-w-0">
-            {items.map((item, itemIndex) => (
-              <span key={item.code} className="inline min-w-0">
-                {itemIndex > 0 && ', '}
-                {(showItemTitles || item.fields.length === 0) && (
-                  <span className="font-normal text-slate-900">
-                    {item.name}
-                    {item.fields.length > 0 ? ': ' : ''}
-                  </span>
-                )}
-                {item.fields.length > 0 && (
-                  <dl className="inline min-w-0">
-                    {item.fields.map((field, index) => (
-                      <div key={field.key} className="inline min-w-0 break-words">
-                        {index > 0 && ', '}
-                        {!hiddenFieldLabels?.[item.code.toUpperCase()]?.includes(field.key) && (
-                          <dt className="inline text-slate-600">{field.label}: </dt>
-                        )}
-                        <dd className="inline font-bold wrap-break-word text-slate-950">
-                          {field.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </span>
-            ))}
-          </div>
-          {dots}
+        <h3
+          className="inline font-normal text-slate-900"
+          style={{ fontFamily: 'inherit', fontSize: 'inherit' }}
+        >
+          {sectionLabel}
+          {!sectionLabel.trimEnd().endsWith(':') ? ':' : ''}
+        </h3>{' '}
+        <div className="inline min-w-0">
+          {items.map((item, itemIndex) => (
+            <span key={item.code} className="inline min-w-0">
+              {itemIndex > 0 && ', '}
+              {(showItemTitles || item.fields.length === 0) && (
+                <span className="font-normal text-slate-900">
+                  {item.name}
+                  {item.fields.length > 0 ? ': ' : ''}
+                </span>
+              )}
+              {item.fields.length > 0 && (
+                <dl className="inline min-w-0">
+                  {item.fields.map((field, index) => (
+                    <span key={field.key} className="inline min-w-0 break-words">
+                      {index > 0 && ', '}
+                      {!hiddenFieldLabels?.[item.code.toUpperCase()]?.includes(field.key) && (
+                        <dt className="inline text-slate-600">{field.label}: </dt>
+                      )}
+                      <dd className="inline font-bold wrap-break-word text-slate-950">
+                        {field.value}
+                      </dd>
+                    </span>
+                  ))}
+                </dl>
+              )}
+            </span>
+          ))}
         </div>
       </section>
     );

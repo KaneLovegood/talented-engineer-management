@@ -5,8 +5,9 @@ import { Building2, GraduationCap } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { PageHeader } from '@/components/ui/page-header';
-import { useAuthSessionStore } from '@/stores/auth.store';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 
+import { evaluateUserDepartmentScope } from '../lib/department-scope';
 import { FacultyLecturersView } from './faculty-lecturers-view';
 import { MajorStudentsView } from './major-students-view';
 
@@ -15,23 +16,16 @@ type ActiveTab = 'faculties' | 'majors';
 export function DepartmentsView() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('faculties');
   const queryClient = useQueryClient();
-  const user = useAuthSessionStore((state) => state.user);
+  const { user, isSystemAdmin } = useRbac();
 
   const roleCodes = user?.roleCodes ?? [];
   const facultyCodes = user?.facultyCodes ?? [];
   const majorCodes = user?.majorCodes ?? [];
 
-  const isAllScope = useMemo(() => {
-    return roleCodes.some((r) =>
-      ['SYSTEM_ADMINISTRATOR', 'SCHOOL_LEADERSHIP', 'ACADEMIC_AFFAIRS_REPRESENTATIVE'].includes(r),
-    );
-  }, [roleCodes]);
-
-  const isFacultyScope = useMemo(() => {
-    return roleCodes.some((r) =>
-      ['FACULTY_ADMINISTRATOR', 'FACULTY_LEADERSHIP_REPRESENTATIVE'].includes(r),
-    );
-  }, [roleCodes]);
+  const { isAllScope, isFacultyScope, isMajorScope, canManageStudents } = useMemo(
+    () => evaluateUserDepartmentScope(user, isSystemAdmin),
+    [user, isSystemAdmin],
+  );
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
@@ -82,6 +76,10 @@ export function DepartmentsView() {
           {activeTab === 'faculties' ? (
             <FacultyLecturersView
               isAllScope={isAllScope}
+              isFacultyScope={isFacultyScope}
+              isMajorScope={isMajorScope}
+              userFacultyCodes={facultyCodes}
+              userMajorCodes={majorCodes}
               queryClient={queryClient}
               userRoleCodes={roleCodes}
             />
@@ -89,8 +87,11 @@ export function DepartmentsView() {
             <MajorStudentsView
               isAllScope={isAllScope}
               isFacultyScope={isFacultyScope}
-              queryClient={queryClient}
+              isMajorScope={isMajorScope}
+              userFacultyCodes={facultyCodes}
               userMajorCodes={majorCodes}
+              canManageStudents={canManageStudents}
+              queryClient={queryClient}
             />
           )}
         </div>

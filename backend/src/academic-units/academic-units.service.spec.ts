@@ -117,6 +117,66 @@ describe('AcademicUnitsService', () => {
     });
   });
 
+  describe('Lecturers scoping', () => {
+    it('excludes users without faculties for SYSTEM_ADMINISTRATOR when facultyCode not provided', async () => {
+      mockAuthUserModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(1),
+      });
+      mockAuthUserModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              select: jest.fn().mockReturnValue({
+                exec: jest.fn().mockResolvedValue([
+                  {
+                    _id: 'lec-1',
+                    facultyCodes: ['FIT'],
+                    institutionalCode: 'demo.lecturer',
+                    institutionalEmail: 'demo.lecturer@iuh.edu.vn',
+                    majorCodes: ['SE'],
+                    name: 'Demo Lecturer',
+                    role: 'FACULTY_ADMINISTRATOR',
+                    status: 'ACTIVE',
+                  },
+                ]),
+              }),
+            }),
+          }),
+        }),
+      });
+
+      const result = await service.getLecturers(adminUser, { limit: 10, page: 1 });
+      expect(result.items).toHaveLength(1);
+      expect(mockAuthUserModel.countDocuments).toHaveBeenCalledWith({
+        facultyCodes: { $exists: true, $not: { $size: 0 } },
+        role: { $ne: 'STUDENT' },
+      });
+    });
+
+    it('scopes lecturers by user faculty for FACULTY_ADMINISTRATOR', async () => {
+      mockAuthUserModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(1),
+      });
+      mockAuthUserModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              select: jest.fn().mockReturnValue({
+                exec: jest.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        }),
+      });
+
+      await service.getLecturers(facultyUser, { limit: 10, page: 1 });
+      expect(mockAuthUserModel.countDocuments).toHaveBeenCalledWith({
+        facultyCodes: { $in: ['FIT'] },
+        role: { $ne: 'STUDENT' },
+      });
+    });
+  });
+
   describe('Majors scoping', () => {
     it('returns all majors for SYSTEM_ADMINISTRATOR', async () => {
       mockMajorModel.find.mockReturnValue({
@@ -200,6 +260,76 @@ describe('AcademicUnitsService', () => {
 
       expect(result).toBeDefined();
       expect(mockStudentModel.create).toHaveBeenCalled();
+    });
+
+    it('filters students by cohort K18 with correct IUH MSSV prefix 22', async () => {
+      mockMajorModel.find.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([{ _id: 'maj-se', code: 'SE' }]),
+      });
+      mockStudentModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              exec: jest.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      });
+      mockStudentModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(0),
+      });
+
+      await service.getStudents(adminUser, {
+        cohort: 'K18',
+        limit: 10,
+        majorCode: 'SE',
+        page: 1,
+      });
+
+      expect(mockStudentModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          $and: expect.arrayContaining([
+            expect.objectContaining({
+              $or: expect.arrayContaining([
+                { cohort: /^K18$/i },
+                { cohort: /^18$/i },
+                { className: /(?:DH)?[A-Z]+18/i },
+                { studentCode: /^22/ },
+              ]),
+            }),
+          ]),
+        }),
+      );
+    });
+
+    it('filters students by cohort K22 without matching MSSV prefix 22', async () => {
+      mockMajorModel.find.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([{ _id: 'maj-se', code: 'SE' }]),
+      });
+      mockStudentModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              exec: jest.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      });
+      mockStudentModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(0),
+      });
+
+      await service.getStudents(adminUser, {
+        cohort: 'K22',
+        limit: 10,
+        majorCode: 'SE',
+        page: 1,
+      });
+
+      const findCall = mockStudentModel.find.mock.calls[0][0];
+      const orConditions = findCall.$and[1].$or;
+      expect(orConditions).not.toContainEqual({ studentCode: /^22/i });
+      expect(orConditions).toContainEqual({ studentCode: /^26/ });
     });
   });
 

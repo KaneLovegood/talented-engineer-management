@@ -149,7 +149,13 @@ export class EnrollmentsService {
       return enrollment;
     }
 
-    if (input.type === 'COMPLETION') {
+    let fromKstnYear: number | null = null;
+    let toKstnYear: number | null = null;
+    if (input.type === 'PROMOTION') {
+      fromKstnYear = enrollment.currentKstnYear || 1;
+      toKstnYear = fromKstnYear + 1;
+      await this.repository.promoteEnrollment(enrollment, toKstnYear, session);
+    } else if (input.type === 'COMPLETION') {
       await this.repository.completeEnrollment(enrollment, session);
     }
     await this.repository.createProgression(
@@ -158,9 +164,9 @@ export class EnrollmentsService {
         decidedByUserId: input.decidedByUserId,
         effectiveAt: input.effectiveAt,
         enrollment,
-        fromKstnYear: null,
+        fromKstnYear,
         result: input.result,
-        toKstnYear: null,
+        toKstnYear,
       },
       session,
     );
@@ -192,7 +198,13 @@ export class EnrollmentsService {
         status: enrollment.status,
       });
     }
-    if (input.result === 'COMPLETED') {
+    let fromKstnYear: number | null = null;
+    let toKstnYear: number | null = null;
+    if (input.result === 'PROMOTED') {
+      fromKstnYear = enrollment.currentKstnYear || 1;
+      toKstnYear = fromKstnYear + 1;
+      await this.repository.promoteEnrollment(enrollment, toKstnYear, session);
+    } else if (input.result === 'COMPLETED') {
       await this.repository.completeEnrollmentById(enrollment._id, session);
     } else if (input.result === 'REMOVED') {
       await this.repository.removeEnrollment(enrollment._id, session);
@@ -203,9 +215,9 @@ export class EnrollmentsService {
         decidedByUserId: input.decidedByUserId,
         effectiveAt: input.effectiveAt,
         enrollment,
-        fromKstnYear: null,
+        fromKstnYear,
         result: input.result,
-        toKstnYear: null,
+        toKstnYear,
       },
       session,
     );

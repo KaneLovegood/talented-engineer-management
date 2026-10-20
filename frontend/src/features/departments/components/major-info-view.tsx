@@ -21,21 +21,27 @@ import type { Major } from '../types/departments.types';
 import { MajorModal } from './major-modal';
 
 interface MajorInfoViewProps {
+  canManageMajors?: boolean;
   isAllScope: boolean;
   isFacultyScope: boolean;
+  isMajorScope?: boolean;
   queryClient?: any;
+  userFacultyCodes?: readonly string[];
+  userMajorCodes?: readonly string[];
 }
 
-export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: MajorInfoViewProps) {
+export function MajorInfoView({
+  canManageMajors = false,
+  isAllScope,
+  isFacultyScope: _isFacultyScope,
+  isMajorScope = false,
+  queryClient,
+  userFacultyCodes = [],
+  userMajorCodes = [],
+}: MajorInfoViewProps) {
   const hookQueryClient = useQueryClient();
   const qc = queryClient ?? hookQueryClient;
 
-  const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
-  const [search, setSearch] = useState('');
-  const [isMajorModalOpen, setIsMajorModalOpen] = useState(false);
-  const [editingMajor, setEditingMajor] = useState<Major | null>(null);
-  const [deletingMajor, setDeletingMajor] = useState<Major | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -45,9 +51,56 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
   const facultiesQuery = useQuery(facultiesQueryOptions());
   const faculties = facultiesQuery.data ?? [];
 
-  const majorsQuery = useQuery(
-    majorsQueryOptions(selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode),
-  );
+  const availableFaculties = useMemo(() => {
+    if (isAllScope) {
+      return faculties;
+    }
+    if (userFacultyCodes && userFacultyCodes.length > 0) {
+      const filtered = faculties.filter((f) => userFacultyCodes.includes(f.code));
+      if (filtered.length > 0) {
+        return filtered;
+      }
+      return userFacultyCodes.map((code) => ({ code, name: code, isActive: true }));
+    }
+    return faculties;
+  }, [faculties, isAllScope, userFacultyCodes]);
+
+  const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>(() => {
+    if (!isAllScope && userFacultyCodes && userFacultyCodes.length > 0) {
+      return userFacultyCodes[0];
+    }
+    if (isAllScope && userFacultyCodes && userFacultyCodes.length > 0) {
+      return userFacultyCodes[0];
+    }
+    return 'ALL';
+  });
+
+  const [hasInitializedScope, setHasInitializedScope] = useState(false);
+
+  useEffect(() => {
+    if (hasInitializedScope) {
+      return;
+    }
+    if (!isAllScope && userFacultyCodes?.length) {
+      setSelectedFacultyCode(userFacultyCodes[0]);
+      setHasInitializedScope(true);
+    } else if (isAllScope && userFacultyCodes?.length && selectedFacultyCode === 'ALL') {
+      setSelectedFacultyCode(userFacultyCodes[0]);
+      setHasInitializedScope(true);
+    }
+  }, [isAllScope, userFacultyCodes, hasInitializedScope, selectedFacultyCode]);
+
+  const isFacultyLocked = !isAllScope && availableFaculties.length <= 1;
+
+  const [search, setSearch] = useState('');
+  const [isMajorModalOpen, setIsMajorModalOpen] = useState(false);
+  const [editingMajor, setEditingMajor] = useState<Major | null>(null);
+  const [deletingMajor, setDeletingMajor] = useState<Major | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const effectiveFacultyCode = selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode;
+
+  const majorsQuery = useQuery(majorsQueryOptions(effectiveFacultyCode));
   const majors = majorsQuery.data ?? [];
 
   const facultyMap = useMemo(() => {
@@ -58,17 +111,28 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
     return map;
   }, [faculties]);
 
+  const scopedMajors = useMemo(() => {
+    let list = majors;
+    if (!isAllScope && userFacultyCodes && userFacultyCodes.length > 0) {
+      list = list.filter((m) => userFacultyCodes.includes(m.facultyCode));
+    }
+    if (isMajorScope && userMajorCodes && userMajorCodes.length > 0) {
+      list = list.filter((m) => userMajorCodes.includes(m.code));
+    }
+    return list;
+  }, [majors, isAllScope, isMajorScope, userFacultyCodes, userMajorCodes]);
+
   const filteredMajors = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) {
-      return majors;
+      return scopedMajors;
     }
-    return majors.filter(
+    return scopedMajors.filter(
       (m) => m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q),
     );
-  }, [majors, search]);
+  }, [scopedMajors, search]);
 
-  const canManage = isAllScope || isFacultyScope;
+  const canEditAnyMajor = canManageMajors || isMajorScope;
 
   const handleDeleteMajor = async () => {
     if (!deletingMajor) {
@@ -88,7 +152,7 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
     }
   };
 
-  const actionButton = canManage ? (
+  const actionButton = canManageMajors ? (
     <Button
       variant="navy"
       size="default"
@@ -114,12 +178,16 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
           <span className="shrink-0">Khoa:</span>
         </div>
         <select
+          disabled={isFacultyLocked}
           value={selectedFacultyCode}
           onChange={(e) => setSelectedFacultyCode(e.target.value)}
-          className="focus:border-accent h-8.5 max-w-[200px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className={`focus:border-accent h-8.5 max-w-[200px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
+            isFacultyLocked ? 'cursor-not-allowed bg-slate-100 opacity-80 dark:bg-slate-800' : ''
+          }`}
+          title={isFacultyLocked ? 'Phạm vi vai trò được cố định theo khoa của bạn' : undefined}
         >
-          <option value="ALL">Tất cả khoa</option>
-          {faculties.map((f) => (
+          {isAllScope && <option value="ALL">Tất cả khoa</option>}
+          {availableFaculties.map((f) => (
             <option key={f.code} value={f.code}>
               {f.name} ({f.code})
             </option>
@@ -177,7 +245,7 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
                 <th scope="col" className="px-4 py-3">
                   Khoa trực thuộc
                 </th>
-                {canManage && (
+                {canEditAnyMajor && (
                   <th scope="col" className="w-24 px-4 py-3 text-right">
                     Thao tác
                   </th>
@@ -186,84 +254,96 @@ export function MajorInfoView({ isAllScope, isFacultyScope, queryClient }: Major
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {majorsQuery.isLoading ? (
-                <TableRowsSkeleton columns={canManage ? 5 : 4} rows={5} />
+                <TableRowsSkeleton columns={canEditAnyMajor ? 5 : 4} rows={5} />
               ) : filteredMajors.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canManage ? 5 : 4}
+                    colSpan={canEditAnyMajor ? 5 : 4}
                     className="px-4 py-8 text-center text-xs text-slate-500 italic"
                   >
                     Không tìm thấy ngành đào tạo nào
                   </td>
                 </tr>
               ) : (
-                filteredMajors.map((m, idx) => (
-                  <tr
-                    key={m.code}
-                    className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
-                  >
-                    <td className="px-4 py-3 text-center text-xs text-slate-500">{idx + 1}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
-                      {m.code}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
-                      {m.name}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
-                      {facultyMap.get(m.facultyCode) || m.facultyCode}
-                    </td>
-                    {canManage && (
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            title="Chỉnh sửa"
-                            onClick={() => {
-                              setEditingMajor(m);
-                              setIsMajorModalOpen(true);
-                            }}
-                            className="hover:text-accent rounded-md p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                          >
-                            <Edit2 className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            title="Xóa ngành"
-                            onClick={() => setDeletingMajor(m)}
-                            className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 dark:hover:text-rose-400"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                filteredMajors.map((m, idx) => {
+                  const canEditThis =
+                    canManageMajors || (isMajorScope && userMajorCodes.includes(m.code));
+                  const canDeleteThis = canManageMajors;
+                  return (
+                    <tr
+                      key={m.code}
+                      className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
+                    >
+                      <td className="px-4 py-3 text-center text-xs text-slate-500">{idx + 1}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
+                        {m.code}
                       </td>
-                    )}
-                  </tr>
-                ))
+                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
+                        {m.name}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
+                        {facultyMap.get(m.facultyCode) || m.facultyCode}
+                      </td>
+                      {canEditAnyMajor && (
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {canEditThis && (
+                              <button
+                                type="button"
+                                title="Chỉnh sửa"
+                                onClick={() => {
+                                  setEditingMajor(m);
+                                  setIsMajorModalOpen(true);
+                                }}
+                                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                              >
+                                <Edit2 className="size-3.5" />
+                              </button>
+                            )}
+                            {canDeleteThis && (
+                              <button
+                                type="button"
+                                title="Xóa"
+                                onClick={() => setDeletingMajor(m)}
+                                className="rounded p-1 text-red-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
 
+      {/* Modal create / update */}
       <MajorModal
         isOpen={isMajorModalOpen}
         onClose={() => {
           setIsMajorModalOpen(false);
           setEditingMajor(null);
         }}
-        major={editingMajor}
         faculties={faculties}
+        selectedFacultyCode={selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode}
+        major={editingMajor}
         onSuccess={() => {
           qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
         }}
       />
 
+      {/* Confirmation modal delete */}
       <ConfirmationModal
         isOpen={Boolean(deletingMajor)}
         onClose={() => setDeletingMajor(null)}
         onConfirm={handleDeleteMajor}
         title="Xóa Ngành đào tạo"
-        description={`Bạn có chắc chắn muốn xóa ngành ${deletingMajor?.name} (${deletingMajor?.code})? Hành động này không thể hoàn tác.`}
+        description={`Bạn có chắc chắn muốn xóa ngành "${deletingMajor?.name}" (${deletingMajor?.code})? Thao tác này chỉ có thể thực hiện khi ngành không còn sinh viên.`}
         variant="danger"
         confirmText="Xóa ngành"
         isLoading={isDeleting}
