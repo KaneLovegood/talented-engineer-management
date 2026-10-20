@@ -11,7 +11,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,11 @@ export function MajorStudentsView({
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setHeaderTarget(document.getElementById('page-header-actions-target'));
+  }, []);
 
   // Modals state
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
@@ -167,132 +173,135 @@ export function MajorStudentsView({
     setPage(1);
   };
 
+  const actionButtons = (
+    <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="default"
+        onClick={handleExport}
+        disabled={isExporting || students.length === 0}
+        className="h-8.5 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+      >
+        <Download className="size-3.5" />
+        <span>Xuất Excel</span>
+      </Button>
+
+      <Button
+        variant="outline"
+        size="default"
+        onClick={handleOpenImport}
+        className="h-8.5 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+      >
+        <Upload className="size-3.5" />
+        <span>Import Excel</span>
+      </Button>
+
+      <Button
+        variant="navy"
+        size="default"
+        onClick={handleOpenCreate}
+        className="h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs"
+      >
+        <Plus className="size-3.5" />
+        <span>Thêm sinh viên</span>
+      </Button>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      {/* Top Filter & Actions Row */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left: Filters (Faculty, Major, Search, Reset) */}
-          <div className="flex flex-1 flex-wrap items-center gap-2.5">
-            {/* Faculty select for Admin */}
-            {isAllScope && (
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                <Building2 className="size-4 shrink-0 text-slate-500" />
-                <span className="shrink-0">Khoa:</span>
-                <select
-                  value={selectedFacultyCode}
-                  onChange={(e) => {
-                    setSelectedFacultyCode(e.target.value);
-                    setSelectedMajorCode('ALL');
-                    setPage(1);
-                  }}
-                  className="focus:border-accent h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                >
-                  <option value="ALL">Tất cả khoa</option>
-                  {faculties.map((f) => (
-                    <option key={f.code} value={f.code}>
-                      {f.name} ({f.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+      {headerTarget ? createPortal(actionButtons, headerTarget) : null}
 
-            {/* Major Select with Default 'Tất cả ngành' */}
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              <GraduationCap className="size-4 shrink-0 text-slate-500" />
-              <span className="shrink-0">Ngành:</span>
-              <select
-                value={selectedMajorCode}
-                onChange={(e) => {
-                  setSelectedMajorCode(e.target.value);
-                  setPage(1);
-                }}
-                className="focus:border-accent h-8.5 max-w-[220px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="ALL">Tất cả ngành</option>
-                {majors.map((m) => (
-                  <option key={m.code} value={m.code}>
-                    {m.name} ({m.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative w-full sm:w-60 lg:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Tìm MSSV, họ tên, lớp..."
-                className="focus:border-accent h-8.5 rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch('');
-                    setPage(1);
-                  }}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                  title="Xóa tìm kiếm"
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Reset Filter Button */}
-            {isFilterActive && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-accent flex shrink-0 cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
-              >
-                <RotateCcw className="size-3" />
-                <span>Xóa bộ lọc</span>
-              </button>
-            )}
+      {/* Top Filter Row */}
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        {/* Faculty select for Admin */}
+        {isAllScope && (
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <Building2 className="size-4 shrink-0 text-slate-500" />
+            <span className="shrink-0">Khoa:</span>
+            <select
+              value={selectedFacultyCode}
+              onChange={(e) => {
+                setSelectedFacultyCode(e.target.value);
+                setSelectedMajorCode('ALL');
+                setPage(1);
+              }}
+              className="focus:border-accent h-8.5 max-w-[200px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value="ALL">Tất cả khoa</option>
+              {faculties.map((f) => (
+                <option key={f.code} value={f.code}>
+                  {f.name} ({f.code})
+                </option>
+              ))}
+            </select>
           </div>
+        )}
 
-          {/* Right side: Action Buttons */}
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="default"
-              onClick={handleExport}
-              disabled={isExporting || students.length === 0}
-              className="h-8.5 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <Download className="size-3.5" />
-              <span>Xuất Excel</span>
-            </Button>
-
-            <Button
-              variant="outline"
-              size="default"
-              onClick={handleOpenImport}
-              className="h-8.5 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <Upload className="size-3.5" />
-              <span>Import Excel</span>
-            </Button>
-
-            <Button
-              variant="navy"
-              size="default"
-              onClick={handleOpenCreate}
-              className="h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs"
-            >
-              <Plus className="size-3.5" />
-              <span>Thêm sinh viên</span>
-            </Button>
-          </div>
+        {/* Major Select with Default 'Tất cả ngành' */}
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <GraduationCap className="size-4 shrink-0 text-slate-500" />
+          <span className="shrink-0">Ngành:</span>
+          <select
+            value={selectedMajorCode}
+            onChange={(e) => {
+              setSelectedMajorCode(e.target.value);
+              setPage(1);
+            }}
+            className="focus:border-accent h-8.5 max-w-[220px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <option value="ALL">Tất cả ngành</option>
+            {majors.map((m) => (
+              <option key={m.code} value={m.code}>
+                {m.name} ({m.code})
+              </option>
+            ))}
+          </select>
         </div>
+
+        {/* Search Input */}
+        <div className="relative w-full sm:w-60 lg:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Tìm MSSV, họ tên, lớp..."
+            className="focus:border-accent h-8.5 rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setPage(1);
+              }}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+              title="Xóa tìm kiếm"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Reset Filter Button */}
+        {isFilterActive && (
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="text-accent flex shrink-0 cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
+          >
+            <RotateCcw className="size-3" />
+            <span>Xóa bộ lọc</span>
+          </button>
+        )}
+
+        {/* Fallback if portal target not found */}
+        {!headerTarget && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">{actionButtons}</div>
+        )}
       </div>
 
       {/* Student Table */}

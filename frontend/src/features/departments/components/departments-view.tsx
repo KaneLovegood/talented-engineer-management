@@ -41,6 +41,12 @@ export function DepartmentsView() {
             icon={Building2}
             title="Quản lý Khoa & Ngành"
             subtitle="Quản lý danh sách giảng viên theo khoa và danh sách sinh viên theo từng ngành đào tạo"
+            actions={
+              <div
+                id="page-header-actions-target"
+                className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-2.5"
+              />
+            }
           />
 
           {/* Minimalist Monochrome Tabs */}
