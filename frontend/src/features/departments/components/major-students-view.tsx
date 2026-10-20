@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
+  Calendar,
   Download,
   GraduationCap,
   Plus,
@@ -18,6 +19,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Input } from '@/components/ui/input';
+import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 import { deleteStudent, exportStudentsExcel } from '../api/departments.api';
 import {

@@ -30,7 +30,43 @@ export interface MajorStudentsTableProps {
 }
 
 type StudentSortField =
-  'studentCode' | 'fullName' | 'className' | 'dateOfBirth' | 'gender' | 'placeOfBirth' | 'phone';
+  | 'studentCode'
+  | 'fullName'
+  | 'cohort'
+  | 'className'
+  | 'dateOfBirth'
+  | 'gender'
+  | 'placeOfBirth'
+  | 'phone';
+
+export function formatStudentCohort(student: {
+  className?: string | null;
+  cohort?: string | null;
+  studentCode?: string | null;
+}): string {
+  if (student.cohort?.trim()) {
+    const c = student.cohort.trim();
+    return c.toUpperCase().startsWith('K') ? c.toUpperCase() : `K${c}`;
+  }
+  if (student.className?.trim()) {
+    const match =
+      student.className.match(/(?:DH)?[A-Z]+(\d{2})/i) || student.className.match(/K(\d+)/i);
+    if (match?.[1]) {
+      return `K${match[1]}`;
+    }
+  }
+  if (student.studentCode?.trim()) {
+    const prefix = student.studentCode.trim().slice(0, 2);
+    if (/^\d{2}$/.test(prefix)) {
+      const yr = parseInt(prefix, 10);
+      if (yr >= 15 && yr <= 35) {
+        return `K${yr - 4}`;
+      }
+      return `K${prefix}`;
+    }
+  }
+  return '-';
+}
 
 export function MajorStudentsTable({
   activeMajor,
@@ -77,6 +113,8 @@ export function MajorStudentsTable({
         cmp = a.studentCode.localeCompare(b.studentCode, 'vi');
       } else if (sortField === 'fullName') {
         cmp = a.fullName.localeCompare(b.fullName, 'vi');
+      } else if (sortField === 'cohort') {
+        cmp = formatStudentCohort(a).localeCompare(formatStudentCohort(b), 'vi');
       } else if (sortField === 'className') {
         cmp = (a.className || '').localeCompare(b.className || '', 'vi');
       } else if (sortField === 'dateOfBirth') {
@@ -123,6 +161,13 @@ export function MajorStudentsTable({
               </th>
               <th
                 scope="col"
+                onClick={() => handleSort('cohort')}
+                className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              >
+                Khóa {renderSortIcon('cohort')}
+              </th>
+              <th
+                scope="col"
                 onClick={() => handleSort('className')}
                 className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
               >
@@ -163,10 +208,10 @@ export function MajorStudentsTable({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {isLoading && students.length === 0 ? (
-              <TableRowsSkeleton columns={9} rows={pageSize} />
+              <TableRowsSkeleton columns={10} rows={pageSize} />
             ) : sortedStudents.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-400">
+                <td colSpan={10} className="py-8 text-center text-slate-400">
                   {students.length === 0
                     ? 'Chưa có sinh viên nào trong ngành này. Bạn có thể bấm "Thêm sinh viên" hoặc "Import Excel".'
                     : 'Không tìm thấy sinh viên nào.'}
@@ -183,6 +228,11 @@ export function MajorStudentsTable({
                   </td>
                   <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
                     {student.fullName}
+                  </td>
+                  <td className="px-4 py-3.5 text-center font-medium text-slate-700 dark:text-slate-300">
+                    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                      {formatStudentCohort(student)}
+                    </span>
                   </td>
                   <td className="px-4 py-3.5 font-medium text-slate-700 dark:text-slate-300">
                     {student.className || '-'}

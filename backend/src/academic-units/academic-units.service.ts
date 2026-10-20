@@ -23,6 +23,34 @@ import type { CreateStudentDto, ImportStudentRowDto, UpdateStudentDto } from './
 
 const DEFAULT_HASH_ROUNDS = 10;
 
+function resolveStudentCohort(
+  cohort?: string | null,
+  className?: string | null,
+  studentCode?: string | null,
+): string {
+  if (cohort?.trim()) {
+    const raw = cohort.trim();
+    return raw.toUpperCase().startsWith('K') ? raw.toUpperCase() : `K${raw}`;
+  }
+  if (className?.trim()) {
+    const match = className.match(/(?:DH)?[A-Z]+(\d{2})/i) || className.match(/K(\d+)/i);
+    if (match?.[1]) {
+      return `K${match[1]}`;
+    }
+  }
+  if (studentCode?.trim()) {
+    const prefix = studentCode.trim().slice(0, 2);
+    if (/^\d{2}$/.test(prefix)) {
+      const yr = parseInt(prefix, 10);
+      if (yr >= 15 && yr <= 35) {
+        return `K${yr - 4}`;
+      }
+      return `K${prefix}`;
+    }
+  }
+  return '';
+}
+
 @Injectable()
 export class AcademicUnitsService {
   constructor(
@@ -319,14 +347,44 @@ export class AcademicUnitsService {
       majorIdsAndCodes.add(m._id.toString());
     });
 
-    const filter: Record<string, unknown> = {
-      majorId: { $in: Array.from(majorIdsAndCodes) },
-    };
+    const conditions: Array<Record<string, unknown>> = [
+      { majorId: { $in: Array.from(majorIdsAndCodes) } },
+    ];
+
+    if (query.cohort?.trim()) {
+      const trimmedCohort = query.cohort.trim();
+      const numPart = trimmedCohort.replace(/^K/i, '');
+      const cohortRegex = new RegExp(`^${trimmedCohort}$`, 'i');
+      const numRegex = new RegExp(`^${numPart}$`, 'i');
+      const classRegex = new RegExp(`(?:DH)?[A-Z]+${numPart}`, 'i');
+      const studentCodeRegex = new RegExp(`^${numPart}`, 'i');
+
+      const yr = parseInt(numPart, 10);
+      const yrCodeRegex =
+        Number.isInteger(yr) && yr >= 14 && yr <= 30 ? new RegExp(`^${yr + 4}`) : undefined;
+
+      const cohortOrConditions: Array<Record<string, unknown>> = [
+        { cohort: cohortRegex },
+        { cohort: numRegex },
+        { className: classRegex },
+        { studentCode: studentCodeRegex },
+      ];
+      if (yrCodeRegex) {
+        cohortOrConditions.push({ studentCode: yrCodeRegex });
+      }
+
+      conditions.push({ $or: cohortOrConditions });
+    }
 
     if (query.search?.trim()) {
       const regex = new RegExp(query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ studentCode: regex }, { fullName: regex }, { className: regex }];
+      conditions.push({
+        $or: [{ studentCode: regex }, { fullName: regex }, { className: regex }],
+      });
     }
+
+    const filter: Record<string, unknown> =
+      conditions.length === 1 ? conditions[0] : { $and: conditions };
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -349,7 +407,7 @@ export class AcademicUnitsService {
 
       return {
         className: s.className ?? '',
-        cohort: s.cohort,
+        cohort: resolveStudentCohort(s.cohort, s.className, s.studentCode),
         dateOfBirth: dobStr ?? '',
         fullName: s.fullName,
         gender: s.gender ?? '',
@@ -409,7 +467,8 @@ export class AcademicUnitsService {
       });
     }
 
-    const cohort = dto.cohort?.trim() ?? `K${studentCode.slice(0, 2)}`;
+    const cohort =
+      resolveStudentCohort(dto.cohort, dto.className, studentCode) || `K${studentCode.slice(0, 2)}`;
     let dateOfBirth: Date | undefined;
     if (dto.dateOfBirth) {
       const parsed = new Date(dto.dateOfBirth);
@@ -564,7 +623,9 @@ export class AcademicUnitsService {
           await this.studentModel.create({
             accountId: account._id.toString(),
             className: row.className?.trim(),
-            cohort: `K${studentCode.slice(0, 2)}`,
+            cohort:
+              resolveStudentCohort(row.cohort, row.className, studentCode) ||
+              `K${studentCode.slice(0, 2)}`,
             dateOfBirth,
             fullName: row.fullName.trim(),
             gender: row.gender?.trim(),
@@ -593,6 +654,7 @@ export class AcademicUnitsService {
 
     const exportRows = students.map((s) => ({
       className: s.className,
+      cohort: resolveStudentCohort(s.cohort, s.className, s.studentCode),
       dateOfBirth: s.dateOfBirth ? s.dateOfBirth.toISOString().split('T')[0] : '',
       fullName: s.fullName,
       gender: s.gender,
