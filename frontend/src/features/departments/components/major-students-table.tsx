@@ -44,16 +44,25 @@ export function formatStudentCohort(student: {
   cohort?: string | null;
   studentCode?: string | null;
 }): string {
-  if (student.cohort?.trim()) {
-    const c = student.cohort.trim();
-    return c.toUpperCase().startsWith('K') ? c.toUpperCase() : `K${c}`;
-  }
   if (student.className?.trim()) {
     const match =
-      student.className.match(/(?:DH)?[A-Z]+(\d{2})/i) || student.className.match(/K(\d+)/i);
+      student.className.match(/(?:DH)?[A-Z]+(\d{2})/i) ||
+      student.className.match(/K(\d+)/i) ||
+      student.className.match(/^(\d{2})/);
     if (match?.[1]) {
       return `K${match[1]}`;
     }
+  }
+  if (student.cohort?.trim()) {
+    const raw = student.cohort.trim().toUpperCase();
+    const normalized = raw.startsWith('K') ? raw : `K${raw}`;
+    if (student.studentCode?.trim() && /^\d{2}/.test(student.studentCode.trim())) {
+      const yr = parseInt(student.studentCode.trim().slice(0, 2), 10);
+      if (yr >= 15 && yr <= 35 && normalized === `K${yr}`) {
+        return `K${yr - 4}`;
+      }
+    }
+    return normalized;
   }
   if (student.studentCode?.trim()) {
     const prefix = student.studentCode.trim().slice(0, 2);

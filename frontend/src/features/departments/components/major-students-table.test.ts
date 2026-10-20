@@ -12,6 +12,17 @@ describe('formatStudentCohort', () => {
     expect(formatStudentCohort({ cohort: '20' })).toBe('K20');
   });
 
+  it('extracts cohort from className even if cohort was stored with buggy K22', () => {
+    expect(formatStudentCohort({ className: 'DHKTPM18BTT', cohort: 'K22' })).toBe('K18');
+    expect(
+      formatStudentCohort({ className: 'DHKTPM18ATT', cohort: 'K22', studentCode: '22666191' }),
+    ).toBe('K18');
+  });
+
+  it('corrects legacy buggy cohort K22 based on studentCode enrollment year', () => {
+    expect(formatStudentCohort({ cohort: 'K22', studentCode: '22680910' })).toBe('K18');
+  });
+
   it('extracts cohort from className when cohort is missing', () => {
     expect(formatStudentCohort({ className: 'DHKTPM18BTT' })).toBe('K18');
     expect(formatStudentCohort({ className: 'DHCNTT19A' })).toBe('K19');

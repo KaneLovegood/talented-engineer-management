@@ -28,15 +28,25 @@ function resolveStudentCohort(
   className?: string | null,
   studentCode?: string | null,
 ): string {
-  if (cohort?.trim()) {
-    const raw = cohort.trim();
-    return raw.toUpperCase().startsWith('K') ? raw.toUpperCase() : `K${raw}`;
-  }
   if (className?.trim()) {
-    const match = className.match(/(?:DH)?[A-Z]+(\d{2})/i) || className.match(/K(\d+)/i);
+    const match =
+      className.match(/(?:DH)?[A-Z]+(\d{2})/i) ||
+      className.match(/K(\d+)/i) ||
+      className.match(/^(\d{2})/);
     if (match?.[1]) {
       return `K${match[1]}`;
     }
+  }
+  if (cohort?.trim()) {
+    const raw = cohort.trim().toUpperCase();
+    const normalized = raw.startsWith('K') ? raw : `K${raw}`;
+    if (studentCode?.trim() && /^\d{2}/.test(studentCode.trim())) {
+      const yr = parseInt(studentCode.trim().slice(0, 2), 10);
+      if (yr >= 15 && yr <= 35 && normalized === `K${yr}`) {
+        return `K${yr - 4}`;
+      }
+    }
+    return normalized;
   }
   if (studentCode?.trim()) {
     const prefix = studentCode.trim().slice(0, 2);
@@ -362,6 +372,10 @@ export class AcademicUnitsService {
       const yr = parseInt(numPart, 10);
       const yrCodeRegex =
         Number.isInteger(yr) && yr >= 14 && yr <= 30 ? new RegExp(`^${yr + 4}`) : undefined;
+      const legacyBuggyCohortRegex =
+        Number.isInteger(yr) && yr >= 14 && yr <= 30
+          ? new RegExp(`^(?:K)?${yr + 4}$`, 'i')
+          : undefined;
 
       const cohortOrConditions: Array<Record<string, unknown>> = [
         { cohort: cohortRegex },
@@ -371,6 +385,9 @@ export class AcademicUnitsService {
       ];
       if (yrCodeRegex) {
         cohortOrConditions.push({ studentCode: yrCodeRegex });
+      }
+      if (legacyBuggyCohortRegex) {
+        cohortOrConditions.push({ cohort: legacyBuggyCohortRegex });
       }
 
       conditions.push({ $or: cohortOrConditions });

@@ -30,7 +30,7 @@ import {
 } from '../hooks/departments.queries';
 import type { Student } from '../types/departments.types';
 import { ImportExcelModal } from './import-excel-modal';
-import { MajorStudentsTable } from './major-students-table';
+import { formatStudentCohort, MajorStudentsTable } from './major-students-table';
 import { StudentModal } from './student-modal';
 
 interface MajorStudentsViewProps {
@@ -113,7 +113,7 @@ export function MajorStudentsView({
 
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
-    ['K16', 'K17', 'K18', 'K19', 'K20', 'K21', 'K22'].forEach((k) => set.add(k));
+    ['K16', 'K17', 'K18', 'K19', 'K20', 'K21'].forEach((k) => set.add(k));
 
     for (const p of programs) {
       if (p.entryCohortCode) {
@@ -123,14 +123,9 @@ export function MajorStudentsView({
     }
 
     for (const s of students) {
-      if (s.cohort) {
-        const match = s.cohort.match(/K\d+/i);
-        set.add(match ? match[0].toUpperCase() : s.cohort.toUpperCase());
-      } else if (s.className) {
-        const match = s.className.match(/(?:DH)?[A-Z]+(\d{2})/i) || s.className.match(/K(\d+)/i);
-        if (match?.[1]) {
-          set.add(`K${match[1]}`);
-        }
+      const c = formatStudentCohort(s);
+      if (c && c !== '-') {
+        set.add(c);
       }
     }
 
