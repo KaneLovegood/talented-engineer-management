@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
+  Calendar,
   Download,
   GraduationCap,
   Plus,
@@ -18,6 +19,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { Input } from '@/components/ui/input';
+import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 import { deleteStudent, exportStudentsExcel } from '../api/departments.api';
 import {
@@ -48,6 +50,7 @@ export function MajorStudentsView({
   const qc = queryClient ?? hookQueryClient;
   const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('ALL');
   const [selectedMajorCode, setSelectedMajorCode] = useState<string>('ALL');
+  const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -72,6 +75,9 @@ export function MajorStudentsView({
   );
   const majors = majorsQuery.data ?? [];
 
+  const programsQuery = useQuery(programsQueryOptions());
+  const programs = programsQuery.data ?? [];
+
   // Active major determination
   const activeMajor = useMemo(() => {
     if (selectedMajorCode === 'ALL' || !selectedMajorCode) {
@@ -92,6 +98,7 @@ export function MajorStudentsView({
 
   const studentsQuery = useQuery(
     studentsQueryOptions({
+      cohort: selectedCohort === 'ALL' ? undefined : selectedCohort,
       facultyCode: selectedFacultyCode === 'ALL' ? undefined : selectedFacultyCode,
       limit: pageSize,
       majorCode: activeMajor?.code,
@@ -103,6 +110,36 @@ export function MajorStudentsView({
   const studentsData = studentsQuery.data;
   const students = studentsData?.items ?? [];
   const pagination = studentsData?.pagination;
+
+  const cohortOptions = useMemo(() => {
+    const set = new Set<string>();
+    ['K16', 'K17', 'K18', 'K19', 'K20', 'K21', 'K22'].forEach((k) => set.add(k));
+
+    for (const p of programs) {
+      if (p.entryCohortCode) {
+        const match = p.entryCohortCode.match(/K\d+/i);
+        set.add(match ? match[0].toUpperCase() : p.entryCohortCode.toUpperCase());
+      }
+    }
+
+    for (const s of students) {
+      if (s.cohort) {
+        const match = s.cohort.match(/K\d+/i);
+        set.add(match ? match[0].toUpperCase() : s.cohort.toUpperCase());
+      } else if (s.className) {
+        const match = s.className.match(/(?:DH)?[A-Z]+(\d{2})/i) || s.className.match(/K(\d+)/i);
+        if (match?.[1]) {
+          set.add(`K${match[1]}`);
+        }
+      }
+    }
+
+    return Array.from(set).sort((a, b) => {
+      const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+      const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+      return numA - numB;
+    });
+  }, [programs, students]);
 
   const modalMajor =
     activeMajor ??
@@ -164,12 +201,14 @@ export function MajorStudentsView({
   const isFilterActive =
     Boolean(search.trim()) ||
     (isAllScope && selectedFacultyCode !== 'ALL') ||
-    selectedMajorCode !== 'ALL';
+    selectedMajorCode !== 'ALL' ||
+    selectedCohort !== 'ALL';
 
   const handleResetFilters = () => {
     setSearch('');
     setSelectedFacultyCode('ALL');
     setSelectedMajorCode('ALL');
+    setSelectedCohort('ALL');
     setPage(1);
   };
 
@@ -254,6 +293,28 @@ export function MajorStudentsView({
             {majors.map((m) => (
               <option key={m.code} value={m.code}>
                 {m.name} ({m.code})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Cohort Select with Default 'Tất cả khóa' */}
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <Calendar className="size-4 shrink-0 text-slate-500" />
+          <span className="shrink-0">Khóa:</span>
+          <select
+            value={selectedCohort}
+            onChange={(e) => {
+              setSelectedCohort(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Lọc theo khóa"
+            className="focus:border-accent h-8.5 max-w-[150px] truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-2xs transition-colors outline-none hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <option value="ALL">Tất cả khóa</option>
+            {cohortOptions.map((c) => (
+              <option key={c} value={c}>
+                {c.startsWith('K') || c.startsWith('k') ? c.toUpperCase() : `K${c}`}
               </option>
             ))}
           </select>

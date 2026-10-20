@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 
 import { createStudent, updateStudent } from '../api/departments.api';
 import type { Student } from '../types/departments.types';
+import { formatStudentCohort } from './major-students-table';
 
 interface StudentModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function StudentModal({
   const isEdit = Boolean(student);
   const [studentCode, setStudentCode] = useState('');
   const [fullName, setFullName] = useState('');
+  const [cohort, setCohort] = useState('');
   const [className, setClassName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState('Nam');
@@ -39,6 +41,10 @@ export function StudentModal({
     if (student) {
       setStudentCode(student.studentCode);
       setFullName(student.fullName);
+      setCohort(
+        student.cohort ||
+          (formatStudentCohort(student) !== '-' ? formatStudentCohort(student) : ''),
+      );
       setClassName(student.className ?? '');
       setDateOfBirth(student.dateOfBirth ?? '');
       setGender(student.gender || 'Nam');
@@ -47,6 +53,7 @@ export function StudentModal({
     } else {
       setStudentCode('');
       setFullName('');
+      setCohort('');
       setClassName('');
       setDateOfBirth('');
       setGender('Nam');
@@ -71,6 +78,7 @@ export function StudentModal({
       if (isEdit && student) {
         await updateStudent(majorCode, student.studentCode, {
           className: className.trim(),
+          cohort: cohort.trim() || undefined,
           dateOfBirth: dateOfBirth.trim(),
           fullName: fullName.trim(),
           gender: gender.trim(),
@@ -81,6 +89,7 @@ export function StudentModal({
       } else {
         await createStudent(majorCode, {
           className: className.trim(),
+          cohort: cohort.trim() || undefined,
           dateOfBirth: dateOfBirth.trim(),
           fullName: fullName.trim(),
           gender: gender.trim(),
@@ -151,6 +160,17 @@ export function StudentModal({
                 value={className}
                 onChange={(e) => setClassName(e.target.value)}
                 placeholder="VD: DHKTPM18A"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Khóa
+              </label>
+              <Input
+                value={cohort}
+                onChange={(e) => setCohort(e.target.value)}
+                placeholder="VD: K18"
                 className="h-9 text-xs"
               />
             </div>

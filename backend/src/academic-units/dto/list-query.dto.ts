@@ -26,6 +26,10 @@ export class ListStudentsQueryDto {
   @IsOptional()
   @IsString()
   facultyCode?: string;
+
+  @IsOptional()
+  @IsString()
+  cohort?: string;
 }
 
 export class ListLecturersQueryDto {

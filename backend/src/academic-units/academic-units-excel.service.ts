@@ -5,6 +5,7 @@ import type { ImportStudentRowDto } from './dto/student.dto';
 
 export interface StudentExportItem {
   className?: string;
+  cohort?: string;
   dateOfBirth?: string;
   fullName: string;
   gender?: string;
@@ -32,6 +33,7 @@ export class AcademicUnitsExcelService {
       { header: 'STT', key: 'stt', width: 8 },
       { header: 'MSSV', key: 'studentCode', width: 16 },
       { header: 'Họ tên', key: 'fullName', width: 28 },
+      { header: 'Khóa', key: 'cohort', width: 12 },
       { header: 'Lớp', key: 'className', width: 16 },
       { header: 'Năm sinh', key: 'dateOfBirth', width: 14 },
       { header: 'Giới tính', key: 'gender', width: 12 },
@@ -69,6 +71,7 @@ export class AcademicUnitsExcelService {
     students.forEach((student, index) => {
       const row = sheet.addRow({
         className: student.className ?? '',
+        cohort: student.cohort ?? '',
         dateOfBirth: student.dateOfBirth ?? '',
         fullName: student.fullName,
         gender: student.gender ?? '',
@@ -84,7 +87,7 @@ export class AcademicUnitsExcelService {
           name: 'Segoe UI',
           size: 10,
         };
-        const isCentered = [1, 2, 4, 5, 6, 8].includes(colNumber);
+        const isCentered = [1, 2, 4, 5, 6, 7, 9].includes(colNumber);
         cell.alignment = {
           horizontal: isCentered ? 'center' : 'left',
           vertical: 'middle',
@@ -163,6 +166,8 @@ export class AcademicUnitsExcelService {
             colMap.studentCode = colNumber;
           } else if (text.includes('họ tên') || text.includes('họ và tên') || text === 'tên') {
             colMap.fullName = colNumber;
+          } else if (text.includes('khóa') || text.includes('khoá')) {
+            colMap.cohort = colNumber;
           } else if (text.includes('lớp') || text.includes('mã lớp')) {
             colMap.className = colNumber;
           } else if (text.includes('năm sinh') || text.includes('ngày sinh')) {
@@ -216,6 +221,7 @@ export class AcademicUnitsExcelService {
       const classNameVal = colMap.className
         ? row.getCell(colMap.className).text?.trim()
         : undefined;
+      const cohortVal = colMap.cohort ? row.getCell(colMap.cohort).text?.trim() : undefined;
       const dateOfBirthVal = colMap.dateOfBirth
         ? row.getCell(colMap.dateOfBirth).text?.trim()
         : undefined;
@@ -227,6 +233,7 @@ export class AcademicUnitsExcelService {
 
       students.push({
         className: classNameVal ? classNameVal : undefined,
+        cohort: cohortVal ? cohortVal : undefined,
         dateOfBirth: dateOfBirthVal ? dateOfBirthVal : undefined,
         fullName: fullNameVal,
         gender: genderVal ? genderVal : undefined,
