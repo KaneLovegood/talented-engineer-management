@@ -1446,17 +1446,22 @@ export function KstnApplicationLetterPreview({
                   'Thành tích học thuật, nghiên cứu',
                   false,
                   true,
-                ) && (
+                ) &&
+                (studentVariables.researchResult ? (
+                  <div className="leading-relaxed">
+                    <span className="font-normal text-slate-900">
+                      Thành tích học thuật, nghiên cứu:{' '}
+                    </span>
+                    <strong className="font-bold text-slate-950">
+                      {studentVariables.researchResult}
+                    </strong>
+                  </div>
+                ) : (
                   <div className="flex items-baseline gap-1">
                     <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
-                    {studentVariables.researchResult ? (
-                      <strong className="font-bold text-slate-950">
-                        {studentVariables.researchResult}
-                      </strong>
-                    ) : null}
                     <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
-                )}
+                ))}
 
               {/* Tương thích ngược: ACHIEVEMENT_LIST */}
               {block.type === 'ACHIEVEMENT_LIST' && (
@@ -1491,15 +1496,21 @@ export function KstnApplicationLetterPreview({
                     <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
 
-                  <div className="flex items-baseline gap-1">
-                    <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
-                    {studentVariables.researchResult ? (
+                  {studentVariables.researchResult ? (
+                    <div className="leading-relaxed">
+                      <span className="font-normal text-slate-900">
+                        Thành tích học thuật, nghiên cứu:{' '}
+                      </span>
                       <strong className="font-bold text-slate-950">
                         {studentVariables.researchResult}
                       </strong>
-                    ) : null}
-                    <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-baseline gap-1">
+                      <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+                      <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
+                    </div>
+                  )}
 
                   {categorizedAchievements.other.length > 0 && (
                     <div>

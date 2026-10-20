@@ -367,13 +367,15 @@ export class AcademicUnitsService {
       const cohortRegex = new RegExp(`^${trimmedCohort}$`, 'i');
       const numRegex = new RegExp(`^${numPart}$`, 'i');
       const classRegex = new RegExp(`(?:DH)?[A-Z]+${numPart}`, 'i');
-      const studentCodeRegex = new RegExp(`^${numPart}`, 'i');
 
       const yr = parseInt(numPart, 10);
+      // Quy ước IUH: Khóa K{yr} nhập học năm (yr + 2004), tiền tố MSSV là (yr + 4).
+      // Ví dụ: K18 nhập học 2022 -> MSSV bắt đầu bằng 22. K22 nhập học 2026 -> MSSV bắt đầu bằng 26.
+      // MSSV không bao giờ bắt đầu bằng số thứ tự khóa (numPart).
       const yrCodeRegex =
-        Number.isInteger(yr) && yr >= 14 && yr <= 30 ? new RegExp(`^${yr + 4}`) : undefined;
+        Number.isInteger(yr) && yr >= 14 && yr <= 35 ? new RegExp(`^${yr + 4}`) : undefined;
       const legacyBuggyCohortRegex =
-        Number.isInteger(yr) && yr >= 14 && yr <= 30
+        Number.isInteger(yr) && yr >= 14 && yr <= 35
           ? new RegExp(`^(?:K)?${yr + 4}$`, 'i')
           : undefined;
 
@@ -381,7 +383,6 @@ export class AcademicUnitsService {
         { cohort: cohortRegex },
         { cohort: numRegex },
         { className: classRegex },
-        { studentCode: studentCodeRegex },
       ];
       if (yrCodeRegex) {
         cohortOrConditions.push({ studentCode: yrCodeRegex });

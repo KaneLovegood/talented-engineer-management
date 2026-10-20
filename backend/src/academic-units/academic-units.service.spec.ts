@@ -201,6 +201,76 @@ describe('AcademicUnitsService', () => {
       expect(result).toBeDefined();
       expect(mockStudentModel.create).toHaveBeenCalled();
     });
+
+    it('filters students by cohort K18 with correct IUH MSSV prefix 22', async () => {
+      mockMajorModel.find.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([{ _id: 'maj-se', code: 'SE' }]),
+      });
+      mockStudentModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              exec: jest.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      });
+      mockStudentModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(0),
+      });
+
+      await service.getStudents(adminUser, {
+        cohort: 'K18',
+        limit: 10,
+        majorCode: 'SE',
+        page: 1,
+      });
+
+      expect(mockStudentModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          $and: expect.arrayContaining([
+            expect.objectContaining({
+              $or: expect.arrayContaining([
+                { cohort: /^K18$/i },
+                { cohort: /^18$/i },
+                { className: /(?:DH)?[A-Z]+18/i },
+                { studentCode: /^22/ },
+              ]),
+            }),
+          ]),
+        }),
+      );
+    });
+
+    it('filters students by cohort K22 without matching MSSV prefix 22', async () => {
+      mockMajorModel.find.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([{ _id: 'maj-se', code: 'SE' }]),
+      });
+      mockStudentModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              exec: jest.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      });
+      mockStudentModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(0),
+      });
+
+      await service.getStudents(adminUser, {
+        cohort: 'K22',
+        limit: 10,
+        majorCode: 'SE',
+        page: 1,
+      });
+
+      const findCall = mockStudentModel.find.mock.calls[0][0];
+      const orConditions = findCall.$and[1].$or;
+      expect(orConditions).not.toContainEqual({ studentCode: /^22/i });
+      expect(orConditions).toContainEqual({ studentCode: /^26/ });
+    });
   });
 
   describe('Excel Export and Import parsing', () => {
