@@ -5,7 +5,6 @@ import {
   CheckCircle,
   Clock,
   Edit,
-  FileCheck,
   LoaderCircle,
   Menu,
   PauseCircle,
@@ -167,12 +166,12 @@ export function ProgramDetailActions({
                       <Button
                         type="button"
                         size="sm"
-                        onClick={onForwardModal}
-                        className="h-8.5 bg-indigo-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:h-9"
-                        title="Phòng Đào tạo thẩm định và trình Ban Giám hiệu phê duyệt"
+                        onClick={onRectorModal}
+                        className="h-8.5 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 sm:h-9"
+                        title="Phòng Đào tạo phê duyệt danh sách trúng tuyển"
                       >
-                        <FileCheck className="mr-1.5 size-4" />
-                        Trình BGH phê duyệt
+                        <ShieldCheck className="mr-1.5 size-4" />
+                        Phê duyệt danh sách
                       </Button>
                       <Button
                         type="button"

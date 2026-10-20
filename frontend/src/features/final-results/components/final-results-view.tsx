@@ -817,16 +817,14 @@ export function FinalResultsView({
                 (proposalStatus === 'SUBMITTED_TO_RECTOR' ||
                   proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS') && (
                   <>
-                    {isSchoolLeadership && (
-                      <Button
-                        size="sm"
-                        onClick={() => setIsRectorModalOpen(true)}
-                        className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                      >
-                        <ShieldCheck className="mr-1.5 size-4" />
-                        Phê duyệt danh sách
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      onClick={() => setIsRectorModalOpen(true)}
+                      className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                    >
+                      <ShieldCheck className="mr-1.5 size-4" />
+                      Phê duyệt danh sách
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"
@@ -1140,6 +1138,10 @@ export function FinalResultsView({
             onClose={() => setIsRectorModalOpen(false)}
             onSubmit={(input) => decideMutation.mutate(input)}
             isPending={decideMutation.isPending}
+            roleName={isSchoolLeadership ? 'Ban Giám hiệu' : 'Phòng Đào tạo'}
+            defaultSigner={
+              isSchoolLeadership ? 'TS. Phan Hồng Hải - Hiệu trưởng' : 'Trưởng phòng Đào tạo'
+            }
           />
 
           <RejectProposalModal

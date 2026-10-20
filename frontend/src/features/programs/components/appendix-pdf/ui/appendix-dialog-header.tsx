@@ -4,7 +4,7 @@ import { Download, Eye, FileDown, LoaderCircle, Printer, Settings2, Table, X } f
 
 import { Button } from '@/components/ui/button';
 
-import type { AppendixDialogModel } from '../hooks/use-appendix-dialog';
+import type { AppendixDialogModel, AppendixOrientation } from '../hooks/use-appendix-dialog';
 
 interface AppendixDialogHeaderProps {
   vm: AppendixDialogModel;
@@ -19,7 +19,6 @@ export function AppendixDialogHeader({ vm, onClose }: AppendixDialogHeaderProps)
     handlePrint,
     isExporting,
     isLandscape,
-    orientation,
     setActiveTab,
     setOrientation,
     studentRows,
@@ -38,7 +37,8 @@ export function AppendixDialogHeader({ vm, onClose }: AppendixDialogHeaderProps)
             <span className="font-semibold text-white">
               {currentClass.name || currentClass.code}
             </span>{' '}
-            • Sĩ số: {studentRows.length} sinh viên • Khổ in: {isLandscape ? 'A4 Ngang' : 'A4 Dọc'}
+            • Sĩ số: {studentRows.length} sinh viên • Khổ in:{' '}
+            {isLandscape ? 'A4 Ngang (Mặc định)' : 'A4 Dọc'}
           </p>
         </div>
       </div>
@@ -86,21 +86,21 @@ export function AppendixDialogHeader({ vm, onClose }: AppendixDialogHeaderProps)
         <div className="hidden rounded-lg bg-slate-800 p-1 text-xs sm:flex">
           <button
             type="button"
-            onClick={() => setOrientation('portrait')}
-            className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${
-              !isLandscape ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Khổ Dọc
-          </button>
-          <button
-            type="button"
             onClick={() => setOrientation('landscape')}
             className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${
               isLandscape ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            Khổ Ngang
+            Khổ Ngang (A4)
+          </button>
+          <button
+            type="button"
+            onClick={() => setOrientation('portrait')}
+            className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${
+              !isLandscape ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Khổ Dọc (A4)
           </button>
         </div>
 
@@ -144,8 +144,6 @@ export function AppendixDialogHeader({ vm, onClose }: AppendixDialogHeaderProps)
 }
 
 // Re-export orientation type guard used by settings form.
-export function isAppendixOrientation(value: string): value is typeof orientation {
+export function isAppendixOrientation(value: string): value is AppendixOrientation {
   return value === 'portrait' || value === 'landscape';
 }
-
-declare const orientation: 'portrait' | 'landscape';

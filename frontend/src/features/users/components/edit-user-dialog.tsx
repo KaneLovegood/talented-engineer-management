@@ -8,22 +8,13 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
 import type { RoleCode } from '@/features/auth/types/auth.types';
+import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { resetUserPassword, updateUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
+import { ROLE_LABELS } from '../lib/profile-role-meta';
 import type { User, UserStatus } from '../types/users.types';
-
-const ROLE_LABELS: Record<RoleCode, string> = {
-  STUDENT: 'Sinh viên',
-  MAJOR_HEAD: 'Chủ nhiệm ngành',
-  KSTN_PROGRAM_COORDINATOR: 'Người phụ trách KSTN',
-  FACULTY_ADMINISTRATOR: 'Quản trị viên Khoa',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
-  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
-  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
-};
 
 const ORDERED_ROLES: RoleCode[] = [
   'SYSTEM_ADMINISTRATOR',
@@ -47,6 +38,19 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
   const queryClient = useQueryClient();
   const optionsQuery = useQuery(userCreationOptionsQueryOptions());
   const options = optionsQuery.data;
+
+  const rolesQuery = useQuery(rolesQueryOptions());
+  const rolesList = rolesQuery.data ?? [];
+
+  const roleLabelMap = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = { ...ROLE_LABELS };
+    for (const r of rolesList) {
+      if (r.code && r.name) {
+        map[r.code] = r.name;
+      }
+    }
+    return map;
+  }, [rolesList]);
 
   const [name, setName] = useState(user?.name ?? '');
   const [institutionalEmail, setInstitutionalEmail] = useState(user?.email ?? '');
@@ -243,7 +247,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
               >
                 {ORDERED_ROLES.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>
-                    {ROLE_LABELS[roleCode]}
+                    {roleLabelMap[roleCode] ?? ROLE_LABELS[roleCode] ?? roleCode}
                   </option>
                 ))}
               </select>

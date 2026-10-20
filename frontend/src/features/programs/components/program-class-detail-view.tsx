@@ -14,7 +14,6 @@ import {
   Clock,
   Edit,
   Eye,
-  FileCheck,
   FileDown,
   GraduationCap,
   Mail,
@@ -523,7 +522,7 @@ export function ProgramClassDetailView() {
                   {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                       <Clock className="size-3 text-amber-600" />
-                      <span>Chờ PĐT thẩm định</span>
+                      <span>Chờ PĐT duyệt</span>
                     </span>
                   )}
                   {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
@@ -538,7 +537,7 @@ export function ProgramClassDetailView() {
                       <span>
                         {proposalDetail.proposal.publishedAt
                           ? 'Đã công bố chính thức'
-                          : 'BGH đã phê duyệt'}
+                          : 'Đã phê duyệt'}
                       </span>
                     </span>
                   )}
@@ -608,12 +607,12 @@ export function ProgramClassDetailView() {
                           <Button
                             type="button"
                             size="sm"
-                            onClick={() => setIsForwardModalOpen(true)}
-                            className="h-8 bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
-                            title="Phòng Đào tạo thẩm định và trình Ban Giám hiệu phê duyệt"
+                            onClick={() => setIsRectorModalOpen(true)}
+                            className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                            title="Phòng Đào tạo phê duyệt danh sách trúng tuyển"
                           >
-                            <FileCheck className="mr-1.5 size-4" />
-                            Trình BGH phê duyệt
+                            <ShieldCheck className="mr-1.5 size-4" />
+                            Phê duyệt danh sách
                           </Button>
                           <Button
                             type="button"
@@ -1422,6 +1421,10 @@ export function ProgramClassDetailView() {
           onClose={() => setIsRectorModalOpen(false)}
           onSubmit={(input) => decideMutation.mutate(input)}
           isPending={decideMutation.isPending}
+          roleName={isSchoolLeadership ? 'Ban Giám hiệu' : 'Phòng Đào tạo'}
+          defaultSigner={
+            isSchoolLeadership ? 'TS. Phan Hồng Hải - Hiệu trưởng' : 'Trưởng phòng Đào tạo'
+          }
         />
 
         {/* Reject Proposal Modal */}

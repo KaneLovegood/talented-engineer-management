@@ -5,6 +5,8 @@ import { ArrowRight, Bell, Check, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { getAdmissionCycle } from '@/features/admission-cycles/api/admission-cycles.api';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   deleteAllNotifications,
   deleteNotification,
@@ -13,6 +15,7 @@ import {
 } from '@/features/notifications/api/notifications.api';
 import { useNotificationsStore } from '@/features/notifications/stores/notifications.store';
 import type { NotificationResponse } from '@/features/notifications/types/notifications.types';
+import { listProgramClasses } from '@/features/programs/api/programs.api';
 import { cn } from '@/lib/utils';
 
 function relativeTime(isoString: string): string {
@@ -37,6 +40,8 @@ export function NotificationBell() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const router = useRouter();
+  const { user } = useRbac();
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const notifications = useNotificationsStore((state) => state.notifications);
   const unreadCount = useNotificationsStore((state) => state.unreadCount);
   const markAllRead = useNotificationsStore((state) => state.markAllRead);
@@ -111,11 +116,23 @@ export function NotificationBell() {
     if (notif.data?.applicationId) {
       const appId = String(notif.data.applicationId);
       const cycleId = notif.data?.cycleId ? String(notif.data.cycleId) : null;
-      router.push(
-        cycleId
-          ? `/dashboard/applications?id=${encodeURIComponent(appId)}&cycleId=${encodeURIComponent(cycleId)}`
-          : '/dashboard/applications',
-      );
+      if (!isStudent && cycleId) {
+        if (notif.type === 'APPLICATION_SUBMITTED') {
+          router.push(
+            `/dashboard/admission-cycles/${encodeURIComponent(cycleId)}/applications?appTab=pending`,
+          );
+        } else {
+          router.push(
+            `/dashboard/admission-cycles/${encodeURIComponent(cycleId)}/applications?id=${encodeURIComponent(appId)}`,
+          );
+        }
+      } else {
+        router.push(
+          cycleId
+            ? `/dashboard/applications?id=${encodeURIComponent(appId)}&cycleId=${encodeURIComponent(cycleId)}`
+            : `/dashboard/applications?id=${encodeURIComponent(appId)}`,
+        );
+      }
     } else if (
       notif.data?.classId ||
       notif.type === 'STUDENT_ADDED_TO_CLASS' ||
@@ -128,9 +145,40 @@ export function NotificationBell() {
       notif.type === 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR' ||
       notif.type === 'CYCLE_PROPOSAL_REJECTED'
     ) {
+      const classId = notif.data?.classId ? String(notif.data.classId) : null;
+      let programId = notif.data?.programId ? String(notif.data.programId) : null;
+
+      if (classId && programId) {
+        router.push(
+          `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classId)}`,
+        );
+        return;
+      }
+
+      try {
+        if (!programId && notif.data?.cycleId) {
+          const cycle = await getAdmissionCycle(String(notif.data.cycleId));
+          programId = cycle?.programId ? String(cycle.programId) : null;
+        }
+
+        if (programId) {
+          const classes = await listProgramClasses(programId);
+          if (classes && classes.length > 0 && classes[0]?.id) {
+            router.push(
+              `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classes[0].id)}`,
+            );
+            return;
+          }
+          router.push(`/dashboard/programs/${encodeURIComponent(programId)}`);
+          return;
+        }
+      } catch {
+        // Fallback below
+      }
+
       router.push(
         notif.data?.cycleId
-          ? `/dashboard/final-results?cycleId=${notif.data.cycleId}`
+          ? `/dashboard/final-results?cycleId=${encodeURIComponent(String(notif.data.cycleId))}`
           : '/dashboard/final-results',
       );
     } else if (notif.data?.cycleId) {

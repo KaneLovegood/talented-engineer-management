@@ -107,7 +107,7 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
             proposalDetail?.proposal?.rectorDecisionNo && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
                 <ShieldCheck className="size-3.5 text-emerald-600" />
-                BGH đã duyệt ({proposalDetail.proposal.rectorDecisionNo})
+                Đã phê duyệt ({proposalDetail.proposal.rectorDecisionNo})
               </span>
             )}
 

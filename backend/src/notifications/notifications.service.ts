@@ -675,9 +675,9 @@ export class NotificationsService implements OnModuleInit {
             decisionNo,
             notes,
           },
-          message: `Ban Giám hiệu đã phê duyệt danh sách trúng tuyển đợt ${cycle.name} theo Quyết định số ${decisionNo}. Bạn có thể tiến hành công bố danh sách chính thức cho sinh viên.`,
+          message: `Danh sách trúng tuyển đợt ${cycle.name} đã được phê duyệt theo Quyết định số ${decisionNo}. Bạn có thể tiến hành công bố danh sách chính thức cho sinh viên.`,
           recipientUserId: userId,
-          title: 'Ban Giám hiệu đã phê duyệt danh sách',
+          title: 'Danh sách trúng tuyển đã được phê duyệt',
           type: 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR',
         });
       } catch (error) {
