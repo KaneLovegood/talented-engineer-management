@@ -25,15 +25,16 @@ export async function exportClassAppendixPdf(
     throw new Error('Không tìm thấy nội dung để xuất PDF.');
   }
 
-  const orientation = options.orientation ?? 'portrait';
+  const orientation = options.orientation ?? 'landscape';
   const isLandscape = orientation === 'landscape';
 
   // Kích thước chuẩn khổ in A4 theo mm (Portrait: 210x297, Landscape: 297x210)
   const pageWidthMm = isLandscape ? 297 : 210;
   const pageHeightMm = isLandscape ? 210 : 297;
 
-  // Chiều rộng pixel tương ứng tại 96 DPI (Portrait: 794px, Landscape: 1123px)
+  // Chiều rộng & cao pixel tương ứng tại 96 DPI (Portrait: 794x1123, Landscape: 1123x794)
   const targetWidthPx = isLandscape ? 1123 : 794;
+  const targetHeightPx = isLandscape ? 794 : 1123;
 
   const pdf = new jsPDF({
     format: 'a4',
@@ -54,6 +55,9 @@ export async function exportClassAppendixPdf(
         clonedEl.style.setProperty('width', `${targetWidthPx}px`, 'important');
         clonedEl.style.setProperty('max-width', `${targetWidthPx}px`, 'important');
         clonedEl.style.setProperty('min-width', `${targetWidthPx}px`, 'important');
+        clonedEl.style.setProperty('height', `${targetHeightPx}px`, 'important');
+        clonedEl.style.setProperty('max-height', `${targetHeightPx}px`, 'important');
+        clonedEl.style.setProperty('min-height', `${targetHeightPx}px`, 'important');
         clonedEl.style.setProperty('box-sizing', 'border-box', 'important');
         clonedEl.style.setProperty('background-color', '#ffffff', 'important');
         clonedEl.style.setProperty('box-shadow', 'none', 'important');
@@ -62,8 +66,7 @@ export async function exportClassAppendixPdf(
       },
     });
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
-    const imgHeightMm = (canvas.height * pageWidthMm) / canvas.width;
+    const imgData = canvas.toDataURL('image/jpeg', 0.98);
 
     if (!isFirstPage) {
       pdf.addPage('a4', orientation);
@@ -71,16 +74,8 @@ export async function exportClassAppendixPdf(
       isFirstPage = false;
     }
 
-    // Nếu chiều cao nhỏ hơn hoặc bằng 1 trang A4
-    if (imgHeightMm <= pageHeightMm) {
-      pdf.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, imgHeightMm);
-    } else {
-      // Co tỉ lệ an toàn để vừa vặn trong 1 trang A4
-      const scale = pageHeightMm / imgHeightMm;
-      const renderWidth = pageWidthMm * scale;
-      const offsetX = (pageWidthMm - renderWidth) / 2;
-      pdf.addImage(imgData, 'JPEG', offsetX, 0, renderWidth, pageHeightMm);
-    }
+    // Luôn khớp chính xác toàn bộ trang A4 không biến dạng
+    pdf.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, pageHeightMm, undefined, 'FAST');
   }
 
   const rawFileName = options.fileName ?? 'Phu_luc_2_Danh_sach_sinh_vien_trung_tuyen.pdf';

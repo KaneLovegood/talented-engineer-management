@@ -51,25 +51,14 @@ export class SystemConfigService {
     return config;
   }
 
-  /**
-   * Uploads an image asset for Open Graph / Social Sharing.
-   */
-  async uploadOgImage(
+  private async processAndStoreAsset(
     file: UploadedAssetFile,
-  ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!allowedMimeTypes.includes(file.mimetype.toLowerCase())) {
-      throw new BadRequestException(
-        'Chỉ chấp nhận các tệp hình ảnh định dạng JPG, PNG, WEBP hoặc GIF.',
-      );
-    }
-
+    prefix: string,
+    oldStorageKey?: string,
+  ): Promise<{ filename: string; storageKey: string; url: string }> {
     const extension = extname(file.originalname).toLowerCase() || '.png';
-    const filename = `og-image-${Date.now()}-${uuidv7().slice(0, 8)}${extension}`;
+    const filename = `${prefix}-${Date.now()}-${uuidv7().slice(0, 8)}${extension}`;
     const storageKey = `system-assets/${filename}`;
-
-    const config = await this.getConfig();
-    const oldStorageKey = config.ogImageStorageKey;
 
     if (this.minioStorageService.isEnabled()) {
       await this.minioStorageService.uploadFile(storageKey, file.path, file.mimetype);
@@ -103,6 +92,29 @@ export class SystemConfigService {
     }
 
     const url = `/api/system-config/asset/${filename}`;
+    return { filename, storageKey, url };
+  }
+
+  /**
+   * Uploads an image asset for Open Graph / Social Sharing.
+   */
+  async uploadOgImage(
+    file: UploadedAssetFile,
+  ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
+    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowedMimeTypes.includes(file.mimetype.toLowerCase())) {
+      throw new BadRequestException(
+        'Chỉ chấp nhận các tệp hình ảnh định dạng JPG, PNG, WEBP hoặc GIF.',
+      );
+    }
+
+    const config = await this.getConfig();
+    const { storageKey, url } = await this.processAndStoreAsset(
+      file,
+      'og-image',
+      config.ogImageStorageKey,
+    );
+
     await this.updateConfig({
       ogImageUrl: url,
       ogImageStorageKey: storageKey,
@@ -110,6 +122,95 @@ export class SystemConfigService {
 
     return {
       message: 'Tải ảnh đại diện mạng xã hội thành công.',
+      storageKey,
+      success: true,
+      url,
+    };
+  }
+
+  /**
+   * Uploads an image asset for system favicon.
+   */
+  async uploadFavicon(
+    file: UploadedAssetFile,
+  ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
+    const allowedMimeTypes = [
+      'image/x-icon',
+      'image/vnd.microsoft.icon',
+      'image/ico',
+      'image/icon',
+      'image/png',
+      'image/svg+xml',
+      'image/webp',
+      'image/jpeg',
+    ];
+    const allowedExtensions = ['.ico', '.png', '.svg', '.webp', '.jpg', '.jpeg'];
+    const extension = extname(file.originalname).toLowerCase();
+    const mime = file.mimetype.toLowerCase();
+
+    if (!allowedMimeTypes.includes(mime) && !allowedExtensions.includes(extension)) {
+      throw new BadRequestException(
+        'Chỉ chấp nhận tệp biểu tượng định dạng ICO, PNG, SVG, WEBP hoặc JPG.',
+      );
+    }
+
+    const config = await this.getConfig();
+    const { storageKey, url } = await this.processAndStoreAsset(
+      file,
+      'favicon',
+      config.faviconStorageKey,
+    );
+
+    await this.updateConfig({
+      faviconUrl: url,
+      faviconStorageKey: storageKey,
+    });
+
+    return {
+      message: 'Tải biểu tượng Favicon thành công.',
+      storageKey,
+      success: true,
+      url,
+    };
+  }
+
+  /**
+   * Uploads an image asset for system logo.
+   */
+  async uploadLogo(
+    file: UploadedAssetFile,
+  ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
+    const allowedMimeTypes = [
+      'image/png',
+      'image/svg+xml',
+      'image/webp',
+      'image/jpeg',
+      'image/gif',
+    ];
+    const allowedExtensions = ['.png', '.svg', '.webp', '.jpg', '.jpeg', '.gif'];
+    const extension = extname(file.originalname).toLowerCase();
+    const mime = file.mimetype.toLowerCase();
+
+    if (!allowedMimeTypes.includes(mime) && !allowedExtensions.includes(extension)) {
+      throw new BadRequestException(
+        'Chỉ chấp nhận tệp hình ảnh logo định dạng PNG, SVG, WEBP, JPG hoặc GIF.',
+      );
+    }
+
+    const config = await this.getConfig();
+    const { storageKey, url } = await this.processAndStoreAsset(
+      file,
+      'logo',
+      config.logoStorageKey,
+    );
+
+    await this.updateConfig({
+      logoUrl: url,
+      logoStorageKey: storageKey,
+    });
+
+    return {
+      message: 'Tải logo hệ thống thành công.',
       storageKey,
       success: true,
       url,
@@ -127,9 +228,11 @@ export class SystemConfigService {
     const ext = extname(filename).toLowerCase();
     const mimeMap: Record<string, string> = {
       '.gif': 'image/gif',
+      '.ico': 'image/x-icon',
       '.jpeg': 'image/jpeg',
       '.jpg': 'image/jpeg',
       '.png': 'image/png',
+      '.svg': 'image/svg+xml',
       '.webp': 'image/webp',
     };
     const mimeType = mimeMap[ext] ?? 'application/octet-stream';

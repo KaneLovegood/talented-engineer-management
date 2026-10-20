@@ -32,7 +32,19 @@ export class UpdateSystemConfigDto {
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  logoStorageKey?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
   faviconUrl?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  faviconStorageKey?: string;
 
   @Transform(trim)
   @IsOptional()

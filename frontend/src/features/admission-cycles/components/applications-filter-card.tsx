@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, FileCheck, RotateCcw, Search, Users } from 'lucide-react';
+import { FileCheck, RotateCcw, Search, Users, X } from 'lucide-react';
 import React from 'react';
 
 export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
@@ -57,7 +57,6 @@ export function ApplicationsFilterCard({
   methodFilter = 'ALL',
   onMethodChange,
   showMethodFilter = true,
-  sortDimension,
   onSelectSortDimension,
   criteria = [],
   isCriteriaLoading = false,
@@ -66,18 +65,21 @@ export function ApplicationsFilterCard({
   onClearCriterionSelection,
   isFilterActive,
   onResetFilters,
-  activeFilterCount,
   className = '',
 }: ApplicationsFilterCardProps) {
   const hasTabs = Boolean(onActiveCycleTabChange);
+  const activeCriterion =
+    criterionFilterCode !== 'ALL' ? criteria.find((c) => c.code === criterionFilterCode) : null;
 
   return (
     <section
-      className={`rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:p-4 ${className}`}
+      aria-label="Bộ lọc hồ sơ xét tuyển"
+      className={`rounded-xl border border-slate-200/80 bg-white p-3 shadow-xs ${className}`}
     >
-      {hasTabs && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        {/* Left: Tabs trạng thái Chờ duyệt / Đã duyệt */}
+        {hasTabs && (
+          <div className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg bg-slate-100 p-1 lg:self-auto">
             {/* Tab 1: Chờ duyệt */}
             <button
               type="button"
@@ -85,19 +87,19 @@ export function ApplicationsFilterCard({
                 onActiveCycleTabChange?.('APPLICATIONS');
                 onAppListTabChange?.('PENDING');
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
                 activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Users className="size-3.5" aria-hidden="true" />
+              <Users className="size-3.5 text-slate-500" aria-hidden="true" />
               <span>Chờ duyệt</span>
               <span
-                className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] font-bold ${
+                className={`py-0.2 rounded-full px-1.5 text-[10px] font-bold ${
                   activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 text-slate-600'
+                    ? 'bg-accent/10 text-accent'
+                    : 'bg-slate-200/80 text-slate-600'
                 }`}
               >
                 {pendingCount ?? 0}
@@ -111,47 +113,35 @@ export function ApplicationsFilterCard({
                 onActiveCycleTabChange?.('APPLICATIONS');
                 onAppListTabChange?.('DECIDED');
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
                 activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <FileCheck className="size-3.5" aria-hidden="true" />
+              <FileCheck className="size-3.5 text-slate-500" aria-hidden="true" />
               <span>Đã duyệt</span>
               <span
-                className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] font-bold ${
+                className={`py-0.2 rounded-full px-1.5 text-[10px] font-bold ${
                   activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 text-slate-600'
+                    ? 'bg-accent/10 text-accent'
+                    : 'bg-slate-200/80 text-slate-600'
                 }`}
               >
                 {decidedCount ?? 0}
               </span>
             </button>
           </div>
+        )}
 
-          {isFilterActive && activeCycleTab === 'APPLICATIONS' && (
-            <button
-              type="button"
-              onClick={onResetFilters}
-              className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
-            >
-              <RotateCcw className="size-3" /> Xóa bộ lọc
-            </button>
-          )}
-        </div>
-      )}
-
-      {(!hasTabs || activeCycleTab === 'APPLICATIONS') && (
-        <div className={`space-y-3 ${hasTabs ? 'border-t border-slate-100 pt-2.5' : ''}`}>
-          {/* Row 2: Tìm kiếm + Hình thức nộp */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        {/* Right: Controls & Filters */}
+        {(!hasTabs || activeCycleTab === 'APPLICATIONS') && (
+          <div className="flex flex-1 flex-wrap items-center gap-2 lg:justify-end">
             {/* Search Input */}
-            <div className="relative w-full flex-1">
+            <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400"
               />
               <input
                 type="search"
@@ -159,18 +149,52 @@ export function ApplicationsFilterCard({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label="Tìm kiếm hồ sơ sinh viên"
-                className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
+                className="focus:border-accent h-8.5 w-full rounded-lg border border-slate-200 bg-slate-50/60 pr-3 pl-8 text-xs text-slate-900 transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
               />
             </div>
 
+            {/* Criteria Dropdown */}
+            {(criteria.length > 0 || isCriteriaLoading) && (
+              <div className="w-full shrink-0 sm:w-44">
+                <select
+                  value={criterionFilterCode}
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    if (code === 'ALL') {
+                      onClearCriterionSelection?.();
+                      onSelectSortDimension(null);
+                    } else {
+                      onSelectSortDimension('criterion');
+                      onCriterionFilterCodeChange?.(code);
+                    }
+                  }}
+                  aria-label="Lọc theo tiêu chí xét duyệt"
+                  className={`h-8.5 w-full cursor-pointer rounded-lg border px-2.5 text-xs transition-colors outline-none ${
+                    criterionFilterCode !== 'ALL'
+                      ? 'border-accent bg-accent/5 text-accent font-semibold'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                  }`}
+                >
+                  <option value="ALL">
+                    {isCriteriaLoading ? 'Đang tải tiêu chí...' : 'Tất cả tiêu chí'}
+                  </option>
+                  {criteria.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} {c.isMandatory ? '(*)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* Method Select */}
             {showMethodFilter && (
-              <div className="w-full shrink-0 sm:w-48">
+              <div className="w-full shrink-0 sm:w-36">
                 <select
                   value={methodFilter}
                   onChange={(e) => onMethodChange?.(e.target.value)}
                   aria-label="Lọc theo hình thức nộp"
-                  className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                  className="h-8.5 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 transition-colors outline-none hover:border-slate-300"
                 >
                   <option value="ALL">Tất cả hình thức</option>
                   <option value="ONLINE">Trực tuyến</option>
@@ -178,73 +202,43 @@ export function ApplicationsFilterCard({
                 </select>
               </div>
             )}
+
+            {/* Reset Filters Button */}
+            {isFilterActive && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                title="Xóa tất cả bộ lọc"
+                className="inline-flex h-8.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-rose-600"
+              >
+                <RotateCcw className="size-3 text-slate-400" />
+                <span>Đặt lại</span>
+              </button>
+            )}
           </div>
+        )}
+      </div>
 
-          {/* Row 3: Thanh ngang chọn tiêu chí xét duyệt */}
-          {(criteria.length > 0 || isCriteriaLoading) && (
-            <div className="border-t border-slate-100 pt-2.5">
-              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 text-xs sm:flex-wrap">
-                <span className="mr-1 shrink-0 text-xs font-semibold text-slate-500">
-                  Tiêu chí:
-                </span>
-
-                {/* Nút Tất cả */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearCriterionSelection?.();
-                    onSelectSortDimension(null);
-                  }}
-                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
-                    criterionFilterCode === 'ALL'
-                      ? 'border-accent bg-accent text-white shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
-                  }`}
-                >
-                  {criterionFilterCode === 'ALL' && (
-                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Tất cả</span>
-                </button>
-
-                {/* Danh sách tiêu chí */}
-                {criteria.map((criterion) => {
-                  const isActive = criterionFilterCode === criterion.code;
-                  return (
-                    <button
-                      key={criterion.code}
-                      type="button"
-                      title={criterion.name}
-                      onClick={() => {
-                        if (isActive) {
-                          onClearCriterionSelection?.();
-                          onSelectSortDimension(null);
-                        } else {
-                          onSelectSortDimension('criterion');
-                          onCriterionFilterCodeChange?.(criterion.code);
-                        }
-                      }}
-                      className={`inline-flex h-8 max-w-[280px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
-                        isActive
-                          ? 'border-accent bg-accent text-white shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                      <span className="truncate">{criterion.name}</span>
-                      {criterion.isMandatory && (
-                        <span className={isActive ? 'text-white' : 'text-rose-500'}>*</span>
-                      )}
-                    </button>
-                  );
-                })}
-
-                {isCriteriaLoading && (
-                  <span className="text-xs text-slate-400">Đang tải tiêu chí...</span>
-                )}
-              </div>
-            </div>
-          )}
+      {/* Active Filter Chip (when a specific criterion is selected) */}
+      {activeCriterion && (
+        <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2 text-xs">
+          <span className="text-[11px] text-slate-400">Đang lọc tiêu chí:</span>
+          <span className="bg-accent/10 text-accent inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
+            <span>{activeCriterion.name}</span>
+            {activeCriterion.isMandatory && <span className="text-rose-500">*</span>}
+            <button
+              type="button"
+              onClick={() => {
+                onClearCriterionSelection?.();
+                onSelectSortDimension(null);
+              }}
+              title="Bỏ lọc tiêu chí này"
+              aria-label="Bỏ lọc tiêu chí này"
+              className="hover:text-danger text-accent/70 ml-0.5 cursor-pointer"
+            >
+              <X className="size-3" />
+            </button>
+          </span>
         </div>
       )}
     </section>

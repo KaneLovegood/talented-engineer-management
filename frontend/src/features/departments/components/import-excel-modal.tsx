@@ -123,18 +123,6 @@ export function ImportExcelModal({
             <p className="text-[11px] text-slate-400">Định dạng hỗ trợ: .xlsx, .xls</p>
           </div>
 
-          <div className="rounded-md bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/50 dark:text-slate-400">
-            <p className="mb-1 font-medium text-slate-800 dark:text-slate-200">
-              Cột dữ liệu yêu cầu:
-            </p>
-            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-              STT | MSSV | Họ tên | Lớp | Năm sinh | Giới tính | Quê Quán | Số điện thoại
-            </p>
-            <p className="mt-1.5 text-[11px] text-slate-400">
-              * Hệ thống tự động nhận diện tiêu đề cột tương ứng.
-            </p>
-          </div>
-
           <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
             <Button
               type="button"
@@ -153,7 +141,7 @@ export function ImportExcelModal({
               className="gap-1.5"
             >
               <Upload className="size-3.5" />
-              {isUploading ? 'Đang import...' : 'Tiến hành Import'}
+              {isUploading ? 'Đang import...' : 'Import'}
             </Button>
           </div>
         </div>

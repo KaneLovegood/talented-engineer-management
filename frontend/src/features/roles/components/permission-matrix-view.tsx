@@ -426,18 +426,18 @@ export function PermissionMatrixView() {
   });
 
   // Local state for permissions matrix: Map<permissionCode, scope>
+  const [activeRoleCode, setActiveRoleCode] = useState<string>('');
   const [matrixState, setMatrixState] = useState<Map<string, RbacScope>>(new Map());
 
-  // Initialize matrix state from server roleDetail
-  useEffect(() => {
-    if (roleDetail) {
-      const nextMap = new Map<string, RbacScope>();
-      for (const p of roleDetail.permissions) {
-        nextMap.set(p.permissionCode, p.scope);
-      }
-      setMatrixState(nextMap);
+  // Synchronously initialize matrix state when roleDetail for the selected role arrives during render
+  if (roleDetail && roleDetail.code !== activeRoleCode) {
+    setActiveRoleCode(roleDetail.code);
+    const nextMap = new Map<string, RbacScope>();
+    for (const p of roleDetail.permissions) {
+      nextMap.set(p.permissionCode, p.scope);
     }
-  }, [roleDetail]);
+    setMatrixState(nextMap);
+  }
 
   const updateMutation = useMutation({
     mutationFn: (assignments: RolePermissionAssignment[]) =>
@@ -558,7 +558,11 @@ export function PermissionMatrixView() {
 
   // Detect if there are unsaved modifications compared to roleDetail
   const isDirty = useMemo(() => {
-    if (!roleDetail) {
+    if (
+      !roleDetail ||
+      roleDetail.code !== selectedRoleCode ||
+      activeRoleCode !== selectedRoleCode
+    ) {
       return false;
     }
     if (matrixState.size !== roleDetail.permissions.length) {
@@ -566,13 +570,13 @@ export function PermissionMatrixView() {
     }
 
     for (const p of roleDetail.permissions) {
-      if (!matrixState.has(p.permissionCode)) {
+      if (matrixState.get(p.permissionCode) !== p.scope) {
         return true;
       }
     }
 
     return false;
-  }, [roleDetail, matrixState]);
+  }, [roleDetail, selectedRoleCode, activeRoleCode, matrixState]);
 
   // Detect Warnings: has mutation permissions but missing READ
   const warnings = useMemo(() => {
@@ -610,6 +614,7 @@ export function PermissionMatrixView() {
         nextMap.set(p.permissionCode, p.scope);
       }
       setMatrixState(nextMap);
+      setActiveRoleCode(roleDetail.code);
       notification.info('Đã hoàn tác các thay đổi chưa lưu');
     }
   };
@@ -1015,9 +1020,6 @@ export function PermissionMatrixView() {
                                     <td className="py-3 pr-2 pl-4">
                                       <p className="leading-tight font-semibold text-slate-900">
                                         {meta.label}
-                                      </p>
-                                      <p className="mt-0.5 font-mono text-[10px] font-medium text-blue-600 uppercase">
-                                        {resource}
                                       </p>
                                     </td>
 
