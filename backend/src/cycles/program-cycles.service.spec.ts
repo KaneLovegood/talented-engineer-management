@@ -1152,6 +1152,34 @@ describe('ProgramCyclesService', () => {
     ).rejects.toThrow('Vui lòng nhập lý do yêu cầu điều chỉnh');
   });
 
+  it('rejects rector approval if proposal has not been forwarded by Academic Affairs yet', async () => {
+    const cycleId = 'cycle-pdt-review';
+    const rectorUser: AuthUser = {
+      createdAt: null,
+      email: 'rector@iuh.edu.vn',
+      facultyCodes: [],
+      id: 'rector-1',
+      institutionalCode: 'bgh01',
+      majorCodes: [],
+      name: 'Rector',
+      programIds: [],
+      roleCodes: ['SCHOOL_LEADERSHIP'],
+    };
+
+    const service = createService({
+      proposal: { status: 'SUBMITTED_TO_ACADEMIC_AFFAIRS' },
+    });
+
+    await expect(
+      service.decideCycleProposalByRector(rectorUser, cycleId, {
+        action: 'APPROVE' as any,
+        decisionNo: '242/QĐ-ĐHCN',
+      }),
+    ).rejects.toThrow(
+      'Dự thảo phải được Phòng Đào tạo thẩm định và trình lên Ban Giám hiệu trước khi phê duyệt.',
+    );
+  });
+
   it('getCycleProposal returns only candidates who have been placed into class when proposal is draft', async () => {
     const service = createService({
       applications: [

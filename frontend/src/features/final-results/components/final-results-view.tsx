@@ -813,30 +813,40 @@ export function FinalResultsView({
               )}
 
               {/* Phê duyệt danh sách HOẶC yêu cầu điều chỉnh */}
-              {(isSchoolLeadership || isAcademicAffairs) &&
-                (proposalStatus === 'SUBMITTED_TO_RECTOR' ||
-                  proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS') && (
-                  <>
-                    {isSchoolLeadership && (
-                      <Button
-                        size="sm"
-                        onClick={() => setIsRectorModalOpen(true)}
-                        className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                      >
-                        <ShieldCheck className="mr-1.5 size-4" />
-                        Phê duyệt danh sách
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setIsRejectModalOpen(true)}
-                      className="h-8 border-rose-300 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                    >
-                      <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
-                      Yêu cầu điều chỉnh
-                    </Button>
-                  </>
+              {isSchoolLeadership && proposalStatus === 'SUBMITTED_TO_RECTOR' && (
+                <>
+                  <Button
+                    size="sm"
+                    onClick={() => setIsRectorModalOpen(true)}
+                    className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                  >
+                    <ShieldCheck className="mr-1.5 size-4" />
+                    Phê duyệt danh sách
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsRejectModalOpen(true)}
+                    className="h-8 border-rose-300 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
+                    Yêu cầu điều chỉnh
+                  </Button>
+                </>
+              )}
+
+              {isAcademicAffairs &&
+                !isSchoolLeadership &&
+                proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsRejectModalOpen(true)}
+                    className="h-8 border-rose-300 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
+                    Yêu cầu điều chỉnh
+                  </Button>
                 )}
             </div>
           </div>

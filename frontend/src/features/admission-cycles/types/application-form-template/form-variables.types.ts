@@ -106,8 +106,7 @@ export const AVAILABLE_FORM_VARIABLES: FormVariableItem[] = [
     label: 'Thành tích NCKH / Cuộc thi',
     category: 'ACHIEVEMENT',
     description: 'Giải thưởng cuộc thi hoặc bài báo khoa học',
-    sample:
-      'Giải Nhất - Cuộc thi demo (Cấp Trường)<br />&nbsp;&nbsp;&ndash;&nbsp;Bài báo: hội nghị demo (Trong nước)',
+    sample: 'Giải Nhất - Cuộc thi demo (Cấp Trường), Bài báo: hội nghị demo (Trong nước)',
   },
 
   // 3. Thông tin đợt tuyển & Ngày nộp
@@ -155,8 +154,7 @@ export const SAMPLE_STUDENT_DATA: Record<string, string> = {
   academicResult: '3.6',
   languageResult: '(Tiếng Anh) IELTS 6.0',
   trainingResult: '79',
-  researchResult:
-    'Giải Nhất - Cuộc thi demo (Cấp Trường)<br />&nbsp;&nbsp;&ndash;&nbsp;Bài báo: hội nghị demo (Trong nước)',
+  researchResult: 'Giải Nhất - Cuộc thi demo (Cấp Trường), Bài báo: hội nghị demo (Trong nước)',
   cycleName: 'Xét tuyển KSTN Năm học 2026 - 2027 (Đợt 1)',
   day: '05',
   month: '09',

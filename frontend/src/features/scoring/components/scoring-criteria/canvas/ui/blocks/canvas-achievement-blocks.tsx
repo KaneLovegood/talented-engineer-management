@@ -117,7 +117,8 @@ export function CanvasAchievementBlocks({
                 <ApplicationFormCriterionList
                   sectionLabel="Thành tích học thuật, nghiên cứu"
                   items={assignedSample}
-                  showItemTitles
+                  showItemTitles={false}
+                  inline
                   hiddenFieldLabels={block.hiddenFieldLabels}
                 />
               ) : (
@@ -127,21 +128,12 @@ export function CanvasAchievementBlocks({
                 </div>
               )
             ) : (
-              <div className="space-y-1">
-                <div className="flex items-baseline gap-1">
-                  <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
-                  <strong className="font-bold text-slate-950">
-                    Giải Nhất - Cuộc thi demo (Cấp Trường)
-                  </strong>
-                  <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-500" />
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="inline-block pl-6 font-semibold text-slate-700">–</span>
-                  <strong className="font-bold text-slate-950">
-                    Bài báo: hội nghị demo (Trong nước)
-                  </strong>
-                  <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-500" />
-                </div>
+              <div className="flex items-baseline gap-1">
+                <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+                <strong className="font-bold text-slate-950">
+                  {SAMPLE_STUDENT_DATA.researchResult}
+                </strong>
+                <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-500" />
               </div>
             )
           ) : (

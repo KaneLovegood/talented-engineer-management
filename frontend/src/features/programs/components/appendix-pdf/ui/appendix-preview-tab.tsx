@@ -27,10 +27,10 @@ export function AppendixPreviewTab({ vm }: AppendixPreviewTabProps) {
   } = vm;
 
   return (
-    <div className="appendix-scroll-container flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8">
+    <div className="appendix-scroll-container flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8 print:h-auto print:overflow-visible print:bg-white print:p-0">
       <div
         ref={printContainerRef}
-        className="appendix-print-root mx-auto flex flex-col items-center gap-8 print:m-0 print:p-0"
+        className="appendix-print-root mx-auto flex flex-col items-center gap-8 print:m-0 print:block print:gap-0 print:p-0"
       >
         {pagedStudents.map((pageRows, pageIdx) => (
           <article
@@ -110,6 +110,7 @@ export function AppendixPreviewTab({ vm }: AppendixPreviewTabProps) {
                 border: '1px solid black',
                 fontSize: isLandscape ? '9.5pt' : '8pt',
                 lineHeight: '1.25',
+                tableLayout: 'fixed',
               }}
             >
               <thead>

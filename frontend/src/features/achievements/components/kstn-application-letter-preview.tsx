@@ -919,9 +919,7 @@ export function KstnApplicationLetterPreview({
 
     const researchText =
       categorizedAchievements.research.length > 0
-        ? categorizedAchievements.research
-            .map((item, idx) => (idx === 0 ? item : `<br />&nbsp;&nbsp;&ndash;&nbsp;${item}`))
-            .join('')
+        ? categorizedAchievements.research.join(', ')
         : formResearch;
 
     return {
@@ -953,6 +951,59 @@ export function KstnApplicationLetterPreview({
     applicationForm.languageCertificate,
     applicationForm.conductResult,
     applicationForm.academicAchievements,
+  ]);
+
+  const targetProgramText = useMemo(() => {
+    // 1. Xác định ngành / chuyên ngành đăng ký
+    const major =
+      rawStudentData.specialization || rawStudentData.majorName || applicationForm.majorName || '';
+
+    const cleanMajor = major ? major.replace(/^(ngành|chuyên ngành)\s*/i, '').trim() : '';
+
+    // 2. Xác định khóa sinh viên (ví dụ: K18)
+    const cohort =
+      rawStudentData.cohortCode ||
+      (rawStudentData.className?.match(/K\d+/i)
+        ? rawStudentData.className.match(/K\d+/i)![0]
+        : '') ||
+      (cycle.name?.match(/K\d+/i) ? cycle.name.match(/K\d+/i)![0] : '') ||
+      '';
+    const formattedCohort = cohort
+      ? cohort.toUpperCase().startsWith('K')
+        ? cohort.toUpperCase()
+        : `K${cohort}`
+      : '';
+
+    // 3. Xác định tên chương trình KSTN
+    let progName = (cycle.programName || '').trim();
+    const isGenericOrMajor =
+      !progName ||
+      progName.toLowerCase() === 'chương trình kstn' ||
+      progName.toLowerCase() === 'kstn' ||
+      (cleanMajor && progName.toLowerCase() === cleanMajor.toLowerCase());
+
+    if (isGenericOrMajor) {
+      progName = formattedCohort
+        ? `Chương trình KSTN ${formattedCohort}`
+        : 'Chương trình Kỹ sư Tài năng';
+    } else if (!/^chương trình/i.test(progName)) {
+      progName = `Chương trình ${progName}`;
+    }
+
+    // 4. Ghép với tên ngành có dấu gạch ngang: "Chương trình KSTN K18 - ngành KTPM"
+    if (cleanMajor && !progName.toLowerCase().includes(cleanMajor.toLowerCase())) {
+      return `${progName} - ngành ${cleanMajor}`;
+    }
+
+    return progName;
+  }, [
+    cycle.programName,
+    cycle.name,
+    rawStudentData.specialization,
+    rawStudentData.majorName,
+    rawStudentData.cohortCode,
+    rawStudentData.className,
+    applicationForm.majorName,
   ]);
 
   const criterionValueMap = useMemo(() => {
@@ -987,6 +1038,7 @@ export function KstnApplicationLetterPreview({
     block: NonNullable<ApplicationFormTemplateConfig['blocks']>[number],
     sectionLabel: string,
     showItemTitles: boolean,
+    inline = false,
   ) => {
     // Luôn ưu tiên danh sách tiêu chí đã gán trong block ({{criterion:CODE}}) giống
     // như canvas phía giảng viên: chỉ rớt về fallback heuristic khi block không gán
@@ -1007,8 +1059,9 @@ export function KstnApplicationLetterPreview({
       <ApplicationFormCriterionList
         sectionLabel={sectionLabel}
         items={items}
-        showItemTitles={showItemTitles || items.length > 1}
+        showItemTitles={showItemTitles || (!inline && items.length > 1)}
         hiddenFieldLabels={block.hiddenFieldLabels}
+        inline={inline}
       />
     );
   };
@@ -1381,32 +1434,27 @@ export function KstnApplicationLetterPreview({
                 )}
 
               {block.type === 'ACHIEVEMENT_RESEARCH' &&
-                renderConfiguredCriterionList(block, 'Thành tích học thuật, nghiên cứu', true)}
+                renderConfiguredCriterionList(
+                  block,
+                  'Thành tích học thuật, nghiên cứu',
+                  false,
+                  true,
+                )}
               {block.type === 'ACHIEVEMENT_RESEARCH' &&
-                !renderConfiguredCriterionList(block, 'Thành tích học thuật, nghiên cứu', true) && (
-                  <div className="space-y-1">
-                    {categorizedAchievements.research.length > 0 ? (
-                      categorizedAchievements.research.map((itemStr, idx) => (
-                        <div key={idx} className="flex items-baseline gap-1">
-                          <span className="shrink-0">
-                            {idx === 0 ? (
-                              'Thành tích học thuật, nghiên cứu:'
-                            ) : (
-                              <span className="inline-block pl-6 font-semibold text-slate-700">
-                                –
-                              </span>
-                            )}
-                          </span>
-                          <strong className="font-bold text-slate-950">{itemStr}</strong>
-                          <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-400" />
-                        </div>
-                      ))
-                    ) : (
-                      <div className="flex items-baseline gap-1">
-                        <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
-                        <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                      </div>
-                    )}
+                !renderConfiguredCriterionList(
+                  block,
+                  'Thành tích học thuật, nghiên cứu',
+                  false,
+                  true,
+                ) && (
+                  <div className="flex items-baseline gap-1">
+                    <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+                    {studentVariables.researchResult ? (
+                      <strong className="font-bold text-slate-950">
+                        {studentVariables.researchResult}
+                      </strong>
+                    ) : null}
+                    <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
                 )}
 
@@ -1443,29 +1491,14 @@ export function KstnApplicationLetterPreview({
                     <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
 
-                  <div className="space-y-1">
-                    {categorizedAchievements.research.length > 0 ? (
-                      categorizedAchievements.research.map((itemStr, idx) => (
-                        <div key={idx} className="flex items-baseline gap-1">
-                          <span className="shrink-0">
-                            {idx === 0 ? (
-                              'Thành tích học thuật, nghiên cứu:'
-                            ) : (
-                              <span className="inline-block pl-6 font-semibold text-slate-700">
-                                –
-                              </span>
-                            )}
-                          </span>
-                          <strong className="font-bold text-slate-950">{itemStr}</strong>
-                          <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-400" />
-                        </div>
-                      ))
-                    ) : (
-                      <div className="flex items-baseline gap-1">
-                        <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
-                        <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
-                      </div>
-                    )}
+                  <div className="flex items-baseline gap-1">
+                    <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+                    {studentVariables.researchResult ? (
+                      <strong className="font-bold text-slate-950">
+                        {studentVariables.researchResult}
+                      </strong>
+                    ) : null}
+                    <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
 
                   {categorizedAchievements.other.length > 0 && (
@@ -1486,9 +1519,7 @@ export function KstnApplicationLetterPreview({
                 <div className="space-y-1">
                   <div dangerouslySetInnerHTML={{ __html: renderBlockHtml(block.content) }} />
                   <div className="flex items-baseline gap-1">
-                    <strong className="font-bold text-slate-950">
-                      {cycle.programName || 'Kỹ thuật phần mềm'}
-                    </strong>
+                    <strong className="font-bold text-slate-950">{targetProgramText}</strong>
                     <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
                 </div>
@@ -1781,6 +1812,20 @@ export function KstnApplicationLetterPreview({
                   items = categorizedAchievements.other.map((o) => `${o.criterionName}: ${o.text}`);
                 }
 
+                if (sec.categoryMatcher === 'RESEARCH') {
+                  return (
+                    <div key={sec.id} className="flex items-baseline gap-1">
+                      <span className="shrink-0">{sec.label}:</span>
+                      {items.length > 0 ? (
+                        <strong className="font-bold text-slate-950">{items.join(', ')}</strong>
+                      ) : (
+                        <span className="text-slate-500 italic">{sec.fallbackText}</span>
+                      )}
+                      <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
+                    </div>
+                  );
+                }
+
                 return (
                   <div key={sec.id} className="space-y-1">
                     {items.length > 0 ? (
@@ -1829,8 +1874,7 @@ export function KstnApplicationLetterPreview({
               <div className="pt-1">
                 <p>{templateConfig.programChoiceText}</p>
                 <p className="mt-1 font-bold text-slate-950 underline decoration-dotted underline-offset-4">
-                  Chương trình Kỹ sư Tài năng - Ngành{' '}
-                  {applicationForm.majorName || 'Công nghệ thông tin'} ({cycle.name})
+                  {targetProgramText} ({cycle.name})
                 </p>
               </div>
 
