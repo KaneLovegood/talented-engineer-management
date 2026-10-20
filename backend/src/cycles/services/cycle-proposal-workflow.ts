@@ -37,7 +37,7 @@ export class CycleProposalWorkflow {
     ) {
       throw new BadRequestException({
         code: 'PROPOSAL_ALREADY_APPROVED',
-        message: 'Dự thảo đã được phê duyệt hoặc đã công bố, không thể nộp lại.',
+        message: 'Dự thảo đã được Ban Giám hiệu phê duyệt hoặc đã công bố, không thể nộp lại.',
       });
     }
     let candidateIds = dto.candidateIds;
@@ -192,9 +192,9 @@ export class CycleProposalWorkflow {
     const isApprove = dto.action === RectorDecisionAction.APPROVE;
 
     if (isApprove) {
-      if (!isLeadership && !isAcademicAffairs) {
+      if (!isLeadership) {
         throw new ForbiddenException(
-          'Chỉ Phòng Đào tạo hoặc Ban Giám hiệu mới có quyền phê duyệt danh sách trúng tuyển.',
+          'Chỉ Ban Giám hiệu mới có quyền phê duyệt danh sách trúng tuyển.',
         );
       }
     } else if (!isLeadership && !isAcademicAffairs) {
@@ -236,30 +236,21 @@ export class CycleProposalWorkflow {
       'proposal.status': isApprove ? 'APPROVED_BY_RECTOR' : 'REJECTED',
     };
 
-    if (isApprove) {
-      updateFields['proposal.rectorDecisionNo'] = dto.decisionNo!.trim();
-      updateFields['proposal.rectorDecisionDate'] = dto.decisionDate
-        ? new Date(dto.decisionDate)
-        : new Date();
-      updateFields['proposal.rectorSignerName'] =
-        dto.signerName?.trim() || (isLeadership ? 'Hiệu trưởng' : 'Trưởng phòng Đào tạo');
+    if (isLeadership) {
       updateFields['proposal.rectorReviewedByUserId'] = user.id;
       updateFields['proposal.rectorReviewedAt'] = new Date();
       updateFields['proposal.rectorNotes'] = dto.notes?.trim() || null;
+      if (isApprove) {
+        updateFields['proposal.rectorDecisionNo'] = dto.decisionNo!.trim();
+        updateFields['proposal.rectorDecisionDate'] = dto.decisionDate
+          ? new Date(dto.decisionDate)
+          : new Date();
+        updateFields['proposal.rectorSignerName'] = dto.signerName?.trim() || 'Hiệu trưởng';
+      }
+    } else if (isAcademicAffairs) {
       updateFields['proposal.academicAffairsReviewedByUserId'] = user.id;
       updateFields['proposal.academicAffairsReviewedAt'] = new Date();
       updateFields['proposal.academicAffairsNotes'] = dto.notes?.trim() || null;
-    } else {
-      if (isLeadership) {
-        updateFields['proposal.rectorReviewedByUserId'] = user.id;
-        updateFields['proposal.rectorReviewedAt'] = new Date();
-        updateFields['proposal.rectorNotes'] = dto.notes?.trim() || null;
-      }
-      if (isAcademicAffairs) {
-        updateFields['proposal.academicAffairsReviewedByUserId'] = user.id;
-        updateFields['proposal.academicAffairsReviewedAt'] = new Date();
-        updateFields['proposal.academicAffairsNotes'] = dto.notes?.trim() || null;
-      }
     }
 
     const session = await this.connection.startSession();
@@ -318,7 +309,7 @@ export class CycleProposalWorkflow {
     if (cycle.proposal?.status !== 'APPROVED_BY_RECTOR') {
       throw new BadRequestException({
         code: 'PROPOSAL_NOT_APPROVED_BY_RECTOR',
-        message: 'Chỉ có thể công bố khi danh sách trúng tuyển đã được phê duyệt.',
+        message: 'Chỉ có thể công bố khi Ban Giám hiệu đã phê duyệt danh sách trúng tuyển.',
       });
     }
 

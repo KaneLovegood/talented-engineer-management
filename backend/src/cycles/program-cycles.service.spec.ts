@@ -1083,7 +1083,9 @@ describe('ProgramCyclesService', () => {
 
     await expect(
       service.submitCycleProposal(manager, cycleId, { candidateIds: ['app-1'] }),
-    ).rejects.toThrow('Dự thảo đã được phê duyệt hoặc đã công bố, không thể nộp lại.');
+    ).rejects.toThrow(
+      'Dự thảo đã được Ban Giám hiệu phê duyệt hoặc đã công bố, không thể nộp lại.',
+    );
   });
 
   it('rejects publishing proposal if user does not have publish permissions', async () => {
@@ -1233,12 +1235,5 @@ describe('ProgramCyclesService', () => {
       notes: 'Yêu cầu rà soát lại chỉ tiêu',
     });
     expect(adjusted).toBeDefined();
-
-    const approved = await service.decideCycleProposalByRector(userWithProgramApprove, cycleId, {
-      action: 'APPROVE' as any,
-      decisionNo: '242/QĐ-ĐHCN',
-      signerName: 'Trưởng phòng Đào tạo',
-    });
-    expect(approved).toBeDefined();
   });
 });

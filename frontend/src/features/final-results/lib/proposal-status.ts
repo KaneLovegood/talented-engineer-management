@@ -2,7 +2,7 @@ export function getProposalStatusBadge(status?: string) {
   switch (status) {
     case 'SUBMITTED_TO_ACADEMIC_AFFAIRS':
       return {
-        label: 'Chờ P. Đào tạo duyệt',
+        label: 'Chờ P. Đào tạo thẩm định',
         className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
       };
     case 'SUBMITTED_TO_RECTOR':
@@ -12,7 +12,7 @@ export function getProposalStatusBadge(status?: string) {
       };
     case 'APPROVED_BY_RECTOR':
       return {
-        label: 'Đã phê duyệt',
+        label: 'BGH đã phê duyệt',
         className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
       };
     case 'REJECTED':

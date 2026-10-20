@@ -44,7 +44,7 @@ export function SubmitProposalModal({
             <p className="font-semibold">Quy định Điều 10 - Khoản 1:</p>
             <p className="mt-1">
               Đơn vị đào tạo dự thảo Danh sách sinh viên trúng tuyển chương trình Kỹ sư/Cử nhân tài
-              năng; gửi Phòng Đào tạo xem xét, phê duyệt.
+              năng; trình Ban Giám hiệu (thông qua Phòng Đào tạo) xem xét, phê duyệt.
             </p>
           </div>
 
@@ -77,7 +77,7 @@ export function SubmitProposalModal({
             disabled={isPending}
             className="bg-accent hover:bg-accent-strong font-semibold text-white"
           >
-            {isPending ? 'Đang gửi...' : 'Gửi Phòng Đào tạo phê duyệt'}
+            {isPending ? 'Đang gửi...' : 'Gửi Phòng Đào tạo thẩm định'}
           </Button>
         </div>
       </div>
@@ -160,7 +160,6 @@ export function ForwardProposalModal({
 }
 
 interface RectorDecisionModalProps {
-  defaultSigner?: string;
   isOpen: boolean;
   isPending: boolean;
   onClose: () => void;
@@ -171,30 +170,21 @@ interface RectorDecisionModalProps {
     notes?: string;
     signerName?: string;
   }) => void;
-  roleName?: string;
 }
 
 export function RectorDecisionModal({
-  defaultSigner,
   isOpen,
   isPending,
   onClose,
   onSubmit,
-  roleName = 'Phòng Đào tạo',
 }: RectorDecisionModalProps) {
   const [action, setAction] = useState<'APPROVE' | 'REJECT'>('APPROVE');
   const [decisionNo, setDecisionNo] = useState('242/QĐ-ĐHCN');
   const [decisionDate, setDecisionDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [signerName, setSignerName] = useState(defaultSigner || 'Trưởng phòng Đào tạo');
+  const [signerName, setSignerName] = useState('TS. Phan Hồng Hải - Hiệu trưởng');
   const [notes, setNotes] = useState(
     'Đồng ý phê duyệt danh sách sinh viên trúng tuyển như dự thảo đề xuất.',
   );
-
-  React.useEffect(() => {
-    if (defaultSigner) {
-      setSignerName(defaultSigner);
-    }
-  }, [defaultSigner]);
 
   if (!isOpen) {
     return null;
@@ -212,9 +202,11 @@ export function RectorDecisionModal({
             )}
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Phê duyệt Danh sách Trúng tuyển
+                Ban Giám hiệu Xem xét & Phê duyệt Danh sách
               </h3>
-              <p className="text-xs text-slate-500">Thẩm quyền phê duyệt của {roleName}</p>
+              <p className="text-xs text-slate-500">
+                Thẩm quyền phê duyệt cấp cao nhất theo Điều 10
+              </p>
             </div>
           </div>
           <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
@@ -304,7 +296,7 @@ export function RectorDecisionModal({
           ) : (
             <div className="space-y-3 rounded-xl border border-rose-100 bg-rose-50/40 p-4">
               <label className="block text-xs font-semibold text-rose-900 uppercase">
-                Lý do yêu cầu điều chỉnh / Chỉ đạo của {roleName}{' '}
+                Lý do yêu cầu điều chỉnh / Chỉ đạo của Ban Giám hiệu{' '}
                 <span className="text-rose-600">*</span>
               </label>
               <textarea

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Award,
   Clock,
+  FileCheck2,
   FileDown,
   FileText,
   RotateCcw,
@@ -191,8 +192,31 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
                 </span>
               )}
 
-              {/* Phê duyệt danh sách HOẶC yêu cầu điều chỉnh */}
-              {(isSchoolLeadership || isAcademicAffairs) &&
+              {/* Step 2: Phòng Đào tạo thẩm định và trình BGH HOẶC yêu cầu điều chỉnh */}
+              {isAcademicAffairs && proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+                <>
+                  <Button
+                    size="sm"
+                    onClick={() => setIsForwardModalOpen(true)}
+                    className="h-8 bg-indigo-600 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                  >
+                    <FileCheck2 className="mr-1.5 size-4" />
+                    Thẩm định & Trình Ban Giám hiệu
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsRejectModalOpen(true)}
+                    className="h-8 border-rose-300 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
+                    Yêu cầu điều chỉnh
+                  </Button>
+                </>
+              )}
+
+              {/* Step 3: Ban Giám hiệu Phê duyệt (Ký QĐ) HOẶC yêu cầu điều chỉnh */}
+              {isSchoolLeadership &&
                 (proposalStatus === 'SUBMITTED_TO_RECTOR' ||
                   proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS') && (
                   <>
@@ -202,7 +226,7 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
                       className="h-8 bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
                     >
                       <ShieldCheck className="mr-1.5 size-4" />
-                      Phê duyệt danh sách
+                      Ban Giám hiệu Phê duyệt (Ký QĐ)
                     </Button>
                     <Button
                       size="sm"

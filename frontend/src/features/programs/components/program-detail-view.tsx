@@ -419,10 +419,6 @@ export function ProgramDetailView() {
           onClose={() => mutations.setIsRectorModalOpen(false)}
           onSubmit={(input) => mutations.decideProposalMutation.mutate(input)}
           isPending={mutations.decideProposalMutation.isPending}
-          roleName={data.isSchoolLeadership ? 'Ban Giám hiệu' : 'Phòng Đào tạo'}
-          defaultSigner={
-            data.isSchoolLeadership ? 'TS. Phan Hồng Hải - Hiệu trưởng' : 'Trưởng phòng Đào tạo'
-          }
         />
 
         {/* Reject Proposal Modal */}

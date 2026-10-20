@@ -98,7 +98,7 @@ export function ApplicationsPageHeader({
               {proposalDetail?.proposal?.rectorDecisionNo && (
                 <span className="hidden items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 sm:inline-flex">
                   <ShieldCheck className="size-3.5 text-emerald-600" />
-                  Đã phê duyệt ({proposalDetail.proposal.rectorDecisionNo})
+                  BGH đã duyệt ({proposalDetail.proposal.rectorDecisionNo})
                 </span>
               )}
               {canApprove && (
@@ -167,7 +167,7 @@ export function ApplicationsPageHeader({
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="size-5 shrink-0 text-emerald-700" />
             <div>
-              <strong>Danh sách trúng tuyển đã được phê duyệt:</strong> Số Quyết định{' '}
+              <strong>Ban Giám hiệu đã phê duyệt danh sách trúng tuyển:</strong> Số Quyết định{' '}
               <span className="font-mono font-bold text-emerald-800">
                 {proposalDetail?.proposal?.rectorDecisionNo || '—'}
               </span>
