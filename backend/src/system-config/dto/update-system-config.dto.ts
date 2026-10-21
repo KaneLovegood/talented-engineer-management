@@ -13,6 +13,18 @@ export class UpdateSystemConfigDto {
   @Transform(trim)
   @IsOptional()
   @IsString()
+  @MaxLength(200)
+  institutionName?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  facultyName?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
   @MaxLength(100)
   shortName?: string;
 
@@ -51,6 +63,51 @@ export class UpdateSystemConfigDto {
   @IsString()
   @MaxLength(200)
   contactEmail?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  admissionZaloGroupUrl?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  admissionFanpageUrl?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  admissionHandbookUrl?: string;
+
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  maxEvidenceFileSizeMb?: number;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  allowedEvidenceExtensions?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  announcementBanner?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  announcementEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  maintenanceMode?: boolean;
 
   @Transform(trim)
   @IsOptional()

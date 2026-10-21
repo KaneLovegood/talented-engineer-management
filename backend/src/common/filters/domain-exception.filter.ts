@@ -10,6 +10,7 @@ import type { Request, Response } from 'express';
 
 import { DomainError } from '../errors/domain.error';
 import { ERROR_DEFINITIONS, ErrorCode } from '../errors/error-code';
+import { translateValidationMessage, translateValidationMessages } from './error-translator';
 
 @Catch()
 export class DomainExceptionFilter implements ExceptionFilter {
@@ -49,13 +50,45 @@ export class DomainExceptionFilter implements ExceptionFilter {
       const res = exception.getResponse();
 
       if (typeof res === 'string') {
-        message = res;
+        message = translateValidationMessage(res);
       } else if (typeof res === 'object' && res !== null) {
         const resObj = res as Record<string, unknown>;
-        message = (resObj.message as string) ?? exception.message;
+        const rawMessage = resObj.message ?? exception.message;
+        message = translateValidationMessages(rawMessage);
         details = resObj.error ?? resObj.details;
         code = (resObj.code as string) ?? (resObj.error as string) ?? `HTTP_${statusCode}`;
       }
+    } else if (
+      exception &&
+      typeof exception === 'object' &&
+      'name' in exception &&
+      (exception as { name: string }).name === 'CastError'
+    ) {
+      statusCode = HttpStatus.BAD_REQUEST;
+      code = ErrorCode.BAD_REQUEST;
+      message = 'Mã định danh hoặc dữ liệu truy vấn không đúng định dạng.';
+    } else if (
+      exception &&
+      typeof exception === 'object' &&
+      'code' in exception &&
+      (exception as { code: number }).code === 11000
+    ) {
+      statusCode = HttpStatus.CONFLICT;
+      code = ErrorCode.CONFLICT;
+      const keyPattern = (exception as { keyPattern?: Record<string, unknown> }).keyPattern;
+      const key = keyPattern ? Object.keys(keyPattern)[0] : undefined;
+      message = key
+        ? `Dữ liệu trường "${key}" đã tồn tại trong hệ thống.`
+        : 'Dữ liệu đã tồn tại trong hệ thống.';
+    } else if (
+      exception &&
+      typeof exception === 'object' &&
+      'name' in exception &&
+      (exception as { name: string }).name === 'ValidationError'
+    ) {
+      statusCode = HttpStatus.BAD_REQUEST;
+      code = ErrorCode.VALIDATION_FAILED;
+      message = 'Dữ liệu không đáp ứng yêu cầu cấu trúc của hệ thống.';
     } else if (exception instanceof Error) {
       this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
       message =

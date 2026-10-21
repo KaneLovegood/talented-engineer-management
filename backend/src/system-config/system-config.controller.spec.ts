@@ -11,20 +11,22 @@ describe('SystemConfigController', () => {
   let mockService: {
     getAssetStream: jest.Mock;
     getConfig: jest.Mock;
+    testSmtp: jest.Mock;
     updateConfig: jest.Mock;
-    uploadOgImage: jest.Mock;
     uploadFavicon: jest.Mock;
     uploadLogo: jest.Mock;
+    uploadOgImage: jest.Mock;
   };
 
   beforeEach(() => {
     mockService = {
       getAssetStream: jest.fn(),
       getConfig: jest.fn(),
+      testSmtp: jest.fn(),
       updateConfig: jest.fn(),
-      uploadOgImage: jest.fn(),
       uploadFavicon: jest.fn(),
       uploadLogo: jest.fn(),
+      uploadOgImage: jest.fn(),
     };
     controller = new SystemConfigController(mockService as unknown as SystemConfigService);
   });
@@ -56,42 +58,29 @@ describe('SystemConfigController', () => {
     expect(mockService.updateConfig).toHaveBeenCalledWith(dto);
   });
 
-  it('updateConfig should handle SMTP & sitemap fields in dto', async () => {
-    const dto = {
-      sitemapChangeFreq: 'daily',
-      sitemapCustomUrls: '/admissions\n/about',
-      sitemapEnabled: true,
-      sitemapPriority: 0.9,
-      smtpHost: 'smtp.gmail.com',
-      smtpPort: 587,
-      smtpSecure: false,
-      smtpUser: 'kstn@iuh.edu.vn',
-    };
-    const updated = {
-      shortName: 'KSTN',
-      ...dto,
-      systemName: 'KSTN',
-    };
-    mockService.updateConfig.mockResolvedValue(updated);
+  it('testSmtp should delegate to service', async () => {
+    const expected = { message: 'Thành công', success: true };
+    mockService.testSmtp.mockResolvedValue(expected);
 
-    const result = await controller.updateConfig(dto);
-    expect(result).toBe(updated);
-    expect(mockService.updateConfig).toHaveBeenCalledWith(dto);
+    const result = await controller.testSmtp({ toEmail: 'test@iuh.edu.vn' });
+    expect(result).toBe(expected);
+    expect(mockService.testSmtp).toHaveBeenCalledWith('test@iuh.edu.vn');
   });
 
-  it('uploadOgImage should throw BadRequestException if no file', async () => {
+  it('uploadOgImage should throw if file is not provided', async () => {
     await expect(controller.uploadOgImage(undefined)).rejects.toThrow(BadRequestException);
   });
 
-  it('uploadOgImage should delegate to service', async () => {
+  it('uploadOgImage should delegate to service when file is present', async () => {
     const file = {
+      fieldname: 'file',
       mimetype: 'image/png',
-      originalname: 'banner.png',
-      path: '/tmp/banner.png',
+      originalname: 'og-image.png',
+      path: '/tmp/test.png',
       size: 1024,
     };
     const uploadResult = {
-      message: 'Tải ảnh thành công',
+      message: 'Success',
       storageKey: 'system-assets/og-image-123.png',
       success: true,
       url: '/api/system-config/asset/og-image-123.png',
@@ -103,19 +92,20 @@ describe('SystemConfigController', () => {
     expect(mockService.uploadOgImage).toHaveBeenCalledWith(file);
   });
 
-  it('uploadFavicon should throw BadRequestException if no file', async () => {
+  it('uploadFavicon should throw if file is not provided', async () => {
     await expect(controller.uploadFavicon(undefined)).rejects.toThrow(BadRequestException);
   });
 
-  it('uploadFavicon should delegate to service', async () => {
+  it('uploadFavicon should delegate to service when file is present', async () => {
     const file = {
+      fieldname: 'file',
       mimetype: 'image/x-icon',
       originalname: 'favicon.ico',
       path: '/tmp/favicon.ico',
       size: 512,
     };
     const uploadResult = {
-      message: 'Tải favicon thành công',
+      message: 'Success',
       storageKey: 'system-assets/favicon-123.ico',
       success: true,
       url: '/api/system-config/asset/favicon-123.ico',
@@ -127,19 +117,20 @@ describe('SystemConfigController', () => {
     expect(mockService.uploadFavicon).toHaveBeenCalledWith(file);
   });
 
-  it('uploadLogo should throw BadRequestException if no file', async () => {
+  it('uploadLogo should throw if file is not provided', async () => {
     await expect(controller.uploadLogo(undefined)).rejects.toThrow(BadRequestException);
   });
 
-  it('uploadLogo should delegate to service', async () => {
+  it('uploadLogo should delegate to service when file is present', async () => {
     const file = {
+      fieldname: 'file',
       mimetype: 'image/png',
       originalname: 'logo.png',
       path: '/tmp/logo.png',
-      size: 1024,
+      size: 2048,
     };
     const uploadResult = {
-      message: 'Tải logo thành công',
+      message: 'Success',
       storageKey: 'system-assets/logo-123.png',
       success: true,
       url: '/api/system-config/asset/logo-123.png',

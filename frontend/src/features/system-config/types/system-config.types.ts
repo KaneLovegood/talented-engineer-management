@@ -1,8 +1,11 @@
 export interface SystemConfig {
   id?: string;
-  // System Info
+  // System Info & Academic Institution
   systemName: string;
   shortName: string;
+  institutionName?: string;
+  facultyName?: string;
+  description?: string;
   faviconUrl: string;
   faviconStorageKey?: string;
   logoUrl: string;
@@ -12,11 +15,10 @@ export interface SystemConfig {
   address: string;
   copyrightText: string;
 
-  // User Guides (Markdown)
-  studentGuide: string;
-  staffGuide: string;
-
-  // SEO Config
+  // Admission Portal & Social Sharing
+  admissionZaloGroupUrl?: string;
+  admissionFanpageUrl?: string;
+  admissionHandbookUrl?: string;
   metaTitle: string;
   metaDescription: string;
   metaKeywords: string;
@@ -27,11 +29,22 @@ export interface SystemConfig {
   ogImageStorageKey?: string;
   robotsIndexing: boolean;
 
-  // Sitemap Config
+  // Evidence & Operational Rules
+  maxEvidenceFileSizeMb?: number;
+  allowedEvidenceExtensions?: string;
+  announcementBanner?: string;
+  announcementEnabled?: boolean;
+  maintenanceMode?: boolean;
+
+  // Sitemap Config (Optional/Legacy)
   sitemapEnabled: boolean;
   sitemapChangeFreq: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
   sitemapPriority: number;
   sitemapCustomUrls: string;
+
+  // User Guides (Markdown)
+  studentGuide: string;
+  staffGuide: string;
 
   // SMTP Email Server Config
   smtpHost?: string;
@@ -50,12 +63,40 @@ export type UpdateSystemConfigInput = Partial<SystemConfig>;
 export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   systemName: 'Hệ thống Quản lý Kỹ sư Tài năng - KSTN IUH',
   shortName: 'KSTN - IUH',
+  institutionName: 'Trường Đại học Công nghiệp TP. Hồ Chí Minh (IUH)',
+  facultyName: 'Khoa Công nghệ Thông tin - Bộ phận KSTN',
   faviconUrl: '/favicon.ico',
   logoUrl: '/login/logo.webp',
   contactEmail: 'kstn@fit.iuh.edu.vn',
   contactPhone: '028 38940 390',
   address: '12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP. Hồ Chí Minh',
   copyrightText: '© 2026 Khoa Công nghệ Thông tin - Trường Đại học Công nghiệp TP.HCM (IUH)',
+
+  admissionZaloGroupUrl: 'https://zalo.me/g/kstniuh',
+  admissionFanpageUrl: 'https://facebook.com/fit.iuh',
+  admissionHandbookUrl: '',
+  metaTitle: 'KSTN - Chương trình Kỹ sư Tài năng | Đại học Công nghiệp TP.HCM',
+  metaDescription:
+    'Cổng thông tin tuyển sinh và quản lý chương trình đào tạo Kỹ sư Tài năng (KSTN) - Khoa Công nghệ Thông tin, Đại học Công nghiệp TP.HCM.',
+  metaKeywords:
+    'KSTN, Kỹ sư tài năng, IUH, Công nghệ thông tin, FIT-IUH, Tuyển sinh KSTN, Đại học Công nghiệp',
+  canonicalUrl: 'https://kstn.fit.iuh.edu.vn',
+  ogTitle: 'KSTN - Chương trình Kỹ sư Tài năng IUH',
+  ogDescription:
+    'Cổng tiếp nhận hồ sơ xét tuyển Chương trình Đào tạo Kỹ sư Tài năng - Khoa CNTT, Đại học Công nghiệp TP.HCM.',
+  ogImageUrl: '/login/logo.webp',
+  robotsIndexing: true,
+
+  maxEvidenceFileSizeMb: 10,
+  allowedEvidenceExtensions: 'pdf,png,jpg,jpeg',
+  announcementBanner: '',
+  announcementEnabled: false,
+  maintenanceMode: false,
+
+  sitemapEnabled: true,
+  sitemapChangeFreq: 'weekly',
+  sitemapPriority: 0.8,
+  sitemapCustomUrls: '',
 
   studentGuide: `# HƯỚNG DẪN DÀNH CHO SINH VIÊN KSTN
 
@@ -103,22 +144,6 @@ Tài liệu hướng dẫn nghiệp vụ dành cho Cán bộ Quản trị, Trư�
 
 ## 5. Quản trị phân quyền
 - Truy cập **"Phân quyền"** để phân bổ quyền hạn chi tiết theo vai trò hoặc theo đơn vị Khoa/Bộ môn.`,
-
-  metaTitle: 'KSTN - Chương trình Kỹ sư Tài năng | Đại học Công nghiệp TP.HCM',
-  metaDescription:
-    'Cổng thông tin tuyển sinh và quản lý chương trình đào tạo Kỹ sư Tài năng (KSTN) - Khoa Công nghệ Thông tin, Đại học Công nghiệp TP.HCM.',
-  metaKeywords:
-    'KSTN, Kỹ sư tài năng, IUH, Công nghệ thông tin, FIT-IUH, Tuyển sinh KSTN, Đại học Công nghiệp',
-  canonicalUrl: 'https://kstn.fit.iuh.edu.vn',
-  ogTitle: 'KSTN - Chương trình Kỹ sư Tài năng IUH',
-  ogDescription: 'Hệ thống quản lý xét tuyển và đào tạo Kỹ sư Tài năng - Khoa CNTT, IUH',
-  ogImageUrl: '/login/logo.webp',
-  robotsIndexing: true,
-
-  sitemapEnabled: true,
-  sitemapChangeFreq: 'weekly',
-  sitemapPriority: 0.8,
-  sitemapCustomUrls: '',
 
   smtpHost: '',
   smtpPort: 587,

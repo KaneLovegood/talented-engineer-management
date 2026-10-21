@@ -83,6 +83,16 @@ export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise
   return updatedConfig;
 }
 
+export async function testSmtpConnection(
+  toEmail?: string,
+): Promise<{ message: string; success: boolean }> {
+  const res = await apiClient.post<{ message: string; success: boolean }>(
+    '/system-config/test-smtp',
+    { toEmail },
+  );
+  return res.data;
+}
+
 export async function uploadFavicon(
   file: File,
 ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {

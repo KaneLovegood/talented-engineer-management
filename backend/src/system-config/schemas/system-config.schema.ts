@@ -38,6 +38,20 @@ export class SystemConfigEntity {
   @Prop({ default: 'Hệ thống Quản lý Kỹ sư tài năng - IUH', trim: true, type: String })
   systemName!: string;
 
+  @Prop({
+    default: 'Trường Đại học Công nghiệp TP. Hồ Chí Minh',
+    trim: true,
+    type: String,
+  })
+  institutionName!: string;
+
+  @Prop({
+    default: 'Khoa Công nghệ Thông tin',
+    trim: true,
+    type: String,
+  })
+  facultyName!: string;
+
   @Prop({ default: 'IUH KSTN', trim: true, type: String })
   shortName!: string;
 
@@ -112,6 +126,30 @@ export class SystemConfigEntity {
 
   @Prop({ default: '', trim: true, type: String })
   ogImageStorageKey!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  admissionZaloGroupUrl!: string;
+
+  @Prop({ default: 'https://facebook.com/fit.iuh', trim: true, type: String })
+  admissionFanpageUrl!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  admissionHandbookUrl!: string;
+
+  @Prop({ default: 10, type: Number })
+  maxEvidenceFileSizeMb!: number;
+
+  @Prop({ default: 'pdf,png,jpg,jpeg', trim: true, type: String })
+  allowedEvidenceExtensions!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  announcementBanner!: string;
+
+  @Prop({ default: false, type: Boolean })
+  announcementEnabled!: boolean;
+
+  @Prop({ default: false, type: Boolean })
+  maintenanceMode!: boolean;
 
   @Prop({ default: 'INDEX_FOLLOW', trim: true, type: String })
   robotsIndexing!: string;
