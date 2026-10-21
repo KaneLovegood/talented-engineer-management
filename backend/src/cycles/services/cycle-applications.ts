@@ -6,6 +6,8 @@ import type { ApplicationDocument } from '../../achievements/schemas/application
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
+import { NotificationTemplates } from '../../notifications/lib/notification-templates';
+import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
@@ -26,6 +28,7 @@ export class CycleApplications {
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly access: CycleAccess,
     private readonly criteriaScope: CycleCriteriaScope,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listApplications(user: AuthUser, cycleId: string) {
@@ -125,6 +128,10 @@ export class CycleApplications {
     const pending = applications.filter((application) =>
       pendingStatuses.includes(application.status),
     ).length;
+    const unsubmitted = applications.filter((application) => application.status === 'DRAFT').length;
+    const submittedPending = applications.filter((application) =>
+      PENDING_SUBMITTED_APPLICATION_STATUSES.includes(application.status),
+    ).length;
     return {
       admittedCount: this.criteriaScope.isAdmissionLikeType(cycle.type) ? approved : 0,
       completedCount: cycle.type === 'COMPLETION' ? approved : 0,
@@ -133,8 +140,10 @@ export class CycleApplications {
       notAdmittedCount: this.criteriaScope.isAdmissionLikeType(cycle.type) ? rejected : 0,
       pendingCount: pending,
       removedCount: 0,
+      submittedPendingCount: submittedPending,
       totalCount: applications.length,
       type: cycle.type,
+      unsubmittedCount: unsubmitted,
     };
   }
 
@@ -173,5 +182,66 @@ export class CycleApplications {
         studentName: student?.name ?? null,
       };
     });
+  }
+  async remindUnsubmittedApplications(
+    user: AuthUser,
+    cycleId: string,
+    dto: { applicationIds?: string[]; customMessage?: string },
+  ): Promise<{ remindedCount: number; message: string }> {
+    const cycle = await this.access.requireManagedCycle(user, cycleId);
+    const query: Record<string, any> = {
+      evaluationCycleId: cycleId,
+      status: 'DRAFT',
+    };
+    if (dto.applicationIds && dto.applicationIds.length > 0) {
+      query._id = { $in: dto.applicationIds };
+    }
+    const applications = await this.applicationModel.find(query).lean().exec();
+    if (applications.length === 0) {
+      return {
+        message: 'Không tìm thấy hồ sơ chưa nộp phù hợp.',
+        remindedCount: 0,
+      };
+    }
+
+    const deadline = cycle.applicationEndAt
+      ? new Date(cycle.applicationEndAt).toLocaleDateString('vi-VN', {
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        })
+      : null;
+
+    if (this.notificationsService) {
+      const template = NotificationTemplates.applicationReminder(
+        cycle.name,
+        deadline,
+        dto.customMessage,
+      );
+      await Promise.allSettled(
+        applications.map((app) =>
+          this.notificationsService!.createNotification({
+            channel: 'BOTH',
+            data: {
+              applicationId: String(app._id),
+              cycleId: String(cycle._id),
+              cycleName: cycle.name,
+              deadline,
+            },
+            message: template.message,
+            recipientUserId: app.studentId,
+            title: template.title,
+            type: 'APPLICATION_REMINDER',
+          }),
+        ),
+      );
+    }
+
+    return {
+      message: `Đã gửi thông báo nhắc nhở đến ${applications.length} sinh viên.`,
+      remindedCount: applications.length,
+    };
   }
 }

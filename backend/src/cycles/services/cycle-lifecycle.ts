@@ -11,6 +11,7 @@ import type { NotificationsService } from '../../notifications/notifications.ser
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { canTransition, type CycleStatus, cycleTransitionErrorMessage } from '../cycle-status';
 import {
+  EARLY_END_DECISION_REASON,
   isRosterCycleType,
   PENDING_SUBMITTED_APPLICATION_STATUSES,
   UNDECIDED_APPLICATION_STATUSES,
@@ -89,7 +90,13 @@ export class CycleLifecycle {
     }
   }
 
-  async updateStatus(user: AuthUser, cycleId: string, status: CycleStatus) {
+  async updateStatus(
+    user: AuthUser,
+    cycleId: string,
+    status: CycleStatus,
+    newApplicationEndAtStr?: string,
+    newReviewEndAtStr?: string,
+  ) {
     const cycle = await this.access.requireManagedCycle(user, cycleId);
     const initialStatus = cycle.status;
 
@@ -110,7 +117,14 @@ export class CycleLifecycle {
             message: 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
           });
         }
-        updated = await this.applyStatusTransition(user, currentCycle, status, session);
+        updated = await this.applyStatusTransition(
+          user,
+          currentCycle,
+          status,
+          session,
+          newApplicationEndAtStr,
+          newReviewEndAtStr,
+        );
         await this.audit.createAudit(
           user,
           'UPDATE_STATUS',
@@ -146,6 +160,8 @@ export class CycleLifecycle {
     currentCycle: EvaluationCycleDocument,
     status: CycleStatus,
     session: ClientSession,
+    newApplicationEndAtStr?: string,
+    newReviewEndAtStr?: string,
   ) {
     if (!canTransition(currentCycle.status, status)) {
       throw new BadRequestException(cycleTransitionErrorMessage(currentCycle.status, status));
@@ -153,26 +169,95 @@ export class CycleLifecycle {
     if (status === 'IN_PROGRESS') {
       await this.assertProgramHasAssignedStaff(currentCycle.programId, session);
     }
-    if (currentCycle.applicationEndAt.getTime() <= Date.now()) {
+
+    let newAppEnd: Date | null = null;
+    let newReviewEnd: Date | null = null;
+    if (currentCycle.status === 'ENDED' && status === 'IN_PROGRESS') {
+      if (!newApplicationEndAtStr?.trim()) {
+        throw new BadRequestException(
+          'Vui lòng chỉ định thời gian kết thúc nhận hồ sơ mới khi mở lại đợt.',
+        );
+      }
+      newAppEnd = new Date(newApplicationEndAtStr.trim());
+      if (isNaN(newAppEnd.getTime()) || newAppEnd.getTime() <= Date.now()) {
+        throw new BadRequestException('Thời gian kết thúc nhận hồ sơ mới phải ở trong tương lai.');
+      }
+      if (newReviewEndAtStr?.trim()) {
+        newReviewEnd = new Date(newReviewEndAtStr.trim());
+        if (isNaN(newReviewEnd.getTime()) || newReviewEnd.getTime() <= newAppEnd.getTime()) {
+          throw new BadRequestException(
+            'Thời gian kết thúc đánh giá phải sau thời gian kết thúc nhận hồ sơ.',
+          );
+        }
+      } else if (currentCycle.reviewEndAt.getTime() <= newAppEnd.getTime()) {
+        newReviewEnd = new Date(newAppEnd.getTime() + 7 * 24 * 60 * 60 * 1000);
+      }
+      await this.applicationModel.updateMany(
+        {
+          decisionReason: EARLY_END_DECISION_REASON,
+          evaluationCycleId: currentCycle._id,
+          status: 'REJECTED',
+          submittedAt: { $ne: null },
+        },
+        {
+          $set: {
+            decisionReason: null,
+            status: 'PENDING',
+          },
+        },
+        { session },
+      );
+      await this.applicationModel.updateMany(
+        {
+          decisionReason: EARLY_END_DECISION_REASON,
+          evaluationCycleId: currentCycle._id,
+          status: 'REJECTED',
+          submittedAt: null,
+        },
+        {
+          $set: {
+            decisionReason: null,
+            status: 'DRAFT',
+          },
+        },
+        { session },
+      );
+    } else if (currentCycle.applicationEndAt.getTime() <= Date.now()) {
       throw new ConflictException({ code: 'CYCLE_DEADLINE_PASSED' });
     }
+
     if (status === 'IN_PROGRESS' && isRosterCycleType(currentCycle.type)) {
       await this.ensureMandatoryRoster(currentCycle, session);
     }
     if (status === 'ENDED') {
       await this.finalizeCycleOutcomes(currentCycle, session);
     }
+
+    const setFields: Record<string, unknown> = {
+      endedAt: status === 'ENDED' ? new Date() : null,
+      endReason: status === 'ENDED' ? 'MANUAL' : null,
+      intakePaused: false,
+      rosterLockKey: this.resolveRosterLockKey(currentCycle, status),
+      status,
+    };
+    if (newAppEnd) {
+      setFields.applicationEndAt = newAppEnd;
+    }
+    if (newReviewEnd) {
+      setFields.reviewEndAt = newReviewEnd;
+    }
+
+    const queryFilter: Record<string, unknown> = {
+      _id: currentCycle._id,
+      status: currentCycle.status,
+    };
+    if (currentCycle.status !== 'ENDED') {
+      queryFilter.applicationEndAt = { $gt: new Date() };
+    }
+
     const updated = await this.cycleModel.findOneAndUpdate(
-      { _id: currentCycle._id, status: currentCycle.status, applicationEndAt: { $gt: new Date() } },
-      {
-        $set: {
-          endedAt: status === 'ENDED' ? new Date() : null,
-          endReason: status === 'ENDED' ? 'MANUAL' : null,
-          intakePaused: false,
-          rosterLockKey: this.resolveRosterLockKey(currentCycle, status),
-          status,
-        },
-      },
+      queryFilter,
+      { $set: setFields },
       { returnDocument: 'after', session },
     );
     if (!updated) {
@@ -238,42 +323,22 @@ export class CycleLifecycle {
   }
 
   async finalizeCycleOutcomes(cycle: EvaluationCycleDocument, session: ClientSession) {
-    if (isRosterCycleType(cycle.type)) {
-      // Every roster row must carry a reviewer conclusion; nothing is auto-failed.
-      const pending = await this.applicationModel
-        .find({
-          evaluationCycleId: cycle._id,
-          status: { $in: UNDECIDED_APPLICATION_STATUSES },
-        })
-        .select({ _id: 1, status: 1, studentId: 1 })
-        .session(session)
-        .lean()
-        .exec();
-      if (pending.length) {
-        throw new ConflictException({
-          code: 'CYCLE_PENDING_APPLICATIONS',
-          message: 'Còn hồ sơ chưa có kết luận cuối cùng. Vui lòng xử lý trước khi chốt kết quả.',
-          pendingApplications: pending.map((application) => ({
-            applicationId: application._id,
-            status: application.status,
-            studentId: application.studentId,
-          })),
-          pendingCount: pending.length,
-        });
-      }
-      return;
-    }
-
-    const pending = await this.applicationModel
-      .countDocuments({
+    const statusesToReject = isRosterCycleType(cycle.type)
+      ? UNDECIDED_APPLICATION_STATUSES
+      : PENDING_SUBMITTED_APPLICATION_STATUSES;
+    await this.applicationModel.updateMany(
+      {
         evaluationCycleId: cycle._id,
-        status: { $in: PENDING_SUBMITTED_APPLICATION_STATUSES },
-      })
-      .session(session)
-      .exec();
-    if (pending) {
-      throw new ConflictException({ code: 'CYCLE_PENDING_APPLICATIONS', pendingCount: pending });
-    }
+        status: { $in: statusesToReject },
+      },
+      {
+        $set: {
+          decisionReason: EARLY_END_DECISION_REASON,
+          status: 'REJECTED',
+        },
+      },
+      { session },
+    );
   }
 
   assertSchedule(input: {

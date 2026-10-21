@@ -10,7 +10,8 @@ import { REVIEWER_PAGE_SIZE } from '@/features/admission-cycles/components/cycle
 import { CycleApplicationRow } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row';
 
 interface CycleApplicationsTableProps {
-  appListTab: 'PENDING' | 'DECIDED';
+  appListTab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  onOpenRemindModal?: (app: any) => void;
   bulkConfirmTargets: any[];
   canApprove: boolean;
   canConfirmApp: (app: any) => boolean;
@@ -69,6 +70,7 @@ export function CycleApplicationsTable({
   onOpenPaperDialog,
   onOpenPlan,
   onReceiptConfirm,
+  onOpenRemindModal,
   onSort,
   onPageChange,
   page,

@@ -1,33 +1,16 @@
 'use client';
 
-import {
-  Edit,
-  ExternalLink,
-  Info,
-  Lightbulb,
-  Plus,
-  Trash2,
-  UserPlus,
-  Users,
-  X,
-} from 'lucide-react';
+import { Edit, ExternalLink, Info, Lightbulb, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import type { ProgramClass } from '@/features/programs/types/programs.types';
 
 interface ProgramSideSectionsProps {
-  assignedCoordinators: Array<{
-    email?: string;
-    id: string;
-    institutionalCode?: string;
-    name: string;
-  }>;
   canCreateCycle: boolean;
   canManageClasses: boolean;
   classes: ProgramClass[];
   classesLoading: boolean;
-  currentEditCoordinators: Array<{ id: string; institutionalCode?: string; name: string }>;
   cyclesLoading: boolean;
   isEditing: boolean;
   isStudent: boolean;
@@ -36,21 +19,17 @@ interface ProgramSideSectionsProps {
   onDeleteClass: (cls: ProgramClass) => void;
   onEditClass: (cls: ProgramClass) => void;
   onOpenAddClass: () => void;
-  onOpenCoordinatorModal: () => void;
-  onRemoveCoordinator: (id: string) => void;
   programCycles: Array<{ academicYear?: string; id: string; name: string }>;
   programId: string;
 }
 
-// Cột phải: lớp học + người phụ trách + đợt xét duyệt,
+// Cột phải: lớp học + đợt xét duyệt,
 // tách từ program-detail-view.tsx (không đổi UI).
 export function ProgramSideSections({
-  assignedCoordinators,
   canCreateCycle,
   canManageClasses,
   classes,
   classesLoading,
-  currentEditCoordinators,
   cyclesLoading,
   isEditing,
   isStudent,
@@ -59,8 +38,6 @@ export function ProgramSideSections({
   onDeleteClass,
   onEditClass,
   onOpenAddClass,
-  onOpenCoordinatorModal,
-  onRemoveCoordinator,
   programCycles,
   programId,
 }: ProgramSideSectionsProps) {
@@ -231,88 +208,6 @@ export function ProgramSideSections({
               </div>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* Section 3: Coordinators */}
-      <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-        <div>
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              NGƯỜI PHỤ TRÁCH
-            </span>
-            {isEditing && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onOpenCoordinatorModal}
-                className="text-accent h-7.5 border-slate-300 px-2.5 text-xs font-semibold hover:bg-slate-50"
-              >
-                <UserPlus className="mr-1 size-3.5" />
-                {currentEditCoordinators.length > 0 ? 'Thay đổi' : '+ Phân công'}
-              </Button>
-            )}
-          </div>
-
-          {isEditing ? (
-            currentEditCoordinators.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {currentEditCoordinators.map((c) => (
-                  <span
-                    key={c.id}
-                    className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-50 py-1 pr-2.5 pl-1.5 text-xs font-medium text-slate-800 shadow-2xs"
-                  >
-                    <span className="bg-accent flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white">
-                      {c.name.charAt(0)}
-                    </span>
-                    <span className="max-w-[150px] truncate font-semibold" title={c.name}>
-                      {c.name}
-                    </span>
-                    {c.institutionalCode && (
-                      <span className="py-0.2 rounded bg-slate-200/80 px-1 font-mono text-[10px] text-slate-700">
-                        {c.institutionalCode}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onRemoveCoordinator(c.id)}
-                      title="Xóa người phụ trách này"
-                      className="cursor-pointer rounded-full p-0.5 text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-400 sm:text-sm">
-                <span className="flex items-center gap-2">
-                  <Users className="size-4 text-slate-400" />
-                  Chưa phân công cán bộ phụ trách
-                </span>
-              </div>
-            )
-          ) : assignedCoordinators.length > 0 ? (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200/90 bg-white">
-              {assignedCoordinators.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">{c.name}</p>
-                    <p className="truncate font-mono text-[11px] text-slate-500">
-                      {[c.institutionalCode, c.email].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-400 sm:text-sm">
-              <span className="flex items-center gap-2">
-                <Users className="size-4 text-slate-400" />
-                Chưa phân công cán bộ phụ trách
-              </span>
-            </div>
-          )}
         </div>
       </div>
 

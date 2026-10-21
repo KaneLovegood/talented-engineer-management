@@ -222,7 +222,25 @@ function createService(options?: {
         }),
       ),
     ),
-    updateMany: jest.fn().mockResolvedValue({}),
+    updateMany: jest.fn().mockImplementation((filter, update) => {
+      const apps = options?.applications ?? [];
+      for (const app of apps) {
+        const matchesCycle = !filter.evaluationCycleId || filter.evaluationCycleId === cycleId;
+        const matchesStatus = filter.status?.$in
+          ? filter.status.$in.includes(app.status)
+          : filter.status
+            ? app.status === filter.status
+            : true;
+        const matchesReason =
+          filter.decisionReason !== undefined
+            ? (app as { decisionReason?: string }).decisionReason === filter.decisionReason
+            : true;
+        if (matchesCycle && matchesStatus && matchesReason) {
+          Object.assign(app, update.$set ?? {});
+        }
+      }
+      return Promise.resolve({ matchedCount: apps.length, modifiedCount: apps.length });
+    }),
   };
   const applicationAchievementModel = { deleteMany: jest.fn().mockResolvedValue({}) };
   const enrollmentModel = {
@@ -605,15 +623,68 @@ describe('ProgramCyclesService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('blocks deletion when the cycle is reopened before the transaction starts', async () => {
-    const service = createService({ cycleStatus: 'IN_PROGRESS' });
-    service.testModels.cycleModel.findById
-      .mockReturnValueOnce(query(service.testModels.cycle))
-      .mockReturnValueOnce(query({ ...service.testModels.cycle, status: 'ENDED' }));
-
-    await expect(service.deleteCycle(manager, cycleId)).rejects.toMatchObject({
-      response: { code: 'CYCLE_DELETE_REQUIRES_PROGRAM_DELETE', status: 'ENDED' },
+  it('soft-deletes an ended cycle while preserving historical records', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: '01991f90-5f6b-7000-8000-000000000005',
+          paperFormFileId: '01991f90-5f6b-7000-8000-000000000008',
+          result: 'PENDING',
+          studentId: 'student-1',
+        },
+      ],
+      cycleStatus: 'ENDED',
     });
+
+    await expect(service.deleteCycle(manager, cycleId)).resolves.toBeNull();
+    expect(service.testModels.cycleModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      cycleId,
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          deletedAt: expect.any(Date),
+          rosterLockKey: null,
+        }),
+      }),
+      expect.anything(),
+    );
+    expect(service.testModels.cycleModel.findByIdAndDelete).not.toHaveBeenCalled();
+    expect(service.testModels.applicationModel.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('allows reopening an ended cycle with a new deadline in the future', async () => {
+    const service = createService({ cycleStatus: 'ENDED' });
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+    const result = await service.updateStatus(manager, cycleId, 'IN_PROGRESS', futureDate);
+    expect(result).toMatchObject({
+      status: 'IN_PROGRESS',
+    });
+    expect(service.testModels.cycleModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: cycleId, status: 'ENDED' }),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          status: 'IN_PROGRESS',
+          endedAt: null,
+          endReason: null,
+          intakePaused: false,
+        }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('rejects reopening an ended cycle without a future deadline', async () => {
+    const service = createService({ cycleStatus: 'ENDED' });
+    await expect(service.updateStatus(manager, cycleId, 'IN_PROGRESS')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(
+      service.updateStatus(
+        manager,
+        cycleId,
+        'IN_PROGRESS',
+        new Date(Date.now() - 10000).toISOString(),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('ends an admission cycle without replaying enrollment effects', async () => {
@@ -622,7 +693,19 @@ describe('ProgramCyclesService', () => {
     const result = await service.updateStatus(manager, cycleId, 'ENDED');
     expect(result).toMatchObject({ status: 'ENDED', endReason: 'MANUAL' });
     expect(enrollmentsService.applyAdmissionOutcomes).not.toHaveBeenCalled();
-    expect(service.testModels.applicationModel.updateMany).not.toHaveBeenCalled();
+    expect(service.testModels.applicationModel.updateMany).toHaveBeenCalledWith(
+      {
+        evaluationCycleId: cycleId,
+        status: { $in: ['PENDING', 'NEEDS_SUPPLEMENT'] },
+      },
+      {
+        $set: {
+          decisionReason: 'Đợt xét tuyển kết thúc sớm',
+          status: 'REJECTED',
+        },
+      },
+      { session: expect.anything() },
+    );
   });
 
   it('dispatches cycle opened notification when cycle is opened', async () => {
@@ -690,16 +773,69 @@ describe('ProgramCyclesService', () => {
     });
   });
 
-  it('blocks early end while a submitted application is unresolved', async () => {
+  it('marks unresolved submitted applications as rejected when ending early', async () => {
+    const apps: Array<{
+      _id: string;
+      decisionReason?: string | null;
+      result: string;
+      status: string;
+      studentId: string;
+    }> = [
+      { _id: 'submitted-1', result: 'PENDING', status: 'PENDING', studentId: 'student-1' },
+      { _id: 'approved-1', result: 'APPROVED', status: 'APPROVED', studentId: 'student-2' },
+      { _id: 'draft-1', result: 'DRAFT', status: 'DRAFT', studentId: 'student-3' },
+    ];
     const service = createService({
       cycleStatus: 'IN_PROGRESS',
-      applications: [
-        { _id: 'submitted-1', result: 'PENDING', status: 'PENDING', studentId: 'student-1' },
-      ],
+      applications: apps,
     });
-    await expect(service.updateStatus(manager, cycleId, 'ENDED')).rejects.toMatchObject({
-      response: { code: 'CYCLE_PENDING_APPLICATIONS', pendingCount: 1 },
+    const result = await service.updateStatus(manager, cycleId, 'ENDED');
+    expect(result).toMatchObject({ status: 'ENDED' });
+    expect(apps.find((a) => a._id === 'submitted-1')?.status).toBe('REJECTED');
+    expect(apps.find((a) => a._id === 'submitted-1')?.decisionReason).toBe(
+      'Đợt xét tuyển kết thúc sớm',
+    );
+    expect(apps.find((a) => a._id === 'approved-1')?.status).toBe('APPROVED');
+    expect(apps.find((a) => a._id === 'draft-1')?.status).toBe('DRAFT');
+  });
+
+  it('restores early-end rejected applications back to pending when reopening a cycle', async () => {
+    const apps = [
+      {
+        _id: 'auto-rejected-1',
+        decisionReason: 'Đợt xét tuyển kết thúc sớm',
+        result: 'PENDING',
+        status: 'REJECTED',
+        studentId: 'student-1',
+      },
+      {
+        _id: 'manual-rejected-2',
+        decisionReason: 'Không đạt tiêu chí điểm số',
+        result: 'REJECTED',
+        status: 'REJECTED',
+        studentId: 'student-2',
+      },
+      {
+        _id: 'approved-3',
+        result: 'APPROVED',
+        status: 'APPROVED',
+        studentId: 'student-3',
+      },
+    ];
+    const service = createService({
+      cycleStatus: 'ENDED',
+      applications: apps,
     });
+    const reopenEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const result = await service.updateStatus(manager, cycleId, 'IN_PROGRESS', reopenEnd);
+    expect(result).toMatchObject({ status: 'IN_PROGRESS' });
+    expect(apps.find((a) => a._id === 'auto-rejected-1')?.status).toBe('PENDING');
+    expect(apps.find((a) => a._id === 'auto-rejected-1')?.decisionReason).toBeNull();
+    expect(apps.find((a) => a._id === 'manual-rejected-2')?.status).toBe('REJECTED');
+    expect(apps.find((a) => a._id === 'manual-rejected-2')?.decisionReason).toBe(
+      'Không đạt tiêu chí điểm số',
+    );
+    expect(apps.find((a) => a._id === 'approved-3')?.status).toBe('APPROVED');
   });
 
   it('rejects a criteria version whose template kind does not match the cycle type', async () => {
@@ -786,24 +922,32 @@ describe('ProgramCyclesService', () => {
     ).rejects.toMatchObject({ response: { code: 'CYCLE_ROSTER_EMPTY' } });
   });
 
-  it('blocks locking promotion results while an application has no final decision', async () => {
-    await expect(
-      createService({
-        applications: [
-          {
-            _id: 'application-awaiting',
-            enrollmentId: 'enrollment-1',
-            result: 'PENDING',
-            status: 'DRAFT',
-            studentId: 'student-1',
-          },
-        ],
-        cycleStatus: 'IN_PROGRESS',
-        cycleType: 'PROMOTION',
-      }).updateStatus(manager, cycleId, 'ENDED'),
-    ).rejects.toMatchObject({
-      response: { code: 'CYCLE_PENDING_APPLICATIONS', pendingCount: 1 },
+  it('allows ending a roster cycle early and rejects unresolved applications', async () => {
+    const apps: Array<{
+      _id: string;
+      decisionReason?: string | null;
+      enrollmentId: string;
+      result: string;
+      status: string;
+      studentId: string;
+    }> = [
+      {
+        _id: 'application-awaiting',
+        enrollmentId: 'enrollment-1',
+        result: 'PENDING',
+        status: 'PENDING',
+        studentId: 'student-1',
+      },
+    ];
+    const service = createService({
+      applications: apps,
+      cycleStatus: 'IN_PROGRESS',
+      cycleType: 'PROMOTION',
     });
+    const result = await service.updateStatus(manager, cycleId, 'ENDED');
+    expect(result).toMatchObject({ status: 'ENDED' });
+    expect(apps[0].status).toBe('REJECTED');
+    expect(apps[0].decisionReason).toBe('Đợt xét tuyển kết thúc sớm');
   });
 
   it('does not reapply roster outcomes when a cycle ends', async () => {

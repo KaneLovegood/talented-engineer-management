@@ -14,7 +14,6 @@ import {
   SubmitProposalModal,
 } from '@/features/final-results/components/proposal-action-modals';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
-import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
 import { useProgramDetailData } from '@/features/programs/components/program-detail/hooks/use-program-detail-data';
 import { useProgramDetailEffects } from '@/features/programs/components/program-detail/hooks/use-program-detail-effects';
 import { useProgramDetailForm } from '@/features/programs/components/program-detail/hooks/use-program-detail-form';
@@ -36,9 +35,7 @@ export function ProgramDetailView() {
   const data = useProgramDetailData(programId);
 
   const form = useProgramDetailForm({
-    assignedCoordinators: data.assignedCoordinators,
     classes: data.classes,
-    coordinatorsData: data.coordinatorsQuery.data,
     faculties: data.faculties,
     isActive: data.isActive,
     majors: data.majors,
@@ -54,11 +51,8 @@ export function ProgramDetailView() {
   });
 
   const save = useProgramDetailSave({
-    assignedCoordinatorIds: form.assignedCoordinatorIds,
-    assignedCoordinators: data.assignedCoordinators,
     classes: data.classes,
     code: form.code,
-    coordinatorsData: data.coordinatorsQuery.data,
     createClassMutation: mutations.createClassMutation,
     description: form.description,
     entryCohortNumber: form.entryCohortNumber,
@@ -275,15 +269,13 @@ export function ProgramDetailView() {
               suggestions={form.suggestions}
             />
 
-            {/* Right Column: Quy mô & Người phụ trách (5 cols) */}
+            {/* Right Column: Quy mô & Đợt xét duyệt (5 cols) */}
             <div className="flex h-full flex-col gap-5 lg:col-span-5">
               <ProgramSideSections
-                assignedCoordinators={data.assignedCoordinators}
                 canCreateCycle={data.canCreateCycle}
                 canManageClasses={data.canManageClasses}
                 classes={data.classes}
                 classesLoading={data.classesQuery.isLoading}
-                currentEditCoordinators={form.currentEditCoordinators}
                 cyclesLoading={data.cyclesQuery.isLoading}
                 isEditing={form.isEditing}
                 isStudent={data.isStudent}
@@ -301,10 +293,6 @@ export function ProgramDetailView() {
                 onDeleteClass={(cls) => mutations.setClassToDelete(cls)}
                 onEditClass={(cls) => save.openEditClassModal(cls)}
                 onOpenAddClass={save.handleOpenAddClassModal}
-                onOpenCoordinatorModal={() => form.setIsCoordinatorModalOpen(true)}
-                onRemoveCoordinator={(id) =>
-                  form.setAssignedCoordinatorIds((prev) => prev.filter((cid) => cid !== id))
-                }
                 programCycles={data.activeProgramCycles}
                 programId={programId}
               />
@@ -390,16 +378,6 @@ export function ProgramDetailView() {
           onNewClassCodeChange={mutations.setNewClassCode}
           program={program}
           suggestions={form.suggestions}
-        />
-
-        {/* Coordinator Selection Modal */}
-        <CoordinatorModal
-          isOpen={form.isCoordinatorModalOpen}
-          onClose={() => form.setIsCoordinatorModalOpen(false)}
-          onSave={(ids) => form.setAssignedCoordinatorIds(ids)}
-          selectedIds={form.assignedCoordinatorIds}
-          coordinators={form.availableCoordinators}
-          majorName={form.selectedMajorName}
         />
 
         {/* Submit Proposal Modal for the entire program */}

@@ -1121,6 +1121,8 @@ export class NotificationsService implements OnModuleInit {
         return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #1d4ed8; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; margin-bottom: 16px;">Đợt tuyển sinh mới</span>';
       case 'STUDENT_ADDED_TO_CLASS':
         return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #047857; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 9999px; margin-bottom: 16px;">Phân lớp học</span>';
+      case 'APPLICATION_REMINDER':
+        return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #b45309; background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 9999px; margin-bottom: 16px;">Nhắc nhở nộp hồ sơ</span>';
       case 'STUDENT_REMOVED_FROM_CLASS':
         return '<span style="display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #b91c1c; background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 9999px; margin-bottom: 16px;">Rút khỏi lớp</span>';
       default:
@@ -1151,6 +1153,15 @@ export class NotificationsService implements OnModuleInit {
         <tr>
           <td style="padding: 6px 0; color: #64748b; font-size: 14px; width: 140px; vertical-align: top;">Lớp học:</td>
           <td style="padding: 6px 0; color: #0f172a; font-size: 14px; font-weight: 600; vertical-align: top;">${this.escapeHtml(classDisplay)}</td>
+        </tr>
+      `);
+    }
+
+    if (data.deadline) {
+      rows.push(`
+        <tr>
+          <td style="padding: 6px 0; color: #64748b; font-size: 14px; width: 140px; vertical-align: top;">Hạn chót:</td>
+          <td style="padding: 6px 0; color: #b45309; font-size: 14px; font-weight: 600; vertical-align: top;">${this.escapeHtml(String(data.deadline))}</td>
         </tr>
       `);
     }
@@ -1229,6 +1240,15 @@ export class NotificationsService implements OnModuleInit {
           <a href="${frontendUrl}/dashboard/applications"
              style="display: inline-block; background-color: #1a428a; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 28px; border-radius: 8px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);">
             Xem chi tiết hồ sơ &rarr;
+          </a>
+        </div>
+      `;
+    } else if (input.type === 'APPLICATION_REMINDER') {
+      actionButtonHtml = `
+        <div style="margin-top: 24px; margin-bottom: 8px;">
+          <a href="${frontendUrl}/dashboard/applications"
+             style="display: inline-block; background-color: #1a428a; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 28px; border-radius: 8px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);">
+            Hoàn tất nộp hồ sơ &rarr;
           </a>
         </div>
       `;

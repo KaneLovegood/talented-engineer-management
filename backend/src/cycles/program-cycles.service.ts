@@ -257,8 +257,14 @@ export class ProgramCyclesService {
     return this.mutations.updateCycle(user, cycleId, dto);
   }
 
-  updateStatus(user: AuthUser, cycleId: string, status: CycleStatus) {
-    return this.lifecycle.updateStatus(user, cycleId, status);
+  updateStatus(
+    user: AuthUser,
+    cycleId: string,
+    status: CycleStatus,
+    applicationEndAt?: string,
+    reviewEndAt?: string,
+  ) {
+    return this.lifecycle.updateStatus(user, cycleId, status, applicationEndAt, reviewEndAt);
   }
 
   deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {

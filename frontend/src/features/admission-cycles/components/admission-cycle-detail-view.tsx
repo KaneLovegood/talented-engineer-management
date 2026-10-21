@@ -13,6 +13,7 @@ import {
   Menu,
   Pause,
   Play,
+  RotateCcw,
   Search,
   StopCircle,
   Trash2,
@@ -47,6 +48,7 @@ import {
   AdmissionCycleStatusBadge,
   getAdmissionCycleStatusOptions,
 } from '@/features/admission-cycles/components/admission-cycle-status-badge';
+import { ReopenCycleModal } from '@/features/admission-cycles/components/reopen-cycle-modal';
 import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
@@ -226,6 +228,7 @@ export function AdmissionCycleDetailView({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
+  const [isReopenModalOpen, setIsReopenModalOpen] = useState(false);
 
   const canEditCycle = hasUpdatePermission && cycle?.status === 'DRAFT';
   const statusOptions = getAdmissionCycleStatusOptions(cycle?.status ?? 'DRAFT');
@@ -281,10 +284,19 @@ export function AdmissionCycleDetailView({
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: AdmissionCycleStatus) => updateAdmissionCycleStatus(cycleId, status),
+    mutationFn: (variables: {
+      applicationEndAt?: string;
+      reviewEndAt?: string;
+      status: AdmissionCycleStatus;
+    }) =>
+      updateAdmissionCycleStatus(cycleId, variables.status, {
+        applicationEndAt: variables.applicationEndAt,
+        reviewEndAt: variables.reviewEndAt,
+      }),
     onError: (error: any) => {
       notification.error(admissionCycleErrorMessage(error));
       setStatusTarget(null);
+      setIsReopenModalOpen(false);
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
@@ -293,6 +305,7 @@ export function AdmissionCycleDetailView({
       notification.success('Đã cập nhật trạng thái đợt xét duyệt.');
       setStatusTarget(null);
       setIsEndModalOpen(false);
+      setIsReopenModalOpen(false);
     },
   });
 
@@ -575,7 +588,14 @@ export function AdmissionCycleDetailView({
                     </>
                   )}
 
-                  {canDeleteCycle && cycle.status !== 'ENDED' && (
+                  {canManageCycle && cycle.status === 'ENDED' && (
+                    <DropdownMenuItem onClick={() => setIsReopenModalOpen(true)}>
+                      <RotateCcw className="size-4 text-blue-600" aria-hidden="true" />
+                      <span className="font-medium text-blue-700">Mở lại đợt xét tuyển</span>
+                    </DropdownMenuItem>
+                  )}
+
+                  {canDeleteCycle && cycle.status !== 'IN_PROGRESS' && (
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
@@ -842,10 +862,21 @@ export function AdmissionCycleDetailView({
             <div className="flex h-full flex-col gap-5 lg:col-span-5">
               {/* Card 1: Bộ tiêu chí áp dụng */}
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                     Bộ tiêu chí áp dụng
                   </h2>
+                  <Link
+                    href={
+                      cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId
+                        ? `/dashboard/scoring?ruleSetId=${cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId}${cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id ? `&versionId=${cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id}` : ''}`
+                        : '/dashboard/scoring'
+                    }
+                    className="text-accent inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+                  >
+                    <span>Quản lý bộ tiêu chí</span>
+                    <ExternalLink className="size-3" />
+                  </Link>
                 </div>
 
                 <div className="mt-3">
@@ -891,20 +922,6 @@ export function AdmissionCycleDetailView({
                             </span>
                           </div>
                         )}
-                      </div>
-
-                      <div className="flex justify-end">
-                        <Link
-                          href={
-                            cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId
-                              ? `/dashboard/scoring?ruleSetId=${cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId}${cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id ? `&versionId=${cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id}` : ''}`
-                              : '/dashboard/scoring'
-                          }
-                          className="text-accent inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
-                        >
-                          <span>Quản lý bộ tiêu chí</span>
-                          <ExternalLink className="size-3" />
-                        </Link>
                       </div>
                     </div>
                   ) : (
@@ -1100,7 +1117,7 @@ export function AdmissionCycleDetailView({
               return;
             }
             if (statusTarget) {
-              statusMutation.mutate(statusTarget);
+              statusMutation.mutate({ status: statusTarget });
             }
           }}
           isLoading={statusMutation.isPending || editMutation.isPending}
@@ -1121,77 +1138,116 @@ export function AdmissionCycleDetailView({
           isOpen={isEndModalOpen}
           onClose={() => setIsEndModalOpen(false)}
           onConfirm={() => {
-            statusMutation.mutate('ENDED');
+            statusMutation.mutate({ status: 'ENDED' });
           }}
           isLoading={statusMutation.isPending || endSummaryQuery.isLoading}
-          confirmDisabled={Boolean(
-            endSummaryQuery.isLoading || (endSummaryQuery.data?.pendingCount ?? 0) > 0,
-          )}
-          title="Xác nhận kết thúc đợt xét tuyển"
-          description="Bạn có chắc chắn muốn kết thúc đợt xét tuyển này? Đợt sau khi kết thúc sẽ không thể mở lại."
-          confirmText="Xác nhận kết thúc đợt"
-          cancelText="Đóng"
+          confirmDisabled={Boolean(endSummaryQuery.isLoading)}
+          icon={<StopCircle className="size-5.5 stroke-[2]" />}
+          title="Kết thúc đợt xét tuyển"
+          confirmText="Kết thúc đợt"
+          cancelText="Hủy"
         >
-          <div className="space-y-3 pt-1 text-xs">
-            {endSummaryQuery.isLoading ? (
-              <div className="flex items-center justify-center p-4">
-                <LoaderCircle className="size-5 animate-spin text-slate-500" />
-                <span className="ml-2 text-slate-600">Đang kiểm tra số liệu hồ sơ...</span>
+          <div className="pt-1 text-left text-sm text-slate-600 dark:text-slate-400">
+            {endSummaryQuery.isLoading && (
+              <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
+                <LoaderCircle className="size-4 animate-spin" />
+                <span>Đang kiểm tra số liệu hồ sơ...</span>
               </div>
-            ) : endSummaryQuery.data ? (
-              <>
+            )}
+            {!endSummaryQuery.isLoading && endSummaryQuery.data && (
+              <div className="space-y-2 leading-relaxed">
                 {endSummaryQuery.data.pendingCount > 0 ? (
-                  <div className="rounded-xl border border-rose-200/90 bg-rose-50/80 p-3.5 text-rose-900 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200">
-                    <div className="flex items-start gap-2.5">
-                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                      <div className="flex-1 space-y-1 text-left">
-                        <p className="font-semibold text-rose-950 dark:text-rose-100">
-                          Không thể kết thúc sớm!
-                        </p>
-                        <p className="leading-relaxed text-rose-800 dark:text-rose-300">
-                          Còn {endSummaryQuery.data.pendingCount} hồ sơ chưa duyệt hoặc đang chờ bổ
-                          sung. Bạn phải xử lý xong toàn bộ hồ sơ trước khi có thể kết thúc đợt thủ
-                          công.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <>
+                    <p>
+                      {(() => {
+                        const { pendingCount, submittedPendingCount, unsubmittedCount } =
+                          endSummaryQuery.data;
+                        const unsubmitted = unsubmittedCount ?? 0;
+                        const submittedPending =
+                          submittedPendingCount ??
+                          (unsubmitted > 0 ? pendingCount - unsubmitted : pendingCount);
+
+                        if (submittedPending === 0 && unsubmitted > 0) {
+                          return (
+                            <>
+                              Tất cả hồ sơ đã nộp đều đã duyệt xong, nhưng còn{' '}
+                              <strong className="font-semibold text-amber-600 dark:text-amber-400">
+                                {unsubmitted} sinh viên chưa nộp hồ sơ
+                              </strong>
+                              . Khi kết thúc sớm, sinh viên chưa nộp sẽ tự động nhận kết quả{' '}
+                              <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                                Không đạt
+                              </strong>
+                              .
+                            </>
+                          );
+                        }
+
+                        if (submittedPending > 0 && unsubmitted > 0) {
+                          return (
+                            <>
+                              Còn{' '}
+                              <strong className="font-semibold text-amber-600 dark:text-amber-400">
+                                {submittedPending} hồ sơ chưa duyệt
+                              </strong>{' '}
+                              và{' '}
+                              <strong className="font-semibold text-amber-600 dark:text-amber-400">
+                                {unsubmitted} sinh viên chưa nộp hồ sơ
+                              </strong>
+                              . Khi kết thúc sớm, các hồ sơ này sẽ tự động chuyển thành{' '}
+                              <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                                Không đạt
+                              </strong>
+                              .
+                            </>
+                          );
+                        }
+
+                        return (
+                          <>
+                            Còn{' '}
+                            <strong className="font-semibold text-amber-600 dark:text-amber-400">
+                              {pendingCount} hồ sơ
+                            </strong>{' '}
+                            chưa duyệt. Khi kết thúc sớm, các hồ sơ này sẽ tự động chuyển thành{' '}
+                            <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                              Không đạt
+                            </strong>
+                            .
+                          </>
+                        );
+                      })()}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Bạn có thể mở lại đợt xét tuyển bất cứ lúc nào nếu cần gia hạn.
+                    </p>
+                  </>
                 ) : (
-                  <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 p-3.5 text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
-                    <div className="flex items-start gap-2.5">
-                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                      <div className="flex-1 space-y-1.5 text-left">
-                        <p className="font-semibold text-amber-950 dark:text-amber-100">
-                          Lưu ý khi kết thúc đợt:
-                        </p>
-                        <ul className="space-y-1 text-slate-700 dark:text-slate-300">
-                          <li className="flex items-start gap-2">
-                            <span className="font-bold text-amber-500">•</span>
-                            <span>Không tiếp nhận hồ sơ mới nữa.</span>
-                          </li>
-                          <li className="flex items-start gap-2">
-                            <span className="font-bold text-amber-500">•</span>
-                            <span>Sinh viên vẫn được nộp lại hoặc bổ sung minh chứng.</span>
-                          </li>
-                          <li className="flex items-start gap-2">
-                            <span className="font-bold text-amber-500">•</span>
-                            <span>Giảng viên vẫn có thể tiếp tục duyệt hồ sơ.</span>
-                          </li>
-                          <li className="flex items-start gap-2">
-                            <span className="font-bold text-amber-500">•</span>
-                            <span className="font-medium text-amber-900 dark:text-amber-200">
-                              Đợt xét tuyển sau khi kết thúc sẽ không thể mở lại.
-                            </span>
-                          </li>
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
+                  <>
+                    <p>Hệ thống sẽ đóng tiếp nhận và xử lý hồ sơ cho đợt này.</p>
+                    <p className="text-xs text-slate-500">
+                      Bạn có thể mở lại đợt xét tuyển bất cứ lúc nào nếu cần gia hạn.
+                    </p>
+                  </>
                 )}
-              </>
-            ) : null}
+              </div>
+            )}
           </div>
         </ConfirmationModal>
+
+        {/* REOPEN CYCLE MODAL */}
+        <ReopenCycleModal
+          cycle={cycle}
+          isOpen={isReopenModalOpen}
+          onClose={() => setIsReopenModalOpen(false)}
+          isLoading={statusMutation.isPending}
+          onConfirm={(newAppEnd: string) => {
+            statusMutation.mutate({
+              status: 'IN_PROGRESS',
+              applicationEndAt: newAppEnd,
+            });
+          }}
+        />
 
         {/* DELETE CYCLE CONFIRMATION MODAL */}
         <ConfirmationModal
@@ -1206,7 +1262,7 @@ export function AdmissionCycleDetailView({
           }}
           isLoading={deleteMutation.isPending}
           title="Xác nhận xóa đợt xét tuyển"
-          description={`Bạn có chắc chắn muốn xóa đợt xét tuyển "${cycle.name}"? Hành động này không thể hoàn tác.`}
+          description={`Bạn có chắc chắn muốn xóa đợt "${cycle.name}"? Đợt sẽ được ẩn khỏi giao diện và bảo toàn dữ liệu lịch sử.`}
           confirmText="Xóa đợt xét tuyển"
           cancelText="Hủy"
         >

@@ -142,7 +142,7 @@ export function ConfirmationModal({
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section
-        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 border-line bg-surface rounded-[26px] border p-6 shadow-2xl duration-150 sm:p-7`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 border-line bg-surface rounded-[26px] border p-6 text-left shadow-2xl duration-150 sm:p-7`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Header ở trên: Icon bo góc + Tiêu đề */}

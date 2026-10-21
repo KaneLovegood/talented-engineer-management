@@ -25,3 +25,5 @@ export const PENDING_SUBMITTED_APPLICATION_STATUSES: readonly ApplicationStatus[
   'PENDING',
   'NEEDS_SUPPLEMENT',
 ];
+
+export const EARLY_END_DECISION_REASON = 'Đợt xét tuyển kết thúc sớm';

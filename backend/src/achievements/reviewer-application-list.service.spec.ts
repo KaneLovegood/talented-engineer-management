@@ -222,6 +222,18 @@ describe('ReviewerApplicationsService list pagination', () => {
       });
     });
 
+    it('maps UNSUBMITTED decision group to DRAFT status filter', async () => {
+      const captured = mockListModels({ docs: [makeApp('app-1', { status: 'DRAFT' })], total: 1 });
+
+      await service.listApplicationsForReviewer(systemAdmin, {
+        cycleId: 'cycle-1',
+        decisionGroup: 'UNSUBMITTED',
+        limit: 20,
+      });
+
+      expect(captured.filter.status).toBe('DRAFT');
+    });
+
     it('sorts by status in the database with an _id tie-breaker', async () => {
       const captured = mockListModels({ docs: [makeApp('app-1')], total: 1 });
 

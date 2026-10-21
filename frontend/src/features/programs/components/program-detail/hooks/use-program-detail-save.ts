@@ -7,17 +7,12 @@ import { deriveNextClassCode } from '@/features/programs/components/program-deta
 import { programQueryKeys } from '@/features/programs/hooks/programs.queries';
 import type { ProgramClass, UpdateProgramInput } from '@/features/programs/types/programs.types';
 import type { ProgramSyncSuggestions } from '@/features/programs/utils/program-sync-suggestions';
-import { assignCoordinatorDelegation } from '@/features/users/api/users.api';
-import { usersQueryKeys } from '@/features/users/hooks/users.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 interface UseProgramDetailSaveArgs {
-  assignedCoordinatorIds: string[];
-  assignedCoordinators: Array<{ id: string }>;
   classes: ProgramClass[];
   code: string;
-  coordinatorsData?: Array<{ id: string; programIds?: string[] }>;
   createClassMutation: {
     mutate: (input: { adminReason?: string; capacity: number; code: string; name: string }) => void;
   };
@@ -56,11 +51,8 @@ interface UseProgramDetailSaveArgs {
 
 // Lưu chương trình + đồng bộ lớp + thêm lớp, tách từ program-detail-view.tsx.
 export function useProgramDetailSave({
-  assignedCoordinatorIds,
-  assignedCoordinators,
   classes,
   code,
-  coordinatorsData,
   createClassMutation,
   description,
   entryCohortNumber,
@@ -98,60 +90,58 @@ export function useProgramDetailSave({
     }
     setIsSyncingClasses(true);
     try {
-      await Promise.all(
-        suggestions.mismatchedClasses.map((cls) =>
-          updateClassMutation.mutateAsync({
-            classId: cls.id,
-            data: {
-              adminReason: isSystemAdmin ? 'Đồng bộ mã lớp theo khóa' : undefined,
-              code: cls.suggestedCode,
-              name: cls.suggestedCode,
-            },
-          }),
-        ),
+      const updates = suggestions.mismatchedClasses.map((item) =>
+        updateClassMutation.mutateAsync({
+          classId: item.id,
+          data: { code: item.suggestedCode },
+        }),
       );
-      notification.success(
-        `Đã đồng bộ mã ${suggestions.mismatchedClasses.length} lớp học theo khóa.`,
-      );
+      await Promise.all(updates);
+      await queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      await queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
+      notification.success('Đã đồng bộ lại mã các lớp theo chuẩn KSTN.');
     } catch (err) {
-      notification.error(getApiErrorMessage(err, { fallback: 'Không thể đồng bộ mã lớp.' }));
+      notification.error(
+        getApiErrorMessage(err, { fallback: 'Có lỗi xảy ra khi đồng bộ mã lớp.' }),
+      );
     } finally {
       setIsSyncingClasses(false);
     }
   };
 
-  function handleOpenAddClassModal() {
-    if (!program) {
-      return;
-    }
+  const handleOpenAddClassModal = () => {
     const nextCode = deriveNextClassCode(program, classes);
     setNewClassCode(nextCode);
     setNewClassCapacity('20');
     setIsAddClassModalOpen(true);
-  }
+  };
 
-  function handleAddClassSubmit(e: FormEvent) {
+  const openEditClassModal = (cls: ProgramClass) => {
+    setClassToEdit(cls);
+    setNewClassCode(cls.code);
+    setNewClassCapacity(String(cls.capacity || '20'));
+    setIsAddClassModalOpen(true);
+  };
+
+  const handleAddClassSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!newClassCode.trim()) {
       notification.error('Vui lòng nhập mã lớp.');
       return;
     }
-    const capacity = Number(newClassCapacity);
-    if (!newClassCapacity.trim() || !Number.isInteger(capacity) || capacity < 1) {
+
+    const cap = Number(newClassCapacity);
+    if (!Number.isInteger(cap) || cap < 1) {
       notification.error('Sĩ số tối đa phải là số nguyên dương.');
       return;
     }
+
     createClassMutation.mutate({
-      adminReason: isSystemAdmin ? 'Add class via edit form' : undefined,
-      capacity,
+      capacity: cap,
       code: newClassCode.trim().toUpperCase(),
       name: newClassCode.trim().toUpperCase(),
     });
-  }
-
-  function openEditClassModal(cls: { id: string }) {
-    setClassToEdit(cls);
-  }
+  };
 
   async function handleSaveProgram(
     e?: FormEvent,
@@ -234,35 +224,9 @@ export function useProgramDetailSave({
 
       await updateProgramMutation.mutateAsync(updateInput);
 
-      // 3. Sync Coordinators delegation
-      const initialCoordIds = assignedCoordinators.map((c) => c.id);
-      const addedCoordIds = assignedCoordinatorIds.filter((id) => !initialCoordIds.includes(id));
-      const removedCoordIds = initialCoordIds.filter((id) => !assignedCoordinatorIds.includes(id));
-
-      if (addedCoordIds.length > 0 || removedCoordIds.length > 0) {
-        const promises = [
-          ...addedCoordIds.map(async (coordId) => {
-            const coord = coordinatorsData?.find((c) => c.id === coordId);
-            const currentProgramIds = coord?.programIds ?? [];
-            await assignCoordinatorDelegation(coordId, {
-              programIds: Array.from(new Set([...currentProgramIds, programId])),
-            });
-          }),
-          ...removedCoordIds.map(async (coordId) => {
-            const coord = coordinatorsData?.find((c) => c.id === coordId);
-            const currentProgramIds = coord?.programIds ?? [];
-            await assignCoordinatorDelegation(coordId, {
-              programIds: currentProgramIds.filter((id) => id !== programId),
-            });
-          }),
-        ];
-        await Promise.allSettled(promises);
-      }
-
       await queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       await queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
       await queryClient.invalidateQueries({ queryKey: programQueryKeys.list() });
-      await queryClient.invalidateQueries({ queryKey: usersQueryKeys.coordinators() });
 
       notification.success('Đã cập nhật chương trình thành công.');
       setIsEditing(false);

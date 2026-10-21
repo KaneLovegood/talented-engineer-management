@@ -46,7 +46,7 @@ export class CycleAccess {
 
   async requireManagedCycle(user: AuthUser, cycleId: string) {
     const cycle = await this.cycleModel.findById(cycleId).exec();
-    if (!cycle) {
+    if (!cycle || cycle.deletedAt) {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
     const program = await this.programModel.findById(cycle.programId).exec();
@@ -58,7 +58,7 @@ export class CycleAccess {
 
   async requirePaperCycle(user: AuthUser, cycleId: string) {
     const cycle = await this.cycleModel.findById(cycleId).exec();
-    if (!cycle) {
+    if (!cycle || cycle.deletedAt) {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
     const program = await this.programModel.findById(cycle.programId).exec();
@@ -76,7 +76,7 @@ export class CycleAccess {
 
   async requireCycleInReadScope(user: AuthUser, cycleId: string) {
     const cycle = await this.cycleModel.findById(cycleId).exec();
-    if (!cycle) {
+    if (!cycle || cycle.deletedAt) {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
     const program = await this.programModel.findById(cycle.programId).exec();

@@ -11,7 +11,6 @@ import {
   programCreationOptionsQueryOptions,
   programDetailQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
-import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
 
 // Queries + quyền + dữ liệu dẫn xuất của màn hình chi tiết chương trình,
 // tách từ program-detail-view.tsx (không đổi logic).
@@ -34,7 +33,6 @@ export function useProgramDetailData(programId: string) {
 
   const programQuery = useQuery(programDetailQueryOptions(programId));
   const classesQuery = useQuery(programClassesQueryOptions(programId));
-  const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
 
   const program = programQuery.data;
   const isActive = program?.status === 'ACTIVE';
@@ -114,13 +112,6 @@ export function useProgramDetailData(programId: string) {
     return false;
   }, [user, program]);
 
-  const assignedCoordinators = useMemo(() => {
-    if (!program || !coordinatorsQuery.data) {
-      return [];
-    }
-    return coordinatorsQuery.data.filter((c) => c.programIds?.includes(program.id));
-  }, [program, coordinatorsQuery.data]);
-
   // Options Query for faculties and majors (System Admin)
   const optionsQuery = useQuery({
     ...programCreationOptionsQueryOptions(),
@@ -147,7 +138,6 @@ export function useProgramDetailData(programId: string) {
   return {
     activeAdmissionCycle,
     activeProgramCycles,
-    assignedCoordinators,
     canCreateCycle,
     canDeleteProgram,
     canEditProgram,
@@ -155,7 +145,6 @@ export function useProgramDetailData(programId: string) {
     capacityStats,
     classes,
     classesQuery,
-    coordinatorsQuery,
     cyclesQuery,
     faculties,
     hasAnyAction,

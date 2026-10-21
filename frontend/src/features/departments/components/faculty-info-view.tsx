@@ -228,7 +228,7 @@ export function FacultyInfoView({
         onClose={() => setDeletingFaculty(null)}
         onConfirm={handleDeleteFaculty}
         title="Xóa Khoa"
-        description={`Bạn có chắc chắn muốn xóa khoa "${deletingFaculty?.name}" (${deletingFaculty?.code})? Thao tác này chỉ có thể thực hiện khi khoa không còn ngành trực thuộc.`}
+        description={`Bạn có chắc chắn muốn xóa khoa "${deletingFaculty?.name}" (${deletingFaculty?.code})? Thao tác này chỉ có thể thực hiện khi khoa không còn ngành.`}
         variant="danger"
         confirmText="Xóa khoa"
         isLoading={isDeleting}
