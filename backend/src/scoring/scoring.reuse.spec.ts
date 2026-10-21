@@ -125,7 +125,7 @@ function createFixture() {
     { findById: jest.fn().mockReturnValue(query(null)) } as never,
     {} as never,
   );
-  return { criterion, criterionModel, ruleModel, service, source, version };
+  return { criterion, criterionModel, ruleModel, ruleSetModel, service, source, version };
 }
 
 describe('ScoringService reuse discovery', () => {
@@ -142,6 +142,21 @@ describe('ScoringService reuse discovery', () => {
       expect.objectContaining({ id: fixture.source._id, kind: 'RULE_SET' }),
     ]);
     expect(result.pagination.total).toBe(1);
+  });
+
+  it('excludes the specified target rule set when excludeRuleSetId is provided', async () => {
+    const fixture = createFixture();
+
+    await fixture.service.listReusableSources(user, {
+      kind: 'RULE_SET',
+      excludeRuleSetId: fixture.source._id,
+      limit: 20,
+      page: 1,
+    });
+
+    expect(fixture.ruleSetModel.find).toHaveBeenCalledWith({
+      $and: expect.arrayContaining([{ _id: { $ne: fixture.source._id } }]),
+    });
   });
 
   it('returns a summary without rules and loads rules only for the requested criterion', async () => {

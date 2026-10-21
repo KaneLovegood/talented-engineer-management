@@ -452,6 +452,7 @@ export interface ListReusableSourcesParams {
   search?: string;
   page?: number;
   limit?: number;
+  excludeRuleSetId?: string;
 }
 
 export interface ListReusableCriteriaParams {

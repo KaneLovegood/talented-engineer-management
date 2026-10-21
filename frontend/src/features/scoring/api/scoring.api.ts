@@ -266,6 +266,7 @@ export async function listReusableSources(
         search: params.search?.trim() || undefined,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
+        excludeRuleSetId: params.excludeRuleSetId?.trim() || undefined,
       },
     })
   ).data;

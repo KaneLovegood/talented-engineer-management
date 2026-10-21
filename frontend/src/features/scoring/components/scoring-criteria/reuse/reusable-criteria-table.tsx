@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { BookOpenCheck, ChevronDown, ChevronUp, Copy, LoaderCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, ExternalLink, FileText, LoaderCircle } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
 import { CriterionScoringSummary } from '@/features/scoring/components/scoring-criteria/criterion/criterion-scoring-summary';
 import { reusableCriterionQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type { ReusableCriterionSummary } from '@/features/scoring/types/scoring.types';
+import { notification } from '@/lib/notification';
 
 interface ReusableCriterionTableRowProps {
   criterion: ReusableCriterionSummary;
@@ -26,7 +27,6 @@ function ReusableCriterionTableRow({
 }: ReusableCriterionTableRowProps) {
   const [expanded, setExpanded] = useState(false);
   const detailQuery = useQuery(reusableCriterionQueryOptions(criterion.id, expanded));
-  const groupsCount = criterion.scoring?.groups?.length ?? 0;
 
   return (
     <>
@@ -36,7 +36,7 @@ function ReusableCriterionTableRow({
         }`}
       >
         {/* 1. Cột Checkbox */}
-        <td className="w-10 px-3 py-2.5 text-center align-middle">
+        <td className="w-12 px-3 py-2.5 text-center align-middle">
           <input
             type="checkbox"
             checked={checked}
@@ -48,7 +48,7 @@ function ReusableCriterionTableRow({
         </td>
 
         {/* 2. Cột Tiêu chí & Mô tả */}
-        <td className="min-w-[200px] px-3 py-2.5 align-middle">
+        <td className="min-w-[240px] px-3 py-2.5 align-middle">
           <div className="flex flex-col">
             <button
               type="button"
@@ -72,26 +72,18 @@ function ReusableCriterionTableRow({
           </div>
         </td>
 
-        {/* 3. Cột Quy tắc chấm */}
-        <td className="w-36 px-3 py-2.5 text-center align-middle whitespace-nowrap">
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-            <BookOpenCheck className="size-3 text-slate-500" />
-            {groupsCount > 0 ? `${groupsCount} nhóm quy tắc` : 'Quy tắc'}
-          </span>
-        </td>
-
-        {/* 4. Cột Điểm tối đa */}
-        <td className="w-28 px-3 py-2.5 text-right align-middle whitespace-nowrap">
+        {/* 3. Cột Điểm tối đa */}
+        <td className="w-32 px-3 py-2.5 text-right align-middle whitespace-nowrap">
           <span className="text-accent text-xs font-bold">{criterion.maxScore} điểm</span>
         </td>
 
-        {/* 5. Cột Trọng số */}
-        <td className="w-20 px-3 py-2.5 text-center align-middle whitespace-nowrap">
+        {/* 4. Cột Trọng số */}
+        <td className="w-28 px-3 py-2.5 text-center align-middle whitespace-nowrap">
           <span className="text-fg-subtle text-xs font-medium">x{criterion.weight}</span>
         </td>
 
-        {/* 6. Cột Mở rộng xem chi tiết */}
-        <td className="w-14 px-3 py-2.5 text-center align-middle">
+        {/* 5. Cột Mở rộng xem chi tiết */}
+        <td className="w-24 px-3 py-2.5 text-center align-middle whitespace-nowrap">
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
@@ -105,12 +97,9 @@ function ReusableCriterionTableRow({
 
       {/* Row hiển thị chi tiết khi mở rộng */}
       {expanded && (
-        <tr className="border-line border-b bg-slate-50/70">
-          <td colSpan={6} className="p-3.5">
-            <div className="border-line rounded-xl border bg-white p-4 shadow-2xs">
-              <h5 className="text-fg mb-3 text-xs font-bold">
-                Chi tiết quy tắc chấm: {criterion.name}
-              </h5>
+        <tr className="border-line border-b bg-slate-50/60">
+          <td colSpan={5} className="px-6 py-4">
+            <div className="space-y-2.5">
               {detailQuery.isPending ? (
                 <DetailSkeleton className="bg-bg" label="Đang tải chi tiết quy tắc..." />
               ) : detailQuery.error ? (
@@ -141,6 +130,7 @@ interface ReusableCriteriaTableProps {
   onSelectMultipleCriteria?: (criterionIds: string[], select: boolean) => void;
   onCopySelectedCriteria?: (criterionIds: string[]) => void;
   onCopyAllWithTemplate?: () => void;
+  previewUrl?: string;
 }
 
 export function ReusableCriteriaTable({
@@ -153,8 +143,10 @@ export function ReusableCriteriaTable({
   onSelectMultipleCriteria,
   onCopySelectedCriteria,
   onCopyAllWithTemplate,
+  previewUrl,
 }: ReusableCriteriaTableProps) {
   const masterCheckboxRef = useRef<HTMLInputElement | null>(null);
+  const [includeFormTemplate, setIncludeFormTemplate] = useState(false);
 
   const selectedInCurrentList = criteria.filter(
     (c) => copyFormTemplate || selectedCriterionIds.includes(c.id),
@@ -162,6 +154,7 @@ export function ReusableCriteriaTable({
   const selectedCount = selectedInCurrentList.length;
   const allSelected = criteria.length > 0 && selectedCount === criteria.length;
   const someSelected = selectedCount > 0 && !allSelected;
+  const isFormTemplateIncluded = allSelected && includeFormTemplate;
 
   useEffect(() => {
     if (masterCheckboxRef.current) {
@@ -178,6 +171,14 @@ export function ReusableCriteriaTable({
       onSelectMultipleCriteria?.(currentIds, false);
     } else {
       onSelectMultipleCriteria?.(currentIds, true);
+    }
+  }
+
+  function handleCopy() {
+    if (isFormTemplateIncluded && onCopyAllWithTemplate) {
+      onCopyAllWithTemplate();
+    } else if (onCopySelectedCriteria) {
+      onCopySelectedCriteria(selectedInCurrentList.map((c) => c.id));
     }
   }
 
@@ -206,40 +207,86 @@ export function ReusableCriteriaTable({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!copyFormTemplate && selectedCount > 0 && onCopySelectedCriteria && (
-            <Button
-              type="button"
-              size="sm"
-              disabled={isCopying || selectionDisabled}
-              onClick={() => onCopySelectedCriteria(selectedInCurrentList.map((c) => c.id))}
-              className="bg-accent hover:bg-accent-strong h-8 text-xs font-semibold text-white shadow-xs"
+          {previewUrl ? (
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="border-line text-fg hover:text-accent hover:border-accent inline-flex h-8 items-center gap-1.5 rounded-lg border bg-white px-3 text-xs font-semibold shadow-2xs transition-all"
+              title="Mở xem thử mẫu đơn trong tab mới"
             >
-              {isCopying ? (
-                <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-              ) : (
-                <Copy aria-hidden="true" className="size-3.5" />
-              )}
-              Sao chép {selectedCount} tiêu chí đã chọn
-            </Button>
-          )}
+              <FileText className="size-3.5" />
+              <span>Xem thử mẫu đơn</span>
+              <ExternalLink className="text-fg-subtle size-3" />
+            </a>
+          ) : null}
 
-          {onCopyAllWithTemplate && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isCopying}
-              onClick={onCopyAllWithTemplate}
-              className="border-line text-accent hover:bg-accent-soft h-8 text-xs font-semibold"
+          {/* Dấu check Sao chép kèm mẫu đơn (chỉ được chọn khi sao chép toàn bộ tiêu chí) */}
+          <div
+            className="inline-flex items-center"
+            title={
+              allSelected
+                ? 'Sao chép kèm mẫu đơn của bộ tiêu chí này'
+                : 'Chỉ áp dụng sao chép mẫu đơn khi bạn chọn toàn bộ tiêu chí của bộ tiêu chí này'
+            }
+          >
+            <label
+              onClick={(e) => {
+                if (!allSelected) {
+                  e.preventDefault();
+                  notification.info('Chỉ mở khoá khi sao chép tất cả tiêu chí');
+                }
+              }}
+              className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors select-none ${
+                allSelected
+                  ? 'border-line text-fg hover:border-accent/50 cursor-pointer bg-white'
+                  : 'border-line/60 bg-surface-2/60 text-fg-subtle/70 cursor-not-allowed'
+              }`}
             >
-              {isCopying ? (
-                <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-              ) : (
-                <Copy aria-hidden="true" className="size-3.5" />
-              )}
-              Chọn toàn bộ & sao chép mẫu đơn
-            </Button>
-          )}
+              <input
+                type="checkbox"
+                checked={isFormTemplateIncluded}
+                disabled={!allSelected || selectionDisabled || isCopying}
+                onChange={(e) => {
+                  if (allSelected) {
+                    setIncludeFormTemplate(e.target.checked);
+                  }
+                }}
+                className={`accent-accent size-3.5 ${
+                  allSelected ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                }`}
+              />
+              <span>Sao chép kèm mẫu đơn</span>
+            </label>
+          </div>
+
+          {/* Nút thực hiện sao chép */}
+          {!copyFormTemplate &&
+            selectedCount > 0 &&
+            (onCopySelectedCriteria || onCopyAllWithTemplate) && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={isCopying || selectionDisabled}
+                onClick={handleCopy}
+                title={
+                  isFormTemplateIncluded
+                    ? 'Sao chép toàn bộ tiêu chí kèm mẫu đơn'
+                    : `Sao chép ${selectedCount} tiêu chí đã chọn`
+                }
+                className="bg-accent hover:bg-accent-strong relative h-8 text-xs font-semibold text-white shadow-xs"
+              >
+                {isCopying ? (
+                  <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+                ) : (
+                  <Copy aria-hidden="true" className="size-3.5" />
+                )}
+                <span>Sao chép</span>
+                <span className="bg-danger absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white shadow-xs ring-2 ring-white">
+                  {selectedCount}
+                </span>
+              </Button>
+            )}
         </div>
       </div>
 
@@ -248,8 +295,8 @@ export function ReusableCriteriaTable({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-line bg-surface-2/80 text-fg-subtle border-b text-[11px] font-bold tracking-wider uppercase">
-                <th scope="col" className="w-10 px-3 py-2 text-center align-middle">
+              <tr className="border-line bg-surface-2/80 text-fg-subtle border-b text-[11px] font-bold tracking-wider whitespace-nowrap uppercase">
+                <th scope="col" className="w-12 px-3 py-2 text-center align-middle">
                   <input
                     ref={masterCheckboxRef}
                     type="checkbox"
@@ -260,19 +307,16 @@ export function ReusableCriteriaTable({
                     className="accent-accent size-4 cursor-pointer align-middle disabled:cursor-not-allowed"
                   />
                 </th>
-                <th scope="col" className="min-w-[200px] px-3 py-2 align-middle">
+                <th scope="col" className="min-w-[240px] px-3 py-2 align-middle">
                   Tiêu chí
                 </th>
-                <th scope="col" className="w-36 px-3 py-2 text-center align-middle">
-                  Quy tắc chấm
-                </th>
-                <th scope="col" className="w-28 px-3 py-2 text-right align-middle">
+                <th scope="col" className="w-32 px-3 py-2 text-right align-middle">
                   Điểm tối đa
                 </th>
-                <th scope="col" className="w-20 px-3 py-2 text-center align-middle">
+                <th scope="col" className="w-28 px-3 py-2 text-center align-middle">
                   Trọng số
                 </th>
-                <th scope="col" className="w-14 px-3 py-2 text-center align-middle">
+                <th scope="col" className="w-24 px-3 py-2 text-center align-middle">
                   Chi tiết
                 </th>
               </tr>

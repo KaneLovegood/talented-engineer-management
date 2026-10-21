@@ -157,16 +157,26 @@ export class ScoringValidatorService {
   }
 
   private validAxis(axis: MatrixAxisDto, field: AchievementAttributeField): boolean {
-    return field.type === 'select'
-      ? Boolean(
-          axis.optionValue &&
-          field.options?.some(
-            (option) =>
-              option.trim().toLocaleUpperCase('vi') ===
-              axis.optionValue?.trim().toLocaleUpperCase('vi'),
-          ),
-        )
-      : (axis.optionValue === undefined || axis.optionValue === null) && this.validRange(axis);
+    if (field.type === 'select') {
+      return Boolean(
+        axis.optionValue &&
+        field.options?.some(
+          (option) =>
+            option.trim().toLocaleUpperCase('vi') ===
+            axis.optionValue?.trim().toLocaleUpperCase('vi'),
+        ),
+      );
+    }
+    // Trục số: ít nhất một mốc (min hoặc max) phải được định nghĩa, không được để cả hai null.
+    const min = axis.min === undefined || axis.min === null ? undefined : Number(axis.min);
+    const max = axis.max === undefined || axis.max === null ? undefined : Number(axis.max);
+    if (min === undefined && max === undefined) {
+      return false;
+    }
+    if (min !== undefined && max !== undefined) {
+      return Number.isFinite(min) && Number.isFinite(max) && min < max;
+    }
+    return Number.isFinite(min ?? max);
   }
 
   private validRange(rule: Pick<TierRuleDto, 'min' | 'max'>): boolean {

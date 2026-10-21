@@ -128,6 +128,9 @@ export class ScoringReusable {
     if (query.kind === 'RULE_SET') {
       filters.push(await this.accessScope.getRuleSetScopeFilter(user));
     }
+    if (query.excludeRuleSetId?.trim()) {
+      filters.push({ _id: { $ne: query.excludeRuleSetId.trim() } });
+    }
     if (query.search?.trim()) {
       const search = new RegExp(query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       const matchingProgramIds = await this.programModel
