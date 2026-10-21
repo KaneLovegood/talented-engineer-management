@@ -51,6 +51,21 @@ export const NotificationTemplates = {
     };
   },
 
+  applicationReminder(
+    cycleName: string,
+    deadline?: string | null,
+    customMessage?: string | null,
+  ): NotificationContent {
+    const deadlinePart = deadline ? ` trước ngày ${deadline}` : '';
+    const customPart = customMessage?.trim()
+      ? ` Lời nhắn từ ban quản lý: "${customMessage.trim()}".`
+      : '';
+    return {
+      title: `Nhắc nhở nộp hồ sơ: ${cycleName}`,
+      message: `Bạn chưa hoàn tất nộp hồ sơ cho đợt "${cycleName}". Vui lòng kiểm tra và nộp hồ sơ${deadlinePart}.${customPart}`,
+    };
+  },
+
   studentAddedToClass(
     classLabel: string,
     programName: string,

@@ -24,7 +24,11 @@ import {
 import { CycleApplicationsModals } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-modals';
 import { CycleApplicationsTable } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-table';
 import { CycleEvaluationOverlay } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-evaluation-overlay';
-import { admissionCycleQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { RemindUnsubmittedModal } from '@/features/admission-cycles/components/remind-unsubmitted-modal';
+import {
+  admissionCycleQueryOptions,
+  cycleEndSummaryQueryOptions,
+} from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { isRosterCycleType } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programClassesQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -49,6 +53,13 @@ export function AdmissionCycleApplicationsView() {
   const [activeCycleTab, setActiveCycleTab] = useState<CycleTab>(() =>
     tabParam === 'criteria' ? 'CRITERIA_APPRAISAL' : 'APPLICATIONS',
   );
+  const [remindModalOpen, setRemindModalOpen] = useState(false);
+  const [remindTargetApp, setRemindTargetApp] = useState<any | null>(null);
+
+  const handleOpenRemindModal = (app?: any) => {
+    setRemindTargetApp(app ?? null);
+    setRemindModalOpen(true);
+  };
 
   useEffect(() => {
     const id = searchParams.get('id') ?? searchParams.get('appId');
@@ -86,6 +97,9 @@ export function AdmissionCycleApplicationsView() {
 
   // Queries. Nguồn danh sách duy nhất là API phân trang cursor server-side.
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
+  const endSummaryQuery = useQuery(
+    cycleEndSummaryQueryOptions(cycleId, Boolean(cycleId) && hasReadPermission),
+  );
 
   const list = useCycleApplicationsList({
     appListTab: filters.appListTab,
@@ -147,7 +161,7 @@ export function AdmissionCycleApplicationsView() {
   const appTabParam = searchParams.get('appTab');
 
   useEffect(() => {
-    const tabByParam: Record<string, 'PENDING' | 'DECIDED'> = {
+    const tabByParam: Record<string, 'PENDING' | 'DECIDED' | 'UNSUBMITTED'> = {
       approved: 'DECIDED',
       confirmed: 'DECIDED',
       decided: 'DECIDED',
@@ -155,7 +169,7 @@ export function AdmissionCycleApplicationsView() {
       pending: 'PENDING',
       rejected: 'DECIDED',
       supplement: 'DECIDED',
-      unsubmitted: 'PENDING',
+      unsubmitted: 'UNSUBMITTED',
       valid: 'DECIDED',
     };
     if (appTabParam && tabByParam[appTabParam]) {
@@ -220,6 +234,8 @@ export function AdmissionCycleApplicationsView() {
           appListTab={filters.appListTab}
           pendingCount={list.pendingCount}
           decidedCount={list.decidedCount}
+          unsubmittedCount={endSummaryQuery.data?.unsubmittedCount}
+          onOpenRemindAll={() => handleOpenRemindModal()}
           onActiveCycleTabChange={setActiveCycleTab}
           onAppListTabChange={filters.setAppListTab}
           searchQuery={filters.searchQuery}
@@ -279,6 +295,7 @@ export function AdmissionCycleApplicationsView() {
             tableColumnOf={filters.tableColumnOf}
             tabTotal={list.tabTotal}
             visibleApps={list.visibleApps}
+            onOpenRemindModal={handleOpenRemindModal}
           />
         ) : (
           <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
@@ -313,6 +330,17 @@ export function AdmissionCycleApplicationsView() {
             visibleReviewCriteria={evaluation.visibleReviewCriteria}
           />
         )}
+
+        <RemindUnsubmittedModal
+          cycle={cycle}
+          isOpen={remindModalOpen}
+          onClose={() => {
+            setRemindModalOpen(false);
+            setRemindTargetApp(null);
+          }}
+          targetApp={remindTargetApp}
+          unsubmittedCount={endSummaryQuery.data?.unsubmittedCount ?? 0}
+        />
 
         <CycleApplicationsModals
           bulkCount={list.bulkConfirmTargets.length}

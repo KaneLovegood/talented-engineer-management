@@ -306,6 +306,17 @@ export class ReviewerListEnrichService {
           (app.studentProfileSnapshot as any)?.studentCode ??
           (app.studentProfileSnapshot as any)?.institutionalCode ??
           '—',
+        studentEmail:
+          student?.institutionalEmail ??
+          student?.email ??
+          (app.applicationForm as any)?.email ??
+          (app.studentProfileSnapshot as any)?.email ??
+          null,
+        studentPhone:
+          student?.phone ??
+          (app.applicationForm as any)?.phone ??
+          (app.studentProfileSnapshot as any)?.phone ??
+          null,
         cycleId: app.evaluationCycleId,
         cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
         cycleStatus: cycle?.status ?? null,

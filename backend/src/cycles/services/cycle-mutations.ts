@@ -311,9 +311,29 @@ export class CycleMutations {
     try {
       await session.withTransaction(async () => {
         const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
-        if (!currentCycle) {
+        if (!currentCycle || currentCycle.deletedAt) {
           throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
         }
+
+        // Đợt đã kết thúc: thực hiện xóa mềm để bảo toàn lịch sử và ẩn khỏi giao diện
+        if (currentCycle.status === 'ENDED') {
+          await this.cycleModel.findByIdAndUpdate(
+            cycleId,
+            { $set: { deletedAt: new Date(), rosterLockKey: null } },
+            { session },
+          );
+          await this.audit.createAudit(
+            user,
+            'DELETE',
+            cycleId,
+            mapCycle(currentCycle),
+            null,
+            adminReason?.trim() || null,
+            session,
+          );
+          return;
+        }
+
         const [enrollmentCount, progressionCount] = await Promise.all([
           this.enrollmentModel.countDocuments({ entryCycleId: cycleId }).session(session).exec(),
           this.progressionHistoryModel
@@ -328,7 +348,7 @@ export class CycleMutations {
           .lean()
           .exec();
         if (
-          currentCycle.status === 'ENDED' ||
+          currentCycle.status === 'IN_PROGRESS' ||
           currentCycle.applicationEndAt.getTime() <= Date.now() ||
           applications.length ||
           enrollmentCount ||
@@ -366,7 +386,9 @@ export class CycleMutations {
     } finally {
       await session.endSession();
     }
-    await this.fileStorage.removeUnreferencedFiles(paperFormFileIds);
+    if (paperFormFileIds.length > 0) {
+      await this.fileStorage.removeUnreferencedFiles(paperFormFileIds);
+    }
     return null;
   }
 }

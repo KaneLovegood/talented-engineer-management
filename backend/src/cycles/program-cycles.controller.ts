@@ -91,7 +91,13 @@ export class ProgramCyclesController {
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
     @Body() dto: UpdateCycleStatusDto,
   ) {
-    return this.cyclesService.updateStatus(user, id, dto.status);
+    return this.cyclesService.updateStatus(
+      user,
+      id,
+      dto.status,
+      dto.applicationEndAt,
+      dto.reviewEndAt,
+    );
   }
 
   @Patch(':id/intake-paused')

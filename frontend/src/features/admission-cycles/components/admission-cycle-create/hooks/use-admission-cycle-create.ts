@@ -64,12 +64,26 @@ export function useAdmissionCycleCreate() {
   );
 
   // Default dates: đợt diễn ra trong 14 ngày
-  const [startDate, setStartDate] = useState(() => toLocalDatetimeString(new Date()));
+  const [startDate, setRawStartDate] = useState(() => toLocalDatetimeString(new Date()));
   const [endDate, setEndDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 14);
     return toLocalDatetimeString(d);
   });
+
+  function setStartDate(value: string) {
+    setRawStartDate(value);
+    if (!value) {
+      return;
+    }
+    const newStart = new Date(value).getTime();
+    const currentEnd = new Date(endDate).getTime();
+    if (!isNaN(newStart) && !isNaN(currentEnd) && currentEnd <= newStart) {
+      const d = new Date(newStart);
+      d.setDate(d.getDate() + 14);
+      setEndDate(toLocalDatetimeString(d));
+    }
+  }
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -223,17 +237,20 @@ export function useAdmissionCycleCreate() {
     const start = new Date(startDate).getTime();
     const end = new Date(endDate).getTime();
 
-    if (isNaN(start) || isNaN(end)) {
+    if (!startDate || !endDate || isNaN(start) || isNaN(end)) {
       setErrorMessage('Vui lòng kiểm tra lại khung thời gian.');
       return;
     }
-    if (start < Date.now() - 60000) {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    if (start < todayStart.getTime()) {
       setErrorMessage('Thời gian bắt đầu không được ở trong quá khứ.');
       notification.error('Thời gian bắt đầu không được ở trong quá khứ.');
       return;
     }
     if (start >= end) {
-      setErrorMessage('Thời gian bắt đầu phải trước thời gian kết thúc.');
+      setErrorMessage('Thời gian kết thúc không được trước hoặc trùng với thời gian bắt đầu.');
+      notification.error('Thời gian kết thúc không được trước hoặc trùng với thời gian bắt đầu.');
       return;
     }
 

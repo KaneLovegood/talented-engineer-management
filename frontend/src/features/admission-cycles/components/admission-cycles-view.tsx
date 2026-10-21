@@ -38,10 +38,14 @@ const cycleStatusTabs = [
 ] as const;
 
 export function AdmissionCyclesView() {
-  const { canCreate, canRead, canUpdate } = useRbac();
+  const { canCreate, canDelete, canRead, canUpdate, user } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasCreatePermission = canCreate('PROGRAM_CYCLE') || canCreate('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
+  const hasDeletePermission =
+    canDelete('PROGRAM_CYCLE') ||
+    (user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false) ||
+    (user?.roleCodes?.includes('MAJOR_HEAD') ?? false);
 
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
   const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
@@ -306,6 +310,7 @@ export function AdmissionCyclesView() {
 
         {/* Data Table View */}
         <AdmissionCyclesTable
+          canDeletePermission={hasDeletePermission}
           canUpdatePermission={hasUpdatePermission}
           cycles={sortedCycles}
           hasActiveFilters={isFilterActive}

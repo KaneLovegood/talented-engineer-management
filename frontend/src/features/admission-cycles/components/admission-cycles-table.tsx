@@ -1,29 +1,12 @@
 'use client';
 
-import {
-  ArrowUpDown,
-  CalendarDays,
-  ChevronDown,
-  ChevronUp,
-  Edit,
-  ExternalLink,
-  Eye,
-  MoreVertical,
-  Users,
-} from 'lucide-react';
+import { ArrowUpDown, CalendarDays, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import React from 'react';
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
-import { AdmissionCycleStatusAction } from '@/features/admission-cycles/components/admission-cycle-status-action';
+import { AdmissionCycleRowActions } from '@/features/admission-cycles/components/admission-cycle-row-actions';
 import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   type AdmissionCycle,
@@ -35,6 +18,7 @@ import { formatDateTime } from '@/lib/utils';
 export type CycleSortField = 'code' | 'name' | 'type' | 'cohort' | 'deadline' | 'status';
 
 interface AdmissionCyclesTableProps {
+  canDeletePermission?: boolean;
   canUpdatePermission: boolean;
   cycles: AdmissionCycle[];
   hasActiveFilters: boolean;
@@ -52,6 +36,7 @@ interface AdmissionCyclesTableProps {
 }
 
 export function AdmissionCyclesTable({
+  canDeletePermission,
   canUpdatePermission,
   cycles,
   hasActiveFilters,
@@ -67,8 +52,6 @@ export function AdmissionCyclesTable({
   sortField,
   totalPages,
 }: AdmissionCyclesTableProps) {
-  const router = useRouter();
-
   const renderSortIcon = (field: CycleSortField) => {
     if (sortField !== field) {
       return (
@@ -140,7 +123,7 @@ export function AdmissionCyclesTable({
               >
                 Trạng thái {renderSortIcon('status')}
               </th>
-              <th scope="col" className="w-36 px-4 py-3 text-right">
+              <th scope="col" className="w-20 px-4 py-3 text-right">
                 Thao tác
               </th>
             </tr>
@@ -181,7 +164,6 @@ export function AdmissionCyclesTable({
               cycles.map((cycle, index) => {
                 const program = programMap.get(cycle.programId);
                 const isSupplementary = cycle.roundNumber > 1;
-                const canEditCycle = canUpdatePermission && cycle.status === 'DRAFT';
                 const cohortLabel = program?.entryCohortCode
                   ? program.entryCohortCode.startsWith('K') ||
                     program.entryCohortCode.startsWith('k')
@@ -258,44 +240,12 @@ export function AdmissionCyclesTable({
 
                     {/* Thao tác */}
                     <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {canEditCycle && (
-                          <Link
-                            href={`/dashboard/admission-cycles/${cycle.id}/edit`}
-                            title="Chỉnh sửa đợt xét duyệt"
-                            aria-label={`Chỉnh sửa đợt ${cycle.name}`}
-                            className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                          >
-                            <Edit className="size-4" />
-                          </Link>
-                        )}
-                        {canUpdatePermission && <AdmissionCycleStatusAction cycle={cycle} />}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            type="button"
-                            title="Thao tác khác"
-                            aria-label={`Thao tác khác cho đợt ${cycle.name}`}
-                            className="hover:text-accent data-[popup-open]:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[popup-open]:bg-slate-100"
-                          >
-                            <MoreVertical className="size-4" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent side="bottom" align="end" className="min-w-[190px]">
-                            <DropdownMenuItem
-                              onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}`)}
-                            >
-                              <Eye className="size-4 text-slate-500" aria-hidden="true" />
-                              <span>Xem chi tiết đợt</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                router.push(`/dashboard/admission-cycles/${cycle.id}/applications`)
-                              }
-                            >
-                              <Users className="size-4 text-slate-500" aria-hidden="true" />
-                              <span>Xem danh sách hồ sơ</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                      <div className="flex items-center justify-end">
+                        <AdmissionCycleRowActions
+                          cycle={cycle}
+                          canUpdatePermission={canUpdatePermission}
+                          canDeletePermission={canDeletePermission}
+                        />
                       </div>
                     </td>
                   </tr>

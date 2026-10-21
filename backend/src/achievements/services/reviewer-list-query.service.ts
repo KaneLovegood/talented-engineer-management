@@ -81,13 +81,13 @@ export class ReviewerListQueryService {
     if (query.cycleId) {
       filter.evaluationCycleId = query.cycleId;
     }
-    if (query.status === 'DRAFT') {
-      return { kind: 'empty-list' };
-    }
-    // Tab "Chờ duyệt" / "Đã duyệt": nhóm theo tập trạng thái đã quyết định.
-    // Ưu tiên decisionGroup khi client gửi; ngược lại giữ hành vi cũ.
+    // Nhóm theo tab hoặc trạng thái quyết định
     const decided = DECIDED_APPLICATION_STATUSES;
-    if (query.decisionGroup === 'DECIDED') {
+    if (query.decisionGroup === 'UNSUBMITTED') {
+      filter.status = 'DRAFT';
+    } else if (query.status === 'DRAFT') {
+      return { kind: 'empty-list' };
+    } else if (query.decisionGroup === 'DECIDED') {
       filter.status = { $in: decided };
     } else if (query.decisionGroup === 'PENDING') {
       filter.status = { $nin: [...decided, 'DRAFT'] };

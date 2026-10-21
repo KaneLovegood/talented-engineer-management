@@ -114,8 +114,10 @@ export interface CycleEndSummary {
   notAdmittedCount: number;
   pendingCount: number;
   removedCount: number;
+  submittedPendingCount?: number;
   totalCount: number;
   type: AdmissionCycleType;
+  unsubmittedCount?: number;
 }
 
 export type CyclePublicationSummary = CycleEndSummary;

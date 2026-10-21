@@ -18,6 +18,6 @@ export const statusClassNames: Record<string, string> = {
 
 // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt (gộp toàn bộ hồ sơ
 // đã có quyết định/xác nhận).
-export type AppListTab = 'PENDING' | 'DECIDED';
+export type AppListTab = 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
 
 export const REVIEWER_PAGE_SIZE = 10;
