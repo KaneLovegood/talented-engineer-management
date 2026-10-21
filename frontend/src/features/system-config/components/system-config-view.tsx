@@ -3,15 +3,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
-  Eye,
-  FileCode,
-  GraduationCap,
+  Building2,
+  HardDrive,
   Info,
-  Mail,
   RotateCcw,
   Save,
-  Shield,
+  Server,
+  Share2,
 } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -21,12 +21,36 @@ import { cn } from '@/lib/utils';
 
 import { getSystemConfig, updateSystemConfig } from '../api/system-config.api';
 import { DEFAULT_SYSTEM_CONFIG, type SystemConfig } from '../types/system-config.types';
-import { BrandInfoCard } from './brand-info-card';
-import { MarkdownViewer } from './markdown-viewer';
-import { SmtpConfigCard } from './smtp-config-card';
+import { GuideTab } from './tabs/guide-tab';
+import { IdentityTab } from './tabs/identity-tab';
+import { OperationsTab } from './tabs/operations-tab';
+import { PortalShareTab } from './tabs/portal-share-tab';
+import { SmtpTab } from './tabs/smtp-tab';
+
+type TabKey = 'identity' | 'portal' | 'operations' | 'smtp' | 'guide';
+
+const TABS: Array<{
+  icon: React.ComponentType<{ className?: string }>;
+  key: TabKey;
+  label: string;
+}> = [
+  { icon: Building2, key: 'identity', label: 'Đơn vị & Nhận diện' },
+  { icon: Share2, key: 'portal', label: 'Cổng tuyển sinh & Chia sẻ' },
+  { icon: HardDrive, key: 'operations', label: 'Quy định & Vận hành' },
+  { icon: Server, key: 'smtp', label: 'Máy chủ Email (SMTP)' },
+  { icon: BookOpen, key: 'guide', label: 'Tài liệu hướng dẫn' },
+];
 
 export function SystemConfigView() {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const initialTab = (searchParams.get('tab') as TabKey) || 'identity';
+
+  const [activeTab, setActiveTab] = useState<TabKey>(
+    ['identity', 'portal', 'operations', 'smtp', 'guide'].includes(initialTab)
+      ? initialTab
+      : 'identity',
+  );
 
   const { data: config = DEFAULT_SYSTEM_CONFIG } = useQuery({
     queryKey: ['system-config'],
@@ -34,8 +58,6 @@ export function SystemConfigView() {
   });
 
   const [formState, setFormState] = useState<SystemConfig>(config);
-  const [guideTab, setGuideTab] = useState<'STUDENT' | 'STAFF'>('STUDENT');
-  const [previewMode, setPreviewMode] = useState<boolean>(false);
 
   useEffect(() => {
     if (config) {
@@ -48,7 +70,7 @@ export function SystemConfigView() {
     onSuccess: (updated) => {
       setFormState(updated);
       void queryClient.invalidateQueries({ queryKey: ['system-config'] });
-      toast.success('Đã lưu thông tin cấu hình hệ thống thành công');
+      toast.success('Đã lưu cấu hình hệ thống thành công');
     },
     onError: () => {
       toast.error('Không thể cập nhật cấu hình hệ thống');
@@ -80,8 +102,8 @@ export function SystemConfigView() {
         <form onSubmit={handleSave} className="space-y-6">
           <PageHeader
             icon={Info}
-            title="Thông tin hệ thống & Tài liệu hướng dẫn"
-            subtitle="Cấu hình thông tin trường, thông tin liên hệ và tài liệu hướng dẫn sử dụng dành cho sinh viên và cán bộ"
+            title="Cấu hình Hệ thống & Vận hành"
+            subtitle="Quản lý thông tin trường, đơn vị chủ quản, cổng thông tin tuyển sinh KSTN, quy định nộp hồ sơ, máy chủ email và cẩm nang hướng dẫn"
             actions={
               <div className="flex items-center gap-2">
                 <Button
@@ -90,7 +112,7 @@ export function SystemConfigView() {
                   size="sm"
                   onClick={handleReset}
                   disabled={!isDirty || updateMutation.isPending}
-                  className="h-8 gap-1.5 rounded-lg border-slate-300 text-xs"
+                  className="h-8.5 gap-1.5 rounded-xl border-slate-300 text-xs font-medium"
                 >
                   <RotateCcw className="size-3.5" />
                   <span>Hoàn tác</span>
@@ -99,7 +121,7 @@ export function SystemConfigView() {
                   type="submit"
                   size="sm"
                   disabled={updateMutation.isPending}
-                  className="bg-accent hover:bg-accent-strong h-8 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
+                  className="bg-accent hover:bg-accent-strong h-8.5 gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs"
                 >
                   <Save className="size-3.5" />
                   <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu cấu hình'}</span>
@@ -108,181 +130,59 @@ export function SystemConfigView() {
             }
           />
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left Column: General System Info (7 cols) */}
-            <div className="space-y-6 lg:col-span-7">
-              {/* Basic Brand Info Card */}
-              <BrandInfoCard formState={formState} onChange={handleChange} />
-
-              {/* Contact Info Card */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                <div className="mb-4 flex items-center gap-2.5 border-b border-slate-100 pb-3">
-                  <div className="grid size-7 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
-                    <Mail className="size-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">Thông tin liên hệ & Hỗ trợ</h3>
-                    <p className="text-[11px] text-slate-500">
-                      Email, số hotline và địa chỉ văn phòng hỗ trợ
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-3.5">
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Email liên hệ / Hỗ trợ <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={formState.contactEmail}
-                        onChange={(e) => handleChange('contactEmail', e.target.value)}
-                        placeholder="kstn@fit.iuh.edu.vn"
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Số điện thoại / Hotline <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formState.contactPhone}
-                        onChange={(e) => handleChange('contactPhone', e.target.value)}
-                        placeholder="028 38940 390"
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Địa chỉ văn phòng quản lý
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={formState.address}
-                      onChange={(e) => handleChange('address', e.target.value)}
-                      placeholder="12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP. Hồ Chí Minh"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Email SMTP Server Configuration Card */}
-              <SmtpConfigCard formState={formState} onChange={handleChange} />
+          {/* Unsaved Changes Floating Alert */}
+          {isDirty && (
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs text-amber-900 shadow-2xs">
+              <span className="font-medium">
+                ⚠️ Bạn có những thay đổi cấu hình chưa được lưu vào cơ sở dữ liệu.
+              </span>
+              <button
+                type="button"
+                onClick={() => handleSave()}
+                className="font-bold underline hover:text-amber-950"
+              >
+                Lưu ngay
+              </button>
             </div>
+          )}
 
-            {/* Right Column: User Guides Editor (5 cols) */}
-            <div className="space-y-6 lg:col-span-5">
-              <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                {/* Header & Tabs */}
-                <div className="mb-3.5 border-b border-slate-100 pb-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <BookOpen className="size-4 text-purple-600" />
-                      <h3 className="text-sm font-bold text-slate-900">Tài liệu hướng dẫn</h3>
-                    </div>
-
-                    <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewMode(false)}
-                        className={cn(
-                          'flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-all',
-                          !previewMode
-                            ? 'bg-white text-blue-600 shadow-2xs'
-                            : 'text-slate-500 hover:text-slate-800',
-                        )}
-                      >
-                        <FileCode className="size-3" />
-                        <span>Soạn thảo</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewMode(true)}
-                        className={cn(
-                          'flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-all',
-                          previewMode
-                            ? 'bg-white text-blue-600 shadow-2xs'
-                            : 'text-slate-500 hover:text-slate-800',
-                        )}
-                      >
-                        <Eye className="size-3" />
-                        <span>Xem trước</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setGuideTab('STUDENT')}
-                      className={cn(
-                        'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all',
-                        guideTab === 'STUDENT'
-                          ? 'border border-blue-200 bg-blue-50 text-blue-700'
-                          : 'border border-transparent bg-slate-50 text-slate-600 hover:bg-slate-100',
-                      )}
-                    >
-                      <GraduationCap className="size-3.5" />
-                      <span>Hướng dẫn Sinh viên</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGuideTab('STAFF')}
-                      className={cn(
-                        'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all',
-                        guideTab === 'STAFF'
-                          ? 'border border-purple-200 bg-purple-50 text-purple-700'
-                          : 'border border-transparent bg-slate-50 text-slate-600 hover:bg-slate-100',
-                      )}
-                    >
-                      <Shield className="size-3.5" />
-                      <span>Hướng dẫn Cán bộ</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Editor / Preview Body */}
-                <div className="min-h-[380px] flex-1">
-                  {!previewMode ? (
-                    <div className="flex h-full flex-col">
-                      <textarea
-                        value={
-                          guideTab === 'STUDENT' ? formState.studentGuide : formState.staffGuide
-                        }
-                        onChange={(e) =>
-                          handleChange(
-                            guideTab === 'STUDENT' ? 'studentGuide' : 'staffGuide',
-                            e.target.value,
-                          )
-                        }
-                        placeholder="Nhập nội dung tài liệu theo định dạng Markdown..."
-                        className="h-full min-h-[380px] w-full resize-none rounded-xl border border-slate-200 p-3 font-mono text-xs leading-relaxed transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-                      />
-                      <p className="mt-1.5 text-[11px] text-slate-400">
-                        Hỗ trợ Markdown: <code># Tiêu đề</code>, <code>## Mục lớn</code>,{' '}
-                        <code>- Danh sách</code>, <code>**in đậm**</code>.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="h-full max-h-[500px] min-h-[380px] overflow-y-auto rounded-xl border border-slate-100 bg-slate-50/50 p-4">
-                      <MarkdownViewer
-                        content={
-                          guideTab === 'STUDENT' ? formState.studentGuide : formState.staffGuide
-                        }
-                      />
-                    </div>
+          {/* Modern Navigation Tabs Bar */}
+          <div className="flex scrollbar-none gap-1.5 overflow-x-auto border-b border-slate-200 pb-px">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={cn(
+                    'flex shrink-0 items-center gap-2 rounded-t-xl border-b-2 px-4 py-3 text-xs font-semibold transition-all outline-none',
+                    isActive
+                      ? 'border-blue-600 bg-white text-blue-600 shadow-2xs'
+                      : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800',
                   )}
-                </div>
-              </div>
-            </div>
+                >
+                  <Icon className={cn('size-4', isActive ? 'text-blue-600' : 'text-slate-400')} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Tab Panel Content */}
+          <div className="pt-2">
+            {activeTab === 'identity' && (
+              <IdentityTab formState={formState} onChange={handleChange} />
+            )}
+            {activeTab === 'portal' && (
+              <PortalShareTab formState={formState} onChange={handleChange} />
+            )}
+            {activeTab === 'operations' && (
+              <OperationsTab formState={formState} onChange={handleChange} />
+            )}
+            {activeTab === 'smtp' && <SmtpTab formState={formState} onChange={handleChange} />}
+            {activeTab === 'guide' && <GuideTab formState={formState} onChange={handleChange} />}
           </div>
         </form>
       </div>

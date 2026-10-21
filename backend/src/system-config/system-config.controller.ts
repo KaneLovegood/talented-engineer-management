@@ -47,6 +47,16 @@ export class SystemConfigController {
   }
 
   @ApiBearerAuth('bearer-auth')
+  @Post('test-smtp')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @ApiOperation({ summary: 'Kiểm tra kết nối máy chủ gửi email (SMTP)' })
+  async testSmtp(
+    @Body() dto: { toEmail?: string },
+  ): Promise<{ message: string; success: boolean }> {
+    return this.configService.testSmtp(dto?.toEmail);
+  }
+
+  @ApiBearerAuth('bearer-auth')
   @Post('upload-og-image')
   @RequireAnyPermission('SYSTEM_CONFIG_UPDATE', 'SEO_CONFIG_UPDATE')
   @ApiOperation({ summary: 'Tải lên hình ảnh đại diện mạng xã hội (Open Graph Image)' })
