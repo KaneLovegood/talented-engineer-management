@@ -24,6 +24,7 @@ import {
 } from '../enrollments/schemas/program-enrollment.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+import { NotificationTemplates } from './lib/notification-templates';
 import { MailerService } from './mailer.service';
 import { type NotificationDocument, NotificationEntity } from './notification.schema';
 import type { CreateNotificationInput, NotificationResponse } from './notification.types';
@@ -186,9 +187,9 @@ export class NotificationsService implements OnModuleInit {
             majorCode: program.majorCode,
             programName: program.name,
           },
-          message: `Đợt xét tuyển "${cycle.name}" của ${program.name} đã chính thức mở nhận hồ sơ.`,
+          message: NotificationTemplates.cycleOpened(cycle.name, program.name).message,
           recipientUserId: userId,
-          title: 'Đợt xét tuyển mới đã mở',
+          title: NotificationTemplates.cycleOpened(cycle.name, program.name).title,
           type: 'CYCLE_OPENED',
         });
       } catch (error) {
@@ -242,9 +243,9 @@ export class NotificationsService implements OnModuleInit {
             programName: program.name,
             studentId: app.studentId,
           },
-          message: `Hồ sơ của sinh viên đã được nộp vào đợt "${cycle.name}".`,
+          message: NotificationTemplates.applicationSubmitted(cycle.name).message,
           recipientUserId: userId,
-          title: 'Có hồ sơ mới cần thẩm định',
+          title: NotificationTemplates.applicationSubmitted(cycle.name).title,
           type: 'APPLICATION_SUBMITTED',
         });
       } catch (error) {
@@ -340,9 +341,10 @@ export class NotificationsService implements OnModuleInit {
             studentId: app.studentId,
             submissionRevision,
           },
-          message: `Sinh viên đã cập nhật hồ sơ trong đợt "${cycle.name}" (bản nộp ${submissionRevision}).`,
+          message: NotificationTemplates.applicationResubmitted(cycle.name, submissionRevision)
+            .message,
           recipientUserId: userId,
-          title: 'Hồ sơ có cập nhật cần thẩm định lại',
+          title: NotificationTemplates.applicationResubmitted(cycle.name, submissionRevision).title,
           type: 'APPLICATION_RESUBMITTED',
         });
       } catch (error) {
@@ -386,9 +388,11 @@ export class NotificationsService implements OnModuleInit {
           programName,
           score,
         },
-        message: `Hồ sơ của bạn đã được duyệt. ${scoreLabel}: ${score.toFixed(2)} điểm.`,
+        message: NotificationTemplates.applicationApproved(cycle?.name || '', scoreLabel, score)
+          .message,
         recipientUserId: studentUser._id.toString(),
-        title: 'Hồ sơ đã được duyệt',
+        title: NotificationTemplates.applicationApproved(cycle?.name || '', scoreLabel, score)
+          .title,
         type: 'APPLICATION_APPROVED',
       });
     } catch (error) {
@@ -416,6 +420,7 @@ export class NotificationsService implements OnModuleInit {
     const cycle = await this.cycleModel.findById(app.evaluationCycleId).lean().exec();
     const programName = cycle ? await this.getProgramName(cycle.programId) : undefined;
 
+    const preview = items.map((i) => i.criterionName).join(', ');
     const detailLines = items.map((item) =>
       item.comment ? `- ${item.criterionName}: ${item.comment}` : `- ${item.criterionName}`,
     );
@@ -441,9 +446,10 @@ export class NotificationsService implements OnModuleInit {
           })),
           supplementItems: items.map((item) => item.criterionName),
         },
-        message,
+        message: NotificationTemplates.applicationNeedsSupplement(cycle?.name || '', preview)
+          .message,
         recipientUserId: studentUser._id.toString(),
-        title: 'Hồ sơ cần bổ sung minh chứng',
+        title: NotificationTemplates.applicationNeedsSupplement(cycle?.name || '', preview).title,
         type: 'APPLICATION_NEEDS_SUPPLEMENT',
       });
     } catch (error) {
@@ -478,9 +484,9 @@ export class NotificationsService implements OnModuleInit {
           programName,
           reason,
         },
-        message: `Hồ sơ của bạn trong đợt "${cycle?.name || ''}" không đạt yêu cầu xét duyệt.${reason ? ` Lý do: ${reason}` : ''}`,
+        message: NotificationTemplates.applicationRejected(cycle?.name || '', reason).message,
         recipientUserId: studentUser._id.toString(),
-        title: 'Hồ sơ xét tuyển không đạt',
+        title: NotificationTemplates.applicationRejected(cycle?.name || '', reason).title,
         type: 'APPLICATION_REJECTED',
       });
     } catch (error) {
@@ -521,9 +527,17 @@ export class NotificationsService implements OnModuleInit {
           programName: input.programName,
           reason: input.adminReason,
         },
-        message: `Bạn đã được phân vào lớp ${classLabel} thuộc chương trình ${input.programName}.${reasonText}`,
+        message: NotificationTemplates.studentAddedToClass(
+          classLabel,
+          input.programName,
+          input.adminReason,
+        ).message,
         recipientUserId: studentUser._id.toString(),
-        title: 'Thông báo phân lớp học',
+        title: NotificationTemplates.studentAddedToClass(
+          classLabel,
+          input.programName,
+          input.adminReason,
+        ).title,
         type: 'STUDENT_ADDED_TO_CLASS',
       });
     } catch (error) {
@@ -564,9 +578,11 @@ export class NotificationsService implements OnModuleInit {
           programName: input.programName,
           reason: input.adminReason,
         },
-        message: `Bạn đã bị người phụ trách loại khỏi lớp ${input.className}`,
+        message: NotificationTemplates.studentRemovedFromClass(input.className, input.adminReason)
+          .message,
         recipientUserId: studentUser._id.toString(),
-        title: 'Thông báo loại khỏi lớp',
+        title: NotificationTemplates.studentRemovedFromClass(input.className, input.adminReason)
+          .title,
         type: 'STUDENT_REMOVED_FROM_CLASS',
       });
     } catch (error) {
@@ -599,9 +615,17 @@ export class NotificationsService implements OnModuleInit {
             programName: program?.name,
             notes,
           },
-          message: `Đơn vị xét tuyển (${submitterName || 'Khoa/Viện'}) đã gửi trình dự thảo danh sách trúng tuyển đợt "${cycle.name}" (${program?.name || ''}). Vui lòng thẩm định.`,
+          message: NotificationTemplates.cycleProposalSubmitted(
+            cycle.name,
+            program?.name,
+            submitterName,
+          ).message,
           recipientUserId: userId,
-          title: 'Có dự thảo danh sách trúng tuyển cần thẩm định',
+          title: NotificationTemplates.cycleProposalSubmitted(
+            cycle.name,
+            program?.name,
+            submitterName,
+          ).title,
           type: 'CYCLE_PROPOSAL_SUBMITTED',
         });
       } catch (error) {
@@ -635,9 +659,9 @@ export class NotificationsService implements OnModuleInit {
             programName: program?.name,
             notes,
           },
-          message: `Phòng Đào tạo đã thẩm định và trình dự thảo danh sách trúng tuyển đợt "${cycle.name}" (${program?.name || ''}) lên Ban Giám hiệu phê duyệt.`,
+          message: NotificationTemplates.cycleProposalForwarded(cycle.name, program?.name).message,
           recipientUserId: userId,
-          title: 'Có danh sách trúng tuyển cần Ban Giám hiệu phê duyệt',
+          title: NotificationTemplates.cycleProposalForwarded(cycle.name, program?.name).title,
           type: 'CYCLE_PROPOSAL_FORWARDED',
         });
       } catch (error) {
@@ -675,9 +699,10 @@ export class NotificationsService implements OnModuleInit {
             decisionNo,
             notes,
           },
-          message: `Ban Giám hiệu đã phê duyệt danh sách trúng tuyển đợt ${cycle.name} theo Quyết định số ${decisionNo}. Bạn có thể tiến hành công bố danh sách chính thức cho sinh viên.`,
+          message: NotificationTemplates.cycleProposalApprovedByRector(cycle.name, decisionNo)
+            .message,
           recipientUserId: userId,
-          title: 'Ban Giám hiệu đã phê duyệt danh sách',
+          title: NotificationTemplates.cycleProposalApprovedByRector(cycle.name, decisionNo).title,
           type: 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR',
         });
       } catch (error) {
@@ -714,9 +739,9 @@ export class NotificationsService implements OnModuleInit {
             programName: program.name,
             notes,
           },
-          message: `Dự thảo danh sách trúng tuyển đợt "${cycle.name}" đã bị yêu cầu điều chỉnh lại.${notes ? ` Lý do / Chỉ đạo: ${notes}` : ''}`,
+          message: NotificationTemplates.cycleProposalRejected(cycle.name, notes).message,
           recipientUserId: userId,
-          title: 'Yêu cầu điều chỉnh lại danh sách trúng tuyển',
+          title: NotificationTemplates.cycleProposalRejected(cycle.name, notes).title,
           type: 'CYCLE_PROPOSAL_REJECTED',
         });
       } catch (error) {
@@ -759,13 +784,11 @@ export class NotificationsService implements OnModuleInit {
             programName,
             isAccepted,
           },
-          message: isAccepted
-            ? `Chúc mừng bạn đã trúng tuyển chương trình ${programName} trong đợt ${cycle.name}. Kết quả chính thức đã được công bố.`
-            : `Đợt xét tuyển "${cycle.name}" của chương trình ${programName} đã công bố kết quả chính thức. Rất tiếc, hồ sơ của bạn chưa đủ điều kiện trúng tuyển trong đợt này. Cảm ơn bạn đã quan tâm và nộp hồ sơ tham gia chương trình.`,
+          message: NotificationTemplates.cycleProposalPublished(cycle.name, programName, isAccepted)
+            .message,
           recipientUserId: student._id.toString(),
-          title: isAccepted
-            ? 'Kết quả trúng tuyển chính thức'
-            : 'Thông báo kết quả xét tuyển chính thức',
+          title: NotificationTemplates.cycleProposalPublished(cycle.name, programName, isAccepted)
+            .title,
           type: 'CYCLE_PROPOSAL_PUBLISHED',
         });
       } catch (error) {

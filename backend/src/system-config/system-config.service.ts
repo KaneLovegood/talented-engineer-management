@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import nodemailer from 'nodemailer';
 import { v7 as uuidv7 } from 'uuid';
 
 import { MinioStorageService } from '../storage/minio-storage.service';
@@ -49,6 +50,67 @@ export class SystemConfigService {
     Object.assign(config, dto);
     await config.save();
     return config;
+  }
+
+  /**
+   * Tests SMTP server configuration and optionally dispatches a test email.
+   */
+  async testSmtp(targetEmail?: string): Promise<{ message: string; success: boolean }> {
+    const config = await this.getConfig();
+    if (!config.smtpHost?.trim()) {
+      throw new BadRequestException('Máy chủ SMTP chưa được cấu hình địa chỉ Host.');
+    }
+
+    const host = config.smtpHost.trim();
+    const port = config.smtpPort || 587;
+    const secure = Boolean(config.smtpSecure);
+    const user = config.smtpUser?.trim() || '';
+    const pass = config.smtpPassword || '';
+    const fromEmail = config.smtpFromEmail?.trim() || user || 'kstn@fit.iuh.edu.vn';
+    const fromName = config.smtpFromName?.trim() || config.shortName || 'KSTN IUH';
+
+    try {
+      const transporter = nodemailer.createTransport({
+        auth: user ? { pass, user } : undefined,
+        connectionTimeout: 10000,
+        host,
+        port,
+        secure,
+      });
+
+      await transporter.verify();
+
+      if (targetEmail?.trim()) {
+        await transporter.sendMail({
+          from: `"${fromName}" <${fromEmail}>`,
+          html: `<div style="font-family: Arial, sans-serif; padding: 20px; line-height: 1.6; color: #1e293b;">
+            <h2 style="color: #1e40af; margin-bottom: 8px;">[KSTN IUH] Kiểm tra kết nối SMTP thành công</h2>
+            <p>Xin chào,</p>
+            <p>Đây là email kiểm tra kết nối máy chủ gửi thư tự động từ <strong>Hệ thống Quản lý Kỹ sư tài năng - IUH</strong>.</p>
+            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; margin: 16px 0;">
+              <p style="margin: 0;"><strong>Máy chủ (Host):</strong> ${host}:${port}</p>
+              <p style="margin: 4px 0 0 0;"><strong>Tài khoản gửi:</strong> ${fromEmail}</p>
+              <p style="margin: 4px 0 0 0;"><strong>Thời gian kiểm tra:</strong> ${new Date().toLocaleString('vi-VN')}</p>
+            </div>
+            <p style="color: #16a34a; font-weight: bold; margin-top: 12px;">✅ Cấu hình SMTP của hệ thống đã sẵn sàng hoạt động!</p>
+          </div>`,
+          subject: '[KSTN IUH] Thử nghiệm cấu hình máy chủ Email (SMTP)',
+          text: `Xin chào,\n\nĐây là email kiểm tra kết nối máy chủ gửi thư (SMTP) từ Hệ thống Quản lý Kỹ sư tài năng - IUH.\nMáy chủ: ${host}:${port}\nThời gian gửi: ${new Date().toLocaleString('vi-VN')}\n\nCấu hình SMTP đã hoạt động chính xác!`,
+          to: targetEmail.trim(),
+        });
+      }
+
+      return {
+        message: targetEmail
+          ? `Kết nối SMTP thành công và đã gửi thư thử nghiệm đến ${targetEmail}`
+          : 'Xác thực kết nối máy chủ SMTP thành công!',
+        success: true,
+      };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.error(`SMTP connection test failed: ${msg}`);
+      throw new BadRequestException(`Kết nối máy chủ SMTP thất bại: ${msg}`);
+    }
   }
 
   private async processAndStoreAsset(
