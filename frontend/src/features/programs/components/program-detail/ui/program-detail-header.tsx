@@ -64,7 +64,7 @@ export function ProgramDetailHeader({
               {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                   <Clock className="size-3 text-amber-600" />
-                  <span>Chờ PĐT thẩm định</span>
+                  <span>Chờ PĐT duyệt</span>
                 </span>
               )}
               {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
