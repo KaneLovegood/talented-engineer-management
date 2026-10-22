@@ -2,6 +2,7 @@
 
 import { BookOpenCheck, CheckCircle2, Eye, Layers, Plus, RefreshCw, Search } from 'lucide-react';
 import Link from 'next/link';
+import { useMemo } from 'react';
 
 import { CriteriaDetailModal } from '@/features/admission-cycles/components/criteria-detail-modal';
 import {
@@ -53,6 +54,31 @@ export function CycleCreateSideCards({
   startDate,
   type,
 }: CycleCreateSideCardsProps) {
+  const todayMin = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return toLocalDatetimeString(d);
+  }, []);
+
+  const isStartInPast = useMemo(() => {
+    if (!startDate) {
+      return false;
+    }
+    const startTime = new Date(startDate).getTime();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return !isNaN(startTime) && startTime < today.getTime();
+  }, [startDate]);
+
+  const isEndBeforeStart = useMemo(() => {
+    if (!startDate || !endDate) {
+      return false;
+    }
+    const startTime = new Date(startDate).getTime();
+    const endTime = new Date(endDate).getTime();
+    return !isNaN(startTime) && !isNaN(endTime) && endTime <= startTime;
+  }, [startDate, endDate]);
+
   return (
     <div className="flex h-full flex-col gap-5 lg:col-span-5">
       {/* Card 1: Bộ tiêu chí áp dụng */}
@@ -237,10 +263,22 @@ export function CycleCreateSideCards({
                 id="cycle-start"
                 type="datetime-local"
                 value={startDate}
-                min={toLocalDatetimeString(new Date())}
+                min={todayMin}
                 onChange={(e) => onStartDateChange(e.target.value)}
-                className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
+                className={cn(
+                  'mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm',
+                  isStartInPast
+                    ? 'border-rose-300 focus:border-rose-500'
+                    : 'focus:border-accent border-slate-200',
+                )}
               />
+              {isStartInPast ? (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
+                  Thời gian bắt đầu không được ở trong quá khứ.
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] text-slate-500">Tối thiểu từ ngày hôm nay.</p>
+              )}
             </div>
 
             <div>
@@ -254,9 +292,22 @@ export function CycleCreateSideCards({
                 id="cycle-end"
                 type="datetime-local"
                 value={endDate}
+                min={startDate || todayMin}
                 onChange={(e) => onEndDateChange(e.target.value)}
-                className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
+                className={cn(
+                  'mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm',
+                  isEndBeforeStart
+                    ? 'border-rose-300 focus:border-rose-500'
+                    : 'focus:border-accent border-slate-200',
+                )}
               />
+              {isEndBeforeStart ? (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
+                  Thời gian kết thúc phải sau ngày bắt đầu.
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] text-slate-500">Không được trước ngày bắt đầu.</p>
+              )}
             </div>
           </div>
         </div>

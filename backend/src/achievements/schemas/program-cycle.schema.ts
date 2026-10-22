@@ -155,6 +155,9 @@ export class EvaluationCycleEntity {
     publishedByUserId?: string | null;
   };
 
+  @Prop({ default: null, index: true, type: Date })
+  deletedAt!: Date | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -171,8 +174,14 @@ export type ProgramCycleEntity = EvaluationCycleEntity;
 export type ProgramCycleDocument = EvaluationCycleDocument;
 EvaluationCycleSchema.index(
   { programId: 1, academicYear: 1, type: 1, roundNumber: 1 },
-  { name: 'program_cycles_round_unique', unique: true },
+  {
+    name: 'program_cycles_round_unique',
+    partialFilterExpression: { deletedAt: null },
+    unique: true,
+  },
 );
+EvaluationCycleSchema.index({ deletedAt: 1, programId: 1, status: 1 });
+EvaluationCycleSchema.index({ deletedAt: 1, programId: 1, type: 1, status: 1 });
 EvaluationCycleSchema.index({ programId: 1, status: 1 });
 EvaluationCycleSchema.index({ programId: 1, type: 1, status: 1 });
 EvaluationCycleSchema.index(

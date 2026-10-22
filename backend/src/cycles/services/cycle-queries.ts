@@ -43,7 +43,7 @@ export class CycleQueries {
     const academicYear = query.academicYear ?? `${currentYear}-${currentYear + 1}`;
     const programIds = programs.map((program) => program._id);
     const cycles = await this.cycleModel
-      .find({ academicYear, programId: { $in: programIds }, type })
+      .find({ academicYear, deletedAt: null, programId: { $in: programIds }, type })
       .select({ programId: 1, roundNumber: 1 })
       .lean()
       .exec();
@@ -96,7 +96,7 @@ export class CycleQueries {
   }
 
   async listCycles(user: AuthUser, query: ListCyclesQueryDto) {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { deletedAt: null };
     const hasBroadCycleAccess =
       this.access.canManageCycles(user) ||
       user.roleCodes.includes('SCHOOL_LEADERSHIP') ||

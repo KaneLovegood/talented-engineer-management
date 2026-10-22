@@ -106,18 +106,16 @@ export function useCycleApplicationsList({
       }),
     queryKey: ['reviewer', 'applications', cycleId, 'paged', reviewerListFilter],
   });
-  // Tổng số hồ sơ của tab còn lại (để hiển thị badge số lượng đúng khi
-  // server đã lọc theo tab hiện tại). Query nhẹ: limit 1, chỉ lấy total.
-  const otherTab = appListTab === 'PENDING' ? 'DECIDED' : 'PENDING';
-  const otherTabCountQuery = useQuery({
-    enabled: hasReadPermission && Boolean(cycleId),
+  // Đếm số lượng hồ sơ cho từng tab khi server đang phân trang theo tab hiện tại.
+  const pendingCountQuery = useQuery({
+    enabled: hasReadPermission && Boolean(cycleId) && appListTab !== 'PENDING',
     placeholderData: (previousData, previousQuery) =>
       previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
     queryFn: () =>
       getReviewerApplicationsPage({
         criterionCode: serverCriterionCode,
         cycleId,
-        decisionGroup: otherTab as 'PENDING' | 'DECIDED',
+        decisionGroup: 'PENDING',
         limit: 1,
         q: debouncedSearch.trim() || undefined,
         submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
@@ -128,7 +126,34 @@ export function useCycleApplicationsList({
       cycleId,
       'count',
       {
-        decisionGroup: otherTab,
+        decisionGroup: 'PENDING',
+        method: methodFilter,
+        q: debouncedSearch.trim(),
+        criterionCode: serverCriterionCode ?? null,
+      },
+    ],
+  });
+
+  const decidedCountQuery = useQuery({
+    enabled: hasReadPermission && Boolean(cycleId) && appListTab !== 'DECIDED',
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
+    queryFn: () =>
+      getReviewerApplicationsPage({
+        criterionCode: serverCriterionCode,
+        cycleId,
+        decisionGroup: 'DECIDED',
+        limit: 1,
+        q: debouncedSearch.trim() || undefined,
+        submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
+      }),
+    queryKey: [
+      'reviewer',
+      'applications',
+      cycleId,
+      'count',
+      {
+        decisionGroup: 'DECIDED',
         method: methodFilter,
         q: debouncedSearch.trim(),
         criterionCode: serverCriterionCode ?? null,
@@ -379,8 +404,8 @@ export function useCycleApplicationsList({
   // áp dụng cursor) — hiển thị "Hiển thị X / Y hồ sơ" đúng với phân trang.
   const serverTotal = reviewerAppsQuery.data?.pages[0]?.total;
   const tabTotal = serverTotal ?? 0;
-  const pendingCount = appListTab === 'PENDING' ? tabTotal : (otherTabCountQuery.data?.total ?? 0);
-  const decidedCount = appListTab === 'DECIDED' ? tabTotal : (otherTabCountQuery.data?.total ?? 0);
+  const pendingCount = appListTab === 'PENDING' ? tabTotal : (pendingCountQuery.data?.total ?? 0);
+  const decidedCount = appListTab === 'DECIDED' ? tabTotal : (decidedCountQuery.data?.total ?? 0);
   const hasNextPage = reviewerAppsQuery.hasNextPage ?? false;
   const remainingCount = Math.max(tabTotal - applications.length, 0);
 
@@ -396,7 +421,8 @@ export function useCycleApplicationsList({
     hasNextPage,
     isCriterionMode,
     isPageLoading,
-    otherTabCountQuery,
+    pendingCountQuery,
+    decidedCountQuery,
     pendingCount,
     programsQuery,
     remainingCount,

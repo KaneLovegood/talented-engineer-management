@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
   'CYCLE_PROPOSAL_APPROVED_BY_RECTOR',
   'CYCLE_PROPOSAL_REJECTED',
   'CYCLE_PROPOSAL_PUBLISHED',
+  'APPLICATION_REMINDER',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

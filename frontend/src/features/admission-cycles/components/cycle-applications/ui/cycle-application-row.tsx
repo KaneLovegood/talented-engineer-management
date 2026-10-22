@@ -5,6 +5,7 @@ import {
   FileCheck,
   FileText,
   GraduationCap,
+  Mail,
   MoreVertical,
   PenTool,
   UserPlus,
@@ -49,6 +50,7 @@ interface CycleApplicationRowProps {
   onOpenPaperDialog: (studentCode: string) => void;
   onOpenPlan: (app: any) => void;
   onReceiptConfirm: (app: any) => void;
+  onOpenRemindModal?: (app: any) => void;
   selectedCriterion: any;
   showStatusColumn?: boolean;
 }
@@ -71,6 +73,7 @@ export function CycleApplicationRow({
   onOpenPaperDialog,
   onOpenPlan,
   onReceiptConfirm,
+  onOpenRemindModal,
   selectedCriterion,
   showStatusColumn = true,
 }: CycleApplicationRowProps) {
@@ -272,6 +275,20 @@ export function CycleApplicationRow({
       {/* Thao tác: gom thành menu 3 chấm */}
       <td className="px-4 py-3.5 text-center whitespace-nowrap">
         <div className="flex items-center justify-center gap-1">
+          {onOpenRemindModal && app.status === 'DRAFT' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenRemindModal(app);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2 py-1 text-[11px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+              title="Gửi email nhắc nhở nộp hồ sơ"
+            >
+              <Mail className="size-3" />
+              <span>Nhắc nộp</span>
+            </button>
+          )}
           {isCriterionMode && (
             <CycleCriterionReview
               key={selectedCriterion?.code}
@@ -296,6 +313,12 @@ export function CycleApplicationRow({
               <MoreVertical className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-56">
+              {onOpenRemindModal && app.status === 'DRAFT' && (
+                <DropdownMenuItem onClick={() => onOpenRemindModal(app)}>
+                  <Mail className="size-3.5 text-blue-600" />
+                  <span>Gửi email nhắc nộp</span>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onClick={() => {
                   router.push(`/dashboard/admission-cycles/${cycleId}/applications/${app.id}`);

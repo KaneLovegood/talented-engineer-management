@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, FileCheck, RotateCcw, Search, Users } from 'lucide-react';
+import { Check, Clock, FileCheck, Mail, RotateCcw, Search, Users } from 'lucide-react';
 import React from 'react';
 
 export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
@@ -13,11 +13,13 @@ export interface CriterionFilterItem {
 
 export interface ApplicationsFilterCardProps {
   activeCycleTab?: 'APPLICATIONS' | 'CRITERIA_APPRAISAL';
-  appListTab?: 'PENDING' | 'DECIDED';
+  appListTab?: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
   pendingCount?: number;
   decidedCount?: number;
+  unsubmittedCount?: number;
   onActiveCycleTabChange?: (tab: 'APPLICATIONS' | 'CRITERIA_APPRAISAL') => void;
-  onAppListTabChange?: (tab: 'PENDING' | 'DECIDED') => void;
+  onAppListTabChange?: (tab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED') => void;
+  onOpenRemindAll?: () => void;
 
   searchQuery: string;
   onSearchChange: (value: string) => void;
@@ -49,6 +51,8 @@ export function ApplicationsFilterCard({
   appListTab = 'PENDING',
   pendingCount,
   decidedCount,
+  unsubmittedCount,
+  onOpenRemindAll,
   onActiveCycleTabChange,
   onAppListTabChange,
   searchQuery,
@@ -129,7 +133,51 @@ export function ApplicationsFilterCard({
                 {decidedCount ?? 0}
               </span>
             </button>
+
+            {/* Tab 3: Chưa nộp */}
+            {typeof unsubmittedCount === 'number' && unsubmittedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onActiveCycleTabChange?.('APPLICATIONS');
+                  onAppListTabChange?.('UNSUBMITTED');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  activeCycleTab === 'APPLICATIONS' && appListTab === 'UNSUBMITTED'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+                title="Sinh viên thuộc danh sách đợt nhưng chưa bấm nộp hồ sơ"
+              >
+                <Clock className="size-3.5" aria-hidden="true" />
+                <span>Chưa nộp</span>
+                <span
+                  className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] font-bold ${
+                    activeCycleTab === 'APPLICATIONS' && appListTab === 'UNSUBMITTED'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {unsubmittedCount}
+                </span>
+              </button>
+            )}
           </div>
+
+          {activeCycleTab === 'APPLICATIONS' &&
+            appListTab === 'UNSUBMITTED' &&
+            typeof unsubmittedCount === 'number' &&
+            unsubmittedCount > 0 &&
+            onOpenRemindAll && (
+              <button
+                type="button"
+                onClick={onOpenRemindAll}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+              >
+                <Mail className="size-3.5" aria-hidden="true" />
+                <span>Nhắc nhở tất cả ({unsubmittedCount})</span>
+              </button>
+            )}
 
           {isFilterActive && activeCycleTab === 'APPLICATIONS' && (
             <button

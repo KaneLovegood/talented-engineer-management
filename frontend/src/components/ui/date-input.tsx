@@ -40,9 +40,9 @@ export function displayToIso(value?: string | null): string {
   const trimmed = value.trim();
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
   if (match) {
-    const [, day, month, year] = match;
-    const d = day!.padStart(2, '0');
-    const m = month!.padStart(2, '0');
+    const [, day = '', month = '', year = ''] = match;
+    const d = day.padStart(2, '0');
+    const m = month.padStart(2, '0');
     return `${year}-${m}-${d}`;
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
@@ -158,6 +158,8 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           tabIndex={-1}
           aria-hidden="true"
           disabled={disabled}
+          min={typeof props.min === 'string' ? props.min : undefined}
+          max={typeof props.max === 'string' ? props.max : undefined}
           value={isoForPicker}
           onChange={handlePickerChange}
           className="pointer-events-none absolute inset-0 -z-10 size-full opacity-0"

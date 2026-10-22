@@ -13,22 +13,19 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: (options: { queryKey: string[] }) =>
-    options.queryKey.includes('coordinators')
-      ? { data: [], isPending: false }
-      : {
-          isSuccess: mocks.loaded,
-          isPending: !mocks.loaded,
-          data: mocks.loaded
-            ? {
-                faculties: [{ code: 'FIT', name: 'Faculty of IT' }],
-                majors: [
-                  { code: 'SI', name: 'Information Systems', facultyCode: 'FIT' },
-                  { code: 'SE', name: 'Software Engineering', facultyCode: 'FIT' },
-                ],
-              }
-            : undefined,
-        },
+  useQuery: () => ({
+    isSuccess: mocks.loaded,
+    isPending: !mocks.loaded,
+    data: mocks.loaded
+      ? {
+          faculties: [{ code: 'FIT', name: 'Faculty of IT' }],
+          majors: [
+            { code: 'SI', name: 'Information Systems', facultyCode: 'FIT' },
+            { code: 'SE', name: 'Software Engineering', facultyCode: 'FIT' },
+          ],
+        }
+      : undefined,
+  }),
 }));
 vi.mock('@/features/auth/components/auth-session-provider', () => ({
   useAuthSession: () => ({ user: { name: 'Staff', roleCodes: [] } }),
@@ -36,16 +33,10 @@ vi.mock('@/features/auth/components/auth-session-provider', () => ({
 vi.mock('@/features/programs/hooks/programs.queries', () => ({
   programCreationOptionsQueryOptions: () => ({ queryKey: ['organization-options'] }),
 }));
-vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
-  ruleSetCoordinatorsQueryOptions: () => ({ queryKey: ['coordinators'] }),
-}));
 vi.mock('@/features/scoring/api/scoring.api', () => ({
   createRuleSet: mocks.createRuleSet,
   scoringErrorMessage: String,
   updateRuleSet: vi.fn(),
-}));
-vi.mock('../dialogs/select-coordinators-dialog', () => ({
-  SelectCoordinatorsDialog: () => null,
 }));
 vi.mock('@/lib/notification', () => ({ notification: { success: vi.fn() } }));
 

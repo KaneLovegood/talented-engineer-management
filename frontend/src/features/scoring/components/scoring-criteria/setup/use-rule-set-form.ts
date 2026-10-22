@@ -1,0 +1,249 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+
+import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { programCreationOptionsQueryOptions } from '@/features/programs/hooks/programs.queries';
+import {
+  createRuleSet,
+  scoringErrorMessage,
+  updateRuleSet,
+} from '@/features/scoring/api/scoring.api';
+import type { CreateRuleSetInput, PublicationScope } from '@/features/scoring/types/scoring.types';
+import { notification } from '@/lib/notification';
+
+import { ROLE_TITLE_LABELS, type RuleSetSetupProps } from './rule-set-setup.types';
+
+export function useRuleSetForm({
+  mode = 'create',
+  ruleSet,
+  isEditable = true,
+  isEditing,
+  onSavingChange,
+  onUpdated,
+  initialTemplateKind,
+  initialApplicableCohort,
+  initialFacultyCode,
+  initialMajorCode,
+  initialName,
+  initialDescription,
+  onCreated,
+}: RuleSetSetupProps) {
+  const { user } = useAuthSession();
+  const defaultAuthorRole = user.roleCodes?.[0]
+    ? (ROLE_TITLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0])
+    : '';
+
+  const isDetailMode = mode === 'detail';
+  const isReadOnly = isDetailMode ? (isEditing !== undefined ? !isEditing : !isEditable) : false;
+
+  const [applicableCohort, setApplicableCohort] = useState(() => {
+    if (isDetailMode && ruleSet?.entryCohortCode) {
+      return ruleSet.entryCohortCode.replace(/^K/i, '');
+    }
+    return initialApplicableCohort ? initialApplicableCohort.replace(/^K/i, '') : '';
+  });
+  const [name, setName] = useState(() =>
+    isDetailMode && ruleSet ? ruleSet.name : (initialName ?? ''),
+  );
+  const [description, setDescription] = useState(() =>
+    isDetailMode && ruleSet ? ruleSet.description || '' : (initialDescription ?? ''),
+  );
+  const authorName = (user?.name ?? '').trim() || 'Quản trị hệ thống';
+  const authorRole = defaultAuthorRole.trim() || 'Quản trị viên hệ thống';
+  const [managingDepartment, setManagingDepartment] = useState(() =>
+    isDetailMode && ruleSet ? ruleSet.managingDepartment || '' : (initialFacultyCode ?? ''),
+  );
+  const [majorCode, setMajorCode] = useState<string>(() =>
+    isDetailMode && ruleSet ? ruleSet.majorCode || '' : (initialMajorCode ?? ''),
+  );
+  const [majorName, setMajorName] = useState<string>(() =>
+    isDetailMode && ruleSet ? ruleSet.majorName || 'Kỹ thuật Phần mềm' : 'Kỹ thuật Phần mềm',
+  );
+  const [publicationScope, setPublicationScope] = useState<PublicationScope>(() =>
+    isDetailMode && ruleSet ? ruleSet.publicationScope || 'DEPARTMENT' : 'DEPARTMENT',
+  );
+  const [templateKind, setTemplateKind] = useState<CreateRuleSetInput['templateKind']>(() =>
+    isDetailMode && ruleSet?.templateKind
+      ? (ruleSet.templateKind as CreateRuleSetInput['templateKind'])
+      : (initialTemplateKind ?? 'ADMISSION'),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const organizationOptionsQuery = useQuery(programCreationOptionsQueryOptions());
+  const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
+  const allMajors = organizationOptionsQuery.data?.majors ?? [];
+
+  const facultyOptions = useMemo(
+    () =>
+      organizationUnits.map((unit) => ({
+        label: unit.name,
+        sublabel: unit.code,
+        value: unit.code,
+      })),
+    [organizationUnits],
+  );
+
+  const selectedFaculty = useMemo(() => {
+    if (!managingDepartment) {
+      return null;
+    }
+    return organizationUnits.find(
+      (f) => f.code === managingDepartment || f.name === managingDepartment,
+    );
+  }, [organizationUnits, managingDepartment]);
+
+  const effectiveFacultyCode = selectedFaculty?.code ?? managingDepartment;
+
+  const availableMajors = useMemo(() => {
+    if (!effectiveFacultyCode) {
+      return [];
+    }
+    return allMajors.filter((m) => m.facultyCode === effectiveFacultyCode);
+  }, [allMajors, effectiveFacultyCode]);
+
+  useEffect(() => {
+    if (isDetailMode && ruleSet) {
+      setApplicableCohort(
+        ruleSet.entryCohortCode ? ruleSet.entryCohortCode.replace(/^K/i, '') : '',
+      );
+      setName(ruleSet.name || '');
+      setDescription(ruleSet.description || '');
+      if (ruleSet.managingDepartment) {
+        setManagingDepartment(ruleSet.managingDepartment);
+      }
+      if (ruleSet.majorCode) {
+        setMajorCode(ruleSet.majorCode);
+      }
+      if (ruleSet.majorName) {
+        setMajorName(ruleSet.majorName);
+      }
+      if (ruleSet.publicationScope) {
+        setPublicationScope(ruleSet.publicationScope);
+      }
+      if (ruleSet.templateKind) {
+        setTemplateKind(ruleSet.templateKind as CreateRuleSetInput['templateKind']);
+      }
+    }
+  }, [isDetailMode, ruleSet, isEditing]);
+
+  useEffect(() => {
+    if (managingDepartment || organizationUnits.length === 0 || isDetailMode) {
+      return;
+    }
+
+    const defaultUnit =
+      organizationUnits.find((unit) => unit.code === 'FIT') ?? organizationUnits[0];
+    setManagingDepartment(defaultUnit.code);
+  }, [managingDepartment, organizationUnits, isDetailMode]);
+
+  useEffect(() => {
+    if (!organizationOptionsQuery.isSuccess) {
+      return;
+    }
+    if (availableMajors.length === 0) {
+      if (!isDetailMode) {
+        setMajorCode('');
+        setMajorName('');
+      }
+      return;
+    }
+    const match =
+      availableMajors.find((m) => m.code === majorCode) ??
+      availableMajors.find((m) => m.name === majorName);
+    if (match) {
+      setMajorCode(match.code);
+      setMajorName(match.name);
+    } else if (!isDetailMode) {
+      setMajorCode(availableMajors[0].code);
+      setMajorName(availableMajors[0].name);
+    }
+  }, [availableMajors, majorCode, majorName, isDetailMode, organizationOptionsQuery.isSuccess]);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    onSavingChange?.(true);
+    setError(null);
+    try {
+      const selectedMajor = availableMajors.find(
+        (m) => m.code === majorCode || m.name === majorName,
+      );
+      const deptName = selectedFaculty?.name ?? managingDepartment;
+      const targetMajorCode = selectedMajor?.code ?? majorCode;
+      const targetMajorName = selectedMajor?.name ?? majorName;
+
+      if (isDetailMode && ruleSet) {
+        const updated = await updateRuleSet(ruleSet.id, {
+          allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
+          authorName: ruleSet.authorName || authorName,
+          authorRole: ruleSet.authorRole || authorRole,
+          description: description.trim(),
+          majorCode: targetMajorCode,
+          majorName: targetMajorName,
+          managingDepartment: deptName,
+          name: name.trim(),
+          publicationScope,
+          templateKind,
+        });
+        await onUpdated?.(updated);
+        notification.success('Đã lưu thông tin bộ tiêu chí.');
+      } else {
+        const created = await createRuleSet({
+          allowedCoordinatorIds: [],
+          authorName,
+          authorRole,
+          description: description.trim(),
+          entryCohortCode: `K${applicableCohort}`,
+          majorCode: targetMajorCode,
+          majorName: targetMajorName,
+          managingDepartment: deptName,
+          name: name.trim(),
+          publicationScope,
+          reuseCriterionIds: [],
+          templateKind,
+        });
+        await onCreated?.(created);
+        notification.success('Đã tạo bộ tiêu chí mới.');
+      }
+    } catch (cause) {
+      setError(scoringErrorMessage(cause));
+    } finally {
+      setSaving(false);
+      onSavingChange?.(false);
+    }
+  };
+
+  return {
+    applicableCohort,
+    availableMajors,
+    description,
+    effectiveFacultyCode,
+    error,
+    facultyOptions,
+    handleSubmit,
+    isDetailMode,
+    isReadOnly,
+    majorCode,
+    majorName,
+    managingDepartment,
+    name,
+    organizationOptionsQuery,
+    organizationUnits,
+    publicationScope,
+    saving,
+    selectedFaculty,
+    setApplicableCohort,
+    setDescription,
+    setError,
+    setMajorCode,
+    setMajorName,
+    setManagingDepartment,
+    setName,
+    setPublicationScope,
+    setTemplateKind,
+    templateKind,
+  };
+}

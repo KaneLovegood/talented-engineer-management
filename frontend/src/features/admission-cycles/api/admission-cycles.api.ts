@@ -109,8 +109,14 @@ export async function updateAdmissionCycle(
 export async function updateAdmissionCycleStatus(
   id: string,
   status: AdmissionCycleStatus,
+  options?: { applicationEndAt?: string; reviewEndAt?: string },
 ): Promise<AdmissionCycle> {
-  return (await apiClient.patch<AdmissionCycle>(`/program-cycles/${id}/status`, { status })).data;
+  return (
+    await apiClient.patch<AdmissionCycle>(`/program-cycles/${id}/status`, {
+      status,
+      ...options,
+    })
+  ).data;
 }
 
 export async function updateAdmissionCycleIntakePaused(
@@ -197,6 +203,18 @@ export async function decideCycleProposal(
 export async function publishCycleProposal(cycleId: string): Promise<CycleProposalDetail> {
   return (
     await apiClient.post<CycleProposalDetail>(`/program-cycles/${cycleId}/proposal/publish`, {})
+  ).data;
+}
+
+export async function remindUnsubmittedApplications(
+  cycleId: string,
+  payload: { applicationIds?: string[]; customMessage?: string },
+): Promise<{ message: string; remindedCount: number }> {
+  return (
+    await apiClient.post<{ message: string; remindedCount: number }>(
+      `/program-cycles/${cycleId}/remind-unsubmitted`,
+      payload,
+    )
   ).data;
 }
 

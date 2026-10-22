@@ -39,7 +39,9 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
       handleClose();
     },
     onError: (error) => {
-      notifyApiError(error, { fallback: 'Không thể thêm hoặc phân công Người phụ trách.' });
+      notifyApiError(error, {
+        fallback: 'Không thể thêm hoặc phân công Người phụ trách.',
+      });
     },
   });
 
@@ -232,9 +234,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
               </div>
               {options?.majors.length ? (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Ngành trực thuộc:
-                  </label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Ngành:</label>
                   <select
                     value={majorCode}
                     onChange={(e) => setMajorCode(e.target.value)}

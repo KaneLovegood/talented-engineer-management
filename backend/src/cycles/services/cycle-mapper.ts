@@ -44,6 +44,7 @@ export function mapCycle(cycle: Record<string, any>) {
     type: cycle.type,
     proposal: cycle.proposal ?? { status: 'DRAFT', proposedCandidateIds: [] },
     publishedAt: cycle.publishedAt ? new Date(cycle.publishedAt).toISOString() : null,
+    deletedAt: cycle.deletedAt ? new Date(cycle.deletedAt).toISOString() : null,
   };
 }
 

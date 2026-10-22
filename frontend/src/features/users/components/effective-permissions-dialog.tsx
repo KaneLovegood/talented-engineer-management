@@ -151,7 +151,7 @@ export function EffectivePermissionsDialog({
                   <div className="flex items-center gap-1.5 text-slate-700">
                     <Building2 className="size-3.5 shrink-0 text-indigo-600" />
                     <span>
-                      Khoa trực thuộc: <strong>{user.facultyCodes.join(', ')}</strong>
+                      Khoa: <strong>{user.facultyCodes.join(', ')}</strong>
                     </span>
                   </div>
                 )}
@@ -159,7 +159,7 @@ export function EffectivePermissionsDialog({
                   <div className="flex items-center gap-1.5 text-slate-700">
                     <GraduationCap className="size-3.5 shrink-0 text-purple-600" />
                     <span>
-                      Ngành trực thuộc: <strong>{user.majorCodes.join(', ')}</strong>
+                      Ngành: <strong>{user.majorCodes.join(', ')}</strong>
                     </span>
                   </div>
                 )}
