@@ -17,10 +17,12 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { majorsQueryOptions } from '@/features/departments/hooks/departments.queries';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { revokeCoordinatorDelegation } from '../api/users.api';
 import { coordinatorsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
+import { getMajorDisplayName } from '../lib/major-display';
 import type { CoordinatorDelegation } from '../types/users.types';
 import { AddCoordinatorDialog } from './add-coordinator-dialog';
 import { CoordinatorAssignmentDialog } from './coordinator-assignment-dialog';
@@ -36,7 +38,6 @@ export function CoordinatorDelegationView() {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedMajor, setSelectedMajor] = useState<string>('ALL');
   const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
-  const [selectedDelegation, setSelectedDelegation] = useState<string>('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [assigningCoordinator, setAssigningCoordinator] = useState<CoordinatorDelegation | null>(
     null,
@@ -55,6 +56,9 @@ export function CoordinatorDelegationView() {
     enabled: canReadCoordinator,
   });
   const coordinators = coordinatorsQuery.data ?? [];
+
+  const majorsQuery = useQuery(majorsQueryOptions());
+  const majors = majorsQuery.data ?? [];
 
   const revokeMutation = useMutation({
     mutationFn: (coordinatorId: string) => revokeCoordinatorDelegation(coordinatorId),
@@ -117,24 +121,15 @@ export function CoordinatorDelegationView() {
         selectedProgram === 'ALL' ||
         (c.assignedPrograms && c.assignedPrograms.some((p) => p.id === selectedProgram));
 
-      const matchDelegation =
-        selectedDelegation === 'ALL' ||
-        (selectedDelegation === 'ASSIGNED' &&
-          c.delegatedRuleSets &&
-          c.delegatedRuleSets.length > 0) ||
-        (selectedDelegation === 'UNASSIGNED' &&
-          (!c.delegatedRuleSets || c.delegatedRuleSets.length === 0));
-
-      return matchSearch && matchStatus && matchMajor && matchProgram && matchDelegation;
+      return matchSearch && matchStatus && matchMajor && matchProgram;
     });
-  }, [coordinators, search, selectedStatus, selectedMajor, selectedProgram, selectedDelegation]);
+  }, [coordinators, search, selectedStatus, selectedMajor, selectedProgram]);
 
   const hasActiveFilters = Boolean(
     search.trim() ||
     selectedStatus !== 'ALL' ||
     selectedMajor !== 'ALL' ||
-    selectedProgram !== 'ALL' ||
-    selectedDelegation !== 'ALL',
+    selectedProgram !== 'ALL',
   );
 
   const resetFilters = () => {
@@ -142,7 +137,6 @@ export function CoordinatorDelegationView() {
     setSelectedStatus('ALL');
     setSelectedMajor('ALL');
     setSelectedProgram('ALL');
-    setSelectedDelegation('ALL');
   };
 
   const [sortField, setSortField] = useState<CoordinatorSortField>('code');
@@ -185,8 +179,10 @@ export function CoordinatorDelegationView() {
           comparison = (a.name || '').localeCompare(b.name || '', 'vi');
           break;
         case 'major':
-          comparison = (a.majorCodes?.join(', ') || '').localeCompare(
-            b.majorCodes?.join(', ') || '',
+          comparison = (
+            a.majorCodes?.map((m) => getMajorDisplayName(m, majors)).join(', ') || ''
+          ).localeCompare(
+            b.majorCodes?.map((m) => getMajorDisplayName(m, majors)).join(', ') || '',
             'vi',
           );
           break;
@@ -203,7 +199,7 @@ export function CoordinatorDelegationView() {
       return sortDirection === 'asc' ? comparison : -comparison;
     });
     return list;
-  }, [filteredCoordinators, sortField, sortDirection]);
+  }, [filteredCoordinators, sortField, sortDirection, majors]);
 
   if (!canReadCoordinator) {
     return <AccessDeniedView />;
@@ -335,7 +331,7 @@ export function CoordinatorDelegationView() {
             </div>
 
             {/* Major Select */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-3">
               <select
                 value={selectedMajor}
                 onChange={(e) => setSelectedMajor(e.target.value)}
@@ -345,14 +341,14 @@ export function CoordinatorDelegationView() {
                 <option value="ALL">Tất cả ngành</option>
                 {availableMajors.map((m) => (
                   <option key={m} value={m}>
-                    Ngành {m}
+                    {getMajorDisplayName(m, majors)}
                   </option>
                 ))}
               </select>
             </div>
 
             {/* Program Select */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-3">
               <select
                 value={selectedProgram}
                 onChange={(e) => setSelectedProgram(e.target.value)}
@@ -367,20 +363,6 @@ export function CoordinatorDelegationView() {
                 ))}
               </select>
             </div>
-
-            {/* Delegation Select */}
-            <div className="lg:col-span-2">
-              <select
-                value={selectedDelegation}
-                onChange={(e) => setSelectedDelegation(e.target.value)}
-                aria-label="Lọc theo ủy quyền"
-                className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-              >
-                <option value="ALL">Tất cả ủy quyền</option>
-                <option value="ASSIGNED">Đã có bộ tiêu chí</option>
-                <option value="UNASSIGNED">Chưa có bộ tiêu chí</option>
-              </select>
-            </div>
           </div>
         </section>
 
@@ -391,6 +373,7 @@ export function CoordinatorDelegationView() {
           coordinators={sortedCoordinators}
           hasActiveFilters={hasActiveFilters}
           isLoading={isLoading}
+          majors={majors}
           onAssign={(c) => setAssigningCoordinator(c)}
           onResetFilters={resetFilters}
           onRevoke={(c) => setRevokingCoordinator(c)}

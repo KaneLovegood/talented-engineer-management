@@ -460,7 +460,10 @@ export function SystemTemplatesLibraryView({
                   };
 
                   return (
-                    <tr key={template.id} className="bg-surface">
+                    <tr
+                      key={template.id}
+                      className="bg-surface transition-colors hover:bg-slate-50/70"
+                    >
                       <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-700">
                         {template.templateCode ?? template.id.slice(0, 8)}
                       </td>

@@ -12,6 +12,7 @@ import {
 } from '../achievements/schemas/program-cycle.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
@@ -28,17 +29,28 @@ import {
 import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-set.schema';
 import {
+  ScoringRuleSetAccessRequestEntity,
+  ScoringRuleSetAccessRequestSchema,
+} from './schemas/scoring-set-access-request.schema';
+import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
 } from './schemas/scoring-set-version.schema';
 import { ScoringController } from './scoring.controller';
 import { ScoringService } from './scoring.service';
 import { ScoringValidatorService } from './scoring-validator.service';
+import { ScoringAccess } from './services/scoring-access';
+import { ScoringSharingService } from './services/scoring-sharing.service';
 
 @Module({
   imports: [
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
+      {
+        name: ScoringRuleSetAccessRequestEntity.name,
+        schema: ScoringRuleSetAccessRequestSchema,
+      },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: CriterionTemplateEntity.name, schema: CriterionTemplateSchema },
@@ -54,7 +66,13 @@ import { ScoringValidatorService } from './scoring-validator.service';
     ]),
   ],
   controllers: [ScoringController, CriterionTemplateController],
-  providers: [ScoringService, ScoringValidatorService, CriterionTemplateService],
-  exports: [ScoringService],
+  providers: [
+    ScoringService,
+    ScoringValidatorService,
+    CriterionTemplateService,
+    ScoringSharingService,
+    ScoringAccess,
+  ],
+  exports: [ScoringService, ScoringSharingService],
 })
 export class ScoringModule {}

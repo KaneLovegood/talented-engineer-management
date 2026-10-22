@@ -135,11 +135,18 @@ export class ApplicationDraftService {
     const draftStatus: ApplicationStatus = keepsProcessingStatus
       ? (existing!.status as ApplicationStatus)
       : 'DRAFT';
+    let rosterEnrollmentId: string | null = (existing as any)?.enrollmentId ?? null;
     if (!existing && isRosterCycleType(cycle.type)) {
-      throw new ForbiddenException({
-        code: 'CYCLE_NOT_IN_ROSTER',
-        message: 'Bạn không thuộc danh sách xét duyệt của đợt này.',
-      });
+      const activeEnrollment = await this.connection
+        .collection('program_enrollments')
+        .findOne({ programId: cycle.programId, studentId: user.id, status: 'ACTIVE' });
+      if (!activeEnrollment) {
+        throw new ForbiddenException({
+          code: 'CYCLE_NOT_IN_ROSTER',
+          message: 'Bạn không thuộc danh sách xét duyệt của đợt này.',
+        });
+      }
+      rosterEnrollmentId = String(activeEnrollment._id);
     }
     const submissionMethod = dto.submissionMethod ?? existing?.submissionMethod ?? 'ONLINE';
     if (submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
@@ -177,6 +184,7 @@ export class ApplicationDraftService {
               {
                 _id: applicationId,
                 studentId: user.id,
+                enrollmentId: rosterEnrollmentId,
                 evaluationCycleId: cycle._id,
                 applicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,
                 draftApplicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,

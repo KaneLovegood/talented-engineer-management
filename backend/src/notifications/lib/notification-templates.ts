@@ -132,4 +132,41 @@ export const NotificationTemplates = {
         : `Đợt xét tuyển "${cycleName}" của chương trình ${programName} đã công bố kết quả chính thức. Rất tiếc, hồ sơ của bạn chưa đủ điều kiện trúng tuyển trong đợt này. Cảm ơn bạn đã quan tâm và nộp hồ sơ tham gia chương trình.`,
     };
   },
+
+  ruleSetAccessRequested(
+    ruleSetName: string,
+    requesterDesc: string,
+    roleLabel: string,
+  ): NotificationContent {
+    return {
+      title: 'Yêu cầu quyền truy cập bộ tiêu chí',
+      message: `${requesterDesc} yêu cầu quyền ${roleLabel} bộ tiêu chí "${ruleSetName}".`,
+    };
+  },
+
+  ruleSetAccessReviewed(
+    ruleSetName: string,
+    roleLabel: string,
+    actionLabel: string,
+    note?: string | null,
+  ): NotificationContent {
+    const notePart = note?.trim() ? ` Lời nhắn: "${note.trim()}".` : '';
+    return {
+      title: `Yêu cầu quyền truy cập bộ tiêu chí đã được ${actionLabel}`,
+      message: `Yêu cầu quyền ${roleLabel} bộ tiêu chí "${ruleSetName}" của bạn đã được ${actionLabel}.${notePart}`,
+    };
+  },
+
+  ruleSetShared(
+    ruleSetName: string,
+    roleLabel: string,
+    sharerName: string,
+    customMessage?: string | null,
+  ): NotificationContent {
+    const notePart = customMessage?.trim() ? ` Lời nhắn: "${customMessage.trim()}".` : '';
+    return {
+      title: 'Bạn được chia sẻ quyền truy cập bộ tiêu chí',
+      message: `${sharerName} đã chia sẻ quyền ${roleLabel} bộ tiêu chí "${ruleSetName}" cho bạn.${notePart}`,
+    };
+  },
 };

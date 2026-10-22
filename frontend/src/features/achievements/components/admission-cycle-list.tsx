@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CalendarX2, Clock, GraduationCap } from 'lucide-react';
+import { AlertCircle, CalendarX2, Clock, GraduationCap } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -264,7 +264,18 @@ export function AdmissionCycleList({
                       </div>
                     )}
 
-                    <h3 className="mt-2 text-lg font-bold text-slate-900">{cycle.name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="mt-2 text-lg font-bold text-slate-900">{cycle.name}</h3>
+                      {cycle.type === 'PROMOTION' && !isSubmitted && !hasDraft && (
+                        <span
+                          title="Đợt xét lên lớp bắt buộc cho sinh viên chương trình. Bạn cần hoàn thành gấp!"
+                          className="mt-2 inline-flex cursor-help items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-600 shadow-2xs transition-all hover:bg-red-100"
+                        >
+                          <AlertCircle className="size-3.5 text-red-600" />
+                          Cần hoàn thành gấp
+                        </span>
+                      )}
+                    </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
                       <div className="flex items-center gap-1.5">
@@ -377,9 +388,22 @@ export function AdmissionCycleList({
                     <Button
                       type="button"
                       size="sm"
-                      className="bg-accent hover:bg-accent-strong cursor-pointer text-white"
+                      title={
+                        cycle.type === 'PROMOTION'
+                          ? 'Đợt xét lên lớp - Cần hoàn thành gấp'
+                          : undefined
+                      }
+                      className={
+                        cycle.type === 'PROMOTION'
+                          ? 'cursor-pointer bg-red-600 text-white shadow-2xs hover:bg-red-700'
+                          : 'bg-accent hover:bg-accent-strong cursor-pointer text-white'
+                      }
                     >
-                      {landsDirectlyInForm ? 'Nộp hồ sơ' : 'Xem tiêu chí'}
+                      {cycle.type === 'PROMOTION'
+                        ? 'Nộp hồ sơ'
+                        : landsDirectlyInForm
+                          ? 'Nộp hồ sơ'
+                          : 'Xem tiêu chí'}
                     </Button>
                   )}
                   {blockedMessage && (

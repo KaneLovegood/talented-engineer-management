@@ -84,6 +84,11 @@ export class RuleSetsRead {
           majorName: 1,
           majorCode: 1,
           allowedCoordinatorIds: 1,
+          editorCodes: 1,
+          commenterCodes: 1,
+          viewerCodes: 1,
+          canAnyoneEdit: 1,
+          canAnyoneComment: 1,
           isActive: 1,
           deletedAt: 1,
           createdAt: 1,
@@ -126,7 +131,11 @@ export class RuleSetsRead {
       }
       if (lifecycle === RuleSetLifecycle.ACTIVE) {
         const canManage = this.accessScope.canManageRuleSet(user, ruleSet, programLinkedRuleSetIds);
-        if (version.status === 'ARCHIVED' || (!canManage && version.status !== 'PUBLISHED')) {
+        const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+        if (
+          version.status === 'ARCHIVED' ||
+          (!canManage && !canCollaborate && version.status !== 'PUBLISHED')
+        ) {
           continue;
         }
       }
@@ -225,6 +234,7 @@ export class RuleSetsRead {
       ruleSet,
       programLinkedRuleSetIds,
     );
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
     const accessScope = this.accessScope.resolveAccessScope(
       user,
       ruleSet,
@@ -234,7 +244,9 @@ export class RuleSetsRead {
     const latestVersion = await this.versionModel
       .findOne({
         scoringRuleSetId: ruleSetId,
-        ...(canManage ? { status: { $ne: 'ARCHIVED' } } : { status: 'PUBLISHED' }),
+        ...(canManage || canCollaborate
+          ? { status: { $ne: 'ARCHIVED' } }
+          : { status: 'PUBLISHED' }),
       })
       .sort({ versionNumber: -1 })
       .lean()

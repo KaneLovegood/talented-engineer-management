@@ -240,10 +240,13 @@ export class AuthorizationEngineService {
           // Migrated path: embedded permissions are authoritative
           if (roleDoc!.permissions!.length > 0) {
             roleDoc!.permissions!.forEach((rp) => userPermissions.add(rp.permissionCode));
-          } else if (roleCode === 'SYSTEM_ADMINISTRATOR') {
+          }
+          if (roleCode === 'SYSTEM_ADMINISTRATOR') {
             (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
               userPermissions.add(p),
             );
+          } else if (roleDoc?.isSystem && ROLE_BASE_PERMISSIONS[roleCode]) {
+            (ROLE_BASE_PERMISSIONS[roleCode] ?? []).forEach((p) => userPermissions.add(p));
           } else if (!roleDoc!.permissionsConfigured) {
             // Only fallback to static base roles config if the role has not been explicitly configured
             const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
@@ -257,10 +260,13 @@ export class AuthorizationEngineService {
 
           if (rolePerms.length > 0) {
             rolePerms.forEach((rp) => userPermissions.add(rp.permissionCode));
-          } else if (roleCode === 'SYSTEM_ADMINISTRATOR') {
+          }
+          if (roleCode === 'SYSTEM_ADMINISTRATOR') {
             (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
               userPermissions.add(p),
             );
+          } else if (roleDoc?.isSystem && ROLE_BASE_PERMISSIONS[roleCode]) {
+            (ROLE_BASE_PERMISSIONS[roleCode] ?? []).forEach((p) => userPermissions.add(p));
           } else {
             const doc = roleDoc ?? (await this.roleModel.findOne({ code: roleCode }).lean().exec());
             if (!doc?.permissionsConfigured) {

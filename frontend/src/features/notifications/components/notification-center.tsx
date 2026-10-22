@@ -181,6 +181,10 @@ export function NotificationBell() {
           ? `/dashboard/final-results?cycleId=${encodeURIComponent(String(notif.data.cycleId))}`
           : '/dashboard/final-results',
       );
+    } else if (notif.data?.actionUrl) {
+      router.push(String(notif.data.actionUrl));
+    } else if (notif.data?.ruleSetId) {
+      router.push(`/dashboard/scoring?id=${encodeURIComponent(String(notif.data.ruleSetId))}`);
     } else if (notif.data?.cycleId) {
       router.push(`/dashboard/admission-cycles/${notif.data.cycleId}`);
     }

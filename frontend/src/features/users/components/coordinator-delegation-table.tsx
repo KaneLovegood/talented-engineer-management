@@ -1,12 +1,14 @@
 'use client';
 
 import { Edit2, Mail, Trash2, Users } from 'lucide-react';
+import React, { useState } from 'react';
 
-import { UserAvatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
-import type { CoordinatorDelegation } from '../types/users.types';
+import { getMajorDisplayName } from '../lib/major-display';
+import type { CoordinatorDelegation, UserStatus } from '../types/users.types';
+import { CoordinatorProgramsModal } from './coordinator-programs-modal';
 
 export type CoordinatorSortField = 'code' | 'name' | 'major' | 'program' | 'status';
 
@@ -16,6 +18,7 @@ interface CoordinatorDelegationTableProps {
   coordinators: CoordinatorDelegation[];
   hasActiveFilters: boolean;
   isLoading: boolean;
+  majors?: Array<{ code: string; name: string }>;
   onAssign: (coordinator: CoordinatorDelegation) => void;
   onResetFilters: () => void;
   onRevoke: (coordinator: CoordinatorDelegation) => void;
@@ -24,12 +27,34 @@ interface CoordinatorDelegationTableProps {
   totalCoordinatorsCount: number;
 }
 
+function getCoordinatorStatusMeta(status?: UserStatus) {
+  switch (status) {
+    case 'ACTIVE':
+      return {
+        className: 'bg-emerald-500',
+        label: 'Hoạt động',
+      };
+    case 'BUSY':
+      return {
+        className: 'bg-rose-500',
+        label: 'Đang bận',
+      };
+    case 'DISABLED':
+    default:
+      return {
+        className: 'bg-slate-400',
+        label: 'Ngưng hoạt động',
+      };
+  }
+}
+
 export function CoordinatorDelegationTable({
   canDeleteCoordinator,
   canUpdateCoordinator,
   coordinators,
   hasActiveFilters,
   isLoading,
+  majors,
   onAssign,
   onResetFilters,
   onRevoke,
@@ -37,7 +62,11 @@ export function CoordinatorDelegationTable({
   renderSortIcon,
   totalCoordinatorsCount,
 }: CoordinatorDelegationTableProps) {
-  const colCount = canUpdateCoordinator || canDeleteCoordinator ? 6 : 5;
+  const [viewingProgramsCoordinator, setViewingProgramsCoordinator] =
+    useState<CoordinatorDelegation | null>(null);
+
+  const hasActions = canUpdateCoordinator || canDeleteCoordinator;
+  const colCount = hasActions ? 5 : 4;
 
   const renderTableBody = () => {
     if (isLoading) {
@@ -76,186 +105,177 @@ export function CoordinatorDelegationTable({
       );
     }
 
-    return coordinators.map((coordinator) => (
-      <tr
-        key={coordinator.id}
-        className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
-      >
-        {/* Mã định danh: Font mono tinh gọn, không đóng khung */}
-        <td className="px-5 py-4 align-top">
-          <span className="font-mono text-xs font-medium text-slate-600 dark:text-slate-400">
-            {coordinator.institutionalCode}
-          </span>
-        </td>
+    return coordinators.map((coordinator) => {
+      const statusMeta = getCoordinatorStatusMeta(coordinator.status);
 
-        {/* Người phụ trách: Avatar + Tên + Email */}
-        <td className="px-5 py-4 align-top">
-          <div className="flex items-start gap-3">
-            <UserAvatar
-              name={coordinator.name}
-              status={coordinator.status}
-              size="md"
-              showStatus={true}
-            />
+      return (
+        <tr
+          key={coordinator.id}
+          className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
+        >
+          {/* Mã định danh */}
+          <td className="min-w-[220px] px-5 py-4 align-top whitespace-nowrap">
+            <span className="font-mono text-sm font-medium text-slate-700 dark:text-slate-300">
+              {coordinator.institutionalCode}
+            </span>
+          </td>
+
+          {/* Người phụ trách: Tên (kèm dấu chấm trạng thái) + Email */}
+          <td className="min-w-[240px] px-5 py-4 align-top">
             <div className="min-w-0">
-              <div className="font-semibold text-slate-900 dark:text-slate-100">
-                {coordinator.name}
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`size-1.5 shrink-0 rounded-full ${statusMeta.className}`}
+                  title={statusMeta.label}
+                  aria-label={statusMeta.label}
+                />
+                <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {coordinator.name}
+                </span>
               </div>
               <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <Mail className="size-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
                 <span className="truncate">{coordinator.email}</span>
               </div>
             </div>
-          </div>
-        </td>
-
-        {/* Ngành trực thuộc: Typography thuần, không đóng khung badge */}
-        <td className="px-5 py-4 align-top">
-          {coordinator.majorCodes?.length ? (
-            <div className="space-y-1">
-              {coordinator.majorCodes.map((m) => (
-                <div key={m} className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                  Ngành {m}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
-          )}
-        </td>
-
-        {/* Chương trình phụ trách: Layout 2 dòng phẳng, không box màu tím */}
-        <td className="px-5 py-4 align-top">
-          {coordinator.assignedPrograms.length ? (
-            <div className="space-y-2">
-              {coordinator.assignedPrograms.map((p) => (
-                <div key={p.code} className="leading-snug">
-                  <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                    {p.name}
-                  </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-slate-400 dark:text-slate-500">
-                    {p.code}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <span className="text-xs text-slate-400 dark:text-slate-500">Chưa phân công</span>
-          )}
-        </td>
-
-        {/* Bộ tiêu chí ủy quyền: Typography thuần, không box màu xanh */}
-        <td className="px-5 py-4 align-top">
-          {coordinator.delegatedRuleSets.length ? (
-            <div className="space-y-1.5">
-              {coordinator.delegatedRuleSets.map((rs) => (
-                <div
-                  key={rs.id}
-                  className="text-xs leading-relaxed font-medium text-slate-800 dark:text-slate-200"
-                >
-                  {rs.name}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <span className="text-xs text-slate-400 dark:text-slate-500">Chưa ủy quyền</span>
-          )}
-        </td>
-
-        {/* Thao tác */}
-        {(canUpdateCoordinator || canDeleteCoordinator) && (
-          <td className="px-5 py-4 text-right align-top">
-            <div className="flex items-center justify-end gap-1">
-              {canUpdateCoordinator && (
-                <button
-                  type="button"
-                  onClick={() => onAssign(coordinator)}
-                  title="Chỉnh sửa phân công"
-                  aria-label={`Chỉnh sửa phân công của ${coordinator.name}`}
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                >
-                  <Edit2 className="size-4" />
-                </button>
-              )}
-              {canDeleteCoordinator && (
-                <button
-                  type="button"
-                  onClick={() => onRevoke(coordinator)}
-                  title="Hủy phân công"
-                  aria-label={`Hủy phân công của ${coordinator.name}`}
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              )}
-            </div>
           </td>
-        )}
-      </tr>
-    ));
+
+          {/* Ngành trực thuộc */}
+          <td className="min-w-[190px] px-5 py-4 align-top">
+            {coordinator.majorCodes?.length ? (
+              <div className="space-y-1">
+                {coordinator.majorCodes.map((m) => (
+                  <div key={m} className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                    {getMajorDisplayName(m, majors)}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <span className="text-sm text-slate-400 dark:text-slate-500">—</span>
+            )}
+          </td>
+
+          {/* Chương trình phụ trách: Nút dạng link Xem có bong bóng số đặt ở giữa cột */}
+          <td className="min-w-[180px] px-5 py-4 text-center align-top whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => setViewingProgramsCoordinator(coordinator)}
+              title={`Xem ${coordinator.assignedPrograms.length} chương trình phụ trách`}
+              className="group/link text-accent relative inline-flex cursor-pointer items-center text-sm font-semibold hover:underline focus:outline-none"
+            >
+              <span>Xem</span>
+              <span className="absolute -top-1.5 -right-3 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] leading-none font-bold text-white shadow-2xs">
+                {coordinator.assignedPrograms.length}
+              </span>
+            </button>
+          </td>
+
+          {/* Thao tác */}
+          {hasActions && (
+            <td className="w-24 min-w-[90px] px-5 py-4 text-right align-top whitespace-nowrap">
+              <div className="flex items-center justify-end gap-1">
+                {canUpdateCoordinator && (
+                  <button
+                    type="button"
+                    onClick={() => onAssign(coordinator)}
+                    title="Chỉnh sửa phân công"
+                    aria-label={`Chỉnh sửa phân công của ${coordinator.name}`}
+                    className="grid size-8.5 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  >
+                    <Edit2 className="size-4" />
+                  </button>
+                )}
+                {canDeleteCoordinator && (
+                  <button
+                    type="button"
+                    onClick={() => onRevoke(coordinator)}
+                    title="Hủy phân công"
+                    aria-label={`Hủy phân công của ${coordinator.name}`}
+                    className="grid size-8.5 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                )}
+              </div>
+            </td>
+          )}
+        </tr>
+      );
+    });
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-          <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-            <tr>
-              <th scope="col" className="px-5 py-3.5">
-                <button
-                  type="button"
-                  onClick={() => onSort('code')}
-                  className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-900 dark:hover:text-slate-100"
-                >
-                  <span>Mã định danh</span>
-                  {renderSortIcon('code')}
-                </button>
-              </th>
-              <th scope="col" className="min-w-[240px] px-5 py-3.5">
-                <button
-                  type="button"
-                  onClick={() => onSort('name')}
-                  className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-900 dark:hover:text-slate-100"
-                >
-                  <span>Người phụ trách</span>
-                  {renderSortIcon('name')}
-                </button>
-              </th>
-              <th scope="col" className="px-5 py-3.5">
-                <button
-                  type="button"
-                  onClick={() => onSort('major')}
-                  className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-900 dark:hover:text-slate-100"
-                >
-                  <span>Ngành trực thuộc</span>
-                  {renderSortIcon('major')}
-                </button>
-              </th>
-              <th scope="col" className="min-w-[220px] px-5 py-3.5">
-                <button
-                  type="button"
-                  onClick={() => onSort('program')}
-                  className="group inline-flex items-center gap-1 font-semibold transition-colors hover:text-slate-900 dark:hover:text-slate-100"
-                >
-                  <span>Chương trình phụ trách</span>
-                  {renderSortIcon('program')}
-                </button>
-              </th>
-              <th scope="col" className="min-w-[220px] px-5 py-3.5">
-                Bộ tiêu chí ủy quyền
-              </th>
-              {(canUpdateCoordinator || canDeleteCoordinator) && (
-                <th scope="col" className="w-28 px-5 py-3.5 text-right">
-                  Thao tác
+    <>
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+              <tr>
+                <th scope="col" className="min-w-[220px] px-5 py-3.5 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort('code')}
+                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                  >
+                    <span>Mã định danh</span>
+                    {renderSortIcon('code')}
+                  </button>
                 </th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-            {renderTableBody()}
-          </tbody>
-        </table>
+                <th scope="col" className="min-w-[240px] px-5 py-3.5 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort('name')}
+                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                  >
+                    <span>Người phụ trách</span>
+                    {renderSortIcon('name')}
+                  </button>
+                </th>
+                <th scope="col" className="min-w-[190px] px-5 py-3.5 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort('major')}
+                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                  >
+                    <span>Ngành</span>
+                    {renderSortIcon('major')}
+                  </button>
+                </th>
+                <th scope="col" className="min-w-[180px] px-5 py-3.5 text-center whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort('program')}
+                    className="group inline-flex items-center justify-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                  >
+                    <span>Chương trình phụ trách</span>
+                    {renderSortIcon('program')}
+                  </button>
+                </th>
+                {hasActions && (
+                  <th
+                    scope="col"
+                    className="w-24 min-w-[90px] px-5 py-3.5 text-right whitespace-nowrap"
+                  >
+                    Thao tác
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {renderTableBody()}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+
+      {/* Modal hiển thị danh sách chương trình phụ trách */}
+      <CoordinatorProgramsModal
+        coordinator={viewingProgramsCoordinator}
+        isOpen={Boolean(viewingProgramsCoordinator)}
+        onClose={() => setViewingProgramsCoordinator(null)}
+        onAssign={onAssign}
+        canAssign={canUpdateCoordinator}
+      />
+    </>
   );
 }

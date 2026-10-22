@@ -105,6 +105,21 @@ export const NOTIFICATION_BADGE_MAP: Record<
     label: 'Đề xuất bị từ chối',
     className: 'bg-rose-100 text-rose-800 border-rose-200',
   },
+  RULE_SET_SHARED: {
+    icon: FileText,
+    label: 'Chia sẻ bộ tiêu chí',
+    className: 'bg-blue-100 text-blue-800 border-blue-200',
+  },
+  RULE_SET_ACCESS_REQUESTED: {
+    icon: FileText,
+    label: 'Yêu cầu quyền truy cập',
+    className: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  RULE_SET_ACCESS_REVIEWED: {
+    icon: CheckCircle2,
+    label: 'Duyệt quyền truy cập',
+    className: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  },
 };
 
 export function getNotificationTypeBadge(type: NotificationResponse['type']) {

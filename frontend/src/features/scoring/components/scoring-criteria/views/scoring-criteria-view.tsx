@@ -9,17 +9,17 @@ import {
   ClipboardList,
   Copy,
   ExternalLink,
-  FileText,
-  LayoutGrid,
+  Info,
+  KeyRound,
   LoaderCircle,
-  Menu,
-  PauseCircle,
+  MoreVertical,
   Pencil,
   PenTool,
-  PlayCircle,
+  Plus,
   Power,
   RotateCcw,
   Save,
+  Share2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -60,6 +60,7 @@ import {
   systemTemplatesManagementQueryOptions,
   versionsQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
+import { useRuleSetSharing } from '@/features/scoring/hooks/scoring-sharing.queries';
 import {
   type BlockingCycleInfo,
   type CreateRuleSetInput,
@@ -78,6 +79,8 @@ import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionDetailDrawer } from '../criterion/scoring-criterion-detail-drawer';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
+import { RequestAccessDialog } from '../dialogs/request-access-dialog';
+import { ScoringRuleSetShareModal } from '../dialogs/scoring-rule-set-share-modal';
 import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
@@ -136,6 +139,8 @@ function EvaluationCriteriaManageView({
     cycles: BlockingCycleInfo[];
   } | null>(null);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isRequestAccessOpen, setIsRequestAccessOpen] = useState(false);
 
   const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
   const hasReadPermission = canRead('CRITERIA');
@@ -204,7 +209,33 @@ function EvaluationCriteriaManageView({
 
   const selectedVersion = versions.find((item) => item.id === selectedVersionId) ?? null;
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
-  const isManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
+  const { data: sharingInfo } = useRuleSetSharing(
+    selectedRuleSetId,
+    !isSystemTemplate && Boolean(selectedRuleSetId),
+  );
+
+  const isOwner = Boolean(
+    !isSystemTemplate &&
+    sharingInfo &&
+    (sharingInfo.owner.id === user?.id ||
+      (Boolean(user?.institutionalCode) &&
+        sharingInfo.owner.institutionalCode === user?.institutionalCode) ||
+      user?.roleCodes.includes('SYSTEM_ADMINISTRATOR')),
+  );
+  const hasExplicitEditorAccess = Boolean(
+    !isSystemTemplate &&
+    sharingInfo &&
+    (sharingInfo.canAnyoneEdit ||
+      (Boolean(user?.institutionalCode) &&
+        sharingInfo.editorCodes.includes(user.institutionalCode))),
+  );
+  const canEditRuleSet =
+    isSystemTemplate || !sharingInfo ? true : isOwner || hasExplicitEditorAccess;
+  const canShareRuleSet =
+    !isSystemTemplate && Boolean(sharingInfo) && (isOwner || hasExplicitEditorAccess);
+
+  const baseManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
+  const isManageable = baseManageable && canEditRuleSet;
   const isDraft = selectedVersion?.status === 'DRAFT' && isManageable;
   const isEditable = isManageable && isVersionEditableInPlace(selectedVersion);
   const isPublishedAndEditable = isEditable && selectedVersion?.status === 'PUBLISHED';
@@ -450,6 +481,15 @@ function EvaluationCriteriaManageView({
     }
   }
 
+  if (user?.roleCodes?.includes('STUDENT')) {
+    return (
+      <AccessDeniedView
+        title="Truy cập bị từ chối"
+        message="Sinh viên không được phép truy cập hệ thống quản lý bộ tiêu chí."
+      />
+    );
+  }
+
   if (!hasReadPermission) {
     return <AccessDeniedView />;
   }
@@ -459,7 +499,7 @@ function EvaluationCriteriaManageView({
       <RuleSetTemplateDesignerView
         ruleSet={selectedRuleSet}
         criteria={criteria}
-        canSave={canUpdateCriteria && isManageable}
+        canSave={isManageable}
         onExit={() => setShowTemplateDesigner(false)}
       />
     );
@@ -494,7 +534,7 @@ function EvaluationCriteriaManageView({
             setShowForm(false);
           }}
           onSave={save}
-          onDelete={isEditable && canDeleteCriteria ? remove : undefined}
+          onDelete={isEditable ? remove : undefined}
         />
       </CriterionErrorBoundary>
     );
@@ -600,89 +640,116 @@ function EvaluationCriteriaManageView({
               </SimpleTooltip>
             </>
           ) : (
-            <>
-              {!isSystemTemplate && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    aria-label="Tùy chọn thao tác bộ tiêu chí"
-                    title="Tùy chọn thao tác"
-                    className="hover:text-accent grid size-9 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
+            <div className="flex items-center gap-2">
+              {!isSystemTemplate && selectedRuleSet ? (
+                canShareRuleSet ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsShareModalOpen(true)}
+                    className="relative flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                   >
-                    <Menu className="size-4" aria-hidden="true" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent side="bottom" align="end" className="w-48 p-1">
-                    {canUpdateCriteria && isManageable && (
-                      <DropdownMenuItem
-                        title="Mở khóa các trường thông tin để chỉnh sửa bộ tiêu chí"
-                        onClick={() => setIsEditing(true)}
-                      >
-                        <Pencil aria-hidden="true" className="size-4 shrink-0" />
-                        <span>Chỉnh sửa</span>
-                      </DropdownMenuItem>
-                    )}
-
-                    {canCreateCriteria && selectedVersion && (
-                      <DropdownMenuItem
-                        title="Tạo phiên bản mới kế thừa các tiêu chí hiện tại"
-                        disabled={isBusy}
-                        onClick={() => clone(selectedVersion.id)}
-                      >
-                        <Copy aria-hidden="true" className="size-4 shrink-0" />
-                        <span>Tạo phiên bản mới</span>
-                      </DropdownMenuItem>
-                    )}
-
-                    {selectedVersion?.status === 'PUBLISHED' &&
-                    canUpdateCriteria &&
-                    isManageable ? (
-                      selectedVersion.isActive !== false ? (
-                        <DropdownMenuItem
-                          title="Dừng hoạt động phiên bản này — Không thể gán mới vào chương trình hay đợt xét tuyển"
-                          disabled={isBusy}
-                          onClick={() => setShowDeactivateVersionConfirm(true)}
-                          className="text-rose-700"
-                        >
-                          <Power aria-hidden="true" className="size-4 shrink-0 text-rose-600" />
-                          <span>Dừng phiên bản</span>
-                        </DropdownMenuItem>
-                      ) : (
-                        <DropdownMenuItem
-                          title="Kích hoạt lại phiên bản để tiếp tục áp dụng cho các chương trình và đợt mới"
-                          disabled={isBusy}
-                          onClick={() => setShowActivateVersionConfirm(true)}
-                          className="text-emerald-700"
-                        >
-                          <RotateCcw
-                            aria-hidden="true"
-                            className="size-4 shrink-0 text-emerald-600"
-                          />
-                          <span>Kích hoạt lại</span>
-                        </DropdownMenuItem>
-                      )
+                    <Share2 className="size-4" />
+                    <span>Chia sẻ</span>
+                    {sharingInfo?.pendingRequestsCount && sharingInfo.pendingRequestsCount > 0 ? (
+                      <span className="ml-0.5 grid size-5 place-items-center rounded-full bg-amber-500 text-[10px] font-bold text-white">
+                        {sharingInfo.pendingRequestsCount}
+                      </span>
                     ) : null}
+                  </Button>
+                ) : !canEditRuleSet ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsRequestAccessOpen(true)}
+                    className="flex items-center gap-1.5 rounded-lg border-amber-300 bg-amber-50 text-amber-800 shadow-2xs hover:bg-amber-100"
+                  >
+                    <KeyRound className="size-4" />
+                    <span>Yêu cầu quyền truy cập</span>
+                  </Button>
+                ) : null
+              ) : null}
+              {!isSystemTemplate && (
+                <>
+                  {isManageable && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      title="Mở khóa các trường thông tin để chỉnh sửa bộ tiêu chí"
+                      onClick={() => setIsEditing(true)}
+                      className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Pencil aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Chỉnh sửa</span>
+                    </Button>
+                  )}
 
-                    {canDeleteCriteria && selectedVersion && isManageable ? (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          destructive
-                          disabled={isBusy}
-                          title={
-                            versions.length <= 1
-                              ? 'Xóa vĩnh viễn bộ tiêu chí và toàn bộ dữ liệu liên quan'
-                              : 'Xóa vĩnh viễn phiên bản này và toàn bộ tiêu chí đi kèm'
-                          }
-                          onClick={() => setShowDeleteVersionConfirm(true)}
-                        >
-                          <Trash2 aria-hidden="true" className="size-4 shrink-0" />
-                          <span>{versions.length <= 1 ? 'Xóa bộ tiêu chí' : 'Xóa phiên bản'}</span>
-                        </DropdownMenuItem>
-                      </>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  {Boolean(selectedVersion) && isManageable && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        type="button"
+                        aria-label="Thao tác khác"
+                        title="Thao tác khác"
+                        className="hover:text-accent grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors outline-none hover:bg-slate-50 focus-visible:ring-1"
+                      >
+                        <MoreVertical className="size-3.5" aria-hidden="true" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent side="bottom" align="end" className="min-w-[200px]">
+                        {selectedVersion && isManageable && (
+                          <DropdownMenuItem
+                            disabled={isBusy}
+                            onClick={() => clone(selectedVersion.id)}
+                          >
+                            <Copy className="size-4" aria-hidden="true" />
+                            <span>Tạo phiên bản mới</span>
+                          </DropdownMenuItem>
+                        )}
+
+                        {selectedVersion && isManageable && <DropdownMenuSeparator />}
+
+                        {selectedVersion?.status === 'PUBLISHED' && isManageable ? (
+                          selectedVersion.isActive !== false ? (
+                            <DropdownMenuItem
+                              disabled={isBusy}
+                              onClick={() => setShowDeactivateVersionConfirm(true)}
+                              className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+                            >
+                              <Power className="size-4 text-rose-600" aria-hidden="true" />
+                              <span>Dừng phiên bản</span>
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              disabled={isBusy}
+                              onClick={() => setShowActivateVersionConfirm(true)}
+                              className="text-emerald-600 focus:bg-emerald-50 focus:text-emerald-700"
+                            >
+                              <RotateCcw className="size-4 text-emerald-600" aria-hidden="true" />
+                              <span>Kích hoạt lại</span>
+                            </DropdownMenuItem>
+                          )
+                        ) : null}
+
+                        {selectedVersion && isManageable && (
+                          <DropdownMenuItem
+                            disabled={isBusy}
+                            onClick={() => setShowDeleteVersionConfirm(true)}
+                            className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+                          >
+                            <Trash2 className="size-4 text-rose-600" aria-hidden="true" />
+                            <span>
+                              {versions.length <= 1 ? 'Xóa bộ tiêu chí' : 'Xóa phiên bản'}
+                            </span>
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </>
               )}
-            </>
+            </div>
           )
         }
       />
@@ -700,6 +767,13 @@ function EvaluationCriteriaManageView({
           {visibleMessage.text}
         </div>
       )}
+
+      {!isSystemTemplate && !canEditRuleSet && selectedRuleSet ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          <Info className="size-4 shrink-0 text-amber-600" />
+          <span>Bạn đang ở chế độ xem</span>
+        </div>
+      ) : null}
 
       {isLoading ? (
         <TableSkeleton label="Đang tải tiêu chí đánh giá" rows={4} />
@@ -727,7 +801,7 @@ function EvaluationCriteriaManageView({
             <RuleSetSetup
               mode="detail"
               ruleSet={selectedRuleSet}
-              isEditable={isEditable && canUpdateCriteria}
+              isEditable={isEditable}
               isEditing={isEditing}
               onSavingChange={setIsSavingRuleSet}
               onUpdated={async (updated) => {
@@ -770,15 +844,14 @@ function EvaluationCriteriaManageView({
                   </p>
                 ) : null}
               </div>
-              {(isEditable && canCreateCriteria) ||
-              (isDraft && canApproveCriteria) ||
-              (canUpdateCriteria && isManageable) ? (
+              {isEditable || (isDraft && isManageable) || (isManageable && selectedRuleSet) ? (
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {isEditable && canCreateCriteria ? (
+                  {isEditable ? (
                     <>
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         onClick={() => {
                           if (onOpenReuse && selectedRuleSetId && selectedVersionId) {
                             onOpenReuse(selectedRuleSetId, selectedVersionId);
@@ -787,25 +860,31 @@ function EvaluationCriteriaManageView({
                           }
                         }}
                         title="Dùng lại tiêu chí cũ"
-                        className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                        className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                       >
-                        Dùng lại
+                        <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                        <span>Dùng lại</span>
                       </Button>
                       <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() => {
                           setEditing(null);
                           setShowForm(true);
                         }}
-                        className="bg-accent hover:bg-accent-strong h-9 justify-center rounded-lg px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs"
+                        className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                       >
-                        Thêm tiêu chí
+                        <Plus aria-hidden="true" className="size-4 shrink-0" />
+                        <span>Thêm tiêu chí</span>
                       </Button>
                     </>
                   ) : null}
-                  {isDraft && canApproveCriteria ? (
+                  {isDraft && isManageable ? (
                     <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       disabled={isBusy || criteria.length === 0}
                       title={
                         criteria.length === 0
@@ -813,27 +892,39 @@ function EvaluationCriteriaManageView({
                           : 'Công bố phiên bản'
                       }
                       onClick={() => setShowPublishConfirm(true)}
-                      className="h-9 justify-center rounded-lg bg-emerald-600 px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-lg border-emerald-200 bg-white text-emerald-700 shadow-2xs hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
                     >
-                      {isBusy ? 'Đang công bố...' : 'Công bố'}
+                      {isBusy ? (
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="size-4 shrink-0 animate-spin text-emerald-600"
+                        />
+                      ) : (
+                        <CheckCircle2
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-emerald-600"
+                        />
+                      )}
+                      <span>{isBusy ? 'Đang công bố...' : 'Công bố'}</span>
                     </Button>
                   ) : null}
-                  {canUpdateCriteria && isManageable && selectedRuleSet ? (
+                  {isManageable && selectedRuleSet ? (
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       onClick={() => setShowTemplateDesigner(true)}
                       title="Mở trình thiết kế mẫu đơn xét tuyển của bộ tiêu chí (thêm khối, gán tiêu chí, định dạng)"
-                      className="h-9 justify-center rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                      className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                     >
-                      <PenTool className="size-4" />
-                      Thiết kế mẫu đơn
+                      <PenTool aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Thiết kế mẫu đơn</span>
                     </Button>
                   ) : null}
                 </div>
               ) : null}
             </header>
-            {versionsQuery.isPending || criteriaQuery.isPending ? (
+            {versionsQuery.isLoading || (Boolean(selectedVersionId) && criteriaQuery.isLoading) ? (
               <TableSkeleton rows={4} label="Đang tải danh sách tiêu chí..." />
             ) : criteria.length === 0 ? (
               <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center">
@@ -847,11 +938,12 @@ function EvaluationCriteriaManageView({
                   Phiên bản nháp này hiện chưa có tiêu chí đánh giá. Bạn có thể thêm tiêu chí mới
                   hoặc dùng lại tiêu chí từ các bộ tiêu chí trước.
                 </p>
-                {isEditable && canCreateCriteria && (
+                {isEditable && (
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       onClick={() => {
                         if (onOpenReuse && selectedRuleSetId && selectedVersionId) {
                           onOpenReuse(selectedRuleSetId, selectedVersionId);
@@ -860,19 +952,23 @@ function EvaluationCriteriaManageView({
                         }
                       }}
                       title="Dùng lại tiêu chí cũ"
-                      className="h-9 rounded-lg border-slate-200 bg-white text-xs font-semibold whitespace-nowrap text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                      className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                     >
-                      Dùng lại
+                      <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Dùng lại</span>
                     </Button>
                     <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => {
                         setEditing(null);
                         setShowForm(true);
                       }}
-                      className="bg-accent hover:bg-accent-strong h-9 rounded-lg text-xs font-semibold whitespace-nowrap text-white shadow-xs"
+                      className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                     >
-                      Thêm tiêu chí đầu tiên
+                      <Plus aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Thêm tiêu chí đầu tiên</span>
                     </Button>
                   </div>
                 )}
@@ -881,18 +977,16 @@ function EvaluationCriteriaManageView({
               <ScoringCriteriaTable
                 criteria={criteria}
                 isBusy={isBusy}
-                isEditable={isEditable && canDeleteCriteria}
+                isEditable={isEditable}
                 onDelete={
-                  isEditable && canDeleteCriteria
-                    ? (criterionId) => setDeleteCriterionId(criterionId)
-                    : undefined
+                  isEditable ? (criterionId) => setDeleteCriterionId(criterionId) : undefined
                 }
                 onEdit={(criterion) => setEditing(criterion)}
                 onPreview={(criterion) => openCriterionPreviewFromCriterion(criterion)}
                 onDetail={(criterion) => setDetailing(criterion)}
               />
             )}
-            {isDraft && canApproveCriteria && (
+            {isDraft && isManageable && (
               <footer className="border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 sm:px-6">
                 <p className="text-xs text-slate-500">
                   {criteria.length === 0
@@ -1082,6 +1176,22 @@ function EvaluationCriteriaManageView({
         isLoading={publishMutation.isPending}
         onConfirm={publish}
       />
+      {selectedRuleSet && !isSystemTemplate && (
+        <>
+          <ScoringRuleSetShareModal
+            ruleSetId={selectedRuleSet.id}
+            isOpen={isShareModalOpen}
+            onClose={() => setIsShareModalOpen(false)}
+            canManageSharing={Boolean(isOwner || user?.roleCodes.includes('SYSTEM_ADMINISTRATOR'))}
+          />
+          <RequestAccessDialog
+            ruleSetId={selectedRuleSet.id}
+            ruleSetName={selectedRuleSet.name}
+            isOpen={isRequestAccessOpen}
+            onClose={() => setIsRequestAccessOpen(false)}
+          />
+        </>
+      )}
     </Page>
   );
 }
@@ -1214,11 +1324,11 @@ export function ScoringCriteriaView() {
   };
 
   const mainTabs = [
-    { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
-    { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
-    { icon: FileText, key: 'draft', label: 'Bản nháp' },
-    { icon: PauseCircle, key: 'inactive', label: 'Dừng hoạt động' },
-    { icon: BookOpen, key: 'definitions', label: 'Thư viện mẫu' },
+    { dotColor: null, key: 'all', label: 'Tất cả' },
+    { dotColor: 'bg-emerald-500', key: 'active', label: 'Đang hoạt động' },
+    { dotColor: 'bg-amber-500', key: 'draft', label: 'Bản nháp' },
+    { dotColor: 'bg-slate-400', key: 'inactive', label: 'Dừng hoạt động' },
+    { dotColor: null, key: 'definitions', label: 'Thư viện mẫu' },
   ] as const;
 
   const mainTabNav = (
@@ -1228,7 +1338,6 @@ export function ScoringCriteriaView() {
       role="tablist"
     >
       {mainTabs.map((mainTab) => {
-        const Icon = mainTab.icon;
         const isSelected = activeMainTab === mainTab.key;
         return (
           <button
@@ -1237,19 +1346,32 @@ export function ScoringCriteriaView() {
             role="tab"
             aria-selected={isSelected}
             onClick={() => handleMainTabChange(mainTab.key)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
               isSelected
                 ? 'bg-accent text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <Icon className="size-3.5" aria-hidden="true" />
+            {mainTab.dotColor && (
+              <span
+                className={`size-1.5 rounded-full ${isSelected ? 'bg-white' : mainTab.dotColor}`}
+              />
+            )}
             <span>{mainTab.label}</span>
           </button>
         );
       })}
     </div>
   );
+
+  if (user?.roleCodes?.includes('STUDENT')) {
+    return (
+      <AccessDeniedView
+        title="Truy cập bị từ chối"
+        message="Sinh viên không được phép truy cập hệ thống quản lý bộ tiêu chí."
+      />
+    );
+  }
 
   const hasReadPermission = canRead('CRITERIA');
   const canCreateCriteria = canCreate('CRITERIA');

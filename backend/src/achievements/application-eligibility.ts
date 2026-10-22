@@ -83,6 +83,10 @@ export function resolveApplicationEligibility(input: EligibilityInput): Applicat
   if (!input.cycleOpen) {
     return { canSubmit: false, canEdit: false, blockedReasonCode: 'CYCLE_CLOSED' };
   }
+  // Chưa từng nộp nhưng đủ điều kiện roster + đợt mở: được tạo/sửa nháp đầu tiên.
+  if (!input.hasApplication) {
+    return { canSubmit: false, canEdit: true, blockedReasonCode: null };
+  }
   return {
     canSubmit: input.hasSubmittableApplication,
     canEdit: input.hasEditableApplication,

@@ -215,7 +215,7 @@ export class RolesService implements OnModuleInit {
       }
 
       const existingRole = await this.roleModel.findOne({ code: roleCode });
-      if (existingRole && !existingRole.permissionsConfigured) {
+      if (existingRole && (!existingRole.permissionsConfigured || existingRole.isSystem)) {
         const defaultScope =
           (ROLE_DEFAULT_SCOPES[roleCode] === 'PROGRAM' ? 'MAJOR' : ROLE_DEFAULT_SCOPES[roleCode]) ||
           'ALL';
