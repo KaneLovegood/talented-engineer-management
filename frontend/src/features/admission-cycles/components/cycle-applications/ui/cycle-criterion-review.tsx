@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, Check, CircleHelp, LoaderCircle, X } from 'lucide-react';
+import { BadgeCheck, Check, CircleHelp, LoaderCircle, SlidersHorizontal, X } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -9,11 +9,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
   type CriterionSubmissionItem,
   reviewApplicationAchievement,
+  updateSingleCriterionScore,
 } from '@/features/achievements/api/achievements.api';
 import { notification } from '@/lib/notification';
 
@@ -26,29 +28,35 @@ const reviewOptions = [
 
 interface CycleCriterionReviewProps {
   applicationId: string;
-  studentName: string;
+  canReview: boolean;
+  criterionCode?: string;
   criterionName: string;
   cycleId: string;
-  canReview: boolean;
-  submission: CriterionSubmissionItem | null;
-  expectedSubmissionRevision?: number;
   expectedReviewRevision?: number;
+  expectedSubmissionRevision?: number;
+  maxScore?: number;
+  studentName: string;
+  submission: CriterionSubmissionItem | null;
 }
 
 export function CycleCriterionReview({
   applicationId,
-  studentName,
+  canReview,
+  criterionCode,
   criterionName,
   cycleId,
-  canReview,
-  submission,
-  expectedSubmissionRevision,
   expectedReviewRevision,
+  expectedSubmissionRevision,
+  maxScore = 10,
+  studentName,
+  submission,
 }: CycleCriterionReviewProps) {
   const queryClient = useQueryClient();
   const reasonId = useId();
   const [decision, setDecision] = useState<ReviewStatus | null>(null);
   const [reason, setReason] = useState('');
+  const [isScoreModalOpen, setIsScoreModalOpen] = useState(false);
+  const [scoreInput, setScoreInput] = useState<number>(0);
 
   const refresh = () =>
     Promise.all([
@@ -86,6 +94,47 @@ export function CycleCriterionReview({
       notification.error('Không thể lưu kết quả. Vui lòng kiểm tra dữ liệu mới nhất và thử lại.');
       setDecision(null);
       await refresh();
+    },
+  });
+
+  const updateScore = useMutation({
+    mutationFn: async ({ score, isAutoScored }: { score?: number; isAutoScored: boolean }) => {
+      const code = criterionCode || (submission as any)?.criterionCode;
+      if (!code) {
+        throw new Error('Thiếu mã tiêu chí.');
+      }
+      return updateSingleCriterionScore(applicationId, code, {
+        score,
+        isAutoScored,
+      });
+    },
+    onSuccess: async (_, variables) => {
+      if (variables.isAutoScored) {
+        notification.success('Đã khôi phục điểm tự động của hệ thống.');
+      } else {
+        notification.success('Đã lưu điểm tự chấm thành công.');
+        if (submission?.reviewStatus !== 'APPROVED' && submission?.achievementId) {
+          try {
+            await reviewApplicationAchievement(
+              applicationId,
+              submission.achievementId,
+              'APPROVED',
+              undefined,
+              {
+                expectedSubmissionRevision,
+                expectedReviewRevision,
+              },
+            );
+          } catch {
+            // bỏ qua lỗi nếu review đã xong
+          }
+        }
+      }
+      setIsScoreModalOpen(false);
+      await refresh();
+    },
+    onError: () => {
+      notification.error('Không thể cập nhật điểm. Vui lòng thử lại.');
     },
   });
 
@@ -142,11 +191,33 @@ export function CycleCriterionReview({
             <BadgeCheck className="size-4" />
           )}
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" align="end" className="w-44">
+        <DropdownMenuContent side="bottom" align="end" className="w-56">
+          <DropdownMenuItem
+            disabled={review.isPending || updateScore.isPending}
+            onClick={() => {
+              const current =
+                typeof (submission as any)?.activeScore === 'number'
+                  ? (submission as any).activeScore
+                  : typeof (submission as any)?.autoScore === 'number'
+                    ? (submission as any).autoScore
+                    : 0;
+              setScoreInput(current);
+              setIsScoreModalOpen(true);
+            }}
+          >
+            <SlidersHorizontal className="text-accent size-4" />
+            <span>Tự chấm điểm...</span>
+            {(submission as any)?.isAutoScored === false && (
+              <span className="ml-auto text-[10px] font-semibold text-amber-600">(Đã sửa)</span>
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {reviewOptions.map(({ status, label, Icon, color }) => (
             <DropdownMenuItem
               key={status}
-              disabled={review.isPending || submission.reviewStatus === status}
+              disabled={
+                review.isPending || updateScore.isPending || submission.reviewStatus === status
+              }
               onClick={() => {
                 if (status === 'APPROVED') {
                   review.mutate({ status });
@@ -197,6 +268,71 @@ export function CycleCriterionReview({
           rows={4}
           className="border-line bg-surface text-fg focus-visible:ring-ring w-full rounded-lg border p-3 text-sm focus-visible:ring-2"
         />
+      </ConfirmationModal>
+
+      <ConfirmationModal
+        isOpen={isScoreModalOpen}
+        title={`Tự chấm điểm: ${criterionName}`}
+        description={`${studentName}`}
+        variant="info"
+        confirmText="Lưu điểm tự chấm"
+        isLoading={updateScore.isPending}
+        onClose={() => {
+          if (!updateScore.isPending) {
+            setIsScoreModalOpen(false);
+          }
+        }}
+        onConfirm={() => {
+          updateScore.mutate({ score: scoreInput, isAutoScored: false });
+        }}
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="text-fg mb-1.5 block text-xs font-semibold">
+              Điểm tự chấm cho tiêu chí (0 - {maxScore}đ):
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                min={0}
+                max={maxScore}
+                step={0.1}
+                value={scoreInput}
+                disabled={updateScore.isPending}
+                onChange={(e) =>
+                  setScoreInput(Math.min(maxScore, Math.max(0, Number(e.target.value) || 0)))
+                }
+                className="border-line bg-surface text-fg focus-visible:ring-ring h-10 w-full rounded-lg border pr-14 pl-3 font-mono text-base font-bold focus-visible:ring-2"
+              />
+              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs font-bold text-slate-400">
+                / {maxScore}đ
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Điểm hệ thống tự tính:{' '}
+              <strong className="text-slate-800">
+                {(Number((submission as any)?.autoScore) || 0).toFixed(2)}đ
+              </strong>
+            </span>
+            {(submission as any)?.isAutoScored === false && (
+              <button
+                type="button"
+                disabled={updateScore.isPending}
+                onClick={() => {
+                  updateScore.mutate({
+                    score: (submission as any)?.autoScore ?? 0,
+                    isAutoScored: true,
+                  });
+                }}
+                className="text-accent cursor-pointer text-xs font-semibold hover:underline"
+              >
+                Khôi phục tự động
+              </button>
+            )}
+          </div>
+        </div>
       </ConfirmationModal>
     </>
   );

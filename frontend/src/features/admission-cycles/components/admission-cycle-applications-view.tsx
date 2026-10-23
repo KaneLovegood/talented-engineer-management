@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -8,8 +8,17 @@ import { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { CycleApplicationsSkeleton } from '@/components/ui/skeleton';
-import { getCycleProposal } from '@/features/admission-cycles/api/admission-cycles.api';
+import {
+  undoReviewerApplicationTransition,
+  updateReviewerApplicationStatus,
+} from '@/features/achievements/api/reviewer-applications.api';
+import {
+  admissionCycleErrorMessage,
+  getCycleProposal,
+  updateAdmissionCycleStatus,
+} from '@/features/admission-cycles/api/admission-cycles.api';
 import { ApplicationsFilterCard } from '@/features/admission-cycles/components/applications-filter-card';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { useCycleApplicationsFilters } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
@@ -26,18 +35,23 @@ import { CycleApplicationsTable } from '@/features/admission-cycles/components/c
 import { CycleEvaluationOverlay } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-evaluation-overlay';
 import { RemindUnsubmittedModal } from '@/features/admission-cycles/components/remind-unsubmitted-modal';
 import {
+  admissionCycleQueryKeys,
   admissionCycleQueryOptions,
   cycleEndSummaryQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { isRosterCycleType } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programClassesQueryOptions } from '@/features/programs/hooks/programs.queries';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification } from '@/lib/notification';
 
 // Màn hình hồ sơ xét tuyển của đợt (đã tách logic ra hooks/lib/ui trong
 // ./cycle-applications). Component này chỉ điều phối + render khung trang.
 export function AdmissionCycleApplicationsView() {
   const params = useParams();
   const cycleId = (params?.cycleId as string) || '';
+  const queryClient = useQueryClient();
+  const [isEndModalOpen, setIsEndModalOpen] = useState(false);
 
   const { canRead, canUpdate, canApprove: canApproveRbac } = useRbac();
   const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
@@ -179,6 +193,48 @@ export function AdmissionCycleApplicationsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appTabParam]);
 
+  const endCycleMutation = useMutation({
+    mutationFn: () => updateAdmissionCycleStatus(cycleId, 'ENDED'),
+    onError: (error: unknown) => {
+      notification.error(admissionCycleErrorMessage(error));
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
+      notification.success('Đã kết thúc đợt xét tuyển thành công.');
+      setIsEndModalOpen(false);
+    },
+  });
+
+  const quickFinishMutation = useMutation({
+    mutationFn: (appId: string) => updateReviewerApplicationStatus(appId, 'APPROVED'),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+      notification.success('Đã hoàn tất duyệt hồ sơ.');
+    },
+    onError: (error) => {
+      notification.error(getApiErrorMessage(error, { fallback: 'Không thể duyệt hồ sơ.' }));
+    },
+  });
+
+  const quickReopenMutation = useMutation({
+    mutationFn: (appId: string) => undoReviewerApplicationTransition(appId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+      notification.success('Đã mở lại hồ sơ để chấm lại.');
+    },
+    onError: (error) => {
+      notification.error(getApiErrorMessage(error, { fallback: 'Không thể mở lại hồ sơ.' }));
+    },
+  });
+
   const handleConfirmOutcomeFromOverlay = (app: any) => {
     handleCloseDetail();
     outcome.setOutcomeApp(app);
@@ -227,6 +283,7 @@ export function AdmissionCycleApplicationsView() {
           program={program}
           proposalDetail={proposalDetail}
           proposalStatus={proposalStatus}
+          onEndCycle={() => setIsEndModalOpen(true)}
         />
 
         <ApplicationsFilterCard
@@ -234,7 +291,13 @@ export function AdmissionCycleApplicationsView() {
           appListTab={filters.appListTab}
           pendingCount={list.pendingCount}
           decidedCount={list.decidedCount}
-          unsubmittedCount={endSummaryQuery.data?.unsubmittedCount}
+          unsubmittedCount={
+            filters.criterionFilterCode !== 'ALL' ||
+            filters.searchQuery.trim() ||
+            filters.methodFilter !== 'ALL'
+              ? 0
+              : endSummaryQuery.data?.unsubmittedCount
+          }
           onOpenRemindAll={() => handleOpenRemindModal()}
           onActiveCycleTabChange={setActiveCycleTab}
           onAppListTabChange={filters.setAppListTab}
@@ -247,7 +310,12 @@ export function AdmissionCycleApplicationsView() {
           criteria={list.appraisalCriteria}
           isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
           criterionFilterCode={filters.criterionFilterCode}
-          onCriterionFilterCodeChange={filters.setCriterionFilterCode}
+          onCriterionFilterCodeChange={(code) => {
+            filters.setCriterionFilterCode(code);
+            if (filters.appListTab === 'UNSUBMITTED') {
+              filters.setAppListTab('PENDING');
+            }
+          }}
           onClearCriterionSelection={() => filters.setCriterionFilterCode('ALL')}
           isFilterActive={filters.isFilterActive}
           onResetFilters={filters.handleResetFilters}
@@ -265,6 +333,14 @@ export function AdmissionCycleApplicationsView() {
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
+            onQuickFinish={(appId) => quickFinishMutation.mutate(appId)}
+            onQuickReopen={(appId) => quickReopenMutation.mutate(appId)}
+            quickFinishAppId={
+              quickFinishMutation.isPending ? (quickFinishMutation.variables as string) : null
+            }
+            quickReopenAppId={
+              quickReopenMutation.isPending ? (quickReopenMutation.variables as string) : null
+            }
             isCriteriaLoading={
               list.criteriaAppraisalQuery.isPending ||
               list.criteriaAppraisalQuery.isPlaceholderData ||
@@ -376,6 +452,18 @@ export function AdmissionCycleApplicationsView() {
           receiptApp={paper.confirmApp}
           viewingLetterApp={evaluation.viewingLetterApp}
           viewingPlanApp={evaluation.viewingPlanApp}
+        />
+
+        <ConfirmationModal
+          isOpen={isEndModalOpen}
+          title="Kết thúc đợt xét tuyển"
+          description="Bạn có chắc chắn muốn kết thúc đợt xét tuyển này không? Hệ thống sẽ tự động cập nhật kết quả và lên lớp cho các sinh viên đạt yêu cầu."
+          confirmText={endCycleMutation.isPending ? 'Đang kết thúc...' : 'Kết thúc đợt'}
+          cancelText="Hủy"
+          variant="destructive"
+          isLoading={endCycleMutation.isPending}
+          onConfirm={() => endCycleMutation.mutate()}
+          onClose={() => setIsEndModalOpen(false)}
         />
       </div>
     </main>

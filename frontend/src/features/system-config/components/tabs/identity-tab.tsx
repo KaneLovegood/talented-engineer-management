@@ -41,7 +41,6 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
       toast.error('Vui lòng chọn tệp biểu tượng hợp lệ (.ico, .png, .svg, .webp, .jpg)');
       return;
     }
-
     if (file.size > 2 * 1024 * 1024) {
       toast.error('Kích thước tệp favicon tối đa là 2MB');
       return;
@@ -71,7 +70,6 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
       toast.error('Vui lòng chọn tệp hình ảnh logo hợp lệ (.png, .svg, .webp, .jpg, .gif)');
       return;
     }
-
     if (file.size > 5 * 1024 * 1024) {
       toast.error('Kích thước tệp logo tối đa là 5MB');
       return;
@@ -201,7 +199,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {/* Favicon Upload & Tab Simulation */}
+          {/* Favicon Upload */}
           <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-800">
@@ -247,7 +245,6 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                 placeholder="/favicon.ico hoặc dán link ảnh"
                 className="flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"
               />
-
               <input
                 ref={faviconInputRef}
                 type="file"
@@ -260,7 +257,6 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                   }
                 }}
               />
-
               <button
                 type="button"
                 disabled={isUploadingFavicon}
@@ -274,7 +270,6 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                 )}
                 <span>{isUploadingFavicon ? 'Đang tải...' : 'Tải lên'}</span>
               </button>
-
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
                 {formState.faviconUrl ? (
                   <img
@@ -319,7 +314,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
             </div>
           </div>
 
-          {/* Logo Upload & Preview */}
+          {/* Logo Upload */}
           <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-800">
@@ -365,7 +360,6 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                 placeholder="/login/logo.webp hoặc dán link ảnh"
                 className="flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"
               />
-
               <input
                 ref={logoInputRef}
                 type="file"
@@ -378,7 +372,6 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                   }
                 }}
               />
-
               <button
                 type="button"
                 disabled={isUploadingLogo}

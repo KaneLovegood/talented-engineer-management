@@ -7,8 +7,10 @@ import {
   ClipboardList,
   FileBadge,
   FileUser,
+  Globe,
   GraduationCap,
   House,
+  Info,
   LayoutGrid,
   Lock,
   LogOut,
@@ -85,7 +87,10 @@ const staffNavigationGroups: NavigationGroup[] = [
     id: 'configuration',
     label: 'CẤU HÌNH HỆ THỐNG',
     icon: Settings,
-    items: [{ href: '/dashboard/system-config', icon: Settings, label: 'Cấu hình hệ thống' }],
+    items: [
+      { href: '/dashboard/system-config', icon: Info, label: 'Thông tin hệ thống' },
+      { href: '/dashboard/seo-config', icon: Globe, label: 'Quản lý SEO' },
+    ],
   },
   {
     id: 'management',

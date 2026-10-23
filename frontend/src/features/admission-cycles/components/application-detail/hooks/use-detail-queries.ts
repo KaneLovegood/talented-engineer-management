@@ -17,8 +17,9 @@ export function useDetailQueries() {
   const cycleId = (params?.cycleId as string) || '';
   const applicationId = (params?.applicationId as string) || '';
 
-  const { canRead } = useRbac();
+  const { canRead, canApprove: canApproveRbac } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
+  const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
 
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
   const detailQuery = useQuery({
@@ -76,6 +77,7 @@ export function useDetailQueries() {
     cycleQuery,
     detail,
     detailQuery,
+    canApprove,
     hasReadPermission,
     isStaleRevision,
     latestSubmissionRevision,
