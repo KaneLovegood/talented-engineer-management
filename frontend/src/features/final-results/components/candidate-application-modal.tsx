@@ -411,7 +411,7 @@ export function CandidateApplicationModal({
           #candidate-application-modal nav {
             display: none !important;
           }
-          #candidate-application-modal div {
+          #candidate-application-modal > div {
             overflow: visible !important;
             max-height: none !important;
             height: auto !important;
