@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, FileText, GraduationCap } from 'lucide-react';
+import { ChevronDown, FileText, GraduationCap, RotateCcw } from 'lucide-react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,8 @@ interface DetailHeaderProps {
   fullName: string;
   isStaleRevision: boolean;
   onFinishClick: () => void;
+  onReopenReview?: () => void;
+  reopenPending?: boolean;
   onShowLetter: () => void;
   onShowPlan: () => void;
   previewTotalScore: number;
@@ -41,6 +43,8 @@ export function DetailHeader({
   fullName,
   isStaleRevision,
   onFinishClick,
+  onReopenReview,
+  reopenPending,
   onShowLetter,
   onShowPlan,
   previewTotalScore,
@@ -49,6 +53,11 @@ export function DetailHeader({
 }: DetailHeaderProps) {
   const isClassAssigned =
     detail?.outcomeStatus === 'CLASS_ASSIGNED' || detail?.status === 'CLASS_ASSIGNED';
+  const isDecided =
+    detail?.status === 'APPROVED' ||
+    detail?.status === 'REJECTED' ||
+    detail?.status === 'NEEDS_SUPPLEMENT' ||
+    isClassAssigned;
 
   return (
     <>
@@ -106,7 +115,7 @@ export function DetailHeader({
               {(detail.resubmitCount ?? 0) > 1 ? ` (lần ${detail.resubmitCount})` : ''}
             </span>
           )}
-          {!isClassAssigned && (
+          {!isDecided ? (
             <Button
               type="button"
               disabled={!canFinishReview || isStaleRevision || finishPending}
@@ -120,6 +129,45 @@ export function DetailHeader({
             >
               {finishPending ? 'Đang xử lý...' : 'Xong'}
             </Button>
+          ) : !isClassAssigned ? (
+            <div className="flex items-center gap-2">
+              {detail.status === 'APPROVED' && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Đã duyệt Đạt
+                </span>
+              )}
+              {detail.status === 'REJECTED' && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">
+                  <span className="size-1.5 rounded-full bg-rose-500" />
+                  Không đạt
+                </span>
+              )}
+              {detail.status === 'NEEDS_SUPPLEMENT' && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                  <span className="size-1.5 rounded-full bg-amber-500" />
+                  Cần bổ sung
+                </span>
+              )}
+              {onReopenReview && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={reopenPending}
+                  onClick={onReopenReview}
+                  title="Mở lại hồ sơ để chấm điểm lại nếu đổi ý"
+                  className="h-8 cursor-pointer border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900"
+                >
+                  <RotateCcw className="mr-1.5 size-3.5" />
+                  {reopenPending ? 'Đang mở lại...' : 'Chấm lại'}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+              <span className="size-1.5 rounded-full bg-indigo-500" />
+              Đã vào lớp
+            </span>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger

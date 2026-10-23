@@ -175,7 +175,7 @@ export async function confirmReviewerApplication(id: string): Promise<any> {
 
 export async function undoReviewerApplicationTransition(
   id: string,
-  transitionId: string,
+  transitionId?: string,
   reason?: string,
 ): Promise<any> {
   return (

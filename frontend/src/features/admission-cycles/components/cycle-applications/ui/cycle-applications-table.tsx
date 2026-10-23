@@ -27,6 +27,10 @@ interface CycleApplicationsTableProps {
   onBulkConfirmOpen: () => void;
   onConfirmOutcome: (app: any) => void;
   onOpenPaperDialog: (studentCode: string) => void;
+  onQuickFinish?: (appId: string) => void;
+  onQuickReopen?: (appId: string) => void;
+  quickFinishAppId?: string | null;
+  quickReopenAppId?: string | null;
   onOpenLetter: (app: any) => void;
   onOpenPlan: (app: any) => void;
   onReceiptConfirm: (app: any) => void;
@@ -71,6 +75,10 @@ export function CycleApplicationsTable({
   onOpenPlan,
   onReceiptConfirm,
   onOpenRemindModal,
+  onQuickFinish,
+  onQuickReopen,
+  quickFinishAppId,
+  quickReopenAppId,
   onSort,
   onPageChange,
   page,
@@ -160,13 +168,13 @@ export function CycleApplicationsTable({
         {/* Danh sách cuộn dọc trong khung cố định để không phải cuộn cả
             trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
         <div className="max-h-[62vh] overflow-auto">
-          <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+          <table className="w-full min-w-[880px] border-collapse text-left text-xs sm:text-sm">
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
               <tr>
-                <th scope="col" className="w-14 px-3 py-3.5 text-center">
+                <th scope="col" className="w-12 px-2.5 py-3 text-center">
                   STT
                 </th>
-                <th scope="col" className="min-w-[200px] px-4 py-3.5 text-left">
+                <th scope="col" className="max-w-[240px] min-w-[170px] px-3 py-3 text-left">
                   <button
                     type="button"
                     onClick={() => onSort('student')}
@@ -176,10 +184,10 @@ export function CycleApplicationsTable({
                     {renderTableSortIcon('student')}
                   </button>
                 </th>
-                <th scope="col" className="w-36 px-4 py-3.5 text-center">
+                <th scope="col" className="w-28 px-3 py-3 text-center">
                   Hình thức nộp
                 </th>
-                <th scope="col" className="w-44 px-4 py-3.5 text-center">
+                <th scope="col" className="w-36 px-3 py-3 text-center">
                   <button
                     type="button"
                     onClick={() => onSort('submittedAt')}
@@ -190,7 +198,7 @@ export function CycleApplicationsTable({
                   </button>
                 </th>
                 {isCriterionMode && (
-                  <th scope="col" className="min-w-48 px-4 py-3.5 text-center">
+                  <th scope="col" className="w-28 px-3 py-3 text-center">
                     Minh chứng
                   </th>
                 )}
@@ -201,7 +209,7 @@ export function CycleApplicationsTable({
                   (criterionDisplayFields.length > 0 ? (
                     criterionDisplayFields.map((field: any) => {
                       const label = String(field?.label || field?.code || field?.key || '')
-                        .replace(/\s*\(\*\)\s*/g, '')
+                        .replace(/\s*\(\s*\*\s*\)\s*/g, '')
                         .replace(/\s*\*\s*/g, '')
                         .trim();
                       const attrKey = String(field?.code || field?.key || '');
@@ -210,7 +218,7 @@ export function CycleApplicationsTable({
                         <th
                           key={field?.code || field?.key}
                           scope="col"
-                          className="min-w-[140px] px-4 py-3.5 text-center"
+                          className="max-w-[180px] min-w-[120px] px-3 py-3 text-center"
                           title={selectedCriterion?.name}
                         >
                           {attrKey ? (
@@ -231,11 +239,11 @@ export function CycleApplicationsTable({
                       );
                     })
                   ) : (
-                    <th scope="col" className="min-w-[180px] px-4 py-3.5 text-center">
+                    <th scope="col" className="min-w-[140px] px-3 py-3 text-center">
                       Nội dung nộp
                     </th>
                   ))}
-                <th scope="col" className="w-40 px-4 py-3.5 text-center">
+                <th scope="col" className="w-28 px-3 py-3 text-center">
                   <button
                     type="button"
                     onClick={() => onSort('score')}
@@ -251,11 +259,11 @@ export function CycleApplicationsTable({
                   </button>
                 </th>
                 {appListTab !== 'PENDING' && (
-                  <th scope="col" className="w-44 px-4 py-3.5 text-center">
+                  <th scope="col" className="w-32 px-3 py-3 text-center">
                     Trạng thái
                   </th>
                 )}
-                <th scope="col" className="w-24 px-4 py-3.5 text-center">
+                <th scope="col" className="w-28 min-w-[110px] px-3 py-3 text-center">
                   Thao tác
                 </th>
               </tr>
@@ -299,6 +307,11 @@ export function CycleApplicationsTable({
                     key={app.id}
                     app={app}
                     showStatusColumn={appListTab !== 'PENDING'}
+                    canApprove={canApprove}
+                    onQuickFinish={onQuickFinish}
+                    onQuickReopen={onQuickReopen}
+                    isFinishing={quickFinishAppId === app.id}
+                    isReopening={quickReopenAppId === app.id}
                     canReviewCriterion={
                       canApprove &&
                       appListTab === 'PENDING' &&

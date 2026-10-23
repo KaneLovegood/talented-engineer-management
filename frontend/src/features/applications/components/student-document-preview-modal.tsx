@@ -288,6 +288,21 @@ export function StudentDocumentPreviewModal({
             transform: none !important;
             box-shadow: none !important;
           }
+          #student-document-preview-modal article,
+          #student-document-preview-modal .kstn-a4-paper {
+            width: 210mm !important;
+            max-width: 210mm !important;
+            min-height: auto !important;
+            margin: 0 auto !important;
+            padding: 12mm 16mm !important;
+            box-sizing: border-box !important;
+            border: none !important;
+            box-shadow: none !important;
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+          }
         }
       `}</style>
     </div>

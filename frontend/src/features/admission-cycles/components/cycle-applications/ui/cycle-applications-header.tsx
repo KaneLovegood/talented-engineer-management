@@ -36,6 +36,7 @@ interface CycleApplicationsHeaderProps {
   program?: { name?: string } | null;
   proposalDetail: any;
   proposalStatus: string;
+  onEndCycle?: () => void;
 }
 
 // Header trang đợt xét tuyển
@@ -48,6 +49,7 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
   program,
   proposalDetail,
   proposalStatus,
+  onEndCycle,
 }: CycleApplicationsHeaderProps) {
   const router = useRouter();
 
@@ -116,6 +118,18 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
               <CheckCircle2 className="size-3.5 text-emerald-700" />
               Đã công bố trúng tuyển
             </span>
+          )}
+
+          {hasUpdatePermission && cycle?.status !== 'ENDED' && onEndCycle && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onEndCycle}
+              className="h-8 border-rose-300 bg-white px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-50"
+            >
+              <CheckCircle2 className="mr-1.5 size-3.5 text-rose-600" />
+              <span>Kết thúc đợt</span>
+            </Button>
           )}
 
           {primaryClass && cycle?.programId && (
