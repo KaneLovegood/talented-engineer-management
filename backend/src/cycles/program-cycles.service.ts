@@ -66,6 +66,7 @@ import type {
   ConfirmPaperApplicationDto,
   RecordPaperApplicationDto,
 } from './dto/record-paper-application.dto';
+import type { RemindUnsubmittedDto } from './dto/remind-unsubmitted.dto';
 import type { UpdateCycleDto } from './dto/update-cycle.dto';
 import { CycleAccess } from './services/cycle-access';
 import { CycleApplications } from './services/cycle-applications';
@@ -186,6 +187,7 @@ export class ProgramCyclesService {
       enrollmentModel,
       this.access,
       this.criteriaScope,
+      notificationsService,
     );
     this.paper = new PaperIntake(
       connection,
@@ -290,6 +292,10 @@ export class ProgramCyclesService {
 
   updateFormTemplate(user: AuthUser, cycleId: string, template: Record<string, unknown>) {
     return this.lifecycle.updateFormTemplate(user, cycleId, template);
+  }
+
+  remindUnsubmitted(user: AuthUser, cycleId: string, dto: RemindUnsubmittedDto) {
+    return this.applications.remindUnsubmittedApplications(user, cycleId, dto);
   }
 
   getEndSummary(user: AuthUser, cycleId: string) {

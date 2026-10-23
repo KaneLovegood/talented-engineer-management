@@ -26,6 +26,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 export function ApplicationDetailView() {
   const {
     applicationId,
+    canApprove,
     cycle,
     cycleId,
     cycleQuery,
@@ -58,8 +59,14 @@ export function ApplicationDetailView() {
     : null;
   const autoScore = Number(selectedComputed?.score ?? selectedItem?.score ?? 0);
   const maxScore = Number(selectedCriterion?.maxScore ?? 10);
+  const selectedBreakdown = Array.isArray(detail?.scoreBreakdown)
+    ? detail.scoreBreakdown.find((b: any) => b.criterionCode === selectedCriterion?.code)
+    : null;
+  const isAutoScored = selectedBreakdown?.isAutoScored ?? true;
+  const activeScore = Number(selectedBreakdown?.score ?? autoScore);
 
   const actions = useReviewActions({
+    activeScore,
     applicationId,
     autoScore,
     cycleId,
@@ -167,6 +174,8 @@ export function ApplicationDetailView() {
           fullName={fullName}
           isStaleRevision={isStaleRevision}
           onFinishClick={actions.handleFinishClick}
+          onReopenReview={() => actions.reopenReviewMutation.mutate()}
+          reopenPending={actions.reopenReviewMutation.isPending}
           onShowLetter={() => setShowLetter(true)}
           onShowPlan={() => setShowPlan(true)}
           previewTotalScore={derived.previewTotalScore}
@@ -195,12 +204,17 @@ export function ApplicationDetailView() {
               detailHost &&
               createPortal(
                 <CriterionDetail
+                  activeScore={activeScore}
+                  autoScore={autoScore}
                   evidenceFiles={selected.evidenceFiles}
                   formAttributes={selected.formAttributes}
+                  isAutoScored={isAutoScored}
                   isLoadingFileId={actions.isLoadingFileId}
+                  maxScore={maxScore}
                   onDownloadFile={(file) => void actions.handleDownloadFile(file)}
                   onPreviewFile={(file) => void actions.handlePreviewFile(file)}
                   onSetDecisionHost={setDecisionHost}
+                  reviewStatus={selectedItem?.reviewStatus}
                   selectedCriterion={selected.selectedCriterion}
                   selectedSnap={selected.selectedSnap}
                 />,
@@ -220,6 +234,7 @@ export function ApplicationDetailView() {
             acceptScore={actions.acceptScore}
             autoScore={autoScore}
             comment={actions.comment}
+            isAutoScored={isAutoScored}
             currentReviewStatus={
               selectedItem?.reviewStatus ?? selected.selectedAch?.reviewStatus ?? null
             }

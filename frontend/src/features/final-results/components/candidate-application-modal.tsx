@@ -12,7 +12,7 @@ import {
   Printer,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
@@ -20,14 +20,10 @@ import { DocumentSkeleton } from '@/components/ui/skeleton';
 import { getReviewerApplicationDetails } from '@/features/achievements/api/achievements.api';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
-import type {
-  ActiveCycle,
-  ActiveCycleCriterion,
-  StudentAchievement,
-} from '@/features/achievements/types/achievement.types';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { CandidateCriteriaTab } from '@/features/final-results/components/candidate-criteria-tab';
+import { useCandidateApplicationModalData } from '@/features/final-results/hooks/use-candidate-application-modal-data';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
@@ -82,99 +78,8 @@ export function CandidateApplicationModal({
 
   const detail = detailQuery.data;
 
-  // Build mapped achievements for KstnApplicationLetterPreview
-  const mappedAchievements: StudentAchievement[] = useMemo(() => {
-    if (!detail?.achievements) {
-      return [];
-    }
-    return detail.achievements.map((ach: any) => {
-      const snap = ach.snapshot || {};
-      return {
-        id: ach.id,
-        sourceAchievementId: ach.sourceAchievementId,
-        title: snap.title || ach.achievementTypeName || 'Thành tích',
-        category: snap.category,
-        achievementTypeId: snap.achievementTypeId,
-        achievementTypeName: ach.achievementTypeName,
-        numericValue: snap.numericValue,
-        textValue: snap.textValue,
-        level: snap.level,
-        attributes: snap.attributes || {},
-        status: ach.reviewStatus,
-        reviewerComment: ach.reviewerComment,
-        evidenceFiles: snap.evidenceFiles || snap.files || [],
-        ...snap,
-      };
-    });
-  }, [detail?.achievements]);
-
-  // Selections map by criterion code
-  const selections: Record<string, string[]> = useMemo(() => {
-    if (!detail?.achievements) {
-      return {};
-    }
-    const map: Record<string, string[]> = {};
-    for (const ach of detail.achievements) {
-      if (ach.criterionCode) {
-        if (!map[ach.criterionCode]) {
-          map[ach.criterionCode] = [];
-        }
-        map[ach.criterionCode].push(ach.id);
-      }
-    }
-    return map;
-  }, [detail?.achievements]);
-
-  // Build cycle object for preview
-  const cycleForPreview: ActiveCycle = useMemo(() => {
-    return {
-      id: detail?.evaluationCycleId || '',
-      name: detail?.cycleName || 'Đợt xét tuyển KSTN',
-      type: (detail?.cycleType || 'ADMISSION') as any,
-      programId: '',
-      roundNumber: 1,
-      allowPaperSubmission: true,
-      applicationStartAt: '',
-      applicationEndAt: '',
-      isExpired: false,
-      scoringRuleSet: {
-        id: '',
-        code: '',
-        versionCode: '',
-        title: '',
-      },
-      criteria: (detail?.criteria as ActiveCycleCriterion[]) || [],
-      applicationFormTemplate: null,
-    };
-  }, [detail]);
-
-  // Submitted criteria items for Tab 2
-  const submittedCriteriaItems = useMemo(() => {
-    if (!detail?.criteria) {
-      return [];
-    }
-    return detail.criteria
-      .map((crit: any) => {
-        const matchedAch = (detail.achievements ?? []).find(
-          (a: any) => a.criterionCode === crit.code,
-        );
-        const snap = matchedAch?.snapshot || {};
-        const attrs =
-          snap.attributes && typeof snap.attributes === 'object' && !Array.isArray(snap.attributes)
-            ? snap.attributes
-            : {};
-        const files = snap.files ?? snap.evidenceFiles ?? [];
-        return {
-          criterion: crit,
-          hasSubmission: Boolean(matchedAch),
-          matchedAch,
-          attributes: attrs,
-          evidenceFiles: Array.isArray(files) ? files : [],
-          title: snap.title || matchedAch?.achievementTypeName || crit.name,
-        };
-      })
-      .filter((item: any) => item.hasSubmission);
-  }, [detail]);
+  const { mappedAchievements, selections, cycleForPreview, submittedCriteriaItems } =
+    useCandidateApplicationModalData(detail);
 
   const handlePreviewFile = async (file: {
     fileId?: string;
@@ -510,6 +415,26 @@ export function CandidateApplicationModal({
             overflow: visible !important;
             max-height: none !important;
             height: auto !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            transform: none !important;
+            box-shadow: none !important;
+          }
+          #candidate-application-modal article,
+          #candidate-application-modal .kstn-a4-paper {
+            width: 210mm !important;
+            max-width: 210mm !important;
+            min-height: auto !important;
+            margin: 0 auto !important;
+            padding: 12mm 16mm !important;
+            box-sizing: border-box !important;
+            border: none !important;
+            box-shadow: none !important;
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
           }
         }
       `}</style>

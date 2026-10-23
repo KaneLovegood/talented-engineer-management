@@ -46,6 +46,7 @@ export function DocumentPreviewModal({
   const contentRef = useRef<HTMLDivElement>(null);
   const printId = useId().replace(/[:]/g, '_');
   const printZoneId = `kstn-doc-print-zone-${printId}`;
+  const modalId = `document-preview-modal-${printId}`;
 
   // Reset zoom on open
   useEffect(() => {
@@ -125,6 +126,7 @@ export function DocumentPreviewModal({
 
   return (
     <div
+      id={modalId}
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
@@ -293,29 +295,62 @@ export function DocumentPreviewModal({
           body * {
             visibility: hidden !important;
           }
-          #${printZoneId},
-          #${printZoneId} * {
+          #${modalId},
+          #${modalId} * {
             visibility: visible !important;
           }
+          #${modalId} {
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 210mm !important;
+            height: auto !important;
+            min-height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            display: block !important;
+            overflow: visible !important;
+            z-index: 99999 !important;
+          }
+          #${modalId} header,
+          #${modalId} button {
+            display: none !important;
+          }
+          #${modalId} div {
+            position: static !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            transform: none !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            box-shadow: none !important;
+            overflow: visible !important;
+            display: block !important;
+          }
           #${printZoneId} {
-            position: absolute !important;
+            position: relative !important;
             left: 0 !important;
             top: 0 !important;
             width: 210mm !important;
             max-width: 210mm !important;
-            margin: 0 !important;
+            margin: 0 auto !important;
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
             background: #ffffff !important;
             transform: none !important;
+            display: block !important;
           }
           #${printZoneId} article,
           #${printZoneId} .kstn-a4-paper {
             width: 210mm !important;
             max-width: 210mm !important;
             min-height: auto !important;
-            margin: 0 !important;
+            margin: 0 auto !important;
             padding: 12mm 16mm !important;
             box-sizing: border-box !important;
             border: none !important;

@@ -187,7 +187,9 @@ export function useCycleApplicationsList({
     placeholderData: (previousData, previousQuery) =>
       previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
     queryFn: () =>
-      getCycleCriteriaAppraisal(cycleId, loadedAppIds.length > 0 ? loadedAppIds : undefined),
+      loadedAppIds.length > 0
+        ? getCycleCriteriaAppraisal(cycleId, loadedAppIds)
+        : getCycleCriteriaAppraisal(cycleId, undefined, { limit: 1 }),
     queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId, { apps: loadedAppIds }],
   });
 

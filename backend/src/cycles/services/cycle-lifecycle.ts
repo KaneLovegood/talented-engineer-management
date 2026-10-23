@@ -6,6 +6,7 @@ import type { ApplicationDocument } from '../../achievements/schemas/application
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
+import type { EnrollmentProgressionHistoryDocument } from '../../enrollments/schemas/enrollment-progression-history.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
@@ -20,6 +21,10 @@ import type { UpdateCycleDto } from '../dto/update-cycle.dto';
 import type { CycleAccess } from './cycle-access';
 import type { CycleAudit } from './cycle-audit';
 import { mapCycle } from './cycle-mapper';
+import {
+  completeApprovedRosterApplications,
+  promoteApprovedRosterApplications,
+} from './cycle-roster-progression';
 
 /** Statuses where a PROMOTION/COMPLETION cycle owns its program's roster lock. */
 const ROSTER_LOCK_STATUSES: readonly CycleStatus[] = ['IN_PROGRESS'];
@@ -36,6 +41,7 @@ export class CycleLifecycle {
     private readonly access: CycleAccess,
     private readonly audit: CycleAudit,
     private readonly notificationsService?: NotificationsService,
+    private readonly progressionHistoryModel?: Model<EnrollmentProgressionHistoryDocument>,
   ) {}
 
   async endExpiredCycles(): Promise<void> {
@@ -230,7 +236,7 @@ export class CycleLifecycle {
       await this.ensureMandatoryRoster(currentCycle, session);
     }
     if (status === 'ENDED') {
-      await this.finalizeCycleOutcomes(currentCycle, session);
+      await this.finalizeCycleOutcomes(currentCycle, session, user.id);
     }
 
     const setFields: Record<string, unknown> = {
@@ -322,23 +328,57 @@ export class CycleLifecycle {
     return enrollments.length;
   }
 
-  async finalizeCycleOutcomes(cycle: EvaluationCycleDocument, session: ClientSession) {
+  async finalizeCycleOutcomes(
+    cycle: EvaluationCycleDocument,
+    session: ClientSession,
+    actorUserId?: string,
+  ) {
     const statusesToReject = isRosterCycleType(cycle.type)
       ? UNDECIDED_APPLICATION_STATUSES
       : PENDING_SUBMITTED_APPLICATION_STATUSES;
     await this.applicationModel.updateMany(
-      {
-        evaluationCycleId: cycle._id,
-        status: { $in: statusesToReject },
-      },
-      {
-        $set: {
-          decisionReason: EARLY_END_DECISION_REASON,
-          status: 'REJECTED',
-        },
-      },
+      { evaluationCycleId: cycle._id, status: { $in: statusesToReject } },
+      { $set: { decisionReason: EARLY_END_DECISION_REASON, status: 'REJECTED' } },
       { session },
     );
+    const models = {
+      applicationModel: this.applicationModel,
+      enrollmentModel: this.enrollmentModel,
+      progressionHistoryModel: this.progressionHistoryModel,
+      programModel: this.programModel,
+    };
+    if (cycle.type === 'PROMOTION') {
+      await promoteApprovedRosterApplications(cycle, models, session, actorUserId);
+    } else if (cycle.type === 'COMPLETION') {
+      await completeApprovedRosterApplications(cycle, models, session, actorUserId);
+    }
+  }
+
+  async reconcileEndedRosterCycle(cycleId: string): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).exec();
+    if (!cycle || cycle.status !== 'ENDED' || !isRosterCycleType(cycle.type)) {
+      return;
+    }
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const models = {
+          applicationModel: this.applicationModel,
+          enrollmentModel: this.enrollmentModel,
+          progressionHistoryModel: this.progressionHistoryModel,
+          programModel: this.programModel,
+        };
+        if (cycle.type === 'PROMOTION') {
+          await promoteApprovedRosterApplications(cycle, models, session);
+        } else if (cycle.type === 'COMPLETION') {
+          await completeApprovedRosterApplications(cycle, models, session);
+        }
+      });
+    } catch {
+      /* best-effort reconcile */
+    } finally {
+      await session.endSession();
+    }
   }
 
   assertSchedule(input: {

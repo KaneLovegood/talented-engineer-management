@@ -4,6 +4,21 @@ import { IsBoolean, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from '
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class UpdateSystemConfigDto {
+  @IsOptional()
+  _id?: string;
+
+  @IsOptional()
+  id?: string;
+
+  @IsOptional()
+  createdAt?: string | Date;
+
+  @IsOptional()
+  updatedAt?: string | Date;
+
+  @IsOptional()
+  __v?: number;
+
   @Transform(trim)
   @IsOptional()
   @IsString()
@@ -175,8 +190,13 @@ export class UpdateSystemConfigDto {
   @MaxLength(500)
   ogImageStorageKey?: string;
 
-  @Transform(trim)
   @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'boolean') {
+      return value ? 'INDEX_FOLLOW' : 'NOINDEX_NOFOLLOW';
+    }
+    return typeof value === 'string' ? value.trim() : value;
+  })
   @IsString()
   @MaxLength(50)
   robotsIndexing?: string;

@@ -214,6 +214,28 @@ export class CycleApplications {
         })
       : null;
 
+    const rawStudentIds = Array.from(
+      new Set(applications.map((app) => app.studentId).filter(Boolean)),
+    );
+    const studentUsers =
+      rawStudentIds.length && typeof this.authUserModel?.find === 'function'
+        ? await this.authUserModel
+            .find({
+              $or: [{ _id: { $in: rawStudentIds } }, { institutionalCode: { $in: rawStudentIds } }],
+            })
+            .select({ _id: 1, institutionalCode: 1 })
+            .lean()
+            .exec()
+        : [];
+    const studentUserIdMap = new Map<string, string>();
+    for (const u of studentUsers) {
+      const idStr = String(u._id);
+      studentUserIdMap.set(idStr, idStr);
+      if (u.institutionalCode) {
+        studentUserIdMap.set(u.institutionalCode, idStr);
+      }
+    }
+
     if (this.notificationsService) {
       const template = NotificationTemplates.applicationReminder(
         cycle.name,
@@ -221,8 +243,10 @@ export class CycleApplications {
         dto.customMessage,
       );
       await Promise.allSettled(
-        applications.map((app) =>
-          this.notificationsService!.createNotification({
+        applications.map((app) => {
+          const recipientUserId =
+            studentUserIdMap.get(String(app.studentId)) ?? String(app.studentId);
+          return this.notificationsService!.createNotification({
             channel: 'BOTH',
             data: {
               applicationId: String(app._id),
@@ -231,11 +255,11 @@ export class CycleApplications {
               deadline,
             },
             message: template.message,
-            recipientUserId: app.studentId,
+            recipientUserId,
             title: template.title,
             type: 'APPLICATION_REMINDER',
-          }),
-        ),
+          });
+        }),
       );
     }
 

@@ -29,6 +29,7 @@ import {
   ConfirmPaperApplicationDto,
   RecordPaperApplicationDto,
 } from './dto/record-paper-application.dto';
+import { RemindUnsubmittedDto } from './dto/remind-unsubmitted.dto';
 import { UpdateCycleDto } from './dto/update-cycle.dto';
 import { UpdateCycleStatusDto } from './dto/update-cycle-status.dto';
 import { UpdateIntakePausedDto } from './dto/update-intake-paused.dto';
@@ -136,6 +137,16 @@ export class ProgramCyclesController {
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ) {
     return this.cyclesService.getEndSummary(user, id);
+  }
+
+  @Post(':id/remind-unsubmitted')
+  @RequireAnyPermission('PROGRAM_CYCLE_UPDATE', 'PROGRAM_CYCLE_APPROVE')
+  remindUnsubmitted(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: RemindUnsubmittedDto,
+  ) {
+    return this.cyclesService.remindUnsubmitted(user, id, dto);
   }
 
   @Post(':id/paper-applications')

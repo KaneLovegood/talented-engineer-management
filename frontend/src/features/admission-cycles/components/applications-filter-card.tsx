@@ -164,30 +164,32 @@ export function ApplicationsFilterCard({
             )}
           </div>
 
-          {activeCycleTab === 'APPLICATIONS' &&
-            appListTab === 'UNSUBMITTED' &&
-            typeof unsubmittedCount === 'number' &&
-            unsubmittedCount > 0 &&
-            onOpenRemindAll && (
+          <div className="flex items-center gap-2">
+            {activeCycleTab === 'APPLICATIONS' &&
+              appListTab === 'UNSUBMITTED' &&
+              typeof unsubmittedCount === 'number' &&
+              unsubmittedCount > 0 &&
+              onOpenRemindAll && (
+                <button
+                  type="button"
+                  onClick={onOpenRemindAll}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+                >
+                  <Mail className="size-3.5" aria-hidden="true" />
+                  <span>Nhắc nhở tất cả</span>
+                </button>
+              )}
+
+            {isFilterActive && activeCycleTab === 'APPLICATIONS' && (
               <button
                 type="button"
-                onClick={onOpenRemindAll}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+                onClick={onResetFilters}
+                className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
               >
-                <Mail className="size-3.5" aria-hidden="true" />
-                <span>Nhắc nhở tất cả ({unsubmittedCount})</span>
+                <RotateCcw className="size-3" /> Xóa bộ lọc
               </button>
             )}
-
-          {isFilterActive && activeCycleTab === 'APPLICATIONS' && (
-            <button
-              type="button"
-              onClick={onResetFilters}
-              className="text-accent flex cursor-pointer items-center gap-1 text-xs font-medium hover:underline"
-            >
-              <RotateCcw className="size-3" /> Xóa bộ lọc
-            </button>
-          )}
+          </div>
         </div>
       )}
 
@@ -196,7 +198,7 @@ export function ApplicationsFilterCard({
           {/* Row 2: Tìm kiếm + Hình thức nộp */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {/* Search Input */}
-            <div className="relative w-full flex-1">
+            <div className="relative w-full max-w-sm">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -213,7 +215,7 @@ export function ApplicationsFilterCard({
 
             {/* Method Select */}
             {showMethodFilter && (
-              <div className="w-full shrink-0 sm:w-48">
+              <div className="w-full shrink-0 sm:w-44">
                 <select
                   value={methodFilter}
                   onChange={(e) => onMethodChange?.(e.target.value)}

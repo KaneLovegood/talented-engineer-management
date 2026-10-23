@@ -70,7 +70,7 @@ export class ReviewUndoService {
   async undoApplicationTransition(
     user: AuthUser,
     id: string,
-    dto: { reason?: string; transitionId: string },
+    dto?: { reason?: string; transitionId?: string },
   ): Promise<any> {
     const app = await this.applicationModel.findById(id).exec();
     if (!app) {
@@ -81,8 +81,15 @@ export class ReviewUndoService {
       throw new ForbiddenException('Bạn không có quyền hoàn tác hồ sơ này.');
     }
     // Hoàn tác yêu cầu quyền thực hiện thao tác gốc (cùng quyền duyệt chu trình).
-    const transition = await this.applicationTransitionModel.findById(dto.transitionId).exec();
+    const transition = dto?.transitionId
+      ? await this.applicationTransitionModel.findById(dto.transitionId).exec()
+      : await this.transitionHistory.getUndoableTransition(id);
     if (!transition || String(transition.applicationId) !== String(id)) {
+      if (app.status === 'APPROVED' && !app.outcomeStatus) {
+        app.status = 'PENDING';
+        await app.save();
+        return this.reviewerApplications.getApplicationDetails(user, id);
+      }
       throw new NotFoundException({
         code: 'APPLICATION_TRANSITION_NOT_FOUND',
         message: 'Không tìm thấy thao tác cần hoàn tác.',
@@ -130,7 +137,7 @@ export class ReviewUndoService {
       throw new ConflictException({ code: 'APPLICATION_UNDO_STATE_CONFLICT' });
     }
     assertReviewCanProceed(app, cycle, true);
-    const reason = dto.reason?.trim() || null;
+    const reason = dto?.reason?.trim() || null;
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
