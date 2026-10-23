@@ -205,14 +205,15 @@ export function StudentDocumentPreviewModal({
       </header>
 
       {/* Document Body */}
-      <div className="flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950">
+      <div className="kstn-student-doc-viewport flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950">
         <div
-          className="mx-auto flex justify-center"
+          className="kstn-student-doc-zoom-container mx-auto flex justify-center"
           style={{
             width: zoom > 1 ? `${Math.round(850 * zoom)}px` : '100%',
           }}
         >
           <div
+            className="kstn-student-doc-zoom-stage"
             style={{
               maxWidth: '100%',
               transform: `scale(${zoom})`,
@@ -270,7 +271,7 @@ export function StudentDocumentPreviewModal({
             min-height: 100% !important;
             margin: 0 !important;
             padding: 0 !important;
-            background: #ffffff !important;
+            background: transparent !important;
             overflow: visible !important;
             display: block !important;
           }
@@ -278,14 +279,20 @@ export function StudentDocumentPreviewModal({
           #student-document-preview-modal button {
             display: none !important;
           }
-          #student-document-preview-modal div {
-            overflow: visible !important;
-            max-height: none !important;
-            height: auto !important;
-            background: #ffffff !important;
-            padding: 0 !important;
+          .kstn-student-doc-viewport,
+          .kstn-student-doc-zoom-container,
+          .kstn-student-doc-zoom-stage {
+            position: static !important;
             margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            height: auto !important;
+            min-height: 0 !important;
             transform: none !important;
+            overflow: visible !important;
+            display: block !important;
+            background: transparent !important;
             box-shadow: none !important;
           }
           #student-document-preview-modal article,
