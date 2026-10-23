@@ -41,13 +41,22 @@ export class SystemConfigService {
    * Creates the default document first if not already initialized.
    */
   async updateConfig(dto: UpdateSystemConfigDto): Promise<SystemConfigDocument> {
+    const {
+      _id: _ignoredMongoId,
+      id: _ignoredId,
+      createdAt: _ignoredCreatedAt,
+      updatedAt: _ignoredUpdatedAt,
+      __v: _ignoredVersion,
+      ...updateData
+    } = dto as Record<string, unknown>;
+
     let config = await this.configModel.findOne().exec();
     if (!config) {
-      config = await this.configModel.create(dto);
+      config = await this.configModel.create(updateData);
       return config;
     }
 
-    Object.assign(config, dto);
+    Object.assign(config, updateData);
     await config.save();
     return config;
   }
