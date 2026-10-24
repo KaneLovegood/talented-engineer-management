@@ -133,14 +133,27 @@ function applyHeadConfig(config: SystemConfig) {
     applyFavicon(config.faviconUrl);
   }
 
+  const defaultSiteUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.fit.iuh.edu.vn').replace(
+    /\/$/,
+    '',
+  );
+  const siteUrl = config.canonicalUrl?.replace(/\/$/, '') || defaultSiteUrl;
+  const rawOg = config.ogImageUrl || '/login/logo.webp';
+  const fullOgImageUrl = rawOg.startsWith('http')
+    ? rawOg
+    : `${defaultSiteUrl}${rawOg.startsWith('/') ? '' : '/'}${rawOg}`;
+
   // 2. SEO & Open Graph Meta Tags
   updateMetaTag('name', 'description', config.metaDescription);
   updateMetaTag('name', 'keywords', config.metaKeywords);
   updateMetaTag('name', 'robots', config.robotsIndexing ? 'index, follow' : 'noindex, nofollow');
   updateMetaTag('property', 'og:title', config.ogTitle || config.metaTitle);
   updateMetaTag('property', 'og:description', config.ogDescription || config.metaDescription);
-  updateMetaTag('property', 'og:image', config.ogImageUrl);
-  updateMetaTag('property', 'og:url', config.canonicalUrl);
+  updateMetaTag('property', 'og:image', fullOgImageUrl);
+  updateMetaTag('property', 'og:url', siteUrl);
+  updateMetaTag('name', 'twitter:title', config.ogTitle || config.metaTitle);
+  updateMetaTag('name', 'twitter:description', config.ogDescription || config.metaDescription);
+  updateMetaTag('name', 'twitter:image', fullOgImageUrl);
 
   // 3. Canonical URL
   updateCanonicalLink(config.canonicalUrl);
