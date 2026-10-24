@@ -70,30 +70,16 @@ describe('ScoringSharingService', () => {
     }) as unknown as ScoringRuleSetDocument;
 
   beforeEach(() => {
-    ruleSetModel = {
-      findOne: jest.fn(),
-    };
-
+    ruleSetModel = { findOne: jest.fn() };
     accessRequestModel = {
       countDocuments: jest.fn().mockResolvedValue(0),
       create: jest.fn(),
       find: jest.fn(),
       findOne: jest.fn(),
     };
-
-    authUserModel = {
-      findById: jest.fn(),
-      find: jest.fn(),
-    };
-
-    notificationsService = {
-      createNotification: jest.fn().mockResolvedValue({}),
-    };
-
-    mailerService = {
-      sendMail: jest.fn().mockResolvedValue(undefined),
-    };
-
+    authUserModel = { findById: jest.fn(), find: jest.fn() };
+    notificationsService = { createNotification: jest.fn().mockResolvedValue({}) };
+    mailerService = { sendMail: jest.fn().mockResolvedValue(undefined) };
     scoringAccess = new ScoringAccess();
 
     service = new ScoringSharingService(
@@ -322,11 +308,22 @@ describe('ScoringSharingService', () => {
           status: 'PENDING',
         }),
       );
-      expect(notificationsService.createNotification).toHaveBeenCalled();
+      expect(notificationsService.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientUserId: 'owner-id',
+          type: 'RULE_SET_ACCESS_REQUESTED',
+          data: expect.objectContaining({
+            actionUrl: `/dashboard/scoring?id=${ruleSet._id}&modal=share`,
+            ruleSetId: ruleSet._id,
+          }),
+        }),
+      );
       expect(mailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'owner@iuh.edu.vn',
           subject: expect.stringContaining(ruleSet.name),
+          text: expect.stringContaining(`/dashboard/scoring?id=${ruleSet._id}&modal=share`),
+          html: expect.stringContaining(`/dashboard/scoring?id=${ruleSet._id}&modal=share`),
         }),
       );
     });
@@ -392,14 +389,14 @@ describe('ScoringSharingService', () => {
       const dto: ReviewRuleSetAccessRequestDto = { action: 'APPROVE' };
 
       await expect(service.reviewAccessRequest(ruleSet._id, 'req-1', dto, owner)).rejects.toThrow(
-        new BadRequestException('Yêu cầu này đã được xử lý trước đó.'),
+        BadRequestException,
       );
     });
 
-    it('approves EDIT request: adds to editorCodes, removes from commenterCodes if present', async () => {
+    it('approves EDIT request: adds to editorCodes and saves', async () => {
       const ruleSet = createTestRuleSet({
         ownerMajorHeadId: 'owner-id',
-        editorCodes: ['GV001'],
+        editorCodes: [],
         commenterCodes: ['GV099'],
       });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);

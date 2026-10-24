@@ -314,7 +314,7 @@ export class ScoringSharingService {
             title: template.title,
             message: template.message,
             data: {
-              actionUrl: `/dashboard/scoring?id=${ruleSetId}`,
+              actionUrl: `/dashboard/scoring?id=${ruleSetId}&modal=share`,
               ruleSetId,
               requestId: request._id ? request._id.toString() : undefined,
             },
@@ -329,8 +329,8 @@ export class ScoringSharingService {
             await this.mailerService.sendMail({
               to: ownerEmail,
               subject: `[KSTN] Yêu cầu quyền truy cập bộ tiêu chí: ${ruleSet.name}`,
-              text: `${template.message}\n${dto.note ? `Lời nhắn: "${dto.note}"\n` : ''}Đường dẫn: ${frontendUrl}/dashboard/scoring?id=${ruleSetId}`,
-              html: `<p>${template.message}</p>${dto.note ? `<p><strong>Lời nhắn:</strong> <em>${dto.note}</em></p>` : ''}<p><a href="${frontendUrl}/dashboard/scoring?id=${ruleSetId}">Xem và duyệt yêu cầu</a></p>`,
+              text: `${template.message}\n${dto.note ? `Lời nhắn: "${dto.note}"\n` : ''}Đường dẫn: ${frontendUrl}/dashboard/scoring?id=${ruleSetId}&modal=share`,
+              html: `<p>${template.message}</p>${dto.note ? `<p><strong>Lời nhắn:</strong> <em>${dto.note}</em></p>` : ''}<p><a href="${frontendUrl}/dashboard/scoring?id=${ruleSetId}&modal=share">Xem và duyệt yêu cầu</a></p>`,
             });
           } catch (mailErr) {
             this.logger.warn(`Failed to send email to owner: ${mailErr}`);

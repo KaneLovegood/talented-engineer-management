@@ -108,12 +108,14 @@ function versionStatusLabel(version: RuleSetVersion): string {
 function EvaluationCriteriaManageView({
   initialRuleSetId,
   initialVersionId,
+  initialOpenShare = false,
   onExit,
   onOpenReuse,
   isSystemTemplate = false,
 }: {
   initialRuleSetId?: string;
   initialVersionId?: string;
+  initialOpenShare?: boolean;
   onExit?: () => void;
   onOpenReuse?: (ruleSetId: string, versionId: string) => void;
   isSystemTemplate?: boolean;
@@ -139,7 +141,13 @@ function EvaluationCriteriaManageView({
     cycles: BlockingCycleInfo[];
   } | null>(null);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(Boolean(initialOpenShare));
+
+  useEffect(() => {
+    if (initialOpenShare) {
+      setIsShareModalOpen(true);
+    }
+  }, [initialOpenShare]);
   const [isRequestAccessOpen, setIsRequestAccessOpen] = useState(false);
 
   const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
@@ -1181,7 +1189,17 @@ function EvaluationCriteriaManageView({
           <ScoringRuleSetShareModal
             ruleSetId={selectedRuleSet.id}
             isOpen={isShareModalOpen}
-            onClose={() => setIsShareModalOpen(false)}
+            onClose={() => {
+              setIsShareModalOpen(false);
+              if (typeof window !== 'undefined') {
+                const url = new URL(window.location.href);
+                if (url.searchParams.has('modal') || url.searchParams.has('openShare')) {
+                  url.searchParams.delete('modal');
+                  url.searchParams.delete('openShare');
+                  window.history.replaceState({}, '', url.toString());
+                }
+              }
+            }}
             canManageSharing={Boolean(isOwner || user?.roleCodes.includes('SYSTEM_ADMINISTRATOR'))}
           />
           <RequestAccessDialog
@@ -1417,6 +1435,9 @@ export function ScoringCriteriaView() {
         key={`${route.ruleSetId}-${route.versionId ?? 'default'}`}
         initialRuleSetId={route.ruleSetId}
         initialVersionId={route.versionId}
+        initialOpenShare={
+          searchParams.get('modal') === 'share' || searchParams.get('openShare') === 'true'
+        }
         onOpenReuse={(ruleSetId, versionId) => {
           router.push(
             `/dashboard/scoring?action=reuse&ruleSetId=${encodeURIComponent(ruleSetId)}&versionId=${encodeURIComponent(versionId)}`,
@@ -1483,6 +1504,9 @@ export function ScoringCriteriaView() {
         key={`${route.ruleSetId}-${route.versionId ?? 'default'}`}
         initialRuleSetId={route.ruleSetId}
         initialVersionId={route.versionId}
+        initialOpenShare={
+          searchParams.get('modal') === 'share' || searchParams.get('openShare') === 'true'
+        }
         isSystemTemplate
         onOpenReuse={(ruleSetId, versionId) => {
           router.push(
