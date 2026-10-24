@@ -110,53 +110,55 @@ export function AppendixPreviewTab({ vm }: AppendixPreviewTabProps) {
                 border: '1px solid black',
                 fontSize: isLandscape ? '9.5pt' : '8pt',
                 lineHeight: '1.25',
+                overflowWrap: 'break-word',
                 tableLayout: 'fixed',
+                wordBreak: 'break-word',
               }}
             >
               <thead>
                 <tr className="text-center font-bold">
-                  <th style={{ border: '1px solid black', padding: '5px 3px', width: '4%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 2px', width: '4%' }}>
                     Stt
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 4px', width: '10%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 2px', width: '9%' }}>
                     MSSV
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 5px', width: '16%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 4px', width: '16%' }}>
                     Họ và tên
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 4px', width: '9%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 2px', width: '11%' }}>
                     Lớp
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 4px', width: '14%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 4px', width: '15%' }}>
                     Ngành/
                     <br />
                     Chuyên ngành
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 3px', width: '9%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 2px', width: '8%' }}>
                     Kết quả
                     <br />
                     học tập
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 3px', width: '10%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 2px', width: '9%' }}>
                     Chứng chỉ
                     <br />
                     ngoại ngữ
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 3px', width: '10%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 2px', width: '9%' }}>
                     Kết quả
                     <br />
                     rèn luyện
                     <br />
                     sinh viên
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 4px', width: '11%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 3px', width: '12%' }}>
                     Thành tích
                     <br />
                     học thuật,
                     <br />
                     nghiên cứu
                   </th>
-                  <th style={{ border: '1px solid black', padding: '5px 3px', width: '7%' }}>
+                  <th style={{ border: '1px solid black', padding: '5px 2px', width: '7%' }}>
                     Ghi
                     <br />
                     chú
@@ -168,53 +170,82 @@ export function AppendixPreviewTab({ vm }: AppendixPreviewTabProps) {
                   <tr key={row.id}>
                     <td
                       className="text-center font-medium"
-                      style={{ border: '1px solid black', padding: '5px 3px' }}
+                      style={{ border: '1px solid black', padding: '5px 2px' }}
                     >
                       {row.stt}
                     </td>
                     <td
                       className="text-center font-mono"
-                      style={{ border: '1px solid black', padding: '5px 4px' }}
+                      style={{ border: '1px solid black', padding: '5px 2px' }}
                     >
                       {row.studentCode}
                     </td>
                     <td
                       className="font-bold"
-                      style={{ border: '1px solid black', padding: '5px 5px' }}
+                      style={{
+                        border: '1px solid black',
+                        overflowWrap: 'break-word',
+                        padding: '5px 4px',
+                        wordBreak: 'break-word',
+                      }}
                     >
                       {row.name}
                     </td>
                     <td
-                      className="text-center"
-                      style={{ border: '1px solid black', padding: '5px 4px' }}
+                      className="text-center font-mono"
+                      style={{
+                        border: '1px solid black',
+                        fontSize: isLandscape ? '9pt' : '7.5pt',
+                        overflow: 'hidden',
+                        padding: '5px 2px',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                      title={row.className}
                     >
                       {row.className}
                     </td>
-                    <td style={{ border: '1px solid black', padding: '5px 4px' }}>{row.major}</td>
+                    <td
+                      style={{
+                        border: '1px solid black',
+                        overflowWrap: 'break-word',
+                        padding: '5px 4px',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {row.major}
+                    </td>
                     <td
                       className="text-center"
-                      style={{ border: '1px solid black', padding: '5px 3px' }}
+                      style={{ border: '1px solid black', padding: '5px 2px' }}
                     >
                       {row.academicScore || ''}
                     </td>
                     <td
                       className="text-center"
-                      style={{ border: '1px solid black', padding: '5px 3px' }}
+                      style={{ border: '1px solid black', padding: '5px 2px' }}
                     >
                       {row.languageCert || ''}
                     </td>
                     <td
                       className="text-center"
-                      style={{ border: '1px solid black', padding: '5px 3px' }}
+                      style={{ border: '1px solid black', padding: '5px 2px' }}
                     >
                       {row.conductScore || ''}
                     </td>
-                    <td style={{ border: '1px solid black', padding: '5px 4px' }}>
+                    <td
+                      style={{
+                        border: '1px solid black',
+                        overflowWrap: 'break-word',
+                        padding: '5px 3px',
+                        wordBreak: 'break-word',
+                      }}
+                    >
                       {row.researchAchievements || ''}
                     </td>
                     <td
                       className="text-center"
-                      style={{ border: '1px solid black', padding: '5px 3px' }}
+                      style={{ border: '1px solid black', padding: '5px 2px' }}
                     >
                       {row.note || ''}
                     </td>

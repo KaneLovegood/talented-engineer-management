@@ -480,7 +480,13 @@ export class ReviewerListQueryService {
       }
     }
 
-    return { applications, pagination };
+    const sanitizedApplications = applications.map((app: any) =>
+      !app.submittedAt && app.status === 'REJECTED'
+        ? { ...app, outcomeStatus: null, status: 'DRAFT' }
+        : app,
+    );
+
+    return { applications: sanitizedApplications, pagination };
   }
 
   getEmptyPage(): { hasMore: boolean; items: never[]; nextCursor: null; total: number } {
