@@ -333,6 +333,7 @@ export function AdmissionCycleApplicationsView() {
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
+            readyForClassIds={list.readyForClassIds}
             onQuickFinish={(appId) => quickFinishMutation.mutate(appId)}
             onQuickReopen={(appId) => quickReopenMutation.mutate(appId)}
             quickFinishAppId={

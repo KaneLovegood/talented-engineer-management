@@ -8,6 +8,48 @@ export interface ExportPdfResult {
 }
 
 /**
+ * Kiểm tra xem một vùng cắt canvas có thực sự chứa nội dung (chữ, nét kẻ)
+ * hay chỉ là phần lề/đệm trắng thừa.
+ */
+function isCanvasRegionBlank(canvas: HTMLCanvasElement, startY: number, height: number): boolean {
+  if (height <= 40) {
+    return true;
+  }
+  try {
+    const sampleWidth = Math.min(canvas.width, 400);
+    const sampleHeight = Math.min(height, 200);
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = sampleWidth;
+    tempCanvas.height = sampleHeight;
+    const tempCtx = tempCanvas.getContext('2d');
+    if (!tempCtx) {
+      return false;
+    }
+
+    tempCtx.drawImage(canvas, 0, startY, canvas.width, height, 0, 0, sampleWidth, sampleHeight);
+    const imgData = tempCtx.getImageData(0, 0, sampleWidth, sampleHeight).data;
+
+    let nonWhitePixels = 0;
+    for (let i = 0; i < imgData.length; i += 16) {
+      const r = imgData[i];
+      const g = imgData[i + 1];
+      const b = imgData[i + 2];
+      const a = imgData[i + 3];
+
+      if (a > 30 && (r < 240 || g < 240 || b < 240)) {
+        nonWhitePixels++;
+        if (nonWhitePixels > 20) {
+          return false;
+        }
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Xuất tài liệu Đơn xét tuyển và Lộ trình học tập sang định dạng PDF chuẩn A4.
  * Tự động phân trang cho từng tài liệu (Đơn đăng ký -> Lộ trình học tập).
  */
@@ -100,13 +142,26 @@ export async function exportApplicationAndStudyPlanPdf(
           clonedEl.style.setProperty('width', '794px', 'important');
           clonedEl.style.setProperty('max-width', '794px', 'important');
           clonedEl.style.setProperty('min-width', '794px', 'important');
+          clonedEl.style.setProperty('min-height', 'auto', 'important');
+          clonedEl.style.setProperty('height', 'auto', 'important');
           clonedEl.style.setProperty('box-sizing', 'border-box', 'important');
           clonedEl.style.setProperty('background-color', '#ffffff', 'important');
           clonedEl.style.setProperty('border', 'none', 'important');
           clonedEl.style.setProperty('box-shadow', 'none', 'important');
           clonedEl.style.setProperty('outline', 'none', 'important');
           clonedEl.style.setProperty('margin', '0', 'important');
-          clonedEl.style.setProperty('padding', '36px 48px 30px 48px', 'important');
+          clonedEl.style.setProperty('padding', '28px 40px 24px 40px', 'important');
+
+          // Đảm bảo cả các phần tử con article / preview bên trong cũng được bỏ min-height 1123px và shadow
+          const articles = clonedDoc.querySelectorAll<HTMLElement>(
+            '#kstn-application-letter, #kstn-study-plan-document, #kstn-export-full-letter, #kstn-export-reviewer-letter, #kstn-export-reviewer-plan, article.kstn-a4-paper, article',
+          );
+          articles.forEach((art) => {
+            art.style.setProperty('min-height', 'auto', 'important');
+            art.style.setProperty('height', 'auto', 'important');
+            art.style.setProperty('box-shadow', 'none', 'important');
+            art.style.setProperty('padding', '28px 40px 24px 40px', 'important');
+          });
 
           // 3. Chuyển đổi các thẻ span đường kẻ chấm dot-leader (border-dotted) thành các chấm ký tự text thực
           const dottedSpans = clonedDoc.querySelectorAll(
@@ -135,8 +190,9 @@ export async function exportApplicationAndStudyPlanPdf(
         },
       });
 
-      // Trường hợp 1: Nội dung vừa vặn trên 1 trang A4 (dung sai nhẹ 5% để không vô tình tách trang)
-      if (canvas.height <= A4_PIXEL_HEIGHT * 1.05) {
+      // Trường hợp 1: Nội dung vừa vặn trên 1 trang A4 hoặc chỉ vượt nhẹ
+      // (dung sai lên tới 15% -> scale co nhẹ để trọn vẹn 1 trang, không tách trang rỗng)
+      if (canvas.height <= A4_PIXEL_HEIGHT * 1.15) {
         if (!isFirstPage) {
           pdf.addPage('a4', 'portrait');
         } else {
@@ -150,7 +206,25 @@ export async function exportApplicationAndStudyPlanPdf(
         if (a4Ctx) {
           a4Ctx.fillStyle = '#ffffff';
           a4Ctx.fillRect(0, 0, A4_PIXEL_WIDTH, A4_PIXEL_HEIGHT);
-          a4Ctx.drawImage(canvas, 0, 0, A4_PIXEL_WIDTH, Math.min(canvas.height, A4_PIXEL_HEIGHT));
+
+          if (canvas.height <= A4_PIXEL_HEIGHT) {
+            a4Ctx.drawImage(canvas, 0, 0, A4_PIXEL_WIDTH, canvas.height);
+          } else {
+            const scale = A4_PIXEL_HEIGHT / canvas.height;
+            const drawWidth = A4_PIXEL_WIDTH * scale;
+            const offsetX = (A4_PIXEL_WIDTH - drawWidth) / 2;
+            a4Ctx.drawImage(
+              canvas,
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+              offsetX,
+              0,
+              drawWidth,
+              A4_PIXEL_HEIGHT,
+            );
+          }
         }
         const pageData = a4Canvas.toDataURL('image/jpeg', 0.98);
         pdf.addImage(pageData, 'JPEG', 0, 0, A4_WIDTH_MM, A4_HEIGHT_MM);
@@ -159,6 +233,19 @@ export async function exportApplicationAndStudyPlanPdf(
       else {
         const totalPages = Math.ceil(canvas.height / A4_PIXEL_HEIGHT);
         for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+          const sourceY = pageIdx * A4_PIXEL_HEIGHT;
+          const sourceH = Math.min(A4_PIXEL_HEIGHT, canvas.height - sourceY);
+
+          // Nếu là trang cuối cùng (từ trang 2 trở đi) và phần dư quá bé hoặc vùng ảnh hoàn toàn trắng, bỏ qua
+          if (pageIdx > 0 && pageIdx === totalPages - 1) {
+            if (
+              sourceH <= A4_PIXEL_HEIGHT * 0.05 ||
+              isCanvasRegionBlank(canvas, sourceY, sourceH)
+            ) {
+              continue;
+            }
+          }
+
           if (!isFirstPage) {
             pdf.addPage('a4', 'portrait');
           } else {
@@ -172,8 +259,6 @@ export async function exportApplicationAndStudyPlanPdf(
           if (pageCtx) {
             pageCtx.fillStyle = '#ffffff';
             pageCtx.fillRect(0, 0, A4_PIXEL_WIDTH, A4_PIXEL_HEIGHT);
-            const sourceY = pageIdx * A4_PIXEL_HEIGHT;
-            const sourceH = Math.min(A4_PIXEL_HEIGHT, canvas.height - sourceY);
             pageCtx.drawImage(
               canvas,
               0,

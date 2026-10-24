@@ -9,6 +9,7 @@ import {
   type DecideCycleProposalDto,
   type ForwardCycleProposalDto,
   RectorDecisionAction,
+  type ReturnCycleProposalResultDto,
   type SubmitCycleProposalDto,
 } from '../dto/cycle-proposal.dto';
 import type { CycleAccess } from './cycle-access';
@@ -239,11 +240,11 @@ export class CycleProposalWorkflow {
       });
     }
 
-    const updateFields: Record<string, any> = {
-      'proposal.status': isApprove ? 'APPROVED_BY_RECTOR' : 'REJECTED',
-    };
+    const updateFields: Record<string, any> = {};
 
     if (isLeadership) {
+      updateFields['proposal.status'] = 'WAITING_ACADEMIC_AFFAIRS_RETURN';
+      updateFields['proposal.rectorDecision'] = isApprove ? 'APPROVED' : 'REJECTED';
       updateFields['proposal.rectorReviewedByUserId'] = user.id;
       updateFields['proposal.rectorReviewedAt'] = new Date();
       updateFields['proposal.rectorNotes'] = dto.notes?.trim() || null;
@@ -255,6 +256,7 @@ export class CycleProposalWorkflow {
         updateFields['proposal.rectorSignerName'] = dto.signerName?.trim() || 'Hiệu trưởng';
       }
     } else if (isAcademicAffairs) {
+      updateFields['proposal.status'] = 'REJECTED';
       updateFields['proposal.academicAffairsReviewedByUserId'] = user.id;
       updateFields['proposal.academicAffairsReviewedAt'] = new Date();
       updateFields['proposal.academicAffairsNotes'] = dto.notes?.trim() || null;
@@ -281,15 +283,90 @@ export class CycleProposalWorkflow {
     } finally {
       await session.endSession();
     }
-    if (isApprove && this.notificationsService) {
+    if (isLeadership && this.notificationsService) {
       this.notificationsService
-        .notifyProposalApprovedByRector(cycleId, dto.decisionNo!.trim(), dto.notes)
+        .notifyProposalDecidedByRectorToAcademicAffairs(
+          cycleId,
+          isApprove ? 'APPROVED' : 'REJECTED',
+          isApprove ? dto.decisionNo!.trim() : undefined,
+          dto.notes,
+        )
         .catch(() => {});
-    } else if (!isApprove && this.notificationsService) {
+    } else if (isAcademicAffairs && !isApprove && this.notificationsService) {
       this.notificationsService
         .notifyProposalRejected(cycleId, user.name, dto.notes)
         .catch(() => {});
     }
+    return this.proposalRead.getCycleProposal(user, cycleId);
+  }
+
+  async returnCycleProposalResult(
+    user: AuthUser,
+    cycleId: string,
+    dto: ReturnCycleProposalResultDto,
+  ) {
+    const cycle = await this.access.requireCycleInReadScope(user, cycleId);
+    const canReturn =
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      Boolean(user.permissions?.includes('PROGRAM_APPROVE'));
+    if (!canReturn) {
+      throw new ForbiddenException(
+        'Chỉ đại diện Phòng Đào tạo mới có quyền trả kết quả cho đơn vị.',
+      );
+    }
+    if (cycle.proposal?.status !== 'WAITING_ACADEMIC_AFFAIRS_RETURN') {
+      throw new BadRequestException({
+        code: 'INVALID_PROPOSAL_STATUS',
+        message:
+          'Dự thảo phải ở trạng thái Ban Giám hiệu đã có ý kiến và đang chờ Phòng Đào tạo trả kết quả.',
+      });
+    }
+
+    const rectorDecision = cycle.proposal?.rectorDecision;
+    const isApproved = rectorDecision === 'APPROVED';
+    const finalStatus = isApproved ? 'APPROVED_BY_RECTOR' : 'REJECTED';
+
+    const updateFields: Record<string, any> = {
+      'proposal.status': finalStatus,
+      'proposal.academicAffairsReturnedByUserId': user.id,
+      'proposal.academicAffairsReturnedAt': new Date(),
+      'proposal.academicAffairsReturnNotes': dto.notes?.trim() || null,
+    };
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await this.cycleModel.findByIdAndUpdate(
+          cycleId,
+          { $set: updateFields },
+          { returnDocument: 'after', session },
+        );
+        await this.audit.createAudit(
+          user,
+          'RETURN_PROPOSAL_RESULT',
+          cycleId,
+          mapCycle(cycle),
+          updated,
+          dto.notes || null,
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (this.notificationsService) {
+      this.notificationsService
+        .notifyProposalResultReturnedToCoordinator(
+          cycleId,
+          isApproved ? 'APPROVED' : 'REJECTED',
+          dto.notes?.trim() || null,
+          cycle.proposal?.rectorDecisionNo || undefined,
+        )
+        .catch(() => {});
+    }
+
     return this.proposalRead.getCycleProposal(user, cycleId);
   }
 

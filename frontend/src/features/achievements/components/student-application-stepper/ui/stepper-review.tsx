@@ -32,7 +32,7 @@ interface StepperReviewProps {
   isViewingSubmitted: boolean;
   onCancelEdit: () => void;
   onEditSubmitted: () => void;
-  onExportPdf: () => void;
+  onExportPdf: (doc?: 'LETTER' | 'STUDY_PLAN') => void;
   onPreviewDocChange: (doc: 'LETTER' | 'STUDY_PLAN') => void;
   onShowSavedPdf: () => void;
   onToggleExplicit: (id: string) => void;
@@ -230,8 +230,13 @@ export function StepperReview({
             type="button"
             variant="outline"
             size="sm"
-            onClick={onExportPdf}
+            onClick={() => onExportPdf(previewDoc)}
             disabled={isExportingPdf}
+            title={
+              previewDoc === 'LETTER'
+                ? 'Tải xuống tệp PDF đơn xin xét tuyển'
+                : 'Tải xuống tệp PDF kế hoạch học tập'
+            }
             className="h-8 cursor-pointer border-slate-200 text-xs font-semibold text-slate-700 hover:bg-white"
           >
             {isExportingPdf ? (
@@ -239,7 +244,7 @@ export function StepperReview({
             ) : (
               <Download className="text-accent mr-1.5 size-3.5" />
             )}
-            Tải PDF
+            {previewDoc === 'LETTER' ? 'Tải PDF đơn xét tuyển' : 'Tải PDF kế hoạch học tập'}
           </Button>
 
           {application?.applicationPdfFileId && (

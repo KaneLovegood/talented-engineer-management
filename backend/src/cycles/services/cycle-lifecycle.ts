@@ -15,7 +15,6 @@ import {
   EARLY_END_DECISION_REASON,
   isRosterCycleType,
   PENDING_SUBMITTED_APPLICATION_STATUSES,
-  UNDECIDED_APPLICATION_STATUSES,
 } from '../cycle-type';
 import type { UpdateCycleDto } from '../dto/update-cycle.dto';
 import type { CycleAccess } from './cycle-access';
@@ -333,9 +332,7 @@ export class CycleLifecycle {
     session: ClientSession,
     actorUserId?: string,
   ) {
-    const statusesToReject = isRosterCycleType(cycle.type)
-      ? UNDECIDED_APPLICATION_STATUSES
-      : PENDING_SUBMITTED_APPLICATION_STATUSES;
+    const statusesToReject = PENDING_SUBMITTED_APPLICATION_STATUSES;
     await this.applicationModel.updateMany(
       { evaluationCycleId: cycle._id, status: { $in: statusesToReject } },
       { $set: { decisionReason: EARLY_END_DECISION_REASON, status: 'REJECTED' } },

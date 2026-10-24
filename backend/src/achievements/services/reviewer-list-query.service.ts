@@ -5,6 +5,7 @@ import { Model, Types } from 'mongoose';
 import { ADMIN_ROLE_CODES } from '../../auth/admin-roles.constants';
 import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
+import { EARLY_END_DECISION_REASON } from '../../cycles/cycle-type';
 import {
   attrSortValueOf,
   compareSortValues,
@@ -84,17 +85,22 @@ export class ReviewerListQueryService {
     // Nhóm theo tab hoặc trạng thái quyết định
     const decided = DECIDED_APPLICATION_STATUSES;
     if (query.decisionGroup === 'UNSUBMITTED') {
-      filter.status = 'DRAFT';
+      filter.$or = [
+        { status: 'DRAFT' },
+        { status: 'REJECTED', submittedAt: null, decisionReason: EARLY_END_DECISION_REASON },
+      ];
     } else if (query.status === 'DRAFT') {
       return { kind: 'empty-list' };
     } else if (query.decisionGroup === 'DECIDED') {
       filter.status = { $in: decided };
+      filter.$nor = [{ submittedAt: null, decisionReason: EARLY_END_DECISION_REASON }];
     } else if (query.decisionGroup === 'PENDING') {
       filter.status = { $nin: [...decided, 'DRAFT'] };
     } else if (query.status) {
       filter.status = query.status;
     } else {
       filter.status = { $ne: 'DRAFT' };
+      filter.$nor = [{ submittedAt: null, decisionReason: EARLY_END_DECISION_REASON }];
     }
 
     if (query.submissionMethod === 'ONLINE' || query.submissionMethod === 'PAPER') {

@@ -22,6 +22,7 @@ import { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query
 import {
   DecideCycleProposalDto,
   ForwardCycleProposalDto,
+  ReturnCycleProposalResultDto,
   SubmitCycleProposalDto,
 } from './dto/cycle-proposal.dto';
 import { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
@@ -217,6 +218,16 @@ export class ProgramCyclesController {
     @Body() dto: DecideCycleProposalDto,
   ) {
     return this.cyclesService.decideCycleProposalByRector(user, id, dto);
+  }
+
+  @Post(':id/proposal/return-result')
+  @RequireAnyPermission('PROGRAM_CYCLE_APPROVE', 'PROGRAM_APPROVE')
+  returnProposalResult(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: ReturnCycleProposalResultDto,
+  ) {
+    return this.cyclesService.returnCycleProposalResult(user, id, dto);
   }
 
   @Post(':id/proposal/publish')

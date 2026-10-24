@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import React, { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import type { StudyPlanData, StudyPlanItem } from '@/features/achievements/types/achievement.types';
 import { formatStudyPlanTimeRange } from '@/features/achievements/utils/study-plan-date';
 
@@ -283,28 +284,26 @@ export function StudyPlanForm({
                                 <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
                                   Từ ngày
                                 </label>
-                                <input
-                                  type="date"
+                                <DateInput
+                                  size="sm"
                                   max={item.endDate || undefined}
                                   value={item.startDate || ''}
-                                  onChange={(e) =>
-                                    handleItemChange(index, 'startDate', e.target.value)
-                                  }
-                                  className="focus:border-accent focus:ring-accent/15 h-7 w-full rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-900 transition outline-none hover:border-slate-300 focus:ring-1"
+                                  onChange={(val) => handleItemChange(index, 'startDate', val)}
+                                  placeholder="dd/mm/yyyy"
+                                  className="border-slate-200 bg-white hover:border-slate-300"
                                 />
                               </div>
                               <div>
                                 <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
                                   Đến ngày
                                 </label>
-                                <input
-                                  type="date"
+                                <DateInput
+                                  size="sm"
                                   min={item.startDate || undefined}
                                   value={item.endDate || ''}
-                                  onChange={(e) =>
-                                    handleItemChange(index, 'endDate', e.target.value)
-                                  }
-                                  className="focus:border-accent focus:ring-accent/15 h-7 w-full rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-900 transition outline-none hover:border-slate-300 focus:ring-1"
+                                  onChange={(val) => handleItemChange(index, 'endDate', val)}
+                                  placeholder="dd/mm/yyyy"
+                                  className="border-slate-200 bg-white hover:border-slate-300"
                                 />
                               </div>
                               {hasDateError && (

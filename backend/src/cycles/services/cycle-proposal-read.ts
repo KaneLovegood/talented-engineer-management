@@ -60,6 +60,7 @@ export class CycleProposalRead {
     const userIdsToFetch = [
       cycle.proposal?.proposedByUserId,
       cycle.proposal?.academicAffairsReviewedByUserId,
+      cycle.proposal?.academicAffairsReturnedByUserId,
       cycle.proposal?.rectorReviewedByUserId,
       cycle.proposal?.publishedByUserId,
     ].filter((id): id is string => typeof id === 'string' && id.length > 0);
@@ -404,6 +405,7 @@ export class CycleProposalRead {
           : null,
         academicAffairsNotes: proposal.academicAffairsNotes || null,
 
+        rectorDecision: proposal.rectorDecision || null,
         rectorReviewedAt: proposal.rectorReviewedAt
           ? new Date(proposal.rectorReviewedAt).toISOString()
           : null,
@@ -416,6 +418,14 @@ export class CycleProposalRead {
           ? new Date(proposal.rectorDecisionDate).toISOString()
           : null,
         rectorSignerName: proposal.rectorSignerName || 'Hiệu trưởng',
+
+        academicAffairsReturnedAt: proposal.academicAffairsReturnedAt
+          ? new Date(proposal.academicAffairsReturnedAt).toISOString()
+          : null,
+        academicAffairsReturnedBy: proposal.academicAffairsReturnedByUserId
+          ? staffMap.get(proposal.academicAffairsReturnedByUserId) || null
+          : null,
+        academicAffairsReturnNotes: proposal.academicAffairsReturnNotes || null,
 
         publishedAt: proposal.publishedAt ? new Date(proposal.publishedAt).toISOString() : null,
         publishedBy: proposal.publishedByUserId

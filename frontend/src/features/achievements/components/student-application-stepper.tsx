@@ -370,7 +370,7 @@ export function StudentApplicationStepper({
                     dispatch({ step: 2, type: 'step' });
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  onExportPdf={() => void submit.handleExportPdf()}
+                  onExportPdf={(doc) => void submit.handleExportPdf(doc ?? previewDoc)}
                   onPreviewDocChange={setPreviewDoc}
                   onShowSavedPdf={handleShowSavedPdf}
                   onToggleExplicit={(id) =>

@@ -753,6 +753,98 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
+  async notifyProposalDecidedByRectorToAcademicAffairs(
+    cycleId: string,
+    rectorDecision: 'APPROVED' | 'REJECTED',
+    decisionNo?: string,
+    notes?: string | null,
+  ): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    const recipientUserIds = await this.findAcademicAffairsUserIds();
+    const template = NotificationTemplates.cycleProposalDecidedByRectorToAcademicAffairs(
+      cycle.name,
+      rectorDecision,
+      decisionNo,
+    );
+    for (const userId of recipientUserIds) {
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            decisionNo,
+            notes,
+            programId: cycle.programId,
+            programName: program?.name,
+            rectorDecision,
+          },
+          message: template.message,
+          recipientUserId: userId,
+          title: template.title,
+          type: 'CYCLE_PROPOSAL_DECIDED_BY_RECTOR',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send proposal decided notification to academic affairs user ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
+  async notifyProposalResultReturnedToCoordinator(
+    cycleId: string,
+    decision: 'APPROVED' | 'REJECTED',
+    returnNotes?: string | null,
+    decisionNo?: string,
+  ): Promise<void> {
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    if (!program) {
+      return;
+    }
+    const reviewerUserIds = await this.findCoordinatorUserIds(cycle as any, program as any);
+    const template = NotificationTemplates.cycleProposalResultReturned(
+      cycle.name,
+      decision,
+      decisionNo,
+      returnNotes,
+    );
+    for (const userId of reviewerUserIds) {
+      try {
+        await this.createNotification({
+          channel: 'BOTH',
+          data: {
+            cycleId,
+            cycleName: cycle.name,
+            decision,
+            decisionNo,
+            notes: returnNotes,
+            programId: cycle.programId,
+            programName: program.name,
+          },
+          message: template.message,
+          recipientUserId: userId,
+          title: template.title,
+          type: 'CYCLE_PROPOSAL_RESULT_RETURNED',
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send proposal result returned notification to reviewer ${userId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+  }
+
   async notifyProposalPublishedToStudents(cycleId: string): Promise<void> {
     const cycle = await this.cycleModel.findById(cycleId).lean().exec();
     if (!cycle) {
