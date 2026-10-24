@@ -25,7 +25,7 @@ export async function exportClassAppendixPdf(
     throw new Error('Không tìm thấy nội dung để xuất PDF.');
   }
 
-  const orientation = options.orientation ?? 'landscape';
+  const orientation = options.orientation ?? 'portrait';
   const isLandscape = orientation === 'landscape';
 
   // Kích thước chuẩn khổ in A4 theo mm (Portrait: 210x297, Landscape: 297x210)
