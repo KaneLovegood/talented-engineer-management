@@ -46,10 +46,11 @@ export class ScoringVersions {
   async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
     const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
     const versions = await this.versionModel
       .find({
         scoringRuleSetId: ruleSetId,
-        ...(!canManage ? { status: 'PUBLISHED' } : {}),
+        ...(!canManage && !canCollaborate ? { status: 'PUBLISHED' } : {}),
       })
       .sort({ versionNumber: -1 })
       .lean()
@@ -257,7 +258,8 @@ export class ScoringVersions {
     }
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);
     const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
-    if (!canManage && version.status !== 'PUBLISHED') {
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    if (!canManage && !canCollaborate && version.status !== 'PUBLISHED') {
       throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
     }
     return this.loadCriteria(versionId);

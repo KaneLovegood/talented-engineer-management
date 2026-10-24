@@ -746,13 +746,6 @@ export function ScoringCriteriaManagerList({
                 >
                   Phiên bản {renderSortIcon('version')}
                 </th>
-                <th
-                  scope="col"
-                  onClick={() => handleSort('status')}
-                  className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                >
-                  Trạng thái {renderSortIcon('status')}
-                </th>
                 <th scope="col" className="w-32 px-4 py-3 text-right">
                   Thao tác
                 </th>
@@ -760,10 +753,10 @@ export function ScoringCriteriaManagerList({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <TableRowsSkeleton columns={8} rows={5} />
+                <TableRowsSkeleton columns={7} rows={5} />
               ) : visibleRuleSets.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-10 text-center">
+                  <td colSpan={7} className="p-10 text-center">
                     <BookOpenCheck aria-hidden="true" className="text-accent mx-auto size-10" />
                     <h3 className="mt-3 text-base font-semibold text-slate-800">
                       {rawRuleSets.length > 0
@@ -811,7 +804,7 @@ export function ScoringCriteriaManagerList({
                   return (
                     <tr
                       key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
-                      className="bg-surface"
+                      className="bg-surface transition-colors hover:bg-slate-50/70"
                     >
                       {/* STT */}
                       <td className="px-4 py-3 text-center text-xs text-slate-400">
@@ -827,13 +820,26 @@ export function ScoringCriteriaManagerList({
 
                       {/* Tên bộ tiêu chí */}
                       <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                          className="hover:text-accent cursor-pointer text-left font-semibold text-slate-900 transition-colors hover:underline"
-                        >
-                          {ruleSet.name}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`size-1.5 shrink-0 rounded-full ${
+                              status === 'PUBLISHED'
+                                ? 'animate-pulse bg-emerald-500'
+                                : status === 'DRAFT'
+                                  ? 'bg-amber-500'
+                                  : 'bg-slate-400'
+                            }`}
+                            title={ruleSetStatusLabel(status)}
+                            aria-label={ruleSetStatusLabel(status)}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                            className="hover:text-accent cursor-pointer text-left font-semibold text-slate-900 transition-colors hover:underline"
+                          >
+                            {ruleSet.name}
+                          </button>
+                        </div>
                       </td>
 
                       {/* Ngành / Khoa */}
@@ -862,23 +868,6 @@ export function ScoringCriteriaManagerList({
                         </span>
                       </td>
 
-                      {/* Trạng thái */}
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700">
-                          <span
-                            className={`size-1.5 rounded-full ${
-                              status === 'PUBLISHED'
-                                ? 'animate-pulse bg-emerald-500'
-                                : status === 'DRAFT'
-                                  ? 'bg-amber-500'
-                                  : 'bg-rose-500'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          {ruleSetStatusLabel(status)}
-                        </span>
-                      </td>
-
                       {/* Thao tác */}
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end">
@@ -898,7 +887,8 @@ export function ScoringCriteriaManagerList({
                                 Xem chi tiết
                               </DropdownMenuItem>
 
-                              {ruleSet.isManageable !== false && canManage ? (
+                              {ruleSet.isManageable !== false &&
+                              (canManage || ruleSet.isManageable) ? (
                                 <DropdownMenuItem
                                   onClick={() => {
                                     if (needsNewVersionToEdit) {
@@ -950,7 +940,9 @@ export function ScoringCriteriaManagerList({
                                 </>
                               ) : null}
 
-                              {latestVersion && ruleSet.isManageable !== false && canDelete ? (
+                              {latestVersion &&
+                              ruleSet.isManageable !== false &&
+                              (canDelete || ruleSet.isManageable) ? (
                                 <>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem

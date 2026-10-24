@@ -21,12 +21,12 @@ const TEMPLATE_KIND_LABELS: Record<string, { label: string; className: string }>
     className: 'bg-sky-50 text-sky-700',
   },
   PROMOTION: {
-    label: 'Xét chuyển giai đoạn',
-    className: 'bg-purple-50 text-purple-700',
+    label: 'Xét học tiếp',
+    className: 'bg-sky-50 text-sky-700',
   },
   COMPLETION: {
     label: 'Xét tốt nghiệp',
-    className: 'bg-amber-50 text-amber-700',
+    className: 'bg-sky-50 text-sky-700',
   },
 };
 

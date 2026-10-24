@@ -72,6 +72,21 @@ export class ScoringRuleSetEntity {
   @Prop({ default: [], index: true, type: [String] })
   allowedCoordinatorIds!: string[];
 
+  @Prop({ default: [], index: true, type: [String] })
+  editorCodes!: string[];
+
+  @Prop({ default: [], index: true, type: [String] })
+  commenterCodes!: string[];
+
+  @Prop({ default: [], index: true, type: [String] })
+  viewerCodes!: string[];
+
+  @Prop({ default: false, type: Boolean })
+  canAnyoneEdit!: boolean;
+
+  @Prop({ default: false, type: Boolean })
+  canAnyoneComment!: boolean;
+
   @Prop({ default: null, type: Object })
   applicationFormTemplate!: Record<string, unknown> | null;
 

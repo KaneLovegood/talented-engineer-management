@@ -134,20 +134,25 @@ export class ApplicationLookupService {
       });
     }
     if (isRosterCycleType(cycle.type)) {
-      // Promotion/completion rosters are fixed when the cycle opens: only the
-      // students on that list may open or submit a profile, and only through the
-      // application row created for their own enrollment.
       const rosterApplication = await this.findCurrentApplication(cycle._id, user.id, {
         select: { _id: 1, enrollmentId: 1 },
       });
-      const enrollment = rosterApplication?.enrollmentId
-        ? await this.programEnrollmentModel
-            .findOne({ _id: rosterApplication.enrollmentId, studentId: user.id })
-            .select({ _id: 1 })
-            .lean()
-            .exec()
-        : null;
-      if (!rosterApplication || !enrollment) {
+      if (rosterApplication?.enrollmentId) {
+        const enrollment = await this.programEnrollmentModel
+          .findOne({ _id: rosterApplication.enrollmentId, studentId: user.id })
+          .select({ _id: 1 })
+          .lean()
+          .exec();
+        if (enrollment) {
+          return cycle;
+        }
+      }
+      const activeEnrollment = await this.programEnrollmentModel
+        .findOne({ programId: cycle.programId, studentId: user.id, status: 'ACTIVE' })
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+      if (!activeEnrollment) {
         throw new ForbiddenException({
           code: 'CYCLE_NOT_IN_ROSTER',
           message: 'Bạn không thuộc danh sách xét duyệt của đợt này.',
@@ -401,6 +406,19 @@ export class ApplicationLookupService {
           .lean()
           .exec()
       : null;
+    let inRoster = Boolean(rosterApplication);
+    if (!inRoster) {
+      const activeEnrollment = await this.programEnrollmentModel
+        .findOne({
+          programId: cycle.programId,
+          studentId: user.id,
+          status: 'ACTIVE',
+        })
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+      inRoster = Boolean(activeEnrollment);
+    }
     return resolveApplicationEligibility({
       cycleOpen,
       cycleType: cycle.type,
@@ -413,7 +431,7 @@ export class ApplicationLookupService {
       hasSubmittableApplication: Boolean(
         application && canSubmitApplication(application) && cycleOpen,
       ),
-      inRoster: Boolean(rosterApplication),
+      inRoster,
       programEligible: true,
     });
   }

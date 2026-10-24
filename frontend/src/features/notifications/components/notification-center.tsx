@@ -181,6 +181,21 @@ export function NotificationBell() {
           ? `/dashboard/final-results?cycleId=${encodeURIComponent(String(notif.data.cycleId))}`
           : '/dashboard/final-results',
       );
+    } else if (notif.type === 'RULE_SET_ACCESS_REQUESTED') {
+      const ruleSetId = notif.data?.ruleSetId ? String(notif.data.ruleSetId) : null;
+      if (ruleSetId) {
+        router.push(`/dashboard/scoring?id=${encodeURIComponent(ruleSetId)}&modal=share`);
+      } else if (notif.data?.actionUrl) {
+        const url = String(notif.data.actionUrl);
+        const separator = url.includes('?') ? '&' : '?';
+        router.push(url.includes('modal=') ? url : `${url}${separator}modal=share`);
+      } else {
+        router.push('/dashboard/scoring');
+      }
+    } else if (notif.data?.actionUrl) {
+      router.push(String(notif.data.actionUrl));
+    } else if (notif.data?.ruleSetId) {
+      router.push(`/dashboard/scoring?id=${encodeURIComponent(String(notif.data.ruleSetId))}`);
     } else if (notif.data?.cycleId) {
       router.push(`/dashboard/admission-cycles/${notif.data.cycleId}`);
     }

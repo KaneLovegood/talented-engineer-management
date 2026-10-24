@@ -541,5 +541,40 @@ describe('AuthorizationEngineService', () => {
       expect(perms).toContain('USER_READ');
       expect(perms).toContain('ROLE_UPDATE');
     });
+
+    it('always includes ROLE_BASE_PERMISSIONS for system role KSTN_PROGRAM_COORDINATOR even if DB permissions are stale', async () => {
+      const user: AuthUser = {
+        id: 'coord-user',
+        name: 'Coordinator User',
+        email: 'kstn-coordinator.demo@iuh.edu.vn',
+        institutionalCode: 'COORD01',
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+        facultyCodes: ['FIT'],
+        majorCodes: ['SE'],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            {
+              code: 'KSTN_PROGRAM_COORDINATOR',
+              isSystem: true,
+              permissionsConfigured: true,
+              permissionsMigratedAt: new Date(),
+              permissions: [{ permissionCode: 'PROGRAM_READ', scope: 'MAJOR', scopes: ['MAJOR'] }],
+            },
+          ]),
+        }),
+      });
+
+      const perms = await service.resolveBasePermissions(user);
+
+      expect(perms).toContain('PROGRAM_READ');
+      expect(perms).toContain('CRITERIA_CREATE');
+      expect(perms).toContain('CRITERIA_UPDATE');
+      expect(perms).toContain('CRITERIA_DELETE');
+    });
   });
 });

@@ -1,17 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ExternalLink,
-  Lightbulb,
-  LoaderCircle,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Users,
-  X,
-} from 'lucide-react';
+import { Lightbulb, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
@@ -28,7 +18,6 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createProgram } from '@/features/programs/api/programs.api';
 import {
@@ -39,6 +28,8 @@ import type { MajorOption } from '@/features/programs/types/programs.types';
 import { deriveProgramSuggestions } from '@/features/programs/utils/program-sync-suggestions';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+
+import { ProgramCreateClassesCard } from './program-create-classes-card';
 
 function deriveClassCodePrefix(majorName?: string): string {
   if (!majorName) {
@@ -521,430 +512,283 @@ export function ProgramCreateView() {
           subtitle="Khai báo thông tin, chỉ tiêu cho chương trình Kỹ sư Tài năng"
         />
 
-        {/* 2-Column Balanced Minimalist Form */}
-        <form onSubmit={handleSubmit} className="mt-5">
-          <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
-            {/* Left Column: Thông tin chương trình (7 cols) */}
-            <div className="flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 lg:col-span-7">
-              <div className="flex flex-1 flex-col justify-between gap-4 sm:gap-5">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-                  <FormField label="TÊN CHƯƠNG TRÌNH" required className="sm:col-span-2">
-                    <div className="relative">
-                      <Input
-                        ref={nameInputRef}
-                        required
-                        value={name}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          setError(null);
-                        }}
-                        placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
-                        className={`h-10 text-sm font-normal transition-colors ${
-                          suggestions.suggestedName && suggestions.suggestedName !== name
-                            ? 'focus:border-accent border-slate-300 bg-amber-50/20 pr-9 focus:bg-white'
-                            : ''
-                        }`}
-                      />
-                      {suggestions.suggestedName && suggestions.suggestedName !== name && (
-                        <div className="group/nameBulb absolute top-1/2 right-2 z-20 -translate-y-1/2">
-                          <button
-                            type="button"
-                            className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
-                            title="Xem gợi ý tên chương trình"
-                          >
-                            <Lightbulb className="size-4" />
-                          </button>
-                          <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex max-w-[340px] min-w-[260px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/nameBulb:pointer-events-auto group-focus-within/nameBulb:opacity-100 group-hover/nameBulb:pointer-events-auto group-hover/nameBulb:opacity-100">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
-                              <span className="truncate">
-                                Gợi ý theo khóa {suggestions.targetCohort}:{' '}
-                                <strong className="font-semibold text-slate-900">
-                                  {suggestions.suggestedName}
-                                </strong>
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (suggestions.suggestedName) {
-                                  setName(suggestions.suggestedName);
-                                  setError(null);
-                                }
-                              }}
-                              className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
-                            >
-                              Áp dụng
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </FormField>
-
-                  <FormField
-                    label="KHOA / ĐƠN VỊ QUẢN LÝ"
+        {/* Unified Form */}
+        <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          {/* Section 1: Thông tin chương trình */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+              <FormField label="TÊN CHƯƠNG TRÌNH" required className="sm:col-span-2 lg:col-span-4">
+                <div className="relative">
+                  <Input
+                    ref={nameInputRef}
                     required
-                    error={optionsQuery.error ? getApiErrorMessage(optionsQuery.error) : null}
-                  >
-                    <SearchableSelect
-                      ref={facultySelectRef}
-                      options={facultyOptions}
-                      value={effectiveFacultyCode}
-                      onChange={(newFaculty) => {
-                        setFacultyCode(newFaculty);
-                        setError(null);
-                        if (
-                          options &&
-                          !options.majors.some(
-                            (m) => m.facultyCode === newFaculty && m.code === majorCode,
-                          )
-                        ) {
-                          setMajorCode('');
-                        }
-                      }}
-                      disabled={!isSystemAdministrator}
-                      placeholder="Chọn khoa / viện"
-                      searchPlaceholder="Tìm kiếm khoa / viện..."
-                      required
-                    />
-                  </FormField>
-
-                  <FormField label="NGÀNH ÁP DỤNG" required>
-                    <Select
-                      ref={majorSelectRef}
-                      required
-                      value={majorCode}
-                      onChange={(e) => {
-                        setMajorCode(e.target.value);
-                        setError(null);
-                      }}
-                      disabled={!effectiveFacultyCode || availableMajors.length === 0}
-                      className="h-10 text-sm"
-                    >
-                      <option
-                        value=""
-                        disabled={!effectiveFacultyCode || availableMajors.length === 0}
-                      >
-                        {majorSelectPlaceholder}
-                      </option>
-                      {availableMajors.map((major) => (
-                        <option key={major.code} value={major.code}>
-                          {major.name} ({major.code})
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-
-                  <FormField label="KHÓA ÁP DỤNG" required>
-                    <div className="relative">
-                      <InputGroup
-                        className={`transition-colors ${
-                          suggestions.suggestedCohort &&
-                          suggestions.suggestedCohort !== entryCohortNumber
-                            ? 'border-slate-300 bg-amber-50/20'
-                            : ''
-                        }`}
-                      >
-                        <InputAddon className="text-sm font-normal text-slate-600">K</InputAddon>
-                        <InputGroupInput
-                          ref={cohortInputRef}
-                          required
-                          type="number"
-                          min="1"
-                          value={entryCohortNumber}
-                          onChange={(e) => {
-                            setEntryCohortNumber(e.target.value);
-                            setError(null);
-                          }}
-                          placeholder="21"
-                          aria-label="Số khóa áp dụng"
-                          className={`h-10 text-sm font-normal ${
-                            suggestions.suggestedCohort &&
-                            suggestions.suggestedCohort !== entryCohortNumber
-                              ? 'bg-transparent pr-9'
-                              : ''
-                          }`}
-                        />
-                      </InputGroup>
-                      {suggestions.suggestedCohort &&
-                        suggestions.suggestedCohort !== entryCohortNumber && (
-                          <div className="group/cohortBulb absolute top-1/2 right-2 z-20 -translate-y-1/2">
-                            <button
-                              type="button"
-                              className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
-                              title="Xem gợi ý khóa áp dụng"
-                            >
-                              <Lightbulb className="size-4" />
-                            </button>
-                            <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[220px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/cohortBulb:pointer-events-auto group-focus-within/cohortBulb:opacity-100 group-hover/cohortBulb:pointer-events-auto group-hover/cohortBulb:opacity-100">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
-                                <span>
-                                  Gợi ý: Khóa{' '}
-                                  <strong className="font-semibold text-slate-900">
-                                    {suggestions.suggestedCohort}
-                                  </strong>
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (suggestions.suggestedCohort) {
-                                    setEntryCohortNumber(suggestions.suggestedCohort);
-                                    setError(null);
-                                  }
-                                }}
-                                className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
-                              >
-                                Áp dụng
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                    </div>
-                  </FormField>
-
-                  <FormField label="MÃ CHƯƠNG TRÌNH" required>
-                    <div className="relative">
-                      <Input
-                        ref={codeInputRef}
-                        required
-                        value={code}
-                        onChange={(e) => {
-                          setCustomCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
-                          setError(null);
-                        }}
-                        placeholder="Tự sinh khi đủ thông tin"
-                        className={`h-10 font-mono text-sm font-normal tracking-wider transition-colors ${
-                          suggestions.suggestedCode && suggestions.suggestedCode !== code
-                            ? 'focus:border-accent border-slate-300 bg-amber-50/20 focus:bg-white'
-                            : ''
-                        } ${
-                          isCodeCustomized
-                            ? suggestions.suggestedCode && suggestions.suggestedCode !== code
-                              ? 'pr-16'
-                              : 'pr-9'
-                            : suggestions.suggestedCode && suggestions.suggestedCode !== code
-                              ? 'pr-9'
-                              : ''
-                        }`}
-                      />
-                      <div className="absolute top-1/2 right-2 z-20 flex -translate-y-1/2 items-center gap-0.5">
-                        {isCodeCustomized && (
-                          <button
-                            type="button"
-                            onClick={resetToAutoCode}
-                            title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
-                            className="hover:text-accent p-1 text-slate-400 transition-colors"
-                          >
-                            <RefreshCw className="size-4" />
-                          </button>
-                        )}
-                        {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
-                          <div className="group/codeBulb relative flex items-center">
-                            <button
-                              type="button"
-                              className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
-                              title="Xem gợi ý mã chương trình"
-                            >
-                              <Lightbulb className="size-4" />
-                            </button>
-                            <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[240px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/codeBulb:pointer-events-auto group-focus-within/codeBulb:opacity-100 group-hover/codeBulb:pointer-events-auto group-hover/codeBulb:opacity-100">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
-                                <span className="truncate">
-                                  Gợi ý:{' '}
-                                  <strong className="font-mono font-semibold text-slate-900">
-                                    {suggestions.suggestedCode}
-                                  </strong>
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (suggestions.suggestedCode) {
-                                    setCustomCode(suggestions.suggestedCode);
-                                    setError(null);
-                                  }
-                                }}
-                                className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
-                              >
-                                Áp dụng
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </FormField>
-                </div>
-
-                <FormField label="MÔ TẢ" className="flex flex-1 flex-col">
-                  <Textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
-                    className="min-h-[80px] flex-1 text-sm"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
+                    className={`h-10 text-sm font-normal transition-colors ${
+                      suggestions.suggestedName && suggestions.suggestedName !== name
+                        ? 'focus:border-accent border-slate-300 bg-amber-50/20 pr-9 focus:bg-white'
+                        : ''
+                    }`}
                   />
-                </FormField>
-              </div>
-            </div>
-
-            {/* Right Column: Quy mô & Lớp học (5 cols) */}
-            <div className="flex h-full flex-col gap-5 lg:col-span-5">
-              {/* Section 2: Scale & Classes */}
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-                <div className="space-y-4">
-                  {numStudents > 0 && (
-                    <div className="text-accent flex items-center gap-2.5 rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-medium sm:text-sm">
-                      <Users className="text-accent size-4 shrink-0" />
-                      <span>
-                        Chỉ tiêu dự kiến:{' '}
-                        <strong className="font-bold">{numStudents} sinh viên</strong>
-                      </span>
+                  {suggestions.suggestedName && suggestions.suggestedName !== name && (
+                    <div className="group/nameBulb absolute top-1/2 right-2 z-20 -translate-y-1/2">
+                      <button
+                        type="button"
+                        className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
+                        title="Xem gợi ý tên chương trình"
+                      >
+                        <Lightbulb className="size-4" />
+                      </button>
+                      <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex max-w-[340px] min-w-[260px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/nameBulb:pointer-events-auto group-focus-within/nameBulb:opacity-100 group-hover/nameBulb:pointer-events-auto group-hover/nameBulb:opacity-100">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                          <span className="truncate">
+                            Gợi ý theo khóa {suggestions.targetCohort}:{' '}
+                            <strong className="font-semibold text-slate-900">
+                              {suggestions.suggestedName}
+                            </strong>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (suggestions.suggestedName) {
+                              setName(suggestions.suggestedName);
+                              setError(null);
+                            }
+                          }}
+                          className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
+                        >
+                          Áp dụng
+                        </button>
+                      </div>
                     </div>
                   )}
+                </div>
+              </FormField>
 
-                  {/* Class List */}
-                  <div>
-                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                          DANH SÁCH LỚP HỌC ({effectiveClasses.length})
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <SimpleTooltip
-                          content="Tự động chuẩn hóa lại mã các lớp theo ngành và khóa"
-                          side="top"
+              <FormField
+                label="KHOA / ĐƠN VỊ QUẢN LÝ"
+                required
+                className="sm:col-span-1 lg:col-span-1"
+                error={optionsQuery.error ? getApiErrorMessage(optionsQuery.error) : null}
+              >
+                <SearchableSelect
+                  ref={facultySelectRef}
+                  options={facultyOptions}
+                  value={effectiveFacultyCode}
+                  onChange={(newFaculty) => {
+                    setFacultyCode(newFaculty);
+                    setError(null);
+                    if (
+                      options &&
+                      !options.majors.some(
+                        (m) => m.facultyCode === newFaculty && m.code === majorCode,
+                      )
+                    ) {
+                      setMajorCode('');
+                    }
+                  }}
+                  disabled={!isSystemAdministrator}
+                  placeholder="Chọn khoa / viện"
+                  searchPlaceholder="Tìm kiếm khoa / viện..."
+                  required
+                />
+              </FormField>
+
+              <FormField label="NGÀNH ÁP DỤNG" required className="sm:col-span-1 lg:col-span-1">
+                <Select
+                  ref={majorSelectRef}
+                  required
+                  value={majorCode}
+                  onChange={(e) => {
+                    setMajorCode(e.target.value);
+                    setError(null);
+                  }}
+                  disabled={!effectiveFacultyCode || availableMajors.length === 0}
+                  className="h-10 text-sm"
+                >
+                  <option value="" disabled={!effectiveFacultyCode || availableMajors.length === 0}>
+                    {majorSelectPlaceholder}
+                  </option>
+                  {availableMajors.map((major) => (
+                    <option key={major.code} value={major.code}>
+                      {major.name} ({major.code})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+
+              <FormField label="KHÓA ÁP DỤNG" required className="sm:col-span-1 lg:col-span-1">
+                <div className="relative">
+                  <InputGroup
+                    className={`transition-colors ${
+                      suggestions.suggestedCohort &&
+                      suggestions.suggestedCohort !== entryCohortNumber
+                        ? 'border-slate-300 bg-amber-50/20'
+                        : ''
+                    }`}
+                  >
+                    <InputAddon className="text-sm font-normal text-slate-600">K</InputAddon>
+                    <InputGroupInput
+                      ref={cohortInputRef}
+                      required
+                      type="number"
+                      min="1"
+                      value={entryCohortNumber}
+                      onChange={(e) => {
+                        setEntryCohortNumber(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="21"
+                      aria-label="Số khóa áp dụng"
+                      className={`h-10 text-sm font-normal ${
+                        suggestions.suggestedCohort &&
+                        suggestions.suggestedCohort !== entryCohortNumber
+                          ? 'bg-transparent pr-9'
+                          : ''
+                      }`}
+                    />
+                  </InputGroup>
+                  {suggestions.suggestedCohort &&
+                    suggestions.suggestedCohort !== entryCohortNumber && (
+                      <div className="group/cohortBulb absolute top-1/2 right-2 z-20 -translate-y-1/2">
+                        <button
+                          type="button"
+                          className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
+                          title="Xem gợi ý khóa áp dụng"
                         >
+                          <Lightbulb className="size-4" />
+                        </button>
+                        <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[220px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/cohortBulb:pointer-events-auto group-focus-within/cohortBulb:opacity-100 group-hover/cohortBulb:pointer-events-auto group-hover/cohortBulb:opacity-100">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                            <span>
+                              Gợi ý: Khóa{' '}
+                              <strong className="font-semibold text-slate-900">
+                                {suggestions.suggestedCohort}
+                              </strong>
+                            </span>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => handleFormatClassCodes()}
-                            aria-label="Chuẩn hóa lại mã các lớp"
-                            className="hover:text-accent flex size-7.5 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50"
+                            onClick={() => {
+                              if (suggestions.suggestedCohort) {
+                                setEntryCohortNumber(suggestions.suggestedCohort);
+                                setError(null);
+                              }
+                            }}
+                            className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                           >
-                            <RefreshCw className="size-3.5" />
+                            Áp dụng
                           </button>
-                        </SimpleTooltip>
-                        <SimpleTooltip
-                          content={
-                            effectiveClasses.length >= 26 ? 'Tối đa 26 lớp học' : 'Thêm lớp học mới'
-                          }
-                          side="top"
+                        </div>
+                      </div>
+                    )}
+                </div>
+              </FormField>
+
+              <FormField label="MÃ CHƯƠNG TRÌNH" required className="sm:col-span-1 lg:col-span-1">
+                <div className="relative">
+                  <Input
+                    ref={codeInputRef}
+                    required
+                    value={code}
+                    onChange={(e) => {
+                      setCustomCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
+                      setError(null);
+                    }}
+                    placeholder="Tự sinh khi đủ thông tin"
+                    className={`h-10 font-mono text-sm font-normal tracking-wider transition-colors ${
+                      suggestions.suggestedCode && suggestions.suggestedCode !== code
+                        ? 'focus:border-accent border-slate-300 bg-amber-50/20 focus:bg-white'
+                        : ''
+                    } ${
+                      isCodeCustomized
+                        ? suggestions.suggestedCode && suggestions.suggestedCode !== code
+                          ? 'pr-16'
+                          : 'pr-9'
+                        : suggestions.suggestedCode && suggestions.suggestedCode !== code
+                          ? 'pr-9'
+                          : ''
+                    }`}
+                  />
+                  <div className="absolute top-1/2 right-2 z-20 flex -translate-y-1/2 items-center gap-0.5">
+                    {isCodeCustomized && (
+                      <button
+                        type="button"
+                        onClick={resetToAutoCode}
+                        title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
+                        className="hover:text-accent p-1 text-slate-400 transition-colors"
+                      >
+                        <RefreshCw className="size-4" />
+                      </button>
+                    )}
+                    {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
+                      <div className="group/codeBulb relative flex items-center">
+                        <button
+                          type="button"
+                          className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
+                          title="Xem gợi ý mã chương trình"
                         >
+                          <Lightbulb className="size-4" />
+                        </button>
+                        <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[240px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/codeBulb:pointer-events-auto group-focus-within/codeBulb:opacity-100 group-hover/codeBulb:pointer-events-auto group-hover/codeBulb:opacity-100">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                            <span className="truncate">
+                              Gợi ý:{' '}
+                              <strong className="font-mono font-semibold text-slate-900">
+                                {suggestions.suggestedCode}
+                              </strong>
+                            </span>
+                          </div>
                           <button
                             type="button"
-                            onClick={handleAddClass}
-                            disabled={effectiveClasses.length >= 26}
-                            aria-label="Thêm lớp học mới"
-                            className="bg-accent hover:bg-accent-strong flex size-7.5 items-center justify-center rounded-lg text-white shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                            onClick={() => {
+                              if (suggestions.suggestedCode) {
+                                setCustomCode(suggestions.suggestedCode);
+                                setError(null);
+                              }
+                            }}
+                            className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                           >
-                            <Plus className="size-4" />
+                            Áp dụng
                           </button>
-                        </SimpleTooltip>
-                      </div>
-                    </div>
-
-                    {effectiveClasses.length > 0 ? (
-                      <div className="flex max-h-[175px] min-h-[108px] flex-col gap-2 overflow-y-auto pr-1">
-                        {effectiveClasses.map(({ code: classCode, capacity }, index) => {
-                          const hasMismatch = Boolean(
-                            suggestedClassCodes[index] && classCode !== suggestedClassCodes[index],
-                          );
-                          return (
-                            <div
-                              key={index}
-                              className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors ${
-                                hasMismatch
-                                  ? 'border-slate-300 bg-amber-50/25'
-                                  : 'border-slate-200/80 bg-slate-50/60'
-                              }`}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-accent font-mono text-xs font-bold">
-                                    {classCode || (
-                                      <span className="font-sans text-[11px] font-normal text-slate-400 italic">
-                                        Lớp {index + 1}: Tự sinh khi chọn ngành
-                                      </span>
-                                    )}
-                                  </span>
-                                </div>
-                                <p className="mt-0.5 text-[11px] text-slate-600">
-                                  Sĩ số: <strong className="text-slate-800">0/{capacity} SV</strong>
-                                </p>
-                              </div>
-
-                              <div className="flex shrink-0 items-center gap-1">
-                                <SimpleTooltip content="Chỉnh sửa mã lớp và sĩ số" side="top">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenEditClass(index)}
-                                    aria-label="Chỉnh sửa mã lớp và sĩ số"
-                                    className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-800"
-                                  >
-                                    <Pencil className="size-3.5" />
-                                  </button>
-                                </SimpleTooltip>
-                                <SimpleTooltip
-                                  content={
-                                    effectiveClasses.length <= 1
-                                      ? 'Chương trình cần có ít nhất 1 lớp học'
-                                      : `Xóa lớp ${index + 1}`
-                                  }
-                                  side="top"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveClass(index)}
-                                    disabled={effectiveClasses.length <= 1}
-                                    aria-label={`Xóa lớp ${index + 1}`}
-                                    className={`rounded p-1 transition-colors ${
-                                      effectiveClasses.length <= 1
-                                        ? 'cursor-not-allowed text-slate-300'
-                                        : 'text-rose-500 hover:bg-rose-100 hover:text-rose-700'
-                                    }`}
-                                  >
-                                    <Trash2 className="size-3.5" />
-                                  </button>
-                                </SimpleTooltip>
-                                <SimpleTooltip
-                                  content="Danh sách sinh viên (khả dụng sau khi tạo chương trình)"
-                                  side="top"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      notification.info(
-                                        'Danh sách sinh viên sẽ khả dụng sau khi chương trình được tạo thành công.',
-                                      )
-                                    }
-                                    aria-label="Danh sách sinh viên"
-                                    className="border-accent/30 text-accent hover:bg-accent flex items-center gap-1 rounded border bg-white px-2 py-1 text-[11px] font-semibold hover:text-white"
-                                  >
-                                    <ExternalLink className="size-3" /> SV
-                                  </button>
-                                </SimpleTooltip>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="flex h-[108px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500 sm:text-sm">
-                        {!selectedMajor
-                          ? 'Vui lòng chọn ngành để hiển thị lớp học.'
-                          : 'Chưa có lớp nào. Nhấn "+ Thêm lớp" để tạo lớp học.'}
+                        </div>
                       </div>
                     )}
                   </div>
                 </div>
-              </div>
+              </FormField>
+
+              <FormField label="MÔ TẢ" className="sm:col-span-2 lg:col-span-4">
+                <Textarea
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
+                  className="min-h-[80px] text-sm"
+                />
+              </FormField>
             </div>
           </div>
+
+          {/* Section 2: Quy mô & Danh sách lớp học */}
+          <ProgramCreateClassesCard
+            effectiveClasses={effectiveClasses}
+            handleAddClass={handleAddClass}
+            handleFormatClassCodes={handleFormatClassCodes}
+            handleOpenEditClass={handleOpenEditClass}
+            handleRemoveClass={handleRemoveClass}
+            numStudents={numStudents}
+            selectedMajor={selectedMajor}
+            suggestedClassCodes={suggestedClassCodes}
+          />
 
           {/* Action Footer */}
           <div className="mt-5 flex flex-col-reverse gap-3 border-t border-slate-200/80 pt-4 sm:flex-row sm:items-center sm:justify-end">

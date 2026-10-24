@@ -7,6 +7,7 @@ import {
   FileCheck,
   FileText,
   GraduationCap,
+  LoaderCircle,
   Mail,
   MoreVertical,
   PenTool,
@@ -15,7 +16,6 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   statusClassNames,
   statusDisplayNames,
@@ -301,59 +302,70 @@ export function CycleApplicationRow({
         </td>
       )}
 
-      {/* Thao tác: gom thành menu 3 chấm */}
+      {/* Thao tác: các nút thao tác nhanh dạng đồ họa có chú thích (tooltip) và menu 3 chấm */}
       <td className="px-3 py-3 text-center whitespace-nowrap">
         <div className="flex items-center justify-center gap-1">
           {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenRemindModal(app);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2 py-1 text-[11px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
-              title="Gửi email nhắc nhở nộp hồ sơ"
-            >
-              <Mail className="size-3" />
-              <span>Nhắc nộp</span>
-            </button>
+            <SimpleTooltip content="Gửi email nhắc nhở nộp hồ sơ">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenRemindModal(app);
+                }}
+                aria-label="Gửi email nhắc nhở nộp hồ sơ"
+                className="grid size-8 cursor-pointer place-items-center rounded-lg border border-blue-200 bg-blue-50/70 text-blue-700 transition-colors hover:bg-blue-100 hover:text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
+              >
+                <Mail className="size-4" />
+              </button>
+            </SimpleTooltip>
           )}
+
           {canApprove &&
             isReadyForClass &&
             (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
             onQuickFinish && (
-              <Button
-                type="button"
-                size="sm"
-                disabled={isFinishing}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onQuickFinish(app.id);
-                }}
-                title="Hoàn tất duyệt hồ sơ"
-                className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-3 text-xs font-semibold text-white shadow-xs disabled:opacity-50"
-              >
-                <Check className="mr-1 size-3.5" />
-                <span>{isFinishing ? 'Đang duyệt...' : 'Xong'}</span>
-              </Button>
+              <SimpleTooltip content={isFinishing ? 'Đang duyệt...' : 'Hoàn tất duyệt hồ sơ'}>
+                <button
+                  type="button"
+                  disabled={isFinishing}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onQuickFinish(app.id);
+                  }}
+                  aria-label="Hoàn tất duyệt hồ sơ"
+                  className="bg-accent hover:bg-accent-strong grid size-8 cursor-pointer place-items-center rounded-lg text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isFinishing ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : (
+                    <Check className="size-4" />
+                  )}
+                </button>
+              </SimpleTooltip>
             )}
 
           {canApprove && app.status === 'APPROVED' && !isClassAssigned && onQuickReopen && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isReopening}
-              onClick={(e) => {
-                e.stopPropagation();
-                onQuickReopen(app.id);
-              }}
-              title="Mở lại hồ sơ để chấm điểm lại"
-              className="h-8 cursor-pointer border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+            <SimpleTooltip
+              content={isReopening ? 'Đang mở lại...' : 'Mở lại hồ sơ để chấm điểm lại'}
             >
-              <RotateCcw className="mr-1 size-3" />
-              <span>{isReopening ? 'Đang mở...' : 'Chấm lại'}</span>
-            </Button>
+              <button
+                type="button"
+                disabled={isReopening}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuickReopen(app.id);
+                }}
+                aria-label="Mở lại hồ sơ để chấm điểm lại"
+                className="grid size-8 cursor-pointer place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                {isReopening ? (
+                  <LoaderCircle className="size-4 animate-spin" />
+                ) : (
+                  <RotateCcw className="size-4" />
+                )}
+              </button>
+            </SimpleTooltip>
           )}
 
           {isCriterionMode && (
@@ -371,16 +383,18 @@ export function CycleApplicationRow({
               submission={criterionSubmission}
             />
           )}
+
           <DropdownMenu>
-            <DropdownMenuTrigger
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-              title="Thao tác"
-              aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
-              className="text-accent hover:bg-accent/5 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors data-[state=open]:bg-slate-100"
-            >
-              <MoreVertical className="size-4" />
-            </DropdownMenuTrigger>
+            <SimpleTooltip content="Thao tác khác">
+              <DropdownMenuTrigger
+                type="button"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
+                className="text-accent hover:bg-accent/5 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors data-[popup-open]:bg-slate-100 data-[state=open]:bg-slate-100"
+              >
+                <MoreVertical className="size-4" />
+              </DropdownMenuTrigger>
+            </SimpleTooltip>
             <DropdownMenuContent side="bottom" align="end" className="w-56">
               {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
                 <DropdownMenuItem onClick={() => onOpenRemindModal(app)}>

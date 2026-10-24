@@ -2,30 +2,36 @@ import type { AuthUser } from '../auth/auth.types';
 import { ForbiddenDomainError, ValidationDomainError } from '../common/errors/domain.error';
 import { UsersService } from './users.service';
 
-jest.mock('uuid', () => ({ v7: () => 'generated-uuid-v7' }));
-
-const programId = '01991f90-5f6b-7000-8000-000000000001';
-
 const systemAdministrator: AuthUser = {
   createdAt: null,
+  displayName: 'System Admin',
   email: 'admin@example.edu.vn',
   facultyCodes: [],
-  id: 'admin-1',
-  institutionalCode: 'admin-1',
+  id: 'admin-id',
+  institutionalCode: 'admin',
+  institutionalEmail: 'admin@example.edu.vn',
   majorCodes: [],
-  name: 'System Administrator',
+  name: 'System Admin',
   programIds: [],
   roleCodes: ['SYSTEM_ADMINISTRATOR'],
 };
 
-function createService(programCount: number) {
-  const countActiveProgramsByIds = jest.fn().mockResolvedValue(programCount);
+const programId = '018f9df0-7d23-7188-b223-956289b5c52b';
+
+function createService(activeProgramCount = 1) {
+  const countActiveProgramsByIds = jest.fn().mockResolvedValue(activeProgramCount);
   const programsService = {
     countActiveProgramsByIds,
+    findProgramIdsInScope: jest.fn().mockResolvedValue([programId]),
   };
-  const scoringService = {};
+  const scoringService = {
+    findActiveRuleSetsForCoordinators: jest.fn().mockResolvedValue([]),
+    removeCoordinatorFromAllRuleSets: jest.fn().mockResolvedValue(undefined),
+    syncCoordinatorRuleSets: jest.fn().mockResolvedValue(undefined),
+  };
   const usersRepository = {
     createUser: jest.fn(),
+    findCoordinators: jest.fn().mockResolvedValue({ coordinators: [], total: 0 }),
     findByIdentifier: jest.fn(),
     findById: jest.fn(),
     updateUser: jest.fn(),
@@ -60,12 +66,15 @@ function createService(programCount: number) {
   const connection = {
     startSession: jest.fn().mockResolvedValue(session),
   };
+  const authUserModel = {
+    find: jest.fn(),
+  };
   const auditModel = {
     create: jest.fn().mockResolvedValue([{}]),
   };
   const service = new UsersService(
     connection as never,
-    {} as never,
+    authUserModel as never,
     rolePermissionModel as never,
     auditModel as never,
     usersRepository as never,
@@ -79,6 +88,7 @@ function createService(programCount: number) {
 
   return {
     authSessionsRepository,
+    authUserModel,
     countActiveProgramsByIds,
     mailerService,
     notificationsService,
@@ -330,5 +340,50 @@ describe('UsersService Program assignments', () => {
         to: 'student88@example.edu.vn',
       }),
     );
+  });
+
+  describe('searchShareUsers', () => {
+    it('returns empty items when query is blank or whitespace', async () => {
+      const { service } = createService(0);
+      const result = await service.searchShareUsers(systemAdministrator, '   ');
+      expect(result).toEqual({ items: [] });
+    });
+
+    it('searches users excluding students and returns sanitized list', async () => {
+      const { authUserModel, service } = createService(0);
+      const mockUsers = [
+        {
+          _id: 'u1',
+          institutionalCode: 'GV001',
+          name: 'Giảng Viên Một',
+          institutionalEmail: 'gv1@iuh.edu.vn',
+          role: 'MAJOR_HEAD',
+        },
+      ];
+      authUserModel.find.mockReturnValue({
+        select: () => ({
+          limit: () => ({
+            lean: () => ({
+              exec: jest.fn().mockResolvedValue(mockUsers),
+            }),
+          }),
+        }),
+      });
+
+      const result = await service.searchShareUsers(systemAdministrator, 'Một');
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toEqual({
+        id: 'u1',
+        institutionalCode: 'GV001',
+        name: 'Giảng Viên Một',
+        email: 'gv1@iuh.edu.vn',
+        role: 'MAJOR_HEAD',
+      });
+      expect(authUserModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          role: { $ne: 'STUDENT' },
+        }),
+      );
+    });
   });
 });

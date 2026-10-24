@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 export interface AccessDeniedProps {
   title?: string;
   description?: string;
+  message?: string;
   backHref?: string;
   backLabel?: string;
 }
@@ -15,9 +16,12 @@ export interface AccessDeniedProps {
 export function AccessDeniedView({
   title = 'Bạn không có quyền truy cập',
   description,
+  message,
   backHref = '/dashboard',
   backLabel = 'Quay lại trang chủ',
 }: AccessDeniedProps) {
+  const effectiveDescription = description ?? message;
+
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex min-h-[70vh] max-w-[1440px] items-center justify-center px-4 pt-16 sm:px-6 lg:px-8">
@@ -26,8 +30,8 @@ export function AccessDeniedView({
             <ShieldAlert className="size-7" />
           </div>
           <h2 className="mt-5 text-xl font-bold tracking-tight text-slate-900">{title}</h2>
-          {description ? (
-            <p className="mt-2 text-sm leading-relaxed text-slate-500">{description}</p>
+          {effectiveDescription ? (
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">{effectiveDescription}</p>
           ) : null}
           <div className="mt-6 flex justify-center">
             <Link href={backHref}>

@@ -16,7 +16,7 @@
 **/__screenshots__/
 
 # next.js
-/.next/
+/.next*/
 /out/
 
 # production

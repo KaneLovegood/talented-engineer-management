@@ -1,16 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  CalendarDays,
-  FileText,
-  LayoutGrid,
-  PlayCircle,
-  Plus,
-  RotateCcw,
-  Search,
-  StopCircle,
-} from 'lucide-react';
+import { CalendarDays, Plus, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
 
@@ -30,12 +21,19 @@ import {
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 
-const cycleStatusTabs = [
-  { icon: LayoutGrid, key: 'ALL', label: 'Tất cả' },
-  { icon: FileText, key: 'DRAFT', label: 'Bản nháp' },
-  { icon: PlayCircle, key: 'IN_PROGRESS', label: 'Đang diễn ra' },
-  { icon: StopCircle, key: 'ENDED', label: 'Đã kết thúc' },
-] as const;
+export type CycleTabKey = AdmissionCycleStatus | 'ALL' | 'PAUSED';
+
+const cycleStatusTabs: Array<{
+  dotColor: string | null;
+  key: CycleTabKey;
+  label: string;
+}> = [
+  { dotColor: null, key: 'ALL', label: 'Tất cả' },
+  { dotColor: 'bg-amber-500', key: 'DRAFT', label: 'Bản nháp' },
+  { dotColor: 'bg-emerald-500', key: 'IN_PROGRESS', label: 'Đang diễn ra' },
+  { dotColor: 'bg-rose-500', key: 'PAUSED', label: 'Tạm dừng' },
+  { dotColor: 'bg-slate-400', key: 'ENDED', label: 'Đã kết thúc' },
+];
 
 export function AdmissionCyclesView() {
   const { canCreate, canDelete, canRead, canUpdate, user } = useRbac();
@@ -49,7 +47,7 @@ export function AdmissionCyclesView() {
 
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
   const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
-  const [activeTab, setActiveTab] = useState<AdmissionCycleStatus | 'ALL'>('ALL');
+  const [activeTab, setActiveTab] = useState<CycleTabKey>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -60,6 +58,9 @@ export function AdmissionCyclesView() {
   const ITEMS_PER_PAGE = 20;
   const [page, setPage] = useState<number>(1);
 
+  const queryStatus: AdmissionCycleStatus | undefined =
+    activeTab === 'ALL' ? undefined : activeTab === 'PAUSED' ? 'IN_PROGRESS' : activeTab;
+
   const cyclesQuery = useQuery(
     paginatedAdmissionCyclesQueryOptions(
       {
@@ -68,7 +69,7 @@ export function AdmissionCyclesView() {
         page,
         programId: selectedProgram === 'ALL' ? undefined : selectedProgram,
         q: searchQuery.trim() || undefined,
-        status: activeTab === 'ALL' ? undefined : activeTab,
+        status: queryStatus,
         type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
       },
       hasReadPermission,
@@ -78,7 +79,16 @@ export function AdmissionCyclesView() {
   const programs = programsQuery.data ?? [];
   const programMap = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
 
-  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
+  const rawCycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
+  const cycles = useMemo(() => {
+    if (activeTab === 'PAUSED') {
+      return rawCycles.filter((c) => Boolean(c.intakePaused));
+    }
+    if (activeTab === 'IN_PROGRESS') {
+      return rawCycles.filter((c) => !c.intakePaused);
+    }
+    return rawCycles;
+  }, [rawCycles, activeTab]);
   const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
 
   const cohortOptions = useMemo(() => {
@@ -116,10 +126,12 @@ export function AdmissionCyclesView() {
     Boolean(searchQuery.trim()) ||
     selectedCohort !== 'ALL' ||
     selectedProgram !== 'ALL' ||
-    selectedType !== 'ALL';
+    selectedType !== 'ALL' ||
+    activeTab !== 'ALL';
 
   const handleResetFilters = () => {
     setPage(1);
+    setActiveTab('ALL');
     setSearchQuery('');
     setSelectedCohort('ALL');
     setSelectedProgram('ALL');
@@ -202,7 +214,6 @@ export function AdmissionCyclesView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5" role="tablist">
               {cycleStatusTabs.map((statusTab) => {
-                const Icon = statusTab.icon;
                 const isSelected = activeTab === statusTab.key;
                 return (
                   <button
@@ -214,13 +225,19 @@ export function AdmissionCyclesView() {
                       setPage(1);
                       setActiveTab(statusTab.key);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                       isSelected
                         ? 'bg-accent text-white shadow-xs'
-                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <Icon className="size-3.5" aria-hidden="true" />
+                    {statusTab.dotColor && (
+                      <span
+                        className={`size-1.5 rounded-full ${
+                          isSelected ? 'bg-white' : statusTab.dotColor
+                        }`}
+                      />
+                    )}
                     <span>{statusTab.label}</span>
                   </button>
                 );

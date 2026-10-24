@@ -175,7 +175,7 @@ export class AcademicUnitsService {
       .countDocuments({ facultyCode: normalizedCode })
       .exec();
     if (majorsCount > 0) {
-      throw new BadRequestException(`Không thể xóa khoa vì còn ${majorsCount} ngành trực thuộc.`);
+      throw new BadRequestException(`Không thể xóa khoa vì còn ${majorsCount} ngành.`);
     }
     await this.facultyModel.deleteOne({ code: normalizedCode }).exec();
     return { success: true };

@@ -1,6 +1,7 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 
 import type { AuthUser } from '../../auth/auth.types';
+import type { ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
 
 export const DEFAULT_ROLE_LABELS: Record<string, string> = {
   STUDENT: 'Sinh viên',
@@ -13,7 +14,58 @@ export const DEFAULT_ROLE_LABELS: Record<string, string> = {
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };
 
+export interface RuleSetPermissions {
+  canEdit: boolean;
+  canComment: boolean;
+  isOwner: boolean;
+}
+
+/**
+ * Đánh giá quyền tương tác chi tiết với bộ tiêu chí theo mô hình chia sẻ.
+ */
+export function evaluateRuleSetPermissions(
+  user: AuthUser,
+  ruleSet: ScoringRuleSetEntity,
+): RuleSetPermissions {
+  // Chặn sinh viên tuyệt đối
+  if (user.roleCodes.includes('STUDENT')) {
+    return { canEdit: false, canComment: false, isOwner: false };
+  }
+
+  // Chủ sở hữu
+  const userId = (user as { userId?: string }).userId ?? user.id;
+  const isOwner = Boolean(userId) && userId === ruleSet.ownerMajorHeadId;
+  if (isOwner) {
+    return { canEdit: true, canComment: true, isOwner: true };
+  }
+
+  // Quản trị viên hệ thống
+  if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+    return { canEdit: true, canComment: true, isOwner: false };
+  }
+
+  const userCode = (user.institutionalCode || '').trim();
+
+  // Quyền Chỉnh sửa (Editor)
+  const canEdit =
+    ruleSet.canAnyoneEdit === true ||
+    (Boolean(userCode) &&
+      Array.isArray(ruleSet.editorCodes) &&
+      ruleSet.editorCodes.includes(userCode));
+
+  // Quyền Bình luận (Commenter)
+  const canComment =
+    canEdit ||
+    ruleSet.canAnyoneComment === true ||
+    (Boolean(userCode) &&
+      Array.isArray(ruleSet.commenterCodes) &&
+      ruleSet.commenterCodes.includes(userCode));
+
+  return { canEdit, canComment, isOwner: false };
+}
+
 /** Chặn quyền theo vai trò, tách từ scoring.service.ts (không đổi logic). */
+@Injectable()
 export class ScoringAccess {
   assertCriteriaManager(user: AuthUser): void {
     const canManage = user.roleCodes.some((roleCode) =>
@@ -47,9 +99,14 @@ export class ScoringAccess {
   }
 
   assertRuleSetViewer(user: AuthUser): void {
+    if (user.roleCodes.includes('STUDENT')) {
+      throw new ForbiddenException(
+        'Sinh viên không được phép truy cập hệ thống quản lý bộ tiêu chí.',
+      );
+    }
+
     const canView = user.roleCodes.some((roleCode) =>
       [
-        'STUDENT',
         'SCHOOL_LEADERSHIP',
         'ACADEMIC_AFFAIRS_REPRESENTATIVE',
         'KSTN_PROGRAM_COORDINATOR',
@@ -61,6 +118,24 @@ export class ScoringAccess {
     );
     if (!canView) {
       throw new ForbiddenException('Bạn không có quyền xem bộ tiêu chí đánh giá.');
+    }
+  }
+
+  evaluateRuleSetPermissions(user: AuthUser, ruleSet: ScoringRuleSetEntity): RuleSetPermissions {
+    return evaluateRuleSetPermissions(user, ruleSet);
+  }
+
+  assertRuleSetEditor(user: AuthUser, ruleSet: ScoringRuleSetEntity): void {
+    const { canEdit } = evaluateRuleSetPermissions(user, ruleSet);
+    if (!canEdit) {
+      throw new ForbiddenException('Bạn không có quyền chỉnh sửa bộ tiêu chí này.');
+    }
+  }
+
+  assertRuleSetCommenter(user: AuthUser, ruleSet: ScoringRuleSetEntity): void {
+    const { canComment } = evaluateRuleSetPermissions(user, ruleSet);
+    if (!canComment) {
+      throw new ForbiddenException('Bạn không có quyền bình luận bộ tiêu chí này.');
     }
   }
 

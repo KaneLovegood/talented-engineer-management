@@ -32,11 +32,11 @@ export function IntakePausedBadge({
     <span
       className={
         variant === 'dot'
-          ? `inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-amber-700 ${className}`
-          : `inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 ${className}`
+          ? `inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-rose-700 ${className}`
+          : `inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 ${className}`
       }
     >
-      <span className="size-1.5 rounded-full bg-amber-500" />
+      <span className="size-1.5 rounded-full bg-rose-500" />
       Tạm dừng nhận hồ sơ
     </span>
   );

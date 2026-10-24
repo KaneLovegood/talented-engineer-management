@@ -733,13 +733,14 @@ export class UsersService {
 
     if (!coordinators.length) {
       if (isPaginated) {
+        const totalPages = Math.ceil(total / limit);
         return {
           items: [],
           pagination: {
             page,
             limit,
             total,
-            totalPages: 0,
+            totalPages,
             hasNextPage: false,
             hasPreviousPage: false,
           },
@@ -1218,5 +1219,51 @@ export class UsersService {
       ],
       { session },
     );
+  }
+
+  async searchShareUsers(
+    _user: AuthUser,
+    q?: string,
+  ): Promise<{
+    items: Array<{
+      id: string;
+      institutionalCode: string;
+      name: string;
+      email: string;
+      role: string;
+    }>;
+  }> {
+    const trimmed = (q || '').trim();
+    if (!trimmed) {
+      return { items: [] };
+    }
+
+    const regex = new RegExp(trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+
+    const users = await this.authUserModel
+      .find({
+        role: { $ne: 'STUDENT' },
+        $or: [{ name: regex }, { institutionalCode: regex }, { institutionalEmail: regex }],
+      })
+      .select({
+        _id: 1,
+        name: 1,
+        institutionalCode: 1,
+        institutionalEmail: 1,
+        role: 1,
+      })
+      .limit(15)
+      .lean()
+      .exec();
+
+    return {
+      items: users.map((u) => ({
+        id: u._id.toString(),
+        institutionalCode: u.institutionalCode,
+        name: u.name,
+        email: u.institutionalEmail,
+        role: u.role,
+      })),
+    };
   }
 }
