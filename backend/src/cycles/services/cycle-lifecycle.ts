@@ -231,11 +231,7 @@ export class CycleLifecycle {
       throw new ConflictException({ code: 'CYCLE_DEADLINE_PASSED' });
     }
 
-    if (
-      status === 'IN_PROGRESS' &&
-      isRosterCycleType(currentCycle.type) &&
-      currentCycle.type !== 'PROMOTION'
-    ) {
+    if (status === 'IN_PROGRESS' && isRosterCycleType(currentCycle.type)) {
       await this.ensureMandatoryRoster(currentCycle, session);
     }
     if (status === 'ENDED') {
@@ -295,9 +291,6 @@ export class CycleLifecycle {
    * that was captured, so students enrolled afterwards are not added.
    */
   async ensureMandatoryRoster(cycle: EvaluationCycleDocument, session: ClientSession) {
-    if (cycle.type === 'PROMOTION') {
-      return 0;
-    }
     const existingCount = await this.applicationModel
       .countDocuments({ evaluationCycleId: cycle._id })
       .session(session)
