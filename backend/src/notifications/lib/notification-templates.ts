@@ -111,6 +111,40 @@ export const NotificationTemplates = {
     };
   },
 
+  cycleProposalDecidedByRectorToAcademicAffairs(
+    cycleName: string,
+    rectorDecision: 'APPROVED' | 'REJECTED',
+    decisionNo?: string,
+  ): NotificationContent {
+    const isApprove = rectorDecision === 'APPROVED';
+    return {
+      title: isApprove
+        ? 'Ban Giám hiệu đã phê duyệt danh sách'
+        : 'Ban Giám hiệu yêu cầu điều chỉnh danh sách',
+      message: isApprove
+        ? `Ban Giám hiệu đã phê duyệt danh sách đợt "${cycleName}" (Số QĐ: ${decisionNo || '—'}). Vui lòng chuyển kết quả về đơn vị đào tạo.`
+        : `Ban Giám hiệu đã có ý kiến yêu cầu điều chỉnh danh sách đợt "${cycleName}". Vui lòng chuyển kết quả về đơn vị đào tạo.`,
+    };
+  },
+
+  cycleProposalResultReturned(
+    cycleName: string,
+    decision: 'APPROVED' | 'REJECTED',
+    decisionNo?: string,
+    returnNotes?: string | null,
+  ): NotificationContent {
+    const isApprove = decision === 'APPROVED';
+    const noteText = returnNotes ? ` Ghi chú PĐT: ${returnNotes}` : '';
+    return {
+      title: isApprove
+        ? 'Phòng Đào tạo trả kết quả: BGH đã phê duyệt danh sách'
+        : 'Phòng Đào tạo trả kết quả: Yêu cầu điều chỉnh danh sách',
+      message: isApprove
+        ? `Phòng Đào tạo thông báo: Ban Giám hiệu đã phê duyệt danh sách trúng tuyển đợt "${cycleName}" theo Quyết định số ${decisionNo || '—'}.${noteText}`
+        : `Phòng Đào tạo thông báo: Ban Giám hiệu yêu cầu điều chỉnh danh sách đợt "${cycleName}".${noteText}`,
+    };
+  },
+
   cycleProposalRejected(cycleName: string, notes?: string | null): NotificationContent {
     return {
       title: 'Yêu cầu điều chỉnh lại danh sách trúng tuyển',

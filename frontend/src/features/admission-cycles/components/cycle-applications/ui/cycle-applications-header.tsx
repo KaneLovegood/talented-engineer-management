@@ -104,6 +104,13 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
             </span>
           )}
 
+          {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-800">
+              <Clock className="size-3.5 text-purple-600" />
+              Chờ PĐT trả kết quả
+            </span>
+          )}
+
           {proposalStatus === 'APPROVED_BY_RECTOR' &&
             !proposalDetail?.proposal?.publishedAt &&
             proposalDetail?.proposal?.rectorDecisionNo && (

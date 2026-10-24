@@ -3,13 +3,17 @@
 import { Calendar as CalendarIcon } from 'lucide-react';
 import React, { forwardRef, useEffect, useRef, useState } from 'react';
 
+import { cn } from '@/lib/utils';
+
 export interface DateInputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
-  'value' | 'onChange' | 'type'
+  'value' | 'onChange' | 'type' | 'size'
 > {
   value?: string;
   onChange?: (value: string) => void;
   error?: boolean;
+  size?: 'sm' | 'md';
+  containerClassName?: string;
 }
 
 /**
@@ -40,9 +44,19 @@ export function displayToIso(value?: string | null): string {
   const trimmed = value.trim();
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
   if (match) {
-    const [, day = '', month = '', year = ''] = match;
-    const d = day.padStart(2, '0');
-    const m = month.padStart(2, '0');
+    const [, dayStr = '', monthStr = '', yearStr = ''] = match;
+    const day = parseInt(dayStr, 10);
+    const month = parseInt(monthStr, 10);
+    const year = parseInt(yearStr, 10);
+    if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900 || year > 2100) {
+      return '';
+    }
+    const daysInMonth = new Date(year, month, 0).getDate();
+    if (day > daysInMonth) {
+      return '';
+    }
+    const d = String(day).padStart(2, '0');
+    const m = String(month).padStart(2, '0');
     return `${year}-${m}-${d}`;
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
@@ -53,7 +67,17 @@ export function displayToIso(value?: string | null): string {
 
 export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
   (
-    { className = '', disabled, error, onChange, placeholder = 'dd/mm/yyyy', value = '', ...props },
+    {
+      className = '',
+      containerClassName = '',
+      disabled,
+      error,
+      onChange,
+      placeholder = 'dd/mm/yyyy',
+      size = 'md',
+      value = '',
+      ...props
+    },
     ref,
   ) => {
     const pickerInputRef = useRef<HTMLInputElement>(null);
@@ -65,7 +89,25 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     }, [value]);
 
     const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      let raw = e.target.value.replace(/[^\d/]/g, '');
+      let val = e.target.value;
+
+      // If user pasted ISO format YYYY-MM-DD
+      if (/^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
+        const iso = val.trim();
+        const display = isoToDisplay(iso);
+        setDisplayText(display);
+        if (onChange) {
+          onChange(iso);
+        }
+        return;
+      }
+
+      // If user pasted DD-MM-YYYY
+      if (/^\d{2}-\d{2}-\d{4}$/.test(val.trim())) {
+        val = val.trim().replace(/-/g, '/');
+      }
+
+      let raw = val.replace(/[^\d/]/g, '');
 
       // Auto-insert slashes as user types
       if (raw.length === 2 && !raw.includes('/') && !displayText.endsWith('/')) {
@@ -103,6 +145,8 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
         if (onChange) {
           onChange(iso);
         }
+      } else {
+        setDisplayText(isoToDisplay(value));
       }
     };
 
@@ -112,6 +156,11 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
         setDisplayText(isoToDisplay(iso));
         if (onChange) {
           onChange(iso);
+        }
+      } else {
+        setDisplayText('');
+        if (onChange) {
+          onChange('');
         }
       }
     };
@@ -133,9 +182,10 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     };
 
     const isoForPicker = displayToIso(displayText) || value?.slice(0, 10) || '';
+    const isSmall = size === 'sm';
 
     return (
-      <div className="relative flex w-full items-center">
+      <div className={cn('relative flex w-full items-center', containerClassName)}>
         <input
           {...props}
           ref={ref}
@@ -146,9 +196,14 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           onBlur={handleTextBlur}
           placeholder={placeholder}
           maxLength={10}
-          className={`text-fg focus:border-accent focus:ring-accent/25 disabled:bg-surface-2 disabled:text-fg-subtle bg-surface placeholder:text-fg-subtle h-10 w-full rounded-lg border pr-10 pl-3 text-sm font-normal transition outline-none hover:border-slate-400/80 focus:ring-1 disabled:cursor-not-allowed ${
-            error ? 'border-danger focus:border-danger focus:ring-danger/25' : 'border-line'
-          } ${className}`}
+          className={cn(
+            'text-fg focus:border-accent focus:ring-accent/25 disabled:bg-surface-2 disabled:text-fg-subtle bg-surface placeholder:text-fg-subtle w-full font-normal transition outline-none hover:border-slate-400/80 focus:ring-1 disabled:cursor-not-allowed',
+            isSmall
+              ? 'h-7 rounded border px-2 pr-7 text-xs'
+              : 'h-10 rounded-lg border px-3 pr-10 text-sm',
+            error ? 'border-danger focus:border-danger focus:ring-danger/25' : 'border-line',
+            className,
+          )}
         />
 
         {/* Hidden native date input to trigger native calendar popover */}
@@ -170,10 +225,13 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           tabIndex={-1}
           disabled={disabled}
           onClick={openCalendarPicker}
-          className="text-fg-subtle hover:text-fg absolute right-2.5 flex size-6 items-center justify-center rounded focus:outline-none disabled:cursor-not-allowed"
+          className={cn(
+            'text-fg-subtle hover:text-fg absolute flex items-center justify-center rounded focus:outline-none disabled:cursor-not-allowed',
+            isSmall ? 'right-1 size-5' : 'right-2.5 size-6',
+          )}
           title="Chọn ngày từ lịch"
         >
-          <CalendarIcon className="size-4" />
+          <CalendarIcon className={cn(isSmall ? 'size-3.5' : 'size-4')} />
         </button>
       </div>
     );

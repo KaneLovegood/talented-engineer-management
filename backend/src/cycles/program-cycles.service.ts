@@ -59,6 +59,7 @@ import type { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-
 import type {
   DecideCycleProposalDto,
   ForwardCycleProposalDto,
+  ReturnCycleProposalResultDto,
   SubmitCycleProposalDto,
 } from './dto/cycle-proposal.dto';
 import type { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
@@ -316,6 +317,10 @@ export class ProgramCyclesService {
 
   decideCycleProposalByRector(user: AuthUser, cycleId: string, dto: DecideCycleProposalDto) {
     return this.proposals.decideCycleProposalByRector(user, cycleId, dto);
+  }
+
+  returnCycleProposalResult(user: AuthUser, cycleId: string, dto: ReturnCycleProposalResultDto) {
+    return this.proposals.returnCycleProposalResult(user, cycleId, dto);
   }
 
   publishCycleProposal(user: AuthUser, cycleId: string) {

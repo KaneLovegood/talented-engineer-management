@@ -79,3 +79,13 @@ export class DecideCycleProposalDto {
   @IsOptional()
   notes?: string;
 }
+
+export class ReturnCycleProposalResultDto {
+  @ApiPropertyOptional({
+    description: 'Ý kiến, ghi chú của Phòng Đào tạo khi trả kết quả cho đơn vị',
+    example: 'Phòng Đào tạo trả kết quả theo phê duyệt của Ban Giám hiệu.',
+  })
+  @IsString()
+  @IsOptional()
+  notes?: string;
+}

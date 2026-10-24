@@ -39,7 +39,7 @@ export function StudyPlanDocument({
     <article
       id="kstn-study-plan-document"
       spellCheck={false}
-      className="kstn-a4-paper mx-auto w-full max-w-[794px] bg-white p-8 text-slate-900 shadow-xl sm:p-12 print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
+      className="kstn-a4-paper mx-auto w-full max-w-[794px] bg-white p-6 text-slate-900 shadow-xl sm:p-10 print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
       style={{
         boxSizing: 'border-box',
         fontFamily: '"Times New Roman", Times, serif',
@@ -56,7 +56,7 @@ export function StudyPlanDocument({
       </div>
 
       {/* Tiêu đề văn bản */}
-      <div className="mt-5 text-center">
+      <div className="mt-4 text-center">
         <h2 className="text-base font-bold tracking-tight text-slate-900 uppercase sm:text-lg">
           BẢN KẾ HOẠCH HỌC TẬP
         </h2>
@@ -66,7 +66,7 @@ export function StudyPlanDocument({
       </div>
 
       {/* Thông tin chung dạng văn bản có đường chấm dotted */}
-      <div className="mt-6 space-y-3.5 text-xs text-slate-800">
+      <div className="mt-5 space-y-3 text-xs text-slate-800">
         {/* Chương trình */}
         <div className="flex items-baseline gap-1.5">
           <span className="shrink-0 font-medium text-slate-600">Chương trình đào tạo:</span>
@@ -120,7 +120,7 @@ export function StudyPlanDocument({
       </div>
 
       {/* Bảng Kế hoạch học tập chi tiết */}
-      <div className="mt-6">
+      <div className="mt-5">
         <div className="mb-2">
           <span className="text-xs font-semibold text-slate-800">
             2. Kế hoạch học tập chi tiết theo từng giai đoạn / học kỳ:
@@ -180,20 +180,20 @@ export function StudyPlanDocument({
       </div>
 
       {/* Cam kết & Chữ ký Người lập kế hoạch */}
-      <div className="mt-8 border-t border-slate-300 pt-5">
+      <div className="mt-6 border-t border-slate-300 pt-4">
         <p className="text-xs text-slate-700 italic">
           Tôi xin cam kết sẽ chủ động thực hiện đúng kế hoạch học tập đã đăng ký nếu được trúng
           tuyển vào chương trình Kỹ sư Tài năng.
         </p>
 
-        <div className="mt-6 flex justify-end">
+        <div className="mt-5 flex justify-end">
           <div className="w-64 text-center text-xs leading-normal">
             <p className="text-slate-600 italic">
               Ngày {day} tháng {month} năm {year}
             </p>
             <p className="mt-1 font-bold text-slate-900 uppercase">Người lập kế hoạch</p>
             <p className="text-[10px] text-slate-500 italic">(Ký và ghi rõ họ tên)</p>
-            <div className="h-14" />
+            <div className="h-10" />
             <p className="font-semibold text-slate-900">{studentName || '—'}</p>
           </div>
         </div>

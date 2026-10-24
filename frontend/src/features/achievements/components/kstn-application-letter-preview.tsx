@@ -1109,7 +1109,7 @@ export function KstnApplicationLetterPreview({
       <article
         id="kstn-application-letter"
         spellCheck={false}
-        className="kstn-a4-paper mx-auto w-full max-w-[794px] bg-white p-8 text-slate-900 shadow-xl sm:p-12 print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
+        className="kstn-a4-paper mx-auto w-full max-w-[794px] bg-white p-6 text-slate-900 shadow-xl sm:p-10 print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
         style={{
           boxSizing: 'border-box',
           fontFamily: '"Times New Roman", Times, serif',

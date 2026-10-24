@@ -169,35 +169,35 @@ export function useStepperSubmit({
     }
   };
 
-  const handleExportPdf = async () => {
+  const handleExportPdf = async (targetDoc: 'LETTER' | 'STUDY_PLAN' = 'LETTER') => {
     try {
       setIsExportingPdf(true);
-      // Tạm thời gỡ bỏ class hidden trên tài liệu xem trước để cả Đơn xin xét tuyển và Kế hoạch học tập được html2canvas chụp đầy đủ
-      const hiddenDocs = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '#kstn-combined-application-document [data-preview-doc].hidden',
-        ),
-      );
-      hiddenDocs.forEach((doc) => {
-        doc.classList.remove('hidden');
-      });
+      const isLetter = targetDoc === 'LETTER';
+      const targetElementId = isLetter ? 'kstn-application-letter' : 'kstn-study-plan-document';
+      const targetElement = document.getElementById(targetElementId);
 
-      try {
-        const letterEl = document.getElementById('kstn-application-letter');
-        const planEl = document.getElementById('kstn-study-plan-document');
-        const elementsToExport = [letterEl, planEl].filter(Boolean) as HTMLElement[];
-        const { download } = await exportApplicationAndStudyPlanPdf(
-          elementsToExport,
-          `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+      if (!targetElement) {
+        notification.error(
+          isLetter
+            ? 'Không tìm thấy nội dung đơn xin xét tuyển để xuất PDF.'
+            : 'Không tìm thấy nội dung kế hoạch học tập để xuất PDF.',
         );
-        download();
-        notification.success('Đã xuất và tải xuống file PDF hồ sơ xét tuyển.');
-      } finally {
-        hiddenDocs.forEach((doc) => {
-          doc.classList.add('hidden');
-        });
+        return;
       }
-    } catch (err) {
+
+      const safeCode = (applicationForm.studentCode || 'SV').replace(/[/\\?%*:|"<>]/g, '-');
+      const fileName = isLetter
+        ? `Don_xin_xet_tuyen_KSTN_${safeCode}.pdf`
+        : `Ke_hoach_hoc_tap_KSTN_${safeCode}.pdf`;
+
+      const { download } = await exportApplicationAndStudyPlanPdf([targetElement], fileName);
+      download();
+      notification.success(
+        isLetter
+          ? 'Đã xuất và tải xuống file PDF đơn xin xét tuyển.'
+          : 'Đã xuất và tải xuống file PDF kế hoạch học tập.',
+      );
+    } catch {
       notification.error('Không thể xuất file PDF. Vui lòng thử lại.');
     } finally {
       setIsExportingPdf(false);

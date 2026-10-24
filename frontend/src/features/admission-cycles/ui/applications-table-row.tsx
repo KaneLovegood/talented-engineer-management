@@ -168,7 +168,7 @@ export function ApplicationsTableRow({
             return (
               <td
                 key={fCode}
-                className="max-w-[220px] px-4 py-3.5 text-center text-xs font-medium text-slate-800"
+                className="max-w-[220px] min-w-[140px] px-4 py-3.5 text-center text-xs font-medium text-slate-800"
                 title={text}
               >
                 <span className="block truncate">{text}</span>
@@ -176,7 +176,7 @@ export function ApplicationsTableRow({
             );
           })
         ) : (
-          <td className="max-w-[260px] px-4 py-3.5 text-center text-xs text-slate-700">
+          <td className="max-w-[220px] min-w-[140px] px-4 py-3.5 text-center text-xs text-slate-700">
             <span
               className="block truncate font-medium"
               title={criterionSubmission?.title || 'Đã nộp'}

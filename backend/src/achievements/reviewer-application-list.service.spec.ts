@@ -1,4 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
+import { EARLY_END_DECISION_REASON } from '../cycles/cycle-type';
 import { type AchievementsTestMocks, createAchievementsMocks } from './achievements-test-setup';
 import { ApplicationTransitionHistoryService } from './services/application-transition-history.service';
 import { ReviewScoringService } from './services/review-scoring.service';
@@ -231,7 +232,10 @@ describe('ReviewerApplicationsService list pagination', () => {
         limit: 20,
       });
 
-      expect(captured.filter.status).toBe('DRAFT');
+      expect(captured.filter.$or).toEqual([
+        { status: 'DRAFT' },
+        { status: 'REJECTED', submittedAt: null, decisionReason: EARLY_END_DECISION_REASON },
+      ]);
     });
 
     it('sorts by status in the database with an _id tie-breaker', async () => {
