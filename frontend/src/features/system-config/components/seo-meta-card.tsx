@@ -34,16 +34,18 @@ export function SeoMetaCard({ formState, onChange }: SeoMetaCardProps) {
             <span
               className={cn(
                 'text-[11px]',
-                formState.metaTitle.length > 60 ? 'font-semibold text-amber-600' : 'text-slate-400',
+                (formState.metaTitle?.length ?? 0) > 60
+                  ? 'font-semibold text-amber-600'
+                  : 'text-slate-400',
               )}
             >
-              {formState.metaTitle.length}/60 ký tự khuyến nghị
+              {formState.metaTitle?.length ?? 0}/60 ký tự khuyến nghị
             </span>
           </div>
           <input
             type="text"
             required
-            value={formState.metaTitle}
+            value={formState.metaTitle ?? ''}
             onChange={(e) => onChange('metaTitle', e.target.value)}
             placeholder="VD: KSTN - Chương trình Kỹ sư Tài năng | Đại học Công nghiệp TP.HCM"
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -58,18 +60,18 @@ export function SeoMetaCard({ formState, onChange }: SeoMetaCardProps) {
             <span
               className={cn(
                 'text-[11px]',
-                formState.metaDescription.length > 160
+                (formState.metaDescription?.length ?? 0) > 160
                   ? 'font-semibold text-amber-600'
                   : 'text-slate-400',
               )}
             >
-              {formState.metaDescription.length}/160 ký tự khuyến nghị
+              {formState.metaDescription?.length ?? 0}/160 ký tự khuyến nghị
             </span>
           </div>
           <textarea
             rows={3}
             required
-            value={formState.metaDescription}
+            value={formState.metaDescription ?? ''}
             onChange={(e) => onChange('metaDescription', e.target.value)}
             placeholder="Nhập mô tả tóm tắt nội dung cổng thông tin KSTN hiển thị trên Google..."
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -82,7 +84,7 @@ export function SeoMetaCard({ formState, onChange }: SeoMetaCardProps) {
           </label>
           <input
             type="text"
-            value={formState.metaKeywords}
+            value={formState.metaKeywords ?? ''}
             onChange={(e) => onChange('metaKeywords', e.target.value)}
             placeholder="KSTN, Kỹ sư tài năng, IUH, Công nghệ thông tin, Tuyển sinh"
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -96,7 +98,7 @@ export function SeoMetaCard({ formState, onChange }: SeoMetaCardProps) {
           </label>
           <input
             type="url"
-            value={formState.canonicalUrl}
+            value={formState.canonicalUrl ?? ''}
             onChange={(e) => onChange('canonicalUrl', e.target.value)}
             placeholder="https://kstn.fit.iuh.edu.vn"
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"

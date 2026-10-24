@@ -3,7 +3,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import { Be_Vietnam_Pro, Geist_Mono } from 'next/font/google';
 
-import { DynamicFavicon } from '@/components/dynamic-favicon';
+import { DynamicHeadManager } from '@/components/dynamic-head-manager';
 import { Toaster } from '@/components/ui/sonner';
 import { clientEnv } from '@/config/env';
 
@@ -114,7 +114,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
-        <DynamicFavicon />
+        <DynamicHeadManager />
         {children}
         <Toaster closeButton position="top-right" richColors visibleToasts={4} />
       </body>

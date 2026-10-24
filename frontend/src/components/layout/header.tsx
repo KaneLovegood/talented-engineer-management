@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { AboutGuideModal } from '@/components/layout/about-guide-modal';
+import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
@@ -58,16 +59,7 @@ export function DashboardHeader({
         >
           <Menu className="size-5" />
         </button>
-        <Link
-          href="/dashboard"
-          className="focus-visible:ring-surface-tint/40 flex items-center outline-none focus-visible:ring-2"
-        >
-          <img
-            src="/login/logo.webp"
-            alt="Logo IUH"
-            className="h-7 w-auto max-w-[140px] object-contain sm:h-8 sm:max-w-[180px]"
-          />
-        </Link>
+        <SidebarBrand homeHref="/dashboard" isSidebarExpanded={true} />
       </div>
       {/* Right Controls */}
       <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-1 text-sm">

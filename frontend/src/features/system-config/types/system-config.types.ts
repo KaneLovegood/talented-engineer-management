@@ -41,6 +41,7 @@ export interface SystemConfig {
   sitemapChangeFreq: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
   sitemapPriority: number;
   sitemapCustomUrls: string;
+  googleAnalyticsId?: string;
 
   // User Guides (Markdown)
   studentGuide: string;
@@ -97,6 +98,7 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   sitemapChangeFreq: 'weekly',
   sitemapPriority: 0.8,
   sitemapCustomUrls: '',
+  googleAnalyticsId: '',
 
   studentGuide: `# HƯỚNG DẪN DÀNH CHO SINH VIÊN KSTN
 

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 
+import { LoginBranding } from '@/features/auth/components/login-branding';
 import { LoginForm } from '@/features/auth/components/login-form';
 
 export const metadata: Metadata = {
@@ -30,14 +31,7 @@ export default function LoginPage() {
         className="relative z-10 w-full max-w-[420px] rounded-xl border border-white/70 bg-white px-6 py-8 shadow-[0_8px_30px_rgba(26,66,138,0.12)] sm:px-8 sm:py-10"
       >
         <header className="text-center">
-          <Image
-            src="/login/logo.webp"
-            alt="Hệ thống Quản lý Kỹ sư Tài năng"
-            width={301}
-            height={76}
-            preload
-            className="mx-auto h-auto w-[280px] max-w-full"
-          />
+          <LoginBranding />
           <h1
             id="login-title"
             className="text-accent mt-5 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-semibold tracking-[-0.02em]"

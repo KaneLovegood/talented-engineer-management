@@ -882,4 +882,40 @@ describe('ProgramClassesService', () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toHaveProperty('avatarUrl', '/api/auth/avatar/student-id-1');
   });
+
+  it('unassigns unapproved students from class and audits the result', async () => {
+    const repository = {
+      createAudit: jest.fn().mockResolvedValue({}),
+      findClass: jest.fn().mockResolvedValue({
+        _id: 'class-1',
+        name: 'Class 1',
+        programId: 'program-1',
+      }),
+      findProgram: jest.fn().mockResolvedValue({
+        _id: 'program-1',
+        majorCode: 'SE',
+      }),
+      unassignUnapprovedStudentsFromClass: jest.fn().mockResolvedValue({
+        studentCodes: ['22666191'],
+        unassignedCount: 1,
+      }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    const result = await service.unassignUnapprovedStudents(majorHead, 'program-1', 'class-1');
+
+    expect(repository.unassignUnapprovedStudentsFromClass).toHaveBeenCalledWith(
+      'program-1',
+      'class-1',
+      majorHead.id,
+    );
+    expect(repository.createAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'BATCH_UNASSIGN_UNAPPROVED_CLASS_STUDENTS',
+        entityId: 'class-1',
+        entityType: 'ProgramClass',
+      }),
+    );
+    expect(result).toEqual({ studentCodes: ['22666191'], unassignedCount: 1 });
+  });
 });
