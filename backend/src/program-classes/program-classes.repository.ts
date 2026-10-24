@@ -553,13 +553,154 @@ export class ProgramClassesRepository {
       )
       .lean()
       .exec();
+
+    const programId = visibleEnrollments[0]?.programId;
+    const evaluationStatusByEnrollmentId = new Map<
+      string,
+      'APPROVED' | 'REJECTED' | 'UNSUBMITTED'
+    >();
+    if (programId && this.cycleModel && this.applicationModel) {
+      const endedPromotionCycle = await this.cycleModel
+        .findOne({ programId, type: 'PROMOTION', status: 'ENDED' })
+        .sort({ endedAt: -1, createdAt: -1 })
+        .select('_id')
+        .lean()
+        .exec();
+      if (endedPromotionCycle) {
+        const apps = await this.applicationModel
+          .find({
+            evaluationCycleId: endedPromotionCycle._id,
+            enrollmentId: { $in: visibleEnrollments.map((e) => e._id) },
+          })
+          .select('enrollmentId status')
+          .lean()
+          .exec();
+        for (const app of apps) {
+          if (app.enrollmentId) {
+            let evalStatus: 'APPROVED' | 'REJECTED' | 'UNSUBMITTED' = 'UNSUBMITTED';
+            if (app.status === 'APPROVED') {
+              evalStatus = 'APPROVED';
+            } else if (app.status === 'REJECTED') {
+              evalStatus = 'REJECTED';
+            } else if (app.status === 'DRAFT') {
+              evalStatus = 'UNSUBMITTED';
+            }
+            evaluationStatusByEnrollmentId.set(String(app.enrollmentId), evalStatus);
+          }
+        }
+      }
+    }
+
     return {
       items: visibleEnrollments.map((enrollment) => ({
         enrollment,
+        evaluationStatus: evaluationStatusByEnrollmentId.get(String(enrollment._id)) ?? null,
         profile: profiles.find((item) => item.accountId === enrollment.studentId) ?? null,
         user: usersById.get(enrollment.studentId)!,
       })),
       total,
     };
+  }
+
+  async unassignUnapprovedStudentsFromClass(
+    programId: string,
+    classId: string,
+    actorUserId: string,
+  ) {
+    return this.withAllocation(programId, async (session) => {
+      if (!this.cycleModel || !this.applicationModel) {
+        return { studentCodes: [], unassignedCount: 0 };
+      }
+      const endedPromotionCycle = await this.cycleModel
+        .findOne({ programId, status: 'ENDED', type: 'PROMOTION' })
+        .sort({ createdAt: -1, endedAt: -1 })
+        .session(session)
+        .lean()
+        .exec();
+
+      if (!endedPromotionCycle) {
+        return { studentCodes: [], unassignedCount: 0 };
+      }
+
+      const enrollments = await this.enrollmentModel
+        .find({ classId, programId, status: 'ACTIVE' })
+        .session(session)
+        .lean()
+        .exec();
+
+      if (enrollments.length === 0) {
+        return { studentCodes: [], unassignedCount: 0 };
+      }
+
+      const unapprovedApps = await this.applicationModel
+        .find({
+          evaluationCycleId: endedPromotionCycle._id,
+          enrollmentId: { $in: enrollments.map((e) => e._id) },
+          status: { $ne: 'APPROVED' },
+        })
+        .session(session)
+        .lean()
+        .exec();
+
+      if (unapprovedApps.length === 0) {
+        return { studentCodes: [], unassignedCount: 0 };
+      }
+
+      const unapprovedEnrollmentIds = unapprovedApps.map((a) => String(a.enrollmentId));
+      const targetEnrollments = enrollments.filter((e) =>
+        unapprovedEnrollmentIds.includes(String(e._id)),
+      );
+
+      await this.enrollmentModel.updateMany(
+        { _id: { $in: targetEnrollments.map((e) => e._id) } },
+        { $set: { classId: null, lastClassId: classId } },
+        { session },
+      );
+
+      if (this.connection?.collection) {
+        const histories = targetEnrollments.map((e) => ({
+          _id: uuidv7(),
+          createdAt: new Date(),
+          decidedByUserId: actorUserId || 'SYSTEM',
+          decision: 'REMOVED',
+          effectiveAt: new Date(),
+          enrollmentId: String(e._id),
+          evaluationCycleId: endedPromotionCycle._id,
+          fromKstnYear: (e as any).currentKstnYear || 1,
+          toKstnYear: null,
+          updatedAt: new Date(),
+        }));
+        try {
+          await this.connection
+            .collection('enrollment_progression_histories')
+            .insertMany(histories as any, { session });
+        } catch {
+          // ignore duplicate
+        }
+      }
+
+      await this.applicationModel.updateMany(
+        { _id: { $in: unapprovedApps.map((a) => a._id) } },
+        { $set: { outcomeStatus: 'REMOVED', result: 'REMOVED' } },
+        { session },
+      );
+
+      const targetStudentIds = targetEnrollments.map((e) => e.studentId);
+      const targetUsers = await this.userModel
+        .find({ _id: { $in: targetStudentIds } })
+        .select('institutionalCode')
+        .session(session)
+        .lean()
+        .exec();
+
+      const studentCodes = targetUsers
+        .map((u) => u.institutionalCode)
+        .filter((code): code is string => Boolean(code));
+
+      return {
+        studentCodes,
+        unassignedCount: targetEnrollments.length,
+      };
+    });
   }
 }
