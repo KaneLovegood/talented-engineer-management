@@ -67,6 +67,11 @@ export class UsersController {
     return this.usersService.revokeCoordinatorDelegation(user, coordinatorId);
   }
 
+  @Get('search-share')
+  searchShareUsers(@CurrentUser() user: AuthUser, @Query('q') query?: string) {
+    return this.usersService.searchShareUsers(user, query);
+  }
+
   @Get(':id')
   @RequirePermission('USER_READ')
   getUserById(@CurrentUser() user: AuthUser, @Param('id') id: string) {

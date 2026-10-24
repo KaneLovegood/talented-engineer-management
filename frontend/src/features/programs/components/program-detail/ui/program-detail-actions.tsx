@@ -7,7 +7,7 @@ import {
   Edit,
   FileCheck,
   LoaderCircle,
-  Menu,
+  MoreVertical,
   PauseCircle,
   PlayCircle,
   Send,
@@ -306,11 +306,11 @@ export function ProgramDetailActions({
         <DropdownMenu>
           <DropdownMenuTrigger
             type="button"
-            className="hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 grid size-8 place-items-center rounded-lg border shadow-2xs transition-colors focus:outline-hidden"
+            className="hover:text-accent grid size-8.5 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors outline-none hover:bg-slate-50 focus-visible:ring-1 sm:size-9"
             title="Danh sách thao tác"
             aria-label="Danh sách thao tác"
           >
-            <Menu className="size-4" />
+            <MoreVertical className="size-4" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent side="bottom" align="end" className="w-56">
             {canEditProgram && (

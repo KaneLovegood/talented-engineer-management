@@ -30,6 +30,11 @@ import { ListReusableSourceVersionsQueryDto } from './dto/list-reusable-source-v
 import { ListReusableSourcesQueryDto } from './dto/list-reusable-sources-query.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
+import {
+  CreateRuleSetAccessRequestDto,
+  ReviewRuleSetAccessRequestDto,
+} from './dto/rule-set-access-request.dto';
+import { UpdateRuleSetSharingDto } from './dto/sharing-rule-set.dto';
 import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
 import { UpdateRuleSetFormTemplateDto } from './dto/update-rule-set-form-template.dto';
 import { ScoringService } from './scoring.service';
@@ -45,6 +50,7 @@ import type {
   ScoringRuleSetResponse,
   SystemScoringTemplateResponse,
 } from './scoring.types';
+import { ScoringSharingService } from './services/scoring-sharing.service';
 
 const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 
@@ -53,7 +59,10 @@ const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 @Controller('scoring')
 @Roles(...ADMIN_ROLE_CODES)
 export class ScoringController {
-  constructor(private readonly scoringService: ScoringService) {}
+  constructor(
+    private readonly scoringService: ScoringService,
+    private readonly scoringSharingService: ScoringSharingService,
+  ) {}
 
   @Get('criterion-catalog')
   @RequirePermission('CRITERIA_READ')
@@ -364,5 +373,47 @@ export class ScoringController {
     @Param('id', UUID_V7_PIPE) id: string,
   ): Promise<Array<{ email: string; id: string; majorCodes: string[]; name: string }>> {
     return this.scoringService.getRuleSetCoordinators(user, id);
+  }
+
+  @Get('rule-sets/:id/sharing')
+  @RequirePermission('CRITERIA_READ')
+  getSharing(@CurrentUser() user: AuthUser, @Param('id', UUID_V7_PIPE) id: string) {
+    return this.scoringSharingService.getSharing(id, user);
+  }
+
+  @Put('rule-sets/:id/sharing')
+  @RequirePermission('CRITERIA_UPDATE')
+  updateSharing(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+    @Body() dto: UpdateRuleSetSharingDto,
+  ) {
+    return this.scoringSharingService.updateSharing(id, dto, user);
+  }
+
+  @Post('rule-sets/:id/access-requests')
+  createAccessRequest(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+    @Body() dto: CreateRuleSetAccessRequestDto,
+  ) {
+    return this.scoringSharingService.createAccessRequest(id, dto, user);
+  }
+
+  @Get('rule-sets/:id/access-requests')
+  @RequirePermission('CRITERIA_READ')
+  listAccessRequests(@CurrentUser() user: AuthUser, @Param('id', UUID_V7_PIPE) id: string) {
+    return this.scoringSharingService.listAccessRequests(id, user);
+  }
+
+  @Put('rule-sets/:id/access-requests/:requestId/review')
+  @RequirePermission('CRITERIA_UPDATE')
+  reviewAccessRequest(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+    @Param('requestId') requestId: string,
+    @Body() dto: ReviewRuleSetAccessRequestDto,
+  ) {
+    return this.scoringSharingService.reviewAccessRequest(id, requestId, dto, user);
   }
 }

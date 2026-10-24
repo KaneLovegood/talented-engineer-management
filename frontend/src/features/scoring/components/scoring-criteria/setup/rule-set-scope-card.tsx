@@ -1,5 +1,7 @@
 'use client';
 
+import { Sliders } from 'lucide-react';
+
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
 import type { CreateRuleSetInput, PublicationScope } from '@/features/scoring/types/scoring.types';
@@ -23,6 +25,14 @@ export function RuleSetScopeCard({
 }: RuleSetScopeCardProps) {
   return (
     <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+      <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-2">
+          <Sliders className="text-accent size-4" />
+          <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase sm:text-[13px]">
+            Cấu hình áp dụng
+          </h2>
+        </div>
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <FormField label="LOẠI ĐÁNH GIÁ" required>
           <Select

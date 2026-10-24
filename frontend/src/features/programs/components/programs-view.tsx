@@ -1,46 +1,20 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ArrowUpDown,
-  CalendarPlus,
-  ChevronDown,
-  ChevronUp,
-  Edit,
-  Eye,
-  FileText,
-  GraduationCap,
-  LayoutGrid,
-  LoaderCircle,
-  MoreVertical,
-  PauseCircle,
-  PlayCircle,
-  Plus,
-  RotateCcw,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { GraduationCap, Plus, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
-import { Pagination } from '@/components/ui/pagination';
-import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { updateProgramStatus } from '@/features/programs/api/programs.api';
-import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
+import {
+  type ProgramSortField,
+  ProgramsTable,
+} from '@/features/programs/components/programs-table';
 import {
   paginatedProgramsQueryOptions,
   programCreationOptionsQueryOptions,
@@ -55,10 +29,10 @@ import { notification } from '@/lib/notification';
 const ENTRY_COHORT_YEAR_BASE = 2004;
 
 const programTabs = [
-  { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
-  { icon: FileText, key: 'draft', label: 'Bản nháp' },
-  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
-  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động' },
+  { dotColor: null, key: 'all' as const, label: 'Tất cả' },
+  { dotColor: 'bg-amber-500', key: 'draft' as const, label: 'Bản nháp' },
+  { dotColor: 'bg-emerald-500', key: 'active' as const, label: 'Đang hoạt động' },
+  { dotColor: 'bg-slate-400', key: 'inactive' as const, label: 'Ngừng hoạt động' },
 ] as const;
 
 type ProgramTabKey = (typeof programTabs)[number]['key'];
@@ -83,7 +57,6 @@ export function ProgramsView() {
   const userDefaultFacultyCode = user?.facultyCodes?.[0] ?? 'FIT';
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const canEditProgram = (program: ProgramSummary) =>
@@ -170,46 +143,49 @@ export function ProgramsView() {
 
     return Array.from(map.entries())
       .map(([code, name]) => ({ code, name }))
-      .toSorted((first, second) => first.name.localeCompare(second.name, 'vi'));
-  }, [creationOptionsQuery.data, programs]);
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [creationOptionsQuery.data?.faculties, programs]);
 
-  const currentYear = new Date().getFullYear();
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
-    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-      const cohortNumber = y - ENTRY_COHORT_YEAR_BASE;
-      if (cohortNumber > 0) {
-        set.add(`K${cohortNumber}`);
-      }
-    }
+
     for (const p of programs) {
       if (p.entryCohortCode) {
-        set.add(p.entryCohortCode.trim().toUpperCase());
+        const val = p.entryCohortCode.trim().toUpperCase();
+        set.add(val.startsWith('K') ? val : `K${val}`);
       }
     }
+
     return Array.from(set).sort((a, b) => {
       const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
       const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
       return numB - numA;
     });
-  }, [programs, currentYear]);
+  }, [programs]);
 
   const academicYearOptions = useMemo(() => {
-    const set = new Set<number>();
-    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-      set.add(y);
-    }
+    const set = new Set<string>();
+
     for (const p of programs) {
-      if (p.entryYear > 0) {
-        set.add(p.entryYear);
+      if (p.entryYear) {
+        set.add(String(p.entryYear));
       }
     }
-    return Array.from(set).sort((a, b) => b - a);
-  }, [programs, currentYear]);
+
+    if (cohort !== 'ALL') {
+      const cohortNumber = parseInt(cohort.replace(/\D/g, ''), 10);
+      if (!Number.isNaN(cohortNumber)) {
+        const calculatedYear = ENTRY_COHORT_YEAR_BASE + cohortNumber;
+        set.add(String(calculatedYear));
+      }
+    }
+
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [programs, cohort]);
 
   useEffect(() => {
     setPage(1);
-  }, [cohort, effectiveFacultyFilter, query, year, tab]);
+  }, [query, faculty, cohort, year, tab]);
 
   useEffect(() => {
     if (page > totalPages && totalPages > 0) {
@@ -226,14 +202,13 @@ export function ProgramsView() {
   const handleResetFilters = () => {
     setPage(1);
     void setFilters({
-      cohort: 'ALL',
-      faculty: 'ALL',
+      cohort: null,
+      faculty: null,
       q: null,
-      year: 'ALL',
+      year: null,
     });
   };
 
-  type ProgramSortField = 'code' | 'name' | 'major' | 'cohort' | 'status';
   const [sortField, setSortField] = useState<ProgramSortField>('code');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
@@ -244,19 +219,6 @@ export function ProgramsView() {
       setSortField(field);
       setSortDirection('asc');
     }
-  };
-
-  const renderSortIcon = (field: ProgramSortField) => {
-    if (sortField !== field) {
-      return (
-        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
-      );
-    }
-    return sortDirection === 'asc' ? (
-      <ChevronUp className="text-accent ml-1 inline size-3" />
-    ) : (
-      <ChevronDown className="text-accent ml-1 inline size-3" />
-    );
   };
 
   const sortedPrograms = useMemo(() => {
@@ -312,7 +274,6 @@ export function ProgramsView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5" role="tablist">
               {programTabs.map((programTab) => {
-                const Icon = programTab.icon;
                 const isSelected = tab === programTab.key;
                 return (
                   <button
@@ -324,13 +285,19 @@ export function ProgramsView() {
                       setPage(1);
                       void setFilters({ tab: programTab.key });
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                       isSelected
                         ? 'bg-accent text-white shadow-xs'
-                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <Icon className="size-3.5" aria-hidden="true" />
+                    {programTab.dotColor && (
+                      <span
+                        className={`size-1.5 rounded-full ${
+                          isSelected ? 'bg-white' : programTab.dotColor
+                        }`}
+                      />
+                    )}
                     <span>{programTab.label}</span>
                   </button>
                 );
@@ -402,13 +369,13 @@ export function ProgramsView() {
                     cohort: event.target.value,
                   })
                 }
-                aria-label="Lọc theo khóa"
+                title="Chọn khóa để lọc"
                 className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả khóa</option>
                 {cohortOptions.map((c) => (
                   <option key={c} value={c}>
-                    {c.startsWith('K') || c.startsWith('k') ? c.toUpperCase() : `K${c}`}
+                    {c}
                   </option>
                 ))}
               </select>
@@ -423,7 +390,7 @@ export function ProgramsView() {
                     year: event.target.value,
                   })
                 }
-                aria-label="Lọc theo năm học"
+                title="Chọn năm học để lọc"
                 className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả năm học</option>
@@ -437,16 +404,12 @@ export function ProgramsView() {
           </div>
         </section>
 
-        {/* Error Alert */}
         {error && (
           <div
             role="alert"
-            className="border-danger/30 bg-danger-soft text-danger flex flex-col gap-3 rounded-xl border p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+            className="border-danger/30 bg-danger/10 text-danger flex items-center justify-between rounded-xl border p-4 text-sm"
           >
-            <span className="flex gap-2">
-              <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
-              {error}
-            </span>
+            <span>{error}</span>
             <Button
               type="button"
               variant="outline"
@@ -458,320 +421,28 @@ export function ProgramsView() {
           </div>
         )}
 
-        {/* Program Table View (Minimalist Design) */}
-        <div
-          className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
-            programsQuery.isFetching ? 'opacity-90' : 'opacity-100'
-          }`}
-        >
-          {programsQuery.isFetching && (
-            <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/70 text-[13px] font-medium tracking-[0.03em] text-slate-500 uppercase">
-                <tr>
-                  <th scope="col" className="w-12 px-4 py-3 text-center">
-                    STT
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('code')}
-                    className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Mã {renderSortIcon('code')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('name')}
-                    className="group min-w-[200px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Tên chương trình {renderSortIcon('name')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('major')}
-                    className="group min-w-[180px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Ngành {renderSortIcon('major')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('cohort')}
-                    className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Khóa {renderSortIcon('cohort')}
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => handleSort('status')}
-                    className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-                  >
-                    Trạng thái {renderSortIcon('status')}
-                  </th>
-                  <th scope="col" className="w-36 px-4 py-3 text-right">
-                    Thao tác
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {isLoading && programs.length === 0 ? (
-                  <TableRowsSkeleton columns={7} rows={ITEMS_PER_PAGE} />
-                ) : programs.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-400">
-                      <div className="flex flex-col items-center justify-center p-6 text-center">
-                        <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
-                          <GraduationCap aria-hidden="true" className="size-6" />
-                        </span>
-                        <h2 className="font-heading mt-4 text-base font-semibold text-slate-900">
-                          {isFilterActive ? 'Không có chương trình phù hợp' : emptyStateTitles[tab]}
-                        </h2>
-                        <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
-                          {isFilterActive
-                            ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
-                            : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
-                        </p>
-                        {isFilterActive ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleResetFilters}
-                            className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            <RotateCcw className="size-3.5" />
-                            Xóa bộ lọc
-                          </Button>
-                        ) : canCreateProgram ? (
-                          <div className="mt-4">
-                            <Button
-                              nativeButton={false}
-                              render={<Link href="/dashboard/programs/new" />}
-                              className="bg-accent hover:bg-accent-strong text-white"
-                            >
-                              <Plus className="mr-1.5 size-4" /> Thêm chương trình ngay
-                            </Button>
-                          </div>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  sortedPrograms.map((program, index) => {
-                    const isActive = program.status === 'ACTIVE';
-                    const isDraft = program.status === 'DRAFT';
-                    const isInactive = program.status === 'INACTIVE';
-                    const cohortLabel =
-                      program.entryCohortCode.startsWith('K') ||
-                      program.entryCohortCode.startsWith('k')
-                        ? program.entryCohortCode.toUpperCase()
-                        : `K${program.entryCohortCode}`;
-
-                    return (
-                      <tr key={program.id} className="bg-surface">
-                        {/* STT */}
-                        <td className="px-4 py-3.5 text-center text-xs text-slate-400">
-                          {(page - 1) * ITEMS_PER_PAGE + index + 1}
-                        </td>
-
-                        {/* Program Code (Clean Mono Text) */}
-                        <td className="px-4 py-3.5">
-                          <span className="font-mono text-xs font-semibold text-slate-900">
-                            {program.code}
-                          </span>
-                        </td>
-
-                        {/* Program Name */}
-                        <td className="px-4 py-3.5">
-                          <Link
-                            href={`/dashboard/programs/${program.id}`}
-                            className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
-                          >
-                            {program.name}
-                          </Link>
-                          {program.description && (
-                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
-                              {program.description}
-                            </p>
-                          )}
-                        </td>
-
-                        {/* Faculty & Major (Clean Hierarchy) */}
-                        <td className="px-4 py-3.5">
-                          <div className="font-medium text-slate-900">{program.majorName}</div>
-                          <div className="text-[11px] text-slate-500">{program.facultyName}</div>
-                        </td>
-
-                        {/* Cohort & Academic Year */}
-                        <td className="px-4 py-3.5">
-                          <span className="font-medium text-slate-900">{cohortLabel}</span>
-                          {program.entryYear && (
-                            <div className="text-[11px] text-slate-500">{program.entryYear}</div>
-                          )}
-                        </td>
-
-                        {/* Status (Minimal Dot Variant) */}
-                        <td className="px-4 py-3.5">
-                          <ProgramStatusBadge status={program.status} variant="dot" />
-                        </td>
-
-                        {/* Actions (Xem nhanh + menu 3 chấm) */}
-                        <td className="px-4 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Link
-                              href={`/dashboard/programs/${program.id}`}
-                              title="Xem chi tiết chương trình"
-                              aria-label={`Xem chi tiết chương trình ${program.name}`}
-                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                            >
-                              <Eye className="size-4" />
-                            </Link>
-                            {(canEditProgram(program) ||
-                              canCreateCycle(program) ||
-                              canDeleteProgram(program)) && (
-                              <DropdownMenu>
-                                <DropdownMenuTrigger
-                                  type="button"
-                                  onClick={(e) => e.stopPropagation()}
-                                  title="Thao tác khác"
-                                  aria-label={`Thao tác khác với chương trình ${program.name}`}
-                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[state=open]:bg-slate-100"
-                                >
-                                  <MoreVertical className="size-4" />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent side="bottom" align="end" className="w-56">
-                                  <DropdownMenuItem
-                                    onClick={() => router.push(`/dashboard/programs/${program.id}`)}
-                                  >
-                                    <Eye className="size-4 text-slate-500" aria-hidden="true" />
-                                    <span>Xem chi tiết</span>
-                                  </DropdownMenuItem>
-                                  {canEditProgram(program) && (
-                                    <DropdownMenuItem
-                                      title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
-                                      onClick={() =>
-                                        router.push(`/dashboard/programs/${program.id}?edit=1`)
-                                      }
-                                    >
-                                      <Edit className="size-4 text-slate-500" aria-hidden="true" />
-                                      <span>Chỉnh sửa chương trình</span>
-                                    </DropdownMenuItem>
-                                  )}
-                                  {canEditProgram(program) && (
-                                    <DropdownMenuItem
-                                      disabled={statusMutation.isPending}
-                                      title={
-                                        isActive
-                                          ? 'Tạm dừng chương trình — Ngừng tiếp nhận sinh viên và tạo đợt xét duyệt mới'
-                                          : 'Kích hoạt lại chương trình — Cho phép mở các đợt xét duyệt và tiếp nhận sinh viên mới'
-                                      }
-                                      onClick={() =>
-                                        statusMutation.mutate({
-                                          id: program.id,
-                                          status: isActive ? 'INACTIVE' : 'ACTIVE',
-                                        })
-                                      }
-                                    >
-                                      {statusMutation.isPending ? (
-                                        <>
-                                          <LoaderCircle
-                                            className="size-4 animate-spin text-slate-400"
-                                            aria-hidden="true"
-                                          />
-                                          <span>Đang cập nhật...</span>
-                                        </>
-                                      ) : isActive ? (
-                                        <>
-                                          <PauseCircle
-                                            className="size-4 text-amber-600"
-                                            aria-hidden="true"
-                                          />
-                                          <span>Tạm dừng chương trình</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <PlayCircle
-                                            className="size-4 text-emerald-600"
-                                            aria-hidden="true"
-                                          />
-                                          <span>Kích hoạt chương trình</span>
-                                        </>
-                                      )}
-                                    </DropdownMenuItem>
-                                  )}
-                                  {canCreateCycle(program) && (
-                                    <DropdownMenuItem
-                                      disabled={!isActive}
-                                      title={
-                                        isActive
-                                          ? 'Tạo đợt xét tuyển hoặc đánh giá mới cho chương trình này'
-                                          : 'Chỉ chương trình đang hoạt động mới được tạo đợt xét duyệt'
-                                      }
-                                      onClick={() =>
-                                        router.push(
-                                          `/dashboard/admission-cycles/new?programId=${program.id}`,
-                                        )
-                                      }
-                                    >
-                                      <CalendarPlus
-                                        className="text-primary size-4"
-                                        aria-hidden="true"
-                                      />
-                                      <span>Thêm đợt xét duyệt</span>
-                                    </DropdownMenuItem>
-                                  )}
-                                  {canDeleteProgram(program) && (
-                                    <>
-                                      <DropdownMenuSeparator />
-                                      <DropdownMenuItem
-                                        destructive
-                                        disabled={isActive}
-                                        title={
-                                          isActive
-                                            ? 'Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.'
-                                            : 'Xóa vĩnh viễn chương trình và toàn bộ dữ liệu liên quan'
-                                        }
-                                        onClick={() => {
-                                          if (isActive) {
-                                            notification.warning(
-                                              'Hãy ngừng hoạt động chương trình trước khi xóa.',
-                                            );
-                                            return;
-                                          }
-                                          router.push(`/dashboard/programs/${program.id}?delete=1`);
-                                        }}
-                                      >
-                                        <Trash2
-                                          className="size-4 shrink-0 text-rose-600"
-                                          aria-hidden="true"
-                                        />
-                                        <span>Xóa chương trình</span>
-                                      </DropdownMenuItem>
-                                    </>
-                                  )}
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination Footer */}
-          {totalPages > 1 && (
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              onPageChange={(newPage) => setPage(newPage)}
-              variant="bordered"
-            />
-          )}
-        </div>
+        {/* Program Table View */}
+        <ProgramsTable
+          canCreateCycle={canCreateCycle}
+          canCreateProgram={canCreateProgram}
+          canDeleteProgram={canDeleteProgram}
+          canEditProgram={canEditProgram}
+          emptyStateTitle={emptyStateTitles[tab]}
+          isFetching={programsQuery.isFetching}
+          isFilterActive={isFilterActive}
+          isLoading={isLoading}
+          isStatusPending={statusMutation.isPending}
+          onPageChange={(newPage) => setPage(newPage)}
+          onResetFilters={handleResetFilters}
+          onSort={handleSort}
+          onStatusChange={statusMutation.mutate}
+          page={page}
+          pageSize={ITEMS_PER_PAGE}
+          programs={sortedPrograms}
+          sortDirection={sortDirection}
+          sortField={sortField}
+          totalPages={totalPages}
+        />
       </div>
     </main>
   );

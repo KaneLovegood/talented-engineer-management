@@ -41,7 +41,10 @@ export interface NotificationResponse {
     | 'CYCLE_PROPOSAL_FORWARDED'
     | 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR'
     | 'CYCLE_PROPOSAL_REJECTED'
-    | 'CYCLE_PROPOSAL_PUBLISHED';
+    | 'CYCLE_PROPOSAL_PUBLISHED'
+    | 'RULE_SET_SHARED'
+    | 'RULE_SET_ACCESS_REQUESTED'
+    | 'RULE_SET_ACCESS_REVIEWED';
   title: string;
   message: string;
   data: NotificationData;

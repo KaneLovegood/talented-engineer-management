@@ -83,10 +83,22 @@ export class ScoringAccessScope {
     ruleSet: Pick<
       ScoringRuleSetDocument,
       '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
-    >,
+    > & {
+      editorCodes?: string[];
+      canAnyoneEdit?: boolean;
+    },
     programLinkedRuleSetIds?: Set<string>,
   ): boolean {
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return true;
+    }
+    const userCode = (user.institutionalCode || '').trim();
+    if (
+      ruleSet.canAnyoneEdit === true ||
+      (Boolean(userCode) &&
+        Array.isArray(ruleSet.editorCodes) &&
+        ruleSet.editorCodes.includes(userCode))
+    ) {
       return true;
     }
     if (user.roleCodes.includes('MAJOR_HEAD')) {
@@ -116,12 +128,39 @@ export class ScoringAccessScope {
     return false;
   }
 
+  canCollaborateRuleSet(
+    user: AuthUser,
+    ruleSet: {
+      editorCodes?: string[];
+      commenterCodes?: string[];
+      viewerCodes?: string[];
+      canAnyoneEdit?: boolean;
+      canAnyoneComment?: boolean;
+    },
+  ): boolean {
+    if (user.roleCodes.includes('STUDENT')) {
+      return false;
+    }
+    const userCode = (user.institutionalCode || '').trim();
+    return (
+      ruleSet.canAnyoneEdit === true ||
+      ruleSet.canAnyoneComment === true ||
+      (Boolean(userCode) &&
+        ((Array.isArray(ruleSet.editorCodes) && ruleSet.editorCodes.includes(userCode)) ||
+          (Array.isArray(ruleSet.commenterCodes) && ruleSet.commenterCodes.includes(userCode)) ||
+          (Array.isArray(ruleSet.viewerCodes) && ruleSet.viewerCodes.includes(userCode))))
+    );
+  }
+
   async isRuleSetManageableByUser(
     user: AuthUser,
     ruleSet: Pick<
       ScoringRuleSetDocument,
       '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
-    >,
+    > & {
+      editorCodes?: string[];
+      canAnyoneEdit?: boolean;
+    },
     programLinkedRuleSetIds?: Set<string>,
   ): Promise<boolean> {
     const directCheck = this.canManageRuleSet(user, ruleSet, programLinkedRuleSetIds);
@@ -156,7 +195,10 @@ export class ScoringAccessScope {
     ruleSet: Pick<
       ScoringRuleSetDocument,
       '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
-    >,
+    > & {
+      editorCodes?: string[];
+      canAnyoneEdit?: boolean;
+    },
     canManage: boolean,
     programLinkedRuleSetIds?: Set<string>,
   ): 'OWN' | 'DELEGATED' | 'PROGRAM_ASSIGNED' | 'MAJOR_WIDE' | 'SYSTEM' | 'VIEW_ONLY' {
@@ -165,6 +207,13 @@ export class ScoringAccessScope {
     }
     if (ruleSet.ownerMajorHeadId === user.id) {
       return 'OWN';
+    }
+    const userCode = (user.institutionalCode || '').trim();
+    if (
+      ruleSet.canAnyoneEdit ||
+      (userCode && Array.isArray(ruleSet.editorCodes) && ruleSet.editorCodes.includes(userCode))
+    ) {
+      return 'DELEGATED';
     }
     if (user.roleCodes.includes('MAJOR_HEAD')) {
       if (ruleSet.majorCode && user.majorCodes.includes(ruleSet.majorCode)) {
@@ -289,6 +338,7 @@ export class ScoringAccessScope {
     const scope = await this.getUserOrganizationScope(user);
     const departments = [...new Set([...scope.facultyCodes, ...scope.departmentNames])];
     const linkedRuleSetIds = await this.getProgramLinkedRuleSetIds(user);
+    const userCode = (user.institutionalCode || '').trim();
 
     return {
       $or: [
@@ -306,6 +356,11 @@ export class ScoringAccessScope {
         { ownerMajorHeadId: user.id },
         { allowedCoordinatorIds: user.id },
         { _id: { $in: [...linkedRuleSetIds] } },
+        ...(userCode
+          ? [{ editorCodes: userCode }, { commenterCodes: userCode }, { viewerCodes: userCode }]
+          : []),
+        { canAnyoneEdit: true },
+        { canAnyoneComment: true },
       ],
     };
   }

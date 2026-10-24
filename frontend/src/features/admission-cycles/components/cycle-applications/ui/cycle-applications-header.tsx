@@ -7,7 +7,7 @@ import {
   ExternalLink,
   Eye,
   GraduationCap,
-  Menu,
+  MoreVertical,
   ShieldCheck,
   UserPlus,
   Users,
@@ -132,9 +132,9 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
               variant="outline"
               size="sm"
               onClick={onEndCycle}
-              className="h-8 border-rose-300 bg-white px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-50"
+              className="flex h-8 items-center gap-1.5 rounded-lg border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-50"
             >
-              <CheckCircle2 className="mr-1.5 size-3.5 text-rose-600" />
+              <CheckCircle2 className="size-4 text-rose-600" />
               <span>Kết thúc đợt</span>
             </Button>
           )}
@@ -144,9 +144,9 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+                className="flex h-8 items-center gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
               >
-                <GraduationCap className="mr-1.5 size-3.5 text-slate-600" />
+                <GraduationCap className="size-4 text-slate-600" />
                 <span>Đi đến lớp học</span>
               </Button>
             </Link>
@@ -157,9 +157,9 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
               type="button"
               aria-label="Menu thao tác"
               title="Menu thao tác"
-              className="hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 focus-visible:ring-ring grid size-9 cursor-pointer place-items-center rounded-lg border shadow-2xs transition-colors outline-none focus-visible:ring-1"
+              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors outline-none hover:bg-slate-50 focus-visible:ring-1"
             >
-              <Menu className="size-4" />
+              <MoreVertical className="size-4" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="min-w-[220px]">
               <DropdownMenuItem

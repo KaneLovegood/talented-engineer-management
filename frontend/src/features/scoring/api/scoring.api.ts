@@ -323,3 +323,4 @@ export function scoringErrorMessage(error: unknown): string {
     ? body.message
     : getApiErrorMessage(error);
 }
+export * from './scoring-sharing.api';

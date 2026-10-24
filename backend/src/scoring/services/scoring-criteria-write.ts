@@ -153,7 +153,15 @@ export class CriteriaWrite {
       .exec();
     if (existingCodes.length) {
       throw new ConflictException(
-        `Mã tiêu chí đã tồn tại trong phiên bản đích: ${existingCodes.join(', ')}.`,
+        `Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích${
+          sourceCriteria.some((c) => existingCodes.includes(c.code))
+            ? `: ${sourceCriteria
+                .filter((c) => existingCodes.includes(c.code))
+                .map((c) => c.name?.trim())
+                .filter(Boolean)
+                .join(', ')}`
+            : ''
+        }.`,
       );
     }
     const sourceTypeCodes = sourceCriteria
@@ -173,7 +181,19 @@ export class CriteriaWrite {
       : [];
     if (existingTypeCodes.length) {
       throw new ConflictException(
-        `Loại tiêu chí đã tồn tại trong phiên bản đích: ${existingTypeCodes.join(', ')}.`,
+        `Một hoặc nhiều loại tiêu chí đã tồn tại trong bộ tiêu chí đích${
+          sourceCriteria.some(
+            (c) => c.criterionTypeCode && existingTypeCodes.includes(c.criterionTypeCode),
+          )
+            ? `: ${sourceCriteria
+                .filter(
+                  (c) => c.criterionTypeCode && existingTypeCodes.includes(c.criterionTypeCode),
+                )
+                .map((c) => c.name?.trim())
+                .filter(Boolean)
+                .join(', ')}`
+            : ''
+        }.`,
       );
     }
 
@@ -223,7 +243,7 @@ export class CriteriaWrite {
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
-        throw new ConflictException('Một hoặc nhiều mã tiêu chí đã tồn tại trong phiên bản đích.');
+        throw new ConflictException('Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích.');
       }
       throw error;
     } finally {

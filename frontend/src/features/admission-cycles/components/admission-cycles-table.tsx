@@ -7,9 +7,9 @@ import React from 'react';
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleRowActions } from '@/features/admission-cycles/components/admission-cycle-row-actions';
-import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   type AdmissionCycle,
+  type AdmissionCycleStatus,
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
@@ -33,6 +33,34 @@ interface AdmissionCyclesTableProps {
   sortDirection: 'asc' | 'desc';
   sortField: CycleSortField;
   totalPages: number;
+}
+
+function getCycleStatusMeta(status: AdmissionCycleStatus, intakePaused?: boolean) {
+  if (status === 'IN_PROGRESS' && intakePaused) {
+    return {
+      className: 'bg-rose-500',
+      label: 'Tạm dừng nhận hồ sơ',
+    };
+  }
+  switch (status) {
+    case 'DRAFT':
+      return {
+        className: 'bg-amber-500',
+        label: 'Bản nháp',
+      };
+    case 'IN_PROGRESS':
+      return {
+        className: 'bg-emerald-500 animate-pulse',
+        label: 'Đang diễn ra',
+      };
+    case 'ENDED':
+    case 'PUBLISHED':
+    default:
+      return {
+        className: 'bg-slate-400',
+        label: 'Đã kết thúc',
+      };
+  }
 }
 
 export function AdmissionCyclesTable({
@@ -76,64 +104,87 @@ export function AdmissionCyclesTable({
       )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+          <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase">
             <tr>
-              <th scope="col" className="w-12 px-4 py-3 text-center">
+              <th scope="col" className="w-12 px-4 py-3.5 text-center">
                 STT
               </th>
               <th
                 scope="col"
-                onClick={() => onSort('code')}
-                className="group min-w-[150px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                onClick={() => onSort('name')}
+                className="group min-w-[240px] cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
               >
-                Mã chương trình {renderSortIcon('code')}
+                <button
+                  type="button"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                >
+                  <span>Tên đợt</span>
+                  {renderSortIcon('name')}
+                </button>
               </th>
               <th
                 scope="col"
-                onClick={() => onSort('name')}
-                className="group min-w-[220px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                onClick={() => onSort('code')}
+                className="group min-w-[150px] cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
               >
-                Tên đợt {renderSortIcon('name')}
+                <button
+                  type="button"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                >
+                  <span>Chương trình</span>
+                  {renderSortIcon('code')}
+                </button>
               </th>
               <th
                 scope="col"
                 onClick={() => onSort('type')}
-                className="group min-w-[140px] cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                className="group min-w-[140px] cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
               >
-                Loại đợt {renderSortIcon('type')}
+                <button
+                  type="button"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                >
+                  <span>Loại đợt</span>
+                  {renderSortIcon('type')}
+                </button>
               </th>
               <th
                 scope="col"
                 onClick={() => onSort('cohort')}
-                className="group w-32 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                className="group w-32 cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
               >
-                Khóa {renderSortIcon('cohort')}
+                <button
+                  type="button"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                >
+                  <span>Khóa</span>
+                  {renderSortIcon('cohort')}
+                </button>
               </th>
               <th
                 scope="col"
                 onClick={() => onSort('deadline')}
-                className="group w-40 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
+                className="group w-44 cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
               >
-                Hạn nhận hồ sơ {renderSortIcon('deadline')}
+                <button
+                  type="button"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                >
+                  <span>Hạn nhận hồ sơ</span>
+                  {renderSortIcon('deadline')}
+                </button>
               </th>
-              <th
-                scope="col"
-                onClick={() => onSort('status')}
-                className="group w-36 cursor-pointer px-4 py-3 select-none hover:bg-slate-100/70"
-              >
-                Trạng thái {renderSortIcon('status')}
-              </th>
-              <th scope="col" className="w-20 px-4 py-3 text-right">
+              <th scope="col" className="w-28 px-4 py-3.5 text-right whitespace-nowrap">
                 Thao tác
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {isLoading && cycles.length === 0 ? (
-              <TableRowsSkeleton columns={8} rows={pageSize} />
+              <TableRowsSkeleton columns={7} rows={pageSize} />
             ) : cycles.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-400">
+                <td colSpan={7} className="py-12 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center p-6 text-center">
                     <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
                       <CalendarDays aria-hidden="true" className="size-6" />
@@ -170,6 +221,7 @@ export function AdmissionCyclesTable({
                     ? program.entryCohortCode.toUpperCase()
                     : `K${program.entryCohortCode}`
                   : '—';
+                const statusMeta = getCycleStatusMeta(cycle.status, cycle.intakePaused);
 
                 return (
                   <tr key={cycle.id} className="bg-surface transition-colors hover:bg-slate-50/70">
@@ -178,7 +230,24 @@ export function AdmissionCyclesTable({
                       {(page - 1) * pageSize + index + 1}
                     </td>
 
-                    {/* Mã chương trình */}
+                    {/* Tên đợt xét duyệt kèm chấm hoạt động */}
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`size-1.5 shrink-0 rounded-full ${statusMeta.className}`}
+                          title={statusMeta.label}
+                          aria-label={statusMeta.label}
+                        />
+                        <Link
+                          href={`/dashboard/admission-cycles/${cycle.id}/applications`}
+                          className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
+                        >
+                          {cycle.name}
+                        </Link>
+                      </div>
+                    </td>
+
+                    {/* Chương trình */}
                     <td className="px-4 py-3.5">
                       {cycle.programId ? (
                         <Link
@@ -194,16 +263,6 @@ export function AdmissionCyclesTable({
                           {program?.code ?? '—'}
                         </span>
                       )}
-                    </td>
-
-                    {/* Tên đợt xét duyệt */}
-                    <td className="px-4 py-3.5">
-                      <Link
-                        href={`/dashboard/admission-cycles/${cycle.id}/applications`}
-                        className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
-                      >
-                        {cycle.name}
-                      </Link>
                     </td>
 
                     {/* Loại đợt */}
@@ -229,17 +288,8 @@ export function AdmissionCyclesTable({
                       </div>
                     </td>
 
-                    {/* Trạng thái */}
-                    <td className="px-4 py-3.5">
-                      <AdmissionCycleStatusBadge
-                        status={cycle.status}
-                        intakePaused={cycle.intakePaused}
-                        variant="dot"
-                      />
-                    </td>
-
                     {/* Thao tác */}
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end">
                         <AdmissionCycleRowActions
                           cycle={cycle}
