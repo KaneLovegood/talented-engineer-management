@@ -29,7 +29,8 @@ export function GuideTab({ formState, onChange }: GuideTabProps) {
   const [guideTarget, setGuideTarget] = useState<'STUDENT' | 'STAFF'>('STUDENT');
   const [viewMode, setViewMode] = useState<'EDIT' | 'PREVIEW' | 'SPLIT'>('SPLIT');
 
-  const activeContent = guideTarget === 'STUDENT' ? formState.studentGuide : formState.staffGuide;
+  const activeContent =
+    (guideTarget === 'STUDENT' ? formState.studentGuide : formState.staffGuide) ?? '';
   const activeField = guideTarget === 'STUDENT' ? 'studentGuide' : 'staffGuide';
 
   const insertSnippet = (prefix: string, suffix = '') => {

@@ -27,6 +27,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { RoleCode } from '@/features/auth/types/auth.types';
@@ -230,26 +231,7 @@ export function DashboardSidebar({
       >
         {/* Top Branding Section */}
         <div className="border-line flex h-16 shrink-0 items-center border-b px-3.5">
-          {!isSidebarExpanded ? (
-            <Link
-              href={homeHref}
-              className="focus-visible:ring-accent/40 flex w-full items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-2"
-              title="IUH - KSTN Management"
-            >
-              <img src="/favicon.ico" alt="Logo IUH" className="size-7 object-contain" />
-            </Link>
-          ) : (
-            <Link
-              href={homeHref}
-              className="focus-visible:ring-accent/40 flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
-            >
-              <img
-                src="/login/logo.webp"
-                alt="Logo IUH"
-                className="h-9 w-auto max-w-[170px] object-contain"
-              />
-            </Link>
-          )}
+          <SidebarBrand homeHref={homeHref} isSidebarExpanded={isSidebarExpanded} />
         </div>
 
         {/* Scrollable Navigation Area */}
@@ -365,17 +347,11 @@ export function DashboardSidebar({
         >
           {/* Drawer Header */}
           <div className="border-line flex h-16 shrink-0 items-center justify-between border-b px-4">
-            <Link
-              href="/dashboard"
-              onClick={closeMobileSidebar}
-              className="flex items-center gap-2 outline-none"
-            >
-              <img
-                src="/login/logo.webp"
-                alt="Logo IUH"
-                className="h-8 w-auto max-w-[150px] object-contain"
-              />
-            </Link>
+            <SidebarBrand
+              homeHref="/dashboard"
+              isSidebarExpanded={true}
+              onItemClick={closeMobileSidebar}
+            />
             <button
               type="button"
               onClick={closeMobileSidebar}

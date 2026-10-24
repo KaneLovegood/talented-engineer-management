@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { DashboardHeader } from '@/components/layout/header';
 import { DashboardSidebar } from '@/components/layout/sidebar';
 import { SidebarProvider } from '@/components/layout/sidebar-context';
+import { SystemAnnouncementBanner } from '@/components/layout/system-announcement-banner';
 import { DashboardRouteBoundary } from '@/features/auth/components/dashboard-route-boundary';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 
@@ -25,6 +26,7 @@ export function DashboardPageShell({ children }: DashboardPageShellProps) {
               isLoggingOut={isLoggingOut}
               onLogout={logout}
             />
+            <SystemAnnouncementBanner />
             <DashboardSidebar
               isLoggingOut={isLoggingOut}
               onLogout={logout}
