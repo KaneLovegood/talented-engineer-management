@@ -128,6 +128,7 @@ export interface ClassStudent {
   cohort?: string | null;
   dateOfBirth?: string | null;
   enrollmentId: string;
+  evaluationStatus?: 'APPROVED' | 'REJECTED' | 'UNSUBMITTED' | null;
   id: string;
   institutionalEmail?: string;
   name: string;

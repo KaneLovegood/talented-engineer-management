@@ -153,3 +153,79 @@ export async function completeApprovedRosterApplications(
     }
   }
 }
+
+export async function unassignUnapprovedRosterApplications(
+  cycle: EvaluationCycleDocument,
+  models: {
+    applicationModel: Model<ApplicationDocument>;
+    enrollmentModel: Model<ProgramEnrollmentDocument>;
+    progressionHistoryModel?: Model<EnrollmentProgressionHistoryDocument>;
+  },
+  session: ClientSession,
+  actorUserId?: string,
+) {
+  if (typeof models.applicationModel?.find !== 'function') {
+    return;
+  }
+  const unapprovedApps = await models.applicationModel
+    .find({
+      evaluationCycleId: cycle._id,
+      status: { $in: ['REJECTED', 'DRAFT'] },
+    })
+    .session(session)
+    .exec();
+
+  for (const app of unapprovedApps) {
+    if (!app.enrollmentId || typeof models.enrollmentModel?.findById !== 'function') {
+      continue;
+    }
+    const enrollment = await models.enrollmentModel
+      .findById(app.enrollmentId)
+      .session(session)
+      .exec();
+
+    if (enrollment && enrollment.status === 'ACTIVE' && enrollment.classId) {
+      const oldClassId = enrollment.classId;
+      if (typeof models.enrollmentModel?.updateOne === 'function') {
+        await models.enrollmentModel.updateOne(
+          { _id: enrollment._id },
+          {
+            $set: {
+              classId: null,
+              lastClassId: oldClassId,
+            },
+          },
+          { session },
+        );
+      }
+      if (typeof models.progressionHistoryModel?.create === 'function') {
+        try {
+          await models.progressionHistoryModel.create(
+            [
+              {
+                _id: uuidv7(),
+                decidedByUserId: actorUserId || 'SYSTEM',
+                decision: 'REMOVED',
+                effectiveAt: new Date(),
+                enrollmentId: String(enrollment._id),
+                evaluationCycleId: cycle._id,
+                fromKstnYear: enrollment.currentKstnYear || 1,
+                toKstnYear: null,
+              },
+            ],
+            { session },
+          );
+        } catch {
+          /* ignore duplicate */
+        }
+      }
+      if (typeof models.applicationModel?.updateOne === 'function') {
+        await models.applicationModel.updateOne(
+          { _id: app._id },
+          { $set: { outcomeStatus: 'REMOVED', result: 'REMOVED' } },
+          { session },
+        );
+      }
+    }
+  }
+}

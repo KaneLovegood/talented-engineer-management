@@ -1,7 +1,15 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import { IsBoolean, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+const toOptionalNumber = ({ value }: { value: unknown }) => {
+  if (value === '' || value === null || value === undefined) {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? undefined : parsed;
+};
 
 export class UpdateSystemConfigDto {
   @IsOptional()
@@ -97,7 +105,7 @@ export class UpdateSystemConfigDto {
   @MaxLength(500)
   admissionHandbookUrl?: string;
 
-  @Type(() => Number)
+  @Transform(toOptionalNumber)
   @IsOptional()
   @IsNumber()
   @Min(1)
@@ -211,7 +219,7 @@ export class UpdateSystemConfigDto {
   @MaxLength(50)
   sitemapChangeFreq?: string;
 
-  @Type(() => Number)
+  @Transform(toOptionalNumber)
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -244,7 +252,7 @@ export class UpdateSystemConfigDto {
   @MaxLength(200)
   smtpHost?: string;
 
-  @Type(() => Number)
+  @Transform(toOptionalNumber)
   @IsOptional()
   @IsNumber()
   @Min(1)

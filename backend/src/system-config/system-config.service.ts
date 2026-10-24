@@ -50,13 +50,20 @@ export class SystemConfigService {
       ...updateData
     } = dto as Record<string, unknown>;
 
+    const cleanedUpdate: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(updateData)) {
+      if (val !== undefined) {
+        cleanedUpdate[key] = val;
+      }
+    }
+
     let config = await this.configModel.findOne().exec();
     if (!config) {
-      config = await this.configModel.create(updateData);
+      config = await this.configModel.create(cleanedUpdate);
       return config;
     }
 
-    Object.assign(config, updateData);
+    Object.assign(config, cleanedUpdate);
     await config.save();
     return config;
   }

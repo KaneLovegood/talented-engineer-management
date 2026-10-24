@@ -99,12 +99,18 @@ interface ProgramClassesRepositoryPort {
   ): Promise<{
     items: Array<{
       enrollment: EnrollmentRecord;
+      evaluationStatus?: 'APPROVED' | 'REJECTED' | 'UNSUBMITTED' | null;
       profile: ProfileRecord | null;
       user: StudentRecord;
     }>;
     total: number;
   }>;
   listClasses(programId: string): Promise<Array<ProgramClassRecord & { memberCount: number }>>;
+  unassignUnapprovedStudentsFromClass?(
+    programId: string,
+    classId: string,
+    actorUserId: string,
+  ): Promise<{ studentCodes: string[]; unassignedCount: number }>;
   moveEnrollment(
     enrollmentId: string,
     expectedClassId: string | null,
@@ -560,6 +566,34 @@ export class ProgramClassesService {
     };
   }
 
+  async unassignUnapprovedStudents(user: AuthUser, programId: string, classId: string) {
+    const program = await this.getProgram(programId);
+    this.assertCanManage(user, program);
+    await this.getClass(programId, classId);
+
+    if (typeof this.repository.unassignUnapprovedStudentsFromClass !== 'function') {
+      return { studentCodes: [], unassignedCount: 0 };
+    }
+
+    const result = await this.repository.unassignUnapprovedStudentsFromClass(
+      programId,
+      classId,
+      user.id,
+    );
+
+    await this.audit(
+      user,
+      'BATCH_UNASSIGN_UNAPPROVED_CLASS_STUDENTS',
+      'ProgramClass',
+      classId,
+      null,
+      result,
+      `Unassigned ${result.unassignedCount} unapproved students from class`,
+    );
+
+    return result;
+  }
+
   /**
    * Members of the student's own class only. Reuses the same
    * published-field masking as the staff class roster.
@@ -710,6 +744,7 @@ export class ProgramClassesService {
     return {
       classId: item.enrollment.classId,
       currentKstnYear: (item.enrollment as any).currentKstnYear ?? 1,
+      evaluationStatus: (item as any).evaluationStatus ?? null,
       avatarUrl,
       enrollmentId: item.enrollment._id,
       id: item.user._id,

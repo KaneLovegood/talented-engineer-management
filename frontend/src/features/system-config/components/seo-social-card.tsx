@@ -117,7 +117,7 @@ export function SeoSocialCard({ formState, onChange }: SeoSocialCardProps) {
           </label>
           <input
             type="text"
-            value={formState.ogTitle}
+            value={formState.ogTitle ?? ''}
             onChange={(e) => onChange('ogTitle', e.target.value)}
             placeholder="VD: KSTN - Chương trình Kỹ sư Tài năng IUH"
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -130,7 +130,7 @@ export function SeoSocialCard({ formState, onChange }: SeoSocialCardProps) {
           </label>
           <textarea
             rows={2}
-            value={formState.ogDescription}
+            value={formState.ogDescription ?? ''}
             onChange={(e) => onChange('ogDescription', e.target.value)}
             placeholder="VD: Hệ thống xét tuyển và quản lý Kỹ sư Tài năng - Khoa CNTT, IUH"
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -253,7 +253,7 @@ export function SeoSocialCard({ formState, onChange }: SeoSocialCardProps) {
             <div className="mt-2.5">
               <input
                 type="text"
-                value={formState.ogImageUrl}
+                value={formState.ogImageUrl ?? ''}
                 onChange={(e) => onChange('ogImageUrl', e.target.value)}
                 placeholder="/login/logo.webp hoặc URL ảnh kích thước 1200x630"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
