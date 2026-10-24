@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ArrowUpDown, FileText, UserPlus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, FileText, Info, UserPlus } from 'lucide-react';
 
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
@@ -11,6 +11,7 @@ import { CycleApplicationRow } from '@/features/admission-cycles/components/cycl
 
 interface CycleApplicationsTableProps {
   appListTab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  isCycleEnded?: boolean;
   onOpenRemindModal?: (app: any) => void;
   bulkConfirmTargets: any[];
   canApprove: boolean;
@@ -66,6 +67,7 @@ export function CycleApplicationsTable({
   hasUpdatePermission,
   isCriteriaLoading,
   isCriteriaError,
+  isCycleEnded = false,
   onRetryCriteria,
   isCriterionMode,
   loadingDocId,
@@ -123,6 +125,16 @@ export function CycleApplicationsTable({
 
   return (
     <div className="space-y-6">
+      {isCycleEnded && appListTab === 'UNSUBMITTED' && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-blue-200/70 bg-blue-50/60 px-4 py-3 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
+          <Info className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span>
+            Đợt xét duyệt đã kết thúc. Những sinh viên chưa nộp hồ sơ sẽ không được đưa vào danh
+            sách xét lên lớp mới và được giữ lại để theo dõi/thống kê.
+          </span>
+        </div>
+      )}
+
       {isCriterionMode && isCriteriaError && (
         <div
           role="alert"
@@ -343,6 +355,8 @@ export function CycleApplicationsTable({
                     onOpenPaperDialog={onOpenPaperDialog}
                     onOpenPlan={onOpenPlan}
                     onReceiptConfirm={onReceiptConfirm}
+                    onOpenRemindModal={onOpenRemindModal}
+                    isCycleEnded={isCycleEnded}
                     selectedCriterion={selectedCriterion}
                   />
                 ))

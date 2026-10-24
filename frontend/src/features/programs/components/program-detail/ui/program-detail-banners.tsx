@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Award, Clock } from 'lucide-react';
+import { AlertCircle, Clock } from 'lucide-react';
 
 interface ProgramDetailBannersProps {
   formError: string | null;
@@ -65,42 +65,6 @@ export function ProgramDetailBanners({
           </div>
         </div>
       )}
-      {!isEditing &&
-        proposalDetail &&
-        proposalStatus === 'APPROVED_BY_RECTOR' &&
-        proposalDetail.proposal.rectorDecisionNo && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950">
-            <div className="flex items-center gap-2.5">
-              <Award className="size-4.5 shrink-0 text-emerald-700" />
-              <div>
-                <strong>Quyết định phê duyệt của Ban Giám hiệu:</strong> Số{' '}
-                <span className="font-mono font-bold text-emerald-800">
-                  {proposalDetail.proposal.rectorDecisionNo}
-                </span>{' '}
-                • Người ký:{' '}
-                <strong>{proposalDetail.proposal.rectorSignerName || 'Hiệu trưởng'}</strong>
-                {proposalDetail.proposal.rectorDecisionDate
-                  ? ` (${new Date(proposalDetail.proposal.rectorDecisionDate).toLocaleDateString('vi-VN')})`
-                  : ''}
-                {proposalDetail.proposal.rectorNotes && (
-                  <span className="mt-0.5 block text-emerald-800 italic">
-                    &quot;{proposalDetail.proposal.rectorNotes}&quot;
-                  </span>
-                )}
-                {proposalDetail.proposal.academicAffairsReturnNotes && (
-                  <span className="mt-0.5 block font-medium text-purple-900">
-                    Ghi chú PĐT trả kết quả: {proposalDetail.proposal.academicAffairsReturnNotes}
-                  </span>
-                )}
-              </div>
-            </div>
-            {proposalDetail.proposal.publishedAt && (
-              <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
-                Đã công bố chính thức
-              </span>
-            )}
-          </div>
-        )}
     </>
   );
 }
