@@ -47,6 +47,7 @@ interface ProgramDetailActionsProps {
   onForwardModal: () => void;
   onRectorModal: () => void;
   onRejectModal: () => void;
+  onReturnResultModal?: () => void;
   onSaveEdit: (e: MouseEvent) => void;
   onStartEdit: () => void;
   onSubmitProposalModal: () => void;
@@ -78,6 +79,7 @@ export function ProgramDetailActions({
   onForwardModal,
   onRectorModal,
   onRejectModal,
+  onReturnResultModal,
   onSaveEdit,
   onStartEdit,
   onSubmitProposalModal,
@@ -167,6 +169,18 @@ export function ProgramDetailActions({
                       Chờ PĐT thẩm định
                     </Button>
                   )}
+                  {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled
+                      className="h-8.5 cursor-not-allowed border border-purple-200 bg-purple-50 px-3 text-xs font-semibold text-purple-800 shadow-2xs sm:h-9"
+                      title="Ban Giám hiệu đã có ý kiến, đang chờ Phòng Đào tạo trả kết quả cho đơn vị"
+                    >
+                      <Clock className="mr-1.5 size-4 text-purple-600" />
+                      Chờ PĐT trả kết quả
+                    </Button>
+                  )}
                 </>
               )}
 
@@ -210,13 +224,36 @@ export function ProgramDetailActions({
                       Đã trình BGH (Chờ duyệt)
                     </Button>
                   )}
+                  {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onReturnResultModal}
+                      className="h-8.5 bg-purple-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700 sm:h-9"
+                      title="Phòng Đào tạo trả kết quả cho đơn vị quản lý chương trình"
+                    >
+                      <Send className="mr-1.5 size-4" />
+                      Trả kết quả cho đơn vị
+                    </Button>
+                  )}
                 </>
               )}
 
               {/* Khoa / Đơn vị đào tạo (nếu không phải BGH hoặc PĐT) */}
               {isFaculty && !isSchoolLeadership && !isAcademicAffairs && (
                 <>
-                  {proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED' ? (
+                  {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled
+                      className="h-8.5 cursor-not-allowed border border-purple-200 bg-purple-50 px-3 text-xs font-semibold text-purple-800 shadow-2xs sm:h-9"
+                      title="Ban Giám hiệu đã có ý kiến, đang chờ Phòng Đào tạo trả kết quả"
+                    >
+                      <Clock className="mr-1.5 size-4 text-purple-600" />
+                      Chờ PĐT trả kết quả
+                    </Button>
+                  ) : proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED' ? (
                     <Button
                       type="button"
                       size="sm"

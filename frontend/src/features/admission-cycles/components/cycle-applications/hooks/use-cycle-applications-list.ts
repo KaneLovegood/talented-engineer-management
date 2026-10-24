@@ -427,6 +427,7 @@ export function useCycleApplicationsList({
     decidedCountQuery,
     pendingCount,
     programsQuery,
+    readyForClassIds,
     remainingCount,
     reviewerAppsQuery,
     selectedCriterion,

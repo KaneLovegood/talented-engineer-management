@@ -49,6 +49,7 @@ interface CycleApplicationRowProps {
   hasUpdatePermission: boolean;
   index: number;
   isCriterionMode: boolean;
+  isReadyForClass?: boolean;
   loadingDocId: string | null;
   onConfirmOutcome: (app: any) => void;
   onOpenLetter: (app: any) => void;
@@ -77,6 +78,7 @@ export function CycleApplicationRow({
   hasUpdatePermission,
   index,
   isCriterionMode,
+  isReadyForClass = false,
   loadingDocId,
   onConfirmOutcome,
   onOpenLetter,
@@ -200,7 +202,7 @@ export function CycleApplicationRow({
             return (
               <td
                 key={fCode}
-                className="max-w-[180px] px-3 py-3 text-center text-xs font-medium text-slate-800"
+                className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs font-medium text-slate-800"
                 title={text}
               >
                 <span className="block truncate">{text}</span>
@@ -208,7 +210,7 @@ export function CycleApplicationRow({
             );
           })
         ) : (
-          <td className="max-w-[180px] px-3 py-3 text-center text-xs text-slate-700">
+          <td className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs text-slate-700">
             <span
               className="block truncate font-medium"
               title={criterionSubmission?.title || 'Đã nộp'}
@@ -311,6 +313,7 @@ export function CycleApplicationRow({
             </button>
           )}
           {canApprove &&
+            isReadyForClass &&
             (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
             onQuickFinish && (
               <Button
@@ -380,6 +383,7 @@ export function CycleApplicationRow({
                 </DropdownMenuItem>
               )}
               {canApprove &&
+                isReadyForClass &&
                 (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
                 onQuickFinish && (
                   <>

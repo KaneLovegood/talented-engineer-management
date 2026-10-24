@@ -29,6 +29,7 @@ interface CycleApplicationsTableProps {
   onOpenPaperDialog: (studentCode: string) => void;
   onQuickFinish?: (appId: string) => void;
   onQuickReopen?: (appId: string) => void;
+  readyForClassIds?: Set<string>;
   quickFinishAppId?: string | null;
   quickReopenAppId?: string | null;
   onOpenLetter: (app: any) => void;
@@ -79,6 +80,7 @@ export function CycleApplicationsTable({
   onQuickReopen,
   quickFinishAppId,
   quickReopenAppId,
+  readyForClassIds,
   onSort,
   onPageChange,
   page,
@@ -218,28 +220,36 @@ export function CycleApplicationsTable({
                         <th
                           key={field?.code || field?.key}
                           scope="col"
-                          className="max-w-[180px] min-w-[120px] px-3 py-3 text-center"
+                          className="max-w-[220px] min-w-[140px] px-3 py-3 text-center leading-tight break-words whitespace-normal"
                           title={selectedCriterion?.name}
                         >
                           {attrKey ? (
                             <button
                               type="button"
                               onClick={() => onSort(attrColumn)}
-                              className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                              className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-1 text-center font-semibold uppercase transition-colors hover:text-slate-900"
                               title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
                             >
-                              <span>{label || 'Nội dung nộp'}</span>
-                              {renderTableSortIcon(attrColumn)}
+                              <span className="break-words">{label || 'Nội dung nộp'}</span>
+                              <span className="inline-flex shrink-0 items-center">
+                                {renderTableSortIcon(attrColumn)}
+                                {field.required && <span className="ml-0.5 text-rose-500">*</span>}
+                              </span>
                             </button>
                           ) : (
-                            label || 'Nội dung nộp'
+                            <span className="break-words">
+                              {label || 'Nội dung nộp'}
+                              {field.required && <span className="ml-0.5 text-rose-500">*</span>}
+                            </span>
                           )}
-                          {field.required && <span className="ml-0.5 text-rose-500">*</span>}
                         </th>
                       );
                     })
                   ) : (
-                    <th scope="col" className="min-w-[140px] px-3 py-3 text-center">
+                    <th
+                      scope="col"
+                      className="max-w-[220px] min-w-[140px] px-3 py-3 text-center leading-tight break-words whitespace-normal"
+                    >
                       Nội dung nộp
                     </th>
                   ))}
@@ -308,6 +318,7 @@ export function CycleApplicationsTable({
                     app={app}
                     showStatusColumn={appListTab !== 'PENDING'}
                     canApprove={canApprove}
+                    isReadyForClass={readyForClassIds ? readyForClassIds.has(app.id) : false}
                     onQuickFinish={onQuickFinish}
                     onQuickReopen={onQuickReopen}
                     isFinishing={quickFinishAppId === app.id}

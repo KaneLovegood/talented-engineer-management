@@ -10,11 +10,7 @@ import { NotificationTemplates } from '../../notifications/lib/notification-temp
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
-import {
-  isRosterCycleType,
-  PENDING_SUBMITTED_APPLICATION_STATUSES,
-  UNDECIDED_APPLICATION_STATUSES,
-} from '../cycle-type';
+import { EARLY_END_DECISION_REASON, PENDING_SUBMITTED_APPLICATION_STATUSES } from '../cycle-type';
 import type { CycleAccess } from './cycle-access';
 import type { CycleCriteriaScope } from './cycle-criteria-scope';
 import { currentAttemptsOf } from './cycle-mapper';
@@ -113,24 +109,36 @@ export class CycleApplications {
     const applications = currentAttemptsOf(
       await this.applicationModel
         .find({ evaluationCycleId: cycleId })
-        .select({ attemptNumber: 1, status: 1, studentId: 1 })
+        .select({ attemptNumber: 1, decisionReason: 1, status: 1, studentId: 1, submittedAt: 1 })
         .lean()
         .exec(),
     );
+    const isLegacyUnsubmitted = (application: {
+      decisionReason?: string | null;
+      status: string;
+      submittedAt?: Date | null;
+    }) =>
+      application.status === 'DRAFT' ||
+      (application.status === 'REJECTED' &&
+        !application.submittedAt &&
+        application.decisionReason === EARLY_END_DECISION_REASON);
+
     const approved = applications.filter((application) => application.status === 'APPROVED').length;
     const confirmed = applications.filter((application) =>
       ['CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'].includes(application.status),
     ).length;
-    const rejected = applications.filter((application) => application.status === 'REJECTED').length;
-    const pendingStatuses = isRosterCycleType(cycle.type)
-      ? UNDECIDED_APPLICATION_STATUSES
-      : PENDING_SUBMITTED_APPLICATION_STATUSES;
-    const pending = applications.filter((application) =>
-      pendingStatuses.includes(application.status),
+    const rejected = applications.filter(
+      (application) => application.status === 'REJECTED' && !isLegacyUnsubmitted(application),
     ).length;
-    const unsubmitted = applications.filter((application) => application.status === 'DRAFT').length;
+    const pendingStatuses = PENDING_SUBMITTED_APPLICATION_STATUSES;
+    const pending = applications.filter((application) =>
+      pendingStatuses.includes(application.status as any),
+    ).length;
+    const unsubmitted = applications.filter((application) =>
+      isLegacyUnsubmitted(application),
+    ).length;
     const submittedPending = applications.filter((application) =>
-      PENDING_SUBMITTED_APPLICATION_STATUSES.includes(application.status),
+      PENDING_SUBMITTED_APPLICATION_STATUSES.includes(application.status as any),
     ).length;
     return {
       admittedCount: this.criteriaScope.isAdmissionLikeType(cycle.type) ? approved : 0,

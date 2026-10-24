@@ -43,6 +43,7 @@ import {
   decideCycleProposal,
   forwardCycleProposal,
   getCycleProposal,
+  returnCycleProposalResult,
   submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
@@ -56,6 +57,7 @@ import {
   ForwardProposalModal,
   RectorDecisionModal,
   RejectProposalModal,
+  ReturnProposalResultModal,
   SubmitProposalModal,
 } from '@/features/final-results/components/proposal-action-modals';
 import {
@@ -196,6 +198,7 @@ export function ProgramClassDetailView() {
   const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [isReturnResultModalOpen, setIsReturnResultModalOpen] = useState(false);
   const [selectedCandidateModal, setSelectedCandidateModal] = useState<{
     id: string;
     tab: 'LETTER' | 'CRITERIA';
@@ -270,15 +273,46 @@ export function ProgramClassDetailView() {
       }
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success(
-        data.proposal.status === 'APPROVED_BY_RECTOR'
-          ? 'Ban Giám hiệu đã phê duyệt danh sách trúng tuyển!'
-          : 'Đã gửi yêu cầu điều chỉnh lại danh sách.',
+        data.proposal.status === 'WAITING_ACADEMIC_AFFAIRS_RETURN'
+          ? 'Ban Giám hiệu đã có ý kiến và chuyển kết quả về Phòng Đào tạo!'
+          : data.proposal.status === 'APPROVED_BY_RECTOR'
+            ? 'Ban Giám hiệu đã phê duyệt danh sách trúng tuyển!'
+            : 'Đã gửi yêu cầu điều chỉnh lại danh sách.',
       );
       setIsRectorModalOpen(false);
       setIsRejectModalOpen(false);
     },
     onError: (err: any) => {
       notification.error(err.response?.data?.message || 'Lỗi khi xử lý phê duyệt.');
+    },
+  });
+
+  const returnResultMutation = useMutation({
+    mutationFn: (notes: string) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (!targetCycleId) {
+        throw new Error('Chưa có đợt xét tuyển liên kết để trả kết quả.');
+      }
+      return returnCycleProposalResult(targetCycleId, { notes });
+    },
+    onSuccess: (data) => {
+      const targetCycleId = activeAdmissionCycle?.id ?? primaryCycle?.id;
+      if (targetCycleId) {
+        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
+        void queryClient.invalidateQueries({
+          queryKey: ['program-cycles', targetCycleId, 'proposal'],
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success(
+        data.proposal.status === 'APPROVED_BY_RECTOR'
+          ? 'Phòng Đào tạo đã trả kết quả phê duyệt cho đơn vị thành công!'
+          : 'Phòng Đào tạo đã trả kết quả yêu cầu điều chỉnh cho đơn vị!',
+      );
+      setIsReturnResultModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi trả kết quả cho đơn vị.');
     },
   });
 
@@ -532,6 +566,12 @@ export function ProgramClassDetailView() {
                       <span>Chờ BGH phê duyệt</span>
                     </span>
                   )}
+                  {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700">
+                      <Clock className="size-3 text-purple-600" />
+                      <span>Chờ PĐT trả kết quả</span>
+                    </span>
+                  )}
                   {proposalStatus === 'APPROVED_BY_RECTOR' && !currentClass?.isAnnounced && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                       <CheckCircle className="size-3 text-emerald-600" />
@@ -608,6 +648,18 @@ export function ProgramClassDetailView() {
                           Chờ PĐT thẩm định
                         </Button>
                       )}
+                      {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled
+                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
+                          title="Đã cho ý kiến, đang chờ Phòng Đào tạo trả kết quả cho đơn vị"
+                        >
+                          <Clock className="mr-1.5 size-4 text-amber-600" />
+                          Chờ PĐT trả kết quả
+                        </Button>
+                      )}
                     </>
                   )}
 
@@ -651,6 +703,18 @@ export function ProgramClassDetailView() {
                           Đã trình BGH (Chờ duyệt)
                         </Button>
                       )}
+                      {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setIsReturnResultModalOpen(true)}
+                          className="h-8 bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                          title="Phòng Đào tạo trả kết quả từ Ban Giám hiệu cho đơn vị phụ trách"
+                        >
+                          <FileCheck className="mr-1.5 size-4" />
+                          Trả kết quả cho đơn vị
+                        </Button>
+                      )}
                     </>
                   )}
 
@@ -675,6 +739,42 @@ export function ProgramClassDetailView() {
                         >
                           <Send className="mr-1.5 size-4" />
                           Gửi danh sách lên PĐT
+                        </Button>
+                      )}
+                      {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled
+                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
+                          title="Đang chờ Phòng Đào tạo thẩm định"
+                        >
+                          <Clock className="mr-1.5 size-4 text-amber-600" />
+                          Chờ PĐT thẩm định
+                        </Button>
+                      )}
+                      {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled
+                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
+                          title="Phòng Đào tạo đã trình Ban Giám hiệu xem xét"
+                        >
+                          <Clock className="mr-1.5 size-4 text-amber-600" />
+                          Đang chờ BGH duyệt
+                        </Button>
+                      )}
+                      {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled
+                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
+                          title="Ban Giám hiệu đã có ý kiến, chờ Phòng Đào tạo trả kết quả"
+                        >
+                          <Clock className="mr-1.5 size-4 text-amber-600" />
+                          Chờ PĐT trả kết quả
                         </Button>
                       )}
                     </>
@@ -750,13 +850,37 @@ export function ProgramClassDetailView() {
         />
 
         {/* Thông báo lý do điều chỉnh hoặc quyết định phê duyệt */}
+        {proposalDetail && proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/90 p-3.5 text-xs text-blue-900 shadow-2xs">
+            <Clock className="mt-0.5 size-4 shrink-0 text-blue-600" />
+            <div>
+              <strong className="font-semibold">
+                Ban Giám hiệu đã có ý kiến (
+                {proposalDetail.proposal.rectorDecision === 'APPROVED'
+                  ? 'Đồng ý phê duyệt'
+                  : 'Yêu cầu điều chỉnh'}
+                ):
+              </strong>
+              {proposalDetail.proposal.rectorNotes && (
+                <p className="mt-0.5 leading-relaxed text-slate-700">
+                  {proposalDetail.proposal.rectorNotes}
+                </p>
+              )}
+              <p className="mt-1 text-[11px] text-blue-700">
+                Đang chờ Phòng Đào tạo hoàn tất thủ tục và trả kết quả chính thức cho đơn vị.
+              </p>
+            </div>
+          </div>
+        )}
+
         {proposalDetail && proposalStatus === 'REJECTED' && (
           <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-900 shadow-2xs">
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
             <div>
               <strong className="font-semibold">Yêu cầu điều chỉnh danh sách trúng tuyển:</strong>
               <p className="mt-0.5 leading-relaxed text-slate-700">
-                {proposalDetail.proposal.rectorNotes ||
+                {proposalDetail.proposal.academicAffairsReturnNotes ||
+                  proposalDetail.proposal.rectorNotes ||
                   proposalDetail.proposal.academicAffairsNotes ||
                   'Vui lòng rà soát và cập nhật lại danh sách sinh viên theo ý kiến chỉ đạo.'}
               </p>
@@ -1450,6 +1574,17 @@ export function ProgramClassDetailView() {
           onClose={() => setIsForwardModalOpen(false)}
           onSubmit={(notes) => forwardMutation.mutate(notes)}
           isPending={forwardMutation.isPending}
+        />
+
+        {/* Return Proposal Result Modal */}
+        <ReturnProposalResultModal
+          isOpen={isReturnResultModalOpen}
+          onClose={() => setIsReturnResultModalOpen(false)}
+          onSubmit={(notes) => returnResultMutation.mutate(notes)}
+          isPending={returnResultMutation.isPending}
+          rectorDecision={proposalDetail?.proposal?.rectorDecision}
+          rectorDecisionNo={proposalDetail?.proposal?.rectorDecisionNo}
+          rectorNotes={proposalDetail?.proposal?.rectorNotes}
         />
       </div>
     </main>

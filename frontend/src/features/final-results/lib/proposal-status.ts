@@ -10,6 +10,11 @@ export function getProposalStatusBadge(status?: string) {
         label: 'Chờ BGH phê duyệt',
         className: 'border-amber-200 bg-amber-50 text-amber-800',
       };
+    case 'WAITING_ACADEMIC_AFFAIRS_RETURN':
+      return {
+        label: 'Chờ PĐT trả kết quả',
+        className: 'border-purple-200 bg-purple-50 text-purple-800',
+      };
     case 'APPROVED_BY_RECTOR':
       return {
         label: 'BGH đã phê duyệt',

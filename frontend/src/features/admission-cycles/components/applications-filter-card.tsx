@@ -135,7 +135,8 @@ export function ApplicationsFilterCard({
             </button>
 
             {/* Tab 3: Chưa nộp */}
-            {typeof unsubmittedCount === 'number' && unsubmittedCount > 0 && (
+            {((typeof unsubmittedCount === 'number' && unsubmittedCount > 0) ||
+              appListTab === 'UNSUBMITTED') && (
               <button
                 type="button"
                 onClick={() => {
@@ -158,7 +159,7 @@ export function ApplicationsFilterCard({
                       : 'bg-amber-100 text-amber-800'
                   }`}
                 >
-                  {unsubmittedCount}
+                  {unsubmittedCount ?? 0}
                 </span>
               </button>
             )}

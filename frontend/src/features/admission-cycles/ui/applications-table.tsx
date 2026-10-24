@@ -157,7 +157,7 @@ export function ApplicationsTable({
                         <th
                           key={field?.code || field?.key}
                           scope="col"
-                          className="min-w-[140px] px-4 py-3.5 text-center"
+                          className="max-w-[220px] min-w-[140px] px-4 py-3.5 text-center leading-tight break-words whitespace-normal"
                           title={selectedCriterion?.name}
                         >
                           {label || 'Nội dung nộp'}
@@ -165,7 +165,10 @@ export function ApplicationsTable({
                       );
                     })
                   ) : (
-                    <th scope="col" className="min-w-[180px] px-4 py-3.5 text-center">
+                    <th
+                      scope="col"
+                      className="max-w-[220px] min-w-[140px] px-4 py-3.5 text-center leading-tight break-words whitespace-normal"
+                    >
                       Nội dung nộp
                     </th>
                   ))}

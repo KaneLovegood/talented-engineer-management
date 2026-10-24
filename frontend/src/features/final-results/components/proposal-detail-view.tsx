@@ -10,6 +10,7 @@ import {
   FileText,
   RotateCcw,
   Search,
+  Send,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { ProposalCandidatesTable } from '@/features/final-results/components/proposal-candidates-table';
+import { ReturnProposalResultModal } from '@/features/final-results/components/return-proposal-result-modal';
 import type { UseFinalResultsReturn } from '@/features/final-results/hooks/use-final-results';
 
 interface ProposalDetailViewProps {
@@ -43,6 +45,7 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
     proposalQuery,
     proposalStatus,
     publishMutation,
+    returnResultMutation,
     searchTerm,
     selectedCycleId,
     setCandidateClassFilter,
@@ -52,6 +55,8 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
     setIsPdfModalOpen,
     setIsRectorModalOpen,
     setIsRejectModalOpen,
+    setIsReturnResultModalOpen,
+    isReturnResultModalOpen,
     setSearchTerm,
     setSelectedCycleId,
     setTempNoteText,
@@ -134,20 +139,25 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
         </div>
       ) : (
         <>
-          {/* Quyết định của BGH nếu đã có */}
-          {detail.proposal.rectorDecisionNo && (
+          {/* Quyết định của BGH nếu đã có hoặc PĐT đã trả kết quả */}
+          {(detail.proposal.rectorDecisionNo || detail.proposal.academicAffairsReturnedAt) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950">
               <div className="flex items-center gap-2.5">
                 <Award className="size-5 shrink-0 text-emerald-700" />
                 <div>
                   <strong>Quyết định phê duyệt:</strong> Số{' '}
                   <span className="font-mono font-bold text-emerald-800">
-                    {detail.proposal.rectorDecisionNo}
+                    {detail.proposal.rectorDecisionNo || '—'}
                   </span>{' '}
                   • Người ký: <strong>{detail.proposal.rectorSignerName || 'Hiệu trưởng'}</strong>
                   {detail.proposal.rectorNotes && (
                     <span className="mt-0.5 block text-emerald-800 italic">
-                      &quot;{detail.proposal.rectorNotes}&quot;
+                      &quot;Ý kiến BGH: {detail.proposal.rectorNotes}&quot;
+                    </span>
+                  )}
+                  {detail.proposal.academicAffairsReturnNotes && (
+                    <span className="mt-0.5 block font-medium text-purple-900">
+                      Ghi chú PĐT trả kết quả: {detail.proposal.academicAffairsReturnNotes}
                     </span>
                   )}
                 </div>
@@ -157,6 +167,33 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
                   Đã công bố chính thức
                 </span>
               )}
+            </div>
+          )}
+
+          {/* Banner khi ở trạng thái chờ PĐT trả kết quả */}
+          {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-200 bg-purple-50/80 p-3.5 text-xs text-purple-950">
+              <div className="flex items-center gap-2.5">
+                <Clock className="size-5 shrink-0 text-purple-700" />
+                <div>
+                  <strong>Ban Giám hiệu đã có ý kiến:</strong>{' '}
+                  {detail.proposal.rectorDecision === 'APPROVED' ? (
+                    <span className="font-bold text-emerald-700">
+                      Phê duyệt (Số QĐ: {detail.proposal.rectorDecisionNo || '—'})
+                    </span>
+                  ) : (
+                    <span className="font-bold text-rose-700">Yêu cầu điều chỉnh lại</span>
+                  )}
+                  {detail.proposal.rectorNotes && (
+                    <span className="mt-0.5 block text-purple-800 italic">
+                      &quot;{detail.proposal.rectorNotes}&quot;
+                    </span>
+                  )}
+                  <span className="mt-0.5 block text-[11px] text-purple-700">
+                    Đang chờ Phòng Đào tạo chuyển trả kết quả cho đơn vị quản lý chương trình.
+                  </span>
+                </div>
+              </div>
             </div>
           )}
 
@@ -243,6 +280,27 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
                   <Clock className="size-3.5 text-amber-600" />
                   Đang chờ Phòng Đào tạo thẩm định
                 </span>
+              )}
+
+              {/* Step 3.5: Trạng thái chờ Phòng Đào tạo trả kết quả */}
+              {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
+                <>
+                  {isAcademicAffairs ? (
+                    <Button
+                      size="sm"
+                      onClick={() => setIsReturnResultModalOpen(true)}
+                      className="h-8 bg-purple-600 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+                    >
+                      <Send className="mr-1.5 size-4" />
+                      Trả kết quả cho đơn vị
+                    </Button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-xs font-semibold text-purple-800">
+                      <Clock className="size-3.5 text-purple-600" />
+                      Chờ Phòng Đào tạo trả kết quả
+                    </span>
+                  )}
+                </>
               )}
 
               {/* Step 4: Publish results */}
@@ -350,6 +408,16 @@ export function ProposalDetailView({ data, hideCycleSelector = false }: Proposal
               handleOpenApplicationForm={handleOpenApplicationForm}
             />
           </div>
+
+          <ReturnProposalResultModal
+            isOpen={isReturnResultModalOpen}
+            isPending={returnResultMutation.isPending}
+            rectorDecision={detail.proposal.rectorDecision}
+            rectorDecisionNo={detail.proposal.rectorDecisionNo}
+            rectorNotes={detail.proposal.rectorNotes}
+            onClose={() => setIsReturnResultModalOpen(false)}
+            onSubmit={(notes) => returnResultMutation.mutate(notes)}
+          />
         </>
       )}
     </div>

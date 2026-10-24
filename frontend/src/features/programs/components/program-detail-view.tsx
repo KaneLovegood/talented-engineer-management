@@ -11,6 +11,7 @@ import {
   ForwardProposalModal,
   RectorDecisionModal,
   RejectProposalModal,
+  ReturnProposalResultModal,
   SubmitProposalModal,
 } from '@/features/final-results/components/proposal-action-modals';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
@@ -205,6 +206,7 @@ export function ProgramDetailView() {
             onForwardModal={() => mutations.setIsForwardModalOpen(true)}
             onRectorModal={() => mutations.setIsRectorModalOpen(true)}
             onRejectModal={() => mutations.setIsRejectModalOpen(true)}
+            onReturnResultModal={() => mutations.setIsReturnResultModalOpen(true)}
             onSaveEdit={handleSaveEditClick}
             onStartEdit={form.handleStartEdit}
             onSubmitProposalModal={() => mutations.setIsSubmitProposalModalOpen(true)}
@@ -414,6 +416,17 @@ export function ProgramDetailView() {
           onClose={() => mutations.setIsForwardModalOpen(false)}
           onSubmit={(notes) => mutations.forwardProposalMutation.mutate(notes)}
           isPending={mutations.forwardProposalMutation.isPending}
+        />
+
+        {/* Return Result Modal for Academic Affairs to return result to program */}
+        <ReturnProposalResultModal
+          isOpen={mutations.isReturnResultModalOpen}
+          onClose={() => mutations.setIsReturnResultModalOpen(false)}
+          rectorDecision={data.proposalDetail?.proposal?.rectorDecision}
+          rectorDecisionNo={data.proposalDetail?.proposal?.rectorDecisionNo}
+          rectorNotes={data.proposalDetail?.proposal?.rectorNotes}
+          onSubmit={(notes) => mutations.returnResultMutation.mutate(notes)}
+          isPending={mutations.returnResultMutation.isPending}
         />
       </div>
     </main>

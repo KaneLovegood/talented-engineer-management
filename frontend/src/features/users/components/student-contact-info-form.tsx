@@ -1,10 +1,11 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Calendar, GraduationCap, Info, MapPin, Phone, Save } from 'lucide-react';
+import { GraduationCap, Info, MapPin, Phone, Save } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import { Switch } from '@/components/ui/switch';
 import { updateMyStudentProfile } from '@/features/programs/api/programs.api';
 import { programQueryKeys } from '@/features/programs/hooks/programs.queries';
@@ -149,13 +150,12 @@ export function StudentContactInfoForm({ initialProfile }: StudentContactInfoFor
           </label>
           <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center">
             <div className="relative min-w-0 flex-1">
-              <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
-              <input
+              <DateInput
                 id="student-dob"
-                type="date"
                 value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:ring-1 focus:outline-none"
+                onChange={(val) => setDateOfBirth(val)}
+                placeholder="dd/mm/yyyy"
+                className="border-slate-300 text-xs text-slate-800"
               />
             </div>
             <div
