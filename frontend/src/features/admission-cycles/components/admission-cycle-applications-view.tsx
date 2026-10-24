@@ -150,6 +150,8 @@ export function AdmissionCycleApplicationsView() {
         ? 'Xác nhận hoàn thành'
         : 'Cho vào lớp';
 
+  const isCycleEnded = cycle?.status === 'ENDED';
+
   const evaluation = useCycleEvaluation({
     applications: list.applications,
     canApprove,
@@ -298,7 +300,7 @@ export function AdmissionCycleApplicationsView() {
               ? 0
               : endSummaryQuery.data?.unsubmittedCount
           }
-          onOpenRemindAll={() => handleOpenRemindModal()}
+          onOpenRemindAll={isCycleEnded ? undefined : () => handleOpenRemindModal()}
           onActiveCycleTabChange={setActiveCycleTab}
           onAppListTabChange={filters.setAppListTab}
           searchQuery={filters.searchQuery}
@@ -372,7 +374,8 @@ export function AdmissionCycleApplicationsView() {
             tableColumnOf={filters.tableColumnOf}
             tabTotal={list.tabTotal}
             visibleApps={list.visibleApps}
-            onOpenRemindModal={handleOpenRemindModal}
+            isCycleEnded={isCycleEnded}
+            onOpenRemindModal={isCycleEnded ? undefined : handleOpenRemindModal}
           />
         ) : (
           <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />

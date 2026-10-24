@@ -49,6 +49,7 @@ interface CycleApplicationRowProps {
   hasUpdatePermission: boolean;
   index: number;
   isCriterionMode: boolean;
+  isCycleEnded?: boolean;
   isReadyForClass?: boolean;
   loadingDocId: string | null;
   onConfirmOutcome: (app: any) => void;
@@ -78,6 +79,7 @@ export function CycleApplicationRow({
   hasUpdatePermission,
   index,
   isCriterionMode,
+  isCycleEnded = false,
   isReadyForClass = false,
   loadingDocId,
   onConfirmOutcome,
@@ -118,12 +120,16 @@ export function CycleApplicationRow({
       : null
     : totalScoreValue;
 
+  const isUnsubmitted =
+    app.status === 'DRAFT' || !app.submittedAt || (app.status === 'REJECTED' && !app.submittedAt);
   const isClassAssigned = app.outcomeStatus === 'CLASS_ASSIGNED' || app.status === 'CLASS_ASSIGNED';
   const displayStatus = isClassAssigned
     ? 'CLASS_ASSIGNED'
-    : app.outcomeStatus && statusDisplayNames[app.outcomeStatus]
-      ? app.outcomeStatus
-      : app.status;
+    : isUnsubmitted
+      ? 'DRAFT'
+      : app.outcomeStatus && statusDisplayNames[app.outcomeStatus]
+        ? app.outcomeStatus
+        : app.status;
 
   return (
     <tr className="bg-surface">
@@ -298,7 +304,7 @@ export function CycleApplicationRow({
       {/* Thao tác: gom thành menu 3 chấm */}
       <td className="px-3 py-3 text-center whitespace-nowrap">
         <div className="flex items-center justify-center gap-1">
-          {onOpenRemindModal && app.status === 'DRAFT' && (
+          {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
             <button
               type="button"
               onClick={(e) => {
@@ -376,7 +382,7 @@ export function CycleApplicationRow({
               <MoreVertical className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-56">
-              {onOpenRemindModal && app.status === 'DRAFT' && (
+              {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
                 <DropdownMenuItem onClick={() => onOpenRemindModal(app)}>
                   <Mail className="size-3.5 text-blue-600" />
                   <span>Gửi email nhắc nộp</span>
