@@ -21,7 +21,7 @@ export async function exportProposalAppendixPdf(
     throw new Error('Không tìm thấy nội dung để xuất PDF.');
   }
 
-  const orientation = options.orientation ?? 'landscape';
+  const orientation = options.orientation ?? 'portrait';
   const isLandscape = orientation === 'landscape';
 
   const pdf = new jsPDF({

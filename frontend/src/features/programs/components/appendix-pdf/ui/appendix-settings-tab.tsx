@@ -183,8 +183,8 @@ export function AppendixSettingsTab({ vm }: AppendixSettingsTabProps) {
               }}
               className="focus:border-accent h-9.5 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
             >
-              <option value="landscape">Khổ Ngang (A4 Landscape - Bảng rộng rãi, Mặc định)</option>
-              <option value="portrait">Khổ Dọc (A4 Portrait - Giống mẫu scan)</option>
+              <option value="portrait">Khổ Dọc (A4 Portrait - Mặc định)</option>
+              <option value="landscape">Khổ Ngang (A4 Landscape - Bảng rộng rãi)</option>
             </select>
           </div>
         </div>

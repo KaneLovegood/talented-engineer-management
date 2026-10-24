@@ -38,7 +38,7 @@ export function AppendixDialogHeader({ vm, onClose }: AppendixDialogHeaderProps)
               {currentClass.name || currentClass.code}
             </span>{' '}
             • Sĩ số: {studentRows.length} sinh viên • Khổ in:{' '}
-            {isLandscape ? 'A4 Ngang (Mặc định)' : 'A4 Dọc'}
+            {isLandscape ? 'A4 Ngang' : 'A4 Dọc (Mặc định)'}
           </p>
         </div>
       </div>

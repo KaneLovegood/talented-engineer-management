@@ -51,7 +51,7 @@ export function ProposalAppendixPdfDialog({
   const [facultyName] = useState(cycle.facultyName || 'KHOA CÔNG NGHỆ THÔNG TIN');
   const [facultySigner] = useState(proposal.proposedBy?.name || 'Trưởng khoa');
 
-  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('landscape');
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [rowsPerPage] = useState<number>(10);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -116,7 +116,7 @@ export function ProposalAppendixPdfDialog({
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               Đợt xét tuyển: {cycle.name} • {candidates.length} sinh viên được hiển thị • Khổ in:{' '}
-              {isLandscape ? 'A4 Ngang (Mặc định)' : 'A4 Dọc'}
+              {isLandscape ? 'A4 Ngang' : 'A4 Dọc (Mặc định)'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -126,7 +126,7 @@ export function ProposalAppendixPdfDialog({
               onClick={() => setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape')}
               className="text-xs font-semibold"
             >
-              Khổ in: {orientation === 'landscape' ? 'Ngang A4 (Mặc định)' : 'Dọc A4'}
+              Khổ in: {orientation === 'portrait' ? 'Dọc A4 (Mặc định)' : 'Ngang A4'}
             </Button>
             <Button variant="outline" size="sm" onClick={handlePrint} className="text-xs">
               <Printer className="mr-1 size-3.5" />
