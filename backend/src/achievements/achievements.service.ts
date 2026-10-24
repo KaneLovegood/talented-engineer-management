@@ -1068,7 +1068,7 @@ export class AchievementsService implements OnModuleInit {
   async undoApplicationTransition(
     user: AuthUser,
     id: string,
-    dto: { reason?: string; transitionId: string },
+    dto?: { reason?: string; transitionId?: string },
   ): Promise<any> {
     return this.reviewUndos.undoApplicationTransition(user, id, dto);
   }

@@ -123,9 +123,13 @@ export class EvaluationCycleEntity {
       rectorReviewedByUserId: null,
       rectorReviewedAt: null,
       rectorNotes: null,
+      rectorDecision: null,
       rectorDecisionNo: null,
       rectorDecisionDate: null,
       rectorSignerName: null,
+      academicAffairsReturnedByUserId: null,
+      academicAffairsReturnedAt: null,
+      academicAffairsReturnNotes: null,
       publishedAt: null,
       publishedByUserId: null,
     },
@@ -136,6 +140,7 @@ export class EvaluationCycleEntity {
       | 'DRAFT'
       | 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
       | 'SUBMITTED_TO_RECTOR'
+      | 'WAITING_ACADEMIC_AFFAIRS_RETURN'
       | 'APPROVED_BY_RECTOR'
       | 'REJECTED';
     proposedCandidateIds?: string[];
@@ -145,12 +150,16 @@ export class EvaluationCycleEntity {
     academicAffairsReviewedByUserId?: string | null;
     academicAffairsReviewedAt?: Date | null;
     academicAffairsNotes?: string | null;
+    rectorDecision?: 'APPROVED' | 'REJECTED' | null;
     rectorReviewedByUserId?: string | null;
     rectorReviewedAt?: Date | null;
     rectorNotes?: string | null;
     rectorDecisionNo?: string | null;
     rectorDecisionDate?: Date | null;
     rectorSignerName?: string | null;
+    academicAffairsReturnedByUserId?: string | null;
+    academicAffairsReturnedAt?: Date | null;
+    academicAffairsReturnNotes?: string | null;
     publishedAt?: Date | null;
     publishedByUserId?: string | null;
   };

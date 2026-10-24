@@ -8,6 +8,7 @@ import type { PreviewFile } from '@/components/ui/file-preview-modal';
 import {
   getReviewerApplicationDetails,
   reviewApplicationAchievement,
+  undoReviewerApplicationTransition,
   updateReviewerApplicationStatus,
   updateSingleCriterionScore,
 } from '@/features/achievements/api/achievements.api';
@@ -19,6 +20,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 interface UseReviewActionsArgs {
+  activeScore?: number;
   applicationId: string;
   autoScore: number;
   cycleId: string;
@@ -39,6 +41,7 @@ interface UseReviewActionsArgs {
 
 // Thẩm định, chốt hồ sơ, revision guard, tệp — tách từ application-detail-view.tsx.
 export function useReviewActions({
+  activeScore,
   applicationId,
   autoScore,
   cycleId,
@@ -64,7 +67,9 @@ export function useReviewActions({
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [isLoadingFileId, setIsLoadingFileId] = useState<string | null>(null);
   const [panelView, setPanelView] = useState<'menu' | 'accept' | 'supplement' | 'reject'>('menu');
-  const [acceptScore, setAcceptScore] = useState(0);
+  const [acceptScore, setAcceptScore] = useState<number>(() => {
+    return typeof activeScore === 'number' && activeScore > 0 ? activeScore : autoScore;
+  });
   const [showFinishModal, setShowFinishModal] = useState(false);
 
   // Đồng bộ ghi chú + chế độ điểm mỗi khi đổi tiêu chí hoặc dữ liệu mới về.
@@ -72,10 +77,13 @@ export function useReviewActions({
     setPanelView('menu');
     if (!selectedMatchedAch) {
       setComment('');
+      setAcceptScore(autoScore);
       return;
     }
     setComment(selectedMatchedAch.reviewerComment ?? '');
-  }, [selectedCode, selectedMatchedAch]);
+    const current = typeof activeScore === 'number' && activeScore > 0 ? activeScore : autoScore;
+    setAcceptScore(current);
+  }, [selectedCode, selectedMatchedAch, activeScore, autoScore]);
 
   const invalidateDetail = () => {
     void queryClient.invalidateQueries({
@@ -203,6 +211,58 @@ export function useReviewActions({
     },
   });
 
+  const reopenReviewMutation = useMutation({
+    mutationFn: async () => {
+      return undoReviewerApplicationTransition(applicationId, detail?.undoableTransition?.id);
+    },
+    onSuccess: () => {
+      invalidateDetail();
+      notification.success('Đã mở lại hồ sơ để chấm điểm.');
+    },
+    onError: (err) => {
+      notification.error(getApiErrorMessage(err, { fallback: 'Không thể mở lại hồ sơ.' }));
+    },
+  });
+
+  const updateScoreMutation = useMutation({
+    mutationFn: async ({ score, isAutoScored }: { score?: number; isAutoScored: boolean }) => {
+      if (!selectedCriterion) {
+        throw new Error('Chưa chọn tiêu chí.');
+      }
+      return updateSingleCriterionScore(applicationId, selectedCriterion.code, {
+        score,
+        isAutoScored,
+      });
+    },
+    onSuccess: (_, variables) => {
+      if (variables.isAutoScored) {
+        notification.success('Đã khôi phục điểm tự động của hệ thống.');
+      } else {
+        notification.success('Đã lưu điểm tự chấm thành công.');
+      }
+      invalidateDetail();
+    },
+    onError: (err) => {
+      notification.error(
+        getApiErrorMessage(err, { fallback: 'Không thể cập nhật điểm tiêu chí.' }),
+      );
+    },
+  });
+
+  const handleSaveManualScore = async (score: number) => {
+    if (guardStaleRevision()) {
+      return;
+    }
+    await updateScoreMutation.mutateAsync({ score, isAutoScored: false });
+  };
+
+  const handleRestoreAutoScore = async () => {
+    if (guardStaleRevision()) {
+      return;
+    }
+    await updateScoreMutation.mutateAsync({ isAutoScored: true });
+  };
+
   const handleFinishClick = () => {
     if (guardStaleRevision()) {
       return;
@@ -233,6 +293,11 @@ export function useReviewActions({
         await updateSingleCriterionScore(detail.id, selectedCriterion.code, {
           score: normalized,
           isAutoScored: false,
+        });
+      } else {
+        await updateSingleCriterionScore(detail.id, selectedCriterion.code, {
+          score: autoScore,
+          isAutoScored: true,
         });
       }
       await reviewApplicationAchievement(
@@ -318,7 +383,8 @@ export function useReviewActions({
   /** Mở biểu mẫu quyết định cho tiêu chí đang chọn. */
   const handleMenuDecision = (decision: 'APPROVED' | 'REJECTED') => {
     if (decision === 'APPROVED') {
-      setAcceptScore(autoScore);
+      const current = typeof activeScore === 'number' ? activeScore : autoScore;
+      setAcceptScore(current);
       setPanelView('accept');
     } else {
       setComment('');
@@ -364,6 +430,7 @@ export function useReviewActions({
     comment,
     decisionBusy,
     finishReviewMutation,
+    reopenReviewMutation,
     guardStaleRevision,
     handleConfirmAccept,
     handleConfirmReject,
@@ -373,9 +440,12 @@ export function useReviewActions({
     handleMenuDecision,
     handlePanelBack,
     handlePreviewFile,
+    handleRestoreAutoScore,
     handleRevisionConflict,
+    handleSaveManualScore,
     invalidateDetail,
     isLoadingFileId,
+    isUpdatingScore: updateScoreMutation.isPending,
     isRevisionConflict,
     panelView,
     previewFile,

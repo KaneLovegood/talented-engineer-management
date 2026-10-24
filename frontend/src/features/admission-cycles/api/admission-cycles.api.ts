@@ -16,6 +16,7 @@ import type {
   ListAdmissionCyclesParams,
   PaginatedAdmissionCyclesResponse,
   RecordPaperApplicationInput,
+  ReturnCycleProposalResultInput,
   SubmitCycleProposalInput,
   UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
@@ -195,6 +196,18 @@ export async function decideCycleProposal(
   return (
     await apiClient.post<CycleProposalDetail>(
       `/program-cycles/${cycleId}/proposal/rector-decision`,
+      input,
+    )
+  ).data;
+}
+
+export async function returnCycleProposalResult(
+  cycleId: string,
+  input: ReturnCycleProposalResultInput,
+): Promise<CycleProposalDetail> {
+  return (
+    await apiClient.post<CycleProposalDetail>(
+      `/program-cycles/${cycleId}/proposal/return-result`,
       input,
     )
   ).data;

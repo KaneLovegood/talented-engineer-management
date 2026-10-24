@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  Check,
+  CheckCircle2,
   Eye,
   FileCheck,
   FileText,
@@ -8,10 +10,12 @@ import {
   Mail,
   MoreVertical,
   PenTool,
+  RotateCcw,
   UserPlus,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +39,7 @@ import { formatDateTime } from '@/lib/utils';
 
 interface CycleApplicationRowProps {
   app: any;
+  canApprove?: boolean;
   canReviewCriterion: boolean;
   canConfirmApp: (app: any) => boolean;
   confirmActionLabel: string;
@@ -44,6 +49,8 @@ interface CycleApplicationRowProps {
   hasUpdatePermission: boolean;
   index: number;
   isCriterionMode: boolean;
+  isCycleEnded?: boolean;
+  isReadyForClass?: boolean;
   loadingDocId: string | null;
   onConfirmOutcome: (app: any) => void;
   onOpenLetter: (app: any) => void;
@@ -51,6 +58,10 @@ interface CycleApplicationRowProps {
   onOpenPlan: (app: any) => void;
   onReceiptConfirm: (app: any) => void;
   onOpenRemindModal?: (app: any) => void;
+  onQuickFinish?: (appId: string) => void;
+  onQuickReopen?: (appId: string) => void;
+  isFinishing?: boolean;
+  isReopening?: boolean;
   selectedCriterion: any;
   showStatusColumn?: boolean;
 }
@@ -58,6 +69,7 @@ interface CycleApplicationRowProps {
 // Một dòng hồ sơ trong bảng danh sách (không đổi UI).
 export function CycleApplicationRow({
   app,
+  canApprove = false,
   canReviewCriterion,
   canConfirmApp,
   confirmActionLabel,
@@ -67,6 +79,8 @@ export function CycleApplicationRow({
   hasUpdatePermission,
   index,
   isCriterionMode,
+  isCycleEnded = false,
+  isReadyForClass = false,
   loadingDocId,
   onConfirmOutcome,
   onOpenLetter,
@@ -74,6 +88,10 @@ export function CycleApplicationRow({
   onOpenPlan,
   onReceiptConfirm,
   onOpenRemindModal,
+  onQuickFinish,
+  onQuickReopen,
+  isFinishing = false,
+  isReopening = false,
   selectedCriterion,
   showStatusColumn = true,
 }: CycleApplicationRowProps) {
@@ -102,20 +120,24 @@ export function CycleApplicationRow({
       : null
     : totalScoreValue;
 
+  const isUnsubmitted =
+    app.status === 'DRAFT' || !app.submittedAt || (app.status === 'REJECTED' && !app.submittedAt);
   const isClassAssigned = app.outcomeStatus === 'CLASS_ASSIGNED' || app.status === 'CLASS_ASSIGNED';
   const displayStatus = isClassAssigned
     ? 'CLASS_ASSIGNED'
-    : app.outcomeStatus && statusDisplayNames[app.outcomeStatus]
-      ? app.outcomeStatus
-      : app.status;
+    : isUnsubmitted
+      ? 'DRAFT'
+      : app.outcomeStatus && statusDisplayNames[app.outcomeStatus]
+        ? app.outcomeStatus
+        : app.status;
 
   return (
     <tr className="bg-surface">
       {/* STT */}
-      <td className="px-3 py-3.5 text-center font-mono text-xs text-slate-400">{index + 1}</td>
+      <td className="px-2.5 py-3 text-center font-mono text-xs text-slate-400">{index + 1}</td>
 
       {/* Sinh viên */}
-      <td className="px-4 py-3.5 text-left">
+      <td className="px-3 py-3 text-left">
         <div className="font-semibold text-slate-900">{app.studentName || 'Sinh viên'}</div>
         <div className="font-mono text-xs text-slate-500">
           {app.studentCode && app.studentCode !== '—' ? `MSSV: ${app.studentCode}` : app.studentId}
@@ -123,7 +145,7 @@ export function CycleApplicationRow({
       </td>
 
       {/* Hình thức nộp */}
-      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+      <td className="px-3 py-3 text-center whitespace-nowrap">
         {isPaper ? (
           <div className="inline-flex flex-col items-center gap-0.5">
             <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
@@ -141,13 +163,13 @@ export function CycleApplicationRow({
       </td>
 
       {/* Thời điểm nộp */}
-      <td className="px-4 py-3.5 text-center text-xs whitespace-nowrap text-slate-600">
+      <td className="px-3 py-3 text-center text-xs whitespace-nowrap text-slate-600">
         {formatDateTime(app.submittedAt)}
       </td>
 
       {/* Các trường đã nộp của tiêu chí đang lọc */}
       {isCriterionMode && (
-        <td className="px-4 py-3.5 text-center">
+        <td className="px-3 py-3 text-center">
           <CycleCriterionEvidence key={selectedCriterion?.code} submission={criterionSubmission} />
         </td>
       )}
@@ -186,7 +208,7 @@ export function CycleApplicationRow({
             return (
               <td
                 key={fCode}
-                className="max-w-[220px] px-4 py-3.5 text-center text-xs font-medium text-slate-800"
+                className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs font-medium text-slate-800"
                 title={text}
               >
                 <span className="block truncate">{text}</span>
@@ -194,7 +216,7 @@ export function CycleApplicationRow({
             );
           })
         ) : (
-          <td className="max-w-[260px] px-4 py-3.5 text-center text-xs text-slate-700">
+          <td className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs text-slate-700">
             <span
               className="block truncate font-medium"
               title={criterionSubmission?.title || 'Đã nộp'}
@@ -217,11 +239,18 @@ export function CycleApplicationRow({
         ))}
 
       {/* Điểm tổng kết / điểm tiêu chí khi đang lọc */}
-      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+      <td className="px-3 py-3 text-center whitespace-nowrap">
         {scoreValue !== null ? (
-          <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
-            {scoreValue}
-          </span>
+          <div className="inline-flex flex-col items-center gap-0.5">
+            <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
+              {scoreValue}
+            </span>
+            {isCriterionMode && (criterionSubmission as any)?.isAutoScored === false && (
+              <span className="py-0.2 rounded border border-amber-200/70 bg-amber-50 px-1 text-[9px] font-semibold text-amber-700">
+                Tự chấm
+              </span>
+            )}
+          </div>
         ) : (
           <span className="text-slate-400">—</span>
         )}
@@ -229,7 +258,7 @@ export function CycleApplicationRow({
 
       {/* Trạng thái: chỉ hiển thị khi không phải tab Chờ duyệt */}
       {showStatusColumn && (
-        <td className="px-4 py-3.5 text-center whitespace-nowrap">
+        <td className="px-3 py-3 text-center whitespace-nowrap">
           {isCriterionMode ? (
             <span
               title={criterionSubmission?.reviewerComment || undefined}
@@ -273,9 +302,9 @@ export function CycleApplicationRow({
       )}
 
       {/* Thao tác: gom thành menu 3 chấm */}
-      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+      <td className="px-3 py-3 text-center whitespace-nowrap">
         <div className="flex items-center justify-center gap-1">
-          {onOpenRemindModal && app.status === 'DRAFT' && (
+          {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
             <button
               type="button"
               onClick={(e) => {
@@ -289,17 +318,57 @@ export function CycleApplicationRow({
               <span>Nhắc nộp</span>
             </button>
           )}
+          {canApprove &&
+            isReadyForClass &&
+            (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
+            onQuickFinish && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={isFinishing}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuickFinish(app.id);
+                }}
+                title="Hoàn tất duyệt hồ sơ"
+                className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-3 text-xs font-semibold text-white shadow-xs disabled:opacity-50"
+              >
+                <Check className="mr-1 size-3.5" />
+                <span>{isFinishing ? 'Đang duyệt...' : 'Xong'}</span>
+              </Button>
+            )}
+
+          {canApprove && app.status === 'APPROVED' && !isClassAssigned && onQuickReopen && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isReopening}
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickReopen(app.id);
+              }}
+              title="Mở lại hồ sơ để chấm điểm lại"
+              className="h-8 cursor-pointer border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+            >
+              <RotateCcw className="mr-1 size-3" />
+              <span>{isReopening ? 'Đang mở...' : 'Chấm lại'}</span>
+            </Button>
+          )}
+
           {isCriterionMode && (
             <CycleCriterionReview
               key={selectedCriterion?.code}
               applicationId={app.id}
-              studentName={app.studentName || 'Sinh viên'}
+              canReview={canReviewCriterion && app.status === 'PENDING'}
+              criterionCode={selectedCriterion?.code}
               criterionName={selectedCriterion?.name || 'Tiêu chí'}
               cycleId={cycleId}
-              canReview={canReviewCriterion && app.status === 'PENDING'}
-              submission={criterionSubmission}
-              expectedSubmissionRevision={app.submissionRevision}
               expectedReviewRevision={app.reviewRevision}
+              expectedSubmissionRevision={app.submissionRevision}
+              maxScore={selectedCriterion?.maxScore}
+              studentName={app.studentName || 'Sinh viên'}
+              submission={criterionSubmission}
             />
           )}
           <DropdownMenu>
@@ -313,11 +382,32 @@ export function CycleApplicationRow({
               <MoreVertical className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-56">
-              {onOpenRemindModal && app.status === 'DRAFT' && (
+              {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
                 <DropdownMenuItem onClick={() => onOpenRemindModal(app)}>
                   <Mail className="size-3.5 text-blue-600" />
                   <span>Gửi email nhắc nộp</span>
                 </DropdownMenuItem>
+              )}
+              {canApprove &&
+                isReadyForClass &&
+                (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
+                onQuickFinish && (
+                  <>
+                    <DropdownMenuItem onClick={() => onQuickFinish(app.id)}>
+                      <CheckCircle2 className="size-3.5 text-emerald-600" />
+                      <span>Hoàn tất duyệt (Xong)</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+              {canApprove && app.status === 'APPROVED' && !isClassAssigned && onQuickReopen && (
+                <>
+                  <DropdownMenuItem onClick={() => onQuickReopen(app.id)}>
+                    <RotateCcw className="size-3.5 text-slate-600" />
+                    <span>Mở lại để chấm điểm lại</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
               )}
               <DropdownMenuItem
                 onClick={() => {

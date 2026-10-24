@@ -1,21 +1,13 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BookOpen,
-  Building2,
-  HardDrive,
-  Info,
-  RotateCcw,
-  Save,
-  Server,
-  Share2,
-} from 'lucide-react';
+import { BookOpen, Building2, HardDrive, Info, RotateCcw, Save, Server } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
@@ -24,10 +16,9 @@ import { DEFAULT_SYSTEM_CONFIG, type SystemConfig } from '../types/system-config
 import { GuideTab } from './tabs/guide-tab';
 import { IdentityTab } from './tabs/identity-tab';
 import { OperationsTab } from './tabs/operations-tab';
-import { PortalShareTab } from './tabs/portal-share-tab';
 import { SmtpTab } from './tabs/smtp-tab';
 
-type TabKey = 'identity' | 'portal' | 'operations' | 'smtp' | 'guide';
+type TabKey = 'identity' | 'operations' | 'smtp' | 'guide';
 
 const TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
@@ -35,7 +26,6 @@ const TABS: Array<{
   label: string;
 }> = [
   { icon: Building2, key: 'identity', label: 'Đơn vị & Nhận diện' },
-  { icon: Share2, key: 'portal', label: 'Cổng tuyển sinh & Chia sẻ' },
   { icon: HardDrive, key: 'operations', label: 'Quy định & Vận hành' },
   { icon: Server, key: 'smtp', label: 'Máy chủ Email (SMTP)' },
   { icon: BookOpen, key: 'guide', label: 'Tài liệu hướng dẫn' },
@@ -47,9 +37,7 @@ export function SystemConfigView() {
   const initialTab = (searchParams.get('tab') as TabKey) || 'identity';
 
   const [activeTab, setActiveTab] = useState<TabKey>(
-    ['identity', 'portal', 'operations', 'smtp', 'guide'].includes(initialTab)
-      ? initialTab
-      : 'identity',
+    ['identity', 'operations', 'smtp', 'guide'].includes(initialTab) ? initialTab : 'identity',
   );
 
   const { data: config = DEFAULT_SYSTEM_CONFIG } = useQuery({
@@ -72,8 +60,8 @@ export function SystemConfigView() {
       void queryClient.invalidateQueries({ queryKey: ['system-config'] });
       toast.success('Đã lưu cấu hình hệ thống thành công');
     },
-    onError: () => {
-      toast.error('Không thể cập nhật cấu hình hệ thống');
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
     },
   });
 
@@ -102,8 +90,8 @@ export function SystemConfigView() {
         <form onSubmit={handleSave} className="space-y-6">
           <PageHeader
             icon={Info}
-            title="Cấu hình Hệ thống & Vận hành"
-            subtitle="Quản lý thông tin trường, đơn vị chủ quản, cổng thông tin tuyển sinh KSTN, quy định nộp hồ sơ, máy chủ email và cẩm nang hướng dẫn"
+            title="Thông tin & Cấu hình Hệ thống"
+            subtitle="Quản lý thông tin đơn vị chủ quản, quy định nộp hồ sơ, máy chủ email thông báo và cẩm nang hướng dẫn sử dụng"
             actions={
               <div className="flex items-center gap-2">
                 <Button
@@ -174,9 +162,6 @@ export function SystemConfigView() {
           <div className="pt-2">
             {activeTab === 'identity' && (
               <IdentityTab formState={formState} onChange={handleChange} />
-            )}
-            {activeTab === 'portal' && (
-              <PortalShareTab formState={formState} onChange={handleChange} />
             )}
             {activeTab === 'operations' && (
               <OperationsTab formState={formState} onChange={handleChange} />

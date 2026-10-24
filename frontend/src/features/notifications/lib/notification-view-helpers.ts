@@ -60,6 +60,11 @@ export const NOTIFICATION_BADGE_MAP: Record<
     label: 'Từ chối hồ sơ',
     className: 'bg-rose-100 text-rose-800 border-rose-200',
   },
+  APPLICATION_REMINDER: {
+    icon: Bell,
+    label: 'Nhắc nhở nộp hồ sơ',
+    className: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
   APPLICATION_NEEDS_SUPPLEMENT: {
     icon: AlertCircle,
     label: 'Cần bổ sung',

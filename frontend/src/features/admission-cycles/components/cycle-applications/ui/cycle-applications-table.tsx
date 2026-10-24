@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ArrowUpDown, FileText, UserPlus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, FileText, Info, UserPlus } from 'lucide-react';
 
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
@@ -11,6 +11,7 @@ import { CycleApplicationRow } from '@/features/admission-cycles/components/cycl
 
 interface CycleApplicationsTableProps {
   appListTab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  isCycleEnded?: boolean;
   onOpenRemindModal?: (app: any) => void;
   bulkConfirmTargets: any[];
   canApprove: boolean;
@@ -27,6 +28,11 @@ interface CycleApplicationsTableProps {
   onBulkConfirmOpen: () => void;
   onConfirmOutcome: (app: any) => void;
   onOpenPaperDialog: (studentCode: string) => void;
+  onQuickFinish?: (appId: string) => void;
+  onQuickReopen?: (appId: string) => void;
+  readyForClassIds?: Set<string>;
+  quickFinishAppId?: string | null;
+  quickReopenAppId?: string | null;
   onOpenLetter: (app: any) => void;
   onOpenPlan: (app: any) => void;
   onReceiptConfirm: (app: any) => void;
@@ -61,6 +67,7 @@ export function CycleApplicationsTable({
   hasUpdatePermission,
   isCriteriaLoading,
   isCriteriaError,
+  isCycleEnded = false,
   onRetryCriteria,
   isCriterionMode,
   loadingDocId,
@@ -71,6 +78,11 @@ export function CycleApplicationsTable({
   onOpenPlan,
   onReceiptConfirm,
   onOpenRemindModal,
+  onQuickFinish,
+  onQuickReopen,
+  quickFinishAppId,
+  quickReopenAppId,
+  readyForClassIds,
   onSort,
   onPageChange,
   page,
@@ -113,6 +125,16 @@ export function CycleApplicationsTable({
 
   return (
     <div className="space-y-6">
+      {isCycleEnded && appListTab === 'UNSUBMITTED' && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-blue-200/70 bg-blue-50/60 px-4 py-3 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
+          <Info className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span>
+            Đợt xét duyệt đã kết thúc. Những sinh viên chưa nộp hồ sơ sẽ không được đưa vào danh
+            sách xét lên lớp mới và được giữ lại để theo dõi/thống kê.
+          </span>
+        </div>
+      )}
+
       {isCriterionMode && isCriteriaError && (
         <div
           role="alert"
@@ -160,13 +182,13 @@ export function CycleApplicationsTable({
         {/* Danh sách cuộn dọc trong khung cố định để không phải cuộn cả
             trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
         <div className="max-h-[62vh] overflow-auto">
-          <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+          <table className="w-full min-w-[880px] border-collapse text-left text-xs sm:text-sm">
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
               <tr>
-                <th scope="col" className="w-14 px-3 py-3.5 text-center">
+                <th scope="col" className="w-12 px-2.5 py-3 text-center">
                   STT
                 </th>
-                <th scope="col" className="min-w-[200px] px-4 py-3.5 text-left">
+                <th scope="col" className="max-w-[240px] min-w-[170px] px-3 py-3 text-left">
                   <button
                     type="button"
                     onClick={() => onSort('student')}
@@ -176,10 +198,10 @@ export function CycleApplicationsTable({
                     {renderTableSortIcon('student')}
                   </button>
                 </th>
-                <th scope="col" className="w-36 px-4 py-3.5 text-center">
+                <th scope="col" className="w-28 px-3 py-3 text-center">
                   Hình thức nộp
                 </th>
-                <th scope="col" className="w-44 px-4 py-3.5 text-center">
+                <th scope="col" className="w-36 px-3 py-3 text-center">
                   <button
                     type="button"
                     onClick={() => onSort('submittedAt')}
@@ -190,7 +212,7 @@ export function CycleApplicationsTable({
                   </button>
                 </th>
                 {isCriterionMode && (
-                  <th scope="col" className="min-w-48 px-4 py-3.5 text-center">
+                  <th scope="col" className="w-28 px-3 py-3 text-center">
                     Minh chứng
                   </th>
                 )}
@@ -201,7 +223,7 @@ export function CycleApplicationsTable({
                   (criterionDisplayFields.length > 0 ? (
                     criterionDisplayFields.map((field: any) => {
                       const label = String(field?.label || field?.code || field?.key || '')
-                        .replace(/\s*\(\*\)\s*/g, '')
+                        .replace(/\s*\(\s*\*\s*\)\s*/g, '')
                         .replace(/\s*\*\s*/g, '')
                         .trim();
                       const attrKey = String(field?.code || field?.key || '');
@@ -210,32 +232,40 @@ export function CycleApplicationsTable({
                         <th
                           key={field?.code || field?.key}
                           scope="col"
-                          className="min-w-[140px] px-4 py-3.5 text-center"
+                          className="max-w-[220px] min-w-[140px] px-3 py-3 text-center leading-tight break-words whitespace-normal"
                           title={selectedCriterion?.name}
                         >
                           {attrKey ? (
                             <button
                               type="button"
                               onClick={() => onSort(attrColumn)}
-                              className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                              className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-1 text-center font-semibold uppercase transition-colors hover:text-slate-900"
                               title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
                             >
-                              <span>{label || 'Nội dung nộp'}</span>
-                              {renderTableSortIcon(attrColumn)}
+                              <span className="break-words">{label || 'Nội dung nộp'}</span>
+                              <span className="inline-flex shrink-0 items-center">
+                                {renderTableSortIcon(attrColumn)}
+                                {field.required && <span className="ml-0.5 text-rose-500">*</span>}
+                              </span>
                             </button>
                           ) : (
-                            label || 'Nội dung nộp'
+                            <span className="break-words">
+                              {label || 'Nội dung nộp'}
+                              {field.required && <span className="ml-0.5 text-rose-500">*</span>}
+                            </span>
                           )}
-                          {field.required && <span className="ml-0.5 text-rose-500">*</span>}
                         </th>
                       );
                     })
                   ) : (
-                    <th scope="col" className="min-w-[180px] px-4 py-3.5 text-center">
+                    <th
+                      scope="col"
+                      className="max-w-[220px] min-w-[140px] px-3 py-3 text-center leading-tight break-words whitespace-normal"
+                    >
                       Nội dung nộp
                     </th>
                   ))}
-                <th scope="col" className="w-40 px-4 py-3.5 text-center">
+                <th scope="col" className="w-28 px-3 py-3 text-center">
                   <button
                     type="button"
                     onClick={() => onSort('score')}
@@ -251,11 +281,11 @@ export function CycleApplicationsTable({
                   </button>
                 </th>
                 {appListTab !== 'PENDING' && (
-                  <th scope="col" className="w-44 px-4 py-3.5 text-center">
+                  <th scope="col" className="w-32 px-3 py-3 text-center">
                     Trạng thái
                   </th>
                 )}
-                <th scope="col" className="w-24 px-4 py-3.5 text-center">
+                <th scope="col" className="w-28 min-w-[110px] px-3 py-3 text-center">
                   Thao tác
                 </th>
               </tr>
@@ -299,6 +329,12 @@ export function CycleApplicationsTable({
                     key={app.id}
                     app={app}
                     showStatusColumn={appListTab !== 'PENDING'}
+                    canApprove={canApprove}
+                    isReadyForClass={readyForClassIds ? readyForClassIds.has(app.id) : false}
+                    onQuickFinish={onQuickFinish}
+                    onQuickReopen={onQuickReopen}
+                    isFinishing={quickFinishAppId === app.id}
+                    isReopening={quickReopenAppId === app.id}
                     canReviewCriterion={
                       canApprove &&
                       appListTab === 'PENDING' &&
@@ -319,6 +355,8 @@ export function CycleApplicationsTable({
                     onOpenPaperDialog={onOpenPaperDialog}
                     onOpenPlan={onOpenPlan}
                     onReceiptConfirm={onReceiptConfirm}
+                    onOpenRemindModal={onOpenRemindModal}
+                    isCycleEnded={isCycleEnded}
                     selectedCriterion={selectedCriterion}
                   />
                 ))

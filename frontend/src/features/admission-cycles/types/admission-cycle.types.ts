@@ -230,6 +230,7 @@ export type CycleProposalStatus =
   | 'DRAFT'
   | 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
   | 'SUBMITTED_TO_RECTOR'
+  | 'WAITING_ACADEMIC_AFFAIRS_RETURN'
   | 'APPROVED_BY_RECTOR'
   | 'REJECTED';
 
@@ -237,6 +238,7 @@ export const CYCLE_PROPOSAL_STATUS_LABELS: Record<CycleProposalStatus, string> =
   DRAFT: 'Dự thảo (Chưa trình)',
   SUBMITTED_TO_ACADEMIC_AFFAIRS: 'Chờ P. Đào tạo thẩm định',
   SUBMITTED_TO_RECTOR: 'Chờ Ban Giám hiệu phê duyệt',
+  WAITING_ACADEMIC_AFFAIRS_RETURN: 'Chờ PĐT trả kết quả',
   APPROVED_BY_RECTOR: 'Ban Giám hiệu đã phê duyệt',
   REJECTED: 'Yêu cầu điều chỉnh lại',
 };
@@ -308,12 +310,16 @@ export interface CycleProposalDetail {
     proposedCandidateIds: string[];
     publishedAt: string | null;
     publishedBy: CycleProposalUserSummary | null;
+    rectorDecision?: 'APPROVED' | 'REJECTED' | null;
     rectorDecisionDate: string | null;
     rectorDecisionNo: string | null;
     rectorNotes: string | null;
     rectorReviewedAt: string | null;
     rectorReviewedBy: CycleProposalUserSummary | null;
     rectorSignerName: string | null;
+    academicAffairsReturnedAt?: string | null;
+    academicAffairsReturnedBy?: CycleProposalUserSummary | null;
+    academicAffairsReturnNotes?: string | null;
     status: CycleProposalStatus;
   };
   stats: {
@@ -330,6 +336,10 @@ export interface SubmitCycleProposalInput {
 }
 
 export interface ForwardCycleProposalInput {
+  notes?: string;
+}
+
+export interface ReturnCycleProposalResultInput {
   notes?: string;
 }
 

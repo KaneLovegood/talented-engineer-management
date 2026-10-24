@@ -7,14 +7,40 @@ import {
 
 const STORAGE_KEY = 'kstn_system_config_v1';
 
+export function normalizeSystemConfig(raw: Partial<SystemConfig>): SystemConfig {
+  const merged: SystemConfig = { ...DEFAULT_SYSTEM_CONFIG, ...raw };
+  return {
+    ...merged,
+    robotsIndexing:
+      merged.robotsIndexing === true ||
+      (typeof merged.robotsIndexing === 'string' &&
+        merged.robotsIndexing !== 'NOINDEX_NOFOLLOW' &&
+        merged.robotsIndexing !== 'false'),
+  };
+}
+
+export function sanitizeSystemConfigPayload(
+  data: UpdateSystemConfigInput,
+): Record<string, unknown> {
+  const { id, _id, createdAt, updatedAt, __v, ...rest } = data as Record<string, unknown>;
+  const payload: Record<string, unknown> = { ...rest };
+
+  if (typeof payload.robotsIndexing === 'boolean') {
+    payload.robotsIndexing = payload.robotsIndexing ? 'INDEX_FOLLOW' : 'NOINDEX_NOFOLLOW';
+  }
+
+  return payload;
+}
+
 export async function getSystemConfig(): Promise<SystemConfig> {
   try {
     const res = await apiClient.get<SystemConfig>('/system-config');
     if (res.data) {
+      const normalized = normalizeSystemConfig(res.data);
       if (typeof window !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
       }
-      return res.data;
+      return normalized;
     }
   } catch {
     // Graceful fallback to localStorage or default config
@@ -24,7 +50,7 @@ export async function getSystemConfig(): Promise<SystemConfig> {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
-        return { ...DEFAULT_SYSTEM_CONFIG, ...JSON.parse(stored) };
+        return normalizeSystemConfig(JSON.parse(stored) as Partial<SystemConfig>);
       }
     } catch {
       // Ignore JSON parse error
@@ -35,52 +61,16 @@ export async function getSystemConfig(): Promise<SystemConfig> {
 }
 
 export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise<SystemConfig> {
-  let updatedConfig: SystemConfig = {
-    ...DEFAULT_SYSTEM_CONFIG,
-    ...data,
-    updatedAt: new Date().toISOString(),
-  };
+  const payload = sanitizeSystemConfigPayload(data);
+  const res = await apiClient.put<SystemConfig>('/system-config', payload);
+  const normalized = normalizeSystemConfig(res.data);
 
   if (typeof window !== 'undefined') {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      const prev = stored ? (JSON.parse(stored) as SystemConfig) : DEFAULT_SYSTEM_CONFIG;
-      updatedConfig = { ...prev, ...data, updatedAt: new Date().toISOString() };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedConfig));
-    } catch {
-      // Ignore
-    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: normalized }));
   }
 
-  try {
-    const res = await apiClient.put<SystemConfig>('/system-config', data);
-    if (res.data) {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
-        window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: res.data }));
-      }
-      return res.data;
-    }
-  } catch {
-    try {
-      const res = await apiClient.patch<SystemConfig>('/system-config', data);
-      if (res.data) {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
-          window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: res.data }));
-        }
-        return res.data;
-      }
-    } catch {
-      // Backend endpoint might not be deployed yet; local cache already updated
-    }
-  }
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: updatedConfig }));
-  }
-
-  return updatedConfig;
+  return normalized;
 }
 
 export async function testSmtpConnection(

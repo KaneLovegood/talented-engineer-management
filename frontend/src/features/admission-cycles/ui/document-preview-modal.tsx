@@ -46,6 +46,7 @@ export function DocumentPreviewModal({
   const contentRef = useRef<HTMLDivElement>(null);
   const printId = useId().replace(/[:]/g, '_');
   const printZoneId = `kstn-doc-print-zone-${printId}`;
+  const modalId = `document-preview-modal-${printId}`;
 
   // Reset zoom on open
   useEffect(() => {
@@ -125,6 +126,7 @@ export function DocumentPreviewModal({
 
   return (
     <div
+      id={modalId}
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
@@ -238,15 +240,16 @@ export function DocumentPreviewModal({
       </header>
 
       {/* Main Document Scrollable Viewport */}
-      <div className="flex-1 overflow-y-auto bg-slate-900/95 p-4 sm:p-8">
+      <div className="kstn-preview-modal-viewport flex-1 overflow-y-auto bg-slate-900/95 p-4 sm:p-8">
         <div
-          className="mx-auto flex justify-center"
+          className="kstn-preview-modal-zoom-container mx-auto flex justify-center"
           style={{
             height: contentHeight ? `${Math.round(contentHeight * zoom)}px` : undefined,
             width: zoom > 1 ? `${Math.round(794 * zoom)}px` : '100%',
           }}
         >
           <div
+            className="kstn-preview-modal-zoom-stage"
             style={{
               maxWidth: '100%',
               transform: `scale(${zoom})`,
@@ -297,29 +300,65 @@ export function DocumentPreviewModal({
           #${printZoneId} * {
             visibility: visible !important;
           }
-          #${printZoneId} {
+          #${modalId} {
             position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: transparent !important;
+            display: block !important;
+            overflow: visible !important;
+            backdrop-filter: none !important;
+            z-index: 99999 !important;
+          }
+          #${modalId} header {
+            display: none !important;
+          }
+          .kstn-preview-modal-viewport,
+          .kstn-preview-modal-zoom-container,
+          .kstn-preview-modal-zoom-stage {
+            position: static !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            height: auto !important;
+            min-height: 0 !important;
+            transform: none !important;
+            overflow: visible !important;
+            display: block !important;
+            background: transparent !important;
+            box-shadow: none !important;
+          }
+          #${printZoneId} {
+            position: relative !important;
             left: 0 !important;
             top: 0 !important;
             width: 210mm !important;
             max-width: 210mm !important;
-            margin: 0 !important;
+            margin: 0 auto !important;
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
             background: #ffffff !important;
             transform: none !important;
+            display: block !important;
           }
           #${printZoneId} article,
           #${printZoneId} .kstn-a4-paper {
             width: 210mm !important;
             max-width: 210mm !important;
             min-height: auto !important;
-            margin: 0 !important;
+            margin: 0 auto !important;
             padding: 12mm 16mm !important;
             box-sizing: border-box !important;
             border: none !important;
             box-shadow: none !important;
+            background: #ffffff !important;
             page-break-inside: auto !important;
             break-inside: auto !important;
             page-break-after: avoid !important;

@@ -46,8 +46,8 @@ export function useAppendixDialog(
   const [signerTitle, setSignerTitle] = useState('Trưởng khoa');
   const [signerName, setSignerName] = useState('');
 
-  // Orientation & Layout states (A4 Landscape is default for 10-column Phụ lục 2)
-  const [orientation, setOrientation] = useState<AppendixOrientation>('landscape');
+  // Orientation & Layout states (A4 Portrait is default)
+  const [orientation, setOrientation] = useState<AppendixOrientation>('portrait');
   const [rowsPerPage, setRowsPerPage] = useState<number>(10);
   const [activeTab, setActiveTab] = useState<AppendixTab>('preview');
   const [isExporting, setIsExporting] = useState(false);

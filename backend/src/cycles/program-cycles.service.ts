@@ -59,6 +59,7 @@ import type { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-
 import type {
   DecideCycleProposalDto,
   ForwardCycleProposalDto,
+  ReturnCycleProposalResultDto,
   SubmitCycleProposalDto,
 } from './dto/cycle-proposal.dto';
 import type { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
@@ -66,6 +67,7 @@ import type {
   ConfirmPaperApplicationDto,
   RecordPaperApplicationDto,
 } from './dto/record-paper-application.dto';
+import type { RemindUnsubmittedDto } from './dto/remind-unsubmitted.dto';
 import type { UpdateCycleDto } from './dto/update-cycle.dto';
 import { CycleAccess } from './services/cycle-access';
 import { CycleApplications } from './services/cycle-applications';
@@ -186,6 +188,7 @@ export class ProgramCyclesService {
       enrollmentModel,
       this.access,
       this.criteriaScope,
+      notificationsService,
     );
     this.paper = new PaperIntake(
       connection,
@@ -292,6 +295,10 @@ export class ProgramCyclesService {
     return this.lifecycle.updateFormTemplate(user, cycleId, template);
   }
 
+  remindUnsubmitted(user: AuthUser, cycleId: string, dto: RemindUnsubmittedDto) {
+    return this.applications.remindUnsubmittedApplications(user, cycleId, dto);
+  }
+
   getEndSummary(user: AuthUser, cycleId: string) {
     return this.applications.getEndSummary(user, cycleId);
   }
@@ -310,6 +317,10 @@ export class ProgramCyclesService {
 
   decideCycleProposalByRector(user: AuthUser, cycleId: string, dto: DecideCycleProposalDto) {
     return this.proposals.decideCycleProposalByRector(user, cycleId, dto);
+  }
+
+  returnCycleProposalResult(user: AuthUser, cycleId: string, dto: ReturnCycleProposalResultDto) {
+    return this.proposals.returnCycleProposalResult(user, cycleId, dto);
   }
 
   publishCycleProposal(user: AuthUser, cycleId: string) {

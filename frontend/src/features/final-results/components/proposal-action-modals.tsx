@@ -421,3 +421,8 @@ export function RejectProposalModal({
     </div>
   );
 }
+
+export {
+  ReturnProposalResultModal,
+  type ReturnProposalResultModalProps,
+} from '@/features/final-results/components/return-proposal-result-modal';

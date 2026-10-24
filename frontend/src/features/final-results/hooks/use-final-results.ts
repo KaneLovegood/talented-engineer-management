@@ -7,6 +7,7 @@ import {
   forwardCycleProposal,
   getCycleProposal,
   publishCycleProposal,
+  returnCycleProposalResult,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import type {
   CycleProposalDetail,
@@ -83,7 +84,8 @@ export function useFinalResults(initialCycleId?: string) {
     return submittedProposals.filter(
       (c: any) =>
         c.proposal?.status === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' ||
-        c.proposal?.status === 'SUBMITTED_TO_RECTOR',
+        c.proposal?.status === 'SUBMITTED_TO_RECTOR' ||
+        c.proposal?.status === 'WAITING_ACADEMIC_AFFAIRS_RETURN',
     ).length;
   }, [submittedProposals]);
 
@@ -100,7 +102,11 @@ export function useFinalResults(initialCycleId?: string) {
     return submittedProposals.filter((c: any) => {
       const status = c.proposal?.status;
       if (queueTab === 'PENDING') {
-        if (status !== 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && status !== 'SUBMITTED_TO_RECTOR') {
+        if (
+          status !== 'SUBMITTED_TO_ACADEMIC_AFFAIRS' &&
+          status !== 'SUBMITTED_TO_RECTOR' &&
+          status !== 'WAITING_ACADEMIC_AFFAIRS_RETURN'
+        ) {
           return false;
         }
       } else if (queueTab === 'APPROVED') {
@@ -153,6 +159,7 @@ export function useFinalResults(initialCycleId?: string) {
   const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [isReturnResultModalOpen, setIsReturnResultModalOpen] = useState(false);
 
   // Custom Notes editing & persistence
   const [customNotes, setCustomNotes] = useState<Record<string, string>>({});
@@ -238,15 +245,36 @@ export function useFinalResults(initialCycleId?: string) {
         queryKey: ['program-cycles', 'list-for-final-results'],
       });
       notification.success(
-        data.proposal.status === 'APPROVED_BY_RECTOR'
-          ? 'Ban Giám hiệu đã phê duyệt danh sách trúng tuyển!'
-          : 'Đã gửi yêu cầu điều chỉnh lại danh sách.',
+        data.proposal.status === 'WAITING_ACADEMIC_AFFAIRS_RETURN'
+          ? 'Ban Giám hiệu đã có ý kiến và chuyển kết quả về Phòng Đào tạo!'
+          : data.proposal.status === 'APPROVED_BY_RECTOR'
+            ? 'Ban Giám hiệu đã phê duyệt danh sách trúng tuyển!'
+            : 'Đã gửi yêu cầu điều chỉnh lại danh sách.',
       );
       setIsRectorModalOpen(false);
       setIsRejectModalOpen(false);
     },
     onError: (err: any) => {
       notification.error(err.response?.data?.message || 'Lỗi khi xử lý phê duyệt.');
+    },
+  });
+
+  const returnResultMutation = useMutation({
+    mutationFn: (notes: string) => returnCycleProposalResult(selectedCycleId, { notes }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['program-cycles', selectedCycleId, 'proposal'], data);
+      void queryClient.invalidateQueries({
+        queryKey: ['program-cycles', 'list-for-final-results'],
+      });
+      notification.success(
+        data.proposal.status === 'APPROVED_BY_RECTOR'
+          ? 'Phòng Đào tạo đã trả kết quả phê duyệt cho đơn vị thành công!'
+          : 'Phòng Đào tạo đã trả kết quả yêu cầu điều chỉnh cho đơn vị!',
+      );
+      setIsReturnResultModalOpen(false);
+    },
+    onError: (err: any) => {
+      notification.error(err.response?.data?.message || 'Lỗi khi trả kết quả cho đơn vị.');
     },
   });
 
@@ -347,6 +375,7 @@ export function useFinalResults(initialCycleId?: string) {
     isPdfModalOpen,
     isRectorModalOpen,
     isRejectModalOpen,
+    isReturnResultModalOpen,
     isSchoolLeadership,
     pendingCount,
     proposalQuery,
@@ -356,6 +385,7 @@ export function useFinalResults(initialCycleId?: string) {
     publishMutation,
     queueTab,
     rejectedCount,
+    returnResultMutation,
     searchTerm,
     selectedCandidateModal,
     selectedCycleId,
@@ -367,6 +397,7 @@ export function useFinalResults(initialCycleId?: string) {
     setIsPdfModalOpen,
     setIsRectorModalOpen,
     setIsRejectModalOpen,
+    setIsReturnResultModalOpen,
     setProposalProgramFilter,
     setProposalSearchTerm,
     setQueueTab,

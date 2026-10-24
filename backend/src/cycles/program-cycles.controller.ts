@@ -22,6 +22,7 @@ import { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query
 import {
   DecideCycleProposalDto,
   ForwardCycleProposalDto,
+  ReturnCycleProposalResultDto,
   SubmitCycleProposalDto,
 } from './dto/cycle-proposal.dto';
 import { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
@@ -29,6 +30,7 @@ import {
   ConfirmPaperApplicationDto,
   RecordPaperApplicationDto,
 } from './dto/record-paper-application.dto';
+import { RemindUnsubmittedDto } from './dto/remind-unsubmitted.dto';
 import { UpdateCycleDto } from './dto/update-cycle.dto';
 import { UpdateCycleStatusDto } from './dto/update-cycle-status.dto';
 import { UpdateIntakePausedDto } from './dto/update-intake-paused.dto';
@@ -138,6 +140,16 @@ export class ProgramCyclesController {
     return this.cyclesService.getEndSummary(user, id);
   }
 
+  @Post(':id/remind-unsubmitted')
+  @RequireAnyPermission('PROGRAM_CYCLE_UPDATE', 'PROGRAM_CYCLE_APPROVE')
+  remindUnsubmitted(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: RemindUnsubmittedDto,
+  ) {
+    return this.cyclesService.remindUnsubmitted(user, id, dto);
+  }
+
   @Post(':id/paper-applications')
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   recordPaper(
@@ -206,6 +218,16 @@ export class ProgramCyclesController {
     @Body() dto: DecideCycleProposalDto,
   ) {
     return this.cyclesService.decideCycleProposalByRector(user, id, dto);
+  }
+
+  @Post(':id/proposal/return-result')
+  @RequireAnyPermission('PROGRAM_CYCLE_APPROVE', 'PROGRAM_APPROVE')
+  returnProposalResult(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: ReturnCycleProposalResultDto,
+  ) {
+    return this.cyclesService.returnCycleProposalResult(user, id, dto);
   }
 
   @Post(':id/proposal/publish')
