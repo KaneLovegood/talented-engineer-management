@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, AlertTriangle, Calendar, CalendarRange, Clock } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CalendarRange } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { PageHeader } from '@/components/ui/page-header';
@@ -41,37 +41,31 @@ export function StepperPageHead({
         badge={isIntakePaused ? <IntakePausedBadge /> : undefined}
         subtitle={
           isViewingSubmitted ? (
-            <span className="flex items-center gap-1.5">
-              <Calendar className="size-3.5 text-slate-400" />
-              <span>
-                Ngày nộp:{' '}
-                <strong className="text-slate-700">
-                  {submissionDate
-                    ? new Intl.DateTimeFormat('vi-VN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(submissionDate))
-                    : '—'}
-                </strong>
-              </span>
+            <span>
+              Ngày nộp:{' '}
+              <strong className="text-slate-700">
+                {submissionDate
+                  ? new Intl.DateTimeFormat('vi-VN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }).format(new Date(submissionDate))
+                  : '—'}
+              </strong>
             </span>
           ) : (
-            <span className="flex items-center gap-1.5">
-              <Clock className="size-3.5 text-slate-400" />
-              <span>
-                Thời gian nhận hồ sơ:{' '}
-                <strong className="text-slate-700">
-                  {new Intl.DateTimeFormat('vi-VN', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }).format(new Date(cycle.applicationStartAt))}{' '}
-                  —{' '}
-                  {new Intl.DateTimeFormat('vi-VN', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }).format(new Date(cycle.applicationEndAt))}
-                </strong>
-              </span>
+            <span>
+              Thời gian nhận hồ sơ:{' '}
+              <strong className="text-slate-700">
+                {new Intl.DateTimeFormat('vi-VN', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }).format(new Date(cycle.applicationStartAt))}{' '}
+                —{' '}
+                {new Intl.DateTimeFormat('vi-VN', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }).format(new Date(cycle.applicationEndAt))}
+              </strong>
             </span>
           )
         }

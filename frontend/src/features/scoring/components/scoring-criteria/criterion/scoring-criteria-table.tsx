@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Eye, MessageSquare, RotateCcw, Search, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
@@ -13,6 +13,7 @@ export interface ScoringCriteriaTableProps {
   onDelete?: (criterionId: string) => void;
   onPreview?: (criterion: EvaluationCriterion) => void;
   onDetail?: (criterion: EvaluationCriterion) => void;
+  onComment?: (criterion: EvaluationCriterion) => void;
 }
 
 export function ScoringCriteriaTable({
@@ -23,6 +24,7 @@ export function ScoringCriteriaTable({
   onDelete,
   onPreview,
   onDetail,
+  onComment,
 }: ScoringCriteriaTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [mandatoryFilter, setMandatoryFilter] = useState<'ALL' | 'MANDATORY' | 'OPTIONAL'>('ALL');
@@ -152,6 +154,7 @@ export function ScoringCriteriaTable({
               filteredCriteria.map((criterion, index) => (
                 <tr
                   key={criterion.id}
+                  id={`criterion-row-${criterion.id}`}
                   className="bg-surface transition-colors hover:bg-slate-50/70"
                 >
                   {/* STT */}
@@ -224,6 +227,17 @@ export function ScoringCriteriaTable({
                       >
                         <Eye className="size-4" />
                       </button>
+                      {onComment && (
+                        <button
+                          type="button"
+                          onClick={() => onComment(criterion)}
+                          title="Bình luận tiêu chí này"
+                          aria-label={`Bình luận tiêu chí ${criterion.name}`}
+                          className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+                        >
+                          <MessageSquare className="size-4" />
+                        </button>
+                      )}
                       {isEditable && onDelete && (
                         <button
                           type="button"
