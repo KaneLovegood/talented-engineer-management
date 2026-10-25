@@ -147,7 +147,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
             <input
               type="text"
               required
-              value={formState.systemName}
+              value={formState.systemName ?? ''}
               onChange={(e) => onChange('systemName', e.target.value)}
               placeholder="VD: Hệ thống Quản lý Kỹ sư Tài năng - IUH"
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -161,7 +161,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
             <input
               type="text"
               required
-              value={formState.shortName}
+              value={formState.shortName ?? ''}
               onChange={(e) => onChange('shortName', e.target.value)}
               placeholder="VD: KSTN - IUH"
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -240,7 +240,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
             >
               <input
                 type="text"
-                value={formState.faviconUrl}
+                value={formState.faviconUrl ?? ''}
                 onChange={(e) => onChange('faviconUrl', e.target.value)}
                 placeholder="/favicon.ico hoặc dán link ảnh"
                 className="flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"
@@ -355,7 +355,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
             >
               <input
                 type="text"
-                value={formState.logoUrl}
+                value={formState.logoUrl ?? ''}
                 onChange={(e) => onChange('logoUrl', e.target.value)}
                 placeholder="/login/logo.webp hoặc dán link ảnh"
                 className="flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"

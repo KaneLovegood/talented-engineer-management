@@ -23,6 +23,7 @@ import { mapCycle } from './cycle-mapper';
 import {
   completeApprovedRosterApplications,
   promoteApprovedRosterApplications,
+  unassignUnapprovedRosterApplications,
 } from './cycle-roster-progression';
 
 /** Statuses where a PROMOTION/COMPLETION cycle owns its program's roster lock. */
@@ -346,6 +347,7 @@ export class CycleLifecycle {
     };
     if (cycle.type === 'PROMOTION') {
       await promoteApprovedRosterApplications(cycle, models, session, actorUserId);
+      await unassignUnapprovedRosterApplications(cycle, models, session, actorUserId);
     } else if (cycle.type === 'COMPLETION') {
       await completeApprovedRosterApplications(cycle, models, session, actorUserId);
     }
@@ -367,6 +369,7 @@ export class CycleLifecycle {
         };
         if (cycle.type === 'PROMOTION') {
           await promoteApprovedRosterApplications(cycle, models, session);
+          await unassignUnapprovedRosterApplications(cycle, models, session);
         } else if (cycle.type === 'COMPLETION') {
           await completeApprovedRosterApplications(cycle, models, session);
         }

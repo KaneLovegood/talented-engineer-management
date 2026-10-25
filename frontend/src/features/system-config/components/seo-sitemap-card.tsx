@@ -85,7 +85,7 @@ export function SeoSitemapCard({ formState, onChange }: SeoSitemapCardProps) {
           <label className="relative inline-flex cursor-pointer items-center">
             <input
               type="checkbox"
-              checked={formState.sitemapEnabled}
+              checked={Boolean(formState.sitemapEnabled)}
               onChange={(e) => onChange('sitemapEnabled', e.target.checked)}
               className="peer sr-only"
             />
@@ -138,7 +138,7 @@ export function SeoSitemapCard({ formState, onChange }: SeoSitemapCardProps) {
               Tần suất thay đổi mặc định (Change Frequency)
             </label>
             <select
-              value={formState.sitemapChangeFreq}
+              value={formState.sitemapChangeFreq ?? 'weekly'}
               onChange={(e) => onChange('sitemapChangeFreq', e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             >
@@ -159,7 +159,7 @@ export function SeoSitemapCard({ formState, onChange }: SeoSitemapCardProps) {
               min="0.0"
               max="1.0"
               step="0.1"
-              value={formState.sitemapPriority}
+              value={formState.sitemapPriority ?? 0.8}
               onChange={(e) => onChange('sitemapPriority', parseFloat(e.target.value) || 0.8)}
               placeholder="0.8"
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
@@ -177,7 +177,7 @@ export function SeoSitemapCard({ formState, onChange }: SeoSitemapCardProps) {
           </label>
           <textarea
             rows={3}
-            value={formState.sitemapCustomUrls}
+            value={formState.sitemapCustomUrls ?? ''}
             onChange={(e) => onChange('sitemapCustomUrls', e.target.value)}
             placeholder={`/gioi-thieu\n/chuong-trinh-dao-tao\n/thong-tin-xet-tuyen\n/lien-he`}
             className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"

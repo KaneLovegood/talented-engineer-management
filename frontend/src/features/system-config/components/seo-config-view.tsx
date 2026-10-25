@@ -25,17 +25,19 @@ export function SeoConfigView() {
   });
 
   const [formState, setFormState] = useState<SystemConfig>(config);
+  const isDirty = JSON.stringify(formState) !== JSON.stringify(config);
 
   useEffect(() => {
-    if (config) {
+    if (config && !isDirty) {
       setFormState(config);
     }
-  }, [config]);
+  }, [config, isDirty]);
 
   const updateMutation = useMutation({
     mutationFn: (data: Partial<SystemConfig>) => updateSystemConfig(data),
     onSuccess: (updated) => {
       setFormState(updated);
+      queryClient.setQueryData(['system-config'], updated);
       void queryClient.invalidateQueries({ queryKey: ['system-config'] });
       toast.success('Đã lưu cấu hình SEO, Social Metadata & Sitemap thành công');
     },
@@ -60,8 +62,6 @@ export function SeoConfigView() {
     setFormState(config);
     toast.info('Đã hoàn tác các thay đổi chưa lưu');
   };
-
-  const isDirty = JSON.stringify(formState) !== JSON.stringify(config);
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-(--sidebar-width)">
