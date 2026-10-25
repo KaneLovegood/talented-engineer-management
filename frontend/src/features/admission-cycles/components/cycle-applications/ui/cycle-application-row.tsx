@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Check,
   CheckCircle2,
   Eye,
   FileCheck,
@@ -23,7 +22,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   statusClassNames,
   statusDisplayNames,
@@ -302,72 +300,9 @@ export function CycleApplicationRow({
         </td>
       )}
 
-      {/* Thao tác: các nút thao tác nhanh dạng đồ họa có chú thích (tooltip) và menu 3 chấm */}
+      {/* Thao tác: menu 3 chấm */}
       <td className="px-3 py-3 text-center whitespace-nowrap">
         <div className="flex items-center justify-center gap-1">
-          {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
-            <SimpleTooltip content="Gửi email nhắc nhở nộp hồ sơ">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenRemindModal(app);
-                }}
-                aria-label="Gửi email nhắc nhở nộp hồ sơ"
-                className="grid size-8 cursor-pointer place-items-center rounded-lg border border-blue-200 bg-blue-50/70 text-blue-700 transition-colors hover:bg-blue-100 hover:text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
-              >
-                <Mail className="size-4" />
-              </button>
-            </SimpleTooltip>
-          )}
-
-          {canApprove &&
-            isReadyForClass &&
-            (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
-            onQuickFinish && (
-              <SimpleTooltip content={isFinishing ? 'Đang duyệt...' : 'Hoàn tất duyệt hồ sơ'}>
-                <button
-                  type="button"
-                  disabled={isFinishing}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onQuickFinish(app.id);
-                  }}
-                  aria-label="Hoàn tất duyệt hồ sơ"
-                  className="bg-accent hover:bg-accent-strong grid size-8 cursor-pointer place-items-center rounded-lg text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isFinishing ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <Check className="size-4" />
-                  )}
-                </button>
-              </SimpleTooltip>
-            )}
-
-          {canApprove && app.status === 'APPROVED' && !isClassAssigned && onQuickReopen && (
-            <SimpleTooltip
-              content={isReopening ? 'Đang mở lại...' : 'Mở lại hồ sơ để chấm điểm lại'}
-            >
-              <button
-                type="button"
-                disabled={isReopening}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onQuickReopen(app.id);
-                }}
-                aria-label="Mở lại hồ sơ để chấm điểm lại"
-                className="grid size-8 cursor-pointer place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                {isReopening ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : (
-                  <RotateCcw className="size-4" />
-                )}
-              </button>
-            </SimpleTooltip>
-          )}
-
           {isCriterionMode && (
             <CycleCriterionReview
               key={selectedCriterion?.code}
@@ -385,40 +320,51 @@ export function CycleApplicationRow({
           )}
 
           <DropdownMenu>
-            <SimpleTooltip content="Thao tác khác">
-              <DropdownMenuTrigger
-                type="button"
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
-                className="text-accent hover:bg-accent/5 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors data-[popup-open]:bg-slate-100 data-[state=open]:bg-slate-100"
-              >
-                <MoreVertical className="size-4" />
-              </DropdownMenuTrigger>
-            </SimpleTooltip>
+            <DropdownMenuTrigger
+              type="button"
+              onClick={(e) => e.stopPropagation()}
+              title="Thao tác"
+              aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
+              className="border-line bg-surface text-fg-muted hover:text-accent hover:border-accent-line hover:bg-surface-2 focus-visible:ring-ring data-[popup-open]:bg-surface-2 data-[popup-open]:text-accent data-[state=open]:bg-surface-2 data-[state=open]:text-accent inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium shadow-2xs transition-colors"
+            >
+              <span>Thao tác</span>
+              <MoreVertical className="size-3.5 opacity-70" />
+            </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-56">
               {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
-                <DropdownMenuItem onClick={() => onOpenRemindModal(app)}>
-                  <Mail className="size-3.5 text-blue-600" />
-                  <span>Gửi email nhắc nộp</span>
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem onClick={() => onOpenRemindModal(app)}>
+                    <Mail className="size-3.5 text-blue-600" />
+                    <span>Gửi email nhắc nộp</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
               )}
               {canApprove &&
                 isReadyForClass &&
                 (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
                 onQuickFinish && (
                   <>
-                    <DropdownMenuItem onClick={() => onQuickFinish(app.id)}>
-                      <CheckCircle2 className="size-3.5 text-emerald-600" />
-                      <span>Hoàn tất duyệt (Xong)</span>
+                    <DropdownMenuItem disabled={isFinishing} onClick={() => onQuickFinish(app.id)}>
+                      {isFinishing ? (
+                        <LoaderCircle className="size-3.5 animate-spin text-emerald-600" />
+                      ) : (
+                        <CheckCircle2 className="size-3.5 text-emerald-600" />
+                      )}
+                      <span>{isFinishing ? 'Đang duyệt...' : 'Hoàn tất duyệt (Xong)'}</span>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                   </>
                 )}
               {canApprove && app.status === 'APPROVED' && !isClassAssigned && onQuickReopen && (
                 <>
-                  <DropdownMenuItem onClick={() => onQuickReopen(app.id)}>
-                    <RotateCcw className="size-3.5 text-slate-600" />
-                    <span>Mở lại để chấm điểm lại</span>
+                  <DropdownMenuItem disabled={isReopening} onClick={() => onQuickReopen(app.id)}>
+                    {isReopening ? (
+                      <LoaderCircle className="size-3.5 animate-spin text-slate-600" />
+                    ) : (
+                      <RotateCcw className="size-3.5 text-slate-600" />
+                    )}
+                    <span>{isReopening ? 'Đang mở lại...' : 'Mở lại để chấm điểm lại'}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>

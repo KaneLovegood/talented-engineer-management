@@ -202,6 +202,9 @@ describe('ScoringRuleSetShareModal', () => {
       approveBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
+    expect(notification.success).toHaveBeenCalledWith(
+      'Đã phê duyệt yêu cầu và gửi email kèm thông báo hệ thống tới người được cấp quyền.',
+    );
     expect(mocks.reviewRequest).toHaveBeenCalledWith({
       requestId: 'req-1',
       input: { action: 'APPROVE' },

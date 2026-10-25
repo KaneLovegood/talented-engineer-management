@@ -198,7 +198,7 @@ export interface CreateRuleSetInput {
   majorName?: string;
   majorCode?: string;
   reuseCriterionIds?: string[];
-  allowedCoordinatorIds?: string[];
+  allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
 }
 
 export interface UpdateRuleSetInput {
@@ -212,7 +212,7 @@ export interface UpdateRuleSetInput {
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
-  allowedCoordinatorIds?: string[];
+  allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
 }
 
 export interface CriterionInputDefinition {
@@ -356,7 +356,7 @@ export interface ScoringRuleSet {
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
-  allowedCoordinatorIds?: string[];
+  allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
   /** Mẫu đơn đăng ký thuộc về bộ tiêu chí (kéo-thả gán tiêu chí). */
   applicationFormTemplate?: ApplicationFormTemplateConfig | null;
   isManageable?: boolean;
@@ -459,4 +459,5 @@ export interface ListReusableCriteriaParams {
   page?: number;
   limit?: number;
 }
+export * from './scoring-comments.types';
 export * from './scoring-sharing.types';

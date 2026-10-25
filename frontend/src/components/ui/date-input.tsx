@@ -217,7 +217,10 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           max={typeof props.max === 'string' ? props.max : undefined}
           value={isoForPicker}
           onChange={handlePickerChange}
-          className="pointer-events-none absolute inset-0 -z-10 size-full opacity-0"
+          className={cn(
+            'pointer-events-none absolute top-1/2 -z-10 -translate-y-1/2 opacity-0',
+            isSmall ? 'right-1 size-5' : 'right-2.5 size-6',
+          )}
         />
 
         <button
@@ -226,7 +229,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           disabled={disabled}
           onClick={openCalendarPicker}
           className={cn(
-            'text-fg-subtle hover:text-fg absolute flex items-center justify-center rounded focus:outline-none disabled:cursor-not-allowed',
+            'text-fg-subtle hover:text-fg absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded focus:outline-none disabled:cursor-not-allowed',
             isSmall ? 'right-1 size-5' : 'right-2.5 size-6',
           )}
           title="Chọn ngày từ lịch"
