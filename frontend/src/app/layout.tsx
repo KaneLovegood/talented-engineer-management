@@ -6,6 +6,10 @@ import { Be_Vietnam_Pro, Geist_Mono } from 'next/font/google';
 import { DynamicHeadManager } from '@/components/dynamic-head-manager';
 import { Toaster } from '@/components/ui/sonner';
 import { clientEnv } from '@/config/env';
+import {
+  getServerSystemConfig,
+  toAbsoluteUrl,
+} from '@/features/system-config/lib/server-system-config';
 
 const appFont = Be_Vietnam_Pro({
   variable: '--font-app',
@@ -19,88 +23,102 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
-const siteUrl = clientEnv.NEXT_PUBLIC_APP_URL;
+export async function generateMetadata(): Promise<Metadata> {
+  const config = await getServerSystemConfig();
+  const defaultSiteUrl = (clientEnv.NEXT_PUBLIC_APP_URL ?? 'https://kstn.fit.iuh.edu.vn').replace(
+    /\/$/,
+    '',
+  );
+  const siteUrl = config.canonicalUrl?.replace(/\/$/, '') ?? defaultSiteUrl;
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  alternates: {
-    canonical: './',
-  },
-  title: {
-    default: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
-    template: '%s | KSTN IUH',
-  },
-  description:
-    'Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
-  applicationName: 'KSTN IUH',
-  authors: [{ name: 'Trường Đại học Công nghiệp TP.HCM - IUH', url: 'https://iuh.edu.vn' }],
-  generator: 'Next.js',
-  keywords: [
-    'KSTN',
-    'KSTN IUH',
-    'Kỹ sư tài năng',
-    'Kỹ sư tài năng IUH',
-    'Đại học Công nghiệp TP.HCM',
-    'IUH',
-    'Xét tuyển kỹ sư tài năng',
-    'Chương trình đào tạo nâng cao',
-    'Công nghệ thông tin IUH',
-    'Đăng ký KSTN',
-    'IUH Kỹ sư tài năng',
-    'Hệ thống KSTN IUH',
-    'Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
-    'Hệ Thống KSTN IUH',
-  ],
-  creator: 'Trường Đại học Công nghiệp TP.HCM (IUH)',
-  publisher: 'KSTN IUH',
-  category: 'Education',
-  formatDetection: {
-    email: false,
-    address: false,
-    telephone: false,
-  },
-  openGraph: {
-    title: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
-    description:
-      'Cổng thông tin và xét duyệt hồ sơ Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
-    url: siteUrl,
-    siteName: 'Hệ Thống KSTN IUH',
-    locale: 'vi_VN',
-    type: 'website',
-    images: [
+  const fullOgImageUrl = toAbsoluteUrl(config.ogImageUrl, defaultSiteUrl, '/login/logo.webp');
+  const fullFaviconUrl = toAbsoluteUrl(config.faviconUrl, defaultSiteUrl, '/favicon.ico');
+
+  const titleText = config.metaTitle ?? config.systemName ?? 'KSTN IUH';
+  const descText =
+    config.metaDescription ??
+    config.description ??
+    'Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).';
+  const ogTitleText = config.ogTitle ?? titleText;
+  const ogDescText = config.ogDescription ?? descText;
+
+  const isIndexingAllowed =
+    config.robotsIndexing === true ||
+    (config.robotsIndexing as unknown) === 'INDEX_FOLLOW' ||
+    (config.robotsIndexing as unknown) === 'true';
+
+  const keywords = (config.metaKeywords ?? '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+
+  return {
+    metadataBase: new URL(defaultSiteUrl),
+    alternates: {
+      canonical: config.canonicalUrl ?? defaultSiteUrl,
+    },
+    title: {
+      default: titleText,
+      template: `%s | ${config.shortName ?? 'KSTN IUH'}`,
+    },
+    description: descText,
+    applicationName: config.shortName ?? 'KSTN IUH',
+    authors: [
       {
-        url: `${siteUrl}/logo.svg`,
-        width: 301,
-        height: 76,
-        type: 'image/svg+xml',
-        alt: 'Logo Hệ Thống Quản Lý Kỹ Sư Tài Năng IUH',
+        name: config.institutionName ?? 'Trường Đại học Công nghiệp TP.HCM - IUH',
+        url: 'https://iuh.edu.vn',
       },
     ],
-  },
-  twitter: {
-    card: 'summary',
-    title: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
-    description:
-      'Cổng thông tin và xét duyệt hồ sơ Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
-    images: [`${siteUrl}/logo.svg`],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
+    generator: 'Next.js',
+    keywords: keywords.length > 0 ? keywords : undefined,
+    creator: config.institutionName ?? 'Trường Đại học Công nghiệp TP.HCM (IUH)',
+    publisher: config.shortName ?? 'KSTN IUH',
+    category: 'Education',
+    formatDetection: {
+      email: false,
+      address: false,
+      telephone: false,
     },
-  },
-  icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/favicon.ico',
-  },
-};
+    openGraph: {
+      title: ogTitleText,
+      description: ogDescText,
+      url: siteUrl,
+      siteName: config.systemName || 'Hệ Thống KSTN IUH',
+      locale: 'vi_VN',
+      type: 'website',
+      images: [
+        {
+          url: fullOgImageUrl,
+          width: 1200,
+          height: 630,
+          alt: ogTitleText,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: ogTitleText,
+      description: ogDescText,
+      images: [fullOgImageUrl],
+    },
+    robots: {
+      index: isIndexingAllowed,
+      follow: isIndexingAllowed,
+      googleBot: {
+        index: isIndexingAllowed,
+        follow: isIndexingAllowed,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
+    },
+    icons: {
+      icon: fullFaviconUrl,
+      shortcut: fullFaviconUrl,
+      apple: fullFaviconUrl,
+    },
+  };
+}
 
 export default function RootLayout({
   children,
