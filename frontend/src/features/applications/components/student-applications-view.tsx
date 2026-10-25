@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { withdrawApplication } from '@/features/achievements/api/achievements.api';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import {
@@ -173,16 +174,15 @@ export function StudentApplicationsView() {
           title="Hồ sơ xét tuyển"
           subtitle="Theo dõi chi tiết các hồ sơ đăng ký chương trình Kỹ sư tài năng, tiến độ thẩm định minh chứng và điểm số đánh giá từ Hội đồng."
           actions={
-            <Button
-              nativeButton={false}
-              render={<Link href="/dashboard/cycles" />}
+            <Link
+              href="/dashboard/cycles"
               title="Nộp hồ sơ xét tuyển mới"
               aria-label="Nộp hồ sơ xét tuyển mới"
-              className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+              className="text-accent hover:text-accent-strong inline-flex items-center gap-1.5 text-xs font-semibold transition-colors hover:underline"
             >
-              <FileCheck2 className="size-3.5" />
+              <FileCheck2 className="size-4" />
               <span>Nộp hồ sơ xét tuyển mới</span>
-            </Button>
+            </Link>
           }
         />
 
@@ -294,57 +294,74 @@ export function StudentApplicationsView() {
                         </td>
                         <td className="px-4 py-3.5 text-center">
                           {app.status === 'DRAFT' ? (
-                            <div className="flex items-center justify-center gap-1.5">
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
-                                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                                }}
-                                className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-2xs"
-                              >
-                                <Edit className="mr-1.5 size-3.5" /> Tiếp tục nộp
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setWithdrawTargetCycleId(app.cycleId)}
-                                disabled={withdrawDraftMutation.isPending}
-                                className="h-8 border-rose-200 px-2.5 text-xs font-semibold text-rose-600 shadow-2xs hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
-                                title="Hủy bản nháp này"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
+                            <div className="flex items-center justify-center gap-1">
+                              <SimpleTooltip content="Tiếp tục nộp hồ sơ">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  title="Tiếp tục nộp hồ sơ"
+                                  aria-label="Tiếp tục nộp hồ sơ"
+                                  className="text-accent hover:bg-accent/10 hover:text-accent-strong grid size-8 cursor-pointer place-items-center rounded-lg transition-colors"
+                                >
+                                  <Edit className="size-4" />
+                                </button>
+                              </SimpleTooltip>
+                              <SimpleTooltip content="Hủy bản nháp này">
+                                <button
+                                  type="button"
+                                  onClick={() => setWithdrawTargetCycleId(app.cycleId)}
+                                  disabled={withdrawDraftMutation.isPending}
+                                  title="Hủy bản nháp này"
+                                  aria-label="Hủy bản nháp này"
+                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:pointer-events-none disabled:opacity-50"
+                                >
+                                  <Trash2 className="size-4" />
+                                </button>
+                              </SimpleTooltip>
                             </div>
                           ) : app.status === 'NEEDS_SUPPLEMENT' ? (
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                const targetId = app.id ?? app.cycleId;
-                                router.push(
-                                  `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
-                                );
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className="h-8 animate-pulse bg-orange-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-orange-700"
-                            >
-                              <FileText className="mr-1.5 size-3.5" /> Bổ sung hồ sơ
-                            </Button>
+                            <div className="flex items-center justify-center gap-1">
+                              <SimpleTooltip content="Bổ sung hồ sơ">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const targetId = app.id ?? app.cycleId;
+                                    router.push(
+                                      `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
+                                    );
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  title="Bổ sung hồ sơ"
+                                  aria-label="Bổ sung hồ sơ"
+                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-700"
+                                >
+                                  <FileText className="size-4" />
+                                </button>
+                              </SimpleTooltip>
+                            </div>
                           ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                const targetId = app.id ?? app.cycleId;
-                                router.push(
-                                  `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
-                                );
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className="border-accent/30 text-accent hover:bg-accent h-8 px-3 text-xs font-semibold shadow-2xs hover:text-white"
-                            >
-                              <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
-                            </Button>
+                            <div className="flex items-center justify-center gap-1">
+                              <SimpleTooltip content="Xem hồ sơ">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const targetId = app.id ?? app.cycleId;
+                                    router.push(
+                                      `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
+                                    );
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  title="Xem hồ sơ"
+                                  aria-label="Xem hồ sơ"
+                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
+                                >
+                                  <Eye className="size-4" />
+                                </button>
+                              </SimpleTooltip>
+                            </div>
                           )}
                         </td>
                       </tr>

@@ -24,7 +24,13 @@ export interface RuleSetSharingInfo {
   pendingRequestsCount: number;
 }
 
+export interface CollaboratorPermissionItem {
+  code: string;
+  role: 1 | 2 | 3;
+}
+
 export interface UpdateRuleSetSharingInput {
+  collaborators?: CollaboratorPermissionItem[];
   editorCodes?: string[];
   commenterCodes?: string[];
   viewerCodes?: string[];

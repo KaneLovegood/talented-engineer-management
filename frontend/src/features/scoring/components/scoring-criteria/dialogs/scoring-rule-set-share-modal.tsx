@@ -272,9 +272,12 @@ export function ScoringRuleSetShareModal({
 
   const handleReviewRequest = async (requestId: string, action: 'APPROVE' | 'REJECT') => {
     try {
-      await reviewRequestMutation.mutateAsync({ requestId, input: { action } });
+      const res = await reviewRequestMutation.mutateAsync({ requestId, input: { action } });
       notification.success(
-        action === 'APPROVE' ? 'Đã phê duyệt yêu cầu thành công.' : 'Đã từ chối yêu cầu.',
+        res?.message ||
+          (action === 'APPROVE'
+            ? 'Đã phê duyệt yêu cầu và gửi email kèm thông báo hệ thống tới người được cấp quyền.'
+            : 'Đã từ chối yêu cầu.'),
       );
     } catch (err) {
       notification.error(getApiErrorMessage(err));

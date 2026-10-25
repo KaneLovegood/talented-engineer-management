@@ -1,114 +1,123 @@
-'use client';
-
-import { AlertCircle, Clock, Eye, GraduationCap, Sparkles } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, CheckCircle2, GraduationCap } from 'lucide-react';
 import Link from 'next/link';
 
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import type {
   ActiveCycle,
   StudentApplication,
 } from '@/features/achievements/types/achievement.types';
-import type { AdmissionCycle } from '@/features/admission-cycles/types/admission-cycle.types';
-import { formatDate } from '@/lib/utils';
+import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
+import { cn, formatDate } from '@/lib/utils';
+
+import { applicationViewHref } from '../lib/student-dashboard';
 
 interface StudentOpenCycleCardProps {
-  cycle: (AdmissionCycle | ActiveCycle) & { programName?: string; facultyName?: string };
-  applications: StudentApplication[];
+  cycle: ActiveCycle;
+  application?: StudentApplication;
+  now: number;
 }
 
-export function StudentOpenCycleCard({ cycle, applications }: StudentOpenCycleCardProps) {
-  const matchingApp = applications.find((a) => a.cycleId.toLowerCase() === cycle.id.toLowerCase());
-  const isAppSubmitted =
-    matchingApp && matchingApp.status !== 'DRAFT' && matchingApp.status !== 'NEEDS_SUPPLEMENT';
-  const isPromotionUrgent = cycle.type === 'PROMOTION' && !isAppSubmitted;
+function getCycleBadge(
+  cycle: ActiveCycle,
+  application: StudentApplication | undefined,
+  daysLeft: number,
+) {
+  if (cycle.intakePaused) {
+    return <IntakePausedBadge />;
+  }
+  if (application?.id) {
+    return (
+      <span className="bg-ok-soft text-ok inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium">
+        <CheckCircle2 aria-hidden="true" className="size-3" />
+        Đã tạo hồ sơ
+      </span>
+    );
+  }
+  if (cycle.type === 'PROMOTION' && !application?.hasSubmittedSuccessfully) {
+    return (
+      <span className="bg-warn-soft text-warn rounded-full px-2.5 py-0.5 text-xs font-medium">
+        Xét lên lớp
+      </span>
+    );
+  }
+  if (daysLeft <= 3 && daysLeft >= 0) {
+    return (
+      <span className="bg-danger-soft text-danger rounded-full px-2.5 py-0.5 text-xs font-medium">
+        Còn {daysLeft} ngày
+      </span>
+    );
+  }
+  return (
+    <span className="bg-accent-soft text-accent rounded-full px-2.5 py-0.5 text-xs font-medium">
+      Đang nhận hồ sơ
+    </span>
+  );
+}
+
+function getCycleStatusText(cycle: ActiveCycle, hasCreatedApp: boolean) {
+  if (hasCreatedApp) {
+    return 'Đã tạo hồ sơ';
+  }
+  if (cycle.intakePaused) {
+    return 'Tạm dừng nhận hồ sơ';
+  }
+  return 'Chưa nộp hồ sơ';
+}
+
+export function StudentOpenCycleCard({ cycle, application, now }: StudentOpenCycleCardProps) {
+  const hasCreatedApp = Boolean(application?.id);
+  const endMs = new Date(cycle.applicationEndAt).getTime();
+  const daysLeft = Math.ceil((endMs - now) / (1000 * 60 * 60 * 24));
+  const badge = getCycleBadge(cycle, application, daysLeft);
+  const statusText = getCycleStatusText(cycle, hasCreatedApp);
+  const cycleHref = application?.id
+    ? applicationViewHref(application)
+    : `/dashboard/cycles?cycleId=${encodeURIComponent(cycle.id)}`;
+  const actionLabel = hasCreatedApp ? 'Mở hồ sơ' : 'Nộp hồ sơ ngay';
 
   return (
-    <article
-      className={`rounded-xl border bg-white p-5 transition-all sm:p-6 ${
-        isPromotionUrgent
-          ? 'border-red-200 bg-red-50/20 hover:border-red-300'
-          : 'border-[#EAEAEA] hover:border-slate-300 hover:bg-[#FBFBFA]/60'
-      }`}
-    >
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        {/* Left: Icon, Title & Meta */}
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          <div
-            className={`hidden size-10 shrink-0 place-items-center rounded-lg border sm:grid ${
-              isPromotionUrgent
-                ? 'border-red-200 bg-red-50 text-red-600'
-                : 'text-accent border-slate-200/80 bg-[#F7F6F3]'
-            }`}
-          >
-            <GraduationCap className="size-5" />
-          </div>
+    <article className="border-line bg-surface hover:border-line-strong space-y-3.5 rounded-2xl border p-4 shadow-xs transition-all hover:shadow-sm sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <span className="bg-surface-2 text-accent grid size-10 shrink-0 place-items-center rounded-xl">
+          <GraduationCap aria-hidden="true" className="size-5" />
+        </span>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">{badge}</div>
+      </div>
 
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-accent text-base font-semibold tracking-tight">{cycle.name}</h3>
-              {isPromotionUrgent && (
-                <span
-                  title="Đợt xét lên lớp bắt buộc cho sinh viên chương trình. Bạn cần hoàn thành gấp!"
-                  className="inline-flex cursor-help items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-red-600 shadow-2xs transition-all hover:bg-red-100"
-                >
-                  <AlertCircle className="size-3.5 text-red-600" />
-                  Cần hoàn thành gấp
-                </span>
-              )}
-            </div>
+      <div className="space-y-1.5">
+        <h3 className="text-fg font-[family-name:var(--font-hanken)] text-base font-semibold break-words">
+          {cycle.name}
+        </h3>
+        <p className="text-fg-muted line-clamp-1 text-xs break-words">
+          {cycle.programName ?? 'Chương trình Kỹ sư Tài năng'}
+          {cycle.facultyName ? ` · ${cycle.facultyName}` : ''}
+        </p>
+      </div>
 
-            <p className="text-xs font-normal text-slate-500">
-              {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
-              {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
-            </p>
-          </div>
-        </div>
+      <div className="text-fg-muted flex items-center justify-between text-xs tabular-nums">
+        <span className="flex items-center gap-1.5">
+          <CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />
+          Hạn nộp:{' '}
+          <strong className="text-fg font-medium">{formatDate(cycle.applicationEndAt)}</strong>
+        </span>
+        {daysLeft > 0 && daysLeft > 3 && (
+          <span className="text-fg-subtle text-[11px]">(Còn {daysLeft} ngày)</span>
+        )}
+      </div>
 
-        {/* Right: Key Info + Action Button */}
-        <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-6">
-          <div className="space-y-0.5">
-            <span className="block text-[11px] font-medium text-slate-400">
-              Thời gian nhận hồ sơ
-            </span>
-            <span className="flex items-center gap-1.5 font-mono text-xs text-slate-700">
-              <Clock className="size-3.5 text-slate-400" />
-              {formatDate(cycle.applicationStartAt)} – {formatDate(cycle.applicationEndAt)}
-            </span>
-          </div>
-
-          {isAppSubmitted ? (
-            <Link
-              href={`/dashboard/applications?id=${encodeURIComponent(matchingApp.id || matchingApp.cycleId)}&cycleId=${encodeURIComponent(cycle.id)}`}
-              className="shrink-0"
-            >
-              <Button
-                variant="outline"
-                className="border-accent/30 text-accent hover:bg-accent h-9 w-full rounded-lg px-4 text-xs font-semibold shadow-2xs hover:text-white sm:w-auto"
-              >
-                <Eye className="mr-1.5 size-3.5" />
-                Xem hồ sơ
-              </Button>
-            </Link>
-          ) : isPromotionUrgent ? (
-            <Link
-              href={`/dashboard/cycles?cycleId=${cycle.id}`}
-              className="shrink-0"
-              title="Đợt xét lên lớp - Cần hoàn thành gấp"
-            >
-              <Button className="h-9 w-full rounded-lg bg-red-600 px-4 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-red-700 active:scale-[0.98] sm:w-auto">
-                <Sparkles className="mr-1.5 size-3.5" />
-                Nộp hồ sơ
-              </Button>
-            </Link>
-          ) : (
-            <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
-              <Button className="bg-accent hover:bg-accent-strong h-9 w-full rounded-lg px-4 text-xs font-semibold text-white shadow-2xs transition-all active:scale-[0.98] sm:w-auto">
-                <Eye className="mr-1.5 size-3.5" />
-                Xem chi tiết
-              </Button>
-            </Link>
+      <div className="border-line flex items-center justify-between gap-2 border-t pt-3">
+        <span className="text-fg-muted text-xs">{statusText}</span>
+        <Link
+          href={cycleHref}
+          aria-label={`${actionLabel}: ${cycle.name}`}
+          className={cn(
+            buttonVariants({ variant: hasCreatedApp ? 'outline' : 'navy', size: 'sm' }),
+            'h-8 gap-1 px-3 text-xs',
           )}
-        </div>
+        >
+          {actionLabel}
+          <ArrowUpRight aria-hidden="true" className="size-3.5" />
+        </Link>
       </div>
     </article>
   );

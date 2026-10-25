@@ -12,6 +12,7 @@ import {
   Info,
   KeyRound,
   LoaderCircle,
+  MessageSquare,
   MoreVertical,
   Pencil,
   PenTool,
@@ -60,6 +61,7 @@ import {
   systemTemplatesManagementQueryOptions,
   versionsQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
+import { useRuleSetComments } from '@/features/scoring/hooks/scoring-comments.queries';
 import { useRuleSetSharing } from '@/features/scoring/hooks/scoring-sharing.queries';
 import {
   type BlockingCycleInfo,
@@ -74,6 +76,7 @@ import {
 import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/criterion-preview';
 import { notification, notifyApiError } from '@/lib/notification';
 
+import { ScoringCommentsSidebar } from '../comments/scoring-comments-sidebar';
 import { CriterionErrorBoundary } from '../criterion/criterion-error-boundary';
 import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionDetailDrawer } from '../criterion/scoring-criterion-detail-drawer';
@@ -217,6 +220,17 @@ function EvaluationCriteriaManageView({
 
   const selectedVersion = versions.find((item) => item.id === selectedVersionId) ?? null;
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [activeCommentTarget, setActiveCommentTarget] = useState<{
+    targetId: string;
+    targetLabel: string;
+  } | null>(null);
+  const { data: ruleSetComments = [] } = useRuleSetComments(
+    selectedRuleSetId,
+    undefined,
+    !isSystemTemplate && Boolean(selectedRuleSetId),
+  );
+
   const { data: sharingInfo } = useRuleSetSharing(
     selectedRuleSetId,
     !isSystemTemplate && Boolean(selectedRuleSetId),
@@ -230,15 +244,30 @@ function EvaluationCriteriaManageView({
         sharingInfo.owner.institutionalCode === user?.institutionalCode) ||
       user?.roleCodes.includes('SYSTEM_ADMINISTRATOR')),
   );
+  const userCode = user?.institutionalCode?.trim();
+  const coordPerm = selectedRuleSet?.allowedCoordinatorIds?.find(
+    (c) => typeof c === 'object' && c !== null && c.code === userCode,
+  );
+  const coordRole = coordPerm && typeof coordPerm === 'object' ? coordPerm.role : undefined;
+
   const hasExplicitEditorAccess = Boolean(
     !isSystemTemplate &&
-    sharingInfo &&
-    (sharingInfo.canAnyoneEdit ||
-      (Boolean(user?.institutionalCode) &&
-        sharingInfo.editorCodes.includes(user.institutionalCode))),
+    (user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      (sharingInfo &&
+        (sharingInfo.canAnyoneEdit ||
+          (Boolean(userCode) && sharingInfo.editorCodes.includes(userCode)) ||
+          coordRole === 3))),
   );
   const canEditRuleSet =
     isSystemTemplate || !sharingInfo ? true : isOwner || hasExplicitEditorAccess;
+  const canCommentRuleSet = Boolean(
+    canEditRuleSet ||
+    (!isSystemTemplate &&
+      sharingInfo &&
+      (sharingInfo.canAnyoneComment ||
+        (Boolean(userCode) && sharingInfo.commenterCodes.includes(userCode)) ||
+        (coordRole !== undefined && coordRole >= 2))),
+  );
   const canShareRuleSet =
     !isSystemTemplate && Boolean(sharingInfo) && (isOwner || hasExplicitEditorAccess);
 
@@ -489,6 +518,20 @@ function EvaluationCriteriaManageView({
     }
   }
 
+  const handleSelectCommentTarget = (targetId: string | null) => {
+    if (!targetId) {
+      return;
+    }
+    const el = document.getElementById(`criterion-row-${targetId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ring-2', 'ring-accent', 'ring-offset-2');
+      setTimeout(() => {
+        el.classList.remove('ring-2', 'ring-accent', 'ring-offset-2');
+      }, 2500);
+    }
+  };
+
   if (user?.roleCodes?.includes('STUDENT')) {
     return (
       <AccessDeniedView
@@ -650,6 +693,28 @@ function EvaluationCriteriaManageView({
           ) : (
             <div className="flex items-center gap-2">
               {!isSystemTemplate && selectedRuleSet ? (
+                <Button
+                  type="button"
+                  variant={isCommentsOpen ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setIsCommentsOpen(!isCommentsOpen)}
+                  className={
+                    isCommentsOpen
+                      ? 'bg-accent text-accent-contrast hover:bg-accent/90 relative flex items-center gap-1.5 rounded-lg shadow-2xs'
+                      : 'relative flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50'
+                  }
+                  title="Bật / tắt bảng nhận xét"
+                >
+                  <MessageSquare className="size-4" />
+                  <span>Nhận xét</span>
+                  {ruleSetComments.length > 0 ? (
+                    <span className="ml-0.5 grid size-5 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">
+                      {ruleSetComments.length}
+                    </span>
+                  ) : null}
+                </Button>
+              ) : null}
+              {!isSystemTemplate && selectedRuleSet ? (
                 canShareRuleSet ? (
                   <Button
                     type="button"
@@ -779,7 +844,11 @@ function EvaluationCriteriaManageView({
       {!isSystemTemplate && !canEditRuleSet && selectedRuleSet ? (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
           <Info className="size-4 shrink-0 text-amber-600" />
-          <span>Bạn đang ở chế độ xem</span>
+          <span>
+            {canCommentRuleSet
+              ? 'Bạn đang ở chế độ xem và nhận xét. Bạn có thể thêm bình luận hoặc góp ý trên các tiêu chí.'
+              : 'Bạn đang ở chế độ xem. Bạn có thể yêu cầu quyền nhận xét hoặc chỉnh sửa.'}
+          </span>
         </div>
       ) : null}
 
@@ -992,6 +1061,10 @@ function EvaluationCriteriaManageView({
                 onEdit={(criterion) => setEditing(criterion)}
                 onPreview={(criterion) => openCriterionPreviewFromCriterion(criterion)}
                 onDetail={(criterion) => setDetailing(criterion)}
+                onComment={(criterion) => {
+                  setActiveCommentTarget({ targetId: criterion.id, targetLabel: criterion.name });
+                  setIsCommentsOpen(true);
+                }}
               />
             )}
             {isDraft && isManageable && (
@@ -1207,6 +1280,17 @@ function EvaluationCriteriaManageView({
             ruleSetName={selectedRuleSet.name}
             isOpen={isRequestAccessOpen}
             onClose={() => setIsRequestAccessOpen(false)}
+          />
+          <ScoringCommentsSidebar
+            ruleSetId={selectedRuleSet.id}
+            isOpen={isCommentsOpen}
+            onClose={() => setIsCommentsOpen(false)}
+            canComment={canCommentRuleSet}
+            isOwnerOrAdmin={isOwner || (user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') ?? false)}
+            currentUserId={user?.id}
+            activeTarget={activeCommentTarget}
+            onClearActiveTarget={() => setActiveCommentTarget(null)}
+            onSelectTarget={handleSelectCommentTarget}
           />
         </>
       )}
