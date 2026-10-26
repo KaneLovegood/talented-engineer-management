@@ -24,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   admissionCycleErrorMessage,
   deleteAdmissionCycle,
@@ -135,137 +136,158 @@ export function AdmissionCycleRowActions({
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          type="button"
-          title="Thao tác"
-          aria-label={`Thao tác cho đợt ${cycle.name}`}
-          disabled={isBusy}
-          className="hover:text-accent data-[popup-open]:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 disabled:opacity-50 data-[popup-open]:bg-slate-100"
-        >
-          {isBusy ? (
-            <LoaderCircle className="size-4 animate-spin text-slate-500" />
-          ) : (
-            <MoreVertical className="size-4" />
-          )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" align="end" className="min-w-[210px]">
-          <div className="px-2.5 py-1.5">
-            <div className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              Trạng thái hiện tại
-            </div>
-            <div className="mt-1">
-              <AdmissionCycleStatusBadge
-                status={cycle.status}
-                intakePaused={cycle.intakePaused}
-                variant="dot"
-              />
-            </div>
-          </div>
-          <DropdownMenuSeparator />
-
-          {canUpdatePermission && (
-            <>
-              {cycle.status === 'DRAFT' && (
-                <>
-                  <DropdownMenuItem
-                    disabled={isBusy}
-                    onClick={() => setStatusTargetModal('IN_PROGRESS')}
-                  >
-                    <Play className="size-4 text-emerald-600" aria-hidden="true" />
-                    <span className="font-medium text-emerald-700">Bắt đầu đợt (Đang diễn ra)</span>
-                  </DropdownMenuItem>
-                  {canEditCycle && (
-                    <DropdownMenuItem
-                      disabled={isBusy}
-                      onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}/edit`)}
-                    >
-                      <Edit className="size-4 text-slate-500" aria-hidden="true" />
-                      <span>Chỉnh sửa thông tin đợt</span>
-                    </DropdownMenuItem>
-                  )}
-                  {hasDeletePermission && (
-                    <DropdownMenuItem
-                      destructive
-                      disabled={isBusy}
-                      onClick={() => {
-                        setDeleteAdminReason('');
-                        setIsDeleteModalOpen(true);
-                      }}
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                      <span>Xóa đợt xét tuyển</span>
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-
-              {cycle.status === 'IN_PROGRESS' && (
-                <>
-                  <DropdownMenuItem
-                    disabled={isBusy}
-                    onClick={() => intakePausedMutation.mutate(!cycle.intakePaused)}
-                  >
-                    {cycle.intakePaused ? (
-                      <>
-                        <Play className="size-4 text-blue-600" aria-hidden="true" />
-                        <span className="font-medium text-blue-700">Tiếp tục nhận hồ sơ</span>
-                      </>
-                    ) : (
-                      <>
-                        <Pause className="size-4 text-amber-600" aria-hidden="true" />
-                        <span className="font-medium text-amber-700">Tạm dừng nhận hồ sơ</span>
-                      </>
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={isBusy} onClick={() => setStatusTargetModal('ENDED')}>
-                    <StopCircle className="size-4 text-rose-600" aria-hidden="true" />
-                    <span className="font-medium text-rose-700">Kết thúc đợt</span>
-                  </DropdownMenuItem>
-                </>
-              )}
-
-              {cycle.status === 'ENDED' && (
-                <>
-                  <div className="px-2.5 py-1.5 text-xs text-slate-400 italic">
-                    Đợt đã kết thúc.
-                  </div>
-                  <DropdownMenuItem disabled={isBusy} onClick={() => setIsReopenModalOpen(true)}>
-                    <RotateCcw className="size-4 text-blue-600" aria-hidden="true" />
-                    <span className="font-medium text-blue-700">Mở lại đợt xét tuyển</span>
-                  </DropdownMenuItem>
-                  {hasDeletePermission && (
-                    <DropdownMenuItem
-                      destructive
-                      disabled={isBusy}
-                      onClick={() => {
-                        setDeleteAdminReason('');
-                        setIsDeleteModalOpen(true);
-                      }}
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                      <span>Xóa đợt xét tuyển</span>
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-
-              <DropdownMenuSeparator />
-            </>
-          )}
-
-          <DropdownMenuItem onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}`)}>
-            <Eye className="size-4 text-slate-500" aria-hidden="true" />
-            <span>Xem chi tiết đợt</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}/applications`)}
+      <div className="flex items-center justify-end gap-1">
+        <SimpleTooltip content="Xem chi tiết đợt">
+          <button
+            type="button"
+            onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}`)}
+            title="Xem chi tiết đợt"
+            aria-label={`Xem chi tiết đợt ${cycle.name}`}
+            className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
           >
-            <Users className="size-4 text-slate-500" aria-hidden="true" />
-            <span>Xem danh sách hồ sơ</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <Eye className="size-4" />
+          </button>
+        </SimpleTooltip>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            type="button"
+            title="Thao tác"
+            aria-label={`Thao tác cho đợt ${cycle.name}`}
+            disabled={isBusy}
+            className="hover:text-accent data-[popup-open]:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 disabled:opacity-50 data-[popup-open]:bg-slate-100"
+          >
+            {isBusy ? (
+              <LoaderCircle className="size-4 animate-spin text-slate-500" />
+            ) : (
+              <MoreVertical className="size-4" />
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="bottom" align="end" className="min-w-[210px]">
+            <div className="px-2.5 py-1.5">
+              <div className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                Trạng thái hiện tại
+              </div>
+              <div className="mt-1">
+                <AdmissionCycleStatusBadge
+                  status={cycle.status}
+                  intakePaused={cycle.intakePaused}
+                  variant="dot"
+                />
+              </div>
+            </div>
+            <DropdownMenuSeparator />
+
+            {canUpdatePermission && (
+              <>
+                {cycle.status === 'DRAFT' && (
+                  <>
+                    <DropdownMenuItem
+                      disabled={isBusy}
+                      onClick={() => setStatusTargetModal('IN_PROGRESS')}
+                    >
+                      <Play className="size-4 text-emerald-600" aria-hidden="true" />
+                      <span className="font-medium text-emerald-700">
+                        Bắt đầu đợt (Đang diễn ra)
+                      </span>
+                    </DropdownMenuItem>
+                    {canEditCycle && (
+                      <DropdownMenuItem
+                        disabled={isBusy}
+                        onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}/edit`)}
+                      >
+                        <Edit className="size-4 text-slate-500" aria-hidden="true" />
+                        <span>Chỉnh sửa thông tin đợt</span>
+                      </DropdownMenuItem>
+                    )}
+                    {hasDeletePermission && (
+                      <DropdownMenuItem
+                        destructive
+                        disabled={isBusy}
+                        onClick={() => {
+                          setDeleteAdminReason('');
+                          setIsDeleteModalOpen(true);
+                        }}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                        <span>Xóa đợt xét tuyển</span>
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                )}
+
+                {cycle.status === 'IN_PROGRESS' && (
+                  <>
+                    <DropdownMenuItem
+                      disabled={isBusy}
+                      onClick={() => intakePausedMutation.mutate(!cycle.intakePaused)}
+                    >
+                      {cycle.intakePaused ? (
+                        <>
+                          <Play className="size-4 text-blue-600" aria-hidden="true" />
+                          <span className="font-medium text-blue-700">Tiếp tục nhận hồ sơ</span>
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="size-4 text-amber-600" aria-hidden="true" />
+                          <span className="font-medium text-amber-700">Tạm dừng nhận hồ sơ</span>
+                        </>
+                      )}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={isBusy}
+                      onClick={() => setStatusTargetModal('ENDED')}
+                    >
+                      <StopCircle className="size-4 text-rose-600" aria-hidden="true" />
+                      <span className="font-medium text-rose-700">Kết thúc đợt</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+
+                {cycle.status === 'ENDED' && (
+                  <>
+                    <div className="px-2.5 py-1.5 text-xs text-slate-400 italic">
+                      Đợt đã kết thúc.
+                    </div>
+                    <DropdownMenuItem disabled={isBusy} onClick={() => setIsReopenModalOpen(true)}>
+                      <RotateCcw className="size-4 text-blue-600" aria-hidden="true" />
+                      <span className="font-medium text-blue-700">Mở lại đợt xét tuyển</span>
+                    </DropdownMenuItem>
+                    {hasDeletePermission && (
+                      <DropdownMenuItem
+                        destructive
+                        disabled={isBusy}
+                        onClick={() => {
+                          setDeleteAdminReason('');
+                          setIsDeleteModalOpen(true);
+                        }}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                        <span>Xóa đợt xét tuyển</span>
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                )}
+
+                <DropdownMenuSeparator />
+              </>
+            )}
+
+            <DropdownMenuItem
+              onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}`)}
+            >
+              <Eye className="size-4 text-slate-500" aria-hidden="true" />
+              <span>Xem chi tiết đợt</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => router.push(`/dashboard/admission-cycles/${cycle.id}/applications`)}
+            >
+              <Users className="size-4 text-slate-500" aria-hidden="true" />
+              <span>Xem danh sách hồ sơ</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       {/* CONFIRM START CYCLE */}
       <ConfirmationModal

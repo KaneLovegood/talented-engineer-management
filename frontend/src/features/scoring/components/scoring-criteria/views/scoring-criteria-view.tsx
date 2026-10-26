@@ -13,7 +13,7 @@ import {
   KeyRound,
   LoaderCircle,
   MessageSquare,
-  MoreVertical,
+  MoreHorizontal,
   Pencil,
   PenTool,
   Plus,
@@ -766,9 +766,10 @@ function EvaluationCriteriaManageView({
                         type="button"
                         aria-label="Thao tác khác"
                         title="Thao tác khác"
-                        className="hover:text-accent grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors outline-none hover:bg-slate-50 focus-visible:ring-1"
+                        className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
                       >
-                        <MoreVertical className="size-3.5" aria-hidden="true" />
+                        <MoreHorizontal className="size-3.5 text-slate-500" />
+                        <span>Thao tác</span>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent side="bottom" align="end" className="min-w-[200px]">
                         {selectedVersion && isManageable && (

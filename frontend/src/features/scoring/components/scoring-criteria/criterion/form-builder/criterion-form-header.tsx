@@ -1,6 +1,6 @@
 'use client';
 
-import { BookmarkPlus, Eye, Menu, Sparkles, Trash2 } from 'lucide-react';
+import { BookmarkPlus, Eye, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -132,18 +132,19 @@ export function CriterionFormHeader({
             <span className="font-mono font-bold text-slate-900">{effectiveMaxScore}</span>
           </div>
 
-          {/* Hamburger Menu grouping Xem mẫu, Lưu mẫu, Xem thử, Xóa */}
+          {/* Menu thao tác grouping Xem mẫu, Lưu mẫu, Xem thử, Xóa */}
           <div className="relative" ref={menuRef}>
             <button
               type="button"
               onClick={() => setIsMenuOpen((prev) => !prev)}
               aria-expanded={isMenuOpen}
               aria-haspopup="true"
-              title="Menu tùy chọn"
-              aria-label="Menu tùy chọn tiêu chí"
-              className="hover:text-accent flex size-9 items-center justify-center rounded-lg border border-transparent text-slate-700 transition hover:border-slate-200 hover:bg-slate-100 active:scale-98"
+              title="Menu thao tác"
+              aria-label="Menu thao tác"
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
             >
-              <Menu className="size-5" />
+              <MoreHorizontal className="size-3.5 text-slate-500" />
+              <span>Thao tác</span>
             </button>
 
             {isMenuOpen && (

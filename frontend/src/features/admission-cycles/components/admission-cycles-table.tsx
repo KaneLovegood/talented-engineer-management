@@ -2,6 +2,7 @@
 
 import { ArrowUpDown, CalendarDays, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import React from 'react';
 
 import { Pagination } from '@/components/ui/pagination';
@@ -80,6 +81,8 @@ export function AdmissionCyclesTable({
   sortField,
   totalPages,
 }: AdmissionCyclesTableProps) {
+  const router = useRouter();
+
   const renderSortIcon = (field: CycleSortField) => {
     if (sortField !== field) {
       return (
@@ -224,7 +227,13 @@ export function AdmissionCyclesTable({
                 const statusMeta = getCycleStatusMeta(cycle.status, cycle.intakePaused);
 
                 return (
-                  <tr key={cycle.id} className="bg-surface transition-colors hover:bg-slate-50/70">
+                  <tr
+                    key={cycle.id}
+                    onClick={() =>
+                      router.push(`/dashboard/admission-cycles/${cycle.id}/applications`)
+                    }
+                    className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
+                  >
                     {/* STT */}
                     <td className="px-4 py-3.5 text-center text-xs text-slate-400">
                       {(page - 1) * pageSize + index + 1}
@@ -248,7 +257,7 @@ export function AdmissionCyclesTable({
                     </td>
 
                     {/* Chương trình */}
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
                       {cycle.programId ? (
                         <Link
                           href={`/dashboard/programs/${cycle.programId}`}
@@ -289,7 +298,10 @@ export function AdmissionCyclesTable({
                     </td>
 
                     {/* Thao tác */}
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <td
+                      className="px-4 py-3.5 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="flex items-center justify-end">
                         <AdmissionCycleRowActions
                           cycle={cycle}

@@ -7,7 +7,7 @@ import {
   ExternalLink,
   Eye,
   GraduationCap,
-  MoreVertical,
+  MoreHorizontal,
   ShieldCheck,
   UserPlus,
   Users,
@@ -157,9 +157,10 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
               type="button"
               aria-label="Menu thao tác"
               title="Menu thao tác"
-              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors outline-none hover:bg-slate-50 focus-visible:ring-1"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus:outline-none"
             >
-              <MoreVertical className="size-4" aria-hidden="true" />
+              <MoreHorizontal className="size-3.5 text-slate-500" />
+              <span>Thao tác</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="min-w-[220px]">
               <DropdownMenuItem

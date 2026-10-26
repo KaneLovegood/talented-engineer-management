@@ -7,7 +7,7 @@ import {
   Edit,
   FileCheck,
   LoaderCircle,
-  MoreVertical,
+  MoreHorizontal,
   PauseCircle,
   PlayCircle,
   Send,
@@ -302,29 +302,35 @@ export function ProgramDetailActions({
         </>
       )}
 
+      {canEditProgram && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.preventDefault();
+            onStartEdit();
+          }}
+          className="h-8.5 border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9"
+          title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
+        >
+          <Edit className="mr-1.5 size-4 text-slate-500" />
+          <span>Chỉnh sửa</span>
+        </Button>
+      )}
+
       {hasAnyAction && (
         <DropdownMenu>
           <DropdownMenuTrigger
             type="button"
-            className="hover:text-accent grid size-8.5 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors outline-none hover:bg-slate-50 focus-visible:ring-1 sm:size-9"
+            className="flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none sm:h-9"
             title="Danh sách thao tác"
             aria-label="Danh sách thao tác"
           >
-            <MoreVertical className="size-4" aria-hidden="true" />
+            <MoreHorizontal className="size-3.5 text-slate-500" />
+            <span>Thao tác</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="bottom" align="end" className="w-56">
-            {canEditProgram && (
-              <DropdownMenuItem
-                title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onStartEdit();
-                }}
-              >
-                <Edit className="size-4 text-slate-500" />
-                <span>Chỉnh sửa chương trình</span>
-              </DropdownMenuItem>
-            )}
             {canEditProgram && (
               <DropdownMenuItem
                 disabled={statusPending}
