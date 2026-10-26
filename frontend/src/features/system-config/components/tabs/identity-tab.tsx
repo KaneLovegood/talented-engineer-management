@@ -1,22 +1,13 @@
 'use client';
 
-import {
-  Building2,
-  Globe,
-  Loader2,
-  Mail,
-  MapPin,
-  Phone,
-  Sparkles,
-  UploadCloud,
-  X,
-} from 'lucide-react';
+import { Building2, Loader2, Mail, MapPin, Phone, Sparkles, UploadCloud, X } from 'lucide-react';
 import React, { useRef, useState } from 'react';
 
 import { notification as toast } from '@/lib/notification';
 
 import { uploadFavicon, uploadLogo } from '../../api/system-config.api';
 import type { SystemConfig } from '../../types/system-config.types';
+import { BrowserTabPreview } from './browser-tab-preview';
 
 interface IdentityTabProps {
   formState: SystemConfig;
@@ -34,6 +25,10 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [isDraggingFavicon, setIsDraggingFavicon] = useState(false);
   const [isDraggingLogo, setIsDraggingLogo] = useState(false);
+
+  const activeFavicon = formState.faviconUrl?.trim() || '/favicon.ico';
+  const activeLogo = formState.logoUrl?.trim() || '/login/logo.webp';
+  const isCustomLogo = Boolean(formState.logoUrl?.trim());
 
   const handleFaviconUpload = async (file: File) => {
     const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
@@ -271,47 +266,19 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                 <span>{isUploadingFavicon ? 'Đang tải...' : 'Tải lên'}</span>
               </button>
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
-                {formState.faviconUrl ? (
-                  <img
-                    src={formState.faviconUrl}
-                    alt="Favicon"
-                    className="size-5 object-contain"
-                    onError={(e) => {
-                      (e.target as HTMLElement).style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <Globe className="size-4 text-slate-400" />
-                )}
+                <img
+                  src={activeFavicon}
+                  alt="Favicon"
+                  className="size-5 object-contain"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
               </div>
             </div>
 
             {/* Live Browser Tab Preview */}
-            <div className="pt-2">
-              <span className="mb-1 block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                Xem trước tab trình duyệt thực tế
-              </span>
-              <div className="inline-flex max-w-full items-center gap-2 rounded-t-lg border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
-                <div className="flex size-4 shrink-0 items-center justify-center overflow-hidden">
-                  {formState.faviconUrl ? (
-                    <img
-                      src={formState.faviconUrl}
-                      alt="Tab Favicon"
-                      className="size-4 object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                  ) : (
-                    <Globe className="size-3.5 text-slate-400" />
-                  )}
-                </div>
-                <span className="truncate text-xs font-medium text-slate-800">
-                  {formState.shortName || 'KSTN - IUH'} | {formState.systemName || 'Hệ thống KSTN'}
-                </span>
-                <span className="ml-2 text-xs text-slate-400 hover:text-slate-600">×</span>
-              </div>
-            </div>
+            <BrowserTabPreview formState={formState} />
           </div>
 
           {/* Logo Upload */}
@@ -392,21 +359,32 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
               <span className="mb-1 block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
                 Xem trước Logo hiển thị (Header & Đăng nhập)
               </span>
-              <div className="flex h-16 w-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-2">
-                {formState.logoUrl ? (
-                  <img
-                    src={formState.logoUrl}
-                    alt="Logo Preview"
-                    className="max-h-12 max-w-[240px] object-contain"
-                    onError={(e) => {
-                      (e.target as HTMLElement).style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <span className="text-xs text-slate-400 italic">
-                    Chưa tải lên logo chính thức
-                  </span>
-                )}
+              <div className="flex min-h-16 w-full items-center justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-32 shrink-0 items-center justify-center rounded-lg border border-slate-100 bg-slate-50 p-1">
+                    <img
+                      src={activeLogo}
+                      alt="Logo Preview"
+                      className="max-h-10 max-w-full object-contain"
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-800">
+                      {isCustomLogo ? 'Logo tùy chỉnh đang dùng' : 'Logo mặc định của hệ thống'}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">{activeLogo}</p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                    isCustomLogo ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'
+                  }`}
+                >
+                  {isCustomLogo ? 'Đã tùy biến' : 'Mặc định'}
+                </span>
               </div>
             </div>
           </div>

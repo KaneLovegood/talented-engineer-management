@@ -3,15 +3,57 @@ import Image from 'next/image';
 
 import { LoginBranding } from '@/features/auth/components/login-branding';
 import { LoginForm } from '@/features/auth/components/login-form';
+import {
+  getServerSystemConfig,
+  toAbsoluteUrl,
+} from '@/features/system-config/lib/server-system-config';
 
-export const metadata: Metadata = {
-  title: 'Đăng nhập - Chương trình Kỹ sư Tài năng',
-  description:
-    'Đăng nhập vào Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH). Tra cứu kết quả và nộp hồ sơ xét tuyển.',
-  alternates: {
-    canonical: '/',
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const config = await getServerSystemConfig();
+  const defaultSiteUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://kstn.fit.iuh.edu.vn').replace(
+    /\/$/,
+    '',
+  );
+  const siteUrl = config.canonicalUrl?.replace(/\/$/, '') || defaultSiteUrl;
+  const fullOgImageUrl = toAbsoluteUrl(config.ogImageUrl, defaultSiteUrl, '/login/logo.webp');
+
+  const titleText = `Đăng nhập - ${config.shortName ?? 'KSTN IUH'}`;
+  const ogTitleText = config.ogTitle ?? config.metaTitle ?? titleText;
+  const ogDescText =
+    config.ogDescription ??
+    config.metaDescription ??
+    'Đăng nhập vào Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).';
+
+  return {
+    title: titleText,
+    description: config.metaDescription ?? ogDescText,
+    alternates: {
+      canonical: '/',
+    },
+    openGraph: {
+      title: ogTitleText,
+      description: ogDescText,
+      url: siteUrl,
+      siteName: config.systemName || 'Hệ Thống KSTN IUH',
+      locale: 'vi_VN',
+      type: 'website',
+      images: [
+        {
+          url: fullOgImageUrl,
+          width: 1200,
+          height: 630,
+          alt: ogTitleText,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: ogTitleText,
+      description: ogDescText,
+      images: [fullOgImageUrl],
+    },
+  };
+}
 
 export default function LoginPage() {
   return (
