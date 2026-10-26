@@ -37,6 +37,7 @@ import {
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   activateVersion,
   cloneVersion,
@@ -870,7 +871,18 @@ export function ScoringCriteriaManagerList({
 
                       {/* Thao tác */}
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center justify-end gap-1">
+                          <SimpleTooltip content="Xem chi tiết">
+                            <button
+                              type="button"
+                              onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                              title="Xem chi tiết"
+                              aria-label={`Xem chi tiết ${ruleSet.name}`}
+                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+                            >
+                              <Eye className="size-4" aria-hidden="true" />
+                            </button>
+                          </SimpleTooltip>
                           <DropdownMenu>
                             <DropdownMenuTrigger
                               aria-label={`Thao tác cho ${ruleSet.name}`}

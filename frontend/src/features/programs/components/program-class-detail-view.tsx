@@ -6,25 +6,17 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  Bell,
-  BellRing,
   Calendar,
-  CalendarDays,
   CheckCircle,
   Clock,
   Edit,
   Eye,
-  FileCheck,
-  FileDown,
   GraduationCap,
   Mail,
   Phone,
   RefreshCw,
   RotateCcw,
   Search,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
   UserMinus,
   Users,
   X,
@@ -69,6 +61,7 @@ import {
 } from '@/features/programs/api/programs.api';
 import { ClassAppendixPdfDialog } from '@/features/programs/components/class-appendix-pdf-dialog';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
+import { ProgramClassHeaderActions } from '@/features/programs/components/program-class-header-actions';
 import { StudentAvatar } from '@/features/programs/components/student-avatar';
 import {
   classStudentsQueryOptions,
@@ -633,260 +626,31 @@ export function ProgramClassDetailView() {
             </>
           }
           actions={
-            <>
-              {!isStudent && (
-                <>
-                  {/* Ban Giám hiệu */}
-                  {isSchoolLeadership && (
-                    <>
-                      {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
-                        <>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => setIsRectorModalOpen(true)}
-                            className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                            title="Ban Giám hiệu phê duyệt danh sách trúng tuyển chính thức"
-                          >
-                            <ShieldCheck className="mr-1.5 size-4" />
-                            Phê duyệt danh sách
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setIsRejectModalOpen(true)}
-                            className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100"
-                            title="Yêu cầu điều chỉnh lại danh sách"
-                          >
-                            <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
-                            Yêu cầu điều chỉnh
-                          </Button>
-                        </>
-                      )}
-                      {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled
-                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
-                          title="Đang chờ Phòng Đào tạo thẩm định và trình lên Ban Giám hiệu"
-                        >
-                          <Clock className="mr-1.5 size-4 text-amber-600" />
-                          Chờ PĐT thẩm định
-                        </Button>
-                      )}
-                      {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled
-                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
-                          title="Đã cho ý kiến, đang chờ Phòng Đào tạo trả kết quả cho đơn vị"
-                        >
-                          <Clock className="mr-1.5 size-4 text-amber-600" />
-                          Chờ PĐT trả kết quả
-                        </Button>
-                      )}
-                    </>
-                  )}
-
-                  {/* Phòng Đào tạo (nếu không phải BGH) */}
-                  {isAcademicAffairs && !isSchoolLeadership && (
-                    <>
-                      {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
-                        <>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => setIsForwardModalOpen(true)}
-                            className="h-8 bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
-                            title="Phòng Đào tạo thẩm định và trình Ban Giám hiệu phê duyệt"
-                          >
-                            <FileCheck className="mr-1.5 size-4" />
-                            Trình BGH phê duyệt
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setIsRejectModalOpen(true)}
-                            className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100"
-                            title="Yêu cầu điều chỉnh lại danh sách"
-                          >
-                            <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
-                            Yêu cầu điều chỉnh
-                          </Button>
-                        </>
-                      )}
-                      {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled
-                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
-                          title="Đã trình Ban Giám hiệu, đang chờ BGH phê duyệt"
-                        >
-                          <Clock className="mr-1.5 size-4 text-amber-600" />
-                          Đã trình BGH (Chờ duyệt)
-                        </Button>
-                      )}
-                      {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => setIsReturnResultModalOpen(true)}
-                          className="h-8 bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
-                          title="Phòng Đào tạo trả kết quả từ Ban Giám hiệu cho đơn vị phụ trách"
-                        >
-                          <FileCheck className="mr-1.5 size-4" />
-                          Trả kết quả cho đơn vị
-                        </Button>
-                      )}
-                    </>
-                  )}
-
-                  {/* Khoa / Quản lý lớp */}
-                  {canManageClasses && !isSchoolLeadership && !isAcademicAffairs && (
-                    <>
-                      {(proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => setIsSubmitProposalModalOpen(true)}
-                          disabled={
-                            submitProposalMutation.isPending ||
-                            (proposalDetail?.candidates?.length ?? 0) === 0
-                          }
-                          className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-xs"
-                          title={
-                            (proposalDetail?.candidates?.length ?? 0) === 0
-                              ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
-                              : 'Gửi danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo'
-                          }
-                        >
-                          <Send className="mr-1.5 size-4" />
-                          Gửi danh sách lên PĐT
-                        </Button>
-                      )}
-                      {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled
-                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
-                          title="Đang chờ Phòng Đào tạo thẩm định"
-                        >
-                          <Clock className="mr-1.5 size-4 text-amber-600" />
-                          Chờ PĐT thẩm định
-                        </Button>
-                      )}
-                      {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled
-                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
-                          title="Phòng Đào tạo đã trình Ban Giám hiệu xem xét"
-                        >
-                          <Clock className="mr-1.5 size-4 text-amber-600" />
-                          Đang chờ BGH duyệt
-                        </Button>
-                      )}
-                      {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled
-                          className="h-8 cursor-not-allowed border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-xs"
-                          title="Ban Giám hiệu đã có ý kiến, chờ Phòng Đào tạo trả kết quả"
-                        >
-                          <Clock className="mr-1.5 size-4 text-amber-600" />
-                          Chờ PĐT trả kết quả
-                        </Button>
-                      )}
-                    </>
-                  )}
-
-                  {/* Nút Công bố danh sách lớp học (sau khi BGH phê duyệt hoặc cho phép) */}
-                  {canManageClasses &&
-                    currentClass &&
-                    primaryCycle?.status !== 'ENDED' &&
-                    (proposalStatus === 'APPROVED_BY_RECTOR' || currentClass.isAnnounced) &&
-                    (!currentClass.isAnnounced ? (
-                      <Button
-                        type="button"
-                        onClick={() => setIsAnnounceModalOpen(true)}
-                        disabled={announceMutation.isPending || students.length === 0}
-                        className="h-8 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                      >
-                        <Bell className="mr-1.5 size-3.5" /> Công bố danh sách lớp
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setIsAnnounceModalOpen(true)}
-                        disabled={announceMutation.isPending}
-                        className="h-8 border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        title="Gửi lại thông báo cho sinh viên"
-                      >
-                        <BellRing className="mr-1.5 size-3.5 text-slate-500" /> Gửi lại thông báo
-                      </Button>
-                    ))}
-                </>
-              )}
-
-              {primaryCycle && primaryCycle.status !== 'ENDED' && (
-                <Link href={`/dashboard/admission-cycles/${primaryCycle.id}/applications`}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-                  >
-                    <CalendarDays className="mr-1.5 size-3.5 text-slate-600" />
-                    Đi đến đợt xét tuyển
-                  </Button>
-                </Link>
-              )}
-
-              {currentClass && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void handleOpenExportPdf()}
-                  disabled={isPreparingExport || students.length === 0}
-                  className="h-8 border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100 hover:text-rose-800"
-                >
-                  <FileDown className="mr-1.5 size-3.5 text-rose-600" />
-                  {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất danh sách lớp'}
-                </Button>
-              )}
-              {canManageClasses && currentClass && unapprovedStudents.length > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsUnassignModalOpen(true)}
-                  disabled={unassignUnapprovedMutation.isPending}
-                  className="h-8 border-rose-300 bg-rose-50/80 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100 hover:text-rose-800"
-                  title="Loại sinh viên không đạt hoặc chưa nộp đợt xét lên lớp"
-                >
-                  <UserMinus className="mr-1.5 size-3.5 text-rose-600" />
-                  Loại SV không đạt ({unapprovedStudents.length})
-                </Button>
-              )}
-              {canManageClasses && currentClass && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsEditClassModalOpen(true)}
-                  className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-                >
-                  <Edit className="mr-1.5 size-3.5 text-slate-600" /> Tùy chỉnh thông tin
-                </Button>
-              )}
-            </>
+            <ProgramClassHeaderActions
+              isStudent={isStudent}
+              isSchoolLeadership={isSchoolLeadership}
+              isAcademicAffairs={isAcademicAffairs}
+              canManageClasses={canManageClasses}
+              proposalStatus={proposalStatus}
+              proposalDetail={proposalDetail}
+              currentClass={currentClass}
+              primaryCycle={primaryCycle}
+              studentsCount={students.length}
+              unapprovedStudentsCount={unapprovedStudents.length}
+              isPreparingExport={isPreparingExport}
+              isSubmitProposalPending={submitProposalMutation.isPending}
+              isAnnouncePending={announceMutation.isPending}
+              isUnassignPending={unassignUnapprovedMutation.isPending}
+              onOpenSubmitProposalModal={() => setIsSubmitProposalModalOpen(true)}
+              onOpenForwardModal={() => setIsForwardModalOpen(true)}
+              onOpenRectorModal={() => setIsRectorModalOpen(true)}
+              onOpenRejectModal={() => setIsRejectModalOpen(true)}
+              onOpenReturnResultModal={() => setIsReturnResultModalOpen(true)}
+              onOpenAnnounceModal={() => setIsAnnounceModalOpen(true)}
+              onOpenExportPdf={handleOpenExportPdf}
+              onOpenUnassignModal={() => setIsUnassignModalOpen(true)}
+              onOpenEditClass={() => setIsEditClassModalOpen(true)}
+            />
           }
         />
 

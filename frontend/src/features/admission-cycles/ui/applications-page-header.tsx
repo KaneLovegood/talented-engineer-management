@@ -7,7 +7,7 @@ import {
   Clock,
   Eye,
   FileCheck,
-  Menu,
+  MoreHorizontal,
   ShieldCheck,
   UserPlus,
   Users,
@@ -129,9 +129,10 @@ export function ApplicationsPageHeader({
               type="button"
               aria-label="Menu thao tác"
               title="Menu thao tác"
-              className="hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 focus-visible:ring-ring grid size-9 cursor-pointer place-items-center rounded-lg border shadow-2xs transition-colors outline-none focus-visible:ring-1"
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
             >
-              <Menu className="size-4" />
+              <MoreHorizontal className="size-3.5 text-slate-500" />
+              <span>Thao tác</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="min-w-[220px]">
               <DropdownMenuItem onClick={onOpenCycleDetail}>

@@ -241,7 +241,8 @@ export function ProgramsTable({
                 return (
                   <tr
                     key={program.id}
-                    className="bg-surface transition-colors hover:bg-slate-50/70"
+                    onClick={() => router.push(`/dashboard/programs/${program.id}`)}
+                    className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
                   >
                     {/* STT */}
                     <td className="px-4 py-3.5 text-center text-xs text-slate-400">
@@ -292,7 +293,7 @@ export function ProgramsTable({
                     </td>
 
                     {/* Actions */}
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/dashboard/programs/${program.id}`}
