@@ -21,10 +21,12 @@ import { PageHeader } from '@/components/ui/page-header';
 import { ListSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { StudentAvatar } from '@/features/programs/components/student-avatar';
+import { StudentMyClassBanner } from '@/features/programs/components/student-my-class-banner';
 import {
   myClassMembersQueryOptions,
   myClassQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
+import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
 
@@ -108,141 +110,195 @@ export function StudentMyClassView() {
         {/* Class Enrollment Status Section */}
         {myClass && enrolledProgram ? (
           <div className="space-y-6">
-            {/* Class Header and Search */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h3 className="text-xl font-bold text-slate-900">{myClass.name}</h3>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  Chương trình:{' '}
-                  <strong className="font-semibold text-slate-800">{enrolledProgram.name}</strong> •
-                  Khóa{' '}
-                  <strong className="font-semibold text-slate-800">
-                    {enrolledProgram.entryCohortCode}
-                  </strong>
-                  {pagination?.total !== undefined ? (
-                    <span>
-                      {' '}
-                      • <strong className="font-semibold text-slate-800">
-                        {pagination.total}
-                      </strong>{' '}
-                      thành viên
-                    </span>
-                  ) : null}
-                </p>
-              </div>
+            {/* Classroom Hero Cover Banner */}
+            <StudentMyClassBanner
+              className={myClass.name ?? 'Lớp học KSTN'}
+              programName={enrolledProgram.name ?? 'Chương trình Kỹ sư Tài năng'}
+              cohortCode={enrolledProgram.entryCohortCode ?? ''}
+              currentKstnYear={myClassQuery.data?.currentKstnYear}
+              totalMembers={pagination?.total}
+            />
 
-              <form
-                onSubmit={handleSearch}
-                className="flex flex-col gap-2 sm:flex-row sm:items-center"
-                role="search"
-              >
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Tìm theo tên hoặc mã sinh viên..."
-                  aria-label="Tìm bạn cùng lớp"
-                  className="focus:border-accent h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:outline-none sm:w-64"
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="h-9 shrink-0 gap-1.5 px-3.5 text-xs font-semibold"
+            {/* Class Members Section */}
+            <section aria-labelledby="classmates-list-title" className="space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="bg-surface-2 text-accent flex size-9 items-center justify-center rounded-xl">
+                    <Users aria-hidden="true" className="size-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 id="classmates-list-title" className="text-fg text-base font-bold">
+                        Danh sách thành viên lớp
+                      </h3>
+                      {pagination?.total !== undefined ? (
+                        <span className="bg-accent-soft text-accent rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+                          {pagination.total} thành viên
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-fg-muted text-xs">
+                      Bạn học cùng sinh hoạt trong {myClass.name}
+                    </p>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={handleSearch}
+                  className="flex flex-col gap-2 sm:flex-row sm:items-center"
+                  role="search"
                 >
-                  <Search className="size-3.5" /> Tìm kiếm
-                </Button>
-              </form>
-            </div>
-
-            {/* Classmates List */}
-            {membersQuery.isLoading ? (
-              <ListSkeleton count={5} label="Đang tải danh sách bạn cùng lớp..." />
-            ) : items.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-                <Users className="mx-auto size-8 text-slate-400" />
-                <p className="mt-2 text-sm font-semibold text-slate-700">
-                  Không tìm thấy thành viên
-                </p>
+                  <div className="relative w-full sm:w-64">
+                    <Search
+                      aria-hidden="true"
+                      className="text-fg-subtle pointer-events-none absolute top-2.5 left-3 size-4"
+                    />
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Tìm theo tên hoặc mã sinh viên..."
+                      aria-label="Tìm bạn cùng lớp"
+                      className="border-line bg-surface focus:border-accent text-fg h-9 w-full rounded-lg border pr-3 pl-9 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="h-9 shrink-0 gap-1.5 px-3.5 text-xs font-semibold"
+                  >
+                    Tìm kiếm
+                  </Button>
+                </form>
               </div>
-            ) : (
-              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-                <ul className="divide-y divide-slate-100">
+
+              {/* Classmates Cards */}
+              {membersQuery.isLoading ? (
+                <ListSkeleton count={5} label="Đang tải danh sách bạn cùng lớp..." />
+              ) : items.length === 0 ? (
+                <div className="border-line bg-surface rounded-2xl border border-dashed p-8 text-center">
+                  <Users aria-hidden="true" className="text-fg-muted mx-auto size-8" />
+                  <p className="text-fg mt-2 text-sm font-semibold">
+                    Không tìm thấy thành viên phù hợp
+                  </p>
+                  <p className="text-fg-muted mt-1 text-xs">
+                    Thử tìm kiếm với tên hoặc mã số sinh viên khác.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
                   {items.map((member) => {
                     const formattedDob = formatDate(member.dateOfBirth);
+                    const isCurrentUser = Boolean(
+                      (user?.institutionalCode && member.studentCode === user.institutionalCode) ||
+                      (user?.email && member.institutionalEmail === user.email) ||
+                      (user?.id && member.id === user.id),
+                    );
 
                     return (
-                      <li
+                      <article
                         key={member.id}
-                        className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                        className={cn(
+                          'flex flex-col gap-3.5 rounded-2xl border p-4 transition-all duration-150 sm:flex-row sm:items-center sm:justify-between sm:p-5',
+                          isCurrentUser
+                            ? 'border-accent/40 bg-accent/[0.04] ring-accent/20 shadow-xs ring-1'
+                            : 'border-line bg-surface hover:border-line-strong/60 hover:shadow-xs',
+                        )}
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <StudentAvatar
-                            name={member.name}
-                            avatarUrl={member.avatarUrl}
-                            size="md"
-                          />
+                        {/* Left: Avatar & Identity */}
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <div className="relative shrink-0">
+                            <StudentAvatar
+                              name={member.name}
+                              avatarUrl={member.avatarUrl}
+                              size="md"
+                            />
+                            {isCurrentUser && (
+                              <span
+                                title="Đây là bạn"
+                                className="border-surface bg-accent text-accent-on absolute -right-1 -bottom-1 rounded-full border px-1 text-[9px] font-bold tracking-tight uppercase"
+                              >
+                                Bạn
+                              </span>
+                            )}
+                          </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-slate-900">
-                              {member.name}
-                            </p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
-                              <span className="font-mono">{member.studentCode}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="text-fg truncate text-sm font-bold sm:text-base">
+                                {member.name}
+                              </h4>
+                              {isCurrentUser && (
+                                <span className="bg-accent-soft text-accent inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold">
+                                  Tôi
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span className="border-line bg-surface-2 text-fg-muted rounded-md border px-2 py-0.5 font-mono font-medium">
+                                {member.studentCode}
+                              </span>
                               {member.className ? (
-                                <span>
-                                  • Lớp HP:{' '}
-                                  <strong className="font-medium text-slate-700">
-                                    {member.className}
-                                  </strong>
+                                <span className="border-line bg-surface-2 text-fg rounded-md border px-2 py-0.5 font-medium">
+                                  Lớp HP: {member.className}
                                 </span>
                               ) : null}
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 sm:justify-end">
+                        {/* Right: Contact & Personal Info Chips */}
+                        <div className="flex flex-wrap items-center gap-2 text-xs sm:justify-end">
                           {member.institutionalEmail ? (
-                            <span
-                              className="flex items-center gap-1.5 text-slate-600"
-                              title="Email trường"
+                            <a
+                              href={`mailto:${member.institutionalEmail}`}
+                              className="border-line bg-surface-2/60 text-fg-muted hover:text-accent hover:border-accent/30 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors"
+                              title="Gửi email"
                             >
-                              <Mail className="size-3.5 shrink-0 text-slate-400" />
-                              <span className="max-w-56 truncate">{member.institutionalEmail}</span>
-                            </span>
+                              <Mail aria-hidden="true" className="text-accent size-3.5 shrink-0" />
+                              <span className="max-w-48 truncate">{member.institutionalEmail}</span>
+                            </a>
                           ) : null}
                           {member.phone ? (
-                            <span
-                              className="flex items-center gap-1.5 text-slate-600"
-                              title="Số điện thoại"
+                            <a
+                              href={`tel:${member.phone}`}
+                              className="border-line bg-surface-2/60 text-fg-muted hover:text-accent hover:border-accent/30 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors"
+                              title="Gọi điện"
                             >
-                              <Phone className="size-3.5 shrink-0 text-slate-400" />
+                              <Phone aria-hidden="true" className="text-accent size-3.5 shrink-0" />
                               <span>{member.phone}</span>
-                            </span>
+                            </a>
                           ) : null}
                           {formattedDob ? (
                             <span
-                              className="flex items-center gap-1.5 text-slate-600"
+                              className="border-line bg-surface-2/60 text-fg-muted inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs"
                               title="Ngày sinh"
                             >
-                              <Calendar className="size-3.5 shrink-0 text-slate-400" />
+                              <Calendar
+                                aria-hidden="true"
+                                className="text-fg-subtle size-3.5 shrink-0"
+                              />
                               <span>{formattedDob}</span>
                             </span>
                           ) : null}
                           {member.placeOfBirth ? (
                             <span
-                              className="flex items-center gap-1.5 text-slate-600"
-                              title="Nơi sinh"
+                              className="border-line bg-surface-2/60 text-fg-muted inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs"
+                              title="Quê quán"
                             >
-                              <MapPin className="size-3.5 shrink-0 text-slate-400" />
-                              <span className="max-w-36 truncate">{member.placeOfBirth}</span>
+                              <MapPin
+                                aria-hidden="true"
+                                className="text-fg-subtle size-3.5 shrink-0"
+                              />
+                              <span className="max-w-32 truncate">{member.placeOfBirth}</span>
                             </span>
                           ) : null}
                         </div>
-                      </li>
+                      </article>
                     );
                   })}
-                </ul>
-              </div>
-            )}
+                </div>
+              )}
+            </section>
 
             {/* Pagination */}
             {pagination && pagination.totalPages > 1 ? (

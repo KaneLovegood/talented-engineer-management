@@ -8,6 +8,14 @@ export enum PublicationScope {
   SCHOOL_WIDE = 'SCHOOL_WIDE',
 }
 
+export class CollaboratorPermission {
+  @Prop({ required: true, type: String })
+  code!: string;
+
+  @Prop({ enum: [1, 2, 3], required: true, type: Number })
+  role!: 1 | 2 | 3;
+}
+
 @Schema({ collection: 'scoring_sets', timestamps: true, versionKey: false })
 export class ScoringRuleSetEntity {
   @Prop({ default: uuidv7, type: String })
@@ -69,8 +77,8 @@ export class ScoringRuleSetEntity {
   })
   templateKind!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | null;
 
-  @Prop({ default: [], index: true, type: [String] })
-  allowedCoordinatorIds!: string[];
+  @Prop({ default: [], type: [Object] })
+  allowedCoordinatorIds!: Array<{ code: string; role: 1 | 2 | 3 } | string>;
 
   @Prop({ default: [], index: true, type: [String] })
   editorCodes!: string[];

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Edit, Eye, FileCheck2, FileText, FileUser, Trash2 } from 'lucide-react';
+import { Clock, Eye, FileCheck2, FileText, FileUser, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -21,45 +21,102 @@ import {
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { resolveStudentApplicationTarget } from '@/features/achievements/lib/student-application-target';
+import type { StudentApplication } from '@/features/achievements/types/achievement.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
-import { formatDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
-const studentStatusDisplay: Record<string, { label: string; className: string }> = {
-  PENDING: {
-    label: 'Chờ duyệt',
-    className: 'border-accent-line bg-accent-soft text-accent border',
-  },
-  APPROVED: {
-    label: 'Đã duyệt',
-    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  },
-  CLASS_ASSIGNED: {
-    label: 'Đã duyệt',
-    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  },
-  CONTINUED: {
-    label: 'Đã duyệt',
-    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  },
-  COMPLETED: {
-    label: 'Đã duyệt',
-    className: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  },
-  REJECTED: {
-    label: 'Bị từ chối',
-    className: 'bg-rose-50 text-rose-800 border border-rose-200',
-  },
-  NEEDS_SUPPLEMENT: {
-    label: 'Cần bổ sung',
-    className: 'bg-orange-50 text-orange-800 border border-orange-200',
-  },
-  DRAFT: {
-    label: 'Bản nháp',
-    className: 'bg-slate-100 text-slate-700 border border-slate-200',
-  },
-};
+function formatDeadline(dateStr?: string | null) {
+  if (!dateStr) {
+    return null;
+  }
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(d);
+}
+
+function renderStatusBadge(app: StudentApplication) {
+  if (app.status === 'DRAFT') {
+    const savedTime = app.lastSavedAt ?? app.updatedAt;
+    return (
+      <div className="inline-flex flex-col items-center gap-0.5">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+          <span className="size-1.5 rounded-full bg-amber-500" />
+          Bản nháp
+        </span>
+        {savedTime && (
+          <span className="text-[10px] text-slate-500">
+            Lưu:{' '}
+            {new Intl.DateTimeFormat('vi-VN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              day: '2-digit',
+              month: '2-digit',
+            }).format(new Date(savedTime))}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  const isApproved =
+    app.status === 'APPROVED' ||
+    app.status === 'CLASS_ASSIGNED' ||
+    app.status === 'CONTINUED' ||
+    app.status === 'COMPLETED';
+
+  let badgeClass = 'border-slate-200 bg-slate-50 text-slate-700';
+  let dotClass = 'bg-slate-400';
+  let label: string = app.status;
+
+  if (isApproved) {
+    badgeClass = 'border-emerald-200 bg-emerald-50 text-emerald-700';
+    dotClass = 'bg-emerald-500';
+    label = 'Đã duyệt';
+  } else if (app.status === 'PENDING') {
+    badgeClass = 'border-blue-200 bg-blue-50 text-blue-700';
+    dotClass = 'bg-blue-500';
+    label = 'Chờ duyệt';
+  } else if (app.status === 'NEEDS_SUPPLEMENT') {
+    badgeClass = 'border-orange-200 bg-orange-50 text-orange-700';
+    dotClass = 'bg-orange-500';
+    label = 'Cần bổ sung';
+  } else if (app.status === 'REJECTED') {
+    badgeClass = 'border-rose-200 bg-rose-50 text-rose-700';
+    dotClass = 'bg-rose-500';
+    label = 'Bị từ chối';
+  }
+
+  return (
+    <div className="inline-flex flex-col items-center gap-0.5">
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+          badgeClass,
+        )}
+      >
+        <span className={cn('size-1.5 rounded-full', dotClass)} />
+        {label}
+      </span>
+      {app.submittedAt && (
+        <span className="text-[10px] text-slate-500">
+          Nộp:{' '}
+          {new Intl.DateTimeFormat('vi-VN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          }).format(new Date(app.submittedAt))}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function StudentApplicationsView() {
   const router = useRouter();
@@ -166,8 +223,8 @@ export function StudentApplicationsView() {
   }
 
   return (
-    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
         <PageHeader
           icon={FileUser}
@@ -187,25 +244,34 @@ export function StudentApplicationsView() {
         />
 
         {/* Applications List Table */}
-        <section className="border-line-strong/40 flex flex-1 flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
-          <div className="flex flex-1 flex-col overflow-x-auto">
-            <table className="h-full w-full min-w-[850px] border-collapse text-left">
-              <thead className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
+        <section className="border-line-strong/40 overflow-hidden rounded-2xl border bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
+              <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
                 <tr>
-                  <th className="w-12 px-4 py-3.5 text-center">STT</th>
-                  <th className="min-w-[240px] px-4 py-3.5">Đợt xét tuyển & Chương trình</th>
-                  <th className="w-40 px-4 py-3.5">Ngày nộp</th>
-                  <th className="w-32 px-4 py-3.5 text-center">Điểm đánh giá</th>
-                  <th className="w-36 px-4 py-3.5 text-center">Trạng thái</th>
-                  <th className="w-36 px-4 py-3.5 text-center">Hành động</th>
+                  <th scope="col" className="w-12 px-4 py-3 text-center sm:pl-6">
+                    STT
+                  </th>
+                  <th scope="col" className="min-w-[260px] px-4 py-3">
+                    Đợt xét tuyển
+                  </th>
+                  <th scope="col" className="w-48 px-4 py-3">
+                    Hạn nộp
+                  </th>
+                  <th scope="col" className="w-40 px-4 py-3 text-center">
+                    Trạng thái
+                  </th>
+                  <th scope="col" className="w-14 px-3 py-3 text-right sm:pr-6">
+                    <span className="sr-only">Thao tác</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-line-strong/20 h-full divide-y text-xs">
+              <tbody className="divide-y divide-slate-100 text-xs">
                 {isPendingApps ? (
-                  <TableRowsSkeleton columns={6} rows={4} />
+                  <TableRowsSkeleton columns={5} rows={4} />
                 ) : applications.length === 0 ? (
-                  <tr className="h-full">
-                    <td colSpan={6} className="h-full px-4 py-16 text-center align-middle">
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center align-middle">
                       <div className="mx-auto max-w-md">
                         <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
                           <FileText className="size-7" />
@@ -242,71 +308,79 @@ export function StudentApplicationsView() {
                           app.programName ||
                           'Chương trình Kỹ sư Tài năng';
                     const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
+                    const deadlineText = formatDeadline(cycleInfo?.applicationEndAt);
 
-                    const statusInfo = studentStatusDisplay[app.status] || {
-                      label: app.status,
-                      className: 'bg-slate-100 text-slate-700 border border-slate-200',
+                    const handleView = () => {
+                      const targetId = app.id ?? app.cycleId;
+                      router.push(`/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     };
 
-                    const hasScore =
-                      (app.status === 'APPROVED' ||
-                        app.status === 'CLASS_ASSIGNED' ||
-                        app.status === 'CONTINUED' ||
-                        app.status === 'COMPLETED') &&
-                      app.totalScore !== undefined &&
-                      app.totalScore !== null &&
-                      !isNaN(Number(app.totalScore));
+                    const handleContinue = () => {
+                      router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    };
 
                     return (
-                      <tr key={app.id || `${app.cycleId}-${idx}`} className="bg-surface">
-                        <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
-                        <td className="px-4 py-3.5">
-                          <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>
-                          <span className="text-accent mt-0.5 block text-[11px] font-medium">
-                            {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
-                          </span>
-                          {app.attemptNumber > 1 && (
-                            <span className="mt-1 inline-block rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                              Lần xét tuyển {app.attemptNumber}
+                      <tr
+                        key={app.id || `${app.cycleId}-${idx}`}
+                        role="link"
+                        tabIndex={0}
+                        onClick={app.status === 'DRAFT' ? handleContinue : handleView}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (app.status === 'DRAFT') {
+                              handleContinue();
+                            } else {
+                              handleView();
+                            }
+                          }
+                        }}
+                        className="group focus-visible:outline-accent cursor-pointer transition-colors hover:bg-slate-50/80 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                      >
+                        <td className="px-4 py-3 text-center text-slate-500 sm:pl-6">{idx + 1}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col gap-1">
+                            <span className="group-hover:text-accent text-sm font-bold text-slate-900 transition-colors">
+                              {cycleTitle}
                             </span>
-                          )}
+                            <p className="line-clamp-1 text-[11px] text-slate-500">
+                              {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
+                            </p>
+                            {app.attemptNumber > 1 && (
+                              <span className="w-fit rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                Lần xét tuyển {app.attemptNumber}
+                              </span>
+                            )}
+                          </div>
                         </td>
-                        <td className="px-4 py-3.5">
-                          <span className="text-xs font-semibold text-slate-500">
-                            {app.submittedAt ? formatDate(app.submittedAt) : 'Bản nháp (chưa nộp)'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          {hasScore ? (
-                            <span className="border-accent-line bg-accent-soft text-accent inline-block rounded-lg border px-2.5 py-1 font-mono text-xs font-bold">
-                              {Number(app.totalScore).toFixed(2)}
-                            </span>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {deadlineText ? (
+                            <div className="flex items-center gap-1.5 text-slate-600">
+                              <Clock className="size-3.5 shrink-0 text-slate-400" />
+                              <span className="font-medium text-slate-800">{deadlineText}</span>
+                            </div>
                           ) : (
-                            <span className="font-mono text-slate-400">--</span>
+                            <span className="text-slate-400">--</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-center">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusInfo.className}`}
-                          >
-                            {statusInfo.label}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
+                        <td className="px-4 py-3 text-center">{renderStatusBadge(app)}</td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap sm:pr-6">
                           {app.status === 'DRAFT' ? (
-                            <div className="flex items-center justify-center gap-1">
+                            <div
+                              className="inline-flex items-center justify-end gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <SimpleTooltip content="Tiếp tục nộp hồ sơ">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
-                                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                                  }}
+                                  onClick={handleContinue}
                                   title="Tiếp tục nộp hồ sơ"
                                   aria-label="Tiếp tục nộp hồ sơ"
-                                  className="text-accent hover:bg-accent/10 hover:text-accent-strong grid size-8 cursor-pointer place-items-center rounded-lg transition-colors"
+                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
                                 >
-                                  <Edit className="size-4" />
+                                  <Eye className="size-4" />
                                 </button>
                               </SimpleTooltip>
                               <SimpleTooltip content="Hủy bản nháp này">
@@ -323,37 +397,31 @@ export function StudentApplicationsView() {
                               </SimpleTooltip>
                             </div>
                           ) : app.status === 'NEEDS_SUPPLEMENT' ? (
-                            <div className="flex items-center justify-center gap-1">
+                            <div
+                              className="inline-flex items-center justify-end gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <SimpleTooltip content="Bổ sung hồ sơ">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    const targetId = app.id ?? app.cycleId;
-                                    router.push(
-                                      `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
-                                    );
-                                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                                  }}
+                                  onClick={handleView}
                                   title="Bổ sung hồ sơ"
                                   aria-label="Bổ sung hồ sơ"
                                   className="grid size-8 cursor-pointer place-items-center rounded-lg text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-700"
                                 >
-                                  <FileText className="size-4" />
+                                  <Eye className="size-4" />
                                 </button>
                               </SimpleTooltip>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-center gap-1">
+                            <div
+                              className="inline-flex items-center justify-end gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <SimpleTooltip content="Xem hồ sơ">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    const targetId = app.id ?? app.cycleId;
-                                    router.push(
-                                      `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
-                                    );
-                                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                                  }}
+                                  onClick={handleView}
                                   title="Xem hồ sơ"
                                   aria-label="Xem hồ sơ"
                                   className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"

@@ -289,7 +289,7 @@ export interface ScoringRuleSetResponse {
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
-  allowedCoordinatorIds?: string[];
+  allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
   isManageable?: boolean;
   accessScope?: 'OWN' | 'DELEGATED' | 'PROGRAM_ASSIGNED' | 'MAJOR_WIDE' | 'SYSTEM' | 'VIEW_ONLY';
   createdAt: string;

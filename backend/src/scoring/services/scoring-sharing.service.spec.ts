@@ -10,11 +10,7 @@ import type {
   ReviewRuleSetAccessRequestDto,
 } from '../dto/rule-set-access-request.dto';
 import type { UpdateRuleSetSharingDto } from '../dto/sharing-rule-set.dto';
-import {
-  PublicationScope,
-  type ScoringRuleSetDocument,
-  type ScoringRuleSetEntity,
-} from '../schemas/scoring-set.schema';
+import type { ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetAccessRequestDocument } from '../schemas/scoring-set-access-request.schema';
 import { ScoringAccess } from './scoring-access';
 import { ScoringSharingService } from './scoring-sharing.service';
@@ -44,27 +40,18 @@ describe('ScoringSharingService', () => {
     ...overrides,
   });
 
+  const mockLeanExec = (val: unknown = null) =>
+    jest.fn().mockReturnValue({ lean: () => ({ exec: jest.fn().mockResolvedValue(val) }) });
+
   const createTestRuleSet = (overrides?: Partial<ScoringRuleSetEntity>): ScoringRuleSetDocument =>
     ({
       _id: 'rs-001',
       name: 'Bộ tiêu chí KSTN 2026',
-      description: 'Mô tả tiêu chí',
-      publicationScope: PublicationScope.DEPARTMENT,
       ownerMajorHeadId: 'owner-id',
-      entryCohortCode: '2026',
-      isActive: true,
-      deletedAt: null,
-      isSystemTemplate: false,
-      templateCode: null,
-      templateKind: null,
-      allowedCoordinatorIds: [],
       editorCodes: ['GV002'],
       commenterCodes: ['GV003'],
       canAnyoneEdit: false,
       canAnyoneComment: false,
-      applicationFormTemplate: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
       save: jest.fn().mockResolvedValue(true),
       ...overrides,
     }) as unknown as ScoringRuleSetDocument;
@@ -77,7 +64,11 @@ describe('ScoringSharingService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
     };
-    authUserModel = { findById: jest.fn(), find: jest.fn() };
+    authUserModel = {
+      findById: mockLeanExec(),
+      find: jest.fn(),
+      findOne: mockLeanExec(),
+    };
     notificationsService = { createNotification: jest.fn().mockResolvedValue({}) };
     mailerService = { sendMail: jest.fn().mockResolvedValue(undefined) };
     scoringAccess = new ScoringAccess();
@@ -417,7 +408,9 @@ describe('ScoringSharingService', () => {
 
       const res = await service.reviewAccessRequest(ruleSet._id, 'req-1', dto, owner);
 
-      expect(res.message).toBe('Đã phê duyệt yêu cầu thành công.');
+      expect(res.message).toBe(
+        'Đã phê duyệt yêu cầu và gửi email kèm thông báo hệ thống tới người được cấp quyền.',
+      );
       expect(mockRequest.status).toBe('APPROVED');
       expect(mockRequest.save).toHaveBeenCalled();
       expect(ruleSet.editorCodes).toContain('GV099');
@@ -441,19 +434,25 @@ describe('ScoringSharingService', () => {
         requestType: 'COMMENT',
         requesterCode: 'GV050',
         requesterId: 'req-user-50',
-        requesterEmail: 'gv050@iuh.edu.vn',
+        requesterEmail: '',
         save: jest.fn().mockResolvedValue(true),
       };
       accessRequestModel.findOne!.mockReturnValue(mockRequest);
+      authUserModel.findById = mockLeanExec({ institutionalEmail: 'gv050@iuh.edu.vn' });
 
       const owner = createTestUser({ id: 'owner-id' });
       const dto: ReviewRuleSetAccessRequestDto = { action: 'APPROVE' };
 
       const res = await service.reviewAccessRequest(ruleSet._id, 'req-2', dto, owner);
 
-      expect(res.message).toBe('Đã phê duyệt yêu cầu thành công.');
+      expect(res.message).toBe(
+        'Đã phê duyệt yêu cầu và gửi email kèm thông báo hệ thống tới người được cấp quyền.',
+      );
       expect(ruleSet.commenterCodes).toContain('GV050');
       expect(ruleSet.save).toHaveBeenCalled();
+      expect(mailerService.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'gv050@iuh.edu.vn' }),
+      );
     });
 
     it('rejects request: sets status to REJECTED and does not modify ruleSet codes', async () => {

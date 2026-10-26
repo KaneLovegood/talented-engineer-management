@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -10,7 +9,6 @@ import { Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
-import { NotificationTemplates } from '../../notifications/lib/notification-templates';
 import { MailerService } from '../../notifications/mailer.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import type {
@@ -24,6 +22,11 @@ import {
   ScoringRuleSetAccessRequestEntity,
 } from '../schemas/scoring-set-access-request.schema';
 import { ScoringAccess } from './scoring-access';
+import {
+  dispatchAccessRequestNotification,
+  dispatchAccessReviewNotification,
+  dispatchShareNotifications,
+} from './scoring-sharing-notifications';
 
 export interface RuleSetCollaborator {
   id: string;
@@ -36,12 +39,7 @@ export interface RuleSetCollaborator {
 export interface RuleSetSharingResponse {
   ruleSetId: string;
   ruleSetName: string;
-  owner: {
-    id: string;
-    name: string;
-    email: string;
-    institutionalCode: string;
-  };
+  owner: { id: string; name: string; email: string; institutionalCode: string };
   editorCodes: string[];
   commenterCodes: string[];
   viewerCodes?: string[];
@@ -53,8 +51,6 @@ export interface RuleSetSharingResponse {
 
 @Injectable()
 export class ScoringSharingService {
-  private readonly logger = new Logger(ScoringSharingService.name);
-
   constructor(
     @InjectModel(ScoringRuleSetEntity.name)
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
@@ -90,15 +86,44 @@ export class ScoringSharingService {
     return ruleSet;
   }
 
+  private extractCollaboratorCodes(ruleSet: ScoringRuleSetEntity): {
+    editorCodes: string[];
+    commenterCodes: string[];
+    viewerCodes: string[];
+  } {
+    const editorCodes = new Set<string>(ruleSet.editorCodes ?? []);
+    const commenterCodes = new Set<string>(ruleSet.commenterCodes ?? []);
+    const viewerCodes = new Set<string>(ruleSet.viewerCodes ?? []);
+
+    for (const item of ruleSet.allowedCoordinatorIds ?? []) {
+      if (typeof item === 'object' && item !== null && 'code' in item && 'role' in item) {
+        const c = String(item.code).trim();
+        if (!c) {
+          continue;
+        }
+        if (item.role === 3) {
+          editorCodes.add(c);
+        } else if (item.role === 2) {
+          commenterCodes.add(c);
+        } else if (item.role === 1) {
+          viewerCodes.add(c);
+        }
+      }
+    }
+
+    return {
+      editorCodes: Array.from(editorCodes),
+      commenterCodes: Array.from(commenterCodes),
+      viewerCodes: Array.from(viewerCodes),
+    };
+  }
+
   async getSharing(ruleSetId: string, user: AuthUser): Promise<RuleSetSharingResponse> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.access.assertRuleSetViewer(user);
 
     const ownerUser = await this.authUserModel.findById(ruleSet.ownerMajorHeadId).lean().exec();
-
-    const editorCodes = ruleSet.editorCodes ?? [];
-    const commenterCodes = ruleSet.commenterCodes ?? [];
-    const viewerCodes = ruleSet.viewerCodes ?? [];
+    const { editorCodes, commenterCodes, viewerCodes } = this.extractCollaboratorCodes(ruleSet);
     const uniqueCodes = Array.from(new Set([...editorCodes, ...commenterCodes, ...viewerCodes]));
 
     const users =
@@ -108,42 +133,25 @@ export class ScoringSharingService {
             .lean()
             .exec()
         : [];
-
     const userMap = new Map(users.map((u) => [u.institutionalCode, u]));
-    const collaborators: RuleSetCollaborator[] = [];
 
-    for (const code of editorCodes) {
-      const u = userMap.get(code);
-      collaborators.push({
-        id: u?._id ? u._id.toString() : '',
-        institutionalCode: code,
-        name: u?.name ?? code,
-        email: u?.institutionalEmail ?? (u as { email?: string })?.email ?? '',
-        role: 'EDITOR',
+    const mapCollabs = (codes: string[], role: 'EDITOR' | 'COMMENTER' | 'VIEWER') =>
+      codes.map((code) => {
+        const u = userMap.get(code);
+        return {
+          id: u?._id ? u._id.toString() : '',
+          institutionalCode: code,
+          name: u?.name ?? code,
+          email: u?.institutionalEmail ?? (u as { email?: string })?.email ?? '',
+          role,
+        };
       });
-    }
 
-    for (const code of commenterCodes) {
-      const u = userMap.get(code);
-      collaborators.push({
-        id: u?._id ? u._id.toString() : '',
-        institutionalCode: code,
-        name: u?.name ?? code,
-        email: u?.institutionalEmail ?? (u as { email?: string })?.email ?? '',
-        role: 'COMMENTER',
-      });
-    }
-
-    for (const code of viewerCodes) {
-      const u = userMap.get(code);
-      collaborators.push({
-        id: u?._id ? u._id.toString() : '',
-        institutionalCode: code,
-        name: u?.name ?? code,
-        email: u?.institutionalEmail ?? (u as { email?: string })?.email ?? '',
-        role: 'VIEWER',
-      });
-    }
+    const collaborators: RuleSetCollaborator[] = [
+      ...mapCollabs(editorCodes, 'EDITOR'),
+      ...mapCollabs(commenterCodes, 'COMMENTER'),
+      ...mapCollabs(viewerCodes, 'VIEWER'),
+    ];
 
     const pendingRequestsCount = await this.accessRequestModel.countDocuments({
       ruleSetId,
@@ -177,15 +185,45 @@ export class ScoringSharingService {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.assertOwnerOrAdmin(user, ruleSet);
 
-    if (dto.editorCodes !== undefined) {
-      ruleSet.editorCodes = dto.editorCodes;
+    if (dto.collaborators !== undefined) {
+      ruleSet.allowedCoordinatorIds = dto.collaborators.map((c) => ({
+        code: c.code.trim(),
+        role: c.role,
+      }));
+      ruleSet.editorCodes = dto.collaborators.filter((c) => c.role === 3).map((c) => c.code.trim());
+      ruleSet.commenterCodes = dto.collaborators
+        .filter((c) => c.role === 2)
+        .map((c) => c.code.trim());
+      ruleSet.viewerCodes = dto.collaborators.filter((c) => c.role === 1).map((c) => c.code.trim());
+    } else {
+      const list: Array<{ code: string; role: 1 | 2 | 3 }> = [];
+      const editors = dto.editorCodes !== undefined ? dto.editorCodes : (ruleSet.editorCodes ?? []);
+      const commenters =
+        dto.commenterCodes !== undefined ? dto.commenterCodes : (ruleSet.commenterCodes ?? []);
+      const viewers = dto.viewerCodes !== undefined ? dto.viewerCodes : (ruleSet.viewerCodes ?? []);
+
+      editors.forEach((c) => list.push({ code: c.trim(), role: 3 }));
+      commenters.forEach((c) => list.push({ code: c.trim(), role: 2 }));
+      viewers.forEach((c) => list.push({ code: c.trim(), role: 1 }));
+
+      if (
+        dto.editorCodes !== undefined ||
+        dto.commenterCodes !== undefined ||
+        dto.viewerCodes !== undefined
+      ) {
+        ruleSet.allowedCoordinatorIds = list;
+      }
+      if (dto.editorCodes !== undefined) {
+        ruleSet.editorCodes = dto.editorCodes;
+      }
+      if (dto.commenterCodes !== undefined) {
+        ruleSet.commenterCodes = dto.commenterCodes;
+      }
+      if (dto.viewerCodes !== undefined) {
+        ruleSet.viewerCodes = dto.viewerCodes;
+      }
     }
-    if (dto.commenterCodes !== undefined) {
-      ruleSet.commenterCodes = dto.commenterCodes;
-    }
-    if (dto.viewerCodes !== undefined) {
-      ruleSet.viewerCodes = dto.viewerCodes;
-    }
+
     if (dto.canAnyoneEdit !== undefined) {
       ruleSet.canAnyoneEdit = dto.canAnyoneEdit;
     }
@@ -196,66 +234,17 @@ export class ScoringSharingService {
     await ruleSet.save();
 
     if (dto.notify !== false && dto.notifiedCodes && dto.notifiedCodes.length > 0) {
-      await this.dispatchShareNotifications(ruleSet, dto.notifiedCodes, user, dto.message);
+      await dispatchShareNotifications(
+        ruleSet,
+        dto.notifiedCodes,
+        user,
+        this.notificationsService,
+        this.authUserModel,
+        dto.message,
+      );
     }
 
     return this.getSharing(ruleSetId, user);
-  }
-
-  private async dispatchShareNotifications(
-    ruleSet: ScoringRuleSetDocument,
-    notifiedCodes: string[],
-    sharer: AuthUser,
-    customMessage?: string,
-  ): Promise<void> {
-    try {
-      const recipientUsers = await this.authUserModel
-        .find({
-          $or: [
-            { institutionalCode: { $in: notifiedCodes } },
-            { email: { $in: notifiedCodes } },
-            { institutionalEmail: { $in: notifiedCodes } },
-            { _id: { $in: notifiedCodes } },
-          ],
-        })
-        .lean()
-        .exec();
-
-      const sharerName =
-        sharer.name || sharer.institutionalEmail || sharer.email || 'Người quản lý';
-      const ruleSetId = ruleSet._id.toString();
-
-      for (const recipient of recipientUsers) {
-        const userCode = recipient.institutionalCode || '';
-        let roleLabel = 'chỉnh sửa';
-        if (ruleSet.commenterCodes?.includes(userCode)) {
-          roleLabel = 'bình luận';
-        } else if (ruleSet.viewerCodes?.includes(userCode)) {
-          roleLabel = 'xem';
-        }
-
-        const template = NotificationTemplates.ruleSetShared(
-          ruleSet.name,
-          roleLabel,
-          sharerName,
-          customMessage,
-        );
-
-        await this.notificationsService.createNotification({
-          recipientUserId: recipient._id.toString(),
-          type: 'RULE_SET_SHARED',
-          title: template.title,
-          message: template.message,
-          data: {
-            actionUrl: `/dashboard/scoring?id=${ruleSetId}`,
-            ruleSetId,
-          },
-          channel: 'BOTH',
-        });
-      }
-    } catch (err) {
-      this.logger.warn(`Failed to dispatch share notifications: ${err}`);
-    }
   }
 
   async createAccessRequest(
@@ -291,55 +280,15 @@ export class ScoringSharingService {
       status: 'PENDING',
     });
 
-    const roleLabel = dto.requestType === 'EDIT' ? 'chỉnh sửa' : 'bình luận';
-    const requesterDesc = `${user.name} (${user.institutionalCode || userEmail})`;
-    const template = NotificationTemplates.ruleSetAccessRequested(
-      ruleSet.name,
-      requesterDesc,
-      roleLabel,
+    await dispatchAccessRequestNotification(
+      ruleSet,
+      request,
+      user,
+      dto.note,
+      this.notificationsService,
+      this.authUserModel,
+      this.mailerService,
     );
-    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:4000').replace(/\/+$/, '');
-
-    // Gửi in-app notification & email cho chủ sở hữu
-    try {
-      const owner = await this.authUserModel.findById(ruleSet.ownerMajorHeadId).lean().exec();
-      if (owner) {
-        const ownerId = (owner._id ?? ruleSet.ownerMajorHeadId).toString();
-        const ownerEmail = owner.institutionalEmail || (owner as { email?: string }).email;
-
-        try {
-          await this.notificationsService.createNotification({
-            recipientUserId: ownerId,
-            type: 'RULE_SET_ACCESS_REQUESTED',
-            title: template.title,
-            message: template.message,
-            data: {
-              actionUrl: `/dashboard/scoring?id=${ruleSetId}&modal=share`,
-              ruleSetId,
-              requestId: request._id ? request._id.toString() : undefined,
-            },
-            channel: 'IN_APP',
-          });
-        } catch (notifErr) {
-          this.logger.warn(`Failed to dispatch in-app notification to owner: ${notifErr}`);
-        }
-
-        if (ownerEmail) {
-          try {
-            await this.mailerService.sendMail({
-              to: ownerEmail,
-              subject: `[KSTN] Yêu cầu quyền truy cập bộ tiêu chí: ${ruleSet.name}`,
-              text: `${template.message}\n${dto.note ? `Lời nhắn: "${dto.note}"\n` : ''}Đường dẫn: ${frontendUrl}/dashboard/scoring?id=${ruleSetId}&modal=share`,
-              html: `<p>${template.message}</p>${dto.note ? `<p><strong>Lời nhắn:</strong> <em>${dto.note}</em></p>` : ''}<p><a href="${frontendUrl}/dashboard/scoring?id=${ruleSetId}&modal=share">Xem và duyệt yêu cầu</a></p>`,
-            });
-          } catch (mailErr) {
-            this.logger.warn(`Failed to send email to owner: ${mailErr}`);
-          }
-        }
-      }
-    } catch (err) {
-      this.logger.warn(`Owner lookup failed during access request creation: ${err}`);
-    }
 
     return {
       message: 'Đã gửi yêu cầu quyền truy cập thành công.',
@@ -353,7 +302,6 @@ export class ScoringSharingService {
   ): Promise<ScoringRuleSetAccessRequestEntity[]> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.assertOwnerOrAdmin(user, ruleSet);
-
     return this.accessRequestModel.find({ ruleSetId }).sort({ createdAt: -1 }).lean().exec();
   }
 
@@ -370,7 +318,6 @@ export class ScoringSharingService {
     if (!request) {
       throw new NotFoundException('Yêu cầu truy cập không tồn tại.');
     }
-
     if (request.status !== 'PENDING') {
       throw new BadRequestException('Yêu cầu này đã được xử lý trước đó.');
     }
@@ -384,6 +331,16 @@ export class ScoringSharingService {
     if (dto.action === 'APPROVE') {
       const requesterCode = (request.requesterCode || '').trim();
       if (requesterCode) {
+        const roleNum = request.requestType === 'EDIT' ? 3 : 2;
+        const currentList = (ruleSet.allowedCoordinatorIds || []).filter((item) => {
+          if (typeof item === 'string') {
+            return item !== requesterCode;
+          }
+          return item.code !== requesterCode;
+        });
+        currentList.push({ code: requesterCode, role: roleNum });
+        ruleSet.allowedCoordinatorIds = currentList;
+
         if (request.requestType === 'EDIT') {
           if (!ruleSet.editorCodes) {
             ruleSet.editorCodes = [];
@@ -391,14 +348,10 @@ export class ScoringSharingService {
           if (!ruleSet.editorCodes.includes(requesterCode)) {
             ruleSet.editorCodes.push(requesterCode);
           }
-          if (ruleSet.commenterCodes && ruleSet.commenterCodes.includes(requesterCode)) {
-            ruleSet.commenterCodes = ruleSet.commenterCodes.filter(
-              (code) => code !== requesterCode,
-            );
-          }
-          if (ruleSet.viewerCodes && ruleSet.viewerCodes.includes(requesterCode)) {
-            ruleSet.viewerCodes = ruleSet.viewerCodes.filter((code) => code !== requesterCode);
-          }
+          ruleSet.commenterCodes = (ruleSet.commenterCodes || []).filter(
+            (c) => c !== requesterCode,
+          );
+          ruleSet.viewerCodes = (ruleSet.viewerCodes || []).filter((c) => c !== requesterCode);
         } else if (request.requestType === 'COMMENT') {
           if (!ruleSet.commenterCodes) {
             ruleSet.commenterCodes = [];
@@ -406,57 +359,26 @@ export class ScoringSharingService {
           if (!ruleSet.commenterCodes.includes(requesterCode)) {
             ruleSet.commenterCodes.push(requesterCode);
           }
-          if (ruleSet.viewerCodes && ruleSet.viewerCodes.includes(requesterCode)) {
-            ruleSet.viewerCodes = ruleSet.viewerCodes.filter((code) => code !== requesterCode);
-          }
+          ruleSet.viewerCodes = (ruleSet.viewerCodes || []).filter((c) => c !== requesterCode);
         }
         await ruleSet.save();
       }
     }
 
-    const actionLabel = dto.action === 'APPROVE' ? 'chấp thuận' : 'từ chối';
-    const roleLabel = request.requestType === 'EDIT' ? 'chỉnh sửa' : 'bình luận';
-    const template = NotificationTemplates.ruleSetAccessReviewed(
-      ruleSet.name,
-      roleLabel,
-      actionLabel,
-      dto.note,
+    await dispatchAccessReviewNotification(
+      ruleSet,
+      request,
+      dto,
+      this.notificationsService,
+      this.authUserModel,
+      this.mailerService,
     );
-    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:4000').replace(/\/+$/, '');
-
-    try {
-      await this.notificationsService.createNotification({
-        recipientUserId: request.requesterId,
-        type: 'RULE_SET_ACCESS_REVIEWED',
-        title: template.title,
-        message: template.message,
-        data: {
-          actionUrl: `/dashboard/scoring?id=${ruleSetId}`,
-          ruleSetId,
-          status: request.status,
-        },
-        channel: 'IN_APP',
-      });
-    } catch (notifErr) {
-      this.logger.warn(`Failed to dispatch in-app notification to requester: ${notifErr}`);
-    }
-
-    if (request.requesterEmail) {
-      try {
-        await this.mailerService.sendMail({
-          to: request.requesterEmail,
-          subject: `[KSTN] Yêu cầu quyền truy cập bộ tiêu chí: ${ruleSet.name}`,
-          text: `${template.message}\nĐường dẫn: ${frontendUrl}/dashboard/scoring?id=${ruleSetId}`,
-          html: `<p>${template.message}</p><p><a href="${frontendUrl}/dashboard/scoring?id=${ruleSetId}">Mở bộ tiêu chí</a></p>`,
-        });
-      } catch (mailErr) {
-        this.logger.warn(`Failed to send email to requester: ${mailErr}`);
-      }
-    }
 
     return {
       message:
-        dto.action === 'APPROVE' ? 'Đã phê duyệt yêu cầu thành công.' : 'Đã từ chối yêu cầu.',
+        dto.action === 'APPROVE'
+          ? 'Đã phê duyệt yêu cầu và gửi email kèm thông báo hệ thống tới người được cấp quyền.'
+          : 'Đã từ chối yêu cầu.',
     };
   }
 }

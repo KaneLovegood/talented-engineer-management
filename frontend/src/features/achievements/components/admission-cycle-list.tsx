@@ -1,16 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Clock } from 'lucide-react';
+import { AlertCircle, ChevronRight, Clock } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
-import {
-  AdmissionCycleActionCell,
-  AdmissionCycleStatusCell,
-} from '@/features/achievements/components/admission-cycle-list-cells';
+import { AdmissionCycleStatusCell } from '@/features/achievements/components/admission-cycle-list-cells';
 import { AdmissionCyclesEmptyState } from '@/features/achievements/components/admission-cycles-empty-state';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import {
@@ -34,6 +31,16 @@ interface AdmissionCycleListProps {
   onApplicationChanged: () => Promise<void>;
   selectedCycleId?: string | null;
   onSelectCycleId?: (id: string | null) => void;
+}
+
+function getMobileActionLabel(isSubmitted: boolean, hasDraft: boolean) {
+  if (isSubmitted) {
+    return 'Xem hồ sơ';
+  }
+  if (hasDraft) {
+    return 'Tiếp tục';
+  }
+  return 'Nộp hồ sơ';
 }
 
 export function AdmissionCycleList({
@@ -127,7 +134,7 @@ export function AdmissionCycleList({
         <table className="w-full min-w-[760px] border-collapse text-left text-xs sm:text-sm">
           <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
             <tr>
-              <th scope="col" className="w-12 px-4 py-3.5 text-center">
+              <th scope="col" className="w-12 px-4 py-3.5 text-center sm:pl-6">
                 STT
               </th>
               <th scope="col" className="min-w-[260px] px-4 py-3.5">
@@ -136,11 +143,11 @@ export function AdmissionCycleList({
               <th scope="col" className="w-52 px-4 py-3.5">
                 Hạn nộp
               </th>
-              <th scope="col" className="w-44 px-4 py-3.5 text-center">
+              <th scope="col" className="w-48 px-4 py-3.5 text-center">
                 Trạng thái
               </th>
-              <th scope="col" className="w-44 px-4 py-3.5 text-right">
-                Thao tác
+              <th scope="col" className="w-12 px-3 py-3.5 text-right sm:pr-6">
+                <span className="sr-only">Chi tiết</span>
               </th>
             </tr>
           </thead>
@@ -188,10 +195,18 @@ export function AdmissionCycleList({
               return (
                 <tr
                   key={cycle.id}
+                  role="link"
+                  tabIndex={0}
                   onClick={handleRowClick}
-                  className="group cursor-pointer transition-colors hover:bg-slate-50/80"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleRowClick();
+                    }
+                  }}
+                  className="group focus-visible:outline-accent cursor-pointer transition-colors hover:bg-slate-50/80 focus-visible:outline-2 focus-visible:-outline-offset-2"
                 >
-                  <td className="px-4 py-3.5 text-center text-slate-500">{index + 1}</td>
+                  <td className="px-4 py-3.5 text-center text-slate-500 sm:pl-6">{index + 1}</td>
                   <td className="px-4 py-3.5">
                     <div className="flex flex-col gap-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -229,31 +244,26 @@ export function AdmissionCycleList({
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-center">
-                    <AdmissionCycleStatusCell
-                      app={app}
-                      hasDraft={hasDraft}
-                      isExpired={isExpired}
-                      isIntakePaused={isIntakePaused}
-                      isRejected={isRejected}
-                      isSubmitted={isSubmitted}
-                      viewState={viewState}
-                    />
-                  </td>
-                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                    <div className="inline-flex flex-col items-end gap-1">
-                      <AdmissionCycleActionCell
-                        canEdit={viewState.canEdit}
-                        cycleType={cycle.type}
+                    <div className="flex flex-col items-center gap-1">
+                      <AdmissionCycleStatusCell
+                        app={app}
                         hasDraft={hasDraft}
+                        isExpired={isExpired}
+                        isIntakePaused={isIntakePaused}
                         isRejected={isRejected}
                         isSubmitted={isSubmitted}
-                        landsDirectlyInForm={landsDirectlyInForm}
+                        viewState={viewState}
                       />
                       {blockedMessage && (
-                        <span className="max-w-[180px] text-right text-[10px] leading-tight text-slate-500">
+                        <span className="max-w-[200px] text-center text-[10px] leading-tight text-slate-500">
                           {blockedMessage}
                         </span>
                       )}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3.5 text-right whitespace-nowrap sm:pr-6">
+                    <div className="inline-flex size-8 items-center justify-center text-slate-400 opacity-0 transition-opacity group-hover:opacity-100">
+                      <ChevronRight className="size-4" />
                     </div>
                   </td>
                 </tr>
@@ -306,8 +316,16 @@ export function AdmissionCycleList({
           return (
             <div
               key={cycle.id}
+              role="link"
+              tabIndex={0}
               onClick={handleRowClick}
-              className="cursor-pointer space-y-3 p-4 transition-colors hover:bg-slate-50/80"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleRowClick();
+                }
+              }}
+              className="group focus-visible:outline-accent cursor-pointer space-y-3 p-4 transition-colors hover:bg-slate-50/80 focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2">
@@ -346,15 +364,9 @@ export function AdmissionCycleList({
                   </span>
                 </div>
 
-                <div>
-                  <AdmissionCycleActionCell
-                    canEdit={viewState.canEdit}
-                    cycleType={cycle.type}
-                    hasDraft={hasDraft}
-                    isRejected={isRejected}
-                    isSubmitted={isSubmitted}
-                    landsDirectlyInForm={landsDirectlyInForm}
-                  />
+                <div className="text-accent inline-flex items-center gap-1 text-xs font-semibold">
+                  <span>{getMobileActionLabel(isSubmitted, hasDraft)}</span>
+                  <ChevronRight className="size-3.5" />
                 </div>
               </div>
               {blockedMessage && <div className="text-[10px] text-slate-500">{blockedMessage}</div>}

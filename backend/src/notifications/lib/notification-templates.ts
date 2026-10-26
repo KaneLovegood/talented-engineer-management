@@ -191,6 +191,28 @@ export const NotificationTemplates = {
     };
   },
 
+  ruleSetCommentAdded(
+    ruleSetName: string,
+    commenterName: string,
+    snippet: string,
+  ): NotificationContent {
+    return {
+      title: 'Bình luận mới về bộ tiêu chí',
+      message: `${commenterName} đã để lại bình luận trên bộ tiêu chí "${ruleSetName}": "${snippet}".`,
+    };
+  },
+
+  ruleSetCommentReplied(
+    ruleSetName: string,
+    replierName: string,
+    snippet: string,
+  ): NotificationContent {
+    return {
+      title: 'Phản hồi mới về bình luận của bạn',
+      message: `${replierName} đã trả lời bình luận của bạn trên bộ tiêu chí "${ruleSetName}": "${snippet}".`,
+    };
+  },
+
   ruleSetShared(
     ruleSetName: string,
     roleLabel: string,

@@ -46,17 +46,37 @@ export function evaluateRuleSetPermissions(
 
   const userCode = (user.institutionalCode || '').trim();
 
-  // Quyền Chỉnh sửa (Editor)
+  // Đọc quyền trực tiếp từ allowedCoordinatorIds: mảng [{ code: string, role: 1 | 2 | 3 }]
+  let directRole = 0;
+  if (Array.isArray(ruleSet.allowedCoordinatorIds)) {
+    for (const item of ruleSet.allowedCoordinatorIds) {
+      if (typeof item === 'object' && item !== null) {
+        if (userCode && (item as any).code === userCode) {
+          directRole = Math.max(directRole, Number((item as any).role) || 0);
+        }
+      } else if (
+        typeof item === 'string' &&
+        (item === user.id || item === userId || (userCode && item === userCode))
+      ) {
+        // Tương thích ngược: nếu phần tử cũ là ID/code chuỗi, mặc định xem như role 3 (Editor/Coordinator)
+        directRole = Math.max(directRole, 3);
+      }
+    }
+  }
+
+  // Quyền Chỉnh sửa (Editor: directRole >= 3)
   const canEdit =
     ruleSet.canAnyoneEdit === true ||
+    directRole >= 3 ||
     (Boolean(userCode) &&
       Array.isArray(ruleSet.editorCodes) &&
       ruleSet.editorCodes.includes(userCode));
 
-  // Quyền Bình luận (Commenter)
+  // Quyền Bình luận (Commenter: directRole >= 2)
   const canComment =
     canEdit ||
     ruleSet.canAnyoneComment === true ||
+    directRole >= 2 ||
     (Boolean(userCode) &&
       Array.isArray(ruleSet.commenterCodes) &&
       ruleSet.commenterCodes.includes(userCode));

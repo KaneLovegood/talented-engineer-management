@@ -1,6 +1,7 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
+import { ArrowLeft, LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -146,6 +147,13 @@ export function StudentRegistrationVerifyForm() {
       >
         {isResending ? 'Đang gửi lại...' : 'Gửi lại mã'}
       </Button>
+      <Link
+        href="/login"
+        className="focus-visible:outline-accent inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2"
+      >
+        <ArrowLeft className="size-4" />
+        <span>Quay lại đăng nhập</span>
+      </Link>
     </div>
   );
 }
