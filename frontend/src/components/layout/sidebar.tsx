@@ -48,7 +48,7 @@ interface DashboardSidebarProps {
 }
 
 const studentNavigationItems: NavigationItem[] = [
-  { href: '/dashboard', icon: House, label: 'Tổng quan' },
+  { href: '/dashboard', icon: House, label: 'Cổng sinh viên' },
   { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển' },
   { href: '/dashboard/applications', icon: FileUser, label: 'Hồ sơ xét tuyển' },
   { href: '/dashboard/achievements', icon: FileBadge, label: 'Quản lý thành tích cá nhân' },

@@ -1,5 +1,7 @@
+import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import Link from 'next/link';
 
 import { StudentRegistrationVerifyForm } from '@/features/auth/components/student-registration-verify-form';
 
@@ -26,6 +28,15 @@ export default function VerifyStudentRegistrationPage() {
         aria-labelledby="verify-title"
         className="relative z-10 w-full max-w-[420px] rounded-xl border border-white/70 bg-white px-6 py-8 shadow-[0_8px_30px_rgba(26,66,138,0.12)] sm:px-8 sm:py-10"
       >
+        <div className="mb-2">
+          <Link
+            href="/login"
+            className="text-fg-muted hover:text-accent-strong inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-slate-100/80"
+          >
+            <ArrowLeft className="size-3.5" />
+            <span>Quay lại đăng nhập</span>
+          </Link>
+        </div>
         <header className="text-center">
           <h1
             id="verify-title"

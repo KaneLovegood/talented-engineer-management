@@ -1,9 +1,6 @@
 import { ArrowRight, Award, BookOpen, GraduationCap, Users } from 'lucide-react';
 import Link from 'next/link';
 
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-
 export function StudentDashboardBanners() {
   return (
     <section aria-label="Thông tin chương trình và tiện ích" className="grid gap-5 lg:grid-cols-12">
@@ -28,13 +25,13 @@ export function StudentDashboardBanners() {
         <div className="relative z-10 mt-6 pt-2">
           <Link
             href="/dashboard/cycles"
-            className={cn(
-              buttonVariants({ variant: 'secondary' }),
-              'h-9 bg-white text-xs font-semibold text-slate-900 shadow-sm hover:bg-white/90',
-            )}
+            className="group/link text-accent-on inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
           >
-            Khám phá các đợt xét tuyển KSTN
-            <ArrowRight aria-hidden="true" className="size-3.5" />
+            <span>Khám phá các đợt xét tuyển KSTN</span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-3.5 transition-transform group-hover/link:translate-x-0.5"
+            />
           </Link>
         </div>
 
@@ -53,7 +50,7 @@ export function StudentDashboardBanners() {
               <GraduationCap aria-hidden="true" className="size-4" />
             </span>
             <h3 className="text-fg font-[family-name:var(--font-hanken)] text-base font-semibold">
-              Lộ trình & Tiện ích sinh viên
+              Điều hướng nhanh
             </h3>
           </div>
           <p className="text-fg-muted text-xs leading-5">
@@ -89,7 +86,7 @@ export function StudentDashboardBanners() {
                 <Users aria-hidden="true" className="size-3.5" />
               </span>
               <span>
-                <strong className="block font-medium">Lớp sinh viên KSTN của tôi</strong>
+                <strong className="block font-medium">Lớp của tôi</strong>
                 <span className="text-fg-muted text-[11px]">
                   Thông tin ban cán sự, cố vấn và thành viên
                 </span>

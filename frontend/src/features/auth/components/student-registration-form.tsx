@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -342,7 +342,7 @@ export function StudentRegistrationForm() {
       <Button
         type="submit"
         disabled={isSubmitting || loadingMajors}
-        className="bg-accent-strong hover:bg-accent h-10 w-full rounded text-sm font-semibold text-white shadow-sm"
+        className="bg-accent-strong hover:bg-accent h-10 w-full cursor-pointer rounded text-sm font-semibold text-white shadow-sm"
       >
         {isSubmitting ? (
           <>
@@ -353,6 +353,14 @@ export function StudentRegistrationForm() {
           'Đăng ký'
         )}
       </Button>
+
+      <Link
+        href="/login"
+        className="focus-visible:outline-accent inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2"
+      >
+        <ArrowLeft className="size-4" />
+        <span>Quay lại đăng nhập</span>
+      </Link>
       <p className="text-fg-muted text-center text-xs">
         Đã có tài khoản?{' '}
         <Link
