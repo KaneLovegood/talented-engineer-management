@@ -38,7 +38,7 @@ export class ScoringCoordinators {
       );
     }
 
-    const ruleSet = await this.accessScope.requireOwnedRuleSet(user, ruleSetId);
+    await this.accessScope.requireOwnedRuleSet(user, ruleSetId);
 
     if (isMajorHead && dto.coordinatorIds.length > 0) {
       const coordinators = await this.authUserModel
@@ -87,11 +87,31 @@ export class ScoringCoordinators {
     ruleSetId: string,
   ): Promise<Array<{ email: string; id: string; majorCodes: string[]; name: string }>> {
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
-    if (!ruleSet.allowedCoordinatorIds || ruleSet.allowedCoordinatorIds.length === 0) {
+    const rawIds = ruleSet.allowedCoordinatorIds || [];
+    if (rawIds.length === 0) {
       return [];
     }
+
+    const coordinatorUserIds = rawIds
+      .map((c) => (typeof c === 'string' ? c : null))
+      .filter((id): id is string => Boolean(id));
+    const coordinatorCodes = rawIds
+      .map((c) => (typeof c === 'object' && c !== null ? c.code : null))
+      .filter((code): code is string => Boolean(code));
+
+    const orConditions: Array<Record<string, unknown>> = [];
+    if (coordinatorUserIds.length > 0) {
+      orConditions.push({ _id: { $in: coordinatorUserIds } });
+    }
+    if (coordinatorCodes.length > 0) {
+      orConditions.push({ institutionalCode: { $in: coordinatorCodes } });
+    }
+    if (orConditions.length === 0) {
+      return [];
+    }
+
     const coordinators = await this.authUserModel
-      .find({ _id: { $in: ruleSet.allowedCoordinatorIds } })
+      .find({ $or: orConditions })
       .select({ institutionalCode: 1, institutionalEmail: 1, majorCodes: 1, name: 1 })
       .lean()
       .exec();
@@ -108,7 +128,7 @@ export class ScoringCoordinators {
   async findActiveRuleSetsForCoordinators(coordinatorIds: string[]): Promise<
     Array<{
       _id: string;
-      allowedCoordinatorIds?: string[];
+      allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
       name: string;
       entryCohortCode: string | null;
     }>
@@ -118,7 +138,10 @@ export class ScoringCoordinators {
     }
     const ruleSets = await this.ruleSetModel
       .find({
-        allowedCoordinatorIds: { $in: coordinatorIds },
+        $or: [
+          { allowedCoordinatorIds: { $in: coordinatorIds } },
+          { 'allowedCoordinatorIds.code': { $in: coordinatorIds } },
+        ],
         deletedAt: null,
         isActive: true,
       })
@@ -126,7 +149,7 @@ export class ScoringCoordinators {
       .lean<
         Array<{
           _id: string;
-          allowedCoordinatorIds?: string[];
+          allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
           name: string;
           entryCohortCode: string | null;
         }>

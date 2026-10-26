@@ -93,8 +93,17 @@ export class ScoringAccessScope {
       return true;
     }
     const userCode = (user.institutionalCode || '').trim();
+    const hasDirectEdit =
+      Array.isArray(ruleSet.allowedCoordinatorIds) &&
+      ruleSet.allowedCoordinatorIds.some((item: any) =>
+        typeof item === 'object' && item !== null
+          ? item.code === userCode && Number(item.role) >= 3
+          : item === user.id,
+      );
+
     if (
       ruleSet.canAnyoneEdit === true ||
+      hasDirectEdit ||
       (Boolean(userCode) &&
         Array.isArray(ruleSet.editorCodes) &&
         ruleSet.editorCodes.includes(userCode))
@@ -114,7 +123,12 @@ export class ScoringAccessScope {
       if (ruleSet.ownerMajorHeadId === user.id) {
         return true;
       }
-      if (ruleSet.allowedCoordinatorIds && ruleSet.allowedCoordinatorIds.includes(user.id)) {
+      if (
+        ruleSet.allowedCoordinatorIds &&
+        ruleSet.allowedCoordinatorIds.some((item: any) =>
+          typeof item === 'object' && item !== null ? item.code === userCode : item === user.id,
+        )
+      ) {
         return true;
       }
       if (programLinkedRuleSetIds?.has(ruleSet._id)) {
@@ -136,15 +150,25 @@ export class ScoringAccessScope {
       viewerCodes?: string[];
       canAnyoneEdit?: boolean;
       canAnyoneComment?: boolean;
+      allowedCoordinatorIds?: Array<{ code: string; role: 1 | 2 | 3 } | string>;
     },
   ): boolean {
     if (user.roleCodes.includes('STUDENT')) {
       return false;
     }
     const userCode = (user.institutionalCode || '').trim();
+    const hasDirectCollab =
+      Array.isArray(ruleSet.allowedCoordinatorIds) &&
+      ruleSet.allowedCoordinatorIds.some((item: any) =>
+        typeof item === 'object' && item !== null
+          ? item.code === userCode && Number(item.role) >= 1
+          : item === user.id,
+      );
+
     return (
       ruleSet.canAnyoneEdit === true ||
       ruleSet.canAnyoneComment === true ||
+      hasDirectCollab ||
       (Boolean(userCode) &&
         ((Array.isArray(ruleSet.editorCodes) && ruleSet.editorCodes.includes(userCode)) ||
           (Array.isArray(ruleSet.commenterCodes) && ruleSet.commenterCodes.includes(userCode)) ||
@@ -209,8 +233,16 @@ export class ScoringAccessScope {
       return 'OWN';
     }
     const userCode = (user.institutionalCode || '').trim();
+    const hasDirectEdit =
+      Array.isArray(ruleSet.allowedCoordinatorIds) &&
+      ruleSet.allowedCoordinatorIds.some((item: any) =>
+        typeof item === 'object' && item !== null
+          ? item.code === userCode && Number(item.role) >= 3
+          : item === user.id,
+      );
     if (
       ruleSet.canAnyoneEdit ||
+      hasDirectEdit ||
       (userCode && Array.isArray(ruleSet.editorCodes) && ruleSet.editorCodes.includes(userCode))
     ) {
       return 'DELEGATED';
@@ -222,7 +254,12 @@ export class ScoringAccessScope {
       return canManage ? 'MAJOR_WIDE' : 'VIEW_ONLY';
     }
     if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
-      if (ruleSet.allowedCoordinatorIds && ruleSet.allowedCoordinatorIds.includes(user.id)) {
+      if (
+        ruleSet.allowedCoordinatorIds &&
+        ruleSet.allowedCoordinatorIds.some((item: any) =>
+          typeof item === 'object' && item !== null ? item.code === userCode : item === user.id,
+        )
+      ) {
         return 'DELEGATED';
       }
       if (programLinkedRuleSetIds?.has(ruleSet._id)) {
@@ -355,6 +392,7 @@ export class ScoringAccessScope {
         { majorCode: { $in: scope.majorCodes } },
         { ownerMajorHeadId: user.id },
         { allowedCoordinatorIds: user.id },
+        ...(userCode ? [{ 'allowedCoordinatorIds.code': userCode }] : []),
         { _id: { $in: [...linkedRuleSetIds] } },
         ...(userCode
           ? [{ editorCodes: userCode }, { commenterCodes: userCode }, { viewerCodes: userCode }]
@@ -378,31 +416,28 @@ export class ScoringAccessScope {
     const facultyCodes = new Set(user.facultyCodes.map((code) => code.trim().toUpperCase()));
     const majorCodes = new Set(user.majorCodes.map((code) => code.trim().toUpperCase()));
     for (const program of assignedPrograms) {
-      facultyCodes.add(program.facultyCode);
-      majorCodes.add(program.majorCode);
+      if (program.facultyCode) {
+        facultyCodes.add(program.facultyCode.trim().toUpperCase());
+      }
+      if (program.majorCode) {
+        majorCodes.add(program.majorCode.trim().toUpperCase());
+      }
     }
-
-    if (majorCodes.size) {
-      const assignedMajors = await this.majorModel
-        .find({ code: { $in: [...majorCodes] }, isActive: true })
-        .select({ facultyCode: 1 })
-        .lean()
-        .exec();
-      assignedMajors.forEach((major) => facultyCodes.add(major.facultyCode));
-    }
-
-    const faculties = facultyCodes.size
+    const facultyDocs = facultyCodes.size
       ? await this.facultyModel
-          .find({ code: { $in: [...facultyCodes] }, isActive: true })
+          .find({ code: { $in: Array.from(facultyCodes) } })
           .select({ name: 1 })
           .lean()
           .exec()
       : [];
+    const departmentNames = facultyDocs
+      .map((f) => f.name?.trim())
+      .filter((n): n is string => Boolean(n));
 
     return {
-      departmentNames: faculties.map((faculty) => faculty.name),
-      facultyCodes: [...facultyCodes],
-      majorCodes: [...majorCodes],
+      departmentNames,
+      facultyCodes: Array.from(facultyCodes),
+      majorCodes: Array.from(majorCodes),
     };
   }
 }

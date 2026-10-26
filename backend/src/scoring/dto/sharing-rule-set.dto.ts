@@ -1,6 +1,31 @@
-import { ArrayUnique, IsArray, IsBoolean, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
+
+export class CollaboratorDto {
+  @IsString()
+  @IsNotEmpty()
+  code!: string;
+
+  @IsIn([1, 2, 3])
+  role!: 1 | 2 | 3;
+}
 
 export class UpdateRuleSetSharingDto {
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CollaboratorDto)
+  collaborators?: CollaboratorDto[];
+
   @IsOptional()
   @IsArray()
   @ArrayUnique()

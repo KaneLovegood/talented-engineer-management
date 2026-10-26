@@ -304,6 +304,57 @@ describe('ScoringAccess & evaluateRuleSetPermissions', () => {
       });
     });
 
+    it('evaluates permissions from allowedCoordinatorIds with roles 1, 2, and 3', () => {
+      const editor = createTestUser({
+        institutionalCode: 'GV_ED',
+        roleCodes: ['FACULTY_ADMINISTRATOR'],
+      });
+      const commenter = createTestUser({
+        institutionalCode: 'GV_CM',
+        roleCodes: ['FACULTY_ADMINISTRATOR'],
+      });
+      const viewer = createTestUser({
+        institutionalCode: 'GV_VW',
+        roleCodes: ['FACULTY_ADMINISTRATOR'],
+      });
+
+      const ruleSet = createTestRuleSet({
+        allowedCoordinatorIds: [
+          { code: 'GV_ED', role: 3 },
+          { code: 'GV_CM', role: 2 },
+          { code: 'GV_VW', role: 1 },
+        ],
+      });
+
+      expect(evaluateRuleSetPermissions(editor, ruleSet)).toEqual({
+        canEdit: true,
+        canComment: true,
+        isOwner: false,
+      });
+      expect(evaluateRuleSetPermissions(commenter, ruleSet)).toEqual({
+        canEdit: false,
+        canComment: true,
+        isOwner: false,
+      });
+      expect(evaluateRuleSetPermissions(viewer, ruleSet)).toEqual({
+        canEdit: false,
+        canComment: false,
+        isOwner: false,
+      });
+    });
+
+    it('supports legacy string IDs in allowedCoordinatorIds granting edit permission', () => {
+      const coord = createTestUser({ id: 'coord-legacy', roleCodes: ['KSTN_PROGRAM_COORDINATOR'] });
+      const ruleSet = createTestRuleSet({
+        allowedCoordinatorIds: ['coord-legacy'],
+      });
+      expect(evaluateRuleSetPermissions(coord, ruleSet)).toEqual({
+        canEdit: true,
+        canComment: true,
+        isOwner: false,
+      });
+    });
+
     it('works identically via scoringAccess.evaluateRuleSetPermissions method', () => {
       const user = createTestUser({
         institutionalCode: 'GV002',

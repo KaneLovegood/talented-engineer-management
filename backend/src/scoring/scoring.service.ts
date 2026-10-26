@@ -387,7 +387,7 @@ export class ScoringService {
   async findActiveRuleSetsForCoordinators(coordinatorIds: string[]): Promise<
     Array<{
       _id: string;
-      allowedCoordinatorIds?: string[];
+      allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
       name: string;
       entryCohortCode: string | null;
     }>
