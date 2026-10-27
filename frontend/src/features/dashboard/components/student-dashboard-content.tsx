@@ -1,27 +1,28 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BookOpen, CircleAlert, FileDown, LayoutDashboard } from 'lucide-react';
-import Link from 'next/link';
+import { CircleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Button, buttonVariants } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
+import { Button } from '@/components/ui/button';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import {
   admissionCyclesQueryOptions,
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { cn } from '@/lib/utils';
+import { myClassQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 import { StudentDashboardBanners } from './student-dashboard-banners';
 import { StudentDashboardTable } from './student-dashboard-table';
 
 export function StudentDashboardContent() {
   const { user } = useRbac();
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+
   const cyclesQuery = useQuery(admissionCyclesQueryOptions());
   const applicationsQuery = useQuery(myApplicationsQueryOptions());
+  const myClassQuery = useQuery(myClassQueryOptions(isStudent));
   const [now] = useState(() => Date.now());
 
   const cycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
@@ -41,38 +42,6 @@ export function StudentDashboardContent() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Header with Title and Quick Action Buttons */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <PageHeader
-            icon={LayoutDashboard}
-            title="Kết quả & Tiến độ xét tuyển"
-            subtitle={`Chào ${user?.name ?? 'bạn'}, theo dõi tình trạng học tập và hồ sơ xét tuyển KSTN.`}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/dashboard/achievements"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                'h-8 gap-1.5 px-3 text-xs font-medium',
-              )}
-            >
-              <BookOpen aria-hidden="true" className="size-3.5" />
-              Minh chứng
-            </Link>
-            <Link
-              href="/dashboard/cycles"
-              className={cn(
-                buttonVariants({ variant: 'navy', size: 'sm' }),
-                'h-8 gap-1.5 px-3 text-xs font-medium shadow-xs',
-              )}
-            >
-              <FileDown aria-hidden="true" className="size-3.5" />
-              Đợt xét tuyển
-              <ArrowRight aria-hidden="true" className="size-3" />
-            </Link>
-          </div>
-        </div>
-
         {/* Error Alert */}
         {hasError && (
           <div
@@ -91,6 +60,7 @@ export function StudentDashboardContent() {
               onClick={() => {
                 void cyclesQuery.refetch();
                 void applicationsQuery.refetch();
+                void myClassQuery.refetch();
               }}
             >
               Thử lại
@@ -98,8 +68,13 @@ export function StudentDashboardContent() {
           </div>
         )}
 
-        {/* 1. Feature Banners (KSTN program & Study plan shortcuts) moved to the top */}
-        <StudentDashboardBanners />
+        {/* 1. Unified Student Header, Real-time Academic Status & Shortcuts */}
+        <StudentDashboardBanners
+          activeCycles={cycles}
+          applications={applications}
+          myClassInfo={myClassQuery.data}
+          user={user}
+        />
 
         {/* 2. Main Data Table */}
         {isPending ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Calendar, GraduationCap, Mail, MapPin, Phone, Sparkles, X } from 'lucide-react';
+import { BookOpen, Calendar, GraduationCap, Mail, MapPin, Phone, X } from 'lucide-react';
 import React, { useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -49,86 +49,77 @@ export function StudentMemberDetailModal({
   }
 
   const formattedDob = formatDate(student.dateOfBirth);
-  const displayName = isCurrentUser ? 'Tôi' : student.name;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="member-modal-title"
-      className="animate-in fade-in bg-fg/45 fixed inset-0 z-50 grid place-items-center p-4 backdrop-blur-xs duration-150"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs duration-200 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <section
-        className="border-line bg-surface animate-in zoom-in-95 relative w-full max-w-lg rounded-2xl border p-6 text-left shadow-2xl duration-150 sm:p-7"
+        className="border-line bg-surface animate-in slide-in-from-bottom sm:zoom-in-95 sm:slide-in-from-bottom-0 relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-t p-5 text-left shadow-2xl duration-200 sm:max-h-[85vh] sm:rounded-2xl sm:border sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile drag handle */}
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
+
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng cửa sổ"
-          className="text-fg-subtle hover:text-fg hover:bg-surface-2 absolute top-4 right-4 grid size-8 place-items-center rounded-lg transition-colors"
+          className="text-fg-subtle hover:text-fg hover:bg-surface-2 absolute top-4 right-4 grid size-8 place-items-center rounded-full transition-colors"
         >
           <X className="size-4" />
         </button>
 
         {/* Header: Avatar & Main Identity */}
-        <div className="flex items-center gap-4 pr-8">
+        <div className="flex items-center gap-3.5 pr-8">
           <div className="relative shrink-0">
-            <StudentAvatar name={displayName} avatarUrl={student.avatarUrl} size="lg" />
-            {isCurrentUser && (
-              <span
-                title="Đây là bạn"
-                className="border-surface bg-accent text-accent-on absolute -right-1 -bottom-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold tracking-tight uppercase shadow-xs"
-              >
-                Bạn
-              </span>
-            )}
+            <StudentAvatar name={student.name} avatarUrl={student.avatarUrl} size="lg" />
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="member-modal-title" className="text-fg truncate text-lg font-bold sm:text-xl">
-                {displayName}
+              <h2
+                id="member-modal-title"
+                className="text-fg truncate text-base font-bold sm:text-xl"
+              >
+                {student.name}
               </h2>
               {isCurrentUser && (
-                <span className="bg-accent-soft text-accent inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
-                  <Sparkles className="size-3" />
-                  Chỗ ngồi của bạn
+                <span className="bg-accent/10 text-accent rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                  Hồ sơ của bạn
                 </span>
               )}
             </div>
 
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-              <span className="border-line bg-surface-2 text-fg-muted rounded-md border px-2 py-0.5 font-mono font-medium">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="border-line bg-surface-2 text-fg-muted rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium">
                 MSSV: {student.studentCode}
               </span>
               {student.className ? (
-                <span className="border-line bg-surface-2 text-fg rounded-md border px-2 py-0.5 font-medium">
+                <span className="border-line bg-surface-2 text-fg rounded-md border px-2 py-0.5 text-[11px] font-medium">
                   {student.className}
                 </span>
               ) : null}
             </div>
-            {isCurrentUser && (
-              <p className="text-fg-muted mt-1 text-xs">
-                Họ và tên trong hồ sơ: <span className="text-fg font-medium">{student.name}</span>
-              </p>
-            )}
           </div>
         </div>
 
         {/* Information Grid */}
-        <div className="border-line bg-surface-2/40 mt-6 space-y-2.5 rounded-xl border p-4 text-xs">
+        <div className="border-line bg-surface-2/40 mt-5 divide-y divide-slate-100 rounded-2xl border p-3.5 text-xs sm:p-4">
           {student.institutionalEmail ? (
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-fg-muted flex shrink-0 items-center gap-2">
-                <Mail className="text-accent size-4" />
+            <div className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-fg-muted flex items-center gap-2 font-medium">
+                <Mail className="text-accent size-4 shrink-0" />
                 Email trường:
               </span>
               <a
                 href={`mailto:${student.institutionalEmail}`}
-                className="text-accent max-w-[240px] truncate font-mono hover:underline"
+                className="text-accent font-mono break-all hover:underline sm:max-w-[260px] sm:truncate sm:text-right"
                 title="Gửi email"
               >
                 {student.institutionalEmail}
@@ -137,14 +128,14 @@ export function StudentMemberDetailModal({
           ) : null}
 
           {student.phone ? (
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-fg-muted flex shrink-0 items-center gap-2">
-                <Phone className="text-accent size-4" />
+            <div className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-fg-muted flex items-center gap-2 font-medium">
+                <Phone className="text-accent size-4 shrink-0" />
                 Số điện thoại:
               </span>
               <a
                 href={`tel:${student.phone}`}
-                className="text-fg hover:text-accent font-medium"
+                className="text-fg hover:text-accent font-medium sm:text-right"
                 title="Gọi điện"
               >
                 {student.phone}
@@ -153,9 +144,9 @@ export function StudentMemberDetailModal({
           ) : null}
 
           {formattedDob ? (
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-fg-muted flex shrink-0 items-center gap-2">
-                <Calendar className="text-fg-subtle size-4" />
+            <div className="flex items-center justify-between gap-2 py-2">
+              <span className="text-fg-muted flex items-center gap-2 font-medium">
+                <Calendar className="text-fg-subtle size-4 shrink-0" />
                 Ngày sinh:
               </span>
               <span className="text-fg font-medium">{formattedDob}</span>
@@ -163,9 +154,9 @@ export function StudentMemberDetailModal({
           ) : null}
 
           {student.placeOfBirth ? (
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-fg-muted flex shrink-0 items-center gap-2">
-                <MapPin className="text-fg-subtle size-4" />
+            <div className="flex items-center justify-between gap-2 py-2">
+              <span className="text-fg-muted flex items-center gap-2 font-medium">
+                <MapPin className="text-fg-subtle size-4 shrink-0" />
                 Quê quán:
               </span>
               <span className="text-fg text-right font-medium">{student.placeOfBirth}</span>
@@ -173,19 +164,19 @@ export function StudentMemberDetailModal({
           ) : null}
 
           {student.specialization ? (
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-fg-muted flex shrink-0 items-center gap-2">
-                <BookOpen className="text-accent size-4" />
+            <div className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-fg-muted flex items-center gap-2 font-medium">
+                <BookOpen className="text-accent size-4 shrink-0" />
                 Chuyên ngành:
               </span>
-              <span className="text-fg text-right font-medium">{student.specialization}</span>
+              <span className="text-fg font-medium sm:text-right">{student.specialization}</span>
             </div>
           ) : null}
 
           {student.cohort ? (
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-fg-muted flex shrink-0 items-center gap-2">
-                <GraduationCap className="text-fg-subtle size-4" />
+            <div className="flex items-center justify-between gap-2 py-2">
+              <span className="text-fg-muted flex items-center gap-2 font-medium">
+                <GraduationCap className="text-fg-subtle size-4 shrink-0" />
                 Khóa đào tạo:
               </span>
               <span className="text-fg font-medium">Khóa {student.cohort}</span>
@@ -194,12 +185,12 @@ export function StudentMemberDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="mt-6 flex justify-end">
+        <div className="mt-5 flex justify-end">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="h-9 px-4 text-xs font-semibold"
+            className="h-9 w-full rounded-xl px-4 text-xs font-semibold sm:w-auto"
           >
             Đóng
           </Button>

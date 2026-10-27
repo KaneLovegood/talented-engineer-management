@@ -321,96 +321,82 @@ export function DashboardSidebar({
         </div>
       </aside>
 
-      {/* Mobile Drawer Backdrop & Slide-In Sheet */}
-      <div
-        className={`fixed inset-0 z-50 transition-all duration-300 lg:hidden ${
-          isMobileOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
-        }`}
-        aria-hidden={!isMobileOpen}
-      >
-        {/* Backdrop */}
+      {/* Mobile Drawer Backdrop & Slide-In Sheet (Staff / Non-student only) */}
+      {!isStudent && (
         <div
-          onClick={closeMobileSidebar}
-          className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${
-            isMobileOpen ? 'opacity-100' : 'opacity-0'
+          className={`fixed inset-0 z-50 transition-all duration-300 lg:hidden ${
+            isMobileOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
           }`}
-        />
-
-        {/* Drawer Panel */}
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu điều hướng hệ thống"
-          className={`bg-surface absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col shadow-2xl transition-transform duration-300 ease-out ${
-            isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+          aria-hidden={!isMobileOpen}
         >
-          {/* Drawer Header */}
-          <div className="border-line flex h-16 shrink-0 items-center justify-between border-b px-4">
-            <SidebarBrand
-              homeHref="/dashboard"
-              isSidebarExpanded={true}
-              onItemClick={closeMobileSidebar}
-            />
-            <button
-              type="button"
-              onClick={closeMobileSidebar}
-              aria-label="Đóng menu"
-              className="text-fg-subtle hover:bg-surface-2 hover:text-accent focus-visible:ring-accent grid size-8 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
-            >
-              <X className="size-5" />
-            </button>
-          </div>
+          {/* Backdrop */}
+          <div
+            onClick={closeMobileSidebar}
+            className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${
+              isMobileOpen ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
 
-          {/* Drawer Navigation List */}
-          <div className="flex-1 scrollbar-thin space-y-3.5 overflow-y-auto p-3">
-            {isStudent ? (
-              <div className="space-y-1">
-                {permittedStudentItems.map((item) => (
-                  <StudentNavItem
-                    key={item.href}
-                    item={item}
-                    pathname={pathname}
-                    isSidebarExpanded={true}
-                    onClick={closeMobileSidebar}
-                  />
-                ))}
-              </div>
-            ) : (
-              <>
-                {filteredGroups.map((group) => (
-                  <StaffGroupSection
-                    key={group.id}
-                    group={group}
-                    isOpen={openGroups[group.id] ?? true}
-                    onToggle={() => toggleGroup(group.id)}
-                    pathname={pathname}
-                    onItemClick={closeMobileSidebar}
-                  />
-                ))}
-              </>
-            )}
-          </div>
-
-          {/* Drawer Footer */}
-          <div className="border-line border-t p-3">
-            {onLogout ? (
+          {/* Drawer Panel */}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu điều hướng hệ thống"
+            className={`bg-surface absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col shadow-2xl transition-transform duration-300 ease-out ${
+              isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
+          >
+            {/* Drawer Header */}
+            <div className="border-line flex h-16 shrink-0 items-center justify-between border-b px-4">
+              <SidebarBrand
+                homeHref="/dashboard"
+                isSidebarExpanded={true}
+                onItemClick={closeMobileSidebar}
+              />
               <button
                 type="button"
-                disabled={isLoggingOut}
-                onClick={() => {
-                  closeMobileSidebar();
-                  void onLogout();
-                }}
-                className="text-danger hover:bg-danger-soft/50 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+                onClick={closeMobileSidebar}
+                aria-label="Đóng menu"
+                className="text-fg-subtle hover:bg-surface-2 hover:text-accent focus-visible:ring-accent grid size-8 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
               >
-                <LogOut className="size-4" />
-                <span>Đăng xuất</span>
+                <X className="size-5" />
               </button>
-            ) : null}
+            </div>
+
+            {/* Drawer Navigation List */}
+            <div className="flex-1 scrollbar-thin space-y-3.5 overflow-y-auto p-3">
+              {filteredGroups.map((group) => (
+                <StaffGroupSection
+                  key={group.id}
+                  group={group}
+                  isOpen={openGroups[group.id] ?? true}
+                  onToggle={() => toggleGroup(group.id)}
+                  pathname={pathname}
+                  onItemClick={closeMobileSidebar}
+                />
+              ))}
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="border-line border-t p-3">
+              {onLogout ? (
+                <button
+                  type="button"
+                  disabled={isLoggingOut}
+                  onClick={() => {
+                    closeMobileSidebar();
+                    void onLogout();
+                  }}
+                  className="text-danger hover:bg-danger-soft/50 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+                >
+                  <LogOut className="size-4" />
+                  <span>Đăng xuất</span>
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

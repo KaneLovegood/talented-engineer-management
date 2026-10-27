@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { GraduationCap, Info, LayoutGrid, List, Search, Users, UsersRound } from 'lucide-react';
+import { GraduationCap, Info, LayoutGrid, List, Search, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -95,35 +95,14 @@ export function StudentMyClassView() {
         {myClass && enrolledProgram ? (
           <div className="space-y-6">
             {/* Class Members Section */}
-            <section aria-labelledby="classmates-list-title" className="space-y-4">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="bg-surface-2 text-accent flex size-9 items-center justify-center rounded-xl">
-                    <Users aria-hidden="true" className="size-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 id="classmates-list-title" className="text-fg text-base font-bold">
-                        Danh sách thành viên lớp
-                      </h3>
-                      {pagination?.total !== undefined ? (
-                        <span className="bg-accent-soft text-accent rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums">
-                          {pagination.total} thành viên
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-fg-muted text-xs">
-                      Bạn học cùng sinh hoạt trong {myClass.name}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                  {/* View Mode Toggle */}
+            <section aria-label="Thành viên lớp học" className="space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                {/* View Mode Toggle - Centered and stretched across on mobile */}
+                <div className="w-full sm:w-auto">
                   <div
                     role="tablist"
                     aria-label="Chế độ xem lớp học"
-                    className="border-line bg-surface-2/60 flex items-center rounded-lg border p-0.5 text-xs"
+                    className="border-line bg-surface-2/80 grid w-full grid-cols-2 items-center rounded-xl border p-1 text-xs shadow-2xs sm:inline-flex sm:w-auto"
                   >
                     <button
                       type="button"
@@ -131,14 +110,14 @@ export function StudentMyClassView() {
                       aria-selected={viewMode === 'classroom'}
                       onClick={() => setViewMode('classroom')}
                       className={cn(
-                        'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all',
+                        'flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition-all sm:px-4 sm:py-1.5',
                         viewMode === 'classroom'
                           ? 'border-line/60 bg-surface text-accent shadow-xs'
                           : 'text-fg-muted hover:text-fg',
                       )}
                     >
                       <LayoutGrid className="size-3.5" />
-                      Sơ đồ lớp học
+                      <span>Sơ đồ lớp học</span>
                     </button>
                     <button
                       type="button"
@@ -146,46 +125,46 @@ export function StudentMyClassView() {
                       aria-selected={viewMode === 'list'}
                       onClick={() => setViewMode('list')}
                       className={cn(
-                        'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all',
+                        'flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition-all sm:px-4 sm:py-1.5',
                         viewMode === 'list'
                           ? 'border-line/60 bg-surface text-accent shadow-xs'
                           : 'text-fg-muted hover:text-fg',
                       )}
                     >
                       <List className="size-3.5" />
-                      Danh sách
+                      <span>Danh sách</span>
                     </button>
                   </div>
-
-                  {/* Search Form */}
-                  <form
-                    onSubmit={handleSearch}
-                    className="flex flex-1 items-center gap-2 sm:w-auto"
-                    role="search"
-                  >
-                    <div className="relative w-full sm:w-64">
-                      <Search
-                        aria-hidden="true"
-                        className="text-fg-subtle pointer-events-none absolute top-2.5 left-3 size-4"
-                      />
-                      <input
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Tìm theo tên hoặc MSSV..."
-                        aria-label="Tìm bạn cùng lớp"
-                        className="border-line bg-surface focus:border-accent text-fg h-9 w-full rounded-lg border pr-3 pl-9 text-xs focus:outline-none"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      className="h-9 shrink-0 gap-1.5 px-3.5 text-xs font-semibold"
-                    >
-                      Tìm kiếm
-                    </Button>
-                  </form>
                 </div>
+
+                {/* Search Form */}
+                <form
+                  onSubmit={handleSearch}
+                  className="flex items-center gap-2 sm:w-auto"
+                  role="search"
+                >
+                  <div className="relative w-full sm:w-64">
+                    <Search
+                      aria-hidden="true"
+                      className="text-fg-subtle pointer-events-none absolute top-2.5 left-3 size-4"
+                    />
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Tìm theo tên hoặc MSSV..."
+                      aria-label="Tìm bạn cùng lớp"
+                      className="border-line bg-surface focus:border-accent text-fg h-9 w-full rounded-lg border pr-3 pl-9 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="h-9 shrink-0 gap-1.5 px-3.5 text-xs font-semibold"
+                  >
+                    Tìm kiếm
+                  </Button>
+                </form>
               </div>
 
               {/* Members Content: Classroom Diagram vs Traditional List */}
@@ -199,6 +178,10 @@ export function StudentMyClassView() {
                   currentUserId={user?.id}
                   currentUserCode={user?.institutionalCode}
                   currentUserEmail={user?.email}
+                  homeroomTeacherName={
+                    (myClass as { homeroomTeacherName?: string | null })?.homeroomTeacherName ??
+                    null
+                  }
                 />
               ) : (
                 <StudentClassMembersTable

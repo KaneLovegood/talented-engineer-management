@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, Eye, FileCheck2, FileText, FileUser } from 'lucide-react';
+import { Clock, Eye, FileCheck2, FileText, FileUser, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -194,17 +194,20 @@ export function StudentApplicationsView() {
         <PageHeader
           icon={FileUser}
           title="Hồ sơ xét tuyển"
-          subtitle="Theo dõi chi tiết các hồ sơ đăng ký chương trình Kỹ sư tài năng, tiến độ thẩm định minh chứng và điểm số đánh giá từ Hội đồng."
+          subtitle="Theo dõi chi tiết các hồ sơ của bạn."
           actions={
-            <Link
-              href="/dashboard/cycles"
+            <Button
+              nativeButton={false}
+              render={<Link href="/dashboard/cycles" />}
               title="Nộp hồ sơ xét tuyển mới"
               aria-label="Nộp hồ sơ xét tuyển mới"
-              className="text-accent hover:text-accent-strong inline-flex items-center gap-1.5 text-xs font-semibold transition-colors hover:underline"
+              className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold text-white shadow-xs transition-all active:scale-95 sm:h-9 sm:rounded-lg sm:px-3.5 sm:active:scale-[0.98]"
             >
-              <FileCheck2 className="size-4" />
-              <span>Nộp hồ sơ xét tuyển mới</span>
-            </Link>
+              <Plus className="size-3.5 sm:hidden" />
+              <FileCheck2 className="hidden size-4 sm:inline" />
+              <span className="sm:hidden">Nộp hồ sơ</span>
+              <span className="hidden sm:inline">Nộp hồ sơ xét tuyển mới</span>
+            </Button>
           }
         />
 
@@ -341,12 +344,12 @@ export function StudentApplicationsView() {
                                   className="inline-flex items-center justify-end gap-1"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <SimpleTooltip content="Tiếp tục nộp hồ sơ">
+                                  <SimpleTooltip content="Xem hồ sơ">
                                     <button
                                       type="button"
                                       onClick={handleContinue}
-                                      title="Tiếp tục nộp hồ sơ"
-                                      aria-label="Tiếp tục nộp hồ sơ"
+                                      title="Xem hồ sơ"
+                                      aria-label="Xem hồ sơ"
                                       className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
                                     >
                                       <Eye className="size-4" />
@@ -398,7 +401,7 @@ export function StudentApplicationsView() {
               </div>
 
               {/* Mobile Cards View */}
-              <div className="space-y-2.5 md:hidden">
+              <div className="space-y-3 md:hidden">
                 {isPendingApps ? (
                   <div className="space-y-3 p-4">
                     {[1, 2, 3].map((i) => (

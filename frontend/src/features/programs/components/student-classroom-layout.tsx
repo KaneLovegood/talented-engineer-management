@@ -13,6 +13,7 @@ export interface StudentClassroomLayoutProps {
   currentUserCode?: string | null;
   currentUserEmail?: string | null;
   currentUserId?: string | null;
+  homeroomTeacherName?: string | null;
   students: ClassStudent[];
 }
 
@@ -22,6 +23,7 @@ export function StudentClassroomLayout({
   currentUserCode,
   currentUserEmail,
   currentUserId,
+  homeroomTeacherName,
   students,
 }: StudentClassroomLayoutProps) {
   const [selectedStudent, setSelectedStudent] = useState<{
@@ -56,41 +58,41 @@ export function StudentClassroomLayout({
 
   return (
     <div className="space-y-6">
-      {/* Classroom Container */}
-      <div className="border-line bg-surface-2/20 relative rounded-3xl border p-5 shadow-xs sm:p-7">
-        {/* Lecturer Desk (Bàn Giảng Viên ở giữa) */}
-        <div className="mb-7 flex justify-center">
-          <div className="border-line bg-surface flex items-center gap-3.5 rounded-2xl border px-6 py-3.5 shadow-xs transition-all">
-            <div className="bg-accent-soft text-accent grid size-10 place-items-center rounded-xl font-bold">
-              <GraduationCap className="size-5" />
+      {/* Front of Classroom: GVCN & Lecturer Desk */}
+      <div className="flex justify-center">
+        <div className="border-line bg-surface flex items-center gap-3.5 rounded-2xl border px-5 py-3 shadow-2xs transition-all hover:shadow-xs">
+          <div className="bg-accent/10 text-accent grid size-9.5 shrink-0 place-items-center rounded-xl font-bold">
+            <GraduationCap className="size-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h4 className="text-fg text-sm font-bold">
+                GVCN: {homeroomTeacherName || 'Chưa có thông tin'}
+              </h4>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-fg text-sm font-bold">Bàn Giảng Viên</h4>
-                <span className="bg-accent-soft text-accent rounded-full px-2 py-0.5 text-[10px] font-semibold">
-                  Khu vực bục giảng
-                </span>
-              </div>
-              <p className="text-fg-muted text-xs">Giảng viên / Cố vấn học tập phụ trách lớp</p>
-            </div>
+            <p className="text-fg-muted text-xs">
+              {homeroomTeacherName
+                ? 'Giáo viên chủ nhiệm phụ trách lớp'
+                : 'Chưa có thông tin giáo viên chủ nhiệm'}
+            </p>
           </div>
         </div>
+      </div>
 
-        {/* Grid of 2-seat desks (Sơ đồ các bàn 2 sinh viên) */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {desks.map((desk) => (
-            <StudentClassroomDesk
-              key={desk.deskNumber}
-              deskNumber={desk.deskNumber}
-              leftStudent={desk.left}
-              rightStudent={desk.right}
-              currentUserId={currentUserId}
-              currentUserCode={currentUserCode}
-              currentUserEmail={currentUserEmail}
-              onSelectStudent={handleSelectStudent}
-            />
-          ))}
-        </div>
+      {/* Grid of 2-seat desks (Sơ đồ các bàn 2 sinh viên) */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {desks.map((desk) => (
+          <StudentClassroomDesk
+            key={desk.deskNumber}
+            deskNumber={desk.deskNumber}
+            leftStudent={desk.left}
+            rightStudent={desk.right}
+            currentUserId={currentUserId}
+            currentUserCode={currentUserCode}
+            currentUserEmail={currentUserEmail}
+            onSelectStudent={handleSelectStudent}
+          />
+        ))}
       </div>
 
       {/* Detail Modal */}
