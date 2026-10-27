@@ -6,12 +6,14 @@ import React, { useState } from 'react';
 import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 
 interface SidebarBrandProps {
+  compactOnMobile?: boolean;
   homeHref: string;
   isSidebarExpanded?: boolean;
   onItemClick?: () => void;
 }
 
 export function SidebarBrand({
+  compactOnMobile = false,
   homeHref,
   isSidebarExpanded = true,
   onItemClick,
@@ -48,12 +50,29 @@ export function SidebarBrand({
       className="focus-visible:ring-accent/40 flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
       title={config.systemName || 'IUH - KSTN Management'}
     >
-      <img
-        src={logoSrc}
-        onError={() => setLogoError(true)}
-        alt={config.systemName || 'Logo IUH'}
-        className="h-9 w-auto max-w-[170px] object-contain"
-      />
+      {compactOnMobile ? (
+        <>
+          <img
+            src={faviconSrc}
+            onError={() => setFaviconError(true)}
+            alt={config.shortName || 'Logo'}
+            className="size-8 shrink-0 object-contain sm:hidden"
+          />
+          <img
+            src={logoSrc}
+            onError={() => setLogoError(true)}
+            alt={config.systemName || 'Logo IUH'}
+            className="hidden h-9 w-auto max-w-[170px] shrink-0 object-contain sm:block"
+          />
+        </>
+      ) : (
+        <img
+          src={logoSrc}
+          onError={() => setLogoError(true)}
+          alt={config.systemName || 'Logo IUH'}
+          className="h-8 w-auto max-w-[155px] object-contain sm:h-9 sm:max-w-[170px]"
+        />
+      )}
     </Link>
   );
 }

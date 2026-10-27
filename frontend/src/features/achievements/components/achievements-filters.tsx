@@ -63,67 +63,69 @@ export function AchievementsFilters({
 }: AchievementsFiltersProps) {
   return (
     <>
-      {/* Header row: Title & Actions */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Search input */}
-          <div className="relative w-48 sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm thành tích, đơn vị..."
-              className="h-9 w-full rounded-[9px] border border-[#E4E8EF] bg-white pr-7 pl-8.5 text-xs font-medium text-slate-700 shadow-xs transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:text-slate-600"
-                title="Xóa tìm kiếm"
-              >
-                <X className="size-3" />
-              </button>
-            )}
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsFilterOpen((prev) => !prev)}
-            className={cn(
-              'h-9 gap-1.5 rounded-[9px] border-[#E4E8EF] text-xs font-semibold shadow-xs transition-colors',
-              isFilterOpen || activeFiltersCount > 0
-                ? 'border-blue-500/40 bg-blue-50 text-blue-600 hover:bg-blue-100/60'
-                : 'bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
-            )}
-          >
-            <Filter className="size-3.5" />
-            <span>Bộ lọc</span>
-            {activeFiltersCount > 0 && (
-              <span className="flex size-4.5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
-                {activeFiltersCount}
-              </span>
-            )}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isFetching}
-            onClick={onRefetchAll}
-            className="h-9 gap-1.5 rounded-[9px] border-[#E4E8EF] bg-white text-xs font-semibold text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50"
-          >
-            <RefreshCw
-              aria-hidden="true"
-              className={cn('size-3.5', isFetching && 'animate-spin text-blue-600')}
-            />
-            <span>Làm mới</span>
-          </Button>
+      {/* Header row: Search, Filter & Refresh in one responsive row */}
+      <div className="mb-3 flex items-center gap-2">
+        {/* Search input: flex-1 to occupy all available space */}
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm thành tích, đơn vị..."
+            className="h-9 w-full rounded-xl border border-slate-200 bg-white pr-7 pl-8.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:text-slate-600"
+              title="Xóa tìm kiếm"
+            >
+              <X className="size-3" />
+            </button>
+          )}
         </div>
+
+        {/* Filter button */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setIsFilterOpen((prev) => !prev)}
+          className={cn(
+            'h-9 shrink-0 gap-1.5 rounded-xl border-slate-200 px-3 text-xs font-semibold shadow-2xs transition-colors',
+            isFilterOpen || activeFiltersCount > 0
+              ? 'border-blue-500/40 bg-blue-50 text-blue-600 hover:bg-blue-100/60'
+              : 'bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+          )}
+        >
+          <Filter className="size-3.5" />
+          <span>Bộ lọc</span>
+          {activeFiltersCount > 0 && (
+            <span className="flex size-4.5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
+              {activeFiltersCount}
+            </span>
+          )}
+        </Button>
+
+        {/* Refresh button: icon-only on mobile, icon + text on sm+ */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isFetching}
+          onClick={onRefetchAll}
+          title="Làm mới dữ liệu"
+          aria-label="Làm mới dữ liệu"
+          className="h-9 shrink-0 gap-1.5 rounded-xl border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50 sm:px-3"
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={cn('size-3.5', isFetching && 'animate-spin text-blue-600')}
+          />
+          <span className="hidden sm:inline">Làm mới</span>
+        </Button>
       </div>
 
       {/* Active Filter Chips */}
@@ -224,7 +226,7 @@ export function AchievementsFilters({
 
       {/* Collapsible Modern Filter Panel */}
       {isFilterOpen && (
-        <div className="animate-in fade-in mb-4 rounded-[14px] border border-[#E4E8EF] bg-white p-3.5 shadow-xs duration-150 sm:p-4">
+        <div className="animate-in fade-in mb-4 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs duration-150 sm:p-4">
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {/* 1. Loại thành tích */}
             <div>
@@ -236,7 +238,7 @@ export function AchievementsFilters({
                 <select
                   value={typeFilter}
                   onChange={(event) => setTypeFilter(event.target.value)}
-                  className="h-10 w-full cursor-pointer appearance-none truncate rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                  className="h-10 w-full cursor-pointer appearance-none truncate rounded-xl border border-slate-200 bg-slate-50/80 pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                 >
                   <option value="ALL">Tất cả loại thành tích</option>
                   {allAchievementTypes.map((type) => (
@@ -259,7 +261,7 @@ export function AchievementsFilters({
                 <select
                   value={yearFilter}
                   onChange={(event) => setYearFilter(event.target.value)}
-                  className="h-10 w-full cursor-pointer appearance-none truncate rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                  className="h-10 w-full cursor-pointer appearance-none truncate rounded-xl border border-slate-200 bg-slate-50/80 pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                 >
                   <option value="ALL">Tất cả các năm</option>
                   <option value="1">Năm 1</option>
@@ -282,7 +284,7 @@ export function AchievementsFilters({
                 <select
                   value={evidenceFilter}
                   onChange={(event) => setEvidenceFilter(event.target.value)}
-                  className="h-10 w-full cursor-pointer appearance-none truncate rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                  className="h-10 w-full cursor-pointer appearance-none truncate rounded-xl border border-slate-200 bg-slate-50/80 pr-8 pl-3 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                 >
                   <option value="ALL">Tất cả</option>
                   <option value="HAS_EVIDENCE">Có tệp đính kèm</option>
@@ -302,7 +304,7 @@ export function AchievementsFilters({
                 value={issuedFrom}
                 onChange={(val) => setIssuedFrom(val)}
                 placeholder="dd/mm/yyyy"
-                className="!h-10 !rounded-[9px] !border-[#E4E8EF] !bg-[#F6F8FB] !pl-3 text-xs font-medium !text-slate-700 hover:!border-slate-300 focus:!border-blue-500 focus:!bg-white focus:!ring-2 focus:!ring-blue-500/20 sm:text-sm"
+                className="!h-10 !rounded-xl !border-slate-200 !bg-slate-50/80 !pl-3 text-xs font-medium !text-slate-700 hover:!border-slate-300 focus:!border-blue-500 focus:!bg-white focus:!ring-2 focus:!ring-blue-500/20 sm:text-sm"
               />
             </div>
 
@@ -316,7 +318,7 @@ export function AchievementsFilters({
                 value={issuedTo}
                 onChange={(val) => setIssuedTo(val)}
                 placeholder="dd/mm/yyyy"
-                className="!h-10 !rounded-[9px] !border-[#E4E8EF] !bg-[#F6F8FB] !pl-3 text-xs font-medium !text-slate-700 hover:!border-slate-300 focus:!border-blue-500 focus:!bg-white focus:!ring-2 focus:!ring-blue-500/20 sm:text-sm"
+                className="!h-10 !rounded-xl !border-slate-200 !bg-slate-50/80 !pl-3 text-xs font-medium !text-slate-700 hover:!border-slate-300 focus:!border-blue-500 focus:!bg-white focus:!ring-2 focus:!ring-blue-500/20 sm:text-sm"
               />
             </div>
           </div>
@@ -334,7 +336,7 @@ export function AchievementsFilters({
                 variant="ghost"
                 size="sm"
                 onClick={onResetFilters}
-                className="h-8 gap-1.5 rounded-[7px] text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                className="h-8 gap-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
               >
                 <RotateCcw className="size-3.5" />
                 <span>Đặt lại bộ lọc</span>

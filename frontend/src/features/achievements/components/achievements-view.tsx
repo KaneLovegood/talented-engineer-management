@@ -219,7 +219,7 @@ export function AchievementsView() {
         <PageHeader
           icon={FileBadge}
           title="Quản lý thành tích cá nhân"
-          subtitle="Xem, chỉnh sửa, xóa và quản lý các thành tích học thuật của bạn."
+          subtitle="Quản lý các thành tích bạn đã tải lên."
           actions={
             canCreateAchievement ? (
               <Button
@@ -227,7 +227,7 @@ export function AchievementsView() {
                 render={<Link href="/dashboard/achievements/declare" />}
                 title="Khai báo thành tích mới"
                 aria-label="Khai báo thành tích mới"
-                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
+                className="bg-accent hover:bg-accent-strong flex h-9.5 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-all active:scale-[0.99] sm:h-8 sm:w-auto sm:rounded-lg sm:px-3"
               >
                 <Plus className="size-3.5" />
                 <span>Khai báo thành tích</span>

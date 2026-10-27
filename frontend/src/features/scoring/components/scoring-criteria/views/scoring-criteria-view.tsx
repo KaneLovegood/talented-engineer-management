@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Info,
   KeyRound,
+  Languages,
   LoaderCircle,
   MessageSquare,
   MoreHorizontal,
@@ -30,7 +31,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import {
   DropdownMenu,
@@ -82,6 +83,7 @@ import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionDetailDrawer } from '../criterion/scoring-criterion-detail-drawer';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
+import { EnglishBenchmarkModal } from '../dialogs/english-benchmark-modal';
 import { RequestAccessDialog } from '../dialogs/request-access-dialog';
 import { ScoringRuleSetShareModal } from '../dialogs/scoring-rule-set-share-modal';
 import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
@@ -132,6 +134,7 @@ function EvaluationCriteriaManageView({
   const [showReuseLibrary, setShowReuseLibrary] = useState(false);
   const [showTemplateDesigner, setShowTemplateDesigner] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [showEnglishBenchmarkModal, setShowEnglishBenchmarkModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isSavingRuleSet, setIsSavingRuleSet] = useState(false);
   const [showCloneConfirmModal, setShowCloneConfirmModal] = useState(false);
@@ -744,84 +747,71 @@ function EvaluationCriteriaManageView({
                   </Button>
                 ) : null
               ) : null}
-              {!isSystemTemplate && (
-                <>
-                  {isManageable && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      title="Mở khóa các trường thông tin để chỉnh sửa bộ tiêu chí"
-                      onClick={() => setIsEditing(true)}
-                      className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
-                    >
-                      <Pencil aria-hidden="true" className="size-4 shrink-0" />
+              {!isSystemTemplate && isManageable && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    type="button"
+                    aria-label="Thao tác"
+                    title="Thao tác"
+                    className={buttonVariants({
+                      variant: 'outline',
+                      size: 'sm',
+                      className:
+                        'flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50',
+                    })}
+                  >
+                    <MoreHorizontal className="size-3.5 text-slate-500" />
+                    <span>Thao tác</span>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="bottom" align="end" className="min-w-[200px]">
+                    <DropdownMenuItem disabled={isBusy} onClick={() => setIsEditing(true)}>
+                      <Pencil className="size-4" aria-hidden="true" />
                       <span>Chỉnh sửa</span>
-                    </Button>
-                  )}
+                    </DropdownMenuItem>
 
-                  {Boolean(selectedVersion) && isManageable && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        type="button"
-                        aria-label="Thao tác khác"
-                        title="Thao tác khác"
-                        className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
+                    {selectedVersion && (
+                      <DropdownMenuItem disabled={isBusy} onClick={() => clone(selectedVersion.id)}>
+                        <Copy className="size-4" aria-hidden="true" />
+                        <span>Tạo phiên bản mới</span>
+                      </DropdownMenuItem>
+                    )}
+
+                    {selectedVersion && <DropdownMenuSeparator />}
+
+                    {selectedVersion?.status === 'PUBLISHED' ? (
+                      selectedVersion.isActive !== false ? (
+                        <DropdownMenuItem
+                          disabled={isBusy}
+                          onClick={() => setShowDeactivateVersionConfirm(true)}
+                          className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+                        >
+                          <Power className="size-4 text-rose-600" aria-hidden="true" />
+                          <span>Dừng phiên bản</span>
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem
+                          disabled={isBusy}
+                          onClick={() => setShowActivateVersionConfirm(true)}
+                          className="text-emerald-600 focus:bg-emerald-50 focus:text-emerald-700"
+                        >
+                          <RotateCcw className="size-4 text-emerald-600" aria-hidden="true" />
+                          <span>Kích hoạt lại</span>
+                        </DropdownMenuItem>
+                      )
+                    ) : null}
+
+                    {selectedVersion && (
+                      <DropdownMenuItem
+                        disabled={isBusy}
+                        onClick={() => setShowDeleteVersionConfirm(true)}
+                        className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
                       >
-                        <MoreHorizontal className="size-3.5 text-slate-500" />
-                        <span>Thao tác</span>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent side="bottom" align="end" className="min-w-[200px]">
-                        {selectedVersion && isManageable && (
-                          <DropdownMenuItem
-                            disabled={isBusy}
-                            onClick={() => clone(selectedVersion.id)}
-                          >
-                            <Copy className="size-4" aria-hidden="true" />
-                            <span>Tạo phiên bản mới</span>
-                          </DropdownMenuItem>
-                        )}
-
-                        {selectedVersion && isManageable && <DropdownMenuSeparator />}
-
-                        {selectedVersion?.status === 'PUBLISHED' && isManageable ? (
-                          selectedVersion.isActive !== false ? (
-                            <DropdownMenuItem
-                              disabled={isBusy}
-                              onClick={() => setShowDeactivateVersionConfirm(true)}
-                              className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
-                            >
-                              <Power className="size-4 text-rose-600" aria-hidden="true" />
-                              <span>Dừng phiên bản</span>
-                            </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem
-                              disabled={isBusy}
-                              onClick={() => setShowActivateVersionConfirm(true)}
-                              className="text-emerald-600 focus:bg-emerald-50 focus:text-emerald-700"
-                            >
-                              <RotateCcw className="size-4 text-emerald-600" aria-hidden="true" />
-                              <span>Kích hoạt lại</span>
-                            </DropdownMenuItem>
-                          )
-                        ) : null}
-
-                        {selectedVersion && isManageable && (
-                          <DropdownMenuItem
-                            disabled={isBusy}
-                            onClick={() => setShowDeleteVersionConfirm(true)}
-                            className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
-                          >
-                            <Trash2 className="size-4 text-rose-600" aria-hidden="true" />
-                            <span>
-                              {versions.length <= 1 ? 'Xóa bộ tiêu chí' : 'Xóa phiên bản'}
-                            </span>
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </>
+                        <Trash2 className="size-4 text-rose-600" aria-hidden="true" />
+                        <span>{versions.length <= 1 ? 'Xóa bộ tiêu chí' : 'Xóa phiên bản'}</span>
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           )
@@ -924,6 +914,17 @@ function EvaluationCriteriaManageView({
               </div>
               {isEditable || (isDraft && isManageable) || (isManageable && selectedRuleSet) ? (
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowEnglishBenchmarkModal(true)}
+                    title="Xem bảng quy chuẩn mức điểm tiếng Anh theo CEFR"
+                    className="flex items-center gap-1.5 rounded-lg border-blue-200 bg-white text-blue-700 shadow-2xs hover:bg-blue-50 hover:text-blue-800"
+                  >
+                    <Languages aria-hidden="true" className="size-4 shrink-0 text-blue-600" />
+                    <span>Chuẩn tiếng Anh</span>
+                  </Button>
                   {isEditable ? (
                     <>
                       <Button
@@ -1295,6 +1296,10 @@ function EvaluationCriteriaManageView({
           />
         </>
       )}
+      <EnglishBenchmarkModal
+        isOpen={showEnglishBenchmarkModal}
+        onClose={() => setShowEnglishBenchmarkModal(false)}
+      />
     </Page>
   );
 }

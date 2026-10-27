@@ -1,9 +1,16 @@
 'use client';
 
-import { BookmarkPlus, Eye, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import { BookmarkPlus, Eye, Languages, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import React from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export interface CriterionFormHeaderProps {
   ruleSetName?: string;
@@ -15,6 +22,7 @@ export interface CriterionFormHeaderProps {
   onOpenTemplatePicker: () => void;
   onSaveAsTemplate: () => void;
   onOpenPreview: () => void;
+  onOpenEnglishBenchmark?: () => void;
   onClose: () => void;
   onSubmit: (e?: React.FormEvent | React.MouseEvent) => void;
   onDelete?: () => void;
@@ -37,6 +45,7 @@ export function CriterionFormHeader({
   maxScore,
   onClose,
   onDelete,
+  onOpenEnglishBenchmark,
   onOpenPreview,
   onOpenTemplatePicker,
   onSaveAsTemplate,
@@ -46,31 +55,6 @@ export function CriterionFormHeader({
   versionNumber,
   weight,
 }: CriterionFormHeaderProps) {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isMenuOpen) {
-      return;
-    }
-    const handlePointerDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsMenuOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isMenuOpen]);
-
   const effectiveMaxScore = hasMaxScoreCap ? (maxScore ?? 0) : (calculatedTheoreticalMax ?? 0);
 
   return (
@@ -132,107 +116,79 @@ export function CriterionFormHeader({
             <span className="font-mono font-bold text-slate-900">{effectiveMaxScore}</span>
           </div>
 
-          {/* Menu thao tác grouping Xem mẫu, Lưu mẫu, Xem thử, Xóa */}
-          <div className="relative" ref={menuRef}>
-            <button
+          {onOpenEnglishBenchmark && (
+            <Button
               type="button"
-              onClick={() => setIsMenuOpen((prev) => !prev)}
-              aria-expanded={isMenuOpen}
-              aria-haspopup="true"
-              title="Menu thao tác"
+              variant="outline"
+              size="sm"
+              onClick={onOpenEnglishBenchmark}
+              title="Xem bảng quy chuẩn mức điểm tiếng Anh theo CEFR"
+              className="hidden h-8 items-center gap-1.5 rounded-lg border-blue-200 bg-blue-50/40 px-2.5 text-xs font-semibold text-blue-700 shadow-2xs hover:bg-blue-100/60 sm:flex"
+            >
+              <Languages className="size-3.5 text-blue-600" />
+              <span>Chuẩn tiếng Anh</span>
+            </Button>
+          )}
+
+          {/* Menu thao tác grouping Xem mẫu, Lưu mẫu, Xem thử, Xóa */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              type="button"
               aria-label="Menu thao tác"
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
+              title="Menu thao tác"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
             >
               <MoreHorizontal className="size-3.5 text-slate-500" />
               <span>Thao tác</span>
-            </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="bottom" align="end" className="min-w-[180px] p-1.5">
+              <DropdownMenuItem onClick={onOpenTemplatePicker}>
+                <Sparkles className="size-4 text-amber-500" />
+                <span>Áp dụng mẫu</span>
+              </DropdownMenuItem>
 
-            {isMenuOpen && (
-              <div
-                role="menu"
-                className="border-line animate-in fade-in zoom-in-95 absolute top-full right-0 z-50 mt-1.5 w-44 rounded-xl border bg-white p-1.5 shadow-lg"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    onOpenTemplatePicker();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <Sparkles className="size-4 text-amber-500" />
-                  <span>Áp dụng mẫu</span>
-                </button>
+              {canCreateTemplate && (
+                <DropdownMenuItem disabled={isSavingTemplate} onClick={onSaveAsTemplate}>
+                  <BookmarkPlus className="size-4 text-slate-600" />
+                  <span>Lưu làm mẫu</span>
+                </DropdownMenuItem>
+              )}
 
-                {canCreateTemplate && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={isSavingTemplate}
-                    onClick={() => {
-                      setIsMenuOpen(false);
-                      onSaveAsTemplate();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
+              <DropdownMenuItem onClick={onOpenPreview}>
+                <Eye className="size-4 text-slate-600" />
+                <span>Xem thử</span>
+              </DropdownMenuItem>
+
+              {onOpenEnglishBenchmark && (
+                <DropdownMenuItem onClick={onOpenEnglishBenchmark}>
+                  <Languages className="size-4 text-blue-600" />
+                  <span>Chuẩn tiếng Anh</span>
+                </DropdownMenuItem>
+              )}
+
+              {isEditing && onDelete && (
+                <>
+                  <div className="my-1 border-t border-slate-100" />
+                  <DropdownMenuItem
+                    destructive
+                    disabled={isSubmitting}
+                    onClick={onDelete}
+                    className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                   >
-                    <BookmarkPlus className="size-4 text-slate-600" />
-                    <span>Lưu làm mẫu</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    onOpenPreview();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <Eye className="size-4 text-slate-600" />
-                  <span>Xem thử</span>
-                </button>
-
-                {isEditing && onDelete && (
-                  <>
-                    <div className="my-1 border-t border-slate-100" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        onDelete();
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
-                    >
-                      <Trash2 className="size-4 text-rose-500" />
-                      <span>Xóa tiêu chí</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {isEditing && onDelete && (
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={isSubmitting}
-              title="Xóa tiêu chí"
-              aria-label="Xóa tiêu chí"
-              className="flex size-9 items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 active:scale-98 disabled:opacity-50"
-            >
-              <Trash2 className="size-4.5" />
-            </button>
-          )}
+                    <Trash2 className="size-4 text-rose-500" />
+                    <span>Xóa tiêu chí</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <div className="mx-0.5 h-5 w-px bg-slate-200" />
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onClose}
             disabled={isSubmitting}
             title="Huỷ"
@@ -240,10 +196,11 @@ export function CriterionFormHeader({
             className="flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 active:scale-98 disabled:opacity-50"
           >
             Huỷ
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            size="sm"
             onClick={onSubmit}
             disabled={isSubmitting || (isEditing && !isDirty)}
             title={isEditing && !isDirty ? 'Hiện chưa có thay đổi' : 'Lưu'}
@@ -251,7 +208,7 @@ export function CriterionFormHeader({
             className="bg-accent hover:bg-accent-strong flex h-8 items-center justify-center rounded-lg px-3.5 text-xs font-semibold text-white shadow-2xs transition active:scale-98 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Lưu
-          </button>
+          </Button>
         </div>
       </div>
     </div>

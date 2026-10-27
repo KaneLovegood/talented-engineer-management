@@ -514,7 +514,7 @@ describe('ProgramClassesService', () => {
       enrollmentId: 'enrollment-1',
       program: { id: '01991f90-5f6b-7000-8000-000000000001', name: 'Ky su tai nang K18' },
     });
-    expect(result.class).not.toHaveProperty('capacity');
+    expect(result.class).toHaveProperty('capacity', 40);
     expect(result.program).not.toHaveProperty('facultyCode');
   });
 
@@ -579,6 +579,7 @@ describe('ProgramClassesService', () => {
     const result = await service.getMyClass(student);
 
     expect(result.class).toEqual({
+      capacity: 40,
       code: 'SE18A',
       id: '01991f90-5f6b-7000-8000-000000000002',
       name: 'Lop SE18A',

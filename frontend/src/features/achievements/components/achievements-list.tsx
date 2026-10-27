@@ -2,9 +2,9 @@
 
 import {
   AlertTriangle,
+  ChevronRight,
   FileCheck2,
   FileText,
-  MoreVertical,
   Pencil,
   RotateCcw,
   Trash2,
@@ -13,13 +13,6 @@ import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import {
@@ -232,15 +225,14 @@ export function AchievementsList(props: ListProps) {
 
   return (
     <div className="flex flex-col space-y-4">
-      {/* Tabular Container */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      {/* Desktop Table View */}
+      <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
         {props.isFetching && (
           <div className="h-0.5 w-full overflow-hidden bg-blue-100">
             <div className="h-full w-full animate-pulse bg-blue-600" />
           </div>
         )}
-        {/* Desktop Table View */}
-        <div className="hidden overflow-x-auto md:block">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap uppercase">
@@ -284,127 +276,147 @@ export function AchievementsList(props: ListProps) {
             </tbody>
           </table>
         </div>
+      </div>
 
-        {/* Mobile Card List View (No horizontal scroll) */}
-        <div className="divide-y divide-slate-100 md:hidden">
-          {props.achievements.map((achievement, index) => {
-            const submissionDate = achievement.submittedAt || achievement.createdAt;
-            const formattedSubmissionDate = submissionDate
-              ? new Intl.DateTimeFormat('vi-VN').format(new Date(submissionDate))
-              : '—';
+      {/* Mobile Card List View - Google style */}
+      <div className="space-y-3 md:hidden">
+        {props.isFetching && (
+          <div className="h-0.5 w-full overflow-hidden rounded-full bg-blue-100">
+            <div className="h-full w-full animate-pulse bg-blue-600" />
+          </div>
+        )}
+        {props.achievements.map((achievement) => {
+          const submissionDate = achievement.submittedAt || achievement.createdAt;
+          const formattedSubmissionDate = submissionDate
+            ? new Intl.DateTimeFormat('vi-VN').format(new Date(submissionDate))
+            : '—';
 
-            const isBusy = props.busyId === achievement.id;
+          const isBusy = props.busyId === achievement.id;
+          const title = cleanAchievementTitle(
+            achievement.title && achievement.title !== 'Thành tích'
+              ? achievement.title
+              : achievement.achievementType?.name || achievement.title,
+            achievement.numericValue,
+          );
 
-            return (
-              <div
-                key={achievement.id}
-                onClick={() => setSelectedForDetail(achievement)}
-                className="cursor-pointer space-y-3 p-4 transition-colors hover:bg-slate-50/80"
-              >
-                {/* Header: STT + Tên + Tag + Trạng thái + Menu ⋮ */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
-                        {index + 1}
-                      </span>
-                      <span className="text-sm font-bold text-slate-900">
-                        {cleanAchievementTitle(
-                          achievement.title && achievement.title !== 'Thành tích'
-                            ? achievement.title
-                            : achievement.achievementType?.name || achievement.title,
-                          achievement.numericValue,
-                        )}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        type="button"
-                        onClick={(e) => e.stopPropagation()}
-                        className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        title="Thao tác"
-                      >
-                        <MoreVertical className="size-3.5" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent side="bottom" align="end" className="w-44">
-                        {canUpdateAchievement && (
-                          <DropdownMenuItem
-                            disabled={isBusy}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              props.onEdit(achievement);
-                            }}
-                          >
-                            <Pencil className="mr-2 size-3.5 text-blue-600" />
-                            <span>Chỉnh sửa</span>
-                          </DropdownMenuItem>
-                        )}
-                        {canDeleteAchievement && (
-                          <>
-                            {canUpdateAchievement && <DropdownMenuSeparator />}
-                            <DropdownMenuItem
-                              destructive
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeletingAchievement(achievement);
-                              }}
-                            >
-                              <Trash2 className="mr-2 size-3.5 text-rose-600" />
-                              <span>Xóa thành tích</span>
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
-
-                {/* Body: 2 cột Năm KSTN & Ngày nộp */}
-                <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
-                  <div>
-                    <span className="block text-[11px] text-slate-500">Năm KSTN:</span>
-                    <span className="font-semibold text-slate-800">
-                      {formatKstnYear(achievement.achievementYear)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[11px] text-slate-500">Ngày nộp:</span>
-                    <span className="font-semibold text-slate-800">{formattedSubmissionDate}</span>
-                  </div>
-                </div>
-
-                {/* Tệp minh chứng */}
-                <div className="space-y-1">
-                  <span className="block text-[11px] font-semibold text-slate-500">
-                    Tệp minh chứng:
+          return (
+            <article
+              key={achievement.id}
+              role="link"
+              tabIndex={0}
+              onClick={() => setSelectedForDetail(achievement)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedForDetail(achievement);
+                }
+              }}
+              className="group focus-visible:outline-accent relative flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs transition-all hover:border-slate-300 hover:shadow-xs focus-visible:outline-2 focus-visible:-outline-offset-2 active:bg-slate-50/80"
+            >
+              {/* Top Row: Year Pill on left, Submission Date on right */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                    <span className="size-1.5 rounded-full bg-blue-500" />
+                    {formatKstnYear(achievement.achievementYear)}
                   </span>
-                  <AchievementFileChips
-                    evidence={achievement.evidence}
-                    onPreview={handlePreview}
-                    onDownload={handleDownload}
-                    loadingPreviewId={loadingPreviewId}
-                    onViewAll={() => setSelectedForDetail(achievement)}
-                  />
+                  {achievement.achievementType?.name && (
+                    <span className="max-w-[130px] truncate rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                      {achievement.achievementType.name}
+                    </span>
+                  )}
                 </div>
 
-                {/* Reviewer comment */}
-                {achievement.reviewerComment && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
-                    <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
-                    <p className="truncate">
-                      <strong className="font-semibold">Phản hồi:</strong>{' '}
-                      {achievement.reviewerComment}
-                    </p>
-                  </div>
+                <span className="shrink-0 text-[11px] text-slate-500">
+                  Nộp: {formattedSubmissionDate}
+                </span>
+              </div>
+
+              {/* Middle Row: Title & Evidence Files */}
+              <div className="mt-2.5 space-y-1">
+                <h3 className="group-hover:text-accent font-[family-name:var(--font-hanken)] text-[15px] leading-snug font-bold text-slate-900 transition-colors">
+                  {title}
+                </h3>
+                {achievement.numericValue !== null && achievement.numericValue !== undefined && (
+                  <p className="text-xs text-slate-500">
+                    Giá trị / Điểm:{' '}
+                    <strong className="font-semibold text-slate-800">
+                      {achievement.numericValue}
+                    </strong>
+                  </p>
                 )}
               </div>
-            );
-          })}
-        </div>
+
+              {/* Evidence Files */}
+              <div className="mt-2.5 space-y-1">
+                <span className="block text-[11px] font-semibold text-slate-500">
+                  Tệp minh chứng:
+                </span>
+                <AchievementFileChips
+                  evidence={achievement.evidence}
+                  onPreview={handlePreview}
+                  onDownload={handleDownload}
+                  loadingPreviewId={loadingPreviewId}
+                  onViewAll={() => setSelectedForDetail(achievement)}
+                />
+              </div>
+
+              {/* Reviewer Comment if any */}
+              {achievement.reviewerComment && (
+                <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-xs text-amber-800">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+                  <p className="line-clamp-2">
+                    <strong className="font-semibold">Phản hồi:</strong>{' '}
+                    {achievement.reviewerComment}
+                  </p>
+                </div>
+              )}
+
+              {/* Footer: Action buttons on left, 'Xem chi tiết' button on right */}
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  {canUpdateAchievement && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        props.onEdit(achievement);
+                      }}
+                      title="Chỉnh sửa"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      <Pencil className="size-3 text-slate-400" />
+                      <span>Sửa</span>
+                    </button>
+                  )}
+                  {canDeleteAchievement && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingAchievement(achievement);
+                      }}
+                      title="Xóa"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                    >
+                      <Trash2 className="size-3 text-rose-500" />
+                      <span>Xóa</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="shrink-0">
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors group-hover:bg-slate-100">
+                    <span>Xem chi tiết</span>
+                    <ChevronRight className="size-3 text-slate-400" />
+                  </span>
+                </div>
+              </div>
+            </article>
+          );
+        })}
       </div>
 
       {/* Confirmation Modal for Delete */}

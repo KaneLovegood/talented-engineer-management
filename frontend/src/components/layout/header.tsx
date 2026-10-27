@@ -32,6 +32,8 @@ export function DashboardHeader({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const avatarSrc = imageError || !avatarUrl ? '/default-avatar.svg' : avatarUrl;
+  const isStudent = roleCodes?.includes('STUDENT') ?? false;
+  const homeHref = isStudent ? '/dashboard' : '/dashboard/programs';
 
   useEffect(() => {
     setImageError(false);
@@ -51,15 +53,17 @@ export function DashboardHeader({
     <header className="border-line bg-bg fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-3.5 shadow-sm transition-[padding-left] duration-200 sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)_+_1.5rem)]">
       {/* Mobile Menu Toggle & Branding */}
       <div className="flex items-center gap-2.5 lg:hidden">
-        <button
-          type="button"
-          onClick={toggleMobileSidebar}
-          aria-label="Mở menu điều hướng"
-          className="text-fg-muted hover:bg-surface-3 hover:text-accent focus-visible:ring-surface-tint/40 grid size-9 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
-        >
-          <Menu className="size-5" />
-        </button>
-        <SidebarBrand homeHref="/dashboard" isSidebarExpanded={true} />
+        {!isStudent && (
+          <button
+            type="button"
+            onClick={toggleMobileSidebar}
+            aria-label="Mở menu điều hướng"
+            className="text-fg-muted hover:bg-surface-3 hover:text-accent focus-visible:ring-surface-tint/40 grid size-9 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+          >
+            <Menu className="size-5" />
+          </button>
+        )}
+        <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} />
       </div>
       {/* Right Controls */}
       <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-1 text-sm">

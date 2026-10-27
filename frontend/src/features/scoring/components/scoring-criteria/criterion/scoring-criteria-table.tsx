@@ -155,7 +155,8 @@ export function ScoringCriteriaTable({
                 <tr
                   key={criterion.id}
                   id={`criterion-row-${criterion.id}`}
-                  className="bg-surface transition-colors hover:bg-slate-50/70"
+                  onClick={() => onEdit(criterion)}
+                  className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
                 >
                   {/* STT */}
                   <td className="px-4 py-3.5 text-center text-xs text-slate-400">{index + 1}</td>
@@ -216,7 +217,10 @@ export function ScoringCriteriaTable({
                   </td>
 
                   {/* Thao tác */}
-                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                  <td
+                    className="px-4 py-3.5 text-right whitespace-nowrap"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"

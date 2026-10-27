@@ -134,7 +134,7 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
               onClick={onEndCycle}
               className="flex h-8 items-center gap-1.5 rounded-lg border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-50"
             >
-              <CheckCircle2 className="size-4 text-rose-600" />
+              <CheckCircle2 className="size-3.5 text-rose-600" />
               <span>Kết thúc đợt</span>
             </Button>
           )}
@@ -146,7 +146,7 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
                 size="sm"
                 className="flex h-8 items-center gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
               >
-                <GraduationCap className="size-4 text-slate-600" />
+                <GraduationCap className="size-3.5 text-slate-600" />
                 <span>Đi đến lớp học</span>
               </Button>
             </Link>
@@ -157,7 +157,7 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
               type="button"
               aria-label="Menu thao tác"
               title="Menu thao tác"
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus:outline-none"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
             >
               <MoreHorizontal className="size-3.5 text-slate-500" />
               <span>Thao tác</span>

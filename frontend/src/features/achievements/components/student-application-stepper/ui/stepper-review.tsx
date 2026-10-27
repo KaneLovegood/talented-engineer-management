@@ -191,13 +191,13 @@ export function StepperReview({
           <div
             role="group"
             aria-label="Chọn tài liệu xem trước"
-            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+            className="grid w-full grid-cols-2 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 sm:flex sm:w-auto"
           >
             <button
               type="button"
               aria-pressed={previewDoc === 'LETTER'}
               onClick={() => onPreviewDocChange('LETTER')}
-              className={`focus-visible:ring-accent/40 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 ${
+              className={`focus-visible:ring-accent/40 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 sm:h-7 ${
                 previewDoc === 'LETTER'
                   ? 'bg-accent text-white shadow-2xs'
                   : 'text-slate-500 hover:bg-white hover:text-slate-800'
@@ -210,7 +210,7 @@ export function StepperReview({
               type="button"
               aria-pressed={previewDoc === 'STUDY_PLAN'}
               onClick={() => onPreviewDocChange('STUDY_PLAN')}
-              className={`focus-visible:ring-accent/40 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 ${
+              className={`focus-visible:ring-accent/40 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 sm:h-7 ${
                 previewDoc === 'STUDY_PLAN'
                   ? 'bg-accent text-white shadow-2xs'
                   : 'text-slate-500 hover:bg-white hover:text-slate-800'
@@ -222,7 +222,7 @@ export function StepperReview({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5">
+        <div className="flex flex-col justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:flex-row sm:items-center">
           <span className="mr-auto text-xs text-slate-500">
             {previewDoc === 'LETTER' ? 'Đang xem: Đơn xin xét tuyển' : 'Đang xem: Kế hoạch học tập'}
           </span>
@@ -237,7 +237,7 @@ export function StepperReview({
                 ? 'Tải xuống tệp PDF đơn xin xét tuyển'
                 : 'Tải xuống tệp PDF kế hoạch học tập'
             }
-            className="h-8 cursor-pointer border-slate-200 text-xs font-semibold text-slate-700 hover:bg-white"
+            className="h-8 w-full cursor-pointer justify-center border-slate-200 text-xs font-semibold text-slate-700 hover:bg-white sm:w-auto"
           >
             {isExportingPdf ? (
               <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
@@ -253,7 +253,7 @@ export function StepperReview({
               variant="outline"
               size="sm"
               onClick={onShowSavedPdf}
-              className="border-accent/40 bg-accent-soft text-accent hover:bg-accent-soft h-8 cursor-pointer text-xs font-semibold"
+              className="border-accent/40 bg-accent-soft text-accent hover:bg-accent-soft h-8 w-full cursor-pointer justify-center text-xs font-semibold sm:w-auto"
             >
               <Eye className="mr-1.5 size-3.5" />
               PDF đã lưu

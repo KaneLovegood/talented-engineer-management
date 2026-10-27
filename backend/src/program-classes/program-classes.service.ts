@@ -502,7 +502,12 @@ export class ProgramClassesService {
     return {
       class:
         programClass && isClassAnnounced && programClass.programId === program._id
-          ? { code: programClass.code ?? null, id: programClass._id, name: programClass.name }
+          ? {
+              capacity: programClass.capacity ?? null,
+              code: programClass.code ?? null,
+              id: programClass._id,
+              name: programClass.name,
+            }
           : null,
       currentKstnYear: enrollment.currentKstnYear ?? 1,
       enrollmentId: enrollment._id,

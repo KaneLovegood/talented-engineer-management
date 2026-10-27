@@ -52,13 +52,17 @@ export function NotificationBell() {
   );
 
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
+    function handleClickOutside(event: MouseEvent | TouchEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, []);
 
   const handleMarkAllRead = async () => {
@@ -220,7 +224,7 @@ export function NotificationBell() {
       </button>
 
       {isOpen && (
-        <div className="animate-in fade-in slide-in-from-top-2 border-line bg-surface absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1rem)] rounded-xl border shadow-lg ring-1 ring-black/5">
+        <div className="animate-in fade-in slide-in-from-top-2 border-line bg-surface fixed inset-x-3 top-16 z-50 mx-auto mt-2 max-w-sm rounded-xl border shadow-lg ring-1 ring-black/5 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:left-auto sm:mx-0 sm:w-80 sm:max-w-[calc(100vw-1rem)]">
           <div className="border-line border-b px-3 py-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">Thông báo</h3>
@@ -253,7 +257,7 @@ export function NotificationBell() {
             </div>
           </div>
 
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto sm:max-h-80">
             {recent.length === 0 ? (
               <div className="py-6 text-center text-sm text-slate-500">Chưa có thông báo nào.</div>
             ) : (

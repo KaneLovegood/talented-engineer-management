@@ -1,15 +1,9 @@
 'use client';
 
-import { AlertTriangle, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import React from 'react';
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { formatKstnYear } from '@/features/achievements/components/achievement-detail-modal';
 import { AchievementFileChips } from '@/features/achievements/components/achievement-file-chips';
 import type {
@@ -51,7 +45,10 @@ export function AchievementTableRow({
     : '—';
 
   return (
-    <tr onClick={onSelect} className="group bg-surface cursor-pointer">
+    <tr
+      onClick={onSelect}
+      className="group bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
+    >
       {/* # Column */}
       <td className="px-3.5 py-4 text-center align-middle font-mono text-xs text-slate-400">
         {index + 1}
@@ -103,49 +100,46 @@ export function AchievementTableRow({
         />
       </td>
 
-      {/* Thao tác: Overflow Menu ⋮ */}
-      <td className="px-4 py-3.5 text-right align-middle">
-        <div className="flex justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-              className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-900"
-              title="Thao tác"
-            >
-              <MoreVertical className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" className="w-44">
-              {canUpdate && (
-                <DropdownMenuItem
-                  disabled={isBusy}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit();
-                  }}
-                >
-                  <Pencil className="mr-2 size-3.5 text-blue-600" />
-                  <span>Chỉnh sửa</span>
-                </DropdownMenuItem>
-              )}
-              {canDelete && (
-                <>
-                  {canUpdate && <DropdownMenuSeparator />}
-                  <DropdownMenuItem
-                    destructive
-                    disabled={isBusy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete();
-                    }}
-                  >
-                    <Trash2 className="mr-2 size-3.5 text-rose-600" />
-                    <span>Xóa thành tích</span>
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+      {/* Thao tác */}
+      <td
+        className="px-4 py-3.5 text-right align-middle whitespace-nowrap"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-end gap-1">
+          {canUpdate && (
+            <SimpleTooltip content="Chỉnh sửa">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit();
+                }}
+                title="Chỉnh sửa"
+                aria-label="Chỉnh sửa thành tích"
+                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-50"
+              >
+                <Pencil className="size-4" />
+              </button>
+            </SimpleTooltip>
+          )}
+          {canDelete && (
+            <SimpleTooltip content="Xóa thành tích">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete();
+                }}
+                title="Xóa thành tích"
+                aria-label="Xóa thành tích"
+                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:pointer-events-none disabled:opacity-50"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </SimpleTooltip>
+          )}
         </div>
       </td>
     </tr>

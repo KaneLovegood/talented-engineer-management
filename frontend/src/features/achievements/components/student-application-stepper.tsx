@@ -265,7 +265,7 @@ export function StudentApplicationStepper({
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {/* Page Body */}
-        <div className="p-6 sm:p-7">
+        <div className="p-4 pb-24 sm:p-7 md:pb-7">
           {shouldShowApplicationCriteriaPanel({
             activeTab,
             isHistory: data.isHistory,
