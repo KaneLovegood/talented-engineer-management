@@ -1,27 +1,13 @@
 'use client';
 
-import {
-  AlertTriangle,
-  FileCheck2,
-  FileText,
-  MoreVertical,
-  Pencil,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react';
+import { AlertTriangle, FileCheck2, FileText, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   AchievementDetailModal,
   formatKstnYear,
@@ -319,47 +305,44 @@ export function AchievementsList(props: ListProps) {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        type="button"
-                        onClick={(e) => e.stopPropagation()}
-                        className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        title="Thao tác"
-                      >
-                        <MoreVertical className="size-3.5" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent side="bottom" align="end" className="w-44">
-                        {canUpdateAchievement && (
-                          <DropdownMenuItem
-                            disabled={isBusy}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              props.onEdit(achievement);
-                            }}
-                          >
-                            <Pencil className="mr-2 size-3.5 text-blue-600" />
-                            <span>Chỉnh sửa</span>
-                          </DropdownMenuItem>
-                        )}
-                        {canDeleteAchievement && (
-                          <>
-                            {canUpdateAchievement && <DropdownMenuSeparator />}
-                            <DropdownMenuItem
-                              destructive
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeletingAchievement(achievement);
-                              }}
-                            >
-                              <Trash2 className="mr-2 size-3.5 text-rose-600" />
-                              <span>Xóa thành tích</span>
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                  <div
+                    className="flex shrink-0 items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {canUpdateAchievement && (
+                      <SimpleTooltip content="Chỉnh sửa">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            props.onEdit(achievement);
+                          }}
+                          title="Chỉnh sửa"
+                          aria-label="Chỉnh sửa thành tích"
+                          className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-50"
+                        >
+                          <Pencil className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+                    )}
+                    {canDeleteAchievement && (
+                      <SimpleTooltip content="Xóa thành tích">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeletingAchievement(achievement);
+                          }}
+                          title="Xóa thành tích"
+                          aria-label="Xóa thành tích"
+                          className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:pointer-events-none disabled:opacity-50"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+                    )}
                   </div>
                 </div>
 

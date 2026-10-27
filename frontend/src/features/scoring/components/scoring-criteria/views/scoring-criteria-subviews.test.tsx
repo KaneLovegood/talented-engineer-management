@@ -318,4 +318,32 @@ describe('ScoringCriteriaManagerList row actions', () => {
     expect(publishAction).toBeDefined();
     expect(deactivateAction).toBeUndefined();
   });
+
+  it('calls onManage when clicking on a table row', async () => {
+    const handleManage = vi.fn();
+    await act(async () => {
+      root.render(
+        <ScoringCriteriaManagerList
+          canCreate={false}
+          canDeactivate={false}
+          canDelete={false}
+          canManage={true}
+          onCreate={vi.fn()}
+          onManage={handleManage}
+          canManageSystemTemplates={false}
+          onCreateSystemTemplate={vi.fn()}
+          onManageSystemTemplate={vi.fn()}
+        />,
+      );
+    });
+
+    const row = container.querySelector('tbody tr');
+    expect(row).not.toBeNull();
+    await act(async () => row?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+
+    expect(handleManage).toHaveBeenCalledWith(
+      ruleSets.items[0].id,
+      ruleSets.items[0].latestVersion?.id,
+    );
+  });
 });

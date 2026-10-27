@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+import { EnglishBenchmarkModal } from '@/features/scoring/components/scoring-criteria/dialogs/english-benchmark-modal';
 import type {
   CriterionFormBlock,
   CriterionFormLayout,
@@ -90,6 +91,7 @@ export function CriterionFormBuilder({
   versionNumber,
   weight,
 }: CriterionFormBuilderProps) {
+  const [showEnglishBenchmark, setShowEnglishBenchmark] = useState(false);
   const { activeBlockId, pendingDeleteBlock, setActiveBlockId, setPendingDeleteBlock } =
     useBuilderActiveBlock();
 
@@ -145,6 +147,7 @@ export function CriterionFormBuilder({
         onOpenTemplatePicker={onOpenTemplatePicker}
         onSaveAsTemplate={onSaveAsTemplate}
         onOpenPreview={handleOpenPreviewTab}
+        onOpenEnglishBenchmark={() => setShowEnglishBenchmark(true)}
         onClose={onClose}
         onSubmit={onSubmit}
         onDelete={onDelete}
@@ -230,6 +233,10 @@ export function CriterionFormBuilder({
         description={pendingDeleteBlock?.warningMessage ?? ''}
         confirmText="Xác nhận xóa"
         cancelText="Hủy bỏ"
+      />
+      <EnglishBenchmarkModal
+        isOpen={showEnglishBenchmark}
+        onClose={() => setShowEnglishBenchmark(false)}
       />
     </div>
   );

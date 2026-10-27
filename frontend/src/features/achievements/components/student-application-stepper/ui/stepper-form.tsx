@@ -96,7 +96,8 @@ export function StepperForm({
       {/* 4-Step Progress Navigation Header */}
       {(!isViewingSubmitted || editingSubmitted) && (
         <nav aria-label="Tiến trình nộp hồ sơ" className="border-b border-slate-200 pb-4">
-          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {/* Desktop 4-Step Progress Navigation Header */}
+          <ol className="hidden gap-2 md:grid md:grid-cols-4">
             {STEP_LABELS.map((label, idx) => {
               const stepNum = idx + 1;
               const isActive = step === stepNum;
@@ -146,6 +147,60 @@ export function StepperForm({
               );
             })}
           </ol>
+
+          {/* Mobile Compact Progress Bar & Quick Step Switcher */}
+          <div className="space-y-2 md:hidden">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-900">
+                Bước {step}/4:{' '}
+                <span className="text-accent font-semibold">{STEP_LABELS[step - 1]}</span>
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                {Math.round((step / 4) * 100)}%
+              </span>
+            </div>
+
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="bg-accent h-full rounded-full transition-all duration-300"
+                style={{ width: `${(step / 4) * 100}%` }}
+              />
+            </div>
+
+            {/* Quick Step Buttons for Completed Steps */}
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pt-1">
+              {STEP_LABELS.map((label, idx) => {
+                const stepNum = idx + 1;
+                const isActive = step === stepNum;
+                const isCompleted = step > stepNum || submitted;
+                const canNavigate = submitted || stepNum < step;
+
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={!canNavigate}
+                    onClick={() => {
+                      if (canNavigate) {
+                        onSelectStep(stepNum as ApplicationStep);
+                        scrollToStepperTop();
+                      }
+                    }}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      isActive
+                        ? 'bg-accent font-semibold text-white shadow-2xs'
+                        : isCompleted
+                          ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          : 'cursor-not-allowed bg-transparent text-slate-300'
+                    }`}
+                  >
+                    <span>{isCompleted && !isActive ? '✓' : stepNum}</span>
+                    <span className="max-w-[80px] truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </nav>
       )}
 

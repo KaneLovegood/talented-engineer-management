@@ -1,18 +1,15 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, Eye, FileCheck2, FileText, FileUser, Trash2 } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Clock, Eye, FileCheck2, FileText, FileUser } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
-import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import { withdrawApplication } from '@/features/achievements/api/achievements.api';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import {
   achievementQueryKeys,
@@ -22,10 +19,9 @@ import {
 } from '@/features/achievements/hooks/achievements.queries';
 import { resolveStudentApplicationTarget } from '@/features/achievements/lib/student-application-target';
 import type { StudentApplication } from '@/features/achievements/types/achievement.types';
-import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { getApiErrorMessage } from '@/lib/api-error';
-import { notification } from '@/lib/notification';
 import { cn } from '@/lib/utils';
+
+import { StudentApplicationCard } from './student-application-card';
 
 function formatDeadline(dateStr?: string | null) {
   if (!dateStr) {
@@ -122,7 +118,7 @@ export function StudentApplicationsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { user } = useRbac();
+
   const cycleIdParam = searchParams.get('cycleId');
   const idParam = searchParams.get('id');
 
@@ -141,37 +137,6 @@ export function StudentApplicationsView() {
     cycleId: cycleIdParam,
     id: idParam,
     isPending: isPendingApps,
-  });
-
-  const [withdrawTargetCycleId, setWithdrawTargetCycleId] = useState<string | null>(null);
-
-  const withdrawDraftMutation = useMutation({
-    mutationFn: (targetCycleId: string) => withdrawApplication(targetCycleId),
-    onSuccess: async (_, targetCycleId) => {
-      if (typeof window !== 'undefined') {
-        try {
-          if (user?.id) {
-            localStorage.removeItem(`kstn_app_draft_${targetCycleId}_${user.id}`);
-          }
-          localStorage.removeItem(`kstn_app_draft_${targetCycleId}_anon`);
-        } catch {}
-      }
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: achievementQueryKeys.applications(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: achievementQueryKeys.currentApplication(targetCycleId),
-        }),
-      ]);
-      notification.success('Đã hủy bản nháp hồ sơ xét tuyển.');
-      setWithdrawTargetCycleId(null);
-    },
-    onError: (error) => {
-      notification.error(
-        getApiErrorMessage(error, { fallback: 'Không thể hủy bản nháp. Vui lòng thử lại sau.' }),
-      );
-    },
   });
 
   const handleBackToList = () => {
@@ -243,71 +208,219 @@ export function StudentApplicationsView() {
           }
         />
 
-        {/* Applications List Table */}
-        <section className="border-line-strong/40 overflow-hidden rounded-2xl border bg-white shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left">
-              <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
-                <tr>
-                  <th scope="col" className="w-12 px-4 py-3 text-center sm:pl-6">
-                    STT
-                  </th>
-                  <th scope="col" className="min-w-[260px] px-4 py-3">
-                    Đợt xét tuyển
-                  </th>
-                  <th scope="col" className="w-48 px-4 py-3">
-                    Hạn nộp
-                  </th>
-                  <th scope="col" className="w-40 px-4 py-3 text-center">
-                    Trạng thái
-                  </th>
-                  <th scope="col" className="w-14 px-3 py-3 text-right sm:pr-6">
-                    <span className="sr-only">Thao tác</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+        {/* Applications List Table & Mobile Cards */}
+        <section className="md:border-line-strong/40 md:overflow-hidden md:rounded-2xl md:border md:bg-white md:shadow-xs">
+          {applications.length === 0 && !isPendingApps ? (
+            <div className="border-line-strong/40 rounded-2xl border bg-white px-4 py-12 text-center align-middle shadow-xs">
+              <div className="mx-auto max-w-md">
+                <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
+                  <FileText className="size-7" />
+                </div>
+                <h3 className="mt-4 text-base font-bold text-slate-800">
+                  Bạn chưa có hồ sơ xét tuyển nào
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  Hiện tại bạn chưa nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng. Hãy truy cập
+                  trang Đợt xét tuyển để theo dõi các đợt đang mở và nộp hồ sơ.
+                </p>
+                <div className="mt-5">
+                  <Link href="/dashboard/cycles">
+                    <Button className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white shadow-xs">
+                      <FileCheck2 className="mr-1.5 size-3.5" /> Xem các đợt xét tuyển đang mở
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[760px] border-collapse text-left">
+                  <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
+                    <tr>
+                      <th scope="col" className="w-12 px-4 py-3 text-center sm:pl-6">
+                        STT
+                      </th>
+                      <th scope="col" className="min-w-[260px] px-4 py-3">
+                        Đợt xét tuyển
+                      </th>
+                      <th scope="col" className="w-48 px-4 py-3">
+                        Hạn nộp
+                      </th>
+                      <th scope="col" className="w-40 px-4 py-3 text-center">
+                        Trạng thái
+                      </th>
+                      <th scope="col" className="w-14 px-3 py-3 text-right sm:pr-6">
+                        <span className="sr-only">Thao tác</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {isPendingApps ? (
+                      <TableRowsSkeleton columns={5} rows={4} />
+                    ) : (
+                      applications.map((app, idx) => {
+                        const cycleInfo = cycles.find((c) => c.id === app.cycleId);
+                        const cycleTitle =
+                          app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
+                            ? app.cycleName
+                            : cycleInfo?.name || app.cycleName || 'Đợt xét tuyển KSTN';
+                        const progTitle =
+                          app.programName && app.programName !== 'Chương trình KSTN'
+                            ? app.programName
+                            : cycleInfo?.programName ||
+                              app.programName ||
+                              'Chương trình Kỹ sư Tài năng';
+                        const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
+                        const deadlineText = formatDeadline(cycleInfo?.applicationEndAt);
+
+                        const handleView = () => {
+                          const targetId = app.id ?? app.cycleId;
+                          router.push(
+                            `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
+                          );
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        };
+
+                        const handleContinue = () => {
+                          router.push(`/dashboard/applications?cycleId=${app.cycleId}`);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        };
+
+                        return (
+                          <tr
+                            key={app.id || `${app.cycleId}-${idx}`}
+                            role="link"
+                            tabIndex={0}
+                            onClick={app.status === 'DRAFT' ? handleContinue : handleView}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                if (app.status === 'DRAFT') {
+                                  handleContinue();
+                                } else {
+                                  handleView();
+                                }
+                              }
+                            }}
+                            className="group focus-visible:outline-accent cursor-pointer transition-colors hover:bg-slate-50/80 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                          >
+                            <td className="px-4 py-3 text-center text-slate-500 sm:pl-6">
+                              {idx + 1}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-col gap-1">
+                                <span className="group-hover:text-accent text-sm font-bold text-slate-900 transition-colors">
+                                  {cycleTitle}
+                                </span>
+                                <p className="line-clamp-1 text-[11px] text-slate-500">
+                                  {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
+                                </p>
+                                {app.attemptNumber > 1 && (
+                                  <span className="w-fit rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                    Lần xét tuyển {app.attemptNumber}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {deadlineText ? (
+                                <div className="flex items-center gap-1.5 text-slate-600">
+                                  <Clock className="size-3.5 shrink-0 text-slate-400" />
+                                  <span className="font-medium text-slate-800">{deadlineText}</span>
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">--</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-center">{renderStatusBadge(app)}</td>
+                            <td className="px-3 py-3 text-right whitespace-nowrap sm:pr-6">
+                              {app.status === 'DRAFT' ? (
+                                <div
+                                  className="inline-flex items-center justify-end gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <SimpleTooltip content="Tiếp tục nộp hồ sơ">
+                                    <button
+                                      type="button"
+                                      onClick={handleContinue}
+                                      title="Tiếp tục nộp hồ sơ"
+                                      aria-label="Tiếp tục nộp hồ sơ"
+                                      className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
+                                    >
+                                      <Eye className="size-4" />
+                                    </button>
+                                  </SimpleTooltip>
+                                </div>
+                              ) : app.status === 'NEEDS_SUPPLEMENT' ? (
+                                <div
+                                  className="inline-flex items-center justify-end gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <SimpleTooltip content="Bổ sung hồ sơ">
+                                    <button
+                                      type="button"
+                                      onClick={handleView}
+                                      title="Bổ sung hồ sơ"
+                                      aria-label="Bổ sung hồ sơ"
+                                      className="grid size-8 cursor-pointer place-items-center rounded-lg text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-700"
+                                    >
+                                      <Eye className="size-4" />
+                                    </button>
+                                  </SimpleTooltip>
+                                </div>
+                              ) : (
+                                <div
+                                  className="inline-flex items-center justify-end gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <SimpleTooltip content="Xem hồ sơ">
+                                    <button
+                                      type="button"
+                                      onClick={handleView}
+                                      title="Xem hồ sơ"
+                                      aria-label="Xem hồ sơ"
+                                      className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
+                                    >
+                                      <Eye className="size-4" />
+                                    </button>
+                                  </SimpleTooltip>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards View */}
+              <div className="space-y-2.5 md:hidden">
                 {isPendingApps ? (
-                  <TableRowsSkeleton columns={5} rows={4} />
-                ) : applications.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center align-middle">
-                      <div className="mx-auto max-w-md">
-                        <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
-                          <FileText className="size-7" />
+                  <div className="space-y-3 p-4">
+                    {[1, 2, 3].map((i) => (
+                      <div
+                        key={i}
+                        className="animate-pulse space-y-3 rounded-xl border border-slate-100 p-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="h-4 w-2/3 rounded bg-slate-200" />
+                          <div className="h-5 w-20 rounded-full bg-slate-200" />
                         </div>
-                        <h3 className="mt-4 text-base font-bold text-slate-800">
-                          Bạn chưa có hồ sơ xét tuyển nào
-                        </h3>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                          Hiện tại bạn chưa nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng. Hãy truy
-                          cập trang Đợt xét tuyển để theo dõi các đợt đang mở và nộp hồ sơ.
-                        </p>
-                        <div className="mt-5">
-                          <Link href="/dashboard/cycles">
-                            <Button className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white shadow-xs">
-                              <FileCheck2 className="mr-1.5 size-3.5" /> Xem các đợt xét tuyển đang
-                              mở
-                            </Button>
-                          </Link>
+                        <div className="h-3 w-1/2 rounded bg-slate-100" />
+                        <div className="flex justify-between border-t border-slate-100 pt-3">
+                          <div className="h-3 w-1/3 rounded bg-slate-100" />
+                          <div className="h-7 w-16 rounded bg-slate-200" />
                         </div>
                       </div>
-                    </td>
-                  </tr>
+                    ))}
+                  </div>
                 ) : (
                   applications.map((app, idx) => {
                     const cycleInfo = cycles.find((c) => c.id === app.cycleId);
-                    const cycleTitle =
-                      app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
-                        ? app.cycleName
-                        : cycleInfo?.name || app.cycleName || 'Đợt xét tuyển KSTN';
-                    const progTitle =
-                      app.programName && app.programName !== 'Chương trình KSTN'
-                        ? app.programName
-                        : cycleInfo?.programName ||
-                          app.programName ||
-                          'Chương trình Kỹ sư Tài năng';
-                    const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
                     const deadlineText = formatDeadline(cycleInfo?.applicationEndAt);
 
                     const handleView = () => {
@@ -322,141 +435,22 @@ export function StudentApplicationsView() {
                     };
 
                     return (
-                      <tr
+                      <StudentApplicationCard
                         key={app.id || `${app.cycleId}-${idx}`}
-                        role="link"
-                        tabIndex={0}
-                        onClick={app.status === 'DRAFT' ? handleContinue : handleView}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            if (app.status === 'DRAFT') {
-                              handleContinue();
-                            } else {
-                              handleView();
-                            }
-                          }
-                        }}
-                        className="group focus-visible:outline-accent cursor-pointer transition-colors hover:bg-slate-50/80 focus-visible:outline-2 focus-visible:-outline-offset-2"
-                      >
-                        <td className="px-4 py-3 text-center text-slate-500 sm:pl-6">{idx + 1}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col gap-1">
-                            <span className="group-hover:text-accent text-sm font-bold text-slate-900 transition-colors">
-                              {cycleTitle}
-                            </span>
-                            <p className="line-clamp-1 text-[11px] text-slate-500">
-                              {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
-                            </p>
-                            {app.attemptNumber > 1 && (
-                              <span className="w-fit rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                                Lần xét tuyển {app.attemptNumber}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          {deadlineText ? (
-                            <div className="flex items-center gap-1.5 text-slate-600">
-                              <Clock className="size-3.5 shrink-0 text-slate-400" />
-                              <span className="font-medium text-slate-800">{deadlineText}</span>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">--</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-center">{renderStatusBadge(app)}</td>
-                        <td className="px-3 py-3 text-right whitespace-nowrap sm:pr-6">
-                          {app.status === 'DRAFT' ? (
-                            <div
-                              className="inline-flex items-center justify-end gap-1"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <SimpleTooltip content="Tiếp tục nộp hồ sơ">
-                                <button
-                                  type="button"
-                                  onClick={handleContinue}
-                                  title="Tiếp tục nộp hồ sơ"
-                                  aria-label="Tiếp tục nộp hồ sơ"
-                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
-                                >
-                                  <Eye className="size-4" />
-                                </button>
-                              </SimpleTooltip>
-                              <SimpleTooltip content="Hủy bản nháp này">
-                                <button
-                                  type="button"
-                                  onClick={() => setWithdrawTargetCycleId(app.cycleId)}
-                                  disabled={withdrawDraftMutation.isPending}
-                                  title="Hủy bản nháp này"
-                                  aria-label="Hủy bản nháp này"
-                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:pointer-events-none disabled:opacity-50"
-                                >
-                                  <Trash2 className="size-4" />
-                                </button>
-                              </SimpleTooltip>
-                            </div>
-                          ) : app.status === 'NEEDS_SUPPLEMENT' ? (
-                            <div
-                              className="inline-flex items-center justify-end gap-1"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <SimpleTooltip content="Bổ sung hồ sơ">
-                                <button
-                                  type="button"
-                                  onClick={handleView}
-                                  title="Bổ sung hồ sơ"
-                                  aria-label="Bổ sung hồ sơ"
-                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-700"
-                                >
-                                  <Eye className="size-4" />
-                                </button>
-                              </SimpleTooltip>
-                            </div>
-                          ) : (
-                            <div
-                              className="inline-flex items-center justify-end gap-1"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <SimpleTooltip content="Xem hồ sơ">
-                                <button
-                                  type="button"
-                                  onClick={handleView}
-                                  title="Xem hồ sơ"
-                                  aria-label="Xem hồ sơ"
-                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
-                                >
-                                  <Eye className="size-4" />
-                                </button>
-                              </SimpleTooltip>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
+                        app={app}
+                        cycleInfo={cycleInfo}
+                        deadlineText={deadlineText}
+                        statusBadge={renderStatusBadge(app)}
+                        onView={handleView}
+                        onContinue={handleContinue}
+                      />
                     );
                   })
                 )}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </>
+          )}{' '}
         </section>
-
-        {/* Confirmation Modal for Withdrawing Draft */}
-        <ConfirmationModal
-          isOpen={Boolean(withdrawTargetCycleId)}
-          onClose={() => setWithdrawTargetCycleId(null)}
-          onConfirm={() => {
-            if (withdrawTargetCycleId) {
-              withdrawDraftMutation.mutate(withdrawTargetCycleId);
-            }
-          }}
-          isLoading={withdrawDraftMutation.isPending}
-          variant="destructive"
-          title="Xác nhận hủy bản nháp hồ sơ"
-          description="Bạn có chắc chắn muốn hủy bản nháp hồ sơ xét tuyển này không? Dữ liệu bạn đang điền cho đợt tuyển sinh này sẽ bị xóa. Các thành tích và minh chứng cá nhân trong kho của bạn vẫn được giữ nguyên an toàn."
-          confirmText="Hủy bản nháp"
-          cancelText="Giữ lại"
-        />
       </div>
     </main>
   );

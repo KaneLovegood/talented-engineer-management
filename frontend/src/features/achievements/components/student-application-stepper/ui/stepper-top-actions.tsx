@@ -71,7 +71,7 @@ export function StepperTopActions({
   }, [showReviewerComment]);
 
   const statusHeaderAction = submitted ? (
-    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+    <div className="flex flex-col flex-wrap gap-2 sm:flex-row sm:items-center sm:gap-3">
       {application?.submissionMethod === 'PAPER' && (
         <span className="text-xs text-slate-500">
           Hình thức nộp: <strong className="text-slate-700">Nộp giấy tại Khoa</strong>
@@ -115,7 +115,7 @@ export function StepperTopActions({
                 />
                 <div
                   role="note"
-                  className="absolute top-full right-0 z-20 mt-1.5 w-72 rounded-xl border border-amber-200 bg-white p-3 text-left shadow-lg"
+                  className="absolute top-full right-0 z-20 mt-1.5 max-h-[60vh] w-[calc(100vw-32px)] max-w-sm overflow-y-auto rounded-xl border border-amber-200 bg-white p-3.5 text-left break-words shadow-lg sm:w-80"
                 >
                   {supplementGroups.length > 0 ? (
                     <>
@@ -192,7 +192,7 @@ export function StepperTopActions({
 
   const stepperTopActions =
     statusHeaderAction || (isRejected && canReapply) ? (
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
+      <div className="flex w-full shrink-0 flex-wrap items-center gap-2.5 sm:w-auto sm:gap-3">
         {statusHeaderAction}
         {isRejected && canReapply && (
           <Button

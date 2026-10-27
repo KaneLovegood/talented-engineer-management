@@ -218,7 +218,7 @@ export interface UpdateMyProfileInput {
 }
 
 export interface MyClassInfo {
-  class: { code: string | null; id: string; name: string | null } | null;
+  class: { capacity?: number | null; code: string | null; id: string; name: string | null } | null;
   currentKstnYear?: number | null;
   enrollmentId: string | null;
   program: {
