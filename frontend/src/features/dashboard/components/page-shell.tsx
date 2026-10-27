@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { DashboardHeader } from '@/components/layout/header';
+import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
 import { DashboardSidebar } from '@/components/layout/sidebar';
 import { SidebarProvider } from '@/components/layout/sidebar-context';
 import { SystemAnnouncementBanner } from '@/components/layout/system-announcement-banner';
@@ -36,6 +37,7 @@ export function DashboardPageShell({ children }: DashboardPageShellProps) {
             <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
               {children}
             </DashboardRouteBoundary>
+            <MobileBottomNav roleCodes={user.roleCodes} />
           </div>
         </SidebarProvider>
       )}
