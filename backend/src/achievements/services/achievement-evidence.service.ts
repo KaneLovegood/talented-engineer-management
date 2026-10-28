@@ -407,7 +407,7 @@ export class AchievementEvidenceService {
           .lean()
           .exec();
         if (linkedApp) {
-          if (linkedApp.studentId === user.id) {
+          if (linkedApp.studentId === user.id && candidateFile.uploadedByUserId === user.id) {
             authorized = true;
           } else if (
             user.roleCodes.some(

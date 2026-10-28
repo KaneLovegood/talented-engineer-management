@@ -153,7 +153,7 @@ export function StepperFooter({
       </footer>
 
       {/* Mobile Sticky Bottom Navigation */}
-      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-xs md:hidden">
+      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-xs md:hidden">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {!readOnly && step > 1 && (

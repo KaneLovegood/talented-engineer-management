@@ -112,6 +112,9 @@ export class ApplicationDraftService {
     }
     const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
     void profile;
+    if (dto.applicationPdfFileId) {
+      await this.validateApplicationPdfFile(dto.applicationPdfFileId, user.id);
+    }
     const existing = await this.applicationLookups.findCurrentApplication(cycle._id, user.id);
     if (existing && !this.applicationLookups.isApplicationEditable(existing)) {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
@@ -441,31 +444,24 @@ export class ApplicationDraftService {
           })),
         };
 
-        const attachedItem: AttachedAchievement = {
+        const createdAt = prev?.createdAt ? new Date(prev.createdAt) : new Date();
+        const baseRow = {
           _id: rowId,
           sourceAchievementId: achievementId,
           criterionCode: selection.criterionCode,
           achievementSnapshot: snapshot,
-          reviewStatus: 'PENDING',
+          reviewStatus: 'PENDING' as const,
           reviewerComment: null,
+          createdAt,
+        };
+        attachedRows.push({
+          ...baseRow,
           contentFingerprint: null,
           isResubmitted: false,
           lastChangedSubmissionRevision: null,
           reviewedSubmissionRevision: null,
-          createdAt: prev?.createdAt ? new Date(prev.createdAt) : new Date(),
-        };
-        attachedRows.push(attachedItem);
-
-        rows.push({
-          _id: rowId,
-          applicationId,
-          sourceAchievementId: achievementId,
-          criterionCode: selection.criterionCode,
-          achievementSnapshot: snapshot,
-          reviewStatus: 'PENDING',
-          reviewerComment: null,
-          createdAt: attachedItem.createdAt,
         });
+        rows.push({ ...baseRow, applicationId });
       }
     }
 
@@ -478,13 +474,24 @@ export class ApplicationDraftService {
     // Embed directly in application document
     await this.applicationModel.updateOne(
       { _id: applicationId },
-      {
-        $set: {
-          attachedAchievements: attachedRows,
-          attachedAchievementsMigratedAt: new Date(),
-        },
-      },
+      { $set: { attachedAchievements: attachedRows, attachedAchievementsMigratedAt: new Date() } },
       { session },
     );
+  }
+
+  private async validateApplicationPdfFile(fileId: string, userId: string): Promise<void> {
+    const file = await this.fileModel.findOne({ _id: fileId, deletedAt: null }).lean().exec();
+    if (!file) {
+      throw new NotFoundException({
+        code: 'APPLICATION_PDF_NOT_FOUND',
+        message: 'Không tìm thấy tệp đơn đăng ký.',
+      });
+    }
+    if (file.uploadedByUserId !== userId) {
+      throw new ForbiddenException({
+        code: 'APPLICATION_PDF_FORBIDDEN',
+        message: 'Bạn không có quyền sử dụng tệp này.',
+      });
+    }
   }
 }

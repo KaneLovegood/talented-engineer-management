@@ -8,8 +8,6 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 @Injectable()
@@ -20,22 +18,29 @@ export class CsrfGuard implements CanActivate {
   ) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) {
-      return true;
-    }
     const request = context.switchToHttp().getRequest<Request>();
     if (SAFE_METHODS.has(request.method.toUpperCase())) {
       return true;
     }
-    const origin = request.headers.origin;
+
+    const originHeader = request.headers.origin;
+    const refererHeader = request.headers.referer;
+    let requestOrigin: string | undefined =
+      typeof originHeader === 'string' ? originHeader : undefined;
+
+    if (!requestOrigin && typeof refererHeader === 'string') {
+      try {
+        requestOrigin = new URL(refererHeader).origin;
+      } catch {
+        // Malformed Referer URL
+      }
+    }
+
     const frontendOrigin = new URL(this.configService.getOrThrow<string>('FRONTEND_URL')).origin;
-    if (!origin || origin !== frontendOrigin) {
+    if (!requestOrigin || requestOrigin !== frontendOrigin) {
       throw new ForbiddenException('Yêu cầu không đến từ nguồn giao diện được phép.');
     }
+
     return true;
   }
 }
