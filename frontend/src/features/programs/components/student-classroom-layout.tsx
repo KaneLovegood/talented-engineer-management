@@ -60,7 +60,7 @@ export function StudentClassroomLayout({
     <div className="space-y-6">
       {/* Front of Classroom: GVCN & Lecturer Desk */}
       <div className="flex justify-center">
-        <div className="border-line bg-surface flex items-center gap-3.5 rounded-2xl border px-5 py-3 shadow-2xs transition-all hover:shadow-xs">
+        <div className="border-line bg-surface flex w-full items-center gap-3.5 rounded-2xl border px-5 py-3 shadow-2xs transition-all hover:shadow-xs sm:w-auto">
           <div className="bg-accent/10 text-accent grid size-9.5 shrink-0 place-items-center rounded-xl font-bold">
             <GraduationCap className="size-5" />
           </div>

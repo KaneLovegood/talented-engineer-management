@@ -10,6 +10,7 @@ import { useStepperData } from '@/features/achievements/components/student-appli
 import { useStepperEffects } from '@/features/achievements/components/student-application-stepper/hooks/use-stepper-effects';
 import { useStepperMutations } from '@/features/achievements/components/student-application-stepper/hooks/use-stepper-mutations';
 import { useStepperSubmit } from '@/features/achievements/components/student-application-stepper/hooks/use-stepper-submit';
+import { clearDraftEditState } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import {
   applicationScreenReducer,
   initialScreenState,
@@ -89,7 +90,8 @@ export function StudentApplicationStepper({
     }
   }, [initialTab]);
 
-  const { applicationForm, message, selections, step, studyPlan, submissionMethod } = screen;
+  const { applicationForm, draftRevision, message, selections, step, studyPlan, submissionMethod } =
+    screen;
 
   const data = useStepperData({
     achievements,
@@ -103,11 +105,11 @@ export function StudentApplicationStepper({
   });
 
   const mutations = useStepperMutations({
-    application: data.application,
     applicationPayload: data.applicationPayload,
     cycleId,
     dispatch,
     draftCacheKey: data.draftCacheKey,
+    draftRevision,
     onApplicationChanged,
     setActiveTab,
     setLastSavedAt,
@@ -123,6 +125,7 @@ export function StudentApplicationStepper({
     cycle: data.cycle,
     cycleId,
     dispatch,
+    draftRevision,
     editingSubmitted,
     explicitResubmitIds,
     isIntakeBlocked: data.isIntakeBlocked,
@@ -158,8 +161,11 @@ export function StudentApplicationStepper({
     cycleId,
     dispatch,
     draftCacheKey: data.draftCacheKey,
+    draftRevision,
     editingSubmitted,
     effectiveAchievements: data.effectiveAchievements,
+    explicitResubmitIds,
+    setExplicitResubmitIds,
     isHistory: data.isHistory,
     prefill: data.prefill,
     profileIsLoading: data.profileQuery.isLoading,
@@ -369,6 +375,8 @@ export function StudentApplicationStepper({
                   isViewingSubmitted={data.isViewingSubmitted}
                   onCancelEdit={() => {
                     setEditingSubmitted(false);
+                    setExplicitResubmitIds([]);
+                    clearDraftEditState(data.draftCacheKey);
                     dispatch({ step: 4, type: 'step' });
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}

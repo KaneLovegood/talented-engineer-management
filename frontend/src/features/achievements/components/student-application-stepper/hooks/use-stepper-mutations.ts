@@ -21,7 +21,6 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 interface UseStepperMutationsArgs {
-  application: any;
   applicationPayload: {
     applicationForm: Record<string, unknown>;
     applicationPdfFileId?: string;
@@ -32,6 +31,8 @@ interface UseStepperMutationsArgs {
   cycleId: string;
   dispatch: Dispatch<ApplicationScreenAction>;
   draftCacheKey: string | null;
+  /** Revision of the form being edited, not of the latest refetch. */
+  draftRevision: number | undefined;
   onApplicationChanged: () => Promise<void>;
   setActiveTab: (tab: 'CRITERIA_INFO' | 'APPLY_STEPPER') => void;
   setLastSavedAt: (value: string | null) => void;
@@ -40,14 +41,25 @@ interface UseStepperMutationsArgs {
   user: { id?: string | number } | null;
 }
 
+const DRAFT_REVISION_CONFLICT_CODES = new Set([
+  'APPLICATION_STATUS_CONFLICT',
+  'APPLICATION_SUBMISSION_CHANGED',
+  'CYCLE_CRITERIA_VERSION_CONFLICT',
+]);
+
+const isDraftRevisionConflict = (error: unknown): boolean => {
+  const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+  return code !== undefined && DRAFT_REVISION_CONFLICT_CODES.has(code);
+};
+
 // 4 mutations (nháp / nộp / hủy / xét lại) + refresh helpers, tách từ
 // student-application-stepper.tsx (không đổi logic).
 export function useStepperMutations({
-  application,
   applicationPayload,
   cycleId,
   dispatch,
   draftCacheKey,
+  draftRevision,
   onApplicationChanged,
   setActiveTab,
   setLastSavedAt,
@@ -64,17 +76,29 @@ export function useStepperMutations({
       return saveApplicationDraft(cycleId, {
         ...applicationPayload,
         currentStepId,
-        expectedDraftRevision: application?.draftRevision,
+        expectedDraftRevision: draftRevision,
       });
     },
     onSuccess: (savedApp) => {
       const savedTime = savedApp.lastSavedAt || new Date().toISOString();
       setLastSavedAt(savedTime);
+      if (typeof savedApp.draftRevision === 'number') {
+        dispatch({ draftRevision: savedApp.draftRevision, type: 'draft_revision' });
+      }
       queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
       void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
       notification.success('Đã lưu nháp hồ sơ thành công.');
     },
     onError: (error) => {
+      if (isDraftRevisionConflict(error)) {
+        void queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(cycleId),
+        });
+        notification.error(
+          'Bản nháp vừa thay đổi ở nơi khác. Vui lòng tải lại trang để xem bản mới nhất trước khi lưu.',
+        );
+        return;
+      }
       notification.error(getApiErrorMessage(error, { fallback: 'Không thể lưu nháp hồ sơ.' }));
     },
   });
@@ -87,10 +111,13 @@ export function useStepperMutations({
         ...applicationPayload,
         currentStepId: 'review-submit',
         applicationPdfFileId: input?.pdfFileId ?? applicationPayload.applicationPdfFileId,
-        expectedDraftRevision: application?.draftRevision,
+        expectedDraftRevision: draftRevision,
       });
       // Keep our successful draft write even if the subsequent submit fails.
       queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
+      if (typeof savedApp.draftRevision === 'number') {
+        dispatch({ draftRevision: savedApp.draftRevision, type: 'draft_revision' });
+      }
       return submitApplication(cycleId, {
         expectedSubmissionRevision: savedApp.submissionRevision,
         resubmitAchievementIds: input?.resubmitAchievementIds,
@@ -106,6 +133,9 @@ export function useStepperMutations({
       try {
         localStorage.removeItem(`kstn_last_active_cycle_${user?.id ?? 'me'}`);
       } catch {}
+      if (typeof submittedApp.draftRevision === 'number') {
+        dispatch({ draftRevision: submittedApp.draftRevision, type: 'draft_revision' });
+      }
       queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), submittedApp);
       void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
     },

@@ -1,5 +1,6 @@
 'use client';
 
+import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
 
@@ -43,6 +44,63 @@ function formatDate(dateStr?: string) {
   return clean;
 }
 
+type MissingTone = 'optional' | 'required';
+
+interface ProfileField {
+  label: string;
+  missing: MissingTone;
+  mono?: boolean;
+  /** Đường chấm dẫn tới lề phải, chỉ hiện ở khổ giấy md+. */
+  rule: string;
+  /** Số cột chiếm trong lưới 12 cột ở khổ giấy md+. */
+  span: string;
+  value?: string;
+}
+
+const MISSING_TEXT: Record<MissingTone, string> = {
+  optional: 'Chưa cập nhật',
+  required: 'Chưa có thông tin',
+};
+
+// Điện thoại: nhãn nằm trên giá trị trong lưới 2 cột, bỏ đường chấm vì không còn chỗ.
+// md+: giữ nguyên dạng đơn giấy — nhãn, giá trị và đường chấm trên cùng một dòng.
+function ProfileFieldRow({ field }: { field: ProfileField }) {
+  const value = field.value?.trim();
+
+  return (
+    <div
+      className={`flex flex-col gap-0.5 py-2 md:flex-row md:items-baseline md:gap-1.5 md:py-0 ${field.span}`}
+    >
+      <dt className="text-xs font-medium text-slate-500 md:shrink-0 md:text-sm md:text-slate-600">
+        {field.label}
+      </dt>
+      <dd className="flex min-w-0 items-baseline gap-1.5 md:flex-1">
+        {value ? (
+          <strong
+            className={`min-w-0 text-[15px] leading-6 font-semibold break-words text-slate-900 md:text-sm md:leading-5 ${
+              field.mono ? 'font-mono' : ''
+            }`}
+          >
+            {value}
+          </strong>
+        ) : (
+          <span
+            className={`text-[15px] leading-6 italic md:text-sm md:leading-5 ${
+              field.missing === 'required' ? 'font-medium text-rose-600' : 'text-slate-500'
+            }`}
+          >
+            {MISSING_TEXT[field.missing]}
+          </span>
+        )}
+        <span
+          aria-hidden="true"
+          className={`hidden flex-1 border-b border-dotted border-slate-300 md:block ${field.rule}`}
+        />
+      </dd>
+    </div>
+  );
+}
+
 export function ApplicationFormFields({
   formData,
   onChange,
@@ -78,11 +136,88 @@ export function ApplicationFormFields({
   const hasMissingProfile = showValidationErrors && missingProfileFields.length > 0;
   const hasMissingCommitment = showValidationErrors && !formData.commitmentAccepted;
 
+  const profileFields: ProfileField[] = [
+    {
+      label: 'Tôi tên là:',
+      missing: 'required',
+      rule: 'md:min-w-[40px]',
+      span: 'col-span-2 md:col-span-12',
+      value: formData.fullName,
+    },
+    {
+      label: 'Ngày sinh:',
+      missing: 'required',
+      rule: 'md:min-w-[20px]',
+      span: 'md:col-span-6',
+      value: formatDate(formData.dateOfBirth),
+    },
+    {
+      label: 'Nơi sinh:',
+      missing: 'optional',
+      rule: 'md:min-w-[30px]',
+      span: 'md:col-span-6',
+      value: formData.placeOfBirth,
+    },
+    {
+      label: 'Mã số sinh viên (MSSV):',
+      missing: 'required',
+      mono: true,
+      rule: 'md:min-w-[15px]',
+      span: 'md:col-span-5',
+      value: formData.studentCode,
+    },
+    {
+      label: 'Lớp:',
+      missing: 'required',
+      rule: 'md:min-w-[15px]',
+      span: 'md:col-span-4',
+      value: formData.className,
+    },
+    {
+      label: 'Khóa học:',
+      missing: 'required',
+      rule: 'md:min-w-[15px]',
+      span: 'md:col-span-3',
+      value: formData.cohortCode,
+    },
+    {
+      label: 'Ngành:',
+      missing: 'required',
+      rule: 'md:min-w-[20px]',
+      span: 'md:col-span-6',
+      value: formData.majorName,
+    },
+    {
+      label: 'Chuyên ngành:',
+      missing: 'optional',
+      rule: 'md:min-w-[20px]',
+      span: 'col-span-2 md:col-span-6',
+      value: formData.specialization?.trim() ? formData.specialization : formData.majorName,
+    },
+    {
+      label: 'Khoa / Viện quản trị đào tạo:',
+      missing: 'required',
+      rule: 'md:min-w-[40px]',
+      span: 'col-span-2 md:col-span-12',
+      value: formData.facultyName,
+    },
+    {
+      label: 'Số điện thoại liên lạc:',
+      missing: 'optional',
+      rule: 'md:min-w-[40px]',
+      span: 'col-span-2 md:col-span-12',
+      value: formData.phone,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {(hasMissingProfile || hasMissingCommitment) && (
         <div className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs leading-relaxed text-rose-800">
-          <p className="font-bold text-rose-900">⚠️ Vui lòng kiểm tra lại:</p>
+          <p className="flex items-center gap-1.5 font-bold text-rose-900">
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-rose-600" />
+            Vui lòng kiểm tra lại:
+          </p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4 text-rose-700">
             {hasMissingProfile && (
               <li>
@@ -104,122 +239,13 @@ export function ApplicationFormFields({
         </div>
       )}
 
-      {/* Thông tin sinh viên dạng văn bản có đường chấm dotted */}
-      <div className="space-y-4 py-1 text-sm text-slate-800">
-        {/* Tôi tên là */}
-        <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 font-medium text-slate-600">Tôi tên là:</span>
-          {formData.fullName ? (
-            <strong className="font-semibold text-slate-900">{formData.fullName}</strong>
-          ) : (
-            <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
-          )}
-          <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
-        </div>
-
-        {/* Ngày sinh & Nơi sinh */}
-        <div className="grid grid-cols-1 items-baseline gap-3.5 sm:grid-cols-12">
-          <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">Ngày sinh:</span>
-            {formData.dateOfBirth ? (
-              <strong className="font-semibold text-slate-900">
-                {formatDate(formData.dateOfBirth)}
-              </strong>
-            ) : (
-              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
-            )}
-            <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
-          </div>
-          <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">Nơi sinh:</span>
-            {formData.placeOfBirth ? (
-              <strong className="font-semibold text-slate-900">{formData.placeOfBirth}</strong>
-            ) : (
-              <span className="font-normal text-slate-400 italic">Chưa cập nhật</span>
-            )}
-            <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-300" />
-          </div>
-        </div>
-
-        {/* MSSV, Lớp, Khóa học */}
-        <div className="grid grid-cols-1 items-baseline gap-3.5 sm:grid-cols-12">
-          <div className="flex items-baseline gap-1.5 sm:col-span-5">
-            <span className="shrink-0 font-medium text-slate-600">Mã số sinh viên (MSSV):</span>
-            {formData.studentCode ? (
-              <strong className="font-mono font-semibold text-slate-900">
-                {formData.studentCode}
-              </strong>
-            ) : (
-              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
-            )}
-            <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-300" />
-          </div>
-          <div className="flex items-baseline gap-1.5 sm:col-span-4">
-            <span className="shrink-0 font-medium text-slate-600">Lớp:</span>
-            {formData.className ? (
-              <strong className="font-semibold text-slate-900">{formData.className}</strong>
-            ) : (
-              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
-            )}
-            <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-300" />
-          </div>
-          <div className="flex items-baseline gap-1.5 sm:col-span-3">
-            <span className="shrink-0 font-medium text-slate-600">Khóa học:</span>
-            {formData.cohortCode ? (
-              <strong className="font-semibold text-slate-900">{formData.cohortCode}</strong>
-            ) : (
-              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
-            )}
-            <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-300" />
-          </div>
-        </div>
-
-        {/* Ngành đào tạo & Chuyên ngành */}
-        <div className="grid grid-cols-1 items-baseline gap-3.5 sm:grid-cols-12">
-          <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">Ngành:</span>
-            {formData.majorName ? (
-              <strong className="font-semibold text-slate-900">{formData.majorName}</strong>
-            ) : (
-              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
-            )}
-            <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
-          </div>
-          <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">Chuyên ngành:</span>
-            {formData.specialization ? (
-              <strong className="font-semibold text-slate-900">{formData.specialization}</strong>
-            ) : formData.majorName ? (
-              <strong className="font-semibold text-slate-900">{formData.majorName}</strong>
-            ) : (
-              <span className="font-normal text-slate-400 italic">Chưa cập nhật</span>
-            )}
-            <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
-          </div>
-        </div>
-
-        {/* Khoa / Viện */}
-        <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 font-medium text-slate-600">Khoa / Viện quản trị đào tạo:</span>
-          {formData.facultyName ? (
-            <strong className="font-semibold text-slate-900">{formData.facultyName}</strong>
-          ) : (
-            <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
-          )}
-          <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
-        </div>
-
-        {/* Số điện thoại */}
-        <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 font-medium text-slate-600">Số điện thoại liên lạc:</span>
-          {formData.phone ? (
-            <strong className="font-semibold text-slate-900">{formData.phone}</strong>
-          ) : (
-            <span className="font-normal text-slate-400 italic">Chưa cập nhật</span>
-          )}
-          <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
-        </div>
-      </div>
+      {/* Thông tin sinh viên: lưới 2 cột nhãn-trên/giá-trị-dưới trên điện thoại,
+          đơn giấy có đường chấm từ md+ */}
+      <dl className="grid grid-cols-2 gap-x-3 text-sm text-slate-800 md:grid-cols-12 md:gap-x-3.5 md:gap-y-4">
+        {profileFields.map((field) => (
+          <ProfileFieldRow key={field.label} field={field} />
+        ))}
+      </dl>
 
       <p className="text-xs text-slate-500">
         * Thông tin trên được đồng bộ trực tiếp từ hồ sơ sinh viên tại trường và không thể sửa trên
@@ -248,7 +274,7 @@ export function ApplicationFormFields({
             disabled={readOnly}
             checked={Boolean(formData.commitmentAccepted)}
             onChange={(e) => onChange('commitmentAccepted', e.target.checked)}
-            className="text-accent focus:ring-accent mt-0.5 size-4 rounded"
+            className="text-accent focus:ring-accent mt-0.5 size-4 shrink-0 rounded"
           />
           <span className="text-xs leading-relaxed text-slate-700">
             <strong className="font-bold text-slate-900">
@@ -260,8 +286,9 @@ export function ApplicationFormFields({
           </span>
         </label>
         {hasMissingCommitment && (
-          <span className="mt-2 block pl-7 text-[11px] font-semibold text-rose-700">
-            ⚠️ Bạn phải tích chọn cam kết tính trung thực trước khi chuyển bước.
+          <span className="mt-2 flex items-start gap-1.5 pl-7 text-[11px] font-semibold text-rose-700">
+            <AlertCircle aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+            Bạn phải tích chọn cam kết tính trung thực trước khi chuyển bước.
           </span>
         )}
       </div>

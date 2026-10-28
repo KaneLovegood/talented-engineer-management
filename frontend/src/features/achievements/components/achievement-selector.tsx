@@ -1,14 +1,7 @@
 'use client';
 
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Info,
-  LockKeyhole,
-  Plus,
-} from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, ChevronDown, Info, LockKeyhole } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
@@ -19,7 +12,8 @@ import {
   isAchievementMatchingCriterion,
 } from '@/features/achievements/components/achievement-selector-helpers';
 import { AchievementSuggestionList } from '@/features/achievements/components/achievement-suggestion-list';
-import { SelectedAchievementCard } from '@/features/achievements/components/selected-achievement-card';
+import { CriterionEmptyState } from '@/features/achievements/components/criterion-empty-state';
+import { CriterionStatusBadge } from '@/features/achievements/components/criterion-status-badge';
 import { APPROVED_DECLARATION_MESSAGE } from '@/features/achievements/lib/criterion-declaration-limit';
 import type {
   ActiveCycleCriterion,
@@ -30,7 +24,7 @@ import {
   isAchievementBelowFloor,
 } from '@/features/achievements/utils/criterion-floor';
 import { apiClient } from '@/features/auth/api/auth.api';
-import { openOfficialCriterionTab } from '@/features/scoring/utils/criterion-preview';
+import { openOfficialCriterionForm } from '@/features/scoring/utils/criterion-preview';
 import { notification } from '@/lib/notification';
 
 export {
@@ -68,22 +62,26 @@ export function AchievementSelector({
    */
   supplement?: CriterionSupplementInfo | null;
 }) {
+  const router = useRouter();
   const [previewFile, setPreviewFile] = useState<{
     fileId: string;
     originalName: string;
     url: string;
   } | null>(null);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
-  const [isRechoosing, setIsRechoosing] = useState(false);
 
-  // Mở tab mới với form nộp minh chứng chính thức (tái dùng form xem trước).
-  // Trang hồ sơ giữ nguyên; gửi xong đóng tab quay lại, tiêu chí tự check.
+  // Reuse the criterion form in this tab and return to the current application.
   const openDeclarePage = () => {
     if (selectedIds.some((id) => immutableIds.includes(id))) {
       notification.error(APPROVED_DECLARATION_MESSAGE);
       return;
     }
-    openOfficialCriterionTab({ criterion, cycleId });
+    openOfficialCriterionForm({
+      criterion,
+      cycleId,
+      returnHref: `${window.location.pathname}${window.location.search}`,
+      navigate: (href) => router.push(href),
+    });
   };
 
   const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
@@ -203,11 +201,11 @@ export function AchievementSelector({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl border shadow-2xs transition-all duration-200 ${
+      className={`w-full max-w-full min-w-0 overflow-hidden rounded-2xl border shadow-2xs transition-all duration-200 ${
         isSelected
           ? 'border-accent/30 ring-accent/20 bg-white ring-1'
           : criterion.isMandatory
-            ? 'border-amber-200/80 bg-white'
+            ? 'border-rose-200/90 bg-white'
             : 'border-slate-200 bg-white'
       }`}
     >
@@ -222,49 +220,55 @@ export function AchievementSelector({
             handleToggleExpand();
           }
         }}
-        className={`flex flex-col gap-3 p-4 transition-colors select-none sm:flex-row sm:items-center sm:justify-between sm:p-5 ${
-          isApproved ? 'cursor-default' : 'cursor-pointer hover:bg-slate-50/80'
+        className={`flex items-start justify-between gap-2.5 p-3.5 transition-colors select-none sm:items-center sm:gap-3 sm:p-5 ${
+          isApproved
+            ? 'cursor-default'
+            : 'cursor-pointer hover:bg-slate-50/80 active:bg-slate-100/50'
         } ${isExpanded ? 'border-b border-slate-100 bg-slate-50/30' : ''}`}
       >
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="relative shrink-0">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3.5">
+          <div className="relative mt-0.5 shrink-0 sm:mt-0">
             <div
-              className={`grid size-10 place-items-center rounded-xl font-bold transition ${
+              className={`grid size-9 place-items-center rounded-xl font-bold transition sm:size-10 ${
                 isSelected
                   ? 'bg-accent text-white shadow-xs'
                   : criterion.isMandatory
-                    ? 'bg-amber-100 text-amber-900'
+                    ? 'bg-rose-100 text-rose-800'
                     : 'bg-slate-100 text-slate-700'
               }`}
             >
-              <CriterionIcon code={criterion.code} className="size-5" />
+              <CriterionIcon code={criterion.code} className="size-4.5 sm:size-5" />
             </div>
             {isSelected && (
               <span
                 aria-hidden="true"
-                className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-emerald-500 text-white shadow-xs"
+                className="absolute -right-1 -bottom-1 grid size-4.5 place-items-center rounded-full border-2 border-white bg-emerald-500 text-white shadow-xs sm:size-5"
               >
-                <Check className="size-3" strokeWidth={3.5} />
+                <Check className="size-2.5 sm:size-3" strokeWidth={3.5} />
               </span>
             )}
           </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+          <div className="min-w-0 flex-1 space-y-1">
+            {/* Title row */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h3 className="line-clamp-2 text-sm leading-snug font-bold text-slate-900 sm:line-clamp-1 sm:text-base">
                 {criterion.name}
               </h3>
+
+              {/* Desktop Tag: Mandatory / Optional */}
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`hidden items-center rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:inline-flex ${
                   criterion.isMandatory
                     ? 'border border-rose-200 bg-rose-50 text-rose-700'
                     : 'border border-slate-200 bg-slate-100 text-slate-600'
                 }`}
               >
-                {criterion.isMandatory ? '★ Bắt buộc khai báo' : 'Tùy chọn khai báo'}
+                {criterion.isMandatory ? 'Bắt buộc' : 'Không bắt buộc'}
               </span>
+
               {isApproved && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                <span className="hidden items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 sm:inline-flex">
                   <Check className="size-3" strokeWidth={3.5} />
                   Đạt
                 </span>
@@ -284,9 +288,9 @@ export function AchievementSelector({
                       e.stopPropagation();
                     }
                   }}
-                  className="group/supplement relative inline-flex cursor-help items-center gap-1 rounded-full border border-orange-300 bg-orange-50 px-2.5 py-0.5 text-[11px] font-bold text-orange-800 outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                  className="group/supplement relative inline-flex cursor-help items-center gap-1 rounded border border-orange-300 bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-orange-800 outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:rounded-full sm:px-2.5 sm:text-[11px]"
                 >
-                  <AlertCircle className="size-3" />
+                  <AlertCircle className="size-2.5 sm:size-3" />
                   Cần bổ sung
                   {supplement.evidenceCount > 0 ? ` (${supplement.evidenceCount})` : ''}
                   <span
@@ -317,9 +321,35 @@ export function AchievementSelector({
               )}
             </div>
 
+            {/* Mobile Micro-Tags Row */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
+              <span
+                className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap ${
+                  criterion.isMandatory
+                    ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                    : 'border border-slate-200 bg-slate-100 text-slate-600'
+                }`}
+              >
+                {criterion.isMandatory ? 'Bắt buộc' : 'Không bắt buộc'}
+              </span>
+              <CriterionStatusBadge
+                criterion={criterion}
+                disabled={disabled}
+                isSelected={isSelected}
+                selectedCount={validSelectedIds.length}
+                isMobile
+              />
+              {isApproved && (
+                <span className="inline-flex items-center gap-0.5 rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] leading-none font-medium text-emerald-800">
+                  <Check className="size-2.5" strokeWidth={3} />
+                  Đạt
+                </span>
+              )}
+            </div>
+
             {/* Quick Preview Subtitle */}
             {!isExpanded ? (
-              <div className="max-w-lg truncate text-xs text-slate-500">
+              <div className="line-clamp-2 text-xs leading-relaxed text-slate-500 sm:line-clamp-1">
                 {isSelected ? (
                   <span className="flex items-center gap-1 font-semibold text-emerald-700">
                     <CheckCircle2 className="size-3.5 shrink-0" />
@@ -358,32 +388,16 @@ export function AchievementSelector({
           </div>
         </div>
 
-        {/* Status Badge & Chevron */}
-        <div className="flex shrink-0 items-center gap-3 self-end sm:self-center">
-          {!criterion.requiresStudentSelection ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              <CheckCircle2 className="size-3.5" /> Dữ liệu từ IUH
-            </span>
-          ) : isSelected ? (
-            <span className="bg-accent inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs">
-              <Check className="size-3.5" />{' '}
-              {disabled
-                ? `Đã đính kèm (${validSelectedIds.length})`
-                : `Đã khai báo (${validSelectedIds.length})`}
-            </span>
-          ) : disabled ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-              {criterion.isMandatory ? 'Chưa khai báo (bắt buộc)' : 'Chưa khai báo'}
-            </span>
-          ) : criterion.isMandatory ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-              <AlertCircle className="size-3.5" /> Chưa khai báo
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-              Chưa khai báo
-            </span>
-          )}
+        {/* Status Badge & Chevron (Trailing) */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="hidden items-center sm:flex">
+            <CriterionStatusBadge
+              criterion={criterion}
+              disabled={disabled}
+              isSelected={isSelected}
+              selectedCount={validSelectedIds.length}
+            />
+          </div>
 
           {isApproved ? (
             <div title="Đã duyệt đạt, không thể thay đổi" className="rounded-lg p-1 text-slate-400">
@@ -401,7 +415,7 @@ export function AchievementSelector({
 
       {/* Body: Matching Achievements (Only visible when expanded) */}
       {isExpanded && !isApproved && (
-        <div className="animate-in fade-in p-4 duration-150 sm:p-5">
+        <div className="animate-in fade-in max-w-full min-w-0 overflow-hidden p-4 duration-150 sm:p-5">
           {!criterion.requiresStudentSelection ? (
             <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-800">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
@@ -412,54 +426,13 @@ export function AchievementSelector({
             </div>
           ) : matchingAchievements.length === 0 ? (
             /* Empty State */
-            <div className="space-y-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
-              <div className="mx-auto grid size-10 place-items-center rounded-full bg-slate-100 text-slate-400">
-                <CriterionIcon code={criterion.code} className="size-5" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-slate-800">
-                  {disabled
-                    ? `Không có minh chứng nào được gắn cho tiêu chí "${criterion.name}"`
-                    : `Chưa có thành tích phù hợp cho tiêu chí "${criterion.name}"`}
-                </p>
-                <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                  {disabled
-                    ? criterion.isMandatory
-                      ? 'Hồ sơ đã nộp không có minh chứng được đính kèm cho tiêu chí bắt buộc này.'
-                      : 'Tiêu chí này là tự chọn và không có minh chứng nào được đính kèm trong hồ sơ đã nộp.'
-                    : criterion.isMandatory
-                      ? 'Đây là tiêu chí bắt buộc. Hãy khai báo thông tin và tải tệp minh chứng trong Kho thành tích để hoàn thiện hồ sơ.'
-                      : 'Tiêu chí này là tự chọn. Bạn có thể bỏ qua nếu không có minh chứng hoặc khai báo thêm để được cộng điểm.'}
-                </p>
-              </div>
-              {!disabled && (
-                <div className="flex justify-center pt-1">
-                  <button
-                    type="button"
-                    onClick={openDeclarePage}
-                    className="bg-accent hover:bg-accent-strong inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-2xs transition"
-                  >
-                    <Plus className="size-3.5" /> Khai báo thành tích ngay
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : selectedAchievements.length > 0 && !isRechoosing ? (
-            /* Selected Achievement Card (Collapsed View) */
-            <SelectedAchievementCard
-              achievement={selectedAchievements[0]}
+            <CriterionEmptyState
               criterion={criterion}
-              dataFields={dataFields}
-              floorRule={floorRule}
               disabled={disabled}
-              isApproved={isApproved}
-              loadingPreviewId={loadingPreviewId}
               onDeclareNew={openDeclarePage}
-              onPreviewFile={handlePreviewFile}
-              onRechoose={() => setIsRechoosing(true)}
             />
           ) : (
-            /* Suggestion list of matching achievements */
+            /* Suggestion list of matching achievements (Select/unselect via radio tick directly) */
             <AchievementSuggestionList
               criterion={criterion}
               dataFields={dataFields}
@@ -469,13 +442,9 @@ export function AchievementSelector({
               immutableIds={immutableIds}
               loadingPreviewId={loadingPreviewId}
               matchingAchievements={matchingAchievements}
-              onCancelRechoose={() => setIsRechoosing(false)}
               onDeclareNew={openDeclarePage}
               onPreviewFile={handlePreviewFile}
-              onSelect={(id) => {
-                toggleSelect(id);
-                setIsRechoosing(false);
-              }}
+              onSelect={(id) => toggleSelect(id)}
               selectedIds={selectedIds}
             />
           )}

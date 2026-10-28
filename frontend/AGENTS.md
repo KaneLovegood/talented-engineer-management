@@ -21,7 +21,7 @@ Component reuse is mandatory.
 
 Before creating any new component:
 
-1. Search the codebase for existing components that already solve the problem.
+1. Searching for existing components that already solve the problem.
 2. Reuse, compose, or extend existing components whenever possible.
 3. Create a new component only if no existing component can reasonably be adapted.
 4. Any new component must strictly follow `DESIGN.md` and match the project's existing component architecture, styling conventions, naming, accessibility, and behavior.

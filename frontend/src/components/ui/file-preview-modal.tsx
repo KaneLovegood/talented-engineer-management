@@ -76,8 +76,17 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
       }
     };
 
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [file, isImage, onClose, handleZoomIn, handleZoomOut, handleReset]);
 
   // Pointer drag (mouse + touch) to pan when zoomed in

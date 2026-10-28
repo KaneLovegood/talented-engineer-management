@@ -1,4 +1,5 @@
-import DOMPurify from 'dompurify';
+import createDOMPurify from 'dompurify';
+import serverDOMPurify from 'isomorphic-dompurify';
 
 import { SAMPLE_STUDENT_DATA, VARIABLE_FRIENDLY_NAMES } from './form-variables.types';
 
@@ -17,6 +18,34 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const SANITIZE_CONFIG = {
+  USE_PROFILES: { html: true },
+  FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
+  FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
+};
+
+interface Purifier {
+  sanitize(html: string, config?: unknown): string;
+}
+
+// Trình làm sạch theo môi trường. Trình duyệt dùng DOMPurify gắn với `window`
+// thật (bản build client của isomorphic-dompurify không kèm jsdom); máy chủ
+// dùng bản jsdom của isomorphic-dompurify. Không có trình làm sạch nào thì
+// `sanitizeHtml` trả về chuỗi rỗng (fail closed).
+function getPurifier(): Purifier | null {
+  if (typeof window !== 'undefined') {
+    try {
+      if (typeof createDOMPurify?.sanitize === 'function') {
+        return createDOMPurify;
+      }
+      return createDOMPurify(window as unknown as Parameters<typeof createDOMPurify>[0]);
+    } catch {
+      return null;
+    }
+  }
+  return typeof serverDOMPurify?.sanitize === 'function' ? serverDOMPurify : null;
+}
+
 /**
  * Sanitizes template HTML, removing script tags, event handlers, and unsafe elements.
  */
@@ -24,18 +53,15 @@ export function sanitizeHtml(html: string): string {
   if (!html) {
     return '';
   }
-  if (typeof window !== 'undefined' && typeof DOMPurify?.sanitize === 'function') {
-    return DOMPurify.sanitize(html, {
-      USE_PROFILES: { html: true },
-      FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
-      FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
-    });
+  const purifier = getPurifier();
+  if (typeof purifier?.sanitize !== 'function') {
+    return '';
   }
-  // Server-side / fallback sanitization
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/\s*on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript:/gi, '');
+  try {
+    return purifier.sanitize(html, SANITIZE_CONFIG);
+  } catch {
+    return '';
+  }
 }
 
 export function fillFormPlaceholders(

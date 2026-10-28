@@ -1,11 +1,16 @@
 'use client';
 
+import type { QueryClient } from '@tanstack/react-query';
+
 import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
+import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
 import type {
   ApplicationFormPrefillResponse,
   StudentAchievement,
   StudentApplication,
 } from '@/features/achievements/types/achievement.types';
+
+import type { ApplicationScreenAction, CachedApplicationDraft } from './stepper-types';
 
 export interface SupplementGroup {
   criterionCode: string;
@@ -66,6 +71,97 @@ export function collectPrefillDefaults(input: {
     defaults.specialization = 'Kỹ thuật phần mềm';
   }
   return defaults;
+}
+
+/**
+ * Hủy trạng thái "đang sửa hồ sơ đã nộp" trong cache nháp (xóa cờ
+ * `editingSubmitted` và các minh chứng chọn nộp lại) khi sinh viên bấm hủy sửa.
+ */
+export function clearDraftEditState(draftCacheKey: string | null): void {
+  if (!draftCacheKey) {
+    return;
+  }
+  try {
+    const raw = localStorage.getItem(draftCacheKey);
+    if (!raw) {
+      return;
+    }
+    const parsed = JSON.parse(raw) as CachedApplicationDraft;
+    delete parsed.editingSubmitted;
+    delete parsed.explicitResubmitIds;
+    localStorage.setItem(draftCacheKey, JSON.stringify(parsed));
+  } catch {
+    // ignore storage error
+  }
+}
+
+export interface DeclaredRevisionMarker {
+  baseDraftRevision?: number;
+  draftRevision?: number;
+}
+
+/**
+ * Resolve the revision this form may adopt after declaration writes from another
+ * tab. Adoption is only safe when the writes form a contiguous chain from the
+ * revision this form is based on up to the revision the server now holds: every
+ * write in that chain only merged declared evidence. Any other write in between
+ * (another tab saving the form) is not reflected in this form's fields, so the
+ * form must keep its own revision and surface a conflict rather than overwrite.
+ */
+export function resolveDeclaredDraftRevision(
+  currentRevision: number | undefined,
+  serverRevision: number | undefined,
+  markers: DeclaredRevisionMarker[],
+): number | undefined {
+  if (typeof currentRevision !== 'number' || typeof serverRevision !== 'number') {
+    return undefined;
+  }
+  if (currentRevision === serverRevision) {
+    return undefined;
+  }
+  const nextByBase = new Map<number, number>();
+  for (const marker of markers) {
+    if (typeof marker.baseDraftRevision === 'number' && typeof marker.draftRevision === 'number') {
+      nextByBase.set(marker.baseDraftRevision, marker.draftRevision);
+    }
+  }
+  const visited = new Set<number>([currentRevision]);
+  let revision = currentRevision;
+  while (revision !== serverRevision) {
+    const next = nextByBase.get(revision);
+    if (next === undefined || visited.has(next)) {
+      return undefined;
+    }
+    visited.add(next);
+    revision = next;
+  }
+  return revision;
+}
+
+/**
+ * The declaration flow writes the draft from another tab, then hands the fresh
+ * selections over through a marker. Once that refetch settles, adopt its
+ * revision only when the marker proves the write's base and response, and no
+ * unreconciled write happened in between.
+ */
+export function adoptDeclaredDraftRevision(input: {
+  currentRevision: number | undefined;
+  cycleId: string;
+  dispatch: (action: ApplicationScreenAction) => void;
+  markers: DeclaredRevisionMarker[];
+  queryClient: QueryClient;
+}): void {
+  const serverRevision = input.queryClient.getQueryData<StudentApplication>(
+    achievementQueryKeys.currentApplication(input.cycleId),
+  )?.draftRevision;
+  const revision = resolveDeclaredDraftRevision(
+    input.currentRevision,
+    serverRevision,
+    input.markers,
+  );
+  if (typeof revision === 'number') {
+    input.dispatch({ draftRevision: revision, type: 'draft_revision' });
+  }
 }
 
 /**

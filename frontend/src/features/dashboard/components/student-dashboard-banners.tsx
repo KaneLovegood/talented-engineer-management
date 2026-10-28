@@ -191,7 +191,7 @@ export function StudentDashboardBanners({
                 }
                 className="bg-accent hover:bg-accent-strong inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
               >
-                <span>Đi đến hồ sơ</span>
+                <span>Đến hồ sơ</span>
                 <ArrowRight aria-hidden="true" className="size-3.5" />
               </Link>
             </div>
@@ -252,7 +252,7 @@ export function StudentDashboardBanners({
                 }
                 className="bg-accent hover:bg-accent-strong inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
               >
-                <span>Đi đến hồ sơ</span>
+                <span>Đến hồ sơ</span>
                 <ArrowRight aria-hidden="true" className="size-3.5" />
               </Link>
             </div>

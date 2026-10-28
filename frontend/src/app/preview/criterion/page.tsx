@@ -1,9 +1,10 @@
 'use client';
 
-import { CheckCircle2, Eye, Send, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, Send, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
-import { SimpleTooltip } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
 import {
   createAchievement,
   uploadAchievementEvidence,
@@ -13,11 +14,9 @@ import { getCriterionDeclarationBlock } from '@/features/achievements/lib/criter
 import type { AchievementInput } from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { validateEvidenceFile } from '@/features/achievements/utils/evidence-file-rules';
+import { CriterionFormHeader } from '@/features/scoring/components/scoring-criteria/criterion/criterion-form-header';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
-import {
-  CRITERION_PREVIEW_STORAGE_KEY,
-  type CriterionPreviewDraftData,
-} from '@/features/scoring/utils/criterion-preview';
+import { useCriterionPreviewDraft } from '@/features/scoring/hooks/use-criterion-preview-draft';
 import {
   scoreAchievement,
   type ScoringCriterionLike,
@@ -26,18 +25,8 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
 export default function CriterionPreviewPage() {
-  const [draft, setDraft] = useState<CriterionPreviewDraftData | null>(() => {
-    if (typeof window === 'undefined') {
-      return null;
-    }
-    try {
-      const raw = localStorage.getItem(CRITERION_PREVIEW_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as CriterionPreviewDraftData) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [isLoading, setIsLoading] = useState(() => typeof window === 'undefined');
+  const router = useRouter();
+  const { draft, isLoading } = useCriterionPreviewDraft();
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -46,37 +35,11 @@ export default function CriterionPreviewPage() {
   const [serverFileErrors, setServerFileErrors] = useState<Record<string, string>>({});
 
   const official = draft?.official ?? null;
-
-  const loadDraft = () => {
-    try {
-      const raw = localStorage.getItem(CRITERION_PREVIEW_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as CriterionPreviewDraftData;
-        setDraft(parsed);
-      } else {
-        setDraft(null);
-      }
-    } catch {
-      setDraft(null);
-    } finally {
-      setIsLoading(false);
-    }
+  const returnToApplication = () => {
+    const fallback = `/dashboard/cycles?cycleId=${encodeURIComponent(official?.cycleId ?? '')}`;
+    const href = official?.returnHref;
+    router.replace(href?.startsWith('/dashboard/') && !href.includes('\\') ? href : fallback);
   };
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && isLoading) {
-      loadDraft();
-    }
-
-    // Listen for cross-tab updates if builder updates the draft
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === CRITERION_PREVIEW_STORAGE_KEY) {
-        loadDraft();
-      }
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [isLoading]);
 
   const handleFieldChange = (key: string, val: unknown) => {
     setFormValues((prev) => ({ ...prev, [key]: val }));
@@ -282,17 +245,14 @@ export default function CriterionPreviewPage() {
       // Giá trị File trong attributes bị loại (minh chứng đi đường upload riêng).
       const attrs: Record<string, unknown> = {};
       for (const field of draft?.fields ?? []) {
-        const value = formValues[field.key];
-        if (value === undefined || value === null || value === '') {
+        const val = formValues[field.key];
+        if (val === undefined || val === null || val === '') {
           continue;
         }
-        if (
-          value instanceof File ||
-          (Array.isArray(value) && value.some((v) => v instanceof File))
-        ) {
+        if (val instanceof File || (Array.isArray(val) && val.some((v) => v instanceof File))) {
           continue;
         }
-        attrs[field.key] = value;
+        attrs[field.key] = val;
       }
       const dateField = (draft?.fields ?? []).find((f) => f.type === 'date');
       const rawDate = dateField && attrs[dateField.key] ? String(attrs[dateField.key]).trim() : '';
@@ -418,6 +378,18 @@ export default function CriterionPreviewPage() {
     <div className="selection:bg-accent/20 min-h-screen bg-slate-100/90 pb-20 font-sans text-slate-900">
       {/* Main Form Canvas */}
       <main className="mx-auto max-w-3xl px-4 pt-6 sm:pt-8">
+        {official && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={returnToApplication}
+            disabled={isSubmittingOfficial}
+            className="mb-4 -ml-2 cursor-pointer text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 active:bg-slate-200/80"
+          >
+            <ArrowLeft className="size-4" />
+            Quay lại hồ sơ
+          </Button>
+        )}
         {isSubmitted ? (
           /* Submission Confirmation Card */
           <div className="border-line rounded-xl border bg-white p-6 shadow-2xs sm:p-8">
@@ -440,11 +412,11 @@ export default function CriterionPreviewPage() {
                 )}
                 <button
                   type="button"
-                  onClick={() => window.close()}
+                  onClick={returnToApplication}
                   className="bg-accent hover:bg-accent-strong mt-6 inline-flex items-center gap-1.5 rounded-lg px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-98"
                 >
-                  <X className="size-4" />
-                  <span>Đóng tab và quay lại hồ sơ</span>
+                  <ArrowLeft className="size-4" />
+                  <span>Quay lại hồ sơ</span>
                 </button>
               </div>
             ) : (
@@ -463,46 +435,7 @@ export default function CriterionPreviewPage() {
             onSubmit={official ? handleOfficialSubmit : handleSimulateSubmit}
             className="space-y-4"
           >
-            {/* Top Form Header Card */}
-            <div className="border-line rounded-xl border bg-white p-6 shadow-2xs sm:p-8">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                  {draft.criterionName || 'Tiêu chí chưa đặt tên'}
-                </h1>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {draft.isMandatory && (
-                    <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 uppercase">
-                      Bắt buộc
-                    </span>
-                  )}
-                  {draft.weight !== undefined && draft.weight > 0 && (
-                    <SimpleTooltip
-                      content={
-                        <span>
-                          Hệ số nhân <strong>x{draft.weight}</strong>: Điểm đạt được của tiêu chí
-                          này sẽ được nhân với hệ số {draft.weight} khi tính điểm xét tuyển tổng
-                          kết.
-                        </span>
-                      }
-                    >
-                      <span className="cursor-help rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-200/80">
-                        Trọng số: {draft.weight}
-                      </span>
-                    </SimpleTooltip>
-                  )}
-                </div>
-              </div>
-
-              {draft.criterionDescription && (
-                <p className="mt-3 text-xs leading-relaxed whitespace-pre-line text-slate-600 sm:text-sm">
-                  {draft.criterionDescription}
-                </p>
-              )}
-
-              <div className="border-line mt-4 border-t pt-3 text-[11px] text-rose-600">
-                * Biểu thị câu hỏi bắt buộc
-              </div>
-            </div>
+            <CriterionFormHeader draft={draft} />
 
             {/* Questions Canvas */}
             <CriterionFormRenderer
@@ -524,9 +457,17 @@ export default function CriterionPreviewPage() {
             {/* Submit & Reset Action Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <button
+                type="button"
+                onClick={handleResetForm}
+                className="cursor-pointer text-xs font-medium text-slate-500 transition hover:text-slate-800"
+              >
+                Xóa hết câu trả lời
+              </button>
+
+              <button
                 type="submit"
                 disabled={isSubmittingOfficial}
-                className="bg-accent hover:bg-accent-strong flex items-center justify-center gap-1.5 rounded-lg px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-98 disabled:opacity-60"
+                className="bg-accent hover:bg-accent-strong flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-98 disabled:opacity-60"
               >
                 {isSubmittingOfficial ? (
                   <>
@@ -539,14 +480,6 @@ export default function CriterionPreviewPage() {
                     <span>Gửi minh chứng</span>
                   </>
                 )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleResetForm}
-                className="text-xs font-medium text-slate-500 transition hover:text-slate-800"
-              >
-                Xóa hết câu trả lời
               </button>
             </div>
           </form>

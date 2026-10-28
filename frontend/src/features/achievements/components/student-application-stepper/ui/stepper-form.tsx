@@ -10,6 +10,7 @@ import {
 } from '@/features/achievements/components/application-form-fields';
 import {
   scrollToStepperTop,
+  SHORT_STEP_LABELS,
   STEP_LABEL_BY_ID,
   STEP_LABELS,
   STEP_NUMBER_BY_ID,
@@ -148,36 +149,25 @@ export function StepperForm({
             })}
           </ol>
 
-          {/* Mobile Compact Progress Bar & Quick Step Switcher */}
-          <div className="space-y-2 md:hidden">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-900">
-                Bước {step}/4:{' '}
-                <span className="text-accent font-semibold">{STEP_LABELS[step - 1]}</span>
-              </span>
-              <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                {Math.round((step / 4) * 100)}%
-              </span>
-            </div>
-
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="bg-accent h-full rounded-full transition-all duration-300"
-                style={{ width: `${(step / 4) * 100}%` }}
-              />
-            </div>
-
-            {/* Quick Step Buttons for Completed Steps */}
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pt-1">
-              {STEP_LABELS.map((label, idx) => {
-                const stepNum = idx + 1;
-                const isActive = step === stepNum;
+          {/* Mobile Google M3-style Segmented Stepper */}
+          <div className="space-y-3 md:hidden">
+            {/* 1. M3 Segmented Linear Progress Bar */}
+            <div
+              className="grid grid-cols-4 gap-1.5"
+              role="progressbar"
+              aria-label={`Tiến trình nộp hồ sơ: Bước ${step} trên 4`}
+              aria-valuenow={step}
+              aria-valuemin={1}
+              aria-valuemax={4}
+            >
+              {[1, 2, 3, 4].map((stepNum) => {
                 const isCompleted = step > stepNum || submitted;
+                const isActive = step === stepNum;
                 const canNavigate = submitted || stepNum < step;
 
                 return (
                   <button
-                    key={label}
+                    key={stepNum}
                     type="button"
                     disabled={!canNavigate}
                     onClick={() => {
@@ -186,20 +176,81 @@ export function StepperForm({
                         scrollToStepperTop();
                       }
                     }}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                      isActive
-                        ? 'bg-accent font-semibold text-white shadow-2xs'
-                        : isCompleted
-                          ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                          : 'cursor-not-allowed bg-transparent text-slate-300'
+                    title={`Bước ${stepNum}: ${STEP_LABELS[stepNum - 1]}`}
+                    aria-label={`Bước ${stepNum}: ${STEP_LABELS[stepNum - 1]}`}
+                    className={`group relative h-1.5 w-full overflow-hidden rounded-full transition-all ${
+                      canNavigate
+                        ? 'cursor-pointer hover:opacity-85 active:scale-95'
+                        : 'cursor-default'
+                    } ${
+                      isActive ? 'bg-accent' : isCompleted ? 'bg-emerald-600' : 'bg-slate-200/90'
                     }`}
-                  >
-                    <span>{isCompleted && !isActive ? '✓' : stepNum}</span>
-                    <span className="max-w-[80px] truncate">{label}</span>
-                  </button>
+                  />
                 );
               })}
             </div>
+
+            {/* 2. Google-style Step Counter & Current Step Title */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="bg-accent/10 text-accent inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold">
+                  Bước {step}/4
+                </span>
+                <span className="truncate text-xs font-bold text-slate-900">
+                  {STEP_LABELS[step - 1]}
+                </span>
+              </div>
+              <span className="shrink-0 text-[11px] font-semibold text-slate-500 tabular-nums">
+                {Math.round((step / 4) * 100)}%
+              </span>
+            </div>
+
+            {/* 3. Google M3 Step Indicator Chips (fits 100% mobile screen width without overflow) */}
+            <ol className="grid grid-cols-4 gap-1.5 pt-0.5">
+              {SHORT_STEP_LABELS.map((shortLabel, idx) => {
+                const stepNum = idx + 1;
+                const isActive = step === stepNum;
+                const isCompleted = step > stepNum || submitted;
+                const canNavigate = submitted || stepNum < step;
+
+                return (
+                  <li key={shortLabel} className="min-w-0">
+                    <button
+                      type="button"
+                      disabled={!canNavigate}
+                      onClick={() => {
+                        if (canNavigate) {
+                          onSelectStep(stepNum as ApplicationStep);
+                          scrollToStepperTop();
+                        }
+                      }}
+                      aria-current={isActive ? 'step' : undefined}
+                      title={`Bước ${stepNum}: ${STEP_LABELS[stepNum - 1]}`}
+                      className={`group flex w-full items-center justify-center gap-1 rounded-lg px-1 py-1 text-[11px] font-medium transition-all ${
+                        isActive
+                          ? 'bg-accent/10 border-accent/40 text-accent border font-semibold shadow-2xs'
+                          : isCompleted
+                            ? 'cursor-pointer border border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 active:scale-95'
+                            : 'cursor-not-allowed border border-slate-100 bg-slate-50/50 text-slate-300 opacity-60'
+                      }`}
+                    >
+                      <span
+                        className={`grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
+                          isActive
+                            ? 'bg-accent text-white'
+                            : isCompleted
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-200 text-slate-500'
+                        }`}
+                      >
+                        {isCompleted && !isActive ? '✓' : stepNum}
+                      </span>
+                      <span className="truncate text-[10.5px] leading-tight">{shortLabel}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </nav>
       )}
@@ -233,7 +284,6 @@ export function StepperForm({
                         minute: '2-digit',
                         day: '2-digit',
                         month: '2-digit',
-                        year: 'numeric',
                       }).format(new Date(lastSavedAt))}
                     </strong>
                   </span>
@@ -339,33 +389,35 @@ export function StepperForm({
       {(!isViewingSubmitted || editingSubmitted) && step === 2 && (
         <div className="space-y-4">
           {/* Expand / Collapse All Quick Toolbar */}
-          <div className="flex items-center justify-between px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <span className="text-xs font-medium text-slate-500">
               Danh sách {applicationCriteria.length} tiêu chí xét tuyển:
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={onExpandAllCriteria}
-                className="h-7 border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="h-7 border-slate-200 px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               >
-                Mở rộng tất cả
+                <span className="sm:hidden">Mở rộng</span>
+                <span className="hidden sm:inline">Mở rộng tất cả</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={onCollapseAllCriteria}
-                className="h-7 border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="h-7 border-slate-200 px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               >
-                Thu gọn tất cả
+                <span className="sm:hidden">Thu gọn</span>
+                <span className="hidden sm:inline">Thu gọn tất cả</span>
               </Button>
             </div>
           </div>
 
-          <div className="grid gap-3">
+          <div className="grid w-full grid-cols-1 gap-3">
             {applicationCriteria.map((criterion) => {
               const supplement = supplementGroups.find(
                 (group) => group.criterionCode === criterion.code,

@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeft, ArrowRight, LoaderCircle, Save, Send, Trash2 } from 'lucide-react';
+import React from 'react';
 
 import { Button } from '@/components/ui/button';
 import { scrollToStepperTop } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
@@ -26,8 +27,10 @@ interface StepperFooterProps {
   withdrawPending: boolean;
 }
 
-// Footer điều hướng stepper (Quay lại / Lưu nháp / Hủy / Tiếp tục / Nộp),
-// tách từ student-application-stepper.tsx (không đổi UI).
+/**
+ * Footer điều hướng stepper (Quay lại / Lưu nháp / Hủy bản nháp / Tiếp tục / Nộp hồ sơ)
+ * Tinh chỉnh theo ngôn ngữ Google Material Design 3 (Pill buttons, phân tầng thị giác rõ ràng).
+ */
 export function StepperFooter({
   busy,
   editingSubmitted,
@@ -53,182 +56,278 @@ export function StepperFooter({
   if (readOnly && step >= 4) {
     return null;
   }
+
+  const formattedSavedTime = lastSavedAt
+    ? new Intl.DateTimeFormat('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+      }).format(new Date(lastSavedAt))
+    : null;
+
   return (
     <>
-      {/* Desktop Footer (in-page) */}
-      <footer className="border-line hidden items-center justify-between border-t pt-4 md:flex">
-        {!readOnly && step > 1 ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              onSelectStep((step - 1) as ApplicationStep);
-              scrollToStepperTop();
-            }}
-            disabled={busy}
-            className="border-slate-300"
-          >
-            <ArrowLeft className="mr-1.5 size-4" /> Quay lại
-          </Button>
-        ) : (
-          <div />
-        )}
-
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          {!readOnly && (
-            <div className="flex items-center gap-2">
-              {lastSavedAt && (
-                <span className="text-xs text-slate-500 italic">
-                  ✓ Đã lưu nháp lúc{' '}
-                  {new Intl.DateTimeFormat('vi-VN', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    day: '2-digit',
-                    month: '2-digit',
-                  }).format(new Date(lastSavedAt))}
-                </span>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onSave}
-                disabled={savePending || busy}
-                className="cursor-pointer border-slate-300 text-slate-700 hover:bg-slate-50"
-              >
-                {savePending ? (
-                  <LoaderCircle className="mr-1.5 size-4 animate-spin text-slate-500" />
-                ) : (
-                  <Save className="mr-1.5 size-4 text-slate-500" />
-                )}
-                Lưu nháp
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onWithdrawClick}
-                disabled={busy || withdrawPending}
-                className="cursor-pointer border-rose-300 text-rose-600 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700"
-              >
-                {withdrawPending ? (
-                  <LoaderCircle className="mr-1.5 size-4 animate-spin text-rose-500" />
-                ) : (
-                  <Trash2 className="mr-1.5 size-4 text-rose-500" />
-                )}
-                Hủy bản nháp
-              </Button>
-            </div>
+      {/* Desktop & Tablet In-page Footer */}
+      <footer className="hidden items-center justify-between gap-4 border-t border-slate-200/80 pt-5 md:flex">
+        {/* Left: Navigation back & Autosave status indicator */}
+        <div className="flex min-w-0 items-center gap-3">
+          {!readOnly && step > 1 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                onSelectStep((step - 1) as ApplicationStep);
+                scrollToStepperTop();
+              }}
+              disabled={busy}
+              className="h-10 gap-1.5 rounded-full px-4 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:text-sm"
+            >
+              <ArrowLeft className="size-4" />
+              <span>Quay lại</span>
+            </Button>
+          ) : (
+            <div />
           )}
 
-          {step < 4 ? (
-            <Button
-              type="button"
-              onClick={onNext}
-              disabled={busy}
-              className="bg-accent hover:bg-accent-strong text-white"
-            >
-              Tiếp tục <ArrowRight className="ml-1.5 size-4" />
-            </Button>
-          ) : !readOnly ? (
-            <Button
-              type="button"
-              disabled={submitDisabled}
-              onClick={onSubmit}
-              className="bg-accent hover:bg-accent-strong text-white"
-            >
-              {isSubmitting ? (
-                <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+          {!readOnly && (lastSavedAt || savePending) && (
+            <div className="flex items-center gap-2 select-none">
+              {savePending ? (
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <LoaderCircle className="size-3.5 animate-spin text-slate-400" />
+                  <span>Đang lưu bản nháp...</span>
+                </div>
               ) : (
-                <Send className="mr-1.5 size-4" />
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  <span>Đã lưu nháp lúc {formattedSavedTime}</span>
+                </div>
               )}
-              {editingSubmitted
-                ? 'Nộp lại hồ sơ'
-                : requiresCriteriaResubmission
-                  ? 'Nộp lại hồ sơ theo tiêu chí mới'
-                  : isSupplementMode
-                    ? 'Nộp lại hồ sơ bổ sung'
-                    : 'Nộp hồ sơ xét tuyển'}
-            </Button>
-          ) : null}
+            </div>
+          )}
         </div>
-      </footer>
 
-      {/* Mobile Sticky Bottom Navigation */}
-      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-xs md:hidden">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {!readOnly && step > 1 && (
+        {/* Right: Actions hierarchy (Tertiary -> Secondary -> Primary) */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          {!readOnly && (
+            <>
+              {/* Tertiary Action: Discard Draft */}
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onSelectStep((step - 1) as ApplicationStep);
-                  scrollToStepperTop();
-                }}
-                disabled={busy}
-                className="h-9 border-slate-300 px-2.5 text-slate-700"
-                title="Quay lại bước trước"
-                aria-label="Quay lại"
+                variant="ghost"
+                onClick={onWithdrawClick}
+                disabled={busy || withdrawPending}
+                className="group h-10 gap-1.5 rounded-full px-3.5 text-xs font-medium text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 sm:text-sm"
+                title="Hủy toàn bộ bản nháp này"
               >
-                <ArrowLeft className="size-4" />
+                {withdrawPending ? (
+                  <LoaderCircle className="size-4 animate-spin text-rose-500" />
+                ) : (
+                  <Trash2 className="size-4 text-slate-400 transition-colors group-hover:text-rose-500" />
+                )}
+                <span>Hủy bản nháp</span>
               </Button>
-            )}
 
-            {!readOnly && (
+              {/* Secondary Action: Save Draft */}
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={onSave}
                 disabled={savePending || busy}
-                className="h-9 border-slate-300 px-2.5 text-slate-700"
-                title="Lưu bản nháp"
-                aria-label="Lưu bản nháp"
+                className="shadow-3xs h-10 gap-1.5 rounded-full border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:bg-slate-100 sm:text-sm"
               >
                 {savePending ? (
                   <LoaderCircle className="size-4 animate-spin text-slate-500" />
                 ) : (
                   <Save className="size-4 text-slate-500" />
                 )}
-                <span>Lưu</span>
+                <span>Lưu nháp</span>
               </Button>
-            )}
-          </div>
+            </>
+          )}
 
-          <div className="flex flex-1 justify-end">
-            {step < 4 ? (
-              <Button
-                type="button"
-                onClick={onNext}
-                disabled={busy}
-                className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white shadow-xs"
-              >
-                Tiếp tục <ArrowRight className="ml-1 size-3.5" />
-              </Button>
-            ) : !readOnly ? (
-              <Button
-                type="button"
-                disabled={submitDisabled}
-                onClick={onSubmit}
-                className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white shadow-xs"
-              >
+          {/* Primary Action: Continue or Submit */}
+          {step < 4 ? (
+            <Button
+              type="button"
+              onClick={onNext}
+              disabled={busy}
+              className="bg-accent hover:bg-accent-strong h-10 gap-1.5 rounded-full px-6 text-xs font-semibold text-white shadow-xs transition-all hover:shadow-sm sm:text-sm"
+            >
+              <span>Tiếp tục</span>
+              <ArrowRight className="size-4" />
+            </Button>
+          ) : !readOnly ? (
+            <Button
+              type="button"
+              disabled={submitDisabled}
+              onClick={onSubmit}
+              className="bg-accent hover:bg-accent-strong h-10 gap-1.5 rounded-full px-6 text-xs font-semibold text-white shadow-xs transition-all hover:shadow-sm sm:text-sm"
+            >
+              {isSubmitting ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Send className="size-4" />
+              )}
+              <span>
+                {editingSubmitted
+                  ? 'Nộp lại hồ sơ'
+                  : requiresCriteriaResubmission
+                    ? 'Nộp lại hồ sơ theo tiêu chí mới'
+                    : isSupplementMode
+                      ? 'Nộp lại hồ sơ bổ sung'
+                      : 'Nộp hồ sơ xét tuyển'}
+              </span>
+            </Button>
+          ) : null}
+        </div>
+      </footer>
+
+      {/* Mobile Sticky Bottom Navigation (Identical style to StudentBottomNav at home) */}
+      <footer
+        aria-label="Thanh điều hướng hồ sơ sinh viên"
+        className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-40 border-t shadow-[0_-2px_12px_rgba(27,47,79,0.08)] backdrop-blur-md select-none md:hidden"
+      >
+        <div className="mx-auto flex h-16 max-w-lg items-center justify-around px-2 pb-[env(safe-area-inset-bottom,0px)]">
+          {/* 1. Quay lại */}
+          <button
+            type="button"
+            onClick={() => {
+              if (step > 1 && !busy && !readOnly) {
+                onSelectStep((step - 1) as ApplicationStep);
+                scrollToStepperTop();
+              }
+            }}
+            disabled={busy || step <= 1 || readOnly}
+            className={`flex h-full flex-1 flex-col items-center justify-center py-1 transition-colors duration-150 ${
+              step <= 1 || readOnly
+                ? 'text-fg-subtle cursor-not-allowed opacity-30'
+                : 'text-fg-subtle hover:text-accent cursor-pointer active:scale-95'
+            }`}
+            title="Quay lại bước trước"
+            aria-label="Quay lại"
+          >
+            <div className="flex h-7 w-12 items-center justify-center rounded-full transition-colors hover:bg-slate-100">
+              <ArrowLeft
+                aria-hidden="true"
+                className="size-[18px] stroke-[1.8] transition-transform group-hover:scale-105"
+              />
+            </div>
+            <span className="mt-0.5 max-w-[70px] truncate text-center text-[10px] leading-tight tracking-tight">
+              Quay lại
+            </span>
+          </button>
+
+          {/* 2. Hủy bản nháp */}
+          <button
+            type="button"
+            onClick={onWithdrawClick}
+            disabled={busy || withdrawPending || readOnly}
+            className={`flex h-full flex-1 flex-col items-center justify-center py-1 transition-colors duration-150 ${
+              readOnly || busy || withdrawPending
+                ? 'text-fg-subtle cursor-not-allowed opacity-30'
+                : 'group text-fg-subtle cursor-pointer hover:text-rose-600 active:scale-95'
+            }`}
+            title="Hủy toàn bộ bản nháp này"
+            aria-label="Hủy bản nháp"
+          >
+            <div className="flex h-7 w-12 items-center justify-center rounded-full transition-colors group-hover:bg-rose-50/70">
+              {withdrawPending ? (
+                <LoaderCircle className="size-[18px] animate-spin text-rose-500" />
+              ) : (
+                <Trash2
+                  aria-hidden="true"
+                  className="size-[18px] stroke-[1.8] transition-transform group-hover:scale-105"
+                />
+              )}
+            </div>
+            <span className="mt-0.5 max-w-[70px] truncate text-center text-[10px] leading-tight tracking-tight">
+              Hủy nháp
+            </span>
+          </button>
+
+          {/* 3. Lưu bản nháp */}
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={savePending || busy || readOnly}
+            className={`flex h-full flex-1 flex-col items-center justify-center py-1 transition-colors duration-150 ${
+              readOnly || busy || savePending
+                ? 'text-fg-subtle cursor-not-allowed opacity-30'
+                : 'group text-fg-subtle hover:text-accent cursor-pointer active:scale-95'
+            }`}
+            title="Lưu bản nháp"
+            aria-label="Lưu bản nháp"
+          >
+            <div className="group-hover:bg-accent-soft/40 flex h-7 w-12 items-center justify-center rounded-full transition-colors">
+              {savePending ? (
+                <LoaderCircle className="text-accent size-[18px] animate-spin" />
+              ) : (
+                <Save
+                  aria-hidden="true"
+                  className="size-[18px] stroke-[1.8] transition-transform group-hover:scale-105"
+                />
+              )}
+            </div>
+            <span className="mt-0.5 max-w-[70px] truncate text-center text-[10px] leading-tight tracking-tight">
+              {savePending ? 'Đang lưu' : 'Lưu nháp'}
+            </span>
+          </button>
+
+          {/* 4. Tiếp tục / Nộp hồ sơ (Active Action) */}
+          {step < 4 ? (
+            <button
+              type="button"
+              onClick={onNext}
+              disabled={busy}
+              className="text-accent flex h-full flex-1 cursor-pointer flex-col items-center justify-center py-1 font-semibold transition-colors duration-150 active:scale-95"
+              title="Tiếp tục bước tiếp theo"
+              aria-label="Tiếp tục"
+            >
+              <div className="bg-accent-soft text-accent flex h-7 w-12 items-center justify-center rounded-full transition-colors">
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-[18px] scale-110 stroke-[2.2] transition-transform"
+                />
+              </div>
+              <span className="mt-0.5 max-w-[70px] truncate text-center text-[10px] leading-tight font-semibold tracking-tight">
+                Tiếp tục
+              </span>
+            </button>
+          ) : !readOnly ? (
+            <button
+              type="button"
+              disabled={submitDisabled}
+              onClick={onSubmit}
+              className={`text-accent flex h-full flex-1 flex-col items-center justify-center py-1 font-semibold transition-colors duration-150 ${
+                submitDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer active:scale-95'
+              }`}
+              title="Nộp hồ sơ"
+              aria-label="Nộp hồ sơ"
+            >
+              <div className="bg-accent-soft text-accent flex h-7 w-12 items-center justify-center rounded-full transition-colors">
                 {isSubmitting ? (
-                  <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
+                  <LoaderCircle className="size-[18px] animate-spin" />
                 ) : (
-                  <Send className="mr-1.5 size-3.5" />
+                  <Send
+                    aria-hidden="true"
+                    className="size-[18px] scale-110 stroke-[2.2] transition-transform"
+                  />
                 )}
-                <span>
-                  {editingSubmitted
+              </div>
+              <span className="mt-0.5 max-w-[70px] truncate text-center text-[10px] leading-tight font-semibold tracking-tight">
+                {editingSubmitted
+                  ? 'Nộp lại'
+                  : requiresCriteriaResubmission
                     ? 'Nộp lại'
-                    : requiresCriteriaResubmission
-                      ? 'Nộp lại'
-                      : isSupplementMode
-                        ? 'Bổ sung'
-                        : 'Nộp hồ sơ'}
-                </span>
-              </Button>
-            ) : null}
-          </div>
+                    : isSupplementMode
+                      ? 'Bổ sung'
+                      : 'Nộp hồ sơ'}
+              </span>
+            </button>
+          ) : (
+            <div className="flex-1" />
+          )}
         </div>
       </footer>
     </>

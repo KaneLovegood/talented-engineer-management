@@ -75,3 +75,59 @@ describe('supplement selections', () => {
     expect(next.selections.ENG).toEqual(['submitted']);
   });
 });
+
+describe('cached draft revision', () => {
+  it('restores the revision stored with the cached form', () => {
+    const application = {
+      applicationForm: { phone: 'server-new' },
+      draftRevision: 2,
+      selections: [],
+      status: 'DRAFT',
+    } as unknown as StudentApplication;
+    const next = applicationScreenReducer(initialScreenState, {
+      type: 'initialize',
+      application,
+      cachedDraft: {
+        applicationForm: { phone: 'local-old' },
+        draftRevision: 1,
+        savedAt: 300,
+      },
+    });
+
+    expect(next.applicationForm.phone).toBe('local-old');
+    expect(next.draftRevision).toBe(1);
+  });
+
+  it('ignores legacy cached fields rather than assigning them the server revision', () => {
+    const application = {
+      applicationForm: { phone: 'server-new' },
+      draftRevision: 2,
+      selections: [],
+      status: 'DRAFT',
+    } as unknown as StudentApplication;
+    const next = applicationScreenReducer(initialScreenState, {
+      type: 'initialize',
+      application,
+      cachedDraft: { applicationForm: { phone: 'local' }, savedAt: 300 },
+    });
+
+    expect(next.draftRevision).toBe(2);
+    expect(next.applicationForm.phone).toBe('server-new');
+  });
+
+  it('uses the server revision when no draft is restored', () => {
+    const application = {
+      applicationForm: { phone: 'server' },
+      draftRevision: 2,
+      selections: [],
+      status: 'DRAFT',
+    } as unknown as StudentApplication;
+    const next = applicationScreenReducer(initialScreenState, {
+      type: 'initialize',
+      application,
+    });
+
+    expect(next.applicationForm.phone).toBe('server');
+    expect(next.draftRevision).toBe(2);
+  });
+});
