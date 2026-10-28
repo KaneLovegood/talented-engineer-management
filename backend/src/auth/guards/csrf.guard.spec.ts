@@ -2,7 +2,10 @@ import { ForbiddenException } from '@nestjs/common';
 
 import { CsrfGuard } from './csrf.guard';
 
-function createContext(request: { headers?: Record<string, string | undefined>; method: string }) {
+function createContext(
+  request: { headers?: Record<string, string | undefined>; method: string },
+  isPublic = false,
+) {
   return {
     getClass: () => class TestController {},
     getHandler: () => () => undefined,
@@ -11,22 +14,77 @@ function createContext(request: { headers?: Record<string, string | undefined>; 
 }
 
 describe('CsrfGuard', () => {
-  const reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) };
-  const config = { getOrThrow: jest.fn().mockReturnValue('https://kstn.fit.iuh.edu.vn') };
-  const guard = new CsrfGuard(reflector as never, config as never);
-  beforeEach(() => jest.clearAllMocks());
-  it('permits safe methods', () =>
-    expect(guard.canActivate(createContext({ method: 'GET' }))).toBe(true));
-  it('permits an unsafe request from the configured frontend origin', () =>
+  let reflector: { getAllAndOverride: jest.Mock };
+  let config: { getOrThrow: jest.Mock };
+  let guard: CsrfGuard;
+
+  beforeEach(() => {
+    reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) };
+    config = { getOrThrow: jest.fn().mockReturnValue('https://kstn.fit.iuh.edu.vn') };
+    guard = new CsrfGuard(reflector as never, config as never);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('permits safe methods like GET', () => {
+    expect(guard.canActivate(createContext({ method: 'GET' }))).toBe(true);
+  });
+
+  it('permits safe methods on public endpoints', () => {
+    reflector.getAllAndOverride.mockReturnValue(true);
+    expect(guard.canActivate(createContext({ method: 'GET' }, true))).toBe(true);
+  });
+
+  it('permits an unsafe request from the configured frontend origin', () => {
     expect(
       guard.canActivate(
         createContext({ method: 'POST', headers: { origin: 'https://kstn.fit.iuh.edu.vn' } }),
       ),
-    ).toBe(true));
-  it('rejects an unsafe request with a cross-site origin', () =>
+    ).toBe(true);
+  });
+
+  it('permits an unsafe public request (e.g. login/logout) from the configured frontend origin', () => {
+    reflector.getAllAndOverride.mockReturnValue(true);
+    expect(
+      guard.canActivate(
+        createContext({ method: 'POST', headers: { origin: 'https://kstn.fit.iuh.edu.vn' } }, true),
+      ),
+    ).toBe(true);
+  });
+
+  it('permits an unsafe request when Origin is missing but Referer matches frontend origin', () => {
+    expect(
+      guard.canActivate(
+        createContext({
+          method: 'POST',
+          headers: { referer: 'https://kstn.fit.iuh.edu.vn/login' },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects an unsafe public request (e.g. CSRF login/logout) with a cross-site origin', () => {
+    reflector.getAllAndOverride.mockReturnValue(true);
+    expect(() =>
+      guard.canActivate(
+        createContext({ method: 'POST', headers: { origin: 'https://attacker.test' } }, true),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('rejects an unsafe request with a cross-site origin', () => {
     expect(() =>
       guard.canActivate(
         createContext({ method: 'DELETE', headers: { origin: 'https://attacker.test' } }),
       ),
-    ).toThrow(ForbiddenException));
+    ).toThrow(ForbiddenException);
+  });
+
+  it('rejects an unsafe request with missing origin and missing referer', () => {
+    expect(() => guard.canActivate(createContext({ method: 'POST', headers: {} }))).toThrow(
+      ForbiddenException,
+    );
+  });
 });

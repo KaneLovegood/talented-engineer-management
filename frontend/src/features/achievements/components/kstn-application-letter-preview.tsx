@@ -16,6 +16,7 @@ import {
   extractCriterionCodes,
   fillCriterionPlaceholders,
   fillFormPlaceholders,
+  sanitizeHtml,
 } from '@/features/admission-cycles/types/application-form-template.types';
 
 interface KstnApplicationLetterPreviewProps {
@@ -1070,14 +1071,15 @@ export function KstnApplicationLetterPreview({
     if (!htmlContent) {
       return '';
     }
-    // Đồng nhất định dạng toàn văn bản: chuyển đổi các thẻ <u> hoặc <em> lạc chuẩn thành <strong> để thống nhất
-    const normalized = htmlContent
+    const sanitizedTemplate = sanitizeHtml(htmlContent);
+    const normalized = sanitizedTemplate
       .replace(/<u\b[^>]*>(.*?)<\/u>/gi, '<strong>$1</strong>')
       .replace(/<em\b[^>]*>(.*?)<\/em>/gi, '<strong>$1</strong>');
-    return fillCriterionPlaceholders(
+    const filled = fillCriterionPlaceholders(
       fillFormPlaceholders(normalized, studentVariables),
       criterionValueMap,
     );
+    return sanitizeHtml(filled);
   };
 
   // Tự động điền ngày nộp đơn thực tế vào khối địa danh ngày tháng năm

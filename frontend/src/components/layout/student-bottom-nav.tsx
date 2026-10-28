@@ -13,6 +13,7 @@ import { usePathname } from 'next/navigation';
 
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { RoleCode } from '@/features/auth/types/auth.types';
+import { useUiStore } from '@/stores/ui.store';
 
 import { isActivePath } from './sidebar-nav-items';
 
@@ -42,7 +43,9 @@ export function StudentBottomNav({ permissions, roleCodes }: StudentBottomNavPro
     canAccessDashboardPath(roleCodes, item.href, permissions),
   );
 
-  if (permittedItems.length === 0) {
+  const isBottomNavHidden = useUiStore((s) => s.isBottomNavHidden);
+
+  if (isBottomNavHidden || permittedItems.length === 0) {
     return null;
   }
 

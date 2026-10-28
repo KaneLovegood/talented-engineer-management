@@ -80,17 +80,22 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [file, isImage, onClose, handleZoomIn, handleZoomOut, handleReset]);
 
-  // Mouse drag to pan when zoomed in
-  const handleMouseDown = (e: React.MouseEvent) => {
+  // Pointer drag (mouse + touch) to pan when zoomed in
+  const handlePointerDown = (e: React.PointerEvent) => {
     if (!isImage || zoom <= 1) {
       return;
     }
     setIsDragging(true);
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     imagePosStartRef.current = { ...position };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handlePointerMove = (e: React.PointerEvent) => {
     if (!isDragging) {
       return;
     }
@@ -102,8 +107,15 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
     });
   };
 
-  const handleMouseUp = () => {
-    setIsDragging(false);
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (isDragging) {
+      setIsDragging(false);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
   };
 
   if (!file) {
@@ -244,13 +256,13 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
       {/* Content Viewer Area */}
       <div
         className={`relative flex flex-1 items-center justify-center overflow-auto bg-slate-950 p-4 sm:p-6 ${
-          isImage && zoom > 1 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''
+          isImage && zoom > 1 ? `touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}` : ''
         }`}
         onClick={(e) => e.stopPropagation()}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
       >
         {isImage ? (
           <div

@@ -11,11 +11,13 @@ export {
 } from './application-form-template/form-variables.types';
 export type { CriterionInputFieldLike } from './application-form-template/placeholder-utils';
 export {
+  escapeHtml,
   extractCriterionCodes,
   fillCriterionPlaceholders,
   fillFormPlaceholders,
   formatHtmlWithBadges,
   formatHtmlWithSample,
+  sanitizeHtml,
 } from './application-form-template/placeholder-utils';
 export type { ApplicationFormTemplateConfig } from './application-form-template/template-config.types';
 export {

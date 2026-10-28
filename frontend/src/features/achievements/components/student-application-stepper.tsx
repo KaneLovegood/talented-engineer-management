@@ -28,6 +28,7 @@ import { blockedReasonMessage } from '@/features/achievements/lib/student-applic
 import { shouldShowApplicationCriteriaPanel } from '@/features/achievements/lib/student-application-view-policy';
 import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
+import { useUiStore } from '@/stores/ui.store';
 
 export interface StudentApplicationStepperProps {
   achievements: StudentAchievement[];
@@ -55,6 +56,12 @@ export function StudentApplicationStepper({
   onApplicationChanged,
 }: StudentApplicationStepperProps) {
   const queryClient = useQueryClient();
+  const setBottomNavHidden = useUiStore((s) => s.setBottomNavHidden);
+
+  useEffect(() => {
+    setBottomNavHidden(true);
+    return () => setBottomNavHidden(false);
+  }, [setBottomNavHidden]);
 
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
