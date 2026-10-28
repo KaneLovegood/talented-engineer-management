@@ -26,8 +26,8 @@ describe('declaration draft synchronization', () => {
       let finishSave!: () => void;
       saveApplicationDraft.mockImplementation(
         () =>
-          new Promise<void>((resolve) => {
-            finishSave = resolve;
+          new Promise((resolve) => {
+            finishSave = () => resolve({ draftRevision: 5 });
           }),
       );
       const result = appendAchievementsToDraftSelections('cycle', 'ENGLISH', ['new']);
@@ -40,6 +40,8 @@ describe('declaration draft synchronization', () => {
         criterionCode: 'ENGLISH',
         achievementIds: ['new'],
         createdAt: expect.any(Number),
+        baseDraftRevision: 4,
+        draftRevision: 5,
       });
     },
   );
@@ -57,6 +59,7 @@ describe('declaration draft synchronization', () => {
         ],
       },
     });
+    saveApplicationDraft.mockResolvedValue({ draftRevision: 8 });
     await appendAchievementsToDraftSelections('cycle', 'ENGLISH', ['new']);
     expect(saveApplicationDraft).toHaveBeenCalledWith(
       'cycle',
@@ -69,6 +72,9 @@ describe('declaration draft synchronization', () => {
         ],
       }),
     );
+    expect(pushPendingCriterionSelection).toHaveBeenCalledWith(
+      expect.objectContaining({ baseDraftRevision: 7, draftRevision: 8 }),
+    );
   });
 
   it('still makes the created evidence selectable after a failed draft save', async () => {
@@ -79,6 +85,10 @@ describe('declaration draft synchronization', () => {
       error,
     );
     expect(pushPendingCriterionSelection).toHaveBeenCalledOnce();
+    const marker = pushPendingCriterionSelection.mock.calls[0]?.[0] as Record<string, unknown>;
+    // A failed write proves no revision, so the receiving tab must not adopt one.
+    expect(marker).not.toHaveProperty('baseDraftRevision');
+    expect(marker).not.toHaveProperty('draftRevision');
   });
 
   it('does not resend multiple legacy IDs in another unapproved criterion', async () => {

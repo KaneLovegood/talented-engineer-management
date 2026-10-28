@@ -8,7 +8,7 @@ import type { HydratedDocument } from 'mongoose';
  */
 @Schema({ collection: 'student_submission_locks', timestamps: true, versionKey: false })
 export class StudentSubmissionLockEntity {
-  @Prop({ required: true, type: String, unique: true })
+  @Prop({ required: true, type: String })
   _id!: string;
 
   @Prop({ default: 0, type: Number })

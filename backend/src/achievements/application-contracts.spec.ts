@@ -19,6 +19,13 @@ describe('application resubmission contracts', () => {
     expect(StudentSubmissionLockSchema.path('_id')).toBeDefined();
   });
 
+  it('uses the default MongoDB index for student submission lock ids', () => {
+    const idPath = StudentSubmissionLockSchema.path('_id');
+    expect(idPath.instance).toBe('String');
+    expect(idPath.options.required).toBe(true);
+    expect(StudentSubmissionLockSchema.indexes()).toEqual([]);
+  });
+
   it('accepts revision payloads on draft save and submit', () => {
     const draft = Object.assign(new SaveApplicationDraftDto(), {
       expectedDraftRevision: 2,

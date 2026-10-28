@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { collectPrefillDefaults } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
+import {
+  adoptDeclaredDraftRevision,
+  collectPrefillDefaults,
+  resolveDeclaredDraftRevision,
+} from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 
 describe('collectPrefillDefaults', () => {
   it('maps profile identity fields when prefill is missing', () => {
@@ -57,5 +61,84 @@ describe('collectPrefillDefaults', () => {
         studentProfile: { cohort: '   ', name: '', studentCode: null },
       }),
     ).not.toHaveProperty('fullName');
+  });
+});
+
+describe('resolveDeclaredDraftRevision', () => {
+  it('adopts a contiguous chain of declaration writes', () => {
+    expect(
+      resolveDeclaredDraftRevision(4, 6, [
+        { baseDraftRevision: 4, draftRevision: 5 },
+        { baseDraftRevision: 5, draftRevision: 6 },
+      ]),
+    ).toBe(6);
+  });
+
+  it('keeps the conflict when another write landed inside the chain', () => {
+    expect(
+      resolveDeclaredDraftRevision(4, 7, [
+        { baseDraftRevision: 4, draftRevision: 5 },
+        // Tab B saved revision 6 before the second declaration; this form never
+        // reconciled that write.
+        { baseDraftRevision: 6, draftRevision: 7 },
+      ]),
+    ).toBeUndefined();
+  });
+
+  it('keeps the conflict when the chain ends before the server revision', () => {
+    expect(
+      resolveDeclaredDraftRevision(4, 9, [{ baseDraftRevision: 4, draftRevision: 5 }]),
+    ).toBeUndefined();
+  });
+
+  it('keeps the conflict when the declaration was based on a newer revision', () => {
+    expect(
+      resolveDeclaredDraftRevision(4, 6, [{ baseDraftRevision: 5, draftRevision: 6 }]),
+    ).toBeUndefined();
+  });
+
+  it('refuses a marker left behind by a failed write', () => {
+    expect(resolveDeclaredDraftRevision(4, 5, [{ baseDraftRevision: 4 }])).toBeUndefined();
+    expect(resolveDeclaredDraftRevision(4, 5, [{ draftRevision: 5 }])).toBeUndefined();
+  });
+
+  it('does nothing when the form already matches the server revision', () => {
+    expect(resolveDeclaredDraftRevision(4, 4, [])).toBeUndefined();
+  });
+});
+
+describe('adoptDeclaredDraftRevision', () => {
+  it('dispatches the verified server revision', () => {
+    const dispatch = vi.fn();
+    const queryClient = {
+      getQueryData: () => ({ draftRevision: 5 }),
+    } as unknown as Parameters<typeof adoptDeclaredDraftRevision>[0]['queryClient'];
+
+    adoptDeclaredDraftRevision({
+      currentRevision: 4,
+      cycleId: 'cycle-1',
+      dispatch,
+      markers: [{ baseDraftRevision: 4, draftRevision: 5 }],
+      queryClient,
+    });
+
+    expect(dispatch).toHaveBeenCalledWith({ draftRevision: 5, type: 'draft_revision' });
+  });
+
+  it('keeps the form revision when the cache moved past the declaration', () => {
+    const dispatch = vi.fn();
+    const queryClient = {
+      getQueryData: () => ({ draftRevision: 9 }),
+    } as unknown as Parameters<typeof adoptDeclaredDraftRevision>[0]['queryClient'];
+
+    adoptDeclaredDraftRevision({
+      currentRevision: 4,
+      cycleId: 'cycle-1',
+      dispatch,
+      markers: [{ baseDraftRevision: 4, draftRevision: 5 }],
+      queryClient,
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

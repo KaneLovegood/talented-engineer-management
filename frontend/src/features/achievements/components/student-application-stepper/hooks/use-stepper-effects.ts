@@ -6,7 +6,11 @@ import { type Dispatch, type SetStateAction, useEffect, useRef } from 'react';
 import { isAchievementMatchingCriterion } from '@/features/achievements/components/achievement-selector';
 import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
 import { STEP_NUMBER_BY_ID } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
-import { collectPrefillDefaults } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
+import { restoreCachedApplicationDraft } from '@/features/achievements/components/student-application-stepper/lib/stepper-draft-cache';
+import {
+  adoptDeclaredDraftRevision,
+  collectPrefillDefaults,
+} from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import type {
   ApplicationScreenAction,
   ApplicationStep,
@@ -36,6 +40,8 @@ interface UseStepperEffectsArgs {
   cycleId: string;
   dispatch: Dispatch<ApplicationScreenAction>;
   draftCacheKey: string | null;
+  /** Revision of the form being edited, not of the latest refetch. */
+  draftRevision: number | undefined;
   editingSubmitted: boolean;
   isHistory: boolean;
   prefill: ApplicationFormPrefillResponse | null;
@@ -63,77 +69,129 @@ interface UseStepperEffectsArgs {
   viewProfileBlocked?: boolean;
   effectiveAchievements: StudentAchievement[];
   applicationCriteria: any[];
+  explicitResubmitIds: string[];
+  setExplicitResubmitIds: Dispatch<SetStateAction<string[]>>;
 }
 
 // Toàn bộ useEffect đồng bộ trạng thái màn hình, tách từ
-// student-application-stepper.tsx (không đổi logic).
-export function useStepperEffects({
-  activeTab,
-  application,
-  applicationCriteria,
-  applicationForm,
-  applicationQueryIsSuccess,
-  canEditSubmitted,
-  cycle,
-  cycleId,
-  dispatch,
-  draftCacheKey,
-  editingSubmitted,
-  effectiveAchievements,
-  isHistory,
-  prefill,
-  profileIsLoading,
-  readOnly,
-  screenInitialized,
-  selections,
-  setActiveTab,
-  setEditingSubmitted,
-  setExpandedCriteria,
-  step,
-  studentProfile,
-  studyPlan,
-  submissionMethod,
-  viewInitialStep,
-  viewProfileBlocked,
-}: UseStepperEffectsArgs) {
+// student-application-stepper.tsx.
+export function useStepperEffects(args: UseStepperEffectsArgs) {
+  const {
+    activeTab,
+    application,
+    applicationCriteria,
+    applicationForm,
+    applicationQueryIsSuccess,
+    canEditSubmitted,
+    cycle,
+    cycleId,
+    dispatch,
+    draftCacheKey,
+    draftRevision,
+    editingSubmitted,
+    effectiveAchievements,
+    explicitResubmitIds,
+    isHistory,
+    prefill,
+    profileIsLoading,
+    readOnly,
+    screenInitialized,
+    selections,
+    setActiveTab,
+    setEditingSubmitted,
+    setExpandedCriteria,
+    setExplicitResubmitIds,
+    step,
+    studentProfile,
+    studyPlan,
+    submissionMethod,
+    viewInitialStep,
+    viewProfileBlocked,
+  } = args;
   const queryClient = useQueryClient();
+
+  // Bước khởi tạo chỉ chạy khi `applicationInitKey` đổi, nên giá trị thời điểm
+  // khởi tạo phải đọc qua ref để không dính stale closure.
+  const argsRef = useRef(args);
+  useEffect(() => {
+    argsRef.current = args;
+  });
+
+  // Khởi tạo màn hình đúng một lần cho mỗi trạng thái hồ sơ: refetch cùng bản
+  // ghi (ví dụ quay lại tab) không được khởi tạo lại giữa chừng khi sinh viên
+  // đang sửa. Chỉ đổi bản ghi/trạng thái hồ sơ hoặc quyền sửa mới khởi tạo lại.
+  const applicationInitKey =
+    applicationQueryIsSuccess && application
+      ? [
+          cycleId,
+          isHistory ? 'history' : 'current',
+          application.id ?? 'new',
+          application.status ?? '',
+          readOnly,
+          canEditSubmitted,
+          draftCacheKey ?? '',
+          viewInitialStep ?? '',
+        ].join('|')
+      : '';
+  const initializedKeyRef = useRef<string | null>(null);
 
   // Sync application state. Only a successful query may seed the form: a failed
   // one must not manufacture a fake draft.
   useEffect(() => {
+    const {
+      application,
+      applicationQueryIsSuccess,
+      canEditSubmitted,
+      cycleId,
+      draftCacheKey,
+      isHistory,
+      readOnly,
+      viewInitialStep,
+    } = argsRef.current;
+    if (initializedKeyRef.current === applicationInitKey) {
+      return;
+    }
     if (!applicationQueryIsSuccess || !application) {
       return;
     }
+    initializedKeyRef.current = applicationInitKey;
+    const pending = isHistory ? [] : consumePendingCriterionSelections(cycleId);
     let cachedDraft: CachedApplicationDraft | null = null;
     if (
-      !readOnly &&
+      (!readOnly || canEditSubmitted) &&
       !isHistory &&
-      (!application.status || application.status === 'DRAFT') &&
+      (!application.status || application.status === 'DRAFT' || canEditSubmitted) &&
       draftCacheKey
     ) {
-      try {
-        const raw = localStorage.getItem(draftCacheKey);
-        if (raw) {
-          const parsed = JSON.parse(raw) as CachedApplicationDraft;
-          const serverSavedTime = application.lastSavedAt
-            ? new Date(application.lastSavedAt).getTime()
-            : 0;
-          if (!parsed.savedAt || !serverSavedTime || parsed.savedAt >= serverSavedTime) {
-            cachedDraft = parsed;
-          } else {
-            localStorage.removeItem(draftCacheKey);
-          }
-        }
-      } catch {
-        // ignore parse/storage error
-      }
+      cachedDraft = restoreCachedApplicationDraft({
+        application,
+        cacheKey: draftCacheKey,
+        canEditSubmitted,
+        pending,
+      });
     }
 
-    dispatch({ application, cachedDraft, type: 'initialize', useDraft: !readOnly && !isHistory });
+    if (cachedDraft?.editingSubmitted && canEditSubmitted) {
+      setEditingSubmitted(true);
+    }
+    const useDraft = (!readOnly || Boolean(cachedDraft?.editingSubmitted)) && !isHistory;
+    // A restored draft carries the revision its data was based on; that pair is
+    // what keeps a newer server write from being overwritten on the next save.
+    const restoredRevision = cachedDraft?.draftRevision;
+    const baseRevision =
+      typeof restoredRevision === 'number' ? restoredRevision : application.draftRevision;
+    dispatch({
+      application,
+      cachedDraft,
+      type: 'initialize',
+      useDraft,
+    });
+    // Lựa chọn minh chứng "nộp lại" nằm trong cache nháp: khôi phục cùng nhau
+    // nếu không sinh viên sẽ mất lựa chọn khi quay lại sau khi khai báo thêm.
+    setExplicitResubmitIds(useDraft ? (cachedDraft?.explicitResubmitIds ?? []) : []);
     // Gộp marker khai báo mới ngay khi khởi tạo: cache nháp cũ (stale) không
     // được làm mất minh chứng vừa khai báo ở tab/form khác.
     if (!isHistory) {
-      const pending = consumePendingCriterionSelections(cycleId);
       if (pending.length > 0) {
         for (const item of pending) {
           if (criterionHasApprovedDeclaration(application.selections ?? [], item.criterionCode)) {
@@ -146,10 +204,20 @@ export function useStepperEffects({
           });
         }
         notification.info('Đã tự động chọn minh chứng vừa khai báo vào hồ sơ.');
-        void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-        void queryClient.invalidateQueries({
-          queryKey: achievementQueryKeys.currentApplication(cycleId),
-        });
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() }),
+          queryClient.invalidateQueries({
+            queryKey: achievementQueryKeys.currentApplication(cycleId),
+          }),
+        ]).then(() =>
+          adoptDeclaredDraftRevision({
+            currentRevision: baseRevision,
+            cycleId,
+            dispatch,
+            markers: pending,
+            queryClient,
+          }),
+        );
       }
     }
     const initialStep =
@@ -187,16 +255,12 @@ export function useStepperEffects({
     }
     // `initialStep` is derived from the status the record was initialized from.
   }, [
-    application,
-    applicationQueryIsSuccess,
-    cycleId,
+    applicationInitKey,
     dispatch,
-    draftCacheKey,
-    isHistory,
     queryClient,
-    readOnly,
+    setEditingSubmitted,
     setExpandedCriteria,
-    viewInitialStep,
+    setExplicitResubmitIds,
   ]);
 
   // Tiêu chí cần bổ sung chỉ giữ đúng 1 minh chứng và tự động tick minh
@@ -271,14 +335,22 @@ export function useStepperEffects({
     if (!draftCacheKey || !screenInitialized || readOnly || isHistory) {
       return;
     }
-    if (application?.status && application.status !== 'DRAFT') {
+    if (
+      application?.status &&
+      application.status !== 'DRAFT' &&
+      !(canEditSubmitted && editingSubmitted)
+    ) {
       try {
         localStorage.removeItem(draftCacheKey);
       } catch {}
       return;
     }
     const payload: CachedApplicationDraft = {
+      editingSubmitted,
+      applicationStatus: application?.status,
       applicationForm: applicationForm as Partial<ApplicationFormData>,
+      draftRevision,
+      explicitResubmitIds,
       selections,
       step,
       studyPlan,
@@ -292,8 +364,12 @@ export function useStepperEffects({
     }
   }, [
     application?.status,
+    canEditSubmitted,
+    editingSubmitted,
     applicationForm,
     draftCacheKey,
+    draftRevision,
+    explicitResubmitIds,
     isHistory,
     readOnly,
     screenInitialized,
@@ -334,10 +410,20 @@ export function useStepperEffects({
       if (mergedAny) {
         notification.info('Đã tự động chọn minh chứng vừa khai báo vào hồ sơ.');
       }
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-      void queryClient.invalidateQueries({
-        queryKey: achievementQueryKeys.currentApplication(cycleId),
-      });
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() }),
+        queryClient.invalidateQueries({
+          queryKey: achievementQueryKeys.currentApplication(cycleId),
+        }),
+      ]).then(() =>
+        adoptDeclaredDraftRevision({
+          currentRevision: draftRevision,
+          cycleId,
+          dispatch,
+          markers: pending,
+          queryClient,
+        }),
+      );
     };
     consumeMarkers();
     const handleStorage = (e: StorageEvent) => {
@@ -355,6 +441,7 @@ export function useStepperEffects({
     application?.selections,
     cycleId,
     dispatch,
+    draftRevision,
     isHistory,
     queryClient,
     screenInitialized,

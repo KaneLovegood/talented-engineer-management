@@ -74,22 +74,22 @@ export function SelectedAchievementCard({
   };
 
   return (
-    <div className="rounded-xl border border-blue-200/90 bg-gradient-to-b from-blue-50/50 to-white p-4 shadow-2xs">
+    <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-b from-blue-50/40 to-white p-3.5 shadow-2xs sm:p-4">
       {/* Card Header: Selected badge + Title + Action icons (Edit & Plus) */}
       <div className="flex items-start justify-between gap-3 border-b border-blue-100/80 pb-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="shadow-3xs inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-              <Check className="size-3" strokeWidth={3} /> Đã chọn minh chứng này
+              <Check className="size-3" strokeWidth={3} /> Đã chọn
             </span>
             {achievement.locked && (
-              <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
                 <LockKeyhole aria-hidden="true" className="size-2.5" />
-                Đang được khóa bởi hồ sơ
+                Đang khóa bởi hồ sơ
               </span>
             )}
             {isBelowFloor && (
-              <span className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                 <AlertCircle className="size-2.5 shrink-0" />
                 Không đạt điểm sàn (&lt; {floorCheck.floor})
               </span>
@@ -109,7 +109,7 @@ export function SelectedAchievementCard({
               onClick={onRechoose}
               title="Chỉnh sửa để chọn lại minh chứng khác"
               aria-label="Chỉnh sửa để chọn lại minh chứng khác"
-              className="group/btn inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              className="group/btn shadow-3xs inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 active:scale-95"
             >
               <Pencil className="size-3.5 text-slate-500 transition group-hover/btn:text-blue-700" />
               <span className="hidden sm:inline">Chọn lại</span>
@@ -120,9 +120,9 @@ export function SelectedAchievementCard({
               onClick={onDeclareNew}
               title="Khai báo thêm thành tích mới"
               aria-label="Khai báo thêm thành tích mới"
-              className="group/btn border-accent/30 bg-accent/10 text-accent hover:bg-accent inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-2xs transition hover:text-white"
+              className="group/btn shadow-3xs inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 hover:text-blue-800 active:scale-95"
             >
-              <Plus className="size-3.5 transition group-hover/btn:text-white" />
+              <Plus className="size-3.5 transition group-hover/btn:text-blue-800" />
               <span className="hidden sm:inline">Thêm thành tích</span>
             </button>
           </div>
@@ -136,7 +136,7 @@ export function SelectedAchievementCard({
             {dataFields.map((field) => (
               <div
                 key={field.key}
-                className="shadow-3xs rounded-lg border border-slate-200/80 bg-white/90 p-2.5"
+                className="shadow-3xs rounded-xl border border-slate-200/80 bg-white/90 p-2.5"
               >
                 <span className="block text-[11px] font-medium text-slate-500">
                   {cleanColumnLabel(field.label || field.key)}
@@ -152,7 +152,7 @@ export function SelectedAchievementCard({
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {effectiveScore !== null && effectiveScore !== undefined ? (
               <span
-                className={`inline-block rounded px-2.5 py-1 font-semibold ${
+                className={`inline-block rounded-lg px-2.5 py-1 font-semibold ${
                   isBelowFloor
                     ? 'border border-rose-200 bg-rose-100/70 text-rose-800'
                     : 'text-accent border border-blue-200 bg-blue-50'
@@ -161,11 +161,11 @@ export function SelectedAchievementCard({
                 Điểm: {effectiveScore}
               </span>
             ) : achievement.level ? (
-              <span className="text-accent inline-block rounded border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold">
+              <span className="text-accent inline-block rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold">
                 Mức: {achievement.level}
               </span>
             ) : achievement.textValue ? (
-              <span className="inline-block rounded border border-slate-200 bg-slate-100 px-2.5 py-1 text-slate-700">
+              <span className="inline-block rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-slate-700">
                 {achievement.textValue}
               </span>
             ) : null}
@@ -181,7 +181,7 @@ export function SelectedAchievementCard({
               .map(([k, v]) => (
                 <span
                   key={k}
-                  className="shadow-3xs inline-block rounded border border-slate-200 bg-white px-2.5 py-1 text-slate-700"
+                  className="shadow-3xs inline-block rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-700"
                 >
                   <span className="font-medium text-slate-500">
                     {getFieldLabel(k, achievement.achievementType)}:
@@ -199,7 +199,7 @@ export function SelectedAchievementCard({
               ))}
 
             {isValidIssuer(achievement.issuer) && (
-              <span className="shadow-3xs inline-block rounded border border-slate-200 bg-white px-2.5 py-1 text-slate-600">
+              <span className="shadow-3xs inline-block rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-600">
                 <span className="font-medium text-slate-500">Cấp bởi:</span>{' '}
                 <span className="font-semibold text-slate-800">{achievement.issuer}</span>
               </span>
@@ -214,31 +214,39 @@ export function SelectedAchievementCard({
             achievement.evidence.map((ev) => (
               <div
                 key={ev.id || ev.fileId}
-                className="group/file hover:border-accent shadow-3xs inline-flex max-w-[260px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 transition hover:bg-blue-50/40"
-              >
-                <FileText className="text-accent size-3.5 shrink-0" />
-                <span className="truncate text-xs" title={ev.originalName}>
-                  {ev.originalName}
-                </span>
-                <button
-                  type="button"
-                  title="Xem trước tệp"
-                  onClick={(e) => {
+                role="button"
+                tabIndex={0}
+                title={`Xem trước tệp: ${ev.originalName}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPreviewFile({
+                    fileId: ev.fileId,
+                    originalName: ev.originalName,
+                  });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
                     e.stopPropagation();
                     onPreviewFile({
                       fileId: ev.fileId,
                       originalName: ev.originalName,
                     });
-                  }}
-                  disabled={loadingPreviewId === ev.fileId}
-                  className="hover:bg-accent/10 hover:text-accent ml-auto inline-flex size-5 shrink-0 items-center justify-center rounded text-slate-400"
-                >
+                  }
+                }}
+                className="group/file shadow-3xs inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-xs text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 active:scale-95 sm:max-w-[260px]"
+              >
+                <FileText className="text-accent size-3.5 shrink-0" />
+                <span className="truncate text-xs" title={ev.originalName}>
+                  {ev.originalName}
+                </span>
+                <span className="group-hover/file:text-accent ml-auto inline-flex size-5 shrink-0 items-center justify-center text-slate-400 transition">
                   {loadingPreviewId === ev.fileId ? (
                     <LoaderCircle className="text-accent size-3 animate-spin" />
                   ) : (
                     <Eye className="size-3" />
                   )}
-                </button>
+                </span>
               </div>
             ))
           ) : (
@@ -248,7 +256,7 @@ export function SelectedAchievementCard({
 
         {/* Missing Required Fields Alert */}
         {missingRequiredFields.length > 0 && (
-          <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900">
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900">
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
             <div>
               <span className="font-semibold">Thiếu thông tin bắt buộc theo tiêu chí: </span>

@@ -12,6 +12,8 @@ import {
 } from '@/features/achievements/lib/application-draft-selections';
 import { applyEmptyFormDefaults } from '@/features/achievements/lib/student-application-prefill';
 
+import { hasCachedDraftRevision } from './stepper-draft-cache';
+
 export const initialScreenState: ApplicationScreenState = {
   applicationForm: {},
   studyPlan: {
@@ -40,8 +42,13 @@ export function applicationScreenReducer(
     case 'initialize': {
       const app = action.application;
       const serverPlan = app.studyPlan;
-      const cached = action.cachedDraft;
       const useDraft = action.useDraft !== false;
+      const cached =
+        useDraft && hasCachedDraftRevision(action.cachedDraft) ? action.cachedDraft : null;
+      // Restore the data and its base revision as a pair: a cached form may be
+      // based on an older server revision than the one currently fetched.
+      const cachedRevision = cached?.draftRevision;
+      const draftRevision = typeof cachedRevision === 'number' ? cachedRevision : app.draftRevision;
 
       const baseForm = ((useDraft ? app.draft?.applicationForm : null) ??
         app.applicationForm ??
@@ -85,12 +92,15 @@ export function applicationScreenReducer(
       return {
         ...state,
         applicationForm: mergedForm as Record<string, unknown>,
+        draftRevision,
         initialized: true,
         selections: mergedSelections,
         studyPlan: mergedPlan,
         submissionMethod: cached?.submissionMethod ?? app.submissionMethod ?? 'ONLINE',
       };
     }
+    case 'draft_revision':
+      return { ...state, draftRevision: action.draftRevision };
     case 'form_prefill': {
       // Late prefill must never overwrite what the student already typed.
       const merged = applyEmptyFormDefaults(state.applicationForm, action.form);

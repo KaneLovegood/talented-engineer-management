@@ -16,12 +16,7 @@ corepack enable
 corepack prepare pnpm@latest --activate
 ```
 
-### 2. Clone repository
-
-Nguồn tham khảo `awesome-nestjs` đã được lưu như các file thông thường trong
-`.agents/skills/nestjs-resource-advisor/references/`. Không cần khởi tạo Git
-submodule khi clone repository.
-### 3. Cài dependencies
+### 2. Cài dependencies
 
 Hai ứng dụng có lockfile riêng, vì vậy cài dependencies trong từng thư mục:
 
@@ -33,7 +28,7 @@ cd ../frontend
 pnpm install --frozen-lockfile
 ```
 
-### 4. Tạo cấu hình môi trường
+### 3. Tạo cấu hình môi trường
 
 Tạo các file `.env` từ file mẫu:
 
@@ -51,7 +46,7 @@ Trong `backend/.env`, cấu hình tối thiểu:
 
 MongoDB phải chạy và truy cập được theo `MONGODB_URI` trước khi khởi động backend. Không commit các file `.env` hoặc khóa bí mật.
 
-### 5. Khởi động ứng dụng
+### 4. Khởi động ứng dụng
 
 Mở hai terminal riêng:
 
@@ -69,17 +64,7 @@ pnpm dev
 
 Sau đó truy cập frontend tại `http://localhost:4000`. Frontend mặc định gọi backend tại `http://localhost:3000`; thay đổi `BACKEND_URL` trong `frontend/.env` nếu cần.
 
-## Tài liệu dự án (Documentation)
+## Bản đồ dự án
 
-Toàn bộ tài liệu kỹ thuật, kiến trúc, CSDL và quy chuẩn phát triển được lưu trữ tập trung và phân loại theo thư mục trong [`docs/`](docs/):
-
-- Xem bản đồ tổng thể tài liệu: [`docs/README.md`](docs/README.md)
-- Từ điển thuật ngữ chuẩn (Domain Glossary): [`docs/CONTEXT.md`](docs/CONTEXT.md)
-- Kế hoạch đợt tuyển sinh & hồ sơ: [`docs/PLAN.md`](docs/PLAN.md)
-- Kiến trúc & phân quyền 3 lớp: [`docs/architecture/`](docs/architecture/)
-- Thiết kế & phân tích CSDL: [`docs/database/`](docs/database/)
-
-## Làm việc với NestJS reference
-
-`awesome-nestjs` được lưu tại `.agents/skills/nestjs-resource-advisor/references/awesome-nestjs.md` để agents tra cứu thư viện, integration, ví dụ và các giải pháp đã có khi làm việc với NestJS. Khi chọn một dependency hoặc integration mới, agents chỉ nên tìm phần liên quan trong reference; không sử dụng nguồn này như boilerplate hoặc thay thế kiến trúc hiện tại của hệ thống. Có thể cập nhật snapshot bằng `node .agents/skills/nestjs-resource-advisor/scripts/update-reference.mjs`, sau đó review và commit cả reference lẫn metadata.
+Agent nên bắt đầu từ [`.agents/PROJECT_MAP.md`](.agents/PROJECT_MAP.md) để nắm mục đích, ranh giới nghiệp vụ và các điểm vào của luồng chính. Bản đồ dẫn tới mã nguồn hiện hành; hãy kiểm tra quy tắc chi tiết trong code và các `AGENTS.md` áp dụng cho thư mục đang sửa.
 

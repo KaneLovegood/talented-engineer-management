@@ -23,6 +23,29 @@ export function AboutGuideModal({ isOpen, onClose, roleCodes }: AboutGuideModalP
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   const isStudent = roleCodes?.includes('STUDENT') ?? false;
 
   const { data: config = DEFAULT_SYSTEM_CONFIG } = useQuery({
@@ -46,7 +69,7 @@ export function AboutGuideModal({ isOpen, onClose, roleCodes }: AboutGuideModalP
       onClick={onClose}
     >
       <div
-        className="animate-in zoom-in-95 border-line bg-surface relative flex h-[85vh] max-h-[720px] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border shadow-2xl duration-200"
+        className="animate-in zoom-in-95 border-line bg-surface relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-2xl duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -76,10 +99,8 @@ export function AboutGuideModal({ isOpen, onClose, roleCodes }: AboutGuideModalP
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 scrollbar-thin overflow-y-auto p-5">
-          <div className="rounded-xl border border-slate-100 bg-slate-50/40 p-4">
-            <MarkdownViewer content={guideContent} />
-          </div>
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          <MarkdownViewer content={guideContent} />
         </div>
 
         {/* Modal Footer */}

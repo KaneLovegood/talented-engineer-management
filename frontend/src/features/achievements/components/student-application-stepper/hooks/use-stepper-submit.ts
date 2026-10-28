@@ -48,6 +48,8 @@ interface UseStepperSubmitArgs {
   cycle: any;
   cycleId: string;
   dispatch: Dispatch<ApplicationScreenAction>;
+  /** Revision of the form being edited, not of the latest refetch. */
+  draftRevision: number | undefined;
   editingSubmitted: boolean;
   explicitResubmitIds: string[];
   isIntakeBlocked: boolean;
@@ -87,6 +89,7 @@ export function useStepperSubmit({
   cycle,
   cycleId,
   dispatch,
+  draftRevision,
   editingSubmitted,
   explicitResubmitIds,
   isIntakeBlocked,
@@ -154,9 +157,12 @@ export function useStepperSubmit({
       void saveApplicationDraft(cycleId, {
         ...applicationPayload,
         currentStepId: nextStepId,
-        expectedDraftRevision: application?.draftRevision,
+        expectedDraftRevision: draftRevision,
       })
         .then((savedApp) => {
+          if (typeof savedApp.draftRevision === 'number') {
+            dispatch({ draftRevision: savedApp.draftRevision, type: 'draft_revision' });
+          }
           queryClient.setQueryData(achievementQueryKeys.currentApplication(cycleId), savedApp);
           void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
         })
@@ -322,10 +328,15 @@ export function useStepperSubmit({
       const response = (error as { response?: { data?: Record<string, unknown> } })?.response?.data;
       const code = response?.code as string | undefined;
       // Conflict revision: tải lại dữ liệu có kiểm soát, không tự gửi lại.
-      if (code === 'APPLICATION_SUBMISSION_CHANGED' || code === 'APPLICATION_REVIEW_CHANGED') {
+      if (
+        code === 'APPLICATION_SUBMISSION_CHANGED' ||
+        code === 'APPLICATION_REVIEW_CHANGED' ||
+        code === 'CYCLE_CRITERIA_VERSION_CONFLICT' ||
+        code === 'APPLICATION_STATUS_CONFLICT'
+      ) {
         await refreshAfterSubmitConflict();
         const conflictText =
-          'Hồ sơ vừa thay đổi ở nơi khác. Đã tải lại bản mới nhất, vui lòng kiểm tra rồi nộp lại.';
+          'Hồ sơ vừa thay đổi ở nơi khác. Vui lòng tải lại trang để xem bản mới nhất trước khi nộp lại.';
         dispatch({ message: { error: true, text: conflictText }, type: 'message' });
         notification.error(conflictText);
         return;
@@ -381,10 +392,6 @@ export function useStepperSubmit({
       if (code === 'APPLICATION_FORM_INCOMPLETE') {
         dispatch({ step: 1, type: 'step' });
         setShowFormErrors(true);
-        return;
-      }
-      if (code === 'CYCLE_CRITERIA_VERSION_CONFLICT' || code === 'APPLICATION_STATUS_CONFLICT') {
-        refreshAfterIntakePause();
         return;
       }
       const criterionCode = response?.criterionCode as string | undefined;

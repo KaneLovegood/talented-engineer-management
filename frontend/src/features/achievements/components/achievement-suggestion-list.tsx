@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  AlertCircle,
-  Check,
-  Eye,
-  FileText,
-  LoaderCircle,
-  LockKeyhole,
-  Plus,
-  Undo2,
-} from 'lucide-react';
+import { AlertCircle, Check, Eye, FileText, LoaderCircle, LockKeyhole, Plus } from 'lucide-react';
 import React from 'react';
 
 import {
@@ -40,11 +31,24 @@ interface AchievementSuggestionListProps {
   immutableIds?: string[];
   loadingPreviewId: string | null;
   matchingAchievements: StudentAchievement[];
-  onCancelRechoose?: () => void;
   onDeclareNew: () => void;
   onPreviewFile: (file: { fileId: string; originalName: string }) => void;
   onSelect: (id: string) => void;
   selectedIds: string[];
+}
+
+// Điện thoại: thuộc tính hiển thị dạng dòng chữ "nhãn: giá trị" cho dễ đọc.
+// sm+: giữ nguyên dạng chip có viền như trên desktop.
+const ATTRIBUTE_CHIP =
+  'block min-w-0 max-w-full break-words text-[11px] leading-relaxed text-slate-600 sm:inline-flex sm:flex-wrap sm:items-center sm:gap-1 sm:rounded-lg sm:border sm:border-slate-200/80 sm:bg-slate-50/90 sm:px-2 sm:py-0.5 sm:leading-tight sm:text-slate-700';
+
+// Tách phần mở rộng để luôn hiện được đuôi tệp dù tên gốc bị cắt ngắn.
+function splitFileName(name: string) {
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0 || dot === name.length - 1) {
+    return { base: name, ext: '' };
+  }
+  return { base: name.slice(0, dot), ext: name.slice(dot) };
 }
 
 export function AchievementSuggestionList({
@@ -56,7 +60,6 @@ export function AchievementSuggestionList({
   immutableIds = [],
   loadingPreviewId,
   matchingAchievements,
-  onCancelRechoose,
   onDeclareNew,
   onPreviewFile,
   onSelect,
@@ -97,37 +100,33 @@ export function AchievementSuggestionList({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="w-full max-w-full min-w-0 space-y-3">
       {/* Suggestions Header toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-        <div className="flex items-center gap-2">
+      <div className="flex w-full items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
           <span className="text-xs font-semibold text-slate-700">
-            {`Gợi ý minh chứng phù hợp (${matchingAchievements.length} khả dụng):`}
+            <span className="hidden sm:inline">Gợi ý minh chứng phù hợp:</span>
+            <span className="sm:hidden">Gợi ý phù hợp:</span>
           </span>
-          {hasSelectedAchievement && onCancelRechoose && (
-            <button
-              type="button"
-              onClick={onCancelRechoose}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-            >
-              <Undo2 className="size-3" /> Hủy chọn lại
-            </button>
-          )}
+          <span className="inline-flex items-center rounded-full border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+            {matchingAchievements.length} khả dụng
+          </span>
         </div>
 
         {!disabled && (
           <button
             type="button"
             onClick={onDeclareNew}
-            className="border-accent/20 bg-accent/5 text-accent hover:bg-accent/15 hover:text-accent-strong shadow-3xs inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition"
+            className="shadow-3xs inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 hover:text-blue-800 active:scale-95"
           >
-            <Plus className="size-3.5" /> Khai báo thêm
+            <Plus className="size-3.5" />
+            <span>Khai báo thêm</span>
           </button>
         )}
       </div>
 
       {/* Suggestion Cards list */}
-      <div className="grid gap-2.5">
+      <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-2.5">
         {matchingAchievements.map((achievement) => {
           const isSelected = selectedIds.includes(achievement.id);
           const floorCheck = isAchievementBelowFloor(achievement, criterion);
@@ -151,194 +150,178 @@ export function AchievementSuggestionList({
                   handleSelect(achievement);
                 }
               }}
-              className={`flex flex-col gap-3 rounded-xl border p-3.5 transition-all sm:flex-row sm:items-center sm:justify-between ${
+              className={`group relative flex w-full max-w-full min-w-0 flex-col gap-2 overflow-hidden rounded-2xl border p-3 transition-all duration-150 sm:p-3.5 ${
                 disabled
-                  ? 'cursor-default bg-slate-50/40 text-slate-500'
+                  ? 'cursor-default border-slate-200 bg-slate-50/50 text-slate-500'
                   : isBelowFloor
-                    ? 'cursor-not-allowed border-rose-200 bg-rose-50/20 text-slate-500'
+                    ? 'cursor-not-allowed border-rose-200/80 bg-rose-50/20 text-slate-500'
                     : isSelected
-                      ? 'border-accent bg-accent-soft/70 ring-accent/30 cursor-pointer shadow-xs ring-1'
-                      : 'cursor-pointer border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/30 hover:shadow-2xs'
+                      ? 'border-accent ring-accent/30 cursor-pointer bg-blue-50/40 shadow-xs ring-1'
+                      : 'cursor-pointer border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/20 hover:shadow-2xs active:scale-[0.995]'
               }`}
             >
-              {/* Left Column: Radio indicator + Details */}
-              <div className="flex min-w-0 items-start gap-3">
+              {/* Header row: Radio indicator + Title & Badges */}
+              <div className="flex w-full max-w-full min-w-0 items-start gap-2.5">
                 <div
                   aria-hidden="true"
-                  className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors ${
-                    isSelected ? 'border-accent bg-accent text-white' : 'border-slate-300 bg-white'
+                  className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 transition-all ${
+                    isSelected
+                      ? 'border-accent bg-accent shadow-3xs text-white'
+                      : 'border-slate-300 bg-white group-hover:border-blue-400'
                   }`}
                 >
                   {isSelected && <Check className="size-3" strokeWidth={3.5} />}
                 </div>
 
-                <div className="min-w-0 space-y-1.5">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-bold text-slate-900 sm:text-sm">
+                    <span className="text-xs leading-snug font-bold text-slate-900 sm:text-sm">
                       {cleanAchievementTitle(achievement.title, achievement.numericValue)}
                     </span>
                     {isBelowFloor && (
-                      <span className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                         <AlertCircle className="size-2.5 shrink-0" />
                         Không đạt điểm sàn (&lt; {floorCheck.floor})
                       </span>
                     )}
                     {isLocked && (
-                      <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
                         <LockKeyhole aria-hidden="true" className="size-2.5" />
-                        Đang được khóa bởi hồ sơ
+                        Đang khóa bởi hồ sơ
                       </span>
                     )}
                   </div>
+                </div>
+              </div>
 
-                  {/* Attributes Badges / Preview */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    {dataFields.length > 0 ? (
-                      dataFields.map((field) => {
-                        const val = resolveFieldValue(
-                          achievement,
-                          field,
-                          isFloorField(field),
-                          isBelowFloor,
-                        );
-                        return (
-                          <span
-                            key={field.key}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
-                          >
+              {/* Sub-content row: Attributes Badges & Evidence file pills */}
+              <div className="w-full max-w-full min-w-0 space-y-2 pl-[30px]">
+                {/* Attributes Badges */}
+                <div className="flex w-full max-w-full min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1.5 sm:text-xs">
+                  {dataFields.length > 0 ? (
+                    dataFields.map((field) => {
+                      const val = resolveFieldValue(
+                        achievement,
+                        field,
+                        isFloorField(field),
+                        isBelowFloor,
+                      );
+                      return (
+                        <span key={field.key} className={ATTRIBUTE_CHIP}>
+                          <span className="font-medium text-slate-500">
+                            {cleanColumnLabel(field.label || field.key)}:
+                          </span>
+                          <span className="font-semibold text-slate-800">{val}</span>
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <>
+                      {effectiveScore !== null && effectiveScore !== undefined ? (
+                        <span
+                          className={`inline-block rounded-lg px-2 py-0.5 text-[11px] font-semibold ${
+                            isBelowFloor
+                              ? 'border border-rose-200 bg-rose-100/70 text-rose-800'
+                              : 'text-accent border border-blue-200/50 bg-blue-50'
+                          }`}
+                        >
+                          Điểm: {effectiveScore}
+                        </span>
+                      ) : achievement.level ? (
+                        <span className="text-accent inline-block rounded-lg border border-blue-200/50 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold">
+                          Mức: {achievement.level}
+                        </span>
+                      ) : achievement.textValue ? (
+                        <span className="inline-block rounded-lg border border-slate-200/50 bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700">
+                          {achievement.textValue}
+                        </span>
+                      ) : null}
+
+                      {Object.entries(achievement.attributes || {})
+                        .filter(([_, v]) => {
+                          if (v === null || v === undefined || v === '' || v === '—') {
+                            return false;
+                          }
+                          const lower = String(v).trim().toLowerCase();
+                          return (
+                            lower !== 'chưa cập nhật' && lower !== 'null' && lower !== 'undefined'
+                          );
+                        })
+                        .slice(0, 2)
+                        .map(([k, v]) => (
+                          <span key={k} className={ATTRIBUTE_CHIP}>
                             <span className="font-medium text-slate-500">
-                              {cleanColumnLabel(field.label || field.key)}:
+                              {getFieldLabel(k, achievement.achievementType)}:
+                            </span>{' '}
+                            <span className="font-semibold text-slate-800">
+                              {typeof v === 'number'
+                                ? Number.isInteger(v)
+                                  ? v
+                                  : v.toFixed(2)
+                                : Array.isArray(v)
+                                  ? v.join(', ')
+                                  : String(v)}
                             </span>
-                            <span className="font-semibold">{val}</span>
                           </span>
-                        );
-                      })
-                    ) : (
-                      <>
-                        {effectiveScore !== null && effectiveScore !== undefined ? (
-                          <span
-                            className={`inline-block rounded px-2 py-0.5 text-[11px] font-semibold ${
-                              isBelowFloor
-                                ? 'border border-rose-200 bg-rose-100/70 text-rose-800'
-                                : 'text-accent bg-blue-50'
-                            }`}
-                          >
-                            Điểm: {effectiveScore}
-                          </span>
-                        ) : achievement.level ? (
-                          <span className="text-accent inline-block rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold">
-                            Mức: {achievement.level}
-                          </span>
-                        ) : achievement.textValue ? (
-                          <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700">
-                            {achievement.textValue}
-                          </span>
-                        ) : null}
+                        ))}
 
-                        {Object.entries(achievement.attributes || {})
-                          .filter(([_, v]) => {
-                            if (v === null || v === undefined || v === '' || v === '—') {
-                              return false;
-                            }
-                            const lower = String(v).trim().toLowerCase();
-                            return (
-                              lower !== 'chưa cập nhật' && lower !== 'null' && lower !== 'undefined'
-                            );
-                          })
-                          .slice(0, 2)
-                          .map(([k, v]) => (
-                            <span
-                              key={k}
-                              className="inline-block rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
-                            >
-                              <span className="font-medium text-slate-500">
-                                {getFieldLabel(k, achievement.achievementType)}:
-                              </span>{' '}
-                              <span className="font-semibold">
-                                {typeof v === 'number'
-                                  ? Number.isInteger(v)
-                                    ? v
-                                    : v.toFixed(2)
-                                  : Array.isArray(v)
-                                    ? v.join(', ')
-                                    : String(v)}
-                              </span>
-                            </span>
-                          ))}
+                      {isValidIssuer(achievement.issuer) && (
+                        <span className="text-[11px] text-slate-500">
+                          Cấp bởi:{' '}
+                          <span className="font-medium text-slate-700">{achievement.issuer}</span>
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
 
-                        {isValidIssuer(achievement.issuer) && (
-                          <span className="text-[11px] text-slate-500">
-                            Cấp bởi: {achievement.issuer}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  {/* Evidence Files pill */}
-                  {achievement.evidence && achievement.evidence.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      {achievement.evidence.map((ev) => (
+                {/* Evidence Files pill (Google Drive / Classroom Attachment Style) */}
+                {achievement.evidence && achievement.evidence.length > 0 && (
+                  <div className="flex w-full max-w-full min-w-0 flex-col gap-1.5 pt-0.5 sm:flex-row sm:flex-wrap sm:items-center">
+                    {achievement.evidence.map((ev) => {
+                      const { base, ext } = splitFileName(ev.originalName);
+                      return (
                         <div
                           key={ev.id || ev.fileId}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex max-w-[200px] items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600"
-                        >
-                          <FileText className="text-accent size-3 shrink-0" />
-                          <span className="truncate" title={ev.originalName}>
-                            {ev.originalName}
-                          </span>
-                          <button
-                            type="button"
-                            title="Xem trước tệp"
-                            onClick={(e) => {
+                          role="button"
+                          tabIndex={0}
+                          title={`Xem trước tệp: ${ev.originalName}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onPreviewFile({
+                              fileId: ev.fileId,
+                              originalName: ev.originalName,
+                            });
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
                               e.stopPropagation();
                               onPreviewFile({
                                 fileId: ev.fileId,
                                 originalName: ev.originalName,
                               });
-                            }}
-                            disabled={loadingPreviewId === ev.fileId}
-                            className="hover:text-accent ml-0.5 text-slate-400"
-                          >
+                            }
+                          }}
+                          className="group/file flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 active:scale-95 sm:max-w-xs sm:py-1"
+                        >
+                          <FileText className="text-accent size-3.5 shrink-0" />
+                          <span className="flex min-w-0 flex-1 items-baseline gap-0.5 overflow-hidden">
+                            <span className="min-w-0 truncate sm:max-w-[180px]">{base}</span>
+                            {ext && <span className="shrink-0 text-slate-400">{ext}</span>}
+                          </span>
+                          <span className="group-hover/file:text-accent ml-0.5 shrink-0 text-slate-400 transition">
                             {loadingPreviewId === ev.fileId ? (
-                              <LoaderCircle className="text-accent size-2.5 animate-spin" />
+                              <LoaderCircle className="text-accent size-3 animate-spin" />
                             ) : (
-                              <Eye className="size-2.5" />
+                              <Eye className="size-3" />
                             )}
-                          </button>
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right Column: Select button */}
-              <div className="flex shrink-0 items-center justify-end sm:self-center">
-                <button
-                  type="button"
-                  disabled={!canSelect}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSelect(achievement);
-                  }}
-                  className={`shadow-3xs inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    isSelected
-                      ? 'bg-emerald-600 text-white'
-                      : canSelect
-                        ? 'bg-accent hover:bg-accent-strong cursor-pointer text-white'
-                        : 'cursor-not-allowed bg-slate-100 text-slate-400'
-                  }`}
-                >
-                  {isSelected ? (
-                    <>
-                      <Check className="size-3.5" strokeWidth={3} /> Đã chọn
-                    </>
-                  ) : (
-                    'Chọn'
-                  )}
-                </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           );

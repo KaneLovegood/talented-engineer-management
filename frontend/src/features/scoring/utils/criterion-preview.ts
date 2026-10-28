@@ -19,6 +19,7 @@ export const CRITERION_PENDING_SELECTION_KEY = 'kstn_pending_criterion_selection
 export interface CriterionOfficialSubmission {
   cycleId: string;
   criterionCode: string;
+  returnHref: string;
   achievementTypeId?: string | null;
   /** Cấu hình điểm sàn để tab tự kiểm tra trước khi check vào hồ sơ. */
   floorSource?: {
@@ -35,6 +36,10 @@ export interface PendingCriterionSelection {
   criterionCode: string;
   achievementIds: string[];
   createdAt: number;
+  /** Revision the declaration write was based on; absent when nothing was written. */
+  baseDraftRevision?: number;
+  /** Revision returned by the successful write; absent when the write failed. */
+  draftRevision?: number;
 }
 
 export interface CriterionPreviewDraftData {
@@ -54,7 +59,7 @@ export interface CriterionPreviewDraftData {
   official?: CriterionOfficialSubmission;
 }
 
-export function openCriterionPreviewTab(data: CriterionPreviewDraftData) {
+function storeCriterionPreviewDraft(data: CriterionPreviewDraftData) {
   const fields = data.fields ?? [];
   const normalizedLayout = normalizeFormLayout(data.layout, fields);
 
@@ -70,7 +75,10 @@ export function openCriterionPreviewTab(data: CriterionPreviewDraftData) {
   } catch (err) {
     console.error('Failed to save preview draft to localStorage:', err);
   }
+}
 
+export function openCriterionPreviewTab(data: CriterionPreviewDraftData) {
+  storeCriterionPreviewDraft(data);
   window.open('/preview/criterion', '_blank', 'noopener,noreferrer');
 }
 
@@ -96,17 +104,19 @@ export function openCriterionPreviewFromCriterion(criterion: EvaluationCriterion
 }
 
 /**
- * Mở tab nộp minh chứng chính thức cho 1 tiêu chí của đợt xét tuyển.
+ * Mở form nộp minh chứng trong trang hiện tại cho một tiêu chí của đợt xét tuyển.
  * Tận dụng triệt để form xem trước: cùng câu hỏi, cùng engine chấm điểm thử.
  */
-export function openOfficialCriterionTab(input: {
+export function openOfficialCriterionForm(input: {
   cycleId: string;
   criterion: ActiveCycleCriterion;
+  returnHref: string;
+  navigate: (href: string) => void;
 }) {
-  const { criterion, cycleId } = input;
+  const { criterion, cycleId, returnHref, navigate } = input;
   const fields = criterion.inputSchema ?? [];
 
-  openCriterionPreviewTab({
+  storeCriterionPreviewDraft({
     code: criterion.code,
     fields,
     layout: null,
@@ -120,6 +130,7 @@ export function openOfficialCriterionTab(input: {
     hasEvidence:
       fields.some((f) => f.type === 'file') || criterion.allowMultipleEvidence !== undefined,
     official: {
+      returnHref,
       achievementTypeId: criterion.achievementTypeId ?? null,
       criterionCode: criterion.code,
       cycleId,
@@ -143,6 +154,7 @@ export function openOfficialCriterionTab(input: {
       },
     },
   });
+  navigate('/preview/criterion');
 }
 
 function readPendingSelections(): PendingCriterionSelection[] {

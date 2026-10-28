@@ -9,6 +9,8 @@ export const STEP_LABELS = [
   'Kiểm tra và nộp',
 ];
 
+export const SHORT_STEP_LABELS = ['Thông tin', 'Thành tích', 'Kế hoạch', 'Kiểm tra'];
+
 export const STEP_ID_BY_NUMBER: Record<ApplicationStep, string> = {
   1: 'personal-info',
   2: 'achievements',
