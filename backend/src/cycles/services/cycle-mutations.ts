@@ -16,6 +16,7 @@ import type { EnrollmentProgressionHistoryDocument } from '../../enrollments/sch
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
+import { isRosterCycleType } from '../cycle-type';
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../default-application-template';
 import type { CreateCycleDto } from '../dto/create-cycle.dto';
 import type { UpdateCycleDto } from '../dto/update-cycle.dto';
@@ -46,6 +47,12 @@ export class CycleMutations {
   async createCycle(user: AuthUser, dto: CreateCycleDto) {
     const program = await this.access.requireManagedActiveProgram(user, dto.programId);
     const type = dto.type ?? 'ADMISSION';
+    if (dto.sourceCycleId && !isRosterCycleType(type)) {
+      throw new BadRequestException({ code: 'SUPPLEMENTARY_ROSTER_TYPE_REQUIRED' });
+    }
+    if (!dto.sourceCycleId && dto.rosterEnrollmentIds?.length) {
+      throw new BadRequestException({ code: 'SOURCE_CYCLE_REQUIRED' });
+    }
     await this.criteriaScope.assertSelectableCriteria(
       program,
       dto.scoringRuleSetVersionId,
@@ -56,6 +63,18 @@ export class CycleMutations {
     let created: EvaluationCycleDocument | undefined;
     try {
       await session.withTransaction(async () => {
+        if (dto.sourceCycleId) {
+          const source = await this.cycleModel.findById(dto.sourceCycleId).session(session).exec();
+          if (
+            !source ||
+            source.status !== 'ENDED' ||
+            source.programId !== program._id ||
+            source.type !== type ||
+            !dto.rosterEnrollmentIds?.length
+          ) {
+            throw new BadRequestException({ code: 'INVALID_SUPPLEMENTARY_ROSTER' });
+          }
+        }
         const latest = await this.cycleModel
           .findOne({ programId: program._id, academicYear: dto.academicYear, type })
           .sort({ roundNumber: -1 })
@@ -84,6 +103,8 @@ export class CycleMutations {
               scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
               applicationFormTemplate: DEFAULT_KSTN_TEMPLATE_CONFIG,
               rosterLockKey: null,
+              sourceCycleId: dto.sourceCycleId ?? null,
+              rosterEnrollmentIds: dto.rosterEnrollmentIds ?? [],
               status: 'DRAFT',
               type,
             },

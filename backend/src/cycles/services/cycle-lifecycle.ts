@@ -45,21 +45,7 @@ export class CycleLifecycle {
   ) {}
 
   async endExpiredCycles(): Promise<void> {
-    await this.cycleModel.updateMany(
-      { status: { $in: ['DRAFT', 'IN_PROGRESS'] }, applicationEndAt: { $lte: new Date() } },
-      [
-        {
-          $set: {
-            status: 'ENDED',
-            endedAt: '$applicationEndAt',
-            endReason: 'DEADLINE',
-            intakePaused: false,
-            rosterLockKey: null,
-          },
-        },
-      ],
-      { updatePipeline: true },
-    );
+    // Deadlines close intake only; results are finalized explicitly by a manager.
   }
 
   async updateIntakePaused(user: AuthUser, cycleId: string, intakePaused: boolean) {
@@ -166,9 +152,12 @@ export class CycleLifecycle {
     currentCycle: EvaluationCycleDocument,
     status: CycleStatus,
     session: ClientSession,
-    newApplicationEndAtStr?: string,
-    newReviewEndAtStr?: string,
+    _newApplicationEndAtStr?: string,
+    _newReviewEndAtStr?: string,
   ) {
+    if (currentCycle.status === 'ENDED' && status === 'ENDED') {
+      return currentCycle;
+    }
     if (!canTransition(currentCycle.status, status)) {
       throw new BadRequestException(cycleTransitionErrorMessage(currentCycle.status, status));
     }
@@ -176,59 +165,7 @@ export class CycleLifecycle {
       await this.assertProgramHasAssignedStaff(currentCycle.programId, session);
     }
 
-    let newAppEnd: Date | null = null;
-    let newReviewEnd: Date | null = null;
-    if (currentCycle.status === 'ENDED' && status === 'IN_PROGRESS') {
-      if (!newApplicationEndAtStr?.trim()) {
-        throw new BadRequestException(
-          'Vui lòng chỉ định thời gian kết thúc nhận hồ sơ mới khi mở lại đợt.',
-        );
-      }
-      newAppEnd = new Date(newApplicationEndAtStr.trim());
-      if (isNaN(newAppEnd.getTime()) || newAppEnd.getTime() <= Date.now()) {
-        throw new BadRequestException('Thời gian kết thúc nhận hồ sơ mới phải ở trong tương lai.');
-      }
-      if (newReviewEndAtStr?.trim()) {
-        newReviewEnd = new Date(newReviewEndAtStr.trim());
-        if (isNaN(newReviewEnd.getTime()) || newReviewEnd.getTime() <= newAppEnd.getTime()) {
-          throw new BadRequestException(
-            'Thời gian kết thúc đánh giá phải sau thời gian kết thúc nhận hồ sơ.',
-          );
-        }
-      } else if (currentCycle.reviewEndAt.getTime() <= newAppEnd.getTime()) {
-        newReviewEnd = new Date(newAppEnd.getTime() + 7 * 24 * 60 * 60 * 1000);
-      }
-      await this.applicationModel.updateMany(
-        {
-          decisionReason: EARLY_END_DECISION_REASON,
-          evaluationCycleId: currentCycle._id,
-          status: 'REJECTED',
-          submittedAt: { $ne: null },
-        },
-        {
-          $set: {
-            decisionReason: null,
-            status: 'PENDING',
-          },
-        },
-        { session },
-      );
-      await this.applicationModel.updateMany(
-        {
-          decisionReason: EARLY_END_DECISION_REASON,
-          evaluationCycleId: currentCycle._id,
-          status: 'REJECTED',
-          submittedAt: null,
-        },
-        {
-          $set: {
-            decisionReason: null,
-            status: 'DRAFT',
-          },
-        },
-        { session },
-      );
-    } else if (currentCycle.applicationEndAt.getTime() <= Date.now()) {
+    if (status === 'IN_PROGRESS' && currentCycle.applicationEndAt.getTime() <= Date.now()) {
       throw new ConflictException({ code: 'CYCLE_DEADLINE_PASSED' });
     }
 
@@ -245,19 +182,14 @@ export class CycleLifecycle {
       intakePaused: false,
       rosterLockKey: this.resolveRosterLockKey(currentCycle, status),
       status,
+      sourceKstnYear: currentCycle.sourceKstnYear,
+      targetKstnYear: currentCycle.targetKstnYear,
     };
-    if (newAppEnd) {
-      setFields.applicationEndAt = newAppEnd;
-    }
-    if (newReviewEnd) {
-      setFields.reviewEndAt = newReviewEnd;
-    }
-
     const queryFilter: Record<string, unknown> = {
       _id: currentCycle._id,
       status: currentCycle.status,
     };
-    if (currentCycle.status !== 'ENDED') {
+    if (status === 'IN_PROGRESS') {
       queryFilter.applicationEndAt = { $gt: new Date() };
     }
 
@@ -299,11 +231,58 @@ export class CycleLifecycle {
     if (existingCount > 0) {
       return existingCount;
     }
+    const program = await this.programModel.findById(cycle.programId).session(session).exec();
+    if (!program) {
+      throw new NotFoundException('Program not found');
+    }
+    const selectedIds = cycle.rosterEnrollmentIds ?? [];
+    if (cycle.sourceCycleId) {
+      const source = await this.cycleModel.findById(cycle.sourceCycleId).session(session).exec();
+      if (
+        !source ||
+        source.status !== 'ENDED' ||
+        source.type !== cycle.type ||
+        source.programId !== cycle.programId ||
+        !selectedIds.length
+      ) {
+        throw new ConflictException({ code: 'INVALID_SUPPLEMENTARY_ROSTER' });
+      }
+      const eligible = await this.applicationModel
+        .find({
+          evaluationCycleId: source._id,
+          status: 'REJECTED',
+          enrollmentId: { $in: selectedIds },
+        })
+        .session(session)
+        .exec();
+      if (new Set(eligible.map((app) => app.enrollmentId)).size !== selectedIds.length) {
+        throw new ConflictException({ code: 'INVALID_SUPPLEMENTARY_ROSTER' });
+      }
+      cycle.sourceKstnYear = source.sourceKstnYear;
+      cycle.targetKstnYear = source.targetKstnYear;
+      if (cycle.type === 'PROMOTION' && !cycle.targetKstnYear) {
+        throw new ConflictException({ code: 'SOURCE_CYCLE_YEAR_MISSING' });
+      }
+    } else {
+      if (selectedIds.length) {
+        throw new ConflictException({ code: 'SOURCE_CYCLE_REQUIRED' });
+      }
+      cycle.sourceKstnYear = program.talentedEngineerYear || 1;
+      cycle.targetKstnYear = cycle.type === 'PROMOTION' ? cycle.sourceKstnYear + 1 : null;
+    }
     const enrollments = await this.enrollmentModel
-      .find({ programId: cycle.programId, status: 'ACTIVE' })
+      .find({
+        programId: cycle.programId,
+        status: 'ACTIVE',
+        ...(selectedIds.length ? { _id: { $in: selectedIds } } : {}),
+        ...(cycle.sourceKstnYear ? { currentKstnYear: cycle.sourceKstnYear } : {}),
+      })
       .session(session)
       .lean()
       .exec();
+    if (selectedIds.length && enrollments.length !== selectedIds.length) {
+      throw new ConflictException({ code: 'ENROLLMENT_YEAR_CONFLICT' });
+    }
     if (!enrollments.length) {
       throw new ConflictException({
         code: 'CYCLE_ROSTER_EMPTY',
@@ -315,7 +294,6 @@ export class CycleLifecycle {
         _id: uuidv7(),
         enrollmentId: enrollment._id,
         evaluationCycleId: cycle._id,
-        result: 'PENDING',
         scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
         status: 'DRAFT',
         studentId: enrollment.studentId,
@@ -333,7 +311,7 @@ export class CycleLifecycle {
     session: ClientSession,
     actorUserId?: string,
   ) {
-    const statusesToReject = PENDING_SUBMITTED_APPLICATION_STATUSES;
+    const statusesToReject = ['DRAFT', ...PENDING_SUBMITTED_APPLICATION_STATUSES] as const;
     await this.applicationModel.updateMany(
       { evaluationCycleId: cycle._id, status: { $in: statusesToReject } },
       { $set: { decisionReason: EARLY_END_DECISION_REASON, status: 'REJECTED' } },
@@ -350,34 +328,6 @@ export class CycleLifecycle {
       await unassignUnapprovedRosterApplications(cycle, models, session, actorUserId);
     } else if (cycle.type === 'COMPLETION') {
       await completeApprovedRosterApplications(cycle, models, session, actorUserId);
-    }
-  }
-
-  async reconcileEndedRosterCycle(cycleId: string): Promise<void> {
-    const cycle = await this.cycleModel.findById(cycleId).exec();
-    if (!cycle || cycle.status !== 'ENDED' || !isRosterCycleType(cycle.type)) {
-      return;
-    }
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const models = {
-          applicationModel: this.applicationModel,
-          enrollmentModel: this.enrollmentModel,
-          progressionHistoryModel: this.progressionHistoryModel,
-          programModel: this.programModel,
-        };
-        if (cycle.type === 'PROMOTION') {
-          await promoteApprovedRosterApplications(cycle, models, session);
-          await unassignUnapprovedRosterApplications(cycle, models, session);
-        } else if (cycle.type === 'COMPLETION') {
-          await completeApprovedRosterApplications(cycle, models, session);
-        }
-      });
-    } catch {
-      /* best-effort reconcile */
-    } finally {
-      await session.endSession();
     }
   }
 

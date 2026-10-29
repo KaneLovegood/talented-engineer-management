@@ -33,12 +33,14 @@ import {
 import { CycleApplicationsModals } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-modals';
 import { CycleApplicationsTable } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-table';
 import { CycleEvaluationOverlay } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-evaluation-overlay';
+import { CycleResultsSummary } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-results-summary';
 import { RemindUnsubmittedModal } from '@/features/admission-cycles/components/remind-unsubmitted-modal';
 import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
   cycleEndSummaryQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { cycleCloseDescription } from '@/features/admission-cycles/lib/cycle-close-description';
 import { isRosterCycleType } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programClassesQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -54,7 +56,7 @@ export function AdmissionCycleApplicationsView() {
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
 
   const { canRead, canUpdate, canApprove: canApproveRbac } = useRbac();
-  const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
+  const hasApprovalPermission = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
@@ -99,7 +101,7 @@ export function AdmissionCycleApplicationsView() {
       currentDetailStatus === 'REJECTED' ||
       currentDetailStatus === 'NEEDS_SUPPLEMENT'
     ) {
-      filters.setAppListTab('DECIDED');
+      filters.setAppListTab(currentDetailStatus === 'NEEDS_SUPPLEMENT' ? 'PENDING' : 'DECIDED');
     }
   };
 
@@ -115,8 +117,10 @@ export function AdmissionCycleApplicationsView() {
     cycleEndSummaryQueryOptions(cycleId, Boolean(cycleId) && hasReadPermission),
   );
 
+  const canApprove = hasApprovalPermission && cycleQuery.data?.status === 'IN_PROGRESS';
   const list = useCycleApplicationsList({
     appListTab: filters.appListTab,
+    isCycleEnded: cycleQuery.data?.status === 'ENDED',
     canApprove,
     criterionFilterCode: filters.criterionFilterCode,
     cycleId,
@@ -216,6 +220,7 @@ export function AdmissionCycleApplicationsView() {
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.endSummary(cycleId) });
       notification.success('Đã hoàn tất duyệt hồ sơ.');
     },
     onError: (error) => {
@@ -230,6 +235,7 @@ export function AdmissionCycleApplicationsView() {
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.endSummary(cycleId) });
       notification.success('Đã mở lại hồ sơ để chấm lại.');
     },
     onError: (error) => {
@@ -288,7 +294,16 @@ export function AdmissionCycleApplicationsView() {
           onEndCycle={() => setIsEndModalOpen(true)}
         />
 
+        <CycleResultsSummary
+          summary={endSummaryQuery.data}
+          isEnded={isCycleEnded}
+          isLoading={endSummaryQuery.isPending}
+          isError={endSummaryQuery.isError}
+          onRetry={() => void endSummaryQuery.refetch()}
+        />
+
         <ApplicationsFilterCard
+          isCycleEnded={isCycleEnded}
           activeCycleTab={activeCycleTab}
           appListTab={filters.appListTab}
           pendingCount={list.pendingCount}
@@ -327,9 +342,9 @@ export function AdmissionCycleApplicationsView() {
         {activeCycleTab === 'APPLICATIONS' ? (
           <CycleApplicationsTable
             appListTab={filters.appListTab}
-            bulkConfirmTargets={list.bulkConfirmTargets}
+            bulkConfirmTargets={isRosterCycle ? [] : list.bulkConfirmTargets}
             canApprove={canApprove}
-            canConfirmApp={list.canConfirmApp}
+            canConfirmApp={isRosterCycle ? () => false : list.canConfirmApp}
             confirmActionLabel={confirmActionLabel}
             criterionDisplayFields={list.criterionDisplayFields}
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
@@ -395,7 +410,7 @@ export function AdmissionCycleApplicationsView() {
             hasUnreviewedMandatory={evaluation.hasUnreviewedMandatory}
             isErrorDetail={evaluation.isErrorDetail}
             isPendingDetail={evaluation.isPendingDetail}
-            isReadOnly={evaluation.isReadOnly}
+            isReadOnly={isCycleEnded || evaluation.isReadOnly}
             isSaving={evaluation.updateAppStatusMutation.isPending}
             localReviewStatuses={evaluation.localReviewStatuses}
             mandatoryCriteria={evaluation.mandatoryCriteria}
@@ -461,7 +476,10 @@ export function AdmissionCycleApplicationsView() {
         <ConfirmationModal
           isOpen={isEndModalOpen}
           title="Kết thúc đợt xét tuyển"
-          description="Bạn có chắc chắn muốn kết thúc đợt xét tuyển này không? Hệ thống sẽ tự động cập nhật kết quả và lên lớp cho các sinh viên đạt yêu cầu."
+          description={cycleCloseDescription(endSummaryQuery.data)}
+          confirmDisabled={
+            !endSummaryQuery.data || endSummaryQuery.isFetching || endSummaryQuery.isError
+          }
           confirmText={endCycleMutation.isPending ? 'Đang kết thúc...' : 'Kết thúc đợt'}
           cancelText="Hủy"
           variant="destructive"

@@ -55,6 +55,12 @@ export class EvaluationCycleEntity {
   @Prop({ default: null, type: String })
   rosterLockKey!: string | null;
 
+  @Prop({ default: null, type: String })
+  sourceCycleId!: string | null;
+
+  @Prop({ default: [], type: [String] })
+  rosterEnrollmentIds!: string[];
+
   @Prop({ default: 0, min: 0, type: Number })
   reviewRevision!: number;
 

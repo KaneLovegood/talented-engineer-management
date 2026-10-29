@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   admissionCycleErrorMessage,
   createAdmissionCycle,
+  listCycleApplications,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import {
   admissionCycleQueryKeys,
@@ -38,7 +39,23 @@ export function useAdmissionCycleCreate() {
   const { canCreate } = useRbac();
   const hasCreatePermission = canCreate('ADMISSION_CYCLE');
 
-  const [type, setType] = useState<AdmissionCycleType>('ADMISSION');
+  const sourceCycleId = searchParams.get('sourceCycleId') ?? '';
+  const [rosterEnrollmentIds, setRosterEnrollmentIds] = useState<string[]>([]);
+  const sourceApplications = useQuery({
+    queryKey: ['admission-cycles', sourceCycleId, 'supplementary-candidates'],
+    queryFn: () => listCycleApplications(sourceCycleId),
+    enabled: Boolean(sourceCycleId) && hasCreatePermission,
+  });
+  const supplementaryCandidates = (sourceApplications.data ?? []).filter(
+    (app) => app.status === 'REJECTED' && app.enrollmentId,
+  );
+  const [type, setType] = useState<AdmissionCycleType>(() =>
+    searchParams.get('type') === 'COMPLETION'
+      ? 'COMPLETION'
+      : searchParams.get('type') === 'PROMOTION'
+        ? 'PROMOTION'
+        : 'ADMISSION',
+  );
   const [academicYear] = useState(getDefaultAcademicYear);
 
   const {
@@ -254,7 +271,12 @@ export function useAdmissionCycleCreate() {
       return;
     }
 
+    if (sourceCycleId && !rosterEnrollmentIds.length) {
+      setErrorMessage('Vui lòng chọn sinh viên cần xét bổ sung.');
+      return;
+    }
     const payload: CreateAdmissionCycleInput = {
+      ...(sourceCycleId ? { sourceCycleId, rosterEnrollmentIds } : {}),
       academicYear: academicYear.trim(),
       allowPaperSubmission,
       applicationEndAt: new Date(endDate).toISOString(),
@@ -279,6 +301,11 @@ export function useAdmissionCycleCreate() {
   }
 
   return {
+    sourceCycleId,
+    sourceApplications,
+    supplementaryCandidates,
+    rosterEnrollmentIds,
+    setRosterEnrollmentIds,
     academicYear,
     allowPaperSubmission,
     availableVersions,

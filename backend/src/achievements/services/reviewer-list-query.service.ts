@@ -84,7 +84,11 @@ export class ReviewerListQueryService {
     }
     // Nhóm theo tab hoặc trạng thái quyết định
     const decided = DECIDED_APPLICATION_STATUSES;
-    if (query.decisionGroup === 'UNSUBMITTED') {
+    if (query.decisionGroup === 'PASSED') {
+      filter.status = { $in: ['APPROVED', 'CLASS_ASSIGNED', 'CONTINUED', 'COMPLETED'] };
+    } else if (query.decisionGroup === 'FAILED') {
+      filter.status = 'REJECTED';
+    } else if (query.decisionGroup === 'UNSUBMITTED') {
       filter.$or = [
         { status: 'DRAFT' },
         { status: 'REJECTED', submittedAt: null, decisionReason: EARLY_END_DECISION_REASON },

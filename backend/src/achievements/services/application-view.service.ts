@@ -367,18 +367,10 @@ export class ApplicationViewService {
       applicationStartAt: cycle.applicationStartAt.toISOString(),
       applicationEndAt: cycle.applicationEndAt.toISOString(),
       isExpired: Date.now() >= cycle.applicationEndAt.getTime(),
-      status:
-        cycle.status !== 'ENDED' && Date.now() >= cycle.applicationEndAt.getTime()
-          ? 'ENDED'
-          : cycle.status,
+      status: cycle.status,
       intakePaused: cycle.intakePaused ?? false,
-      endedAt:
-        cycle.endedAt?.toISOString() ??
-        (Date.now() >= cycle.applicationEndAt.getTime()
-          ? cycle.applicationEndAt.toISOString()
-          : null),
-      endReason:
-        cycle.endReason ?? (Date.now() >= cycle.applicationEndAt.getTime() ? 'DEADLINE' : null),
+      endedAt: cycle.endedAt?.toISOString() ?? null,
+      endReason: cycle.endReason ?? null,
       scoringRuleSet: {
         id: cycle.scoringRuleSetVersionId,
         code: programCode,

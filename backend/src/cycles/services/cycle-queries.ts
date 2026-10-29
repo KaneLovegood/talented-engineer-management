@@ -143,17 +143,7 @@ export class CycleQueries {
         filter.academicYear = query.academicYear.trim();
       }
       if (query.status) {
-        if (query.status === 'ENDED') {
-          filter.$or = [
-            { status: 'ENDED' },
-            { status: { $in: ['DRAFT', 'IN_PROGRESS'] }, applicationEndAt: { $lte: new Date() } },
-          ];
-        } else {
-          filter.status = query.status;
-          if (query.status === 'IN_PROGRESS') {
-            filter.applicationEndAt = { $gt: new Date() };
-          }
-        }
+        filter.status = query.status;
       }
       if (query.type) {
         filter.type = query.type;

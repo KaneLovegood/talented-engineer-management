@@ -69,6 +69,9 @@ export class ReviewConfirmService {
       throw new ForbiddenException('Bạn không có quyền xác nhận hồ sơ này.');
     }
     assertReviewCanProceed(app, cycle, true);
+    if (isRosterCycleType(cycle.type)) {
+      throw new ConflictException({ code: 'ROSTER_OUTCOME_APPLIED_ON_CLOSE' });
+    }
     if (app.status !== 'APPROVED' || app.outcomeStatus) {
       throw new ConflictException({
         code: 'APPLICATION_NOT_APPROVED_FOR_CONFIRMATION',

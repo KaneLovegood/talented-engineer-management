@@ -47,7 +47,7 @@ describe('AchievementsService - confirmation', () => {
       ['PROMOTION', 'PROMOTED', 'CONTINUED', 'ACTIVE'],
       ['COMPLETION', 'COMPLETED', 'COMPLETED', 'COMPLETED'],
     ])(
-      'confirms %s with roster outcome %s without deciding twice',
+      'defers %s roster outcome %s until cycle closure',
       async (type, outcome, status, afterStatus) => {
         const current: any = {
           _id: 'application-1',
@@ -89,27 +89,18 @@ describe('AchievementsService - confirmation', () => {
           .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
           .mockResolvedValue({});
 
-        await service.confirmApplicationOutcome(
-          { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
-          'application-1',
-        );
+        await expect(
+          service.confirmApplicationOutcome(
+            { id: 'reviewer-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+            'application-1',
+          ),
+        ).rejects.toMatchObject({ response: { code: 'ROSTER_OUTCOME_APPLIED_ON_CLOSE' } });
 
-        expect(enrollments.applyRosterOutcome).toHaveBeenCalledWith(
-          expect.objectContaining({ enrollmentId: 'enrollment-1', result: outcome }),
-          session,
-        );
+        expect(enrollments.applyRosterOutcome).not.toHaveBeenCalled();
         expect(current.status).toBe('APPROVED');
-        expect(current.outcomeStatus).toBe(status);
-        expect(applicationTransitionModel.create).toHaveBeenCalledWith(
-          [
-            expect.objectContaining({
-              action: 'CONFIRM_OUTCOME',
-              fromStatus: 'APPROVED',
-              toStatus: 'APPROVED',
-            }),
-          ],
-          { session },
-        );
+        expect(current.outcomeStatus).toBeUndefined();
+        expect(applicationTransitionModel.create).not.toHaveBeenCalled();
+        void status;
         void afterStatus;
       },
     );

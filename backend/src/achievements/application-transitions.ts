@@ -23,7 +23,6 @@ export const CONFIRMED_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
 export const DECIDED_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   'APPROVED',
   'REJECTED',
-  'NEEDS_SUPPLEMENT',
   ...CONFIRMED_APPLICATION_STATUSES,
 ];
 
@@ -105,7 +104,12 @@ export function allowedActionsForApplication(input: {
       }
     }
   }
-  if (status === 'APPROVED' && !outcomeStatus) {
+  if (
+    status === 'APPROVED' &&
+    !outcomeStatus &&
+    input.cycleType !== 'PROMOTION' &&
+    input.cycleType !== 'COMPLETION'
+  ) {
     actions.add('CONFIRM_OUTCOME');
   }
   if (hasUndoableTransition) {
@@ -123,15 +127,15 @@ export function isCycleOpenForStaff(cycle: {
   applicationStartAt?: Date | string | null;
   status: string;
 }): boolean {
-  if (cycle.status === 'DRAFT') {
+  if (cycle.status !== 'IN_PROGRESS') {
     return false;
   }
   if (cycle.applicationStartAt === null || cycle.applicationStartAt === undefined) {
-    return cycle.status === 'IN_PROGRESS' || cycle.status === 'ENDED';
+    return cycle.status === 'IN_PROGRESS';
   }
   const start = new Date(cycle.applicationStartAt).getTime();
   if (Number.isNaN(start)) {
-    return cycle.status === 'IN_PROGRESS' || cycle.status === 'ENDED';
+    return cycle.status === 'IN_PROGRESS';
   }
   return Date.now() >= start;
 }
