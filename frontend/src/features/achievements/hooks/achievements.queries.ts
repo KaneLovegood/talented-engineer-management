@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
+  getAchievement,
   getAchievementType,
   getAchievementTypes,
   getAdmissionCycle,
@@ -66,6 +67,15 @@ export const admissionCycleQueryOptions = (cycleId: string, enabled = true) =>
     queryFn: () => getAdmissionCycle(cycleId),
     queryKey: achievementQueryKeys.cycle(cycleId),
     staleTime: 30_000,
+  });
+
+export const achievementByIdQueryOptions = (id: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(id),
+    placeholderData: keepPreviousData,
+    queryFn: () => getAchievement(id),
+    queryKey: ['achievements', 'by-id', id] as const,
+    staleTime: 60_000,
   });
 
 export const achievementTypeQueryOptions = (id: string, enabled = true) =>

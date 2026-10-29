@@ -1,6 +1,7 @@
 import type {
   AchievementAttributeField,
   ActiveCycleCriterion,
+  CriterionCompatibilityPrefill,
 } from '@/features/achievements/types/achievement.types';
 import { normalizeFormLayout } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/form-layout.adapter';
 import type {
@@ -21,6 +22,9 @@ export interface CriterionOfficialSubmission {
   criterionCode: string;
   returnHref: string;
   achievementTypeId?: string | null;
+  criteriaVersionId?: string | null;
+  sourceAchievementId?: string | null;
+  prefill?: CriterionCompatibilityPrefill | null;
   /** Cấu hình điểm sàn để tab tự kiểm tra trước khi check vào hồ sơ. */
   floorSource?: {
     scoring?: CriterionScoringConfig;
@@ -112,8 +116,19 @@ export function openOfficialCriterionForm(input: {
   criterion: ActiveCycleCriterion;
   returnHref: string;
   navigate: (href: string) => void;
+  criteriaVersionId?: string | null;
+  prefill?: CriterionCompatibilityPrefill | null;
+  sourceAchievementId?: string | null;
 }) {
-  const { criterion, cycleId, returnHref, navigate } = input;
+  const {
+    criterion,
+    cycleId,
+    returnHref,
+    navigate,
+    criteriaVersionId,
+    prefill,
+    sourceAchievementId,
+  } = input;
   const fields = criterion.inputSchema ?? [];
 
   storeCriterionPreviewDraft({
@@ -132,8 +147,11 @@ export function openOfficialCriterionForm(input: {
     official: {
       returnHref,
       achievementTypeId: criterion.achievementTypeId ?? null,
+      criteriaVersionId: criteriaVersionId ?? null,
       criterionCode: criterion.code,
       cycleId,
+      prefill: prefill ?? null,
+      sourceAchievementId: sourceAchievementId ?? null,
       floorSource: {
         scoring: criterion.scoring,
         inputSchema: criterion.inputSchema,

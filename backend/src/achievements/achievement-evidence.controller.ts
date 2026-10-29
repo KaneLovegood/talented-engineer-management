@@ -1,4 +1,13 @@
-import { Controller, Delete, Get, Param, ParseUUIDPipe, Res, StreamableFile } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 
@@ -31,7 +40,9 @@ export class AchievementEvidenceController {
   remove(
     @CurrentUser() user: AuthUser,
     @Param('fileId', new ParseUUIDPipe({ version: '7' })) fileId: string,
+    @Query('achievementId', new ParseUUIDPipe({ version: '7', optional: true }))
+    achievementId?: string,
   ): Promise<null> {
-    return this.evidence.deleteEvidence(user, fileId);
+    return this.evidence.deleteEvidence(user, fileId, achievementId);
   }
 }

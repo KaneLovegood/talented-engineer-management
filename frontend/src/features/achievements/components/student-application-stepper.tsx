@@ -247,7 +247,7 @@ export function StudentApplicationStepper({
   };
 
   return (
-    <div className="animate-in fade-in space-y-6 duration-150">
+    <div className="space-y-6">
       <StepperPageHead
         actions={
           <StepperTopActions
@@ -276,9 +276,9 @@ export function StudentApplicationStepper({
         submissionDate={submissionDate}
       />
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <div className="w-full">
         {/* Page Body */}
-        <div className="p-4 pb-24 sm:p-7 md:pb-7">
+        <div className="space-y-6">
           {shouldShowApplicationCriteriaPanel({
             activeTab,
             isHistory: data.isHistory,

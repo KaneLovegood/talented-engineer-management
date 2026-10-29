@@ -147,7 +147,7 @@ export function StudentApplicationsView() {
   // IN-PAGE DETAILED VIEW FOR SELECTED APPLICATION
   if (target.kind === 'CURRENT' || target.kind === 'HISTORY') {
     return (
-      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
+      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-24 lg:pl-(--sidebar-width)">
         <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           <StudentApplicationStepper
             key={target.kind === 'HISTORY' ? target.applicationId : `current:${target.cycleId}`}

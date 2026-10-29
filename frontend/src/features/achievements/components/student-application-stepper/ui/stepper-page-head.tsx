@@ -20,7 +20,7 @@ interface StepperPageHeadProps {
 }
 
 // PageHeader + banner chặn nộp / cập nhật tiêu chí, tách từ
-// student-application-stepper.tsx (không đổi UI).
+// student-application-stepper.tsx.
 export function StepperPageHead({
   actions,
   backButton,
@@ -41,32 +41,38 @@ export function StepperPageHead({
         badge={isIntakePaused ? <IntakePausedBadge /> : undefined}
         subtitle={
           isViewingSubmitted ? (
-            <span>
-              Ngày nộp:{' '}
-              <strong className="text-slate-700">
-                {submissionDate
-                  ? new Intl.DateTimeFormat('vi-VN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(submissionDate))
-                  : '—'}
-              </strong>
-            </span>
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-1 text-xs text-emerald-800 sm:rounded-full">
+              <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+              <span>
+                Ngày nộp:{' '}
+                <strong className="font-semibold text-emerald-950">
+                  {submissionDate
+                    ? new Intl.DateTimeFormat('vi-VN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(submissionDate))
+                    : '—'}
+                </strong>
+              </span>
+            </div>
           ) : (
-            <span>
-              Thời gian nhận hồ sơ:{' '}
-              <strong className="text-slate-700">
-                {new Intl.DateTimeFormat('vi-VN', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }).format(new Date(cycle.applicationStartAt))}{' '}
-                —{' '}
-                {new Intl.DateTimeFormat('vi-VN', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }).format(new Date(cycle.applicationEndAt))}
-              </strong>
-            </span>
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-100/80 px-2.5 py-1 text-xs text-slate-600 sm:rounded-full">
+              <CalendarRange className="size-3.5 shrink-0 text-slate-500" />
+              <span className="leading-tight">
+                <span>Thời gian nhận hồ sơ: </span>
+                <strong className="font-semibold text-slate-800">
+                  {new Intl.DateTimeFormat('vi-VN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(new Date(cycle.applicationStartAt))}{' '}
+                  —{' '}
+                  {new Intl.DateTimeFormat('vi-VN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(new Date(cycle.applicationEndAt))}
+                </strong>
+              </span>
+            </div>
           )
         }
         actions={actions}

@@ -5,41 +5,58 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import {
-  createAchievement,
-  uploadAchievementEvidence,
-} from '@/features/achievements/api/achievements.api';
-import { appendAchievementsToDraftSelections } from '@/features/achievements/lib/application-draft-append';
-import { getCriterionDeclarationBlock } from '@/features/achievements/lib/criterion-declaration-limit';
-import type { AchievementInput } from '@/features/achievements/types/achievement.types';
-import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
-import { validateEvidenceFile } from '@/features/achievements/utils/evidence-file-rules';
 import { CriterionFormHeader } from '@/features/scoring/components/scoring-criteria/criterion/criterion-form-header';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
+import { useCriterionOfficialSubmit } from '@/features/scoring/hooks/use-criterion-official-submit';
 import { useCriterionPreviewDraft } from '@/features/scoring/hooks/use-criterion-preview-draft';
 import {
   scoreAchievement,
   type ScoringCriterionLike,
 } from '@/features/scoring/utils/criterion-scoring';
-import { getApiErrorMessage } from '@/lib/api-error';
-import { notification, notifyApiError } from '@/lib/notification';
+import { notification } from '@/lib/notification';
 
 export default function CriterionPreviewPage() {
   const router = useRouter();
   const { draft, isLoading } = useCriterionPreviewDraft();
+  const official = draft?.official ?? null;
+
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [isSubmittingOfficial, setIsSubmittingOfficial] = useState(false);
-  const [officialNote, setOfficialNote] = useState<string | null>(null);
-  const [serverFileErrors, setServerFileErrors] = useState<Record<string, string>>({});
 
-  const official = draft?.official ?? null;
+  // Initialize prefilled attributes if arriving with prefill data
+  useEffect(() => {
+    if (official?.prefill?.attributes) {
+      setFormValues((prev) => ({
+        ...official.prefill?.attributes,
+        ...prev,
+      }));
+    }
+  }, [official]);
+
   const returnToApplication = () => {
     const fallback = `/dashboard/cycles?cycleId=${encodeURIComponent(official?.cycleId ?? '')}`;
     const href = official?.returnHref;
     router.replace(href?.startsWith('/dashboard/') && !href.includes('\\') ? href : fallback);
   };
+
+  const {
+    isSubmittingOfficial,
+    officialNote,
+    saveToWarehouse,
+    serverFileErrors,
+    setSaveToWarehouse,
+    submitOfficialDeclaration,
+    validateBeforeSubmit,
+  } = useCriterionOfficialSubmit({
+    draft,
+    evidenceFiles,
+    formValues,
+    official,
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+  });
 
   const handleFieldChange = (key: string, val: unknown) => {
     setFormValues((prev) => ({ ...prev, [key]: val }));
@@ -52,8 +69,6 @@ export default function CriterionPreviewPage() {
     setFormValues({});
     setEvidenceFiles([]);
     setIsSubmitted(false);
-    setOfficialNote(null);
-    setServerFileErrors({});
     notification.info('Đã đặt lại các trường nhập liệu.');
   };
 
@@ -96,109 +111,8 @@ export default function CriterionPreviewPage() {
     return scores;
   }, [simulationResult]);
 
-  /** Tệp từ các câu hỏi loại file (nằm trong formValues, không phải khối upload chung). */
-  const collectQuestionFiles = (): File[] => {
-    const files: File[] = [];
-    for (const field of draft?.fields ?? []) {
-      if (field.type !== 'file') {
-        continue;
-      }
-      const value = formValues[field.key];
-      if (Array.isArray(value)) {
-        files.push(...value.filter((v): v is File => v instanceof File));
-      } else if (value instanceof File) {
-        files.push(value);
-      }
-    }
-    return files;
-  };
-
-  // Bỏ đánh dấu đỏ các tệp đã bị xóa khỏi form sau lần nộp lỗi.
-  useEffect(() => {
-    const present = new Set([...collectQuestionFiles(), ...evidenceFiles].map((f) => f.name));
-    setServerFileErrors((prev) => {
-      const kept = Object.keys(prev).filter((name) => present.has(name));
-      if (kept.length === Object.keys(prev).length) {
-        return prev;
-      }
-      return Object.fromEntries(kept.map((name) => [name, prev[name]]));
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formValues, evidenceFiles]);
-
-  const validateBeforeSubmit = (): string | null => {
-    // Check required fields
-    if (draft?.fields) {
-      const missingRequired = draft.fields.filter((f) => {
-        if (!f.required) {
-          return false;
-        }
-        const val = formValues[f.key];
-        if (f.type === 'file') {
-          return !val || (Array.isArray(val) && val.length === 0);
-        }
-        return val === undefined || val === null || val === '';
-      });
-      if (missingRequired.length > 0) {
-        return `Vui lòng điền đầy đủ các trường bắt buộc: ${missingRequired.map((f) => f.label).join(', ')}`;
-      }
-    }
-
-    // Tệp minh chứng nằm ở 2 nơi: khối upload chung (evidenceFiles) và các câu
-    // hỏi loại file (formValues[field.key]). Cả 2 đều được tính.
-    const questionFiles = collectQuestionFiles();
-    const totalEvidence = evidenceFiles.length + questionFiles.length;
-    const expectsEvidence = draft?.hasEvidence ?? draft?.allowMultipleEvidence !== undefined;
-    if (expectsEvidence && draft?.isMandatory && totalEvidence === 0) {
-      return 'Tiêu chí này bắt buộc phải có ít nhất 1 tệp minh chứng đính kèm.';
-    }
-
-    // Kiểm tra từng tệp theo đúng cấu hình GV (số lượng / dung lượng / định dạng).
-    const fileIssues: string[] = [];
-    for (const field of draft?.fields ?? []) {
-      if (field.type !== 'file') {
-        continue;
-      }
-      const value = formValues[field.key];
-      const files: File[] = Array.isArray(value)
-        ? value.filter((v): v is File => v instanceof File)
-        : value instanceof File
-          ? [value]
-          : [];
-      const maxFiles = field.validation?.maxFiles;
-      if (maxFiles !== undefined && maxFiles !== null && files.length > maxFiles) {
-        fileIssues.push(`"${field.label}" chỉ cho phép tối đa ${maxFiles} tệp.`);
-      }
-      for (const file of files) {
-        const issue = validateEvidenceFile(file, {
-          allowedFileTypes: field.validation?.allowedFileTypes,
-          maxSizeMb: field.validation?.maxFileSizeMb ?? 10,
-        });
-        if (issue) {
-          fileIssues.push(issue);
-        }
-      }
-    }
-    for (const file of evidenceFiles) {
-      // Khối upload chung chỉ chấp nhận PDF/PNG/JPEG (khớp accept của input
-      // và kiểm tra mime phía backend), nên chặn sớm ở client với tên tệp.
-      const issue = validateEvidenceFile(file, {
-        maxSizeMb: 10,
-        allowedFileTypes: ['pdf', 'image'],
-      });
-      if (issue) {
-        fileIssues.push(issue);
-      }
-    }
-    if (fileIssues.length > 0) {
-      return fileIssues.join(' ');
-    }
-    return null;
-  };
-
   const handleSimulateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-
     const blockMessage = validateBeforeSubmit();
     if (blockMessage) {
       notification.error(blockMessage);
@@ -207,133 +121,6 @@ export default function CriterionPreviewPage() {
 
     setIsSubmitted(true);
     notification.success('Gửi thử nghiệm thành công! (Dữ liệu không lưu vào cơ sở dữ liệu thật)');
-  };
-
-  const handleOfficialSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!official || isSubmittingOfficial) {
-      return;
-    }
-
-    const blockMessage = validateBeforeSubmit();
-    if (blockMessage) {
-      notification.error(blockMessage);
-      return;
-    }
-    if (!official.achievementTypeId) {
-      notification.error(
-        'Tiêu chí chưa gắn loại thành tích, không thể nộp. Vui lòng liên hệ Khoa.',
-      );
-      return;
-    }
-
-    setIsSubmittingOfficial(true);
-    try {
-      // Mỗi tiêu chí chỉ 1 thành tích: chặn nộp thêm khi đã có minh chứng
-      // (trừ tiêu chí được yêu cầu bổ sung => nộp mới để thay minh chứng cũ).
-      const declarationBlock = await getCriterionDeclarationBlock(
-        official.cycleId,
-        official.criterionCode,
-      );
-      if (declarationBlock) {
-        notification.error(declarationBlock);
-        return;
-      }
-
-      // Dựng input đúng quy ước của AchievementForm: tiêu đề theo tiêu chí,
-      // đơn vị mặc định IUH, ngày lấy từ trường date (nếu có) hoặc hôm nay.
-      // Giá trị File trong attributes bị loại (minh chứng đi đường upload riêng).
-      const attrs: Record<string, unknown> = {};
-      for (const field of draft?.fields ?? []) {
-        const val = formValues[field.key];
-        if (val === undefined || val === null || val === '') {
-          continue;
-        }
-        if (val instanceof File || (Array.isArray(val) && val.some((v) => v instanceof File))) {
-          continue;
-        }
-        attrs[field.key] = val;
-      }
-      const dateField = (draft?.fields ?? []).find((f) => f.type === 'date');
-      const rawDate = dateField && attrs[dateField.key] ? String(attrs[dateField.key]).trim() : '';
-      const issuedDate =
-        (rawDate && !Number.isNaN(Date.parse(rawDate)) ? rawDate.slice(0, 10) : '') ||
-        new Date().toISOString().slice(0, 10);
-      const input: AchievementInput = {
-        achievementTypeId: official.achievementTypeId,
-        issuedDate,
-        issuer: 'Trường Đại học Công nghiệp TP.HCM',
-        title: draft?.criterionName || 'Minh chứng tiêu chí',
-        attributes: attrs,
-      };
-
-      // Tạo thành tích ở trạng thái nháp (chưa gửi duyệt), rồi đính kèm TOÀN BỘ
-      // tệp (cả câu hỏi file lẫn khối upload chung). Hồ sơ tổng gửi ở Bước 4.
-      const created = await createAchievement(input);
-      const allFiles = [...collectQuestionFiles(), ...evidenceFiles];
-      if (allFiles.length > 0) {
-        const results = await Promise.allSettled(
-          allFiles.map((file) => uploadAchievementEvidence(created.id, file)),
-        );
-        const failures = results.filter((r) => r.status === 'rejected');
-        const succeeded = results.length - failures.length;
-        // Ghi lại lỗi từng tệp để viền đỏ đúng dòng tệp trong form.
-        const uploadErrors: Record<string, string> = {};
-        results.forEach((r, idx) => {
-          if (r.status === 'rejected') {
-            uploadErrors[allFiles[idx]!.name] = getApiErrorMessage(r.reason, {
-              fallback: `Tệp "${allFiles[idx]!.name}" không hợp lệ và chưa được tải lên.`,
-            });
-          }
-        });
-        setServerFileErrors(uploadErrors);
-        if (succeeded === 0) {
-          // Ném lỗi gốc của backend (kèm tên tệp, ví dụ 415) thay vì lỗi
-          // chung chung, để toast hiển thị đúng ngữ cảnh tệp nào vì sao rớt.
-          const firstRejected = results.find(
-            (r): r is PromiseRejectedResult => r.status === 'rejected',
-          );
-          throw firstRejected ? firstRejected.reason : new Error('UPLOAD_FAILED');
-        }
-        if (succeeded < allFiles.length) {
-          const failedNames = results
-            .map((r, idx) => (r.status === 'rejected' ? `"${allFiles[idx]!.name}"` : null))
-            .filter((n): n is string => n !== null);
-          notification.warning(
-            `Đã tải lên ${succeeded}/${allFiles.length} tệp minh chứng.${failedNames.length ? ` Các tệp lỗi: ${failedNames.join(', ')}.` : ''} Các tệp lỗi có thể bổ sung sau trong Kho thành tích.`,
-          );
-        }
-      }
-
-      // Tự check vào đúng tiêu chí của nháp + đánh dấu cho trang hồ sơ gộp vào.
-      if (created?.id) {
-        const floorCheck = isAchievementBelowFloor(created, {
-          code: official.criterionCode,
-          name: draft?.criterionName ?? '',
-          scoring: official.floorSource?.scoring,
-          inputSchema: official.floorSource?.inputSchema,
-          gpaConfig: official.floorSource?.gpaConfig,
-          creditConfig: official.floorSource?.creditConfig,
-          professionalTrainingConfig: official.floorSource?.professionalTrainingConfig,
-        });
-        if (!floorCheck.isBelow) {
-          await appendAchievementsToDraftSelections(official.cycleId, official.criterionCode, [
-            created.id,
-          ]);
-          notification.success('Đã gửi minh chứng thành công!');
-        } else {
-          setOfficialNote(
-            `Minh chứng đã lưu nhưng điểm (${floorCheck.score ?? 'không đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}). Hãy quay lại hồ sơ để kiểm tra.`,
-          );
-          notification.warning(`Đã lưu minh chứng nhưng dưới điểm sàn (${floorCheck.floor}).`);
-        }
-      }
-      setIsSubmitted(true);
-    } catch (error) {
-      notifyApiError(error, { fallback: 'Không thể gửi minh chứng. Vui lòng thử lại.' });
-    } finally {
-      setIsSubmittingOfficial(false);
-    }
   };
 
   if (isLoading) {
@@ -376,7 +163,6 @@ export default function CriterionPreviewPage() {
 
   return (
     <div className="selection:bg-accent/20 min-h-screen bg-slate-100/90 pb-20 font-sans text-slate-900">
-      {/* Main Form Canvas */}
       <main className="mx-auto max-w-3xl px-4 pt-6 sm:pt-8">
         {official && (
           <Button
@@ -390,8 +176,8 @@ export default function CriterionPreviewPage() {
             Quay lại hồ sơ
           </Button>
         )}
+
         {isSubmitted ? (
-          /* Submission Confirmation Card */
           <div className="border-line rounded-xl border bg-white p-6 shadow-2xs sm:p-8">
             {official ? (
               <div className="text-center">
@@ -402,8 +188,8 @@ export default function CriterionPreviewPage() {
                   Đã gửi minh chứng thành công!
                 </h1>
                 <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-600">
-                  Tiêu chí &ldquo;{draft.criterionName}&rdquo; đã được đánh dấu đã khai báo, dữ liệu
-                  vừa nhập đã được lưu lại. Hồ sơ tổng sẽ được gửi đi khi bạn nhấn nộp ở Bước 4.
+                  Tiêu chí &ldquo;{draft.criterionName}&rdquo; đã được ghi nhận trong hồ sơ đợt xét
+                  tuyển.
                 </p>
                 {officialNote && (
                   <p className="mx-auto mt-2 max-w-md rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
@@ -432,12 +218,11 @@ export default function CriterionPreviewPage() {
           </div>
         ) : (
           <form
-            onSubmit={official ? handleOfficialSubmit : handleSimulateSubmit}
+            onSubmit={official ? submitOfficialDeclaration : handleSimulateSubmit}
             className="space-y-4"
           >
             <CriterionFormHeader draft={draft} />
 
-            {/* Questions Canvas */}
             <CriterionFormRenderer
               fields={draft.fields}
               layout={draft.layout}
@@ -454,7 +239,26 @@ export default function CriterionPreviewPage() {
               serverFileErrors={serverFileErrors}
             />
 
-            {/* Submit & Reset Action Controls */}
+            {official && (
+              <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5 text-xs text-blue-900">
+                <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={saveToWarehouse}
+                    onChange={(e) => {
+                      setSaveToWarehouse(e.target.checked);
+                    }}
+                    className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>Lưu thêm vào kho cá nhân</span>
+                </label>
+                <p className="mt-1 pl-6 text-[11px] text-slate-500">
+                  Bản khai này luôn được gắn với hồ sơ xét tuyển. Đánh dấu để lưu thêm một bản sao
+                  vào Kho thành tích để tái sử dụng cho các đợt sau.
+                </p>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <button
                 type="button"
@@ -485,7 +289,6 @@ export default function CriterionPreviewPage() {
           </form>
         )}
 
-        {/* Footer info */}
         <footer className="mt-12 text-center text-[11px] text-slate-400">
           <p>Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM</p>
         </footer>

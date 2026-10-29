@@ -37,15 +37,15 @@ export function BackButton({
     <Button
       type="button"
       onClick={handleBack}
-      variant="outline"
+      variant="ghost"
       title={title}
       aria-label={title}
       className={cn(
-        'hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 grid size-8 cursor-pointer place-items-center rounded-lg border shadow-2xs transition-colors',
+        'size-9 shrink-0 cursor-pointer place-items-center rounded-full border-0 p-0 text-slate-600 shadow-none transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200',
         className,
       )}
     >
-      <ArrowLeft className="size-4" />
+      <ArrowLeft className="size-5" />
     </Button>
   );
 }

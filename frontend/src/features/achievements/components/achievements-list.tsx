@@ -320,11 +320,6 @@ export function AchievementsList(props: ListProps) {
                     <span className="size-1.5 rounded-full bg-blue-500" />
                     {formatKstnYear(achievement.achievementYear)}
                   </span>
-                  {achievement.achievementType?.name && (
-                    <span className="max-w-[130px] truncate rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                      {achievement.achievementType.name}
-                    </span>
-                  )}
                 </div>
 
                 <span className="shrink-0 text-[11px] text-slate-500">

@@ -1,6 +1,15 @@
 'use client';
 
-import { AlertCircle, Check, Eye, FileText, LoaderCircle, LockKeyhole, Plus } from 'lucide-react';
+import {
+  AlertCircle,
+  Archive,
+  Check,
+  Eye,
+  FileText,
+  LoaderCircle,
+  LockKeyhole,
+  Plus,
+} from 'lucide-react';
 import React from 'react';
 
 import {
@@ -32,24 +41,27 @@ interface AchievementSuggestionListProps {
   loadingPreviewId: string | null;
   matchingAchievements: StudentAchievement[];
   onDeclareNew: () => void;
+  onPickFromWarehouse?: () => void;
   onPreviewFile: (file: { fileId: string; originalName: string }) => void;
   onSelect: (id: string) => void;
   selectedIds: string[];
+}
+
+function splitFileName(filename: string): { base: string; ext: string } {
+  const dotIndex = filename.lastIndexOf('.');
+  if (dotIndex <= 0) {
+    return { base: filename, ext: '' };
+  }
+  return {
+    base: filename.substring(0, dotIndex),
+    ext: filename.substring(dotIndex),
+  };
 }
 
 // Điện thoại: thuộc tính hiển thị dạng dòng chữ "nhãn: giá trị" cho dễ đọc.
 // sm+: giữ nguyên dạng chip có viền như trên desktop.
 const ATTRIBUTE_CHIP =
   'block min-w-0 max-w-full break-words text-[11px] leading-relaxed text-slate-600 sm:inline-flex sm:flex-wrap sm:items-center sm:gap-1 sm:rounded-lg sm:border sm:border-slate-200/80 sm:bg-slate-50/90 sm:px-2 sm:py-0.5 sm:leading-tight sm:text-slate-700';
-
-// Tách phần mở rộng để luôn hiện được đuôi tệp dù tên gốc bị cắt ngắn.
-function splitFileName(name: string) {
-  const dot = name.lastIndexOf('.');
-  if (dot <= 0 || dot === name.length - 1) {
-    return { base: name, ext: '' };
-  }
-  return { base: name.slice(0, dot), ext: name.slice(dot) };
-}
 
 export function AchievementSuggestionList({
   criterion,
@@ -61,6 +73,7 @@ export function AchievementSuggestionList({
   loadingPreviewId,
   matchingAchievements,
   onDeclareNew,
+  onPickFromWarehouse,
   onPreviewFile,
   onSelect,
   selectedIds,
@@ -87,14 +100,17 @@ export function AchievementSuggestionList({
       notification.error('Thành tích đã duyệt đạt không thể thay đổi.');
       return;
     }
-    const floorCheck = isAchievementBelowFloor(achievement, criterion);
-    if (floorCheck.isBelow) {
-      const effectiveScore =
-        achievement.numericValue ?? getAchievementScoreValue(achievement, floorRule?.fieldKey);
-      notification.warning(
-        `Thành tích "${achievement.title}" có điểm (${effectiveScore ?? 'chưa đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}) của tiêu chí "${criterion.name}". Không thể chọn vào hồ sơ.`,
-      );
-      return;
+    const isCurrentlySelected = selectedIds.includes(achievement.id);
+    if (!isCurrentlySelected) {
+      const floorCheck = isAchievementBelowFloor(achievement, criterion);
+      if (floorCheck.isBelow) {
+        const effectiveScore =
+          achievement.numericValue ?? getAchievementScoreValue(achievement, floorRule?.fieldKey);
+        notification.warning(
+          `Thành tích "${achievement.title}" có điểm (${effectiveScore ?? 'chưa đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}) của tiêu chí "${criterion.name}". Không thể chọn vào hồ sơ.`,
+        );
+        return;
+      }
     }
     onSelect(achievement.id);
   };
@@ -104,24 +120,32 @@ export function AchievementSuggestionList({
       {/* Suggestions Header toolbar */}
       <div className="flex w-full items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="text-xs font-semibold text-slate-700">
-            <span className="hidden sm:inline">Gợi ý minh chứng phù hợp:</span>
-            <span className="sm:hidden">Gợi ý phù hợp:</span>
-          </span>
           <span className="inline-flex items-center rounded-full border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
             {matchingAchievements.length} khả dụng
           </span>
         </div>
 
         {!disabled && (
-          <button
-            type="button"
-            onClick={onDeclareNew}
-            className="shadow-3xs inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 hover:text-blue-800 active:scale-95"
-          >
-            <Plus className="size-3.5" />
-            <span>Khai báo thêm</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            {onPickFromWarehouse && (
+              <button
+                type="button"
+                onClick={onPickFromWarehouse}
+                className="shadow-3xs inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 hover:text-blue-800 active:scale-95"
+              >
+                <Archive className="size-3.5" />
+                <span>Chọn từ kho</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onDeclareNew}
+              className="shadow-3xs inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 hover:text-blue-800 active:scale-95"
+            >
+              <Plus className="size-3.5" />
+              <span>Khai báo mới</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -133,7 +157,7 @@ export function AchievementSuggestionList({
           const isBelowFloor = floorCheck.isBelow;
           const isLocked = achievement.locked;
           const isImmutable = immutableIds.includes(achievement.id);
-          const canSelect = !disabled && !isBelowFloor && !isImmutable;
+          const canSelect = !disabled && (!isBelowFloor || isSelected) && !isImmutable;
 
           const effectiveScore =
             achievement.numericValue ?? getAchievementScoreValue(achievement, floorRule?.fieldKey);
@@ -141,7 +165,13 @@ export function AchievementSuggestionList({
           return (
             <div
               key={achievement.id}
-              role="button"
+              role="checkbox"
+              aria-checked={isSelected}
+              aria-label={
+                isSelected
+                  ? `Bỏ chọn minh chứng ${achievement.title}`
+                  : `Chọn minh chứng ${achievement.title}`
+              }
               tabIndex={canSelect ? 0 : undefined}
               onClick={() => handleSelect(achievement)}
               onKeyDown={(e) => {
@@ -153,14 +183,14 @@ export function AchievementSuggestionList({
               className={`group relative flex w-full max-w-full min-w-0 flex-col gap-2 overflow-hidden rounded-2xl border p-3 transition-all duration-150 sm:p-3.5 ${
                 disabled
                   ? 'cursor-default border-slate-200 bg-slate-50/50 text-slate-500'
-                  : isBelowFloor
+                  : isBelowFloor && !isSelected
                     ? 'cursor-not-allowed border-rose-200/80 bg-rose-50/20 text-slate-500'
                     : isSelected
                       ? 'border-accent ring-accent/30 cursor-pointer bg-blue-50/40 shadow-xs ring-1'
                       : 'cursor-pointer border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/20 hover:shadow-2xs active:scale-[0.995]'
               }`}
             >
-              {/* Header row: Radio indicator + Title & Badges */}
+              {/* Header row: Checkbox indicator + Title & Badges */}
               <div className="flex w-full max-w-full min-w-0 items-start gap-2.5">
                 <div
                   aria-hidden="true"
@@ -252,32 +282,24 @@ export function AchievementSuggestionList({
                           <span key={k} className={ATTRIBUTE_CHIP}>
                             <span className="font-medium text-slate-500">
                               {getFieldLabel(k, achievement.achievementType)}:
-                            </span>{' '}
-                            <span className="font-semibold text-slate-800">
-                              {typeof v === 'number'
-                                ? Number.isInteger(v)
-                                  ? v
-                                  : v.toFixed(2)
-                                : Array.isArray(v)
-                                  ? v.join(', ')
-                                  : String(v)}
                             </span>
+                            <span className="font-semibold text-slate-800">{String(v)}</span>
                           </span>
                         ))}
 
                       {isValidIssuer(achievement.issuer) && (
-                        <span className="text-[11px] text-slate-500">
-                          Cấp bởi:{' '}
-                          <span className="font-medium text-slate-700">{achievement.issuer}</span>
+                        <span className={ATTRIBUTE_CHIP}>
+                          <span className="font-medium text-slate-500">Cấp bởi:</span>
+                          <span className="font-semibold text-slate-800">{achievement.issuer}</span>
                         </span>
                       )}
                     </>
                   )}
                 </div>
 
-                {/* Evidence Files pill (Google Drive / Classroom Attachment Style) */}
+                {/* Evidence Files Preview Row */}
                 {achievement.evidence && achievement.evidence.length > 0 && (
-                  <div className="flex w-full max-w-full min-w-0 flex-col gap-1.5 pt-0.5 sm:flex-row sm:flex-wrap sm:items-center">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {achievement.evidence.map((ev) => {
                       const { base, ext } = splitFileName(ev.originalName);
                       return (
@@ -303,18 +325,18 @@ export function AchievementSuggestionList({
                               });
                             }
                           }}
-                          className="group/file flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 active:scale-95 sm:max-w-xs sm:py-1"
+                          className="group/file shadow-3xs inline-flex max-w-[200px] cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 active:scale-95 sm:max-w-[240px]"
                         >
-                          <FileText className="text-accent size-3.5 shrink-0" />
-                          <span className="flex min-w-0 flex-1 items-baseline gap-0.5 overflow-hidden">
-                            <span className="min-w-0 truncate sm:max-w-[180px]">{base}</span>
+                          <FileText className="text-accent size-3 shrink-0" />
+                          <span className="flex max-w-[140px] min-w-0 items-center text-[11px] sm:max-w-[180px]">
+                            <span className="truncate">{base}</span>
                             {ext && <span className="shrink-0 text-slate-400">{ext}</span>}
                           </span>
-                          <span className="group-hover/file:text-accent ml-0.5 shrink-0 text-slate-400 transition">
+                          <span className="group-hover/file:text-accent ml-auto inline-flex size-4 shrink-0 items-center justify-center text-slate-400 transition">
                             {loadingPreviewId === ev.fileId ? (
-                              <LoaderCircle className="text-accent size-3 animate-spin" />
+                              <LoaderCircle className="text-accent size-2.5 animate-spin" />
                             ) : (
-                              <Eye className="size-3" />
+                              <Eye className="size-2.5" />
                             )}
                           </span>
                         </div>

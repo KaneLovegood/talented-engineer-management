@@ -46,6 +46,7 @@ import {
 } from '../schemas/student-achievement.schema';
 import { AchievementEditPolicyService } from './achievement-edit-policy.service';
 import { AchievementFileStorageService } from './achievement-file-storage.service';
+import { ApplicationLockService } from './application-lock.service';
 import { StudentAchievementService } from './student-achievement.service';
 
 /**
@@ -79,6 +80,7 @@ export class AchievementEvidenceService {
     private readonly minioStorageService: MinioStorageService,
     private readonly fileStorage: AchievementFileStorageService,
     private readonly studentAchievements: StudentAchievementService,
+    private readonly applicationLocks: ApplicationLockService,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -288,9 +290,19 @@ export class AchievementEvidenceService {
     };
   }
 
-  async deleteEvidence(user: AuthUser, fileId: string): Promise<null> {
+  async deleteEvidence(user: AuthUser, fileId: string, achievementId?: string): Promise<null> {
     assertStudent(user);
-    const link = await this.achievementFileModel.findOne({ fileId, deletedAt: null }).exec();
+    const links = await this.achievementFileModel
+      .find({ fileId, deletedAt: null, ...(achievementId ? { achievementId } : {}) })
+      .limit(2)
+      .exec();
+    if (links.length > 1) {
+      throw new ConflictException({
+        code: 'ACHIEVEMENT_EVIDENCE_CONTEXT_REQUIRED',
+        message: 'Tệp được sử dụng trong nhiều thành tích. Vui lòng chọn thành tích cần gỡ tệp.',
+      });
+    }
+    const [link] = links;
     if (!link) {
       throw new NotFoundException('Không tìm thấy tệp minh chứng.');
     }
@@ -298,6 +310,7 @@ export class AchievementEvidenceService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.applicationLocks.lockStudentSubmission(user.id, session);
         await this.studentAchievements.assertAchievementLinkedApplicationsWritable(
           link.achievementId,
           session,
@@ -308,10 +321,14 @@ export class AchievementEvidenceService {
           { session },
         );
       });
+      // Count committed references while preventing a declaration from publishing new links.
+      await session.withTransaction(async () => {
+        await this.applicationLocks.lockStudentSubmission(user.id, session);
+        await this.fileStorage.removeUnreferencedFile(fileId);
+      });
     } finally {
       await session.endSession();
     }
-    await this.fileStorage.removeUnreferencedFile(fileId);
     return null;
   }
 
@@ -341,7 +358,12 @@ export class AchievementEvidenceService {
       ) {
         const [links, embeddedApps] = await Promise.all([
           this.applicationAchievementModel
-            .find({ $or: [{ sourceAchievementId: achievement._id }, { 'files.fileId': fileId }] })
+            .find({
+              $or: [
+                { sourceAchievementId: achievement._id },
+                { 'achievementSnapshot.files.fileId': fileId },
+              ],
+            })
             .select({ applicationId: 1 })
             .lean()
             .exec(),

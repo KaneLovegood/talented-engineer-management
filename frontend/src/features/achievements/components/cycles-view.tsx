@@ -114,7 +114,11 @@ export function CyclesView() {
   };
 
   return (
-    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
+    <main
+      className={`bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pl-(--sidebar-width) ${
+        selectedCycleId ? 'lg:pb-24' : 'lg:pb-8'
+      }`}
+    >
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {!selectedCycleId && (
           <PageHeader
