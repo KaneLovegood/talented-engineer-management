@@ -74,10 +74,20 @@ describe('application-transitions', () => {
       ).toEqual(['DECIDE_APPROVED', 'DECIDE_NEEDS_SUPPLEMENT', 'DECIDE_REJECTED']);
     });
 
-    it('offers confirmation for approved applications', () => {
+    it('defers roster outcomes until cycle closure', () => {
       expect(
         allowedActionsForApplication({
           cycleType: 'PROMOTION',
+          hasUndoableTransition: false,
+          status: 'APPROVED',
+        }),
+      ).toEqual(['DECIDE_NEEDS_SUPPLEMENT', 'DECIDE_REJECTED']);
+    });
+
+    it('offers confirmation for approved admission applications', () => {
+      expect(
+        allowedActionsForApplication({
+          cycleType: 'ADMISSION',
           hasUndoableTransition: false,
           status: 'APPROVED',
         }),
@@ -106,7 +116,7 @@ describe('application-transitions', () => {
   });
 
   describe('isCycleOpenForStaff', () => {
-    it('blocks unopened cycles but allows expired or ended ones', () => {
+    it('allows review only while the cycle is in progress', () => {
       const past = new Date(Date.now() - 1000).toISOString();
       const future = new Date(Date.now() + 1000).toISOString();
       expect(isCycleOpenForStaff({ applicationStartAt: past, status: 'DRAFT' })).toBe(false);
@@ -114,7 +124,7 @@ describe('application-transitions', () => {
         false,
       );
       expect(isCycleOpenForStaff({ applicationStartAt: past, status: 'IN_PROGRESS' })).toBe(true);
-      expect(isCycleOpenForStaff({ applicationStartAt: past, status: 'ENDED' })).toBe(true);
+      expect(isCycleOpenForStaff({ applicationStartAt: past, status: 'ENDED' })).toBe(false);
       expect(isCycleOpenForStaff({ status: 'IN_PROGRESS' })).toBe(true);
     });
   });

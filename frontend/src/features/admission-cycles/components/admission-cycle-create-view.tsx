@@ -43,6 +43,50 @@ export function AdmissionCycleCreateView() {
 
         {/* 2-Column Balanced Minimalist Form */}
         <form id="create-cycle-form" onSubmit={form.handleSubmit} className="mt-5">
+          {form.sourceCycleId && (
+            <fieldset className="mb-6 rounded-xl bg-white p-5">
+              <legend className="text-lg font-semibold">Sinh viên xét bổ sung</legend>
+              <p className="mb-4 text-sm text-slate-600">
+                Chọn sinh viên không đạt ở đợt trước. Sinh viên đã đạt không được xét lại.
+              </p>
+              {form.sourceApplications.isPending && <p>Đang tải danh sách...</p>}
+              {form.sourceApplications.isError && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void form.sourceApplications.refetch()}
+                >
+                  Tải lại danh sách
+                </Button>
+              )}
+              {!form.sourceApplications.isPending &&
+                !form.sourceApplications.isError &&
+                !form.supplementaryCandidates.length && <p>Không có sinh viên cần xét bổ sung.</p>}
+              <div className="max-h-72 space-y-2 overflow-auto">
+                {form.supplementaryCandidates.map((app) => (
+                  <label
+                    key={app.id}
+                    className="flex cursor-pointer items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form.rosterEnrollmentIds.includes(app.enrollmentId!)}
+                      onChange={(event) =>
+                        form.setRosterEnrollmentIds((ids) =>
+                          event.target.checked
+                            ? [...ids, app.enrollmentId!]
+                            : ids.filter((id) => id !== app.enrollmentId),
+                        )
+                      }
+                    />
+                    <span>
+                      {app.studentCode} — {app.studentName}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
             {/* Left Column: Thông tin đợt (7 cols) */}
             <CycleCreateBasicInfoCard

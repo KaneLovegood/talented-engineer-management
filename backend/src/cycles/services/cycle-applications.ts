@@ -119,7 +119,8 @@ export class CycleApplications {
       submittedAt?: Date | null;
     }) =>
       application.status === 'DRAFT' ||
-      (application.status === 'REJECTED' &&
+      (cycle.status !== 'ENDED' &&
+        application.status === 'REJECTED' &&
         !application.submittedAt &&
         application.decisionReason === EARLY_END_DECISION_REASON);
 

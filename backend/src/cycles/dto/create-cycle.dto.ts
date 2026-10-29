@@ -1,5 +1,8 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
@@ -14,6 +17,17 @@ import {
 } from 'class-validator';
 
 export class CreateCycleDto {
+  @IsOptional()
+  @IsUUID('7')
+  sourceCycleId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID('7', { each: true })
+  rosterEnrollmentIds?: string[];
+
   @IsUUID('7')
   programId!: string;
 

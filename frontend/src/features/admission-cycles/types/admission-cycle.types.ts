@@ -123,6 +123,8 @@ export interface CycleEndSummary {
 export type CyclePublicationSummary = CycleEndSummary;
 
 export interface CycleApplicationSummary {
+  studentName?: string;
+  studentCode?: string;
   decisionReason?: string | null;
   enrollmentId?: string | null;
   id: string;
@@ -157,6 +159,8 @@ export interface ListAdmissionCyclesParams {
 }
 
 export interface CreateAdmissionCycleInput {
+  sourceCycleId?: string;
+  rosterEnrollmentIds?: string[];
   academicYear: string;
   allowPaperSubmission?: boolean;
   applicationEndAt: string;

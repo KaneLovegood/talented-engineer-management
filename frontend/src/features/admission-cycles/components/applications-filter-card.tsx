@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Clock, FileCheck, Mail, RotateCcw, Search, Users } from 'lucide-react';
+import { Check, FileCheck, Mail, RotateCcw, Search, Users } from 'lucide-react';
 import React from 'react';
 
 export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
@@ -12,6 +12,7 @@ export interface CriterionFilterItem {
 }
 
 export interface ApplicationsFilterCardProps {
+  isCycleEnded?: boolean;
   activeCycleTab?: 'APPLICATIONS' | 'CRITERIA_APPRAISAL';
   appListTab?: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
   pendingCount?: number;
@@ -47,6 +48,7 @@ export interface ApplicationsFilterCardProps {
 }
 
 export function ApplicationsFilterCard({
+  isCycleEnded = false,
   activeCycleTab = 'APPLICATIONS',
   appListTab = 'PENDING',
   pendingCount,
@@ -96,7 +98,7 @@ export function ApplicationsFilterCard({
               }`}
             >
               <Users className="size-3.5" aria-hidden="true" />
-              <span>Chờ duyệt</span>
+              <span>{isCycleEnded ? 'Không đạt' : 'Chưa duyệt'}</span>
               <span
                 className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] font-bold ${
                   activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING'
@@ -122,7 +124,7 @@ export function ApplicationsFilterCard({
               }`}
             >
               <FileCheck className="size-3.5" aria-hidden="true" />
-              <span>Đã duyệt</span>
+              <span>{isCycleEnded ? 'Đạt' : 'Đã duyệt'}</span>
               <span
                 className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] font-bold ${
                   activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED'
@@ -133,41 +135,12 @@ export function ApplicationsFilterCard({
                 {decidedCount ?? 0}
               </span>
             </button>
-
-            {/* Tab 3: Chưa nộp */}
-            {((typeof unsubmittedCount === 'number' && unsubmittedCount > 0) ||
-              appListTab === 'UNSUBMITTED') && (
-              <button
-                type="button"
-                onClick={() => {
-                  onActiveCycleTabChange?.('APPLICATIONS');
-                  onAppListTabChange?.('UNSUBMITTED');
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                  activeCycleTab === 'APPLICATIONS' && appListTab === 'UNSUBMITTED'
-                    ? 'bg-accent text-white shadow-xs'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-                title="Sinh viên thuộc danh sách đợt nhưng chưa bấm nộp hồ sơ"
-              >
-                <Clock className="size-3.5" aria-hidden="true" />
-                <span>Chưa nộp</span>
-                <span
-                  className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] font-bold ${
-                    activeCycleTab === 'APPLICATIONS' && appListTab === 'UNSUBMITTED'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {unsubmittedCount ?? 0}
-                </span>
-              </button>
-            )}
           </div>
 
           <div className="flex items-center gap-2">
             {activeCycleTab === 'APPLICATIONS' &&
-              appListTab === 'UNSUBMITTED' &&
+              !isCycleEnded &&
+              appListTab === 'PENDING' &&
               typeof unsubmittedCount === 'number' &&
               unsubmittedCount > 0 &&
               onOpenRemindAll && (

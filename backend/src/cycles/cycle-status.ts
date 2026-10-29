@@ -5,7 +5,7 @@ export type CycleStatus = (typeof CYCLE_STATUSES)[number];
 const TRANSITIONS: Readonly<Record<CycleStatus, readonly CycleStatus[]>> = {
   DRAFT: ['IN_PROGRESS'],
   IN_PROGRESS: ['ENDED'],
-  ENDED: ['IN_PROGRESS'],
+  ENDED: [],
 };
 
 export function canTransition(from: CycleStatus, to: CycleStatus): boolean {
