@@ -52,7 +52,7 @@ export class StudentAchievementService {
   async listMine(user: AuthUser): Promise<StudentAchievementResponse[]> {
     assertStudent(user);
     const achievements = await this.studentAchievementModel
-      .find({ studentId: user.id })
+      .find({ studentId: user.id, inWarehouse: { $ne: false } })
       .sort({ updatedAt: -1 })
       .lean()
       .exec();
@@ -190,6 +190,10 @@ export class StudentAchievementService {
       }
       return {
         id: achievement._id,
+        inWarehouse: achievement.inWarehouse !== false,
+        declarationCycleId: achievement.declarationCycleId ?? null,
+        declarationCriterionCode: achievement.declarationCriterionCode ?? null,
+        declarationInputSchema: achievement.declarationInputSchema ?? null,
         achievementType: this.achievementTypes.mapType(type),
         title: achievement.title,
         issuer: achievement.issuer,

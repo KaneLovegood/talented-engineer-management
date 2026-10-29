@@ -30,6 +30,7 @@ import { AchievementAttributesValidatorService } from './achievement-attributes-
 import { AchievementEditPolicyService } from './achievement-edit-policy.service';
 import { AchievementFileStorageService } from './achievement-file-storage.service';
 import { AchievementTypeService } from './achievement-type.service';
+import { AchievementWarehouseService } from './achievement-warehouse.service';
 import { StudentAchievementService } from './student-achievement.service';
 
 /**
@@ -55,6 +56,7 @@ export class StudentAchievementWriteService {
     private readonly achievementTypes: AchievementTypeService,
     private readonly studentAchievements: StudentAchievementService,
     private readonly fileStorage: AchievementFileStorageService,
+    private readonly warehouse: AchievementWarehouseService,
   ) {}
 
   async create(user: AuthUser, dto: CreateAchievementDto): Promise<StudentAchievementResponse> {
@@ -125,11 +127,13 @@ export class StudentAchievementWriteService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.warehouse.assertCapacity(user.id, session);
         await this.studentAchievementModel.create(
           [
             {
               _id: achievementId,
               studentId: user.id,
+              inWarehouse: true,
               achievementTypeId: type._id,
               title: resolvedTitle,
               issuer: resolvedIssuer,
@@ -258,6 +262,7 @@ export class StudentAchievementWriteService {
     const session: ClientSession = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.warehouse.assertCapacity(user.id, session);
         await this.studentAchievementModel.create(
           [
             {
@@ -273,6 +278,7 @@ export class StudentAchievementWriteService {
               sourceFlow: 'MANUAL',
               status: 'PENDING',
               studentId: user.id,
+              inWarehouse: true,
               submittedAt,
               textValue: resolvedText,
               title: resolvedTitle,
@@ -320,12 +326,23 @@ export class StudentAchievementWriteService {
   ): Promise<StudentAchievementResponse> {
     assertStudent(user);
     const current = await this.editPolicy.assertAchievementEditable(id, user.id);
+    if (
+      (current.declarationCycleId || current.declarationInputSchema) &&
+      dto.achievementTypeId !== undefined &&
+      dto.achievementTypeId !== current.achievementTypeId
+    ) {
+      throw new ConflictException({
+        code: 'DECLARATION_ACHIEVEMENT_TYPE_IMMUTABLE',
+        message: 'Không thể đổi loại thành tích đã khai báo theo biểu mẫu tiêu chí.',
+      });
+    }
     const type = await this.achievementTypes.requireType(
       dto.achievementTypeId ?? current.achievementTypeId,
     );
     const attributes = dto.attributes ?? current.attributes;
     this.attributesValidator.validate(
-      this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
+      current.declarationInputSchema ??
+        this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
       attributes,
     );
 
@@ -381,34 +398,7 @@ export class StudentAchievementWriteService {
   }
 
   async remove(user: AuthUser, id: string): Promise<null> {
-    assertStudent(user);
-    const current = await this.editPolicy.assertAchievementEditable(id, user.id);
-    const links = await this.achievementFileModel.find({ achievementId: id }).lean().exec();
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await this.studentAchievements.assertAchievementLinkedApplicationsWritable(id, session);
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId: id,
-              actorId: user.id,
-              action: 'DELETE',
-              previousStatus: current.status,
-              newStatus: null,
-              reason: 'Sinh viên xóa bản nháp.',
-            },
-          ],
-          { session },
-        );
-        await this.achievementFileModel.deleteMany({ achievementId: id }, { session });
-        await this.studentAchievementModel.deleteOne({ _id: id }, { session });
-      });
-    } finally {
-      await session.endSession();
-    }
-    await Promise.all(links.map((link) => this.fileStorage.removeUnreferencedFile(link.fileId)));
-    return null;
+    return this.warehouse.remove(user, id);
   }
 
   async submit(user: AuthUser, id: string): Promise<StudentAchievementResponse> {
@@ -416,7 +406,8 @@ export class StudentAchievementWriteService {
     const current = await this.editPolicy.assertAchievementEditable(id, user.id);
     const type = await this.achievementTypes.requireType(current.achievementTypeId);
     this.attributesValidator.validate(
-      this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
+      current.declarationInputSchema ??
+        this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
       current.attributes,
     );
     const evidenceCount = await this.achievementFileModel.countDocuments({

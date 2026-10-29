@@ -80,6 +80,7 @@ export class SubmissionLinesService {
     profile: EvaluationCriterionDocument[],
     selections: Array<{ achievementIds: string[]; criterionCode: string }>,
     session: ClientSession,
+    cycleId?: string,
   ): Promise<SubmissionLine[]> {
     const criterionByCode = new Map(profile.map((criterion) => [criterion.code, criterion]));
     const lines: SubmissionLine[] = [];
@@ -95,8 +96,19 @@ export class SubmissionLinesService {
         if (!achievement) {
           throw new ConflictException('Thành tích vừa bị thay đổi.');
         }
+        if (
+          achievement.declarationCycleId &&
+          cycleId &&
+          (achievement.declarationCycleId !== cycleId ||
+            achievement.declarationCriterionCode !== criterionCode)
+        ) {
+          throw new ConflictException({
+            code: 'CRITERION_DECLARATION_CONTEXT_MISMATCH',
+            message: 'Khai báo không thuộc đợt và tiêu chí đang nộp.',
+          });
+        }
         const links = await this.achievementFileModel
-          .find({ achievementId })
+          .find({ achievementId, deletedAt: null })
           .session(session)
           .lean()
           .exec();
@@ -115,6 +127,7 @@ export class SubmissionLinesService {
           attributes: achievement.attributes,
           attributesSchemaVersion: (achievement as any).attributesSchemaVersion ?? 1,
           criterionInputSchema: (criterion as any)?.inputSchema ?? [],
+          declarationInputSchema: achievement.declarationInputSchema ?? null,
           achievementTypeId: achievement.achievementTypeId,
           status: achievement.status,
           files: files.map((file) => ({

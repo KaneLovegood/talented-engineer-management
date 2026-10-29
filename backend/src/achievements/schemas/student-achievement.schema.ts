@@ -2,7 +2,11 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import { ACHIEVEMENT_STATUSES, type AchievementStatus } from '../achievement.types';
+import {
+  ACHIEVEMENT_STATUSES,
+  type AchievementAttributeField,
+  type AchievementStatus,
+} from '../achievement.types';
 
 @Schema({
   collection: 'student_achievements',
@@ -15,6 +19,19 @@ export class StudentAchievementEntity {
 
   @Prop({ required: true, type: String })
   studentId!: string;
+
+  /** Missing on legacy records means the item is still in the personal warehouse. */
+  @Prop({ default: true, type: Boolean })
+  inWarehouse!: boolean;
+
+  @Prop({ default: null, type: String })
+  declarationCycleId!: string | null;
+
+  @Prop({ default: null, type: String })
+  declarationCriterionCode!: string | null;
+
+  @Prop({ default: null, type: [Object] })
+  declarationInputSchema!: AchievementAttributeField[] | null;
 
   @Prop({ index: true, ref: 'AchievementTypeEntity', required: true, type: String })
   achievementTypeId!: string;
@@ -80,3 +97,4 @@ export class StudentAchievementEntity {
 export type StudentAchievementDocument = HydratedDocument<StudentAchievementEntity>;
 export const StudentAchievementSchema = SchemaFactory.createForClass(StudentAchievementEntity);
 StudentAchievementSchema.index({ studentId: 1, updatedAt: -1 });
+StudentAchievementSchema.index({ studentId: 1, inWarehouse: 1 });

@@ -292,6 +292,7 @@ export class ApplicationSubmitService {
           profile,
           lockedSelectionSource,
           session,
+          cycleId,
         );
 
         const currentSelectedCodes = new Set(submissionLines.map((link) => link.criterionCode));

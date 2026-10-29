@@ -6,6 +6,15 @@ export {
   getAchievementTypes,
   updateAchievementType,
 } from './achievement-types.api';
+export {
+  checkCriterionCompatibility,
+  createCriterionDeclaration,
+  getAchievementWarehouse,
+  getAchievementWarehouseSummary,
+  getCriterionDeclarationForm,
+  removeFromAchievementWarehouse,
+  saveToAchievementWarehouse,
+} from './achievement-warehouse.api';
 export type {
   CriteriaAppraisalCriterion,
   CriteriaAppraisalPageQuery,

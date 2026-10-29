@@ -25,8 +25,10 @@ import {
 } from '../scoring/schemas/scoring-set-version.schema';
 import { AchievementEvidenceController } from './achievement-evidence.controller';
 import { AchievementTypesController } from './achievement-types.controller';
+import { AchievementWarehouseController } from './achievement-warehouse.controller';
 import { AchievementsController } from './achievements.controller';
 import { AttachmentsController } from './attachments.controller';
+import { CriterionDeclarationsController } from './criterion-declarations.controller';
 import { ReviewerApplicationsController } from './reviewer-applications.controller';
 import { AchievementFileEntity, AchievementFileSchema } from './schemas/achievement-file.schema';
 import {
@@ -62,6 +64,7 @@ import { AchievementEditPolicyService } from './services/achievement-edit-policy
 import { AchievementEvidenceService } from './services/achievement-evidence.service';
 import { AchievementFileStorageService } from './services/achievement-file-storage.service';
 import { AchievementTypeService } from './services/achievement-type.service';
+import { AchievementWarehouseService } from './services/achievement-warehouse.service';
 import { ApplicationDraftService } from './services/application-draft.service';
 import { ApplicationLockService } from './services/application-lock.service';
 import { ApplicationLookupService } from './services/application-lookup.service';
@@ -72,6 +75,7 @@ import { ApplicationTransitionHistoryService } from './services/application-tran
 import { ApplicationViewService } from './services/application-view.service';
 import { CriteriaAppraisalService } from './services/criteria-appraisal.service';
 import { CriteriaAppraisalPageService } from './services/criteria-appraisal-page.service';
+import { CriterionDeclarationService } from './services/criterion-declaration.service';
 import { ReviewAchievementService } from './services/review-achievement.service';
 import { ReviewConfirmService } from './services/review-confirm.service';
 import { ReviewDecisionService } from './services/review-decision.service';
@@ -121,6 +125,8 @@ import { StudentApplicationsController } from './student-applications.controller
     ]),
   ],
   controllers: [
+    AchievementWarehouseController,
+    CriterionDeclarationsController,
     AchievementTypesController,
     AchievementsController,
     AttachmentsController,
@@ -129,6 +135,8 @@ import { StudentApplicationsController } from './student-applications.controller
     ReviewerApplicationsController,
   ],
   providers: [
+    AchievementWarehouseService,
+    CriterionDeclarationService,
     AchievementAttributesValidatorService,
     AchievementEditPolicyService,
     AchievementTypeService,

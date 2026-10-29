@@ -91,6 +91,14 @@ export const ERROR_CODE = {
   ACHIEVEMENT_NOT_FOUND: 'ACHIEVEMENT_NOT_FOUND',
   ACHIEVEMENT_TYPE_NOT_FOUND: 'ACHIEVEMENT_TYPE_NOT_FOUND',
   ACHIEVEMENT_LOCKED: 'ACHIEVEMENT_LOCKED',
+  ACHIEVEMENT_WAREHOUSE_LIMIT_REACHED: 'ACHIEVEMENT_WAREHOUSE_LIMIT_REACHED',
+  CRITERION_DECLARATION_INVALID: 'CRITERION_DECLARATION_INVALID',
+  CRITERION_FILES_INVALID: 'CRITERION_FILES_INVALID',
+  CRITERION_FILE_BINDINGS_INVALID: 'CRITERION_FILE_BINDINGS_INVALID',
+  WAREHOUSE_ACHIEVEMENT_NOT_FOUND: 'WAREHOUSE_ACHIEVEMENT_NOT_FOUND',
+  CRITERION_DECLARATION_CONTEXT_MISMATCH: 'CRITERION_DECLARATION_CONTEXT_MISMATCH',
+  DECLARATION_ACHIEVEMENT_TYPE_IMMUTABLE: 'DECLARATION_ACHIEVEMENT_TYPE_IMMUTABLE',
+  ACHIEVEMENT_EVIDENCE_CONTEXT_REQUIRED: 'ACHIEVEMENT_EVIDENCE_CONTEXT_REQUIRED',
   APPLICATION_ALREADY_EXISTS_IN_PROGRAM: 'APPLICATION_ALREADY_EXISTS_IN_PROGRAM',
   APPLICATION_ALREADY_SUBMITTED: 'APPLICATION_ALREADY_SUBMITTED',
   APPLICATION_NOT_SUBMITTED: 'APPLICATION_NOT_SUBMITTED',
@@ -206,6 +214,19 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ACHIEVEMENT_NOT_FOUND: 'Không tìm thấy thành tích ứng tuyển.',
   ACHIEVEMENT_TYPE_NOT_FOUND: 'Không tìm thấy loại thành tích trong danh mục.',
   ACHIEVEMENT_LOCKED: 'Thành tích đang được sử dụng trong hồ sơ nên không thể thay đổi.',
+  ACHIEVEMENT_WAREHOUSE_LIMIT_REACHED:
+    'Kho thành tích cá nhân đã đầy (tối đa 20 mục). Vui lòng xóa bớt mục trong kho trước khi lưu thêm, hoặc bỏ chọn lưu vào kho.',
+  CRITERION_DECLARATION_INVALID:
+    'Thông tin khai báo chưa hợp lệ theo yêu cầu của tiêu chí. Vui lòng kiểm tra lại.',
+  CRITERION_FILES_INVALID: 'Danh sách tệp minh chứng không hợp lệ theo yêu cầu của tiêu chí.',
+  CRITERION_FILE_BINDINGS_INVALID:
+    'Gán tệp vào câu hỏi không hợp lệ hoặc thiếu tệp cho câu hỏi bắt buộc.',
+  WAREHOUSE_ACHIEVEMENT_NOT_FOUND: 'Mục thành tích không còn trong kho cá nhân của bạn.',
+  CRITERION_DECLARATION_CONTEXT_MISMATCH: 'Bản khai không khớp với đợt hoặc tiêu chí đang chọn.',
+  DECLARATION_ACHIEVEMENT_TYPE_IMMUTABLE:
+    'Không thể thay đổi loại thành tích của bản khai theo đợt.',
+  ACHIEVEMENT_EVIDENCE_CONTEXT_REQUIRED:
+    'Cần cung cấp mã bản khai để gỡ tệp minh chứng dùng chung.',
   APPLICATION_ALREADY_EXISTS_IN_PROGRAM:
     'Bạn đã nộp một hồ sơ xét duyệt trong chương trình này ở một đợt đang mở.',
   APPLICATION_ALREADY_SUBMITTED: 'Hồ sơ đã được nộp và không thể chỉnh sửa.',
