@@ -112,6 +112,10 @@ export interface EvidenceDownload {
 
 export interface StudentAchievementResponse {
   id: string;
+  inWarehouse?: boolean;
+  declarationCycleId?: string | null;
+  declarationCriterionCode?: string | null;
+  declarationInputSchema?: AchievementAttributeField[] | null;
   achievementType: AchievementTypeResponse;
   title: string;
   issuer: string;

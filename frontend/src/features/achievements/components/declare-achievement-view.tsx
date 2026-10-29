@@ -17,6 +17,7 @@ import {
 } from '@/features/achievements/api/achievements.api';
 import { AchievementErrorBoundary } from '@/features/achievements/components/achievement-error-boundary';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
+import { achievementWarehouseSummaryQueryOptions } from '@/features/achievements/hooks/achievement-warehouse.queries';
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
@@ -59,6 +60,11 @@ export function DeclareAchievementView() {
   const declareCycleId = searchParams.get('cycleId');
   const returnHref = searchParams.get('return') || '/dashboard/achievements';
   const isCriterionDeclare = Boolean(criterionCodeParam && declareCycleId);
+
+  const warehouseSummaryQuery = useQuery({
+    ...achievementWarehouseSummaryQueryOptions(!isCriterionDeclare && hasReadPermission),
+  });
+  const warehouseSummary = warehouseSummaryQuery.data ?? null;
 
   const cycleQuery = useQuery(admissionCycleQueryOptions(declareCycleId ?? '', isCriterionDeclare));
   const targetCriterion = isCriterionDeclare

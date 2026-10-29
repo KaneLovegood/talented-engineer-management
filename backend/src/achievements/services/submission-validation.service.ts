@@ -5,6 +5,10 @@ import { type ClientSession, Model } from 'mongoose';
 import { scoreAchievement } from '../../scoring/criterion-scoring';
 import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
 import {
+  type CompatibilityEvidence,
+  evaluateCriterionCompatibility,
+} from '../lib/criterion-achievement-compatibility';
+import {
   type AchievementFileDocument,
   AchievementFileEntity,
 } from '../schemas/achievement-file.schema';
@@ -41,8 +45,12 @@ export class SubmissionValidationService {
   }): Promise<void> {
     const { policy, profile, session, submissionLines, submissionMethod, userId } = input;
     // Pre-fetch files for ONLINE submissions in batch to eliminate N+1 queries
-    const linkAchievementFilesBySourceId = new Map<string, Array<{ fileId: string }>>();
+    const linkAchievementFilesBySourceId = new Map<
+      string,
+      Array<{ fileId: string; documentType?: string }>
+    >();
     const validFileIdSet = new Set<string>();
+    const ownedEvidence = new Map<string, CompatibilityEvidence>();
 
     if (submissionMethod === 'ONLINE' && typeof this.achievementFileModel?.find === 'function') {
       const allSourceIds = [
@@ -79,6 +87,11 @@ export class SubmissionValidationService {
 
           for (const vf of validFiles || []) {
             validFileIdSet.add(vf._id);
+            ownedEvidence.set(vf._id, {
+              fileId: vf._id,
+              mimeType: vf.mimeType,
+              sizeBytes: vf.sizeBytes,
+            });
           }
         }
       }
@@ -213,7 +226,54 @@ export class SubmissionValidationService {
               message: `Tệp minh chứng của tiêu chí "${criterion.name}" không hợp lệ hoặc không thuộc về sinh viên.`,
             });
           }
+          for (const file of validFiles) {
+            ownedEvidence.set(file._id, {
+              fileId: file._id,
+              mimeType: file.mimeType,
+              sizeBytes: file.sizeBytes,
+            });
+          }
         }
+      }
+
+      // Revalidate the complete target shape on submit, not just key presence.
+      const legacyType = snapshot.achievementTypeId ?? criterion.achievementTypeId ?? 'legacy';
+      const compatibility = evaluateCriterionCompatibility(
+        {
+          code: criterion.code,
+          achievementTypeId: criterion.achievementTypeId ?? legacyType,
+          inputSchema: (criterion.inputSchema ?? []).filter(
+            (field) => submissionMethod === 'ONLINE' || field.type !== 'file',
+          ),
+        },
+        {
+          achievementTypeId: legacyType,
+          attributes: attrs,
+          numericValue: snapshot.numericValue,
+          level: snapshot.level,
+          evidence: (linkAchievementFilesBySourceId.get(link.sourceAchievementId) ?? [])
+            .map((link) => {
+              const file = ownedEvidence.get(link.fileId);
+              if (!file) {
+                return undefined;
+              }
+              const bound = (snapshot.declarationInputSchema ?? []).some(
+                (field: { type: string; key: string }) =>
+                  field.type === 'file' && field.key === link.documentType,
+              );
+              return { ...file, ...(bound ? { fieldKey: link.documentType } : {}) };
+            })
+            .filter((file): file is CompatibilityEvidence => Boolean(file)),
+        },
+        snapshot.declarationInputSchema ?? [],
+      );
+      if (!compatibility.matches) {
+        throw new BadRequestException({
+          code: 'CRITERION_DECLARATION_INVALID',
+          criterionCode: criterion.code,
+          message: 'Thông tin thành tích chưa phù hợp với biểu mẫu tiêu chí.',
+          issues: compatibility.issues,
+        });
       }
 
       // 3. Rule matching check in SUBMITTED_ONLY policy

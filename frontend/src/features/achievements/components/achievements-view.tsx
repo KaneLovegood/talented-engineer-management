@@ -17,6 +17,11 @@ import { AchievementErrorBoundary } from '@/features/achievements/components/ach
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
 import { AchievementsFilters } from '@/features/achievements/components/achievements-filters';
 import { AchievementsList } from '@/features/achievements/components/achievements-list';
+import { DeclareAchievementChoiceModal } from '@/features/achievements/components/declare-achievement-choice-modal';
+import {
+  achievementWarehouseSummaryQueryOptions,
+  warehouseQueryKeys,
+} from '@/features/achievements/hooks/achievement-warehouse.queries';
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
@@ -51,6 +56,11 @@ export function AchievementsView() {
   });
   const achievementTypes = achievementTypesQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
+  const warehouseSummaryQuery = useQuery({
+    ...achievementWarehouseSummaryQueryOptions(hasReadPermission && isStudent),
+  });
+  const warehouseSummary = warehouseSummaryQuery.data ?? null;
+  const [isChoiceModalOpen, setIsChoiceModalOpen] = useState(false);
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
@@ -90,6 +100,7 @@ export function AchievementsView() {
         current.map((item) => (item.id === saved.id ? saved : item)),
       );
       void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+      void queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.summary() });
       setEditing(null);
       notification.success('Đã cập nhật thành tích.');
     },
@@ -205,7 +216,11 @@ export function AchievementsView() {
   }
 
   async function refetchAll() {
-    await Promise.all([achievementTypesQuery.refetch(), achievementsQuery.refetch()]);
+    await Promise.all([
+      achievementTypesQuery.refetch(),
+      achievementsQuery.refetch(),
+      warehouseSummaryQuery.refetch(),
+    ]);
   }
 
   if (!hasReadPermission || !isStudent) {
@@ -314,6 +329,11 @@ export function AchievementsView() {
             />
           )}
         </section>
+        <DeclareAchievementChoiceModal
+          isOpen={isChoiceModalOpen}
+          onClose={() => setIsChoiceModalOpen(false)}
+          summary={warehouseSummary}
+        />
       </div>
     </main>
   );

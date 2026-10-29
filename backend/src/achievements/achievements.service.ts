@@ -103,6 +103,7 @@ import { AchievementEditPolicyService } from './services/achievement-edit-policy
 import { AchievementEvidenceService } from './services/achievement-evidence.service';
 import { AchievementFileStorageService } from './services/achievement-file-storage.service';
 import { AchievementTypeService } from './services/achievement-type.service';
+import { AchievementWarehouseService } from './services/achievement-warehouse.service';
 import { ApplicationDraftService } from './services/application-draft.service';
 import {
   ApplicationLockService,
@@ -190,6 +191,12 @@ export class AchievementsService implements OnModuleInit {
       this.achievementTypes,
       this.studentAchievements,
       this.fileStorage,
+      new AchievementWarehouseService(
+        this.studentAchievementModel,
+        this.studentSubmissionLockModel,
+        this.connection,
+        this.studentAchievements,
+      ),
     );
   }
 
@@ -208,6 +215,7 @@ export class AchievementsService implements OnModuleInit {
       this.minioStorageService,
       this.fileStorage,
       this.studentAchievements,
+      this.applicationLocks,
     );
   }
 

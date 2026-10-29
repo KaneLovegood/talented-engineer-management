@@ -12,15 +12,15 @@ KSTN (Kỹ sư Tài năng) manages the university's talented-engineer program: s
 
 ## Where to start
 
-| Task area | Frontend starting points | Backend starting points |
-| --- | --- | --- |
-| App routing and shared UI | `frontend/src/app/`, `frontend/src/features/` | `backend/src/main.ts`, `backend/src/app.module.ts` |
-| Student achievements and applications | `frontend/src/features/achievements/`, `frontend/src/features/applications/` | `backend/src/achievements/` |
-| Admission cycles | `frontend/src/features/admission-cycles/` | `backend/src/cycles/` |
-| Programs, classes, enrollment | `frontend/src/features/programs/` | `backend/src/programs/`, `backend/src/program-classes/`, `backend/src/enrollments/` |
-| Review and scoring | `frontend/src/features/scoring/`, `frontend/src/features/reviewer-assignments/` | `backend/src/scoring/` |
-| Identity and access | `frontend/src/features/auth/`, `frontend/src/features/roles/` | `backend/src/auth/`, `backend/src/roles/`, `backend/src/users/` |
-| Notifications and system settings | `frontend/src/features/notifications/`, `frontend/src/features/system-config/` | `backend/src/notifications/`, `backend/src/system-config/` |
+| Task area                             | Frontend starting points                                                        | Backend starting points                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| App routing and shared UI             | `frontend/src/app/`, `frontend/src/features/`                                   | `backend/src/main.ts`, `backend/src/app.module.ts`                                  |
+| Student achievements and applications | `frontend/src/features/achievements/`, `frontend/src/features/applications/`    | `backend/src/achievements/`                                                         |
+| Admission cycles                      | `frontend/src/features/admission-cycles/`                                       | `backend/src/cycles/`                                                               |
+| Programs, classes, enrollment         | `frontend/src/features/programs/`                                               | `backend/src/programs/`, `backend/src/program-classes/`, `backend/src/enrollments/` |
+| Review and scoring                    | `frontend/src/features/scoring/`, `frontend/src/features/reviewer-assignments/` | `backend/src/scoring/`                                                              |
+| Identity and access                   | `frontend/src/features/auth/`, `frontend/src/features/roles/`                   | `backend/src/auth/`, `backend/src/roles/`, `backend/src/users/`                     |
+| Notifications and system settings     | `frontend/src/features/notifications/`, `frontend/src/features/system-config/`  | `backend/src/notifications/`, `backend/src/system-config/`                          |
 
 These are search starting points, not guaranteed one-to-one module boundaries. Search routes, API clients, DTOs, and call sites before changing a flow.
 
@@ -39,6 +39,12 @@ These are search starting points, not guaranteed one-to-one module boundaries. S
 3. Find existing helpers, components, endpoints, types, call sites, and tests before creating or duplicating functionality.
 4. Read only the directly relevant files and their contracts. Update this map only for stable project-wide discoveries that improve navigation.
 5. Run the exact affected CI commands in the workflow's declared working directory. Preserve pre-existing worktree changes and do not commit unless asked.
+
+## Achievement warehouse and criterion declarations
+
+- `backend/src/achievements/achievement-warehouse.controller.ts`: student warehouse listing, quota summary, membership changes; `services/achievement-warehouse.service.ts` serializes the 20-item limit using the shared student transaction lock.
+- `backend/src/achievements/criterion-declarations.controller.ts`: current cycle criterion form, read-only compatibility and isolated declaration creation. `services/criterion-declaration.service.ts` authorizes cycle/source/file ownership; `lib/criterion-achievement-compatibility.ts` owns field projection and shape validation.
+- `inWarehouse` defaults to true for legacy records; `declarationCycleId`, `declarationCriterionCode` and `declarationInputSchema` preserve declaration context. Warehouse removal does not destroy submitted references. Frontend API contracts and revision handling: `docs/handoffs/2026-10-29-achievement-warehouse-frontend.md`.
 
 ## Verification entry points
 

@@ -92,6 +92,10 @@ export interface StudentAchievement {
   evidence: AchievementEvidence[];
   locked: boolean;
   submittedAt?: string | null;
+  inWarehouse?: boolean;
+  declarationCycleId?: string | null;
+  declarationCriterionCode?: string | null;
+  declarationInputSchema?: AchievementAttributeField[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -335,3 +339,5 @@ export interface AchievementInput {
 export interface SubmittedAchievementInput extends AchievementInput {
   attachmentId: string;
 }
+
+export * from '@/features/achievements/types/warehouse.types';
