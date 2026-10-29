@@ -21,6 +21,7 @@ export function useCycleOutcome(cycleId: string) {
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.endSummary(cycleId) });
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
       });
@@ -52,6 +53,7 @@ export function useCycleOutcome(cycleId: string) {
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.endSummary(cycleId) });
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
       });

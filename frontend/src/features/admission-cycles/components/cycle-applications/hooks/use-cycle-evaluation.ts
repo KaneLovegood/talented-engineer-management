@@ -394,6 +394,7 @@ export function useCycleEvaluation({
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.endSummary(cycleId) });
       notification.success('Đã lưu quyết định phê duyệt hồ sơ thành công!');
       setIsAdjusting(false);
       onCloseDetail();

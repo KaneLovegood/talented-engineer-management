@@ -299,10 +299,7 @@ export class CriteriaAppraisalService {
     return {
       cycleId: cycle._id,
       cycleName: cycle.name,
-      cycleStatus:
-        cycle.status !== 'ENDED' && Date.now() >= cycle.applicationEndAt.getTime()
-          ? 'ENDED'
-          : cycle.status,
+      cycleStatus: cycle.status,
       intakePaused: cycle.intakePaused ?? false,
       academicYear: cycle.academicYear,
       criteria: criteria.map((c) => ({

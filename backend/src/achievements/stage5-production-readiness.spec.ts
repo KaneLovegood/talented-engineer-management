@@ -370,7 +370,7 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         {
           _id: 'cycle-123',
           applicationStartAt: { $lte: expect.any(Date) },
-          status: { $in: ['IN_PROGRESS', 'ENDED'] },
+          status: 'IN_PROGRESS',
         },
         { $inc: { reviewRevision: 1 } },
         { session: mockSession },

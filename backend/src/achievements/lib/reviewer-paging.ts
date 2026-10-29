@@ -1,6 +1,5 @@
 /** Các trạng thái đã có quyết định (tab "Đã duyệt"), đồng bộ với frontend. */
 export const DECIDED_APPLICATION_STATUSES = [
-  'NEEDS_SUPPLEMENT',
   'APPROVED',
   'REJECTED',
   'CLASS_ASSIGNED',

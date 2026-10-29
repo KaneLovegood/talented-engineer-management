@@ -91,7 +91,7 @@ describe('AchievementsService - application submission', () => {
     ).rejects.toMatchObject({ response: { code: 'CYCLE_INTAKE_PAUSED' } });
   });
 
-  it('lets a resubmission through after the cycle ended via the relaxed lock', async () => {
+  it('lets a resubmission through after intake closes while review remains active', async () => {
     evaluationCycleModel.updateOne
       .mockResolvedValueOnce({ matchedCount: 0 })
       .mockResolvedValueOnce({ matchedCount: 1 });
@@ -102,13 +102,13 @@ describe('AchievementsService - application submission', () => {
       session,
     );
     expect(evaluationCycleModel.updateOne).toHaveBeenLastCalledWith(
-      expect.objectContaining({ _id: 'cycle-1', status: 'ENDED' }),
+      expect.objectContaining({ _id: 'cycle-1', status: 'IN_PROGRESS' }),
       { $inc: { reviewRevision: 1 } },
       { session },
     );
   });
 
-  it('lets a draft save through after the cycle ended only for an already submitted record', async () => {
+  it('lets an existing submitted record save after intake closes while review remains active', async () => {
     evaluationCycleModel.updateOne
       .mockResolvedValueOnce({ matchedCount: 0 })
       .mockResolvedValueOnce({ matchedCount: 1 });
@@ -119,7 +119,7 @@ describe('AchievementsService - application submission', () => {
       session,
     );
     expect(evaluationCycleModel.updateOne).toHaveBeenLastCalledWith(
-      expect.objectContaining({ _id: 'cycle-1', status: 'ENDED' }),
+      expect.objectContaining({ _id: 'cycle-1', status: 'IN_PROGRESS' }),
       { $inc: { reviewRevision: 1 } },
       { session },
     );

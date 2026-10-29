@@ -26,22 +26,15 @@ export function mapCycle(cycle: Record<string, any>) {
     roundNumber: cycle.roundNumber,
     scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
     scoringRuleSetVersionHistory: cycle.scoringRuleSetVersionHistory ?? [],
-    status:
-      cycle.status !== 'ENDED' && new Date(cycle.applicationEndAt).getTime() <= Date.now()
-        ? 'ENDED'
-        : cycle.status,
+    status: cycle.status,
     intakePaused: cycle.intakePaused ?? false,
-    endedAt: cycle.endedAt
-      ? new Date(cycle.endedAt).toISOString()
-      : cycle.status !== 'ENDED' && new Date(cycle.applicationEndAt).getTime() <= Date.now()
-        ? new Date(cycle.applicationEndAt).toISOString()
-        : null,
-    endReason:
-      cycle.endReason ??
-      (cycle.status !== 'ENDED' && new Date(cycle.applicationEndAt).getTime() <= Date.now()
-        ? 'DEADLINE'
-        : null),
+    endedAt: cycle.endedAt ? new Date(cycle.endedAt).toISOString() : null,
+    endReason: cycle.endReason ?? null,
     type: cycle.type,
+    sourceCycleId: cycle.sourceCycleId ?? null,
+    rosterEnrollmentIds: cycle.rosterEnrollmentIds ?? [],
+    sourceKstnYear: cycle.sourceKstnYear ?? null,
+    targetKstnYear: cycle.targetKstnYear ?? null,
     proposal: cycle.proposal ?? { status: 'DRAFT', proposedCandidateIds: [] },
     publishedAt: cycle.publishedAt ? new Date(cycle.publishedAt).toISOString() : null,
     deletedAt: cycle.deletedAt ? new Date(cycle.deletedAt).toISOString() : null,

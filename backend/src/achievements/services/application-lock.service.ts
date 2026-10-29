@@ -39,14 +39,8 @@ export class ApplicationLockService {
   }
 
   /**
-   * The gate every student write passes through inside its transaction.
-   * - Hồ sơ mới (nộp lần đầu, lưu nháp khi chưa từng nộp thành công, nộp lại
-   *   sau từ chối tạo lượt mới): chỉ khi đợt đang mở nhận hồ sơ. Đợt ENDED
-   *   không nhận mới nữa.
-   * - Nộp lại / bổ sung minh chứng của hồ sơ đã từng nộp thành công: đợt ENDED
-   *   vẫn cho qua để giảng viên duyệt tiếp.
-   * A paused intake only blocks a first submission, decided by the submission evidence and
-   * not by the operation the caller believes it is performing.
+   * New applications require open intake. An existing submitted application may
+   * still be supplemented after intake closes, until a manager finalizes the cycle.
    */
   async lockCycleSubmission(
     cycleId: string,
@@ -72,13 +66,13 @@ export class ApplicationLockService {
     if (strict.matchedCount === 1) {
       return;
     }
-    // Đợt đã kết thúc: chỉ cho nộp lại / bổ sung minh chứng của hồ sơ cũ,
-    // không nhận hồ sơ mới.
+    // Intake has ended, but the cycle is still under review. Existing submissions
+    // may be supplemented; new applications remain blocked.
     if (!isNewApplication) {
       const relaxed = await this.evaluationCycleModel.updateOne(
         {
           _id: cycleId,
-          status: 'ENDED',
+          status: 'IN_PROGRESS',
           applicationStartAt: { $lte: new Date() },
         },
         { $inc: { reviewRevision: 1 } },
@@ -107,7 +101,7 @@ export class ApplicationLockService {
       {
         _id: cycleId,
         applicationStartAt: { $lte: new Date() },
-        status: { $in: ['IN_PROGRESS', 'ENDED'] },
+        status: 'IN_PROGRESS',
       },
       { $inc: { reviewRevision: 1 } },
       { session },

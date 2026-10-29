@@ -33,7 +33,7 @@ export interface ReviewerApplicationsPageQuery {
   /** Keyset cursor từ trang trước (base64url {v, id}). */
   cursor?: string;
   /** Nhóm tab: PENDING (chưa quyết định) / DECIDED (đã quyết định) / UNSUBMITTED (chưa nộp). */
-  decisionGroup?: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  decisionGroup?: 'PENDING' | 'DECIDED' | 'UNSUBMITTED' | 'PASSED' | 'FAILED';
   /** Lọc theo 1 tiêu chí (mã tiêu chí, chữ hoa). Server-side qua collection links. */
   criterionCode?: string;
   /** Lọc theo trạng thái minh chứng của tiêu chí (server-side). */

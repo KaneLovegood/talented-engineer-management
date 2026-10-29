@@ -194,7 +194,7 @@ export class ReviewerApplicationsService {
       cycleType: cycle?.type ?? null,
       status: app.status,
       outcomeStatus: app.outcomeStatus ?? null,
-      allowedActions,
+      allowedActions: cycle?.status === 'IN_PROGRESS' ? allowedActions : [],
       undoableTransition: this.transitionHistory.presentUndoableTransition(undoableTransitionDoc),
       totalScore: displayTotalScore,
       scoreBreakdown: app.scoreBreakdown ?? [],

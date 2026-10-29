@@ -23,6 +23,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 
 interface UseCycleApplicationsListArgs {
   appListTab: AppListTab;
+  isCycleEnded?: boolean;
   canApprove: boolean;
   criterionFilterCode: string;
   cycleId: string;
@@ -41,6 +42,7 @@ interface UseCycleApplicationsListArgs {
 // admission-cycle-applications-view.tsx (không đổi logic).
 export function useCycleApplicationsList({
   appListTab,
+  isCycleEnded = false,
   canApprove,
   criterionFilterCode,
   cycleId,
@@ -54,6 +56,9 @@ export function useCycleApplicationsList({
   sortDimension,
   sortDirection,
 }: UseCycleApplicationsListArgs) {
+  const pendingGroup = isCycleEnded ? 'FAILED' : 'PENDING';
+  const decidedGroup = isCycleEnded ? 'PASSED' : 'DECIDED';
+  const decisionGroup = appListTab === 'DECIDED' ? decidedGroup : pendingGroup;
   const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
   // Queries. Nguồn danh sách duy nhất là API phân trang cursor server-side
   // (không tải full-list fallback) để danh sách 1.000+ hồ sơ không lag client.
@@ -78,7 +83,7 @@ export function useCycleApplicationsList({
   // Chưa chọn chiều nào thì giữ thứ tự mặc định (mới nhất trước).
   const serverOrder = sortDimension ? sortDirection : 'desc';
   const reviewerListFilter = {
-    decisionGroup: appListTab,
+    decisionGroup,
     method: methodFilter,
     order: serverOrder,
     pageSize: effectivePageSize,
@@ -97,7 +102,7 @@ export function useCycleApplicationsList({
         criterionCode: serverCriterionCode,
         cursor: pageParam,
         cycleId,
-        decisionGroup: appListTab,
+        decisionGroup,
         limit: effectivePageSize,
         order: serverOrder,
         q: debouncedSearch.trim() || undefined,
@@ -115,7 +120,7 @@ export function useCycleApplicationsList({
       getReviewerApplicationsPage({
         criterionCode: serverCriterionCode,
         cycleId,
-        decisionGroup: 'PENDING',
+        decisionGroup: pendingGroup,
         limit: 1,
         q: debouncedSearch.trim() || undefined,
         submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
@@ -126,7 +131,7 @@ export function useCycleApplicationsList({
       cycleId,
       'count',
       {
-        decisionGroup: 'PENDING',
+        decisionGroup: pendingGroup,
         method: methodFilter,
         q: debouncedSearch.trim(),
         criterionCode: serverCriterionCode ?? null,
@@ -142,7 +147,7 @@ export function useCycleApplicationsList({
       getReviewerApplicationsPage({
         criterionCode: serverCriterionCode,
         cycleId,
-        decisionGroup: 'DECIDED',
+        decisionGroup: decidedGroup,
         limit: 1,
         q: debouncedSearch.trim() || undefined,
         submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
@@ -153,7 +158,7 @@ export function useCycleApplicationsList({
       cycleId,
       'count',
       {
-        decisionGroup: 'DECIDED',
+        decisionGroup: decidedGroup,
         method: methodFilter,
         q: debouncedSearch.trim(),
         criterionCode: serverCriterionCode ?? null,

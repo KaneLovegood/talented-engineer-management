@@ -258,7 +258,7 @@ describe('AchievementsService - review decisions', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('allows a reviewer decision after the cycle ends', async () => {
+  it('rejects reviewer decisions after the cycle is finalized', async () => {
     const application = {
       evaluationCycleId: 'cycle-1',
       result: 'PENDING',
@@ -281,13 +281,15 @@ describe('AchievementsService - review decisions', () => {
       .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
       .mockResolvedValue({});
 
-    await service.updateApplicationStatus(reviewer, 'application-1', {
-      status: 'REJECTED',
-      reason: 'Không đạt',
-    });
+    await expect(
+      service.updateApplicationStatus(reviewer, 'application-1', {
+        status: 'REJECTED',
+        reason: 'Không đạt',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_REVIEW_NOT_ACTIVE' } });
 
-    expect(applicationModel.updateOne).toHaveBeenCalled();
-    expect(application).toMatchObject({ status: 'REJECTED' });
+    expect(applicationModel.updateOne).not.toHaveBeenCalled();
+    expect(application).toMatchObject({ status: 'PENDING' });
   });
 
   it('rejects an achievement review for an unopened cycle', async () => {

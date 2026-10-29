@@ -16,12 +16,15 @@ describe('cycle-roster-progression', () => {
       _id: 'app-1',
       enrollmentId: 'enroll-1',
       status: 'APPROVED',
+      studentId: 'student-1',
     };
 
     const mockEnrollment = {
       _id: 'enroll-1',
       status: 'ACTIVE',
       currentKstnYear: 1,
+      programId: 'prog-1',
+      studentId: 'student-1',
     };
 
     const applicationModel = {
@@ -30,7 +33,7 @@ describe('cycle-roster-progression', () => {
           exec: jest.fn().mockResolvedValue([mockApp]),
         }),
       }),
-      updateOne: jest.fn().mockResolvedValue({}),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
     const enrollmentModel = {
@@ -39,7 +42,7 @@ describe('cycle-roster-progression', () => {
           exec: jest.fn().mockResolvedValue(mockEnrollment),
         }),
       }),
-      updateOne: jest.fn().mockResolvedValue({}),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
     const progressionHistoryModel = {
@@ -63,7 +66,7 @@ describe('cycle-roster-progression', () => {
     );
 
     expect(enrollmentModel.updateOne).toHaveBeenCalledWith(
-      { _id: 'enroll-1' },
+      { _id: 'enroll-1', status: 'ACTIVE' },
       { $set: { currentKstnYear: 2 } },
       { session: {} },
     );
@@ -80,12 +83,12 @@ describe('cycle-roster-progression', () => {
     );
     expect(programModel.updateOne).toHaveBeenCalledWith(
       { _id: 'prog-1' },
-      { $set: { talentedEngineerYear: 2 } },
+      { $max: { talentedEngineerYear: 2 } },
       { session: {} },
     );
     expect(applicationModel.updateOne).toHaveBeenCalledWith(
       { _id: 'app-1' },
-      { $set: { outcomeStatus: 'CONTINUED', result: 'PROMOTED' } },
+      { $set: { outcomeStatus: 'CONTINUED' } },
       { session: {} },
     );
   });
@@ -101,6 +104,15 @@ describe('cycle-roster-progression', () => {
       _id: 'app-2',
       enrollmentId: 'enroll-2',
       status: 'APPROVED',
+      studentId: 'student-2',
+    };
+
+    const mockEnrollment = {
+      _id: 'enroll-2',
+      currentKstnYear: 4,
+      programId: 'prog-1',
+      status: 'ACTIVE',
+      studentId: 'student-2',
     };
 
     const applicationModel = {
@@ -113,7 +125,12 @@ describe('cycle-roster-progression', () => {
     } as any;
 
     const enrollmentModel = {
-      updateOne: jest.fn().mockResolvedValue({}),
+      findById: jest.fn().mockReturnValue({
+        session: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(mockEnrollment),
+        }),
+      }),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
     const progressionHistoryModel = {
@@ -132,13 +149,13 @@ describe('cycle-roster-progression', () => {
     );
 
     expect(enrollmentModel.updateOne).toHaveBeenCalledWith(
-      { _id: 'enroll-2' },
+      { _id: 'enroll-2', status: 'ACTIVE' },
       { $set: { status: 'COMPLETED' } },
       { session: {} },
     );
     expect(applicationModel.updateOne).toHaveBeenCalledWith(
       { _id: 'app-2' },
-      { $set: { outcomeStatus: 'COMPLETED', result: 'COMPLETED' } },
+      { $set: { outcomeStatus: 'COMPLETED' } },
       { session: {} },
     );
   });
@@ -154,13 +171,16 @@ describe('cycle-roster-progression', () => {
       _id: 'app-3',
       enrollmentId: 'enroll-3',
       status: 'REJECTED',
+      studentId: 'student-3',
     };
 
     const mockEnrollment = {
       _id: 'enroll-3',
       classId: 'class-1',
       currentKstnYear: 1,
+      programId: 'prog-1',
       status: 'ACTIVE',
+      studentId: 'student-3',
     };
 
     const applicationModel = {
@@ -169,7 +189,7 @@ describe('cycle-roster-progression', () => {
           exec: jest.fn().mockResolvedValue([mockUnapprovedApp]),
         }),
       }),
-      updateOne: jest.fn().mockResolvedValue({}),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
     const enrollmentModel = {
@@ -178,7 +198,7 @@ describe('cycle-roster-progression', () => {
           exec: jest.fn().mockResolvedValue(mockEnrollment),
         }),
       }),
-      updateOne: jest.fn().mockResolvedValue({}),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
     const progressionHistoryModel = {
@@ -197,7 +217,7 @@ describe('cycle-roster-progression', () => {
     );
 
     expect(enrollmentModel.updateOne).toHaveBeenCalledWith(
-      { _id: 'enroll-3' },
+      { _id: 'enroll-3', status: 'ACTIVE' },
       { $set: { classId: null, lastClassId: 'class-1' } },
       { session: {} },
     );
@@ -213,10 +233,6 @@ describe('cycle-roster-progression', () => {
       ]),
       { session: {} },
     );
-    expect(applicationModel.updateOne).toHaveBeenCalledWith(
-      { _id: 'app-3' },
-      { $set: { outcomeStatus: 'REMOVED', result: 'REMOVED' } },
-      { session: {} },
-    );
+    expect(applicationModel.updateOne).not.toHaveBeenCalled();
   });
 });
