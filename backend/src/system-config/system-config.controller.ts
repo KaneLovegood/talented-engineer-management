@@ -35,7 +35,15 @@ export class SystemConfigController {
   @Get()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ thống, SEO và hướng dẫn' })
   async getConfig() {
-    return this.configService.getConfig();
+    return this.configService.getPublicConfig();
+  }
+
+  @ApiBearerAuth('bearer-auth')
+  @Get('admin')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @ApiOperation({ summary: 'Lấy cấu hình quản trị hệ thống đã loại bỏ dữ liệu bí mật' })
+  async getAdminConfig() {
+    return this.configService.getAdminConfig();
   }
 
   @ApiBearerAuth('bearer-auth')
@@ -43,7 +51,7 @@ export class SystemConfigController {
   @RequireAnyPermission('SYSTEM_CONFIG_UPDATE', 'SEO_CONFIG_UPDATE')
   @ApiOperation({ summary: 'Cập nhật cấu hình hệ thống, SEO và hướng dẫn' })
   async updateConfig(@Body() dto: UpdateSystemConfigDto) {
-    return this.configService.updateConfig(dto);
+    return this.configService.updateAdminConfig(dto);
   }
 
   @ApiBearerAuth('bearer-auth')

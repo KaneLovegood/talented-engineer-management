@@ -125,6 +125,16 @@ describe('dashboard page authorization', () => {
     ).toBe(true);
   });
 
+  it('allows the department landing route with either faculty or major read access', () => {
+    expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', ['MAJOR_READ'])).toBe(
+      true,
+    );
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/departments', ['FACULTY_READ']),
+    ).toBe(true);
+    expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', [])).toBe(false);
+  });
+
   it('fails closed when staff permissions is null or undefined for protected route', () => {
     expect(
       canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/admission-cycles', null),

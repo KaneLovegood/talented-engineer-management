@@ -36,8 +36,20 @@ export class CsrfGuard implements CanActivate {
       }
     }
 
-    const frontendOrigin = new URL(this.configService.getOrThrow<string>('FRONTEND_URL')).origin;
-    if (!requestOrigin || requestOrigin !== frontendOrigin) {
+    const rawFrontendUrls = this.configService.getOrThrow<string>('FRONTEND_URL');
+    const allowedOrigins = rawFrontendUrls
+      .split(',')
+      .map((url) => {
+        try {
+          return new URL(url.trim()).origin;
+        } catch {
+          return url.trim();
+        }
+      })
+      .filter(Boolean);
+
+    // Exact match comparison against whitelist - strictly prevents substring / regex subdomain spoofing
+    if (!requestOrigin || !allowedOrigins.includes(requestOrigin)) {
       throw new ForbiddenException('Yêu cầu không đến từ nguồn giao diện được phép.');
     }
 

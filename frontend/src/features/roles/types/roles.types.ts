@@ -50,6 +50,29 @@ export interface RoleDetail extends RoleItem {
   permissions: RolePermissionAssignment[];
 }
 
+export interface RoleMember {
+  email: string;
+  facultyCodes: string[];
+  id: string;
+  institutionalCode: string;
+  majorCodes: string[];
+  name: string;
+  status: 'ACTIVE' | 'DISABLED';
+}
+
+export interface RoleMembersResponse {
+  items: RoleMember[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+  role: { code: string; name: string };
+}
+
 export interface CreateRoleInput {
   code: string;
   description?: string;

@@ -28,6 +28,7 @@ import {
   type PendingStudentRegistration,
   StudentRegistrationStore,
 } from './student-registration.store';
+import { sanitizeFullName } from './utils/name-sanitizer.util';
 
 const BASE_ENTRY_YEAR = 2022;
 const BASE_COHORT = 18;
@@ -75,9 +76,19 @@ export class StudentRegistrationService {
     dto: StudentRegisterDto,
   ): Promise<{ registrationToken: string; email: string; cohort: string }> {
     const studentCode = dto.studentCode.trim();
-    const fullName = dto.fullName.trim();
+    const fullName = sanitizeFullName(dto.fullName);
+    if (!fullName || fullName.length < 2) {
+      throw new BadRequestException('Họ và tên không hợp lệ.');
+    }
     if (dto.password !== dto.confirmPassword) {
       throw new BadRequestException('Mật khẩu xác nhận không khớp.');
+    }
+
+    const providedEmail = (dto.institutionalEmail || dto.email)?.trim();
+    if (providedEmail && !/^[^@\s]+@(student|sv)\.iuh\.edu\.vn$/i.test(providedEmail)) {
+      throw new BadRequestException(
+        'Email phải thuộc tên miền @student.iuh.edu.vn hoặc @sv.iuh.edu.vn.',
+      );
     }
 
     const majorIdOrCode = dto.majorId?.trim() || dto.majorCode?.trim().toUpperCase() || '';

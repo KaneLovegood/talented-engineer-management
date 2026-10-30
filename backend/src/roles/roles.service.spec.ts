@@ -1,3 +1,5 @@
+import { ForbiddenException } from '@nestjs/common';
+
 import { RolesService } from './roles.service';
 
 describe('RolesService', () => {
@@ -41,7 +43,8 @@ describe('RolesService', () => {
 
     mockUserModel = {
       aggregate: jest.fn().mockResolvedValue([]),
-      countDocuments: jest.fn().mockResolvedValue(0),
+      countDocuments: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(0) }),
+      find: jest.fn(),
       findById: jest.fn(),
     };
 
@@ -179,6 +182,77 @@ describe('RolesService', () => {
       expect(mockRoleDoc.permissionsMigratedAt).toBeInstanceOf(Date);
       expect(mockRoleDoc.permissionsConfigured).toBe(true);
       expect(mockRoleDoc.save).toHaveBeenCalled();
+    });
+  });
+
+  describe('listRoleMembers', () => {
+    it('returns only the minimum member fields and scopes faculty administrators', async () => {
+      mockRoleModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ code: 'FACULTY_STAFF', name: 'Cán bộ khoa' }),
+      });
+      const exec = jest.fn().mockResolvedValue([
+        {
+          _id: { toString: () => 'member-1' },
+          institutionalCode: 'gv001',
+          institutionalEmail: 'gv001@iuh.edu.vn',
+          name: 'Nguyễn Văn A',
+          facultyCodes: ['FIT'],
+          majorCodes: ['SE'],
+          status: 'ACTIVE',
+          passwordHash: 'must-not-leak',
+        },
+      ]);
+      mockUserModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          skip: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              select: jest.fn().mockReturnValue({ lean: jest.fn().mockReturnValue({ exec }) }),
+            }),
+          }),
+        }),
+      });
+      mockUserModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
+
+      const result = await service.listRoleMembers(
+        'faculty_staff',
+        {
+          id: 'admin-1',
+          roleCodes: ['FACULTY_ADMINISTRATOR'],
+          facultyCodes: ['FIT'],
+          majorCodes: [],
+        } as any,
+        { limit: 20, page: 1 },
+      );
+
+      expect(mockUserModel.find).toHaveBeenCalledWith({
+        role: 'FACULTY_STAFF',
+        facultyCodes: { $in: ['FIT'] },
+      });
+      expect(result.items).toEqual([
+        {
+          id: 'member-1',
+          institutionalCode: 'gv001',
+          name: 'Nguyễn Văn A',
+          email: 'gv001@iuh.edu.vn',
+          facultyCodes: ['FIT'],
+          majorCodes: ['SE'],
+          status: 'ACTIVE',
+        },
+      ]);
+      expect(result.items[0]).not.toHaveProperty('passwordHash');
+      expect(result.pagination.total).toBe(1);
+    });
+
+    it('rejects protected roles before querying members', async () => {
+      await expect(
+        service.listRoleMembers('STUDENT', {
+          id: 'admin-1',
+          roleCodes: ['SYSTEM_ADMINISTRATOR'],
+          facultyCodes: [],
+          majorCodes: [],
+        } as any),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockUserModel.find).not.toHaveBeenCalled();
     });
   });
 });

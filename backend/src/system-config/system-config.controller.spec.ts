@@ -10,9 +10,12 @@ describe('SystemConfigController', () => {
   let controller: SystemConfigController;
   let mockService: {
     getAssetStream: jest.Mock;
+    getAdminConfig: jest.Mock;
     getConfig: jest.Mock;
+    getPublicConfig: jest.Mock;
     testSmtp: jest.Mock;
     updateConfig: jest.Mock;
+    updateAdminConfig: jest.Mock;
     uploadFavicon: jest.Mock;
     uploadLogo: jest.Mock;
     uploadOgImage: jest.Mock;
@@ -21,9 +24,12 @@ describe('SystemConfigController', () => {
   beforeEach(() => {
     mockService = {
       getAssetStream: jest.fn(),
+      getAdminConfig: jest.fn(),
       getConfig: jest.fn(),
+      getPublicConfig: jest.fn(),
       testSmtp: jest.fn(),
       updateConfig: jest.fn(),
+      updateAdminConfig: jest.fn(),
       uploadFavicon: jest.fn(),
       uploadLogo: jest.fn(),
       uploadOgImage: jest.fn(),
@@ -31,16 +37,27 @@ describe('SystemConfigController', () => {
     controller = new SystemConfigController(mockService as unknown as SystemConfigService);
   });
 
-  it('getConfig should return system config', async () => {
+  it('getConfig should return only the public system config', async () => {
     const config = {
       shortName: 'KSTN',
       systemName: 'IUH KSTN',
     };
-    mockService.getConfig.mockResolvedValue(config);
+    mockService.getPublicConfig.mockResolvedValue(config);
 
     const result = await controller.getConfig();
     expect(result).toBe(config);
-    expect(mockService.getConfig).toHaveBeenCalled();
+    expect(mockService.getPublicConfig).toHaveBeenCalled();
+  });
+
+  it('getAdminConfig should return the redacted admin config', async () => {
+    const config = {
+      smtpHost: 'smtp.example.edu.vn',
+      smtpPasswordConfigured: true,
+    };
+    mockService.getAdminConfig.mockResolvedValue(config);
+
+    await expect(controller.getAdminConfig()).resolves.toBe(config);
+    expect(mockService.getAdminConfig).toHaveBeenCalled();
   });
 
   it('updateConfig should update and return config', async () => {
@@ -51,11 +68,11 @@ describe('SystemConfigController', () => {
       shortName: 'KSTN',
       systemName: 'Updated KSTN',
     };
-    mockService.updateConfig.mockResolvedValue(updated);
+    mockService.updateAdminConfig.mockResolvedValue(updated);
 
     const result = await controller.updateConfig(dto);
     expect(result).toBe(updated);
-    expect(mockService.updateConfig).toHaveBeenCalledWith(dto);
+    expect(mockService.updateAdminConfig).toHaveBeenCalledWith(dto);
   });
 
   it('testSmtp should delegate to service', async () => {

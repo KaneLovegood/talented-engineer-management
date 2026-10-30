@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
@@ -8,6 +8,7 @@ import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
+import { ListRoleMembersQueryDto } from './dto/list-role-members-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto';
 import { RolesService } from './roles.service';
@@ -35,6 +36,16 @@ export class RolesController {
   @RequirePermission('ROLE_READ')
   getUserEffectivePermissions(@Param('userId') userId: string) {
     return this.rolesService.getUserEffectivePermissions(userId);
+  }
+
+  @Get(':code/members')
+  @RequirePermission('ROLE_READ')
+  listRoleMembers(
+    @CurrentUser() user: AuthUser,
+    @Param('code') code: string,
+    @Query() query: ListRoleMembersQueryDto,
+  ) {
+    return this.rolesService.listRoleMembers(code, user, query);
   }
 
   @Get(':code')

@@ -4,12 +4,12 @@ export const RATE_LIMIT_POLICY = {
     ttl: 60_000,
   },
   loginIp: {
-    limit: 20,
+    limit: 5,
     ttl: 60_000,
   },
   loginIdentifierFailures: {
     limit: 5,
-    ttl: 5 * 60_000,
+    ttl: 15 * 60_000,
   },
   refreshToken: {
     limit: 10,

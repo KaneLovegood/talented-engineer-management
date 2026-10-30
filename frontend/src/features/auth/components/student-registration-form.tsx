@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
 import { getStudentMajors, registerStudent, type StudentMajor } from '@/features/auth/api/auth.api';
+import { sanitizeFullName } from '@/features/auth/utils/name-sanitizer.util';
 import { generateStudentEmail } from '@/features/auth/utils/student-email.util';
 import { getApiErrorMessage } from '@/lib/api-error';
 
@@ -21,7 +22,10 @@ const schema = z
       .string()
       .trim()
       .min(1, 'Vui lòng nhập khóa sinh viên.')
-      .regex(/^(?:K)?[1-9]\d*$/i, 'Khóa sinh viên chỉ gồm chữ số (Ví dụ: 19).'),
+      .regex(
+        /^(?:K)?(1[6-9]|2[0-5])$/i,
+        'Khóa sinh viên không hợp lệ (Ví dụ: 19 hoặc K19, hợp lệ từ K16 đến K25).',
+      ),
     confirmPassword: z.string().min(8, 'Mật khẩu cần có ít nhất 8 ký tự.'),
     fullName: z
       .string()
@@ -49,9 +53,8 @@ const schema = z
     password: z.string().min(8, 'Mật khẩu cần có ít nhất 8 ký tự.').max(128),
     studentCode: z
       .string()
-      .regex(/^\d+$/, 'MSSV chỉ gồm chữ số.')
-      .min(2, 'MSSV phải có ít nhất 2 chữ số.')
-      .max(32),
+      .trim()
+      .regex(/^\d{8}$/, 'Mã số sinh viên IUH phải gồm đúng 8 chữ số (Ví dụ: 22684551).'),
   })
   .refine((values) => values.password === values.confirmPassword, {
     message: 'Mật khẩu nhập lại không khớp.',
@@ -140,7 +143,8 @@ export function StudentRegistrationForm() {
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
     try {
-      const generatedEmail = generateStudentEmail(values.studentCode, values.fullName);
+      const sanitizedName = sanitizeFullName(values.fullName);
+      const generatedEmail = generateStudentEmail(values.studentCode, sanitizedName);
       if (!generatedEmail) {
         setServerError('Không thể tạo email sinh viên từ MSSV và họ tên đã nhập.');
         return;
@@ -151,7 +155,7 @@ export function StudentRegistrationForm() {
         cohort: formattedCohort,
         confirmPassword: values.confirmPassword,
         email: generatedEmail,
-        fullName: values.fullName,
+        fullName: sanitizedName,
         majorId: values.majorId,
         password: values.password,
         studentCode: values.studentCode,
@@ -199,7 +203,7 @@ export function StudentRegistrationForm() {
             id="studentCode"
             inputMode="numeric"
             autoComplete="username"
-            placeholder="Ví dụ: 20012345"
+            placeholder="Ví dụ: 22684551"
             disabled={isSubmitting}
             className={inputClass}
             {...register('studentCode')}
@@ -210,7 +214,7 @@ export function StudentRegistrationForm() {
           <input
             id="cohort"
             inputMode="numeric"
-            placeholder="Ví dụ: 19"
+            placeholder="Ví dụ: 19 hoặc K19"
             disabled={isSubmitting}
             className={inputClass}
             {...register('cohort')}

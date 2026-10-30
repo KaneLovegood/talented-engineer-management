@@ -7,14 +7,15 @@ const backendUrl = (process.env.BACKEND_URL ?? defaultBackendUrl).replace(/\/$/,
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  poweredByHeader: false,
   turbopack: {
     root: __dirname,
   },
   async rewrites() {
     return [
       {
-        source: '/api/:path*',
         destination: `${backendUrl}/api/:path*`,
+        source: '/api/:path*',
       },
     ];
   },

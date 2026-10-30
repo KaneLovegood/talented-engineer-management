@@ -8,6 +8,7 @@ export interface VerifyStudentForgotPasswordInput {
 
 export interface VerifyStudentForgotPasswordResponse {
   email: string;
+  message?: string;
   resetToken: string;
 }
 

@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Building2,
-  Check,
   Copy,
   Edit2,
   Eye,
@@ -16,13 +15,11 @@ import {
   Plus,
   RotateCcw,
   Save,
-  Search,
   Settings,
   ShieldCheck,
   Sparkles,
   Trash2,
   Users,
-  X,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -33,7 +30,6 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { useDebounce } from '@/hooks/use-debounce';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { deleteRole, updateRolePermissions } from '../api/roles.api';
@@ -53,147 +49,13 @@ import type {
 import { CloneRoleDialog } from './clone-role-dialog';
 import { CreateRoleDialog } from './create-role-dialog';
 import { EditRoleDialog } from './edit-role-dialog';
-
-const RESOURCE_INFO: Record<string, { label: string; description: string }> = {
-  PROGRAM: {
-    label: 'Chương trình đào tạo',
-    description: 'Chương trình KSTN, khung chương trình và các học phần',
-  },
-  PROGRAM_CYCLE: {
-    label: 'Đợt xét tuyển',
-    description: 'Thiết lập đợt xét tuyển, chỉ tiêu, biểu mẫu và phê duyệt hồ sơ',
-  },
-  CRITERIA: {
-    label: 'Tiêu chí đánh giá',
-    description: 'Bộ tiêu chí, quy tắc tính điểm và phiên bản tiêu chí',
-  },
-  COORDINATOR: {
-    label: 'Quản lý Người phụ trách',
-    description: 'Phân công và quản lý giảng viên phụ trách chương trình KSTN',
-  },
-  FACULTY: {
-    label: 'Quản lý khoa',
-    description: 'Danh sách khoa đào tạo và cán bộ giảng viên',
-  },
-  MAJOR: {
-    label: 'Quản lý ngành',
-    description: 'Danh sách ngành đào tạo và sinh viên theo ngành',
-  },
-  SYSTEM_CONFIG: {
-    label: 'Cấu hình hệ thống',
-    description: 'Cấu hình thông tin trường, hệ thống, giao diện và trang hướng dẫn',
-  },
-  SEO_CONFIG: {
-    label: 'Quản lý SEO',
-    description: 'Cấu hình SEO metadata, thẻ meta mạng xã hội và công cụ phân tích',
-  },
-  USER: {
-    label: 'Quản lý tài khoản',
-    description: 'Thông tin tài khoản, phân quyền phụ trách và trạng thái',
-  },
-  ROLE: {
-    label: 'Vai trò & Phân quyền',
-    description: 'Cấu hình vai trò và ma trận quyền hạn hệ thống',
-  },
-};
-
-const RESOURCE_MENU_ORDER: Record<string, number> = {
-  PROGRAM: 1,
-  PROGRAM_CYCLE: 2,
-  CRITERIA: 3,
-  COORDINATOR: 4,
-  FACULTY: 5,
-  MAJOR: 6,
-  SYSTEM_CONFIG: 7,
-  SEO_CONFIG: 8,
-  USER: 9,
-  ROLE: 10,
-};
-
-const SCOPE_LABELS: Record<RbacScope, { label: string; desc: string }> = {
-  ALL: { label: 'Toàn trường', desc: 'Áp dụng trên toàn bộ dữ liệu hệ thống' },
-  FACULTY: { label: 'Theo Khoa', desc: 'Chỉ áp dụng trong Khoa của người dùng' },
-  MAJOR: { label: 'Theo Ngành', desc: 'Chỉ áp dụng trong Ngành của người dùng' },
-  OWN: { label: 'Cá nhân', desc: 'Chỉ áp dụng trên bản ghi do chính người dùng tạo' },
-};
-
-function getRoleScopeBadge(scopeType?: string) {
-  if (!scopeType) {
-    return null;
-  }
-  if (scopeType === 'ALL') {
-    return {
-      label: 'Toàn trường',
-      className: 'bg-purple-100 text-purple-800 border-purple-300 font-medium',
-    };
-  }
-  if (scopeType === 'FACULTY') {
-    return {
-      label: 'Theo Khoa',
-      className: 'bg-blue-100 text-blue-800 border-blue-300 font-medium',
-    };
-  }
-  if (scopeType === 'MAJOR' || scopeType === 'PROGRAM') {
-    return {
-      label: 'Theo Ngành',
-      className: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-medium',
-    };
-  }
-  return { label: 'Cá nhân', className: 'bg-rose-100 text-rose-800 border-rose-300 font-medium' };
-}
-
-interface MatrixCellProps {
-  hasAction: boolean;
-  checked: boolean;
-  editable: boolean;
-  onToggle: () => void;
-  ariaLabel: string;
-}
-
-function MatrixCell({ hasAction, checked, editable, onToggle, ariaLabel }: MatrixCellProps) {
-  if (!hasAction) {
-    return <span className="text-xs font-semibold text-slate-300 select-none">—</span>;
-  }
-
-  if (!editable) {
-    if (checked) {
-      return (
-        <span
-          title="Có quyền (Chỉ xem)"
-          aria-label={`${ariaLabel}: Có quyền`}
-          className="inline-flex size-5 items-center justify-center rounded-md bg-blue-600 text-white shadow-xs"
-        >
-          <Check className="size-3.5 stroke-[3]" />
-        </span>
-      );
-    }
-    return (
-      <span
-        title="Không có quyền (Chỉ xem)"
-        aria-label={`${ariaLabel}: Không có quyền`}
-        className="inline-flex size-5 items-center justify-center rounded-md border border-slate-200 bg-slate-100/60"
-      />
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-label={ariaLabel}
-      title={
-        checked ? `${ariaLabel}: Đang chọn (nhấp để bỏ)` : `${ariaLabel}: Chưa chọn (nhấp để chọn)`
-      }
-      className={`inline-flex size-5 cursor-pointer items-center justify-center rounded-md transition-all focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:outline-hidden ${
-        checked
-          ? 'bg-blue-600 text-white shadow-xs hover:bg-blue-700 active:scale-95'
-          : 'border-2 border-slate-300 bg-white hover:border-blue-500 hover:bg-blue-50/40 active:scale-95'
-      }`}
-    >
-      {checked && <Check className="size-3.5 stroke-[3]" />}
-    </button>
-  );
-}
+import {
+  getRoleScopeBadge,
+  MatrixCell,
+  RESOURCE_INFO,
+  RESOURCE_MENU_ORDER,
+} from './permission-matrix-meta';
+import { RoleMembersDialog } from './role-members-dialog';
 
 type RoleTab = 'ALL' | 'SYSTEM' | 'CUSTOM';
 
@@ -322,30 +184,13 @@ export function PermissionMatrixView() {
     user?.roleCodes?.some((rc) => rc.toUpperCase() === selectedRoleCode.toUpperCase()),
   );
   const canEditCurrentRole = !isProtectedRole && (isSystemAdmin || (canUpdateMatrix && !isOwnRole));
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
-
   // Dialog states
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<RoleItem | null>(null);
   const [cloningRole, setCloningRole] = useState<RoleItem | null>(null);
   const [deletingRole, setDeletingRole] = useState<RoleItem | null>(null);
+  const [membersRole, setMembersRole] = useState<RoleItem | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  // Filtered roles based on debounced search
-  const filteredRoles = useMemo(() => {
-    let list = roles;
-    if (debouncedSearch.trim()) {
-      const term = debouncedSearch.toLowerCase().trim();
-      list = list.filter(
-        (r) =>
-          r.name.toLowerCase().includes(term) ||
-          r.code.toLowerCase().includes(term) ||
-          r.description?.toLowerCase().includes(term),
-      );
-    }
-    return list;
-  }, [roles, debouncedSearch]);
 
   // Group resources into 4 groups matching sidebar menu
   const categorizedResources = useMemo(() => {
@@ -647,128 +492,46 @@ export function PermissionMatrixView() {
             }
           />
 
-          {/* Search Bar */}
-          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-            <div className="relative w-full">
-              <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm kiếm vai trò"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-8 pl-9 text-xs transition-all placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-              />
-              {search && (
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+              <label className="block min-w-0">
+                <span className="mb-2 block text-sm font-semibold text-slate-800">
+                  Chọn vai trò cần chỉnh sửa
+                </span>
+                {isLoadingRoles ? (
+                  <Skeleton className="h-10 w-full rounded-lg" />
+                ) : (
+                  <select
+                    value={selectedRoleCode}
+                    onChange={(event) => setSelectedRoleCode(event.target.value)}
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-950 focus:border-blue-700 focus:ring-2 focus:ring-blue-700/20 focus:outline-none"
+                  >
+                    {roles.map((role) => (
+                      <option key={role.code} value={role.code}>
+                        {role.name} · {role.permissionCount} quyền
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </label>
+
+              {roleDetail && (
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  onClick={() => setMembersRole(roleDetail)}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:border-blue-300 hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 focus-visible:outline-none"
+                  aria-label={`Xem ${roleDetail.userCount} thành viên của vai trò ${roleDetail.name}`}
                 >
-                  <X className="size-3.5" />
+                  <Users className="size-4" />
+                  <span className="tabular-nums">{roleDetail.userCount}</span>
+                  <span>thành viên · Xem danh sách</span>
                 </button>
               )}
             </div>
-          </div>
+          </section>
 
-          {/* Master-Detail Layout (2 Columns) */}
-          <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-            {/* Left Column: Role List (4 cols) */}
-            <div className="flex flex-col gap-2.5 pr-1 pb-1 max-lg:max-h-[500px] max-lg:overflow-y-auto lg:col-span-4">
-              {isLoadingRoles ? (
-                <div className="space-y-2.5">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="h-4 w-14 rounded" />
-                      </div>
-                      <Skeleton className="mt-2 h-3 w-48" />
-                      <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2">
-                        <Skeleton className="h-4 w-16 rounded-md" />
-                        <Skeleton className="h-4 w-20 rounded-md" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : filteredRoles.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-                  Không tìm thấy vai trò phù hợp
-                </div>
-              ) : (
-                filteredRoles.map((role) => {
-                  const isSelected = role.code === selectedRoleCode;
-                  const badge = getRoleScopeBadge(role.scopeType);
-                  return (
-                    <button
-                      key={role.code}
-                      type="button"
-                      onClick={() => setSelectedRoleCode(role.code)}
-                      className={`relative w-full shrink-0 rounded-2xl border p-3.5 text-left transition-all duration-150 ${
-                        isSelected
-                          ? 'border-blue-500 bg-blue-50/60 shadow-xs ring-2 ring-blue-500/20'
-                          : 'border-slate-200 bg-white shadow-2xs hover:border-slate-300 hover:bg-slate-50/70'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p
-                            className={`truncate text-sm font-bold ${
-                              isSelected ? 'text-blue-900' : 'text-slate-900'
-                            }`}
-                          >
-                            {role.name}
-                          </p>
-                        </div>
-
-                        {role.status === 'INACTIVE' && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                            Vô hiệu
-                          </span>
-                        )}
-                      </div>
-
-                      {role.description && (
-                        <p className="mt-1 line-clamp-1 text-xs text-slate-500">
-                          {role.description}
-                        </p>
-                      )}
-
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-xs">
-                        {role.isSystem ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
-                            <ShieldCheck className="size-3" />
-                            Hệ thống
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">
-                            Tùy chỉnh
-                          </span>
-                        )}
-
-                        {badge && (
-                          <span
-                            className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}
-                          >
-                            {badge.label}
-                          </span>
-                        )}
-                        <span className="text-slate-300">•</span>
-                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-600">
-                          <Users className="size-3 text-slate-400" />
-                          {role.userCount} tài khoản
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Right Column: Permission Matrix for Selected Role (8 cols) */}
-            <div className="flex h-full flex-col justify-between gap-4 lg:col-span-8">
+          <div className="flex flex-col gap-4">
+            <div className="flex h-full flex-col justify-between gap-4">
               {/* Role Header Banner */}
               {roleDetail && (
                 <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -1178,6 +941,11 @@ export function PermissionMatrixView() {
         isOpen={Boolean(cloningRole)}
         onClose={() => setCloningRole(null)}
         role={cloningRole}
+      />
+      <RoleMembersDialog
+        isOpen={Boolean(membersRole)}
+        onClose={() => setMembersRole(null)}
+        role={membersRole}
       />
 
       {/* Delete confirmation dialog */}

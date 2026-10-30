@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+
+import { DepartmentLanding } from '@/features/departments/components/department-landing';
 
 export const metadata: Metadata = {
   description:
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function DepartmentsPage() {
-  redirect('/dashboard/departments/faculties');
+  return <DepartmentLanding />;
 }

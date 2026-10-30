@@ -8,10 +8,52 @@ import { Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 import { v7 as uuidv7 } from 'uuid';
 
+import { assertFileMagicBytes } from '../common/utils/file-signature.util';
 import { MinioStorageService } from '../storage/minio-storage.service';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { type SystemConfigDocument, SystemConfigEntity } from './schemas/system-config.schema';
 import { type UploadedAssetFile } from './system-config.types';
+
+const PUBLIC_CONFIG_FIELDS = [
+  'systemName',
+  'institutionName',
+  'facultyName',
+  'shortName',
+  'description',
+  'logoUrl',
+  'faviconUrl',
+  'contactEmail',
+  'admissionZaloGroupUrl',
+  'admissionFanpageUrl',
+  'admissionHandbookUrl',
+  'maxEvidenceFileSizeMb',
+  'allowedEvidenceExtensions',
+  'announcementBanner',
+  'announcementEnabled',
+  'maintenanceMode',
+  'contactPhone',
+  'address',
+  'copyrightText',
+  'metaTitle',
+  'metaDescription',
+  'metaKeywords',
+  'canonicalUrl',
+  'ogTitle',
+  'ogDescription',
+  'ogImageUrl',
+  'robotsIndexing',
+  'sitemapEnabled',
+  'sitemapChangeFreq',
+  'sitemapPriority',
+  'sitemapCustomUrls',
+  'googleAnalyticsId',
+  'studentGuide',
+  'staffGuide',
+] as const;
+
+type SafeConfigResponse = Record<string, unknown> & {
+  smtpPasswordConfigured?: boolean;
+};
 
 @Injectable()
 export class SystemConfigService {
@@ -36,6 +78,22 @@ export class SystemConfigService {
     return config;
   }
 
+  async getPublicConfig(): Promise<SafeConfigResponse> {
+    const config = await this.getConfig();
+    const plain = this.toPlainConfig(config);
+
+    return Object.fromEntries(
+      PUBLIC_CONFIG_FIELDS.filter((field) => plain[field] !== undefined).map((field) => [
+        field,
+        plain[field],
+      ]),
+    );
+  }
+
+  async getAdminConfig(): Promise<SafeConfigResponse> {
+    return this.toAdminConfig(await this.getConfig());
+  }
+
   /**
    * Updates the system configuration.
    * Creates the default document first if not already initialized.
@@ -52,6 +110,11 @@ export class SystemConfigService {
 
     const cleanedUpdate: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(updateData)) {
+      // An empty password means "keep the existing credential". This prevents
+      // the masked admin form from accidentally clearing the stored secret.
+      if (key === 'smtpPassword' && (typeof val !== 'string' || val.trim() === '')) {
+        continue;
+      }
       if (val !== undefined) {
         cleanedUpdate[key] = val;
       }
@@ -66,6 +129,10 @@ export class SystemConfigService {
     Object.assign(config, cleanedUpdate);
     await config.save();
     return config;
+  }
+
+  async updateAdminConfig(dto: UpdateSystemConfigDto): Promise<SafeConfigResponse> {
+    return this.toAdminConfig(await this.updateConfig(dto));
   }
 
   /**
@@ -186,6 +253,12 @@ export class SystemConfigService {
       );
     }
 
+    await assertFileMagicBytes(
+      file.path,
+      allowedMimeTypes,
+      'Nội dung tệp không khớp với định dạng hình ảnh cho phép (Magic Bytes verification failed).',
+    );
+
     const config = await this.getConfig();
     const { storageKey, url } = await this.processAndStoreAsset(
       file,
@@ -232,6 +305,12 @@ export class SystemConfigService {
       );
     }
 
+    await assertFileMagicBytes(
+      file.path,
+      allowedMimeTypes,
+      'Nội dung tệp không khớp với định dạng biểu tượng cho phép (Magic Bytes verification failed).',
+    );
+
     const config = await this.getConfig();
     const { storageKey, url } = await this.processAndStoreAsset(
       file,
@@ -274,6 +353,12 @@ export class SystemConfigService {
         'Chỉ chấp nhận tệp hình ảnh logo định dạng PNG, SVG, WEBP, JPG hoặc GIF.',
       );
     }
+
+    await assertFileMagicBytes(
+      file.path,
+      allowedMimeTypes,
+      'Nội dung tệp không khớp với định dạng logo cho phép (Magic Bytes verification failed).',
+    );
 
     const config = await this.getConfig();
     const { storageKey, url } = await this.processAndStoreAsset(
@@ -337,5 +422,23 @@ export class SystemConfigService {
     }
 
     return { mimeType, stream: createReadStream(localPath) };
+  }
+
+  private toAdminConfig(config: SystemConfigDocument): SafeConfigResponse {
+    const plain = this.toPlainConfig(config);
+    const { smtpPassword, ...safeConfig } = plain;
+
+    return {
+      ...safeConfig,
+      smtpPasswordConfigured: typeof smtpPassword === 'string' && smtpPassword.length > 0,
+    };
+  }
+
+  private toPlainConfig(config: SystemConfigDocument): Record<string, unknown> {
+    if (typeof config.toObject === 'function') {
+      return config.toObject() as unknown as Record<string, unknown>;
+    }
+
+    return { ...(config as unknown as Record<string, unknown>) };
   }
 }

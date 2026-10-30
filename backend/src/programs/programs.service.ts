@@ -50,13 +50,13 @@ export class ProgramsService {
   ) {}
 
   async getCreationOptions(user: AuthUser) {
-    const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const hasGlobalReadScope = user.roleCodes.some((role) => GLOBAL_READ_ROLES.has(role));
     const effectiveFacultyCodes =
-      !isSystemAdministrator && (!user.facultyCodes || user.facultyCodes.length === 0)
+      !hasGlobalReadScope && (!user.facultyCodes || user.facultyCodes.length === 0)
         ? ['FIT']
         : user.facultyCodes;
 
-    const facultyCodes = isSystemAdministrator ? undefined : effectiveFacultyCodes;
+    const facultyCodes = hasGlobalReadScope ? undefined : effectiveFacultyCodes;
     const [faculties, majors, existingPrograms] = await Promise.all([
       this.programsRepository.findActiveFaculties(facultyCodes),
       this.programsRepository.findActiveMajors(facultyCodes),
@@ -117,31 +117,33 @@ export class ProgramsService {
   }
 
   async listPrograms(user: AuthUser, query: ListProgramsQueryDto = {}) {
-    const filter: Record<string, unknown> = {
-      ...this.buildScopeFilter(user),
-    };
+    const scopeFilter: Record<string, unknown> = this.buildScopeFilter(user);
+    const requestedFilter: Record<string, unknown> = {};
 
     if (query.facultyCode && query.facultyCode !== 'ALL') {
-      filter.facultyCode = query.facultyCode;
+      requestedFilter.facultyCode = query.facultyCode.trim().toUpperCase();
+    }
+    if (query.majorCode && query.majorCode !== 'ALL') {
+      requestedFilter.majorCode = query.majorCode.trim().toUpperCase();
     }
     if (query.status && query.status !== 'ALL') {
-      filter.status = query.status;
+      requestedFilter.status = query.status;
     }
     const cohortFilter = query.entryCohortCode ?? query.cohort;
     if (cohortFilter && cohortFilter !== 'ALL') {
       const cohort = cohortFilter.trim().toUpperCase();
-      filter.entryCohortCode = { $regex: new RegExp(`^${cohort}$`, 'i') };
+      requestedFilter.entryCohortCode = { $regex: new RegExp(`^${cohort}$`, 'i') };
     }
     const yearFilter = query.entryYear ?? query.year;
     if (yearFilter && yearFilter !== 'ALL') {
       const yr = Number(yearFilter);
       if (!Number.isNaN(yr)) {
-        filter.entryYear = yr;
+        requestedFilter.entryYear = yr;
       }
     }
     if (query.q?.trim()) {
       const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [
+      requestedFilter.$or = [
         { name: qRegex },
         { code: qRegex },
         { majorCode: qRegex },
@@ -149,6 +151,15 @@ export class ProgramsService {
         { entryCohortCode: qRegex },
       ];
     }
+
+    const hasScopeFilter = Object.keys(scopeFilter).length > 0;
+    const hasRequestedFilter = Object.keys(requestedFilter).length > 0;
+    const filter: Record<string, unknown> =
+      hasScopeFilter && hasRequestedFilter
+        ? { $and: [scopeFilter, requestedFilter] }
+        : hasScopeFilter
+          ? scopeFilter
+          : requestedFilter;
 
     const isPaginated = query.page !== undefined;
     if (isPaginated) {

@@ -31,6 +31,7 @@ import {
 } from '../auth/schemas/role-permission.schema';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
+import { ListRoleMembersQueryDto } from './dto/list-role-members-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto';
 
@@ -48,6 +49,30 @@ const ROLE_LEVEL_HIERARCHY: Record<string, 'ALL' | 'FACULTY' | 'MAJOR' | 'OWN'> 
 @Injectable()
 export class RolesService implements OnModuleInit {
   private readonly logger = new Logger(RolesService.name);
+
+  private getMemberScopeFilter(user?: AuthUser): Record<string, unknown> {
+    if (!user) {
+      return {};
+    }
+
+    const allScopeRoles = new Set([
+      'SYSTEM_ADMINISTRATOR',
+      'SCHOOL_LEADERSHIP',
+      'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+    ]);
+    if (user.roleCodes.some((roleCode) => allScopeRoles.has(roleCode))) {
+      return {};
+    }
+
+    const facultyScopeRoles = new Set([
+      'FACULTY_ADMINISTRATOR',
+      'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    ]);
+    if (user.roleCodes.some((roleCode) => facultyScopeRoles.has(roleCode))) {
+      return { facultyCodes: { $in: user.facultyCodes ?? [] } };
+    }
+    return { majorCodes: { $in: user.majorCodes ?? [] } };
+  }
 
   constructor(
     @InjectModel(RoleEntity.name)
@@ -332,7 +357,7 @@ export class RolesService implements OnModuleInit {
 
     // Aggregate user counts per role
     const userCounts = await this.userModel.aggregate<{ _id: string; count: number }>([
-      { $match: { role: { $in: roleCodes } } },
+      { $match: { role: { $in: roleCodes }, ...this.getMemberScopeFilter(user) } },
       { $group: { _id: '$role', count: { $sum: 1 } } },
     ]);
 
@@ -371,6 +396,59 @@ export class RolesService implements OnModuleInit {
         permissionCount,
       };
     });
+  }
+
+  async listRoleMembers(code: string, user: AuthUser, query: ListRoleMembersQueryDto = {}) {
+    const targetCode = code.trim().toUpperCase();
+    if (targetCode === 'SYSTEM_ADMINISTRATOR' || targetCode === 'STUDENT') {
+      throw new ForbiddenException('Không được phép xem thành viên của vai trò này.');
+    }
+
+    const role = await this.roleModel.findOne({ code: targetCode }).lean();
+    if (!role) {
+      throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
+    }
+
+    const filter: Record<string, unknown> = {
+      role: targetCode,
+      ...this.getMemberScopeFilter(user),
+    };
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const skip = (page - 1) * limit;
+    const [total, members] = await Promise.all([
+      this.userModel.countDocuments(filter).exec(),
+      this.userModel
+        .find(filter)
+        .sort({ name: 1 })
+        .skip(skip)
+        .limit(limit)
+        .select('institutionalCode name institutionalEmail facultyCodes majorCodes status')
+        .lean()
+        .exec(),
+    ]);
+
+    return {
+      items: members.map((member) => ({
+        id: member._id.toString(),
+        institutionalCode: member.institutionalCode,
+        name: member.name,
+        email: member.institutionalEmail,
+        facultyCodes: member.facultyCodes ?? [],
+        majorCodes: member.majorCodes ?? [],
+        status: member.status,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNextPage: page * limit < total,
+        hasPreviousPage: page > 1,
+      },
+      role: { code: role.code, name: role.name },
+    };
   }
 
   async getRoleByCode(code: string, user?: AuthUser) {

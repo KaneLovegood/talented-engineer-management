@@ -79,7 +79,63 @@ describe('SystemConfigService', () => {
     });
   });
 
+  describe('safe config responses', () => {
+    it('returns an allow-listed public config without SMTP or storage internals', async () => {
+      const config = {
+        logoStorageKey: 'system-assets/private-key.png',
+        shortName: 'KSTN',
+        smtpHost: 'smtp.example.edu.vn',
+        smtpPassword: 'super-secret',
+        systemName: 'IUH KSTN',
+      };
+      mockConfigModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(config) });
+
+      const result = await service.getPublicConfig();
+
+      expect(result).toEqual({ shortName: 'KSTN', systemName: 'IUH KSTN' });
+      expect(result).not.toHaveProperty('smtpPassword');
+      expect(result).not.toHaveProperty('smtpHost');
+      expect(result).not.toHaveProperty('logoStorageKey');
+    });
+
+    it('returns admin SMTP settings with a configured flag but never the password', async () => {
+      const config = {
+        shortName: 'KSTN',
+        smtpHost: 'smtp.example.edu.vn',
+        smtpPassword: 'super-secret',
+      };
+      mockConfigModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(config) });
+
+      const result = await service.getAdminConfig();
+
+      expect(result).toMatchObject({
+        shortName: 'KSTN',
+        smtpHost: 'smtp.example.edu.vn',
+        smtpPasswordConfigured: true,
+      });
+      expect(result).not.toHaveProperty('smtpPassword');
+    });
+  });
+
   describe('updateConfig', () => {
+    it('keeps the stored SMTP password when the update sends an empty value', async () => {
+      const config = {
+        save: jest.fn().mockResolvedValue(undefined),
+        smtpPassword: 'existing-secret',
+        systemName: 'Old Name',
+      };
+      mockConfigModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(config) });
+
+      const result = await service.updateConfig({
+        smtpPassword: '',
+        systemName: 'Updated Name',
+      });
+
+      expect(result.smtpPassword).toBe('existing-secret');
+      expect(result.systemName).toBe('Updated Name');
+      expect(config.save).toHaveBeenCalled();
+    });
+
     it('updates existing config and saves', async () => {
       const existingConfig: MockConfigDocument = {
         _id: 'config-1',

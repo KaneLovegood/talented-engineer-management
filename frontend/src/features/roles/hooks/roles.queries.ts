@@ -4,6 +4,7 @@ import {
   getRole,
   getUserEffectivePermissions,
   listPermissionsCatalog,
+  listRoleMembers,
   listRoles,
 } from '../api/roles.api';
 
@@ -14,6 +15,7 @@ export const rolesQueryKeys = {
   permissionsCatalog: () => [...rolesQueryKeys.all, 'permissionsCatalog'] as const,
   effectivePermissions: (userId: string) =>
     [...rolesQueryKeys.all, 'effectivePermissions', userId] as const,
+  members: (code: string, page: number) => [...rolesQueryKeys.all, 'members', code, page] as const,
 };
 
 export const rolesQueryOptions = () =>
@@ -27,6 +29,14 @@ export const roleDetailQueryOptions = (code: string) =>
   queryOptions({
     queryKey: rolesQueryKeys.detail(code),
     queryFn: () => getRole(code),
+    enabled: Boolean(code),
+    placeholderData: keepPreviousData,
+  });
+
+export const roleMembersQueryOptions = (code: string, page: number) =>
+  queryOptions({
+    queryKey: rolesQueryKeys.members(code, page),
+    queryFn: () => listRoleMembers(code, page),
     enabled: Boolean(code),
     placeholderData: keepPreviousData,
   });
