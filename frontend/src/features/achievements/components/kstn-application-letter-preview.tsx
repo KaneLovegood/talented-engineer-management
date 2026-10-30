@@ -1067,6 +1067,20 @@ export function KstnApplicationLetterPreview({
     );
   };
 
+  const getBlockLabel = (
+    block: NonNullable<ApplicationFormTemplateConfig['blocks']>[number],
+    labelKey: string,
+    fallback: string,
+  ) => {
+    const customLabel = block.labels?.[labelKey]?.trim();
+    if (customLabel) {
+      return customLabel;
+    }
+    return fallback;
+  };
+
+  const withColon = (label: string) => (label.trimEnd().endsWith(':') ? label : `${label}:`);
+
   const renderBlockHtml = (htmlContent?: string | null) => {
     if (!htmlContent) {
       return '';
@@ -1198,7 +1212,7 @@ export function KstnApplicationLetterPreview({
                   <div dangerouslySetInnerHTML={{ __html: renderBlockHtml(block.content) }} />
                   <div className="flex items-baseline gap-1">
                     <span className="shrink-0">
-                      Phòng Đào tạo; Khoa/Viện:{' '}
+                      {withColon(getBlockLabel(block, 'facultyName', 'Phòng Đào tạo; Khoa/Viện'))}{' '}
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.facultyName}
                       </strong>
@@ -1211,7 +1225,9 @@ export function KstnApplicationLetterPreview({
               {/* 5. CÁC TRƯỜNG THÔNG TIN SINH VIÊN BỐ CỤC CHUẨN GRID (KHÔNG BAO GIỜ BỊ RỚT DÒNG) */}
               {block.type === 'STUDENT_NAME' && (
                 <div className="flex items-baseline gap-1">
-                  <span className="shrink-0">Tôi tên là:</span>
+                  <span className="shrink-0">
+                    {withColon(getBlockLabel(block, 'fullName', 'Tôi tên là'))}
+                  </span>
                   {rawStudentData.fullName ? (
                     <strong className="font-bold text-slate-950">{rawStudentData.fullName}</strong>
                   ) : null}
@@ -1222,7 +1238,9 @@ export function KstnApplicationLetterPreview({
               {block.type === 'STUDENT_DOB_POB' && (
                 <div className="grid grid-cols-12 items-baseline gap-3">
                   <div className="col-span-6 flex items-baseline gap-1">
-                    <span className="shrink-0">Ngày tháng năm sinh:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'dateOfBirth', 'Ngày tháng năm sinh'))}
+                    </span>
                     {rawStudentData.dateOfBirth ? (
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.dateOfBirth}
@@ -1231,7 +1249,9 @@ export function KstnApplicationLetterPreview({
                     <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
                   <div className="col-span-6 flex items-baseline gap-1">
-                    <span className="shrink-0">Nơi sinh:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'placeOfBirth', 'Nơi sinh'))}
+                    </span>
                     {rawStudentData.placeOfBirth ? (
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.placeOfBirth}
@@ -1245,7 +1265,9 @@ export function KstnApplicationLetterPreview({
               {block.type === 'STUDENT_CODE_CLASS' && (
                 <div className="grid grid-cols-12 items-baseline gap-2.5">
                   <div className="col-span-5 flex items-baseline gap-1">
-                    <span className="shrink-0">Mã số sinh viên:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'studentCode', 'Mã số sinh viên'))}
+                    </span>
                     {rawStudentData.studentCode ? (
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.studentCode}
@@ -1254,7 +1276,9 @@ export function KstnApplicationLetterPreview({
                     <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
                   <div className="col-span-4 flex items-baseline gap-1">
-                    <span className="shrink-0">Lớp:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'className', 'Lớp'))}
+                    </span>
                     {rawStudentData.className ? (
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.className}
@@ -1263,7 +1287,9 @@ export function KstnApplicationLetterPreview({
                     <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
                   <div className="col-span-3 flex items-baseline gap-1">
-                    <span className="shrink-0">Khóa học:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'cohortCode', 'Khóa học'))}
+                    </span>
                     {rawStudentData.cohortCode ? (
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.cohortCode}
@@ -1277,7 +1303,9 @@ export function KstnApplicationLetterPreview({
               {block.type === 'STUDENT_MAJOR' && (
                 <div className="grid grid-cols-12 items-baseline gap-3">
                   <div className="col-span-6 flex items-baseline gap-1">
-                    <span className="shrink-0">Ngành:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'majorName', 'Ngành'))}
+                    </span>
                     {rawStudentData.majorName ? (
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.majorName}
@@ -1286,7 +1314,9 @@ export function KstnApplicationLetterPreview({
                     <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
                   <div className="col-span-6 flex items-baseline gap-1">
-                    <span className="shrink-0">Chuyên ngành:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'specialization', 'Chuyên ngành'))}
+                    </span>
                     {rawStudentData.specialization ? (
                       <strong className="font-bold text-slate-950">
                         {rawStudentData.specialization}
@@ -1299,7 +1329,9 @@ export function KstnApplicationLetterPreview({
 
               {block.type === 'STUDENT_FACULTY' && (
                 <div className="flex items-baseline gap-1">
-                  <span className="shrink-0">Khoa/Viện:</span>
+                  <span className="shrink-0">
+                    {withColon(getBlockLabel(block, 'facultyName', 'Khoa/Viện'))}
+                  </span>
                   {rawStudentData.facultyName ? (
                     <strong className="font-bold text-slate-950">
                       {rawStudentData.facultyName}
@@ -1311,7 +1343,9 @@ export function KstnApplicationLetterPreview({
 
               {block.type === 'STUDENT_PHONE' && (
                 <div className="flex items-baseline gap-1">
-                  <span className="shrink-0">Điện thoại liên hệ:</span>
+                  <span className="shrink-0">
+                    {withColon(getBlockLabel(block, 'phone', 'Điện thoại liên hệ'))}
+                  </span>
                   {rawStudentData.phone ? (
                     <strong className="font-bold text-slate-950">{rawStudentData.phone}</strong>
                   ) : null}
@@ -1391,11 +1425,21 @@ export function KstnApplicationLetterPreview({
 
               {/* 6. TỪNG DÒNG THÀNH TÍCH TÁCH RIÊNG */}
               {block.type === 'ACHIEVEMENT_ACADEMIC' &&
-                renderConfiguredCriterionList(block, 'Kết quả học tập', false)}
+                renderConfiguredCriterionList(
+                  block,
+                  getBlockLabel(block, 'academicResult', 'Kết quả học tập'),
+                  false,
+                )}
               {block.type === 'ACHIEVEMENT_ACADEMIC' &&
-                !renderConfiguredCriterionList(block, 'Kết quả học tập', false) && (
+                !renderConfiguredCriterionList(
+                  block,
+                  getBlockLabel(block, 'academicResult', 'Kết quả học tập'),
+                  false,
+                ) && (
                   <div className="flex items-baseline gap-1">
-                    <span className="shrink-0">Kết quả học tập:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'academicResult', 'Kết quả học tập'))}
+                    </span>
                     {studentVariables.academicResult ? (
                       <strong className="font-bold text-slate-950">
                         {studentVariables.academicResult}
@@ -1406,11 +1450,21 @@ export function KstnApplicationLetterPreview({
                 )}
 
               {block.type === 'ACHIEVEMENT_LANGUAGE' &&
-                renderConfiguredCriterionList(block, 'Chứng chỉ ngoại ngữ', false)}
+                renderConfiguredCriterionList(
+                  block,
+                  getBlockLabel(block, 'languageResult', 'Chứng chỉ ngoại ngữ'),
+                  false,
+                )}
               {block.type === 'ACHIEVEMENT_LANGUAGE' &&
-                !renderConfiguredCriterionList(block, 'Chứng chỉ ngoại ngữ', false) && (
+                !renderConfiguredCriterionList(
+                  block,
+                  getBlockLabel(block, 'languageResult', 'Chứng chỉ ngoại ngữ'),
+                  false,
+                ) && (
                   <div className="flex items-baseline gap-1">
-                    <span className="shrink-0">Chứng chỉ ngoại ngữ:</span>
+                    <span className="shrink-0">
+                      {withColon(getBlockLabel(block, 'languageResult', 'Chứng chỉ ngoại ngữ'))}
+                    </span>
                     {studentVariables.languageResult ? (
                       <strong className="font-bold text-slate-950">
                         {studentVariables.languageResult}
@@ -1421,11 +1475,23 @@ export function KstnApplicationLetterPreview({
                 )}
 
               {block.type === 'ACHIEVEMENT_TRAINING' &&
-                renderConfiguredCriterionList(block, 'Kết quả rèn luyện sinh viên', false)}
+                renderConfiguredCriterionList(
+                  block,
+                  getBlockLabel(block, 'trainingResult', 'Kết quả rèn luyện sinh viên'),
+                  false,
+                )}
               {block.type === 'ACHIEVEMENT_TRAINING' &&
-                !renderConfiguredCriterionList(block, 'Kết quả rèn luyện sinh viên', false) && (
+                !renderConfiguredCriterionList(
+                  block,
+                  getBlockLabel(block, 'trainingResult', 'Kết quả rèn luyện sinh viên'),
+                  false,
+                ) && (
                   <div className="flex items-baseline gap-1">
-                    <span className="shrink-0">Kết quả rèn luyện sinh viên:</span>
+                    <span className="shrink-0">
+                      {withColon(
+                        getBlockLabel(block, 'trainingResult', 'Kết quả rèn luyện sinh viên'),
+                      )}
+                    </span>
                     {studentVariables.trainingResult ? (
                       <strong className="font-bold text-slate-950">
                         {studentVariables.trainingResult}
@@ -1438,21 +1504,23 @@ export function KstnApplicationLetterPreview({
               {block.type === 'ACHIEVEMENT_RESEARCH' &&
                 renderConfiguredCriterionList(
                   block,
-                  'Thành tích học thuật, nghiên cứu',
+                  getBlockLabel(block, 'researchResult', 'Thành tích học thuật, nghiên cứu'),
                   false,
                   true,
                 )}
               {block.type === 'ACHIEVEMENT_RESEARCH' &&
                 !renderConfiguredCriterionList(
                   block,
-                  'Thành tích học thuật, nghiên cứu',
+                  getBlockLabel(block, 'researchResult', 'Thành tích học thuật, nghiên cứu'),
                   false,
                   true,
                 ) &&
                 (studentVariables.researchResult ? (
                   <div className="leading-relaxed">
                     <span className="font-normal text-slate-900">
-                      Thành tích học thuật, nghiên cứu:{' '}
+                      {withColon(
+                        getBlockLabel(block, 'researchResult', 'Thành tích học thuật, nghiên cứu'),
+                      )}{' '}
                     </span>
                     <strong className="font-bold text-slate-950">
                       {studentVariables.researchResult}
@@ -1460,7 +1528,11 @@ export function KstnApplicationLetterPreview({
                   </div>
                 ) : (
                   <div className="flex items-baseline gap-1">
-                    <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+                    <span className="shrink-0">
+                      {withColon(
+                        getBlockLabel(block, 'researchResult', 'Thành tích học thuật, nghiên cứu'),
+                      )}
+                    </span>
                     <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
                 ))}

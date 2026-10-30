@@ -42,6 +42,8 @@ export interface CanvasDocumentBlock {
   style: CanvasBlockStyle;
   content?: string;
   subContent?: string;
+  /** Custom text labels for structured default blocks (student fields and achievements). */
+  labels?: Record<string, string>;
   // Cho loại TWO_COLUMNS / SIGNATURE
   leftTitle?: string;
   leftContent?: string;
