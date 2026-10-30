@@ -8,6 +8,10 @@ import {
 } from '@/features/admission-cycles/types/application-form-template.types';
 import { criterionPlaceholder } from '@/features/scoring/components/scoring-criteria/canvas/lib/criterion-assign';
 import type { BlockRenderCtx } from '@/features/scoring/components/scoring-criteria/canvas/ui/block-render-ctx';
+import {
+  EditableBlockLabel,
+  getBlockLabel,
+} from '@/features/scoring/components/scoring-criteria/canvas/ui/editable-block-label';
 import { RichEditableBlock } from '@/features/scoring/components/scoring-criteria/canvas/ui/rich-editable-block';
 
 // Khối thành tích (4 chuẩn + tùy chỉnh), tách từ application-form-canvas.tsx.
@@ -21,6 +25,10 @@ export function CanvasAchievementBlocks({
   const { criteriaMode, isPreviewWithSample } = ctx;
   const assignedSample = ctx.getAssignedSample(block.id);
   const criterionHighlight = ctx.getHighlight(block.id);
+  const academicLabel = getBlockLabel(block, 'academicResult', 'Kết quả học tập');
+  const languageLabel = getBlockLabel(block, 'languageResult', 'Chứng chỉ ngoại ngữ');
+  const trainingLabel = getBlockLabel(block, 'trainingResult', 'Kết quả rèn luyện sinh viên');
+  const researchLabel = getBlockLabel(block, 'researchResult', 'Thành tích học thuật, nghiên cứu');
 
   return (
     <>
@@ -30,7 +38,7 @@ export function CanvasAchievementBlocks({
         criteriaMode &&
         assignedSample.length > 0 && (
           <ApplicationFormCriterionList
-            sectionLabel="Kết quả học tập"
+            sectionLabel={academicLabel}
             items={assignedSample}
             showItemTitles={assignedSample.length > 1}
             hiddenFieldLabels={block.hiddenFieldLabels}
@@ -42,7 +50,13 @@ export function CanvasAchievementBlocks({
             className={`flex items-baseline gap-1 ${criterionHighlight}`}
             {...ctx.getDropProps(block.id)}
           >
-            <span className="shrink-0">Kết quả học tập:</span>
+            <EditableBlockLabel
+              block={block}
+              ctx={ctx}
+              fallback="Kết quả học tập:"
+              labelKey="academicResult"
+              className="shrink-0"
+            />
             {criteriaMode && !isPreviewWithSample && ctx.renderAssignedChips(block.id)}
             {isPreviewWithSample && !criteriaMode && (
               <strong className="font-bold text-slate-950">
@@ -58,7 +72,7 @@ export function CanvasAchievementBlocks({
         criteriaMode &&
         assignedSample.length > 0 && (
           <ApplicationFormCriterionList
-            sectionLabel="Chứng chỉ ngoại ngữ"
+            sectionLabel={languageLabel}
             items={assignedSample}
             showItemTitles={assignedSample.length > 1}
             hiddenFieldLabels={block.hiddenFieldLabels}
@@ -70,7 +84,13 @@ export function CanvasAchievementBlocks({
             className={`flex items-baseline gap-1 ${criterionHighlight}`}
             {...ctx.getDropProps(block.id)}
           >
-            <span className="shrink-0">Chứng chỉ ngoại ngữ:</span>
+            <EditableBlockLabel
+              block={block}
+              ctx={ctx}
+              fallback="Chứng chỉ ngoại ngữ:"
+              labelKey="languageResult"
+              className="shrink-0"
+            />
             {criteriaMode && !isPreviewWithSample && ctx.renderAssignedChips(block.id)}
             {isPreviewWithSample && !criteriaMode && (
               <strong className="font-bold text-slate-950">
@@ -86,7 +106,7 @@ export function CanvasAchievementBlocks({
         criteriaMode &&
         assignedSample.length > 0 && (
           <ApplicationFormCriterionList
-            sectionLabel="Kết quả rèn luyện sinh viên"
+            sectionLabel={trainingLabel}
             items={assignedSample}
             showItemTitles={assignedSample.length > 1}
             hiddenFieldLabels={block.hiddenFieldLabels}
@@ -98,7 +118,13 @@ export function CanvasAchievementBlocks({
             className={`flex items-baseline gap-1 ${criterionHighlight}`}
             {...ctx.getDropProps(block.id)}
           >
-            <span className="shrink-0">Kết quả rèn luyện sinh viên:</span>
+            <EditableBlockLabel
+              block={block}
+              ctx={ctx}
+              fallback="Kết quả rèn luyện sinh viên:"
+              labelKey="trainingResult"
+              className="shrink-0"
+            />
             {criteriaMode && !isPreviewWithSample && ctx.renderAssignedChips(block.id)}
             {isPreviewWithSample && !criteriaMode && (
               <strong className="font-bold text-slate-950">
@@ -115,7 +141,7 @@ export function CanvasAchievementBlocks({
             criteriaMode ? (
               assignedSample.length > 0 ? (
                 <ApplicationFormCriterionList
-                  sectionLabel="Thành tích học thuật, nghiên cứu"
+                  sectionLabel={researchLabel}
                   items={assignedSample}
                   showItemTitles={false}
                   inline
@@ -123,13 +149,19 @@ export function CanvasAchievementBlocks({
                 />
               ) : (
                 <div className="flex items-baseline gap-1">
-                  <span>Thành tích học thuật, nghiên cứu:</span>
+                  <span>
+                    {researchLabel}
+                    {!researchLabel.trimEnd().endsWith(':') && ':'}
+                  </span>
                   <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-500" />
                 </div>
               )
             ) : (
               <div className="flex items-baseline gap-1">
-                <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+                <span className="shrink-0">
+                  {researchLabel}
+                  {!researchLabel.trimEnd().endsWith(':') && ':'}
+                </span>
                 <strong className="font-bold text-slate-950">
                   {SAMPLE_STUDENT_DATA.researchResult}
                 </strong>
@@ -141,7 +173,13 @@ export function CanvasAchievementBlocks({
               className={`flex items-baseline gap-1 ${criterionHighlight}`}
               {...ctx.getDropProps(block.id)}
             >
-              <span className="shrink-0">Thành tích học thuật, nghiên cứu:</span>
+              <EditableBlockLabel
+                block={block}
+                ctx={ctx}
+                fallback="Thành tích học thuật, nghiên cứu:"
+                labelKey="researchResult"
+                className="shrink-0"
+              />
               {criteriaMode && ctx.renderAssignedChips(block.id)}
               <span className="min-w-[50px] flex-1 border-b border-dotted border-slate-500" />
             </div>

@@ -351,17 +351,13 @@ function EvaluationCriteriaManageView({
     isPartial?: boolean,
     diff?: Partial<CriterionInput>,
   ) {
-    try {
-      await saveMutation.mutateAsync({ id, input, isPartial, diff });
-      setEditing(null);
-      setShowForm(false);
-      notification.success(id ? 'Đã cập nhật tiêu chí.' : 'Đã thêm tiêu chí.');
-      await queryClient.invalidateQueries({
-        queryKey: scoringQueryKeys.versions(selectedRuleSetId),
-      });
-    } catch (error) {
-      throw new Error(scoringErrorMessage(error), { cause: error });
-    }
+    await saveMutation.mutateAsync({ id, input, isPartial, diff });
+    setEditing(null);
+    setShowForm(false);
+    notification.success(id ? 'Đã cập nhật tiêu chí.' : 'Đã thêm tiêu chí.');
+    await queryClient.invalidateQueries({
+      queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+    });
   }
 
   async function remove(id: string) {
