@@ -118,36 +118,28 @@ export function AchievementSuggestionList({
   return (
     <div className="w-full max-w-full min-w-0 space-y-3">
       {/* Suggestions Header toolbar */}
-      <div className="flex w-full items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="inline-flex items-center rounded-full border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-            {matchingAchievements.length} khả dụng
-          </span>
-        </div>
-
-        {!disabled && (
-          <div className="flex items-center gap-1.5">
-            {onPickFromWarehouse && (
-              <button
-                type="button"
-                onClick={onPickFromWarehouse}
-                className="shadow-3xs inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 hover:text-blue-800 active:scale-95"
-              >
-                <Archive className="size-3.5" />
-                <span>Chọn từ kho</span>
-              </button>
-            )}
+      {!disabled && (
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 border-b border-slate-100 pb-2.5">
+          {onPickFromWarehouse && (
             <button
               type="button"
-              onClick={onDeclareNew}
-              className="shadow-3xs inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 hover:text-blue-800 active:scale-95"
+              onClick={onPickFromWarehouse}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:outline-none active:scale-95"
             >
-              <Plus className="size-3.5" />
-              <span>Khai báo mới</span>
+              <Archive className="size-3.5 text-slate-500" />
+              <span>Chọn từ kho</span>
             </button>
-          </div>
-        )}
-      </div>
+          )}
+          <button
+            type="button"
+            onClick={onDeclareNew}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:outline-none active:scale-95 active:bg-blue-800"
+          >
+            <Plus className="size-3.5" strokeWidth={2.5} />
+            <span>Khai báo mới</span>
+          </button>
+        </div>
+      )}
 
       {/* Suggestion Cards list */}
       <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-2.5">

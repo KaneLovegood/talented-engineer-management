@@ -41,22 +41,24 @@ export function CriterionEmptyState({
         </p>
       </div>
       {!disabled && (
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:w-auto">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 sm:w-auto">
           {onPickFromWarehouse && (
             <button
               type="button"
               onClick={onPickFromWarehouse}
-              className="shadow-3xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 active:scale-95"
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:outline-none active:scale-95"
             >
-              <Archive className="size-3.5" /> Chọn từ kho
+              <Archive className="size-3.5 text-slate-500" />
+              <span>Chọn từ kho</span>
             </button>
           )}
           <button
             type="button"
             onClick={onDeclareNew}
-            className="bg-accent hover:bg-accent-strong shadow-3xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95"
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:outline-none active:scale-95 active:bg-blue-800"
           >
-            <Plus className="size-3.5" /> Khai báo mới
+            <Plus className="size-3.5" strokeWidth={2.5} />
+            <span>Khai báo mới</span>
           </button>
         </div>
       )}

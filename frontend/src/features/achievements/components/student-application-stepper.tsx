@@ -317,6 +317,7 @@ export function StudentApplicationStepper({
                 isViewingSubmitted={data.isViewingSubmitted}
                 lastSavedAt={lastSavedAt}
                 message={message}
+                missingMandatoryCriteria={data.missingMandatory}
                 onCollapseAllCriteria={() => setExpandedCriteria({})}
                 onEditSubmitted={() => {
                   setEditingSubmitted(true);
@@ -413,6 +414,7 @@ export function StudentApplicationStepper({
                 isSupplementMode={data.isSupplementMode}
                 isViewingSubmitted={data.isViewingSubmitted}
                 lastSavedAt={lastSavedAt}
+                missingMandatoryCriteria={data.missingMandatory}
                 onNext={submit.handleNext}
                 onSave={() => mutations.saveDraftMutation.mutate()}
                 onSelectStep={(nextStep) => {

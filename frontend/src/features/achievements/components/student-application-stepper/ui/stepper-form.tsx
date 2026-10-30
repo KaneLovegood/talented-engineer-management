@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Check, Pencil } from 'lucide-react';
+import { AlertCircle, Check, ChevronsDownUp, ChevronsUpDown, Pencil } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -11,13 +11,17 @@ import {
 } from '@/features/achievements/components/application-form-fields';
 import {
   scrollToStepperTop,
-  STEP_LABEL_BY_ID,
   STEP_LABELS,
-  STEP_NUMBER_BY_ID,
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
 import type { SupplementGroup } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import type { ApplicationStep } from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
+import {
+  GoogleCriteriaChip,
+  GoogleNextStepTooltip,
+} from '@/features/achievements/components/student-application-stepper/ui/criteria-next-step-tooltip';
+import { StepperDraftBanner } from '@/features/achievements/components/student-application-stepper/ui/stepper-draft-banner';
 import { StudyPlanForm } from '@/features/achievements/components/study-plan-form';
+import type { ActiveCycleCriterion } from '@/features/achievements/types/achievement.types';
 
 interface StepperFormProps {
   application: any;
@@ -35,6 +39,7 @@ interface StepperFormProps {
   isViewingSubmitted: boolean;
   lastSavedAt: string | null;
   message: { error: boolean; text: string } | null;
+  missingMandatoryCriteria?: Array<Pick<ActiveCycleCriterion, 'code' | 'name'>>;
   onCollapseAllCriteria: () => void;
   onEditSubmitted: () => void;
   onExpandAllCriteria: () => void;
@@ -73,6 +78,7 @@ export function StepperForm({
   isViewingSubmitted,
   lastSavedAt,
   message,
+  missingMandatoryCriteria,
   onCollapseAllCriteria,
   onEditSubmitted,
   onExpandAllCriteria,
@@ -123,47 +129,56 @@ export function StepperForm({
               const stepNum = idx + 1;
               const isActive = step === stepNum;
               const isCompleted = step > stepNum || submitted;
-              return (
-                <li key={label} className="min-w-0">
-                  <button
-                    type="button"
-                    disabled={!submitted && stepNum > step && !isCompleted}
-                    onClick={() => {
-                      if (submitted || stepNum < step) {
-                        onSelectStep(stepNum as ApplicationStep);
-                        scrollToStepperTop();
-                      }
-                    }}
-                    className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+              const isBlockedNext =
+                step === 2 && stepNum === 3 && (missingMandatoryCriteria?.length ?? 0) > 0;
+
+              const stepContent = (
+                <button
+                  type="button"
+                  disabled={!submitted && stepNum > step && !isCompleted}
+                  onClick={() => {
+                    if (submitted || stepNum < step) {
+                      onSelectStep(stepNum as ApplicationStep);
+                      scrollToStepperTop();
+                    }
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+                    isActive
+                      ? 'shadow-3xs border-accent bg-accent-soft text-accent ring-accent/30 ring-1'
+                      : isCompleted
+                        ? 'cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                        : 'cursor-not-allowed border-slate-100 bg-slate-50/50 text-slate-400'
+                  }`}
+                >
+                  <span
+                    className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
                       isActive
-                        ? 'shadow-3xs border-accent bg-accent-soft text-accent ring-accent/30 ring-1'
+                        ? 'bg-accent text-white'
                         : isCompleted
-                          ? 'cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                          : 'cursor-not-allowed border-slate-100 bg-slate-50/50 text-slate-400'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-500'
                     }`}
                   >
-                    <span
-                      className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                        isActive
-                          ? 'bg-accent text-white'
-                          : isCompleted
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-200 text-slate-500'
-                      }`}
-                    >
-                      {isCompleted && !isActive ? '✓' : stepNum}
+                    {isCompleted && !isActive ? '✓' : stepNum}
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate text-[11px] font-bold">{label}</span>
+                    <span className="block text-[9px] text-slate-400 uppercase">
+                      {isActive ? 'Đang thực hiện' : isCompleted ? 'Hoàn thành' : `Bước ${stepNum}`}
                     </span>
-                    <div className="min-w-0">
-                      <span className="block truncate text-[11px] font-bold">{label}</span>
-                      <span className="block text-[9px] text-slate-400 uppercase">
-                        {isActive
-                          ? 'Đang thực hiện'
-                          : isCompleted
-                            ? 'Hoàn thành'
-                            : `Bước ${stepNum}`}
-                      </span>
-                    </div>
-                  </button>
+                  </div>
+                </button>
+              );
+
+              return (
+                <li key={label} className="min-w-0">
+                  {isBlockedNext && missingMandatoryCriteria ? (
+                    <GoogleNextStepTooltip missingCriteria={missingMandatoryCriteria} side="bottom">
+                      {stepContent}
+                    </GoogleNextStepTooltip>
+                  ) : (
+                    stepContent
+                  )}
                 </li>
               );
             })}
@@ -279,54 +294,12 @@ export function StepperForm({
         (!isViewingSubmitted || editingSubmitted) &&
         application?.status === 'DRAFT' &&
         (application?.currentStepId || lastSavedAt) && (
-          <div
-            role="region"
-            aria-label="Thông tin bản nháp hồ sơ"
-            className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-blue-900 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div>
-              <p className="font-bold text-blue-950">
-                Hồ sơ Kỹ sư tài năng — Bạn đang thực hiện hồ sơ này
-              </p>
-              <p className="mt-1 text-blue-800">
-                Đang làm tới:{' '}
-                <strong className="font-semibold text-blue-950">
-                  {application.currentStepId
-                    ? (STEP_LABEL_BY_ID[application.currentStepId] ?? STEP_LABELS[step - 1])
-                    : STEP_LABELS[step - 1]}
-                </strong>
-                {lastSavedAt && (
-                  <span className="ml-2 text-blue-700">
-                    • Lưu lần cuối:{' '}
-                    <strong className="font-semibold text-blue-900">
-                      {new Intl.DateTimeFormat('vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        day: '2-digit',
-                        month: '2-digit',
-                      }).format(new Date(lastSavedAt))}
-                    </strong>
-                  </span>
-                )}
-              </p>
-            </div>
-            {application.currentStepId &&
-              STEP_NUMBER_BY_ID[application.currentStepId] &&
-              STEP_NUMBER_BY_ID[application.currentStepId] !== step && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    onResumeStep(STEP_NUMBER_BY_ID[application.currentStepId!]);
-                    scrollToStepperTop();
-                  }}
-                  className="shrink-0 cursor-pointer border-blue-300 bg-white font-semibold text-blue-800 hover:bg-blue-100"
-                >
-                  Tiếp tục hồ sơ ({STEP_LABEL_BY_ID[application.currentStepId]})
-                </Button>
-              )}
-          </div>
+          <StepperDraftBanner
+            application={application}
+            lastSavedAt={lastSavedAt}
+            onResumeStep={onResumeStep}
+            step={step}
+          />
         )}
 
       {cycleClosed && (
@@ -386,12 +359,6 @@ export function StepperForm({
         </div>
       )}
 
-      {message?.error && (
-        <div role="alert" className="bg-danger-soft text-danger rounded-lg p-3 text-sm">
-          {message.text}
-        </div>
-      )}
-
       {/* BƯỚC 1: Đơn xin xét tuyển */}
       {(!isViewingSubmitted || editingSubmitted) && step === 1 && (
         <ApplicationFormFields
@@ -409,43 +376,51 @@ export function StepperForm({
       {(!isViewingSubmitted || editingSubmitted) && step === 2 && (
         <div className="space-y-4">
           {/* Header count & Expand/Collapse toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-slate-500">
-                Danh sách {applicationCriteria.length} tiêu chí xét tuyển:
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 sm:text-base">
+                <span className="hidden sm:inline">
+                  Danh sách {applicationCriteria.length} tiêu chí xét tuyển:
+                </span>
+                <span className="sm:hidden">Tiêu chí xét tuyển:</span>
+              </h3>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                   allDeclared
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                    : 'border-blue-200/80 bg-blue-50 text-blue-700'
                 }`}
               >
                 {allDeclared && <Check className="size-3" strokeWidth={3} />}
                 Đã khai báo {declaredCount}/{applicationCriteria.length}
               </span>
+
+              {missingMandatoryCriteria && missingMandatoryCriteria.length > 0 && (
+                <GoogleCriteriaChip missingCriteria={missingMandatoryCriteria} />
+              )}
             </div>
-            <div className="flex items-center gap-1.5">
-              <Button
+
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:ml-0">
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 onClick={onExpandAllCriteria}
-                className="h-7 border-slate-200 px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:outline-none active:scale-95"
+                title="Mở rộng tất cả các tiêu chí"
               >
-                <span className="sm:hidden">Mở rộng</span>
+                <ChevronsUpDown className="size-3.5 text-slate-500" />
                 <span className="hidden sm:inline">Mở rộng tất cả</span>
-              </Button>
-              <Button
+                <span className="sm:hidden">Mở rộng</span>
+              </button>
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 onClick={onCollapseAllCriteria}
-                className="h-7 border-slate-200 px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:outline-none active:scale-95"
+                title="Thu gọn tất cả các tiêu chí"
               >
-                <span className="sm:hidden">Thu gọn</span>
+                <ChevronsDownUp className="size-3.5 text-slate-500" />
                 <span className="hidden sm:inline">Thu gọn tất cả</span>
-              </Button>
+                <span className="sm:hidden">Thu gọn</span>
+              </button>
             </div>
           </div>
 
