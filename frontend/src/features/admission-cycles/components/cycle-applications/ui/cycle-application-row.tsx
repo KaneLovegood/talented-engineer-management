@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   statusClassNames,
   statusDisplayNames,
@@ -319,16 +320,30 @@ export function CycleApplicationRow({
             />
           )}
 
+          <SimpleTooltip content="Xem chi tiết hồ sơ">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(`/dashboard/admission-cycles/${cycleId}/applications/${app.id}`);
+              }}
+              title="Xem chi tiết hồ sơ"
+              aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
+              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+            >
+              <Eye className="size-4" />
+            </button>
+          </SimpleTooltip>
+
           <DropdownMenu>
             <DropdownMenuTrigger
               type="button"
               onClick={(e) => e.stopPropagation()}
-              title="Thao tác"
-              aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
-              className="border-line bg-surface text-fg-muted hover:text-accent hover:border-accent-line hover:bg-surface-2 focus-visible:ring-ring data-[popup-open]:bg-surface-2 data-[popup-open]:text-accent data-[state=open]:bg-surface-2 data-[state=open]:text-accent inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium shadow-2xs transition-colors"
+              title="Thao tác khác"
+              aria-label={`Thao tác khác với hồ sơ ${app.studentName || ''}`}
+              className="hover:text-accent data-[popup-open]:text-accent data-[state=open]:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[popup-open]:bg-slate-100 data-[state=open]:bg-slate-100"
             >
-              <span>Thao tác</span>
-              <MoreVertical className="size-3.5 opacity-70" />
+              <MoreVertical className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-56">
               {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (

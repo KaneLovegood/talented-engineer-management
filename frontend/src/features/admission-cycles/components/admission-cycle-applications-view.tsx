@@ -33,7 +33,6 @@ import {
 import { CycleApplicationsModals } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-modals';
 import { CycleApplicationsTable } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-table';
 import { CycleEvaluationOverlay } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-evaluation-overlay';
-import { CycleResultsSummary } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-results-summary';
 import { RemindUnsubmittedModal } from '@/features/admission-cycles/components/remind-unsubmitted-modal';
 import {
   admissionCycleQueryKeys,
@@ -292,14 +291,6 @@ export function AdmissionCycleApplicationsView() {
           proposalDetail={proposalDetail}
           proposalStatus={proposalStatus}
           onEndCycle={() => setIsEndModalOpen(true)}
-        />
-
-        <CycleResultsSummary
-          summary={endSummaryQuery.data}
-          isEnded={isCycleEnded}
-          isLoading={endSummaryQuery.isPending}
-          isError={endSummaryQuery.isError}
-          onRetry={() => void endSummaryQuery.refetch()}
         />
 
         <ApplicationsFilterCard

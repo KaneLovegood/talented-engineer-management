@@ -272,15 +272,30 @@ export function ApplicationsTableRow({
       )}
 
       {/* Thao tác */}
-      <td className="px-4 py-3.5 text-center whitespace-nowrap">
-        <div className="flex justify-center">
+      <td
+        className="px-4 py-3.5 text-center whitespace-nowrap"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-center gap-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDetail(app);
+            }}
+            title="Xem chi tiết hồ sơ"
+            aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
+            className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+          >
+            <Eye className="size-4" />
+          </button>
           <DropdownMenu>
             <DropdownMenuTrigger
               type="button"
               onClick={(e) => e.stopPropagation()}
-              title="Thao tác"
-              aria-label={`Thao tác với hồ sơ ${app.studentName || ''}`}
-              className="text-accent hover:bg-accent/5 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors data-[state=open]:bg-slate-100"
+              title="Thao tác khác"
+              aria-label={`Thao tác khác với hồ sơ ${app.studentName || ''}`}
+              className="hover:text-accent data-[popup-open]:text-accent data-[state=open]:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[popup-open]:bg-slate-100 data-[state=open]:bg-slate-100"
             >
               <MoreVertical className="size-4" />
             </DropdownMenuTrigger>
