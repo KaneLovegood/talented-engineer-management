@@ -25,6 +25,8 @@ import { type AuthUserDocument, AuthUserEntity } from './schemas/auth-user.schem
 import { type StudentDocument, StudentEntity } from './schemas/student.schema';
 
 const OTP_ATTEMPT_LIMIT = 5;
+const NEUTRAL_FORGOT_PASSWORD_MESSAGE =
+  'Nếu thông tin chính xác, mã xác nhận OTP đã được gửi về email của bạn.';
 
 @Injectable()
 export class ForgotPasswordService {
@@ -40,10 +42,11 @@ export class ForgotPasswordService {
 
   async verifyStudentAndSendOtp(
     dto: VerifyStudentForgotPasswordDto,
-  ): Promise<{ email: string; resetToken: string }> {
+  ): Promise<{ email: string; message: string; resetToken: string }> {
     const rawStudentCode = dto.studentCode.trim();
     const normalizedCode = rawStudentCode.toLowerCase();
     const normalizedEmail = dto.email.trim().toLowerCase();
+    const inputName = this.normalizeName(dto.fullName);
 
     let user = await this.authUserModel
       .findOne({ institutionalCode: normalizedCode })
@@ -67,24 +70,33 @@ export class ForgotPasswordService {
       studentProfile = await this.studentModel.findOne({ accountId: user._id.toString() }).exec();
     }
 
-    if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản sinh viên với thông tin đã cung cấp.');
-    }
-
-    if (user.status === 'DISABLED') {
-      throw new BadRequestException('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.');
-    }
-
-    if (user.institutionalEmail.trim().toLowerCase() !== normalizedEmail) {
-      throw new BadRequestException('Email không khớp với thông tin đã đăng ký trên hệ thống.');
-    }
-
-    const inputName = this.normalizeName(dto.fullName);
-    const userName = this.normalizeName(user.name);
+    const userName = user ? this.normalizeName(user.name) : '';
     const profileName = studentProfile ? this.normalizeName(studentProfile.fullName) : '';
+    const nameMatches = userName === inputName || profileName === inputName;
+    const emailMatches = user && user.institutionalEmail.trim().toLowerCase() === normalizedEmail;
+    const isValid = Boolean(user && user.status !== 'DISABLED' && emailMatches && nameMatches);
 
-    if (userName !== inputName && profileName !== inputName) {
-      throw new BadRequestException('Họ và tên không khớp với thông tin đã đăng ký trên hệ thống.');
+    const resetToken = randomBytes(32).toString('base64url');
+
+    // Anti User Enumeration: return neutral response even when info does not match
+    if (!isValid || !user) {
+      const dummyOtpHash = await hash(randomBytes(32).toString('hex'), 12);
+      const dummyPending: PendingForgotPassword = {
+        attempts: 0,
+        createdAt: Date.now(),
+        email: normalizedEmail,
+        fullName: dto.fullName.trim(),
+        otpHash: dummyOtpHash,
+        studentCode: normalizedCode,
+        userId: '',
+        verified: false,
+      };
+      await this.store.createPending(resetToken, dummyPending, 300);
+      return {
+        email: normalizedEmail,
+        message: NEUTRAL_FORGOT_PASSWORD_MESSAGE,
+        resetToken,
+      };
     }
 
     if (!(await this.store.reserveHourlyEmail(normalizedCode))) {
@@ -94,7 +106,6 @@ export class ForgotPasswordService {
       );
     }
 
-    const resetToken = randomBytes(32).toString('base64url');
     const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
     const otpHash = await hash(otp, 12);
 
@@ -132,6 +143,7 @@ export class ForgotPasswordService {
 
     return {
       email: user.institutionalEmail,
+      message: NEUTRAL_FORGOT_PASSWORD_MESSAGE,
       resetToken,
     };
   }
@@ -150,6 +162,19 @@ export class ForgotPasswordService {
       return { resetToken: dto.resetToken, success: true };
     }
 
+    if (!pending.userId) {
+      const attempts = await this.store.incrementAttempts(dto.resetToken);
+      if (attempts >= OTP_ATTEMPT_LIMIT) {
+        await this.store.deletePending(dto.resetToken);
+        throw new BadRequestException(
+          'Bạn đã nhập sai mã OTP quá 5 lần. Yêu cầu đặt lại mật khẩu đã bị hủy.',
+        );
+      }
+      throw new BadRequestException(
+        `Mã OTP không chính xác. Bạn còn ${OTP_ATTEMPT_LIMIT - attempts} lần thử.`,
+      );
+    }
+
     const isMatch = await compare(dto.otp, pending.otpHash);
     if (!isMatch) {
       const attempts = await this.store.incrementAttempts(dto.resetToken);
@@ -164,7 +189,8 @@ export class ForgotPasswordService {
       );
     }
 
-    await this.store.updatePending(dto.resetToken, { verified: true }, 900);
+    // One-time use: invalidates the OTP immediately so it cannot be reused
+    await this.store.updatePending(dto.resetToken, { otpHash: '', verified: true }, 900);
     return { resetToken: dto.resetToken, success: true };
   }
 
@@ -187,6 +213,10 @@ export class ForgotPasswordService {
         'Vui lòng đợi 60 giây trước khi yêu cầu gửi lại mã OTP mới.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
+    }
+
+    if (!pending.userId) {
+      return { success: true };
     }
 
     if (!(await this.store.reserveHourlyEmail(pending.studentCode))) {
@@ -228,7 +258,7 @@ export class ForgotPasswordService {
     }
 
     const pending = await this.store.getPending(dto.resetToken);
-    if (!pending?.verified) {
+    if (!pending?.verified || !pending.userId) {
       throw new BadRequestException(
         'Phiên đặt lại mật khẩu không hợp lệ hoặc chưa được xác thực OTP. Vui lòng thực hiện lại.',
       );
@@ -267,7 +297,7 @@ export class ForgotPasswordService {
       await nodemailer.createTransport(smtpUrl).sendMail({
         from: smtpFrom,
         html: `
-<div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; rounded: 12px; background: #ffffff;">
+<div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
   <h2 style="color: #1a428a; margin-top: 0;">Khôi phục mật khẩu KSTN IUH</h2>
   <p>Xin chào <strong>${this.escapeHtml(fullName)}</strong>,</p>
   <p>Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản sinh viên trên <strong>Hệ thống Quản lý Kỹ sư Tài năng (KSTN) - Trường Đại học Công nghiệp TP.HCM</strong>.</p>

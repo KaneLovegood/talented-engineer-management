@@ -38,6 +38,7 @@ export async function getPaginatedPrograms(
         cohort: params.cohort,
         facultyCode: params.facultyCode,
         limit: params.limit ?? 20,
+        majorCode: params.majorCode,
         page: params.page ?? 1,
         q: params.q,
         status: params.status,

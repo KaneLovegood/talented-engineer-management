@@ -15,9 +15,9 @@ export class StudentRegisterDto {
   fullName!: string;
 
   @IsString()
-  @Matches(/^\d+$/, { message: 'Student code must contain digits only.' })
-  @MinLength(2, { message: 'Student code must have at least 2 digits.' })
-  @MaxLength(32)
+  @Matches(/^\d{8}$/, {
+    message: 'Mã số sinh viên phải gồm đúng 8 chữ số (Ví dụ: 22684551).',
+  })
   studentCode!: string;
 
   /**
@@ -37,8 +37,8 @@ export class StudentRegisterDto {
   majorCode?: string;
 
   @IsString()
-  @Matches(/^(?:K)?[1-9]\d*$/i, {
-    message: 'Khóa sinh viên chỉ gồm chữ số (Ví dụ: 19 hoặc K19).',
+  @Matches(/^(?:K)?(1[6-9]|2[0-5])$/i, {
+    message: 'Khóa sinh viên không hợp lệ (Ví dụ: 19 hoặc K19, hợp lệ từ K16 đến K25).',
   })
   cohort!: string;
 
@@ -49,8 +49,8 @@ export class StudentRegisterDto {
   @IsOptional()
   @IsString()
   @IsEmail()
-  @Matches(/^[^@\s]+@student\.iuh\.edu\.vn$/i, {
-    message: 'Email must use the student.iuh.edu.vn domain.',
+  @Matches(/^[^@\s]+@(student|sv)\.iuh\.edu\.vn$/i, {
+    message: 'Email phải thuộc tên miền @student.iuh.edu.vn hoặc @sv.iuh.edu.vn.',
   })
   @MaxLength(254)
   institutionalEmail?: string;
@@ -59,8 +59,8 @@ export class StudentRegisterDto {
   @IsOptional()
   @IsString()
   @IsEmail()
-  @Matches(/^[^@\s]+@student\.iuh\.edu\.vn$/i, {
-    message: 'Email must use the student.iuh.edu.vn domain.',
+  @Matches(/^[^@\s]+@(student|sv)\.iuh\.edu\.vn$/i, {
+    message: 'Email phải thuộc tên miền @student.iuh.edu.vn hoặc @sv.iuh.edu.vn.',
   })
   @MaxLength(254)
   email?: string;

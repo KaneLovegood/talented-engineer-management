@@ -3,6 +3,7 @@ import type { RoleCode } from '@/features/auth/types/auth.types';
 export interface PagePermission {
   exact?: boolean;
   path: string;
+  requiredAnyPermissions?: readonly string[];
   requiredPermission?: string;
   roles?: readonly RoleCode[];
 }
@@ -50,7 +51,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/departments',
-    requiredPermission: 'FACULTY_READ',
+    requiredAnyPermissions: ['FACULTY_READ', 'MAJOR_READ'],
     roles: STAFF_ROLES,
   },
   {
@@ -203,7 +204,7 @@ export function canAccessDashboardPath(
   }
 
   // If no requiredPermission, authenticated staff can access
-  if (!permission.requiredPermission) {
+  if (!permission.requiredPermission && !permission.requiredAnyPermissions?.length) {
     return true;
   }
 
@@ -215,7 +216,14 @@ export function canAccessDashboardPath(
         userPermissions.includes('PROGRAM_APPROVE')
       );
     }
-    return userPermissions.includes(permission.requiredPermission);
+    if (permission.requiredAnyPermissions?.length) {
+      return permission.requiredAnyPermissions.some((required) =>
+        userPermissions.includes(required),
+      );
+    }
+    return Boolean(
+      permission.requiredPermission && userPermissions.includes(permission.requiredPermission),
+    );
   }
 
   return false;

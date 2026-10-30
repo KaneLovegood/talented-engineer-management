@@ -12,9 +12,16 @@ import type { SystemConfig } from '../../types/system-config.types';
 interface SmtpTabProps {
   formState: SystemConfig;
   onChange: (field: keyof SystemConfig, value: unknown) => void;
+  onPasswordDraftChange: (value: string) => void;
+  passwordDraft: string;
 }
 
-export function SmtpTab({ formState, onChange }: SmtpTabProps) {
+export function SmtpTab({
+  formState,
+  onChange,
+  onPasswordDraftChange,
+  passwordDraft,
+}: SmtpTabProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [testEmail, setTestEmail] = useState('');
   const [testResult, setTestResult] = useState<{ message: string; success: boolean } | null>(null);
@@ -111,9 +118,15 @@ export function SmtpTab({ formState, onChange }: SmtpTabProps) {
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
-                value={formState.smtpPassword ?? ''}
-                onChange={(e) => onChange('smtpPassword', e.target.value)}
-                placeholder="••••••••••••"
+                value={passwordDraft}
+                onChange={(e) => onPasswordDraftChange(e.target.value)}
+                placeholder={
+                  formState.smtpPasswordConfigured
+                    ? 'Đã cấu hình — nhập để thay đổi'
+                    : 'Chưa cấu hình'
+                }
+                autoComplete="new-password"
+                aria-describedby="smtp-password-help"
                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 pr-9 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
               <button
@@ -124,6 +137,11 @@ export function SmtpTab({ formState, onChange }: SmtpTabProps) {
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
+            <p id="smtp-password-help" className="mt-1.5 text-xs text-slate-600">
+              {formState.smtpPasswordConfigured
+                ? 'Mật khẩu hiện tại được bảo vệ và không hiển thị. Để trống nếu không muốn thay đổi.'
+                : 'Nhập mật khẩu ứng dụng; giá trị này không được trả về trình duyệt sau khi lưu.'}
+            </p>
           </div>
 
           <div>

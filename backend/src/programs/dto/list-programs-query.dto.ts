@@ -25,6 +25,10 @@ export class ListProgramsQueryDto {
 
   @IsOptional()
   @IsString()
+  majorCode?: string;
+
+  @IsOptional()
+  @IsString()
   status?: string;
 
   /** @deprecated Use `entryCohortCode` instead. Kept for backward compatibility. */

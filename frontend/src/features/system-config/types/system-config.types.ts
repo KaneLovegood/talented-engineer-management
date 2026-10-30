@@ -52,14 +52,17 @@ export interface SystemConfig {
   smtpPort?: number;
   smtpSecure?: boolean;
   smtpUser?: string;
-  smtpPassword?: string;
+  smtpPasswordConfigured?: boolean;
   smtpFromEmail?: string;
   smtpFromName?: string;
 
   updatedAt?: string;
 }
 
-export type UpdateSystemConfigInput = Partial<SystemConfig>;
+export type UpdateSystemConfigInput = Partial<SystemConfig> & {
+  /** Write-only credential. The API never returns this value. */
+  smtpPassword?: string;
+};
 
 export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   systemName: 'Hệ thống Quản lý Kỹ sư Tài năng - KSTN IUH',
@@ -151,7 +154,7 @@ Tài liệu hướng dẫn nghiệp vụ dành cho Cán bộ Quản trị, Trư�
   smtpPort: 587,
   smtpSecure: false,
   smtpUser: '',
-  smtpPassword: '',
+  smtpPasswordConfigured: false,
   smtpFromEmail: '',
   smtpFromName: '',
 };

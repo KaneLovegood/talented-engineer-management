@@ -11,7 +11,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
-import { getSystemConfig, updateSystemConfig } from '../api/system-config.api';
+import { getAdminSystemConfig, updateSystemConfig } from '../api/system-config.api';
 import { DEFAULT_SYSTEM_CONFIG, type SystemConfig } from '../types/system-config.types';
 import { GuideTab } from './tabs/guide-tab';
 import { IdentityTab } from './tabs/identity-tab';
@@ -41,12 +41,14 @@ export function SystemConfigView() {
   );
 
   const { data: config = DEFAULT_SYSTEM_CONFIG } = useQuery({
-    queryKey: ['system-config'],
-    queryFn: getSystemConfig,
+    queryKey: ['system-config', 'admin'],
+    queryFn: getAdminSystemConfig,
   });
 
   const [formState, setFormState] = useState<SystemConfig>(config);
-  const isDirty = JSON.stringify(formState) !== JSON.stringify(config);
+  const [smtpPasswordDraft, setSmtpPasswordDraft] = useState('');
+  const isDirty =
+    JSON.stringify(formState) !== JSON.stringify(config) || smtpPasswordDraft.trim().length > 0;
 
   useEffect(() => {
     if (config && !isDirty) {
@@ -55,11 +57,16 @@ export function SystemConfigView() {
   }, [config, isDirty]);
 
   const updateMutation = useMutation({
-    mutationFn: (data: Partial<SystemConfig>) => updateSystemConfig(data),
+    mutationFn: (data: Partial<SystemConfig>) =>
+      updateSystemConfig({
+        ...data,
+        ...(smtpPasswordDraft.trim() ? { smtpPassword: smtpPasswordDraft } : {}),
+      }),
     onSuccess: (updated) => {
+      setSmtpPasswordDraft('');
       setFormState(updated);
-      queryClient.setQueryData(['system-config'], updated);
-      void queryClient.invalidateQueries({ queryKey: ['system-config'] });
+      queryClient.setQueryData(['system-config', 'admin'], updated);
+      void queryClient.invalidateQueries({ queryKey: ['system-config'], exact: true });
       toast.success('Đã lưu cấu hình hệ thống thành công');
     },
     onError: (error) => {
@@ -81,6 +88,7 @@ export function SystemConfigView() {
 
   const handleReset = () => {
     setFormState(config);
+    setSmtpPasswordDraft('');
     toast.info('Đã hoàn tác các thay đổi chưa lưu');
   };
 
@@ -166,7 +174,14 @@ export function SystemConfigView() {
             {activeTab === 'operations' && (
               <OperationsTab formState={formState} onChange={handleChange} />
             )}
-            {activeTab === 'smtp' && <SmtpTab formState={formState} onChange={handleChange} />}
+            {activeTab === 'smtp' && (
+              <SmtpTab
+                formState={formState}
+                onChange={handleChange}
+                passwordDraft={smtpPasswordDraft}
+                onPasswordDraftChange={setSmtpPasswordDraft}
+              />
+            )}
             {activeTab === 'guide' && <GuideTab formState={formState} onChange={handleChange} />}
           </div>
         </form>

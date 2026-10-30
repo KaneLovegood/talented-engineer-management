@@ -7,6 +7,7 @@ import type {
   PermissionDefinition,
   RoleDetail,
   RoleItem,
+  RoleMembersResponse,
   RolePermissionAssignment,
   UpdateRoleInput,
 } from '../types/roles.types';
@@ -17,6 +18,18 @@ export async function listRoles(): Promise<RoleItem[]> {
 
 export async function getRole(code: string): Promise<RoleDetail> {
   return (await apiClient.get<RoleDetail>(`/roles/${code}`)).data;
+}
+
+export async function listRoleMembers(
+  code: string,
+  page = 1,
+  limit = 20,
+): Promise<RoleMembersResponse> {
+  return (
+    await apiClient.get<RoleMembersResponse>(`/roles/${code}/members`, {
+      params: { limit, page },
+    })
+  ).data;
 }
 
 export async function createRole(input: CreateRoleInput): Promise<RoleDetail> {

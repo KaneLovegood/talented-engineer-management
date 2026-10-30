@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -15,39 +14,17 @@ import {
   verifyForgotPasswordOtp,
   verifyStudentForgotPassword,
 } from '@/features/auth/api/auth.api';
+import { sanitizeFullName } from '@/features/auth/utils/name-sanitizer.util';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
-// Step 1 schema: Check student info
-const studentInfoSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Vui lòng nhập địa chỉ email.')
-    .email('Định dạng email không hợp lệ.')
-    .max(254, 'Email quá dài.'),
-  fullName: z.string().trim().min(2, 'Vui lòng nhập họ và tên.').max(120, 'Họ và tên quá dài.'),
-  studentCode: z
-    .string()
-    .trim()
-    .min(2, 'Vui lòng nhập mã số sinh viên.')
-    .max(32, 'Mã số sinh viên quá dài.'),
-});
-
-type StudentInfoValues = z.infer<typeof studentInfoSchema>;
-
-// Step 3 schema: New password
-const newPasswordSchema = z
-  .object({
-    confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu mới.'),
-    password: z.string().min(8, 'Mật khẩu phải có ít nhất 8 ký tự.').max(128, 'Mật khẩu quá dài.'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Mật khẩu xác nhận không khớp.',
-    path: ['confirmPassword'],
-  });
-
-type NewPasswordValues = z.infer<typeof newPasswordSchema>;
+import {
+  newPasswordSchema,
+  type NewPasswordValues,
+  studentInfoSchema,
+  type StudentInfoValues,
+} from './forgot-password-schemas';
+import { ForgotPasswordStepOtp } from './forgot-password-step-otp';
 
 export function ForgotPasswordFlow() {
   const router = useRouter();
@@ -124,7 +101,11 @@ export function ForgotPasswordFlow() {
   const onCheckInfo = handleInfoSubmit(async (values) => {
     setServerError(null);
     try {
-      const response = await verifyStudentForgotPassword(values);
+      const cleanValues = {
+        ...values,
+        fullName: sanitizeFullName(values.fullName),
+      };
+      const response = await verifyStudentForgotPassword(cleanValues);
       setResetToken(response.resetToken);
       setStudentEmail(response.email);
       setOtp('');
@@ -132,11 +113,14 @@ export function ForgotPasswordFlow() {
       setOtpTimerSeconds(300);
       setResendCooldown(60);
       setStep(2);
-      notification.success('Thông tin hợp lệ! Mã OTP đã được gửi về email của bạn.');
+      notification.success(
+        response.message ||
+          'Nếu thông tin chính xác, mã xác nhận OTP đã được gửi về email của bạn.',
+      );
     } catch (error) {
       setServerError(
         getApiErrorMessage(error, {
-          fallback: 'Thông tin sinh viên không chính xác hoặc không tồn tại.',
+          fallback: 'Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại.',
         }),
       );
     }
@@ -213,11 +197,6 @@ export function ForgotPasswordFlow() {
     }
   });
 
-  const otpMinutes = Math.floor(otpTimerSeconds / 60)
-    .toString()
-    .padStart(2, '0');
-  const otpSeconds = (otpTimerSeconds % 60).toString().padStart(2, '0');
-
   return (
     <div className="mt-6 space-y-6">
       {/* STEP 1: KIỂM TRA THÔNG TIN */}
@@ -234,7 +213,7 @@ export function ForgotPasswordFlow() {
               id="studentCode"
               type="text"
               autoComplete="username"
-              placeholder="Ví dụ: 20012345"
+              placeholder="Ví dụ: 22684551"
               aria-describedby={infoErrors.studentCode ? 'studentCode-error' : undefined}
               aria-invalid={Boolean(infoErrors.studentCode)}
               disabled={isCheckingInfo}
@@ -284,7 +263,7 @@ export function ForgotPasswordFlow() {
               id="email"
               type="email"
               autoComplete="email"
-              placeholder="Ví dụ: 20012345.a@student.iuh.edu.vn"
+              placeholder="Ví dụ: 22684551.a@student.iuh.edu.vn"
               aria-describedby={infoErrors.email ? 'email-error' : undefined}
               aria-invalid={Boolean(infoErrors.email)}
               disabled={isCheckingInfo}
@@ -326,77 +305,18 @@ export function ForgotPasswordFlow() {
 
       {/* STEP 2: NHẬP MÃ OTP */}
       {step === 2 && (
-        <div className="space-y-5">
-          <p className="text-fg-muted text-center text-sm">
-            Mã OTP đã được gửi đến <strong className="text-accent">{studentEmail}</strong>.
-          </p>
-          <div>
-            <label
-              htmlFor="otp"
-              className="text-fg-muted mb-1.5 block text-xs font-semibold tracking-[0.05em]"
-            >
-              Mã OTP
-            </label>
-            <input
-              id="otp"
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              onKeyDown={(e) => {
-                if (
-                  e.key === 'Enter' &&
-                  otp.length === 6 &&
-                  !isVerifyingOtp &&
-                  otpTimerSeconds > 0
-                ) {
-                  e.preventDefault();
-                  void onVerifyOtp();
-                }
-              }}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              aria-invalid={Boolean(otpError)}
-              className="border-line-strong focus:border-accent-strong focus:ring-accent/20 h-12 w-full rounded border px-3 text-center font-mono text-xl tracking-[0.45em] outline-none focus:ring-2"
-            />
-          </div>
-          <p className="text-fg-muted text-center text-sm">
-            Mã có hiệu lực:{' '}
-            <strong>
-              {otpMinutes}:{otpSeconds}
-            </strong>
-          </p>
-          {otpError ? (
-            <p role="alert" className="bg-danger-soft text-danger rounded px-3 py-2 text-sm">
-              {otpError}
-            </p>
-          ) : null}
-          <Button
-            type="button"
-            onClick={() => void onVerifyOtp()}
-            disabled={isVerifyingOtp || otp.length !== 6 || otpTimerSeconds === 0}
-            className="bg-accent-strong hover:bg-accent h-10 w-full rounded text-white"
-          >
-            {isVerifyingOtp ? (
-              <>
-                <LoaderCircle aria-hidden="true" className="animate-spin" /> Đang xác thực
-              </>
-            ) : (
-              'Xác nhận'
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void onResendOtp()}
-            disabled={isResending || resendCooldown > 0}
-            className="border-accent-strong text-accent-strong h-10 w-full rounded"
-          >
-            {isResending
-              ? 'Đang gửi lại...'
-              : resendCooldown > 0
-                ? `Gửi lại sau (${resendCooldown}s)`
-                : 'Gửi lại mã'}
-          </Button>
-        </div>
+        <ForgotPasswordStepOtp
+          isResending={isResending}
+          isVerifyingOtp={isVerifyingOtp}
+          onResendOtp={onResendOtp}
+          onVerifyOtp={onVerifyOtp}
+          otp={otp}
+          otpError={otpError}
+          otpTimerSeconds={otpTimerSeconds}
+          resendCooldown={resendCooldown}
+          setOtp={setOtp}
+          studentEmail={studentEmail}
+        />
       )}
 
       {/* STEP 3: ĐẶT LẠI MẬT KHẨU MỚI */}

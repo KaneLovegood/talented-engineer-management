@@ -199,7 +199,17 @@ export function DashboardSidebar({
   const filteredGroups = staffNavigationGroups
     .map((group) => ({
       ...group,
-      items: group.items
+      label: group.id === 'departments' ? 'Cơ cấu học vụ' : group.label,
+      items: (group.id === 'departments'
+        ? [
+            {
+              href: '/dashboard/departments',
+              icon: Building2,
+              label: 'Khoa, ngành & nhân sự',
+            },
+          ]
+        : group.items
+      )
         .map((item) => {
           if (item.children && item.children.length > 0) {
             const filteredChildren = item.children.filter((child) =>

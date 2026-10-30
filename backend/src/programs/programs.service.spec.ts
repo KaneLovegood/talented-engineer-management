@@ -242,6 +242,38 @@ describe('ProgramsService coordinator scope', () => {
       _id: { $in: [programId] },
     });
   });
+
+  it('filters programs by a normalized major code', async () => {
+    const repository = {
+      findPrograms: jest.fn().mockResolvedValue([]),
+    };
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
+
+    await service.listPrograms(systemAdmin, { majorCode: ' se ' });
+
+    expect(repository.findPrograms).toHaveBeenCalledWith({ majorCode: 'SE' });
+  });
+
+  it('keeps the user scope when a major filter is requested', async () => {
+    const repository = {
+      findPrograms: jest.fn().mockResolvedValue([]),
+    };
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
+
+    await service.listPrograms(majorHead, { majorCode: 'CS' });
+
+    expect(repository.findPrograms).toHaveBeenCalledWith({
+      $and: [{ majorCode: { $in: ['SE'] } }, { majorCode: 'CS' }],
+    });
+  });
 });
 
 describe('ProgramsService incrementTalentedEngineerYear', () => {

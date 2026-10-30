@@ -7,8 +7,18 @@ import {
 
 const STORAGE_KEY = 'kstn_system_config_v1';
 
+function withoutSecrets(
+  raw: Partial<SystemConfig> | Record<string, unknown>,
+): Partial<SystemConfig> {
+  const { smtpPassword: _smtpPassword, ...safe } = raw as Record<string, unknown>;
+  return safe as Partial<SystemConfig>;
+}
+
 export function normalizeSystemConfig(raw: Partial<SystemConfig>): SystemConfig {
-  const merged: SystemConfig = { ...DEFAULT_SYSTEM_CONFIG, ...raw };
+  const merged: SystemConfig = {
+    ...DEFAULT_SYSTEM_CONFIG,
+    ...withoutSecrets(raw),
+  };
   return {
     ...merged,
     robotsIndexing:
@@ -22,7 +32,10 @@ export function normalizeSystemConfig(raw: Partial<SystemConfig>): SystemConfig 
 export function sanitizeSystemConfigPayload(
   data: UpdateSystemConfigInput,
 ): Record<string, unknown> {
-  const { id, _id, createdAt, updatedAt, __v, ...rest } = data as Record<string, unknown>;
+  const { id, _id, createdAt, updatedAt, __v, smtpPasswordConfigured, ...rest } = data as Record<
+    string,
+    unknown
+  >;
   const payload: Record<string, unknown> = { ...rest };
 
   if (typeof payload.robotsIndexing === 'boolean') {
@@ -50,7 +63,9 @@ export async function getSystemConfig(): Promise<SystemConfig> {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
-        return normalizeSystemConfig(JSON.parse(stored) as Partial<SystemConfig>);
+        const normalized = normalizeSystemConfig(JSON.parse(stored) as Partial<SystemConfig>);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        return normalized;
       }
     } catch {
       // Ignore JSON parse error
@@ -60,13 +75,20 @@ export async function getSystemConfig(): Promise<SystemConfig> {
   return DEFAULT_SYSTEM_CONFIG;
 }
 
+export async function getAdminSystemConfig(): Promise<SystemConfig> {
+  const res = await apiClient.get<SystemConfig>('/system-config/admin');
+  return normalizeSystemConfig(res.data);
+}
+
 export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise<SystemConfig> {
   const payload = sanitizeSystemConfigPayload(data);
   const res = await apiClient.put<SystemConfig>('/system-config', payload);
   const normalized = normalizeSystemConfig(res.data);
 
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    // The admin response is redacted, but only the normalized safe model is ever
+    // persisted so a future backend regression cannot place a secret in storage.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(withoutSecrets(normalized)));
     window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: normalized }));
   }
 

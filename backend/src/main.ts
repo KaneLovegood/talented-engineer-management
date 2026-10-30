@@ -16,6 +16,16 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
   const frontendUrl = configService.getOrThrow<string>('FRONTEND_URL');
+  const allowedOrigins = frontendUrl
+    .split(',')
+    .map((url) => {
+      try {
+        return new URL(url.trim()).origin;
+      } catch {
+        return url.trim();
+      }
+    })
+    .filter(Boolean);
 
   app.set('trust proxy', configService.getOrThrow<false | 'loopback'>('TRUST_PROXY'));
   app.setGlobalPrefix('api');
@@ -25,15 +35,21 @@ async function bootstrap() {
     }),
   );
   app.enableCors({
-    origin: frontendUrl,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('CORS request rejected: origin not in allowed whitelist.'), false);
+      }
+    },
     credentials: true,
   });
   app.useGlobalFilters(new DomainExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      whitelist: true,
     }),
   );
   app.enableShutdownHooks();
@@ -44,12 +60,12 @@ async function bootstrap() {
     .setVersion('1.0')
     .addBearerAuth(
       {
-        type: 'http',
-        scheme: 'bearer',
         bearerFormat: 'JWT',
-        name: 'Authorization',
         description: 'Nhập JWT access token',
         in: 'header',
+        name: 'Authorization',
+        scheme: 'bearer',
+        type: 'http',
       },
       'bearer-auth',
     )
@@ -58,10 +74,10 @@ async function bootstrap() {
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document, {
+    customSiteTitle: 'KSTN API Documentation',
     swaggerOptions: {
       persistAuthorization: true,
     },
-    customSiteTitle: 'KSTN API Documentation',
   });
 
   await app.listen(configService.getOrThrow<number>('PORT'));

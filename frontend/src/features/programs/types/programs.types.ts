@@ -164,12 +164,13 @@ export interface PaginatedProgramsResponse {
 }
 
 export interface ListProgramsParams {
-  page?: number;
-  limit?: number;
-  q?: string;
-  facultyCode?: string;
-  status?: string;
   cohort?: string;
+  facultyCode?: string;
+  limit?: number;
+  majorCode?: string;
+  page?: number;
+  q?: string;
+  status?: string;
   year?: string;
 }
 

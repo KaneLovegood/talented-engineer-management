@@ -17,6 +17,7 @@ import { compare, hash } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
 import type { Model } from 'mongoose';
 
+import { assertFileMagicBytes } from '../common/utils/file-signature.util';
 import { MinioStorageService } from '../storage/minio-storage.service';
 import { ConcurrentRefreshException } from './auth.errors';
 import {
@@ -227,11 +228,17 @@ export class AuthService {
     }
 
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!allowedMimeTypes.includes(file.mimetype)) {
+    if (!allowedMimeTypes.includes(file.mimetype.toLowerCase())) {
       throw new BadRequestException(
         'Định dạng hình ảnh không hợp lệ. Vui lòng chọn tệp JPG, PNG, WEBP hoặc GIF.',
       );
     }
+
+    await assertFileMagicBytes(
+      file.path,
+      allowedMimeTypes,
+      'Nội dung tệp không khớp với định dạng hình ảnh cho phép (Magic Bytes verification failed).',
+    );
 
     const user = await this.usersRepository.findById(userId);
     if (!user) {

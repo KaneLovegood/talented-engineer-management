@@ -54,7 +54,14 @@ const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE' 
 export function ProgramsView() {
   const { user, isSystemAdmin, canCreate, canRead, canUpdate, canDelete } = useRbac();
   const isSystemAdministrator = isSystemAdmin;
-  const userDefaultFacultyCode = user?.facultyCodes?.[0] ?? 'FIT';
+  const roleCodes = user?.roleCodes ?? [];
+  const userFacultyCodes = user?.facultyCodes ?? [];
+  const userMajorCodes = user?.majorCodes ?? [];
+  const isAllScope =
+    isSystemAdministrator ||
+    roleCodes.some(
+      (role) => role === 'SCHOOL_LEADERSHIP' || role === 'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+    );
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
   const queryClient = useQueryClient();
@@ -87,9 +94,10 @@ export function ProgramsView() {
     },
   });
 
-  const [{ cohort, faculty, q: query, tab, year }, setFilters] = useQueryStates({
+  const [{ cohort, faculty, major, q: query, tab, year }, setFilters] = useQueryStates({
     cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
+    major: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
     tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault('all'),
     year: parseAsString.withDefault('ALL'),
@@ -97,12 +105,34 @@ export function ProgramsView() {
 
   const activeStatusFilter = programTabStatuses[tab];
 
-  const effectiveFacultyFilter = isSystemAdministrator ? faculty : userDefaultFacultyCode;
+  const effectiveFacultyFilter = isAllScope
+    ? faculty
+    : userFacultyCodes.includes(faculty)
+      ? faculty
+      : (userFacultyCodes[0] ?? 'ALL');
 
   const creationOptionsQuery = useQuery({
     ...programCreationOptionsQueryOptions(),
-    enabled: canCreateProgram,
+    enabled: hasReadPermission,
   });
+
+  const majorOptions = useMemo(() => {
+    const options = creationOptionsQuery.data?.majors ?? [];
+    return options.filter((option) => {
+      const matchesFaculty =
+        effectiveFacultyFilter === 'ALL' || option.facultyCode === effectiveFacultyFilter;
+      const matchesScope =
+        isAllScope || !userMajorCodes.length || userMajorCodes.includes(option.code);
+      return matchesFaculty && matchesScope;
+    });
+  }, [creationOptionsQuery.data?.majors, effectiveFacultyFilter, isAllScope, userMajorCodes]);
+
+  const effectiveMajorFilter =
+    major !== 'ALL' && majorOptions.some((option) => option.code === major)
+      ? major
+      : !isAllScope && userMajorCodes.length === 1
+        ? userMajorCodes[0]
+        : 'ALL';
 
   const ITEMS_PER_PAGE = 20;
   const [page, setPage] = useState(1);
@@ -112,6 +142,7 @@ export function ProgramsView() {
       cohort: cohort !== 'ALL' ? cohort : undefined,
       facultyCode: effectiveFacultyFilter !== 'ALL' ? effectiveFacultyFilter : undefined,
       limit: ITEMS_PER_PAGE,
+      majorCode: effectiveMajorFilter !== 'ALL' ? effectiveMajorFilter : undefined,
       page,
       q: query.trim() || undefined,
       status: activeStatusFilter,
@@ -141,10 +172,13 @@ export function ProgramsView() {
       }
     }
 
-    return Array.from(map.entries())
+    const options = Array.from(map.entries())
       .map(([code, name]) => ({ code, name }))
       .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  }, [creationOptionsQuery.data?.faculties, programs]);
+    return isAllScope
+      ? options
+      : options.filter((option) => userFacultyCodes.includes(option.code));
+  }, [creationOptionsQuery.data?.faculties, isAllScope, programs, userFacultyCodes]);
 
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
@@ -185,7 +219,13 @@ export function ProgramsView() {
 
   useEffect(() => {
     setPage(1);
-  }, [query, faculty, cohort, year, tab]);
+  }, [query, effectiveFacultyFilter, effectiveMajorFilter, cohort, year, tab]);
+
+  useEffect(() => {
+    if (major !== 'ALL' && !majorOptions.some((option) => option.code === major)) {
+      void setFilters({ major: 'ALL' });
+    }
+  }, [major, majorOptions, setFilters]);
 
   useEffect(() => {
     if (page > totalPages && totalPages > 0) {
@@ -195,7 +235,8 @@ export function ProgramsView() {
 
   const isFilterActive =
     Boolean(query.trim()) ||
-    (isSystemAdministrator && faculty !== 'ALL') ||
+    (isAllScope && faculty !== 'ALL') ||
+    effectiveMajorFilter !== 'ALL' ||
     cohort !== 'ALL' ||
     year !== 'ALL';
 
@@ -204,6 +245,7 @@ export function ProgramsView() {
     void setFilters({
       cohort: null,
       faculty: null,
+      major: null,
       q: null,
       year: null,
     });
@@ -317,7 +359,7 @@ export function ProgramsView() {
 
           <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-6">
+            <div className="relative sm:col-span-2 lg:col-span-4">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
@@ -334,12 +376,13 @@ export function ProgramsView() {
 
             {/* Faculty Select */}
             <div className="lg:col-span-2">
-              {isSystemAdministrator ? (
+              {isAllScope || facultiesOptions.length > 1 ? (
                 <select
                   value={effectiveFacultyFilter}
                   onChange={(event) =>
                     void setFilters({
                       faculty: event.target.value,
+                      major: 'ALL',
                     })
                   }
                   title="Chọn khoa hoặc đơn vị để lọc"
@@ -356,6 +399,30 @@ export function ProgramsView() {
                 <div className="bg-bg flex h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700">
                   {facultiesOptions.find((f) => f.code === effectiveFacultyFilter)?.name ??
                     effectiveFacultyFilter}
+                </div>
+              )}
+            </div>
+
+            {/* Major Select */}
+            <div className="lg:col-span-2">
+              {majorOptions.length > 1 ? (
+                <select
+                  value={effectiveMajorFilter}
+                  onChange={(event) => void setFilters({ major: event.target.value })}
+                  aria-label="Lọc theo ngành đào tạo"
+                  title="Chọn ngành đào tạo để lọc"
+                  className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+                >
+                  <option value="ALL">Tất cả ngành</option>
+                  {majorOptions.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="bg-bg flex h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700">
+                  {majorOptions[0]?.name ?? 'Tất cả ngành'}
                 </div>
               )}
             </div>

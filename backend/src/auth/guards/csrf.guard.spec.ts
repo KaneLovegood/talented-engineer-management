@@ -65,6 +65,17 @@ describe('CsrfGuard', () => {
     ).toBe(true);
   });
 
+  it('rejects attempts to bypass origin via subdomain spoofing (e.g. kstn.fit.iuh.edu.vn.evil.com)', () => {
+    expect(() =>
+      guard.canActivate(
+        createContext({
+          method: 'POST',
+          headers: { origin: 'https://kstn.fit.iuh.edu.vn.evil.com' },
+        }),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
   it('rejects an unsafe public request (e.g. CSRF login/logout) with a cross-site origin', () => {
     reflector.getAllAndOverride.mockReturnValue(true);
     expect(() =>

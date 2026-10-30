@@ -1,15 +1,18 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpDown, Building2, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { ArrowUpDown, Building2, ChevronDown, ChevronUp, Search, Settings2 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 
 import { facultiesQueryOptions, lecturersQueryOptions } from '../hooks/departments.queries';
+import type { Lecturer } from '../types/departments.types';
+import { LecturerRoleDialog } from './lecturer-role-dialog';
 
 interface FacultyLecturersViewProps {
   isAllScope: boolean;
@@ -40,6 +43,7 @@ export function FacultyLecturersView({
   userFacultyCodes = [],
   userMajorCodes = [],
 }: FacultyLecturersViewProps) {
+  const { isSystemAdmin } = useRbac();
   const rolesQuery = useQuery(rolesQueryOptions());
   const roles = rolesQuery.data ?? [];
 
@@ -104,6 +108,7 @@ export function FacultyLecturersView({
   const [pageSize, setPageSize] = useState(10);
   const [sortField, setSortField] = useState<LecturerSortField>('code');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [roleEditingLecturer, setRoleEditingLecturer] = useState<Lecturer | null>(null);
 
   // Compute effective filter code
   const effectiveFacultyCode = useMemo(() => {
@@ -149,7 +154,7 @@ export function FacultyLecturersView({
   const renderSortIcon = (field: LecturerSortField) => {
     if (sortField !== field) {
       return (
-        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+        <ArrowUpDown className="text-fg-subtle group-hover:text-fg-muted ml-1 inline size-3" />
       );
     }
     return sortDirection === 'asc' ? (
@@ -190,10 +195,10 @@ export function FacultyLecturersView({
   return (
     <div className="space-y-4">
       {/* Top Filter & Action Bar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+      <div className="border-line bg-surface flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <Building2 className="size-4 text-slate-500" />
+          <div className="text-fg flex items-center gap-1.5 text-sm font-medium">
+            <Building2 className="text-fg-muted size-4" />
             <span>Khoa:</span>
           </div>
           <select
@@ -203,8 +208,8 @@ export function FacultyLecturersView({
               setSelectedFacultyCode(e.target.value);
               setPage(1);
             }}
-            className={`h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
-              isFacultyLocked ? 'cursor-not-allowed bg-slate-100 opacity-80 dark:bg-slate-800' : ''
+            className={`border-input bg-surface text-fg focus:border-accent focus:ring-accent/20 h-10 rounded-lg border px-3 text-sm outline-none focus:ring-2 ${
+              isFacultyLocked ? 'bg-surface-2 cursor-not-allowed opacity-80' : ''
             }`}
             title={isFacultyLocked ? 'Phạm vi vai trò được cố định theo khoa của bạn' : undefined}
           >
@@ -219,7 +224,7 @@ export function FacultyLecturersView({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-72">
-            <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="text-fg-subtle absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
             <Input
               value={search}
               onChange={(e) => {
@@ -235,7 +240,7 @@ export function FacultyLecturersView({
 
       {/* Lecturer Table */}
       <div
-        className={`relative overflow-hidden rounded-lg border border-slate-200 bg-white transition-opacity duration-200 dark:border-slate-800 dark:bg-slate-900 ${
+        className={`border-line bg-surface relative overflow-hidden rounded-lg border transition-opacity duration-200 ${
           lecturersQuery.isFetching ? 'opacity-90' : 'opacity-100'
         }`}
       >
@@ -244,107 +249,118 @@ export function FacultyLecturersView({
         )}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+            <thead className="border-line bg-surface-2 text-fg-muted border-b text-xs font-medium">
               <tr>
                 <th className="w-12 px-4 py-3.5 text-center">STT</th>
                 <th
                   scope="col"
                   onClick={() => handleSort('code')}
-                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 select-none"
                 >
                   Mã Giảng Viên {renderSortIcon('code')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('name')}
-                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 select-none"
                 >
                   Họ và Tên {renderSortIcon('name')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('email')}
-                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 select-none"
                 >
                   Email {renderSortIcon('email')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('faculty')}
-                  className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 text-center select-none"
                 >
                   Khoa {renderSortIcon('faculty')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('major')}
-                  className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 text-center select-none"
                 >
                   Ngành {renderSortIcon('major')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('role')}
-                  className="group cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 select-none"
                 >
-                  Chức vụ {renderSortIcon('role')}
+                  Vai trò hệ thống {renderSortIcon('role')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('status')}
-                  className="group cursor-pointer px-4 py-3.5 text-center select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 text-center select-none"
                 >
                   Trạng thái {renderSortIcon('status')}
                 </th>
+                {isSystemAdmin && <th className="w-24 px-4 py-3.5 text-right">Thao tác</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-line divide-y">
               {lecturersQuery.isLoading ? (
-                <TableRowsSkeleton columns={8} rows={6} />
+                <TableRowsSkeleton columns={isSystemAdmin ? 9 : 8} rows={6} />
               ) : sortedLecturers.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
-                    className="py-12 text-center text-xs text-slate-500 dark:text-slate-400"
+                    colSpan={isSystemAdmin ? 9 : 8}
+                    className="text-fg-muted py-12 text-center text-sm"
                   >
                     Không tìm thấy cán bộ, giảng viên nào phù hợp
                   </td>
                 </tr>
               ) : (
                 sortedLecturers.map((lec, idx) => (
-                  <tr
-                    key={lec.id}
-                    className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
-                  >
-                    <td className="px-4 py-3.5 text-center text-xs text-slate-500">
+                  <tr key={lec.id} className="hover:bg-surface-2 transition-colors">
+                    <td className="text-fg-muted px-4 py-3.5 text-center text-xs tabular-nums">
                       {(page - 1) * pageSize + idx + 1}
                     </td>
-                    <td className="px-4 py-3.5 font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <td className="text-fg px-4 py-3.5 font-mono text-xs font-semibold">
                       {lec.institutionalCode || '-'}
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
-                      {lec.name}
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
-                      {lec.email || '-'}
-                    </td>
+                    <td className="text-fg px-4 py-3.5 font-semibold">{lec.name}</td>
+                    <td className="text-fg-muted px-4 py-3.5">{lec.email || '-'}</td>
                     <td className="px-4 py-3.5 text-center">
-                      <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                      <span className="bg-surface-2 text-fg inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
                         {lec.facultyCodes && lec.facultyCodes.length > 0
                           ? lec.facultyCodes.join(', ')
                           : '-'}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-center">
-                      <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                      <span className="bg-surface-2 text-fg inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
                         {lec.majorCodes && lec.majorCodes.length > 0
                           ? lec.majorCodes.join(', ')
                           : '-'}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300">
-                      {getRoleLabel(lec.role)}
+                    <td className="px-4 py-3.5">
+                      <span className="bg-accent-soft text-accent inline-flex max-w-56 items-center rounded-full px-2.5 py-1 text-xs font-semibold">
+                        <span className="truncate">{getRoleLabel(lec.role)}</span>
+                      </span>
                     </td>
+                    {isSystemAdmin && (
+                      <td className="px-4 py-3.5 text-right">
+                        {lec.role !== 'SYSTEM_ADMINISTRATOR' && (
+                          <button
+                            type="button"
+                            onClick={() => setRoleEditingLecturer(lec)}
+                            className="text-accent hover:bg-accent-soft focus-visible:ring-accent/40 inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2"
+                            aria-label={`Đổi vai trò hệ thống của ${lec.name}`}
+                          >
+                            <Settings2 className="size-3.5" aria-hidden="true" />
+                            Phân quyền
+                          </button>
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-3.5 text-center">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -377,10 +393,18 @@ export function FacultyLecturersView({
               setPage(1);
             }}
             onPageChange={setPage}
-            className="border-t border-slate-100 px-4 py-3 dark:border-slate-800"
+            className="border-line border-t px-4 py-3"
           />
         )}
       </div>
+
+      {roleEditingLecturer && (
+        <LecturerRoleDialog
+          key={roleEditingLecturer.id}
+          lecturer={roleEditingLecturer}
+          onClose={() => setRoleEditingLecturer(null)}
+        />
+      )}
     </div>
   );
 }

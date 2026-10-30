@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { compare, hash } from 'bcrypt';
 import nodemailer from 'nodemailer';
@@ -112,11 +112,12 @@ describe('ForgotPasswordService', () => {
 
       expect(result.resetToken).toBeDefined();
       expect(result.email).toBe('20012345.a@student.iuh.edu.vn');
+      expect(result.message).toContain('Nếu thông tin chính xác');
       expect(mockStore.createPending).toHaveBeenCalledTimes(1);
       expect(nodemailer.createTransport).toHaveBeenCalled();
     });
 
-    it('rejects if student account does not exist', async () => {
+    it('returns neutral response and does not send email if student account does not exist (anti-enumeration)', async () => {
       mockAuthUserModel.findOne.mockReturnValue({
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(null),
@@ -126,48 +127,59 @@ describe('ForgotPasswordService', () => {
         exec: jest.fn().mockResolvedValue(null),
       });
 
-      await expect(
-        service.verifyStudentAndSendOtp({
-          email: 'unknown@student.iuh.edu.vn',
-          fullName: 'Nguyễn Văn A',
-          studentCode: '99999999',
-        }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      const result = await service.verifyStudentAndSendOtp({
+        email: 'unknown@student.iuh.edu.vn',
+        fullName: 'Nguyễn Văn A',
+        studentCode: '99999999',
+      });
+
+      expect(result.resetToken).toBeDefined();
+      expect(result.message).toContain('Nếu thông tin chính xác');
+      expect(mockStore.createPending).toHaveBeenCalledWith(
+        result.resetToken,
+        expect.objectContaining({ userId: '' }),
+        300,
+      );
+      expect(nodemailer.createTransport().sendMail).not.toHaveBeenCalled();
     });
 
-    it('rejects if account is disabled', async () => {
+    it('returns neutral response if account is disabled (anti-enumeration)', async () => {
       mockAuthUserModel.findOne.mockReturnValue({
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue({ ...mockUser, status: 'DISABLED' }),
         }),
       });
 
-      await expect(
-        service.verifyStudentAndSendOtp({
-          email: '20012345.a@student.iuh.edu.vn',
-          fullName: 'Nguyễn Văn A',
-          studentCode: '20012345',
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const result = await service.verifyStudentAndSendOtp({
+        email: '20012345.a@student.iuh.edu.vn',
+        fullName: 'Nguyễn Văn A',
+        studentCode: '20012345',
+      });
+
+      expect(result.resetToken).toBeDefined();
+      expect(result.message).toContain('Nếu thông tin chính xác');
+      expect(nodemailer.createTransport().sendMail).not.toHaveBeenCalled();
     });
 
-    it('rejects if email does not match registered institutionalEmail', async () => {
+    it('returns neutral response if email does not match registered institutionalEmail (anti-enumeration)', async () => {
       mockAuthUserModel.findOne.mockReturnValue({
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(mockUser),
         }),
       });
 
-      await expect(
-        service.verifyStudentAndSendOtp({
-          email: 'wrong.email@student.iuh.edu.vn',
-          fullName: 'Nguyễn Văn A',
-          studentCode: '20012345',
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const result = await service.verifyStudentAndSendOtp({
+        email: 'wrong.email@student.iuh.edu.vn',
+        fullName: 'Nguyễn Văn A',
+        studentCode: '20012345',
+      });
+
+      expect(result.resetToken).toBeDefined();
+      expect(result.message).toContain('Nếu thông tin chính xác');
+      expect(nodemailer.createTransport().sendMail).not.toHaveBeenCalled();
     });
 
-    it('rejects if fullName does not match', async () => {
+    it('returns neutral response if fullName does not match (anti-enumeration)', async () => {
       mockAuthUserModel.findOne.mockReturnValue({
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(mockUser),
@@ -177,16 +189,18 @@ describe('ForgotPasswordService', () => {
         exec: jest.fn().mockResolvedValue(null),
       });
 
-      await expect(
-        service.verifyStudentAndSendOtp({
-          email: '20012345.a@student.iuh.edu.vn',
-          fullName: 'Trần Văn B',
-          studentCode: '20012345',
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const result = await service.verifyStudentAndSendOtp({
+        email: '20012345.a@student.iuh.edu.vn',
+        fullName: 'Trần Văn B',
+        studentCode: '20012345',
+      });
+
+      expect(result.resetToken).toBeDefined();
+      expect(result.message).toContain('Nếu thông tin chính xác');
+      expect(nodemailer.createTransport().sendMail).not.toHaveBeenCalled();
     });
 
-    it('rejects with 429 when hourly limit is reached', async () => {
+    it('rejects with 429 when hourly limit is reached for valid user', async () => {
       mockAuthUserModel.findOne.mockReturnValue({
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(mockUser),
@@ -219,7 +233,7 @@ describe('ForgotPasswordService', () => {
       verified: false,
     };
 
-    it('verifies valid OTP successfully and marks verified', async () => {
+    it('verifies valid OTP successfully and marks verified with cleared otpHash for one-time use', async () => {
       mockStore.getPending.mockResolvedValue(pendingData);
       (compare as jest.Mock).mockResolvedValue(true);
 
@@ -230,7 +244,11 @@ describe('ForgotPasswordService', () => {
 
       expect(result.success).toBe(true);
       expect(result.resetToken).toBe('token-abc');
-      expect(mockStore.updatePending).toHaveBeenCalledWith('token-abc', { verified: true }, 900);
+      expect(mockStore.updatePending).toHaveBeenCalledWith(
+        'token-abc',
+        { otpHash: '', verified: true },
+        900,
+      );
     });
 
     it('returns success immediately if already verified', async () => {
@@ -253,7 +271,21 @@ describe('ForgotPasswordService', () => {
           otp: '123456',
           resetToken: 'expired-token',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toThrow('Yêu cầu đặt lại mật khẩu đã hết hạn');
+    });
+
+    it('rejects dummy anti-enumeration record and increments attempts', async () => {
+      mockStore.getPending.mockResolvedValue({ ...pendingData, userId: '' });
+      mockStore.incrementAttempts.mockResolvedValue(1);
+
+      await expect(
+        service.verifyOtp({
+          otp: '123456',
+          resetToken: 'token-dummy',
+        }),
+      ).rejects.toThrow('Mã OTP không chính xác. Bạn còn 4 lần thử.');
+
+      expect(mockStore.incrementAttempts).toHaveBeenCalledWith('token-dummy');
     });
 
     it('rejects if OTP does not match and increments attempts', async () => {
@@ -320,8 +352,8 @@ describe('ForgotPasswordService', () => {
     it('rejects if already verified', async () => {
       mockStore.getPending.mockResolvedValue({ ...pendingData, verified: true });
 
-      await expect(service.resendOtp({ resetToken: 'token-abc' })).rejects.toBeInstanceOf(
-        BadRequestException,
+      await expect(service.resendOtp({ resetToken: 'token-abc' })).rejects.toThrow(
+        'Mã OTP đã được xác thực thành công',
       );
     });
   });
@@ -389,7 +421,7 @@ describe('ForgotPasswordService', () => {
           password: 'newPassword123',
           resetToken: 'token-abc',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toThrow('Phiên đặt lại mật khẩu không hợp lệ');
     });
   });
 });
