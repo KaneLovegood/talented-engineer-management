@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   CriterionIcon,
   type CriterionSupplementInfo,
@@ -278,15 +279,17 @@ export function AchievementSelector({
               </h3>
 
               {/* Desktop Tag: Mandatory / Optional */}
-              <span
-                className={`hidden items-center rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:inline-flex ${
-                  criterion.isMandatory
-                    ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                    : 'border border-slate-200 bg-slate-100 text-slate-600'
-                }`}
-              >
-                {criterion.isMandatory ? 'Bắt buộc' : 'Tùy chọn'}
-              </span>
+              {criterion.isMandatory ? (
+                <SimpleTooltip content="Tiêu chí cần nộp để đến bước tiếp theo (yêu cầu minh chứng đạt điểm sàn)">
+                  <span className="hidden cursor-help items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-100 sm:inline-flex">
+                    Bắt buộc
+                  </span>
+                </SimpleTooltip>
+              ) : (
+                <span className="hidden items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-slate-600 sm:inline-flex">
+                  Tùy chọn
+                </span>
+              )}
 
               {isApproved && (
                 <span className="hidden items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 sm:inline-flex">
@@ -301,15 +304,17 @@ export function AchievementSelector({
 
             {/* Mobile Micro-Tags Row */}
             <div className="flex scrollbar-none flex-nowrap items-center gap-1.5 overflow-x-auto sm:hidden">
-              <span
-                className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap ${
-                  criterion.isMandatory
-                    ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                    : 'border border-slate-200 bg-slate-100 text-slate-600'
-                }`}
-              >
-                {criterion.isMandatory ? 'Bắt buộc' : 'Tùy chọn'}
-              </span>
+              {criterion.isMandatory ? (
+                <SimpleTooltip content="Tiêu chí cần nộp để đến bước tiếp theo (yêu cầu minh chứng đạt điểm sàn)">
+                  <span className="inline-flex shrink-0 cursor-help items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap text-rose-700">
+                    Bắt buộc
+                  </span>
+                </SimpleTooltip>
+              ) : (
+                <span className="inline-flex shrink-0 items-center rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap text-slate-600">
+                  Tùy chọn
+                </span>
+              )}
               <CriterionStatusBadge
                 criterion={criterion}
                 disabled={disabled}

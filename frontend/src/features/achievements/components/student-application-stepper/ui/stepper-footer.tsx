@@ -7,6 +7,8 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { scrollToStepperTop } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
 import type { ApplicationStep } from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
+import { GoogleNextStepTooltip } from '@/features/achievements/components/student-application-stepper/ui/criteria-next-step-tooltip';
+import type { ActiveCycleCriterion } from '@/features/achievements/types/achievement.types';
 
 interface StepperFooterProps {
   busy: boolean;
@@ -15,6 +17,7 @@ interface StepperFooterProps {
   isSupplementMode: boolean;
   isViewingSubmitted: boolean;
   lastSavedAt: string | null;
+  missingMandatoryCriteria?: Array<Pick<ActiveCycleCriterion, 'code' | 'name'>>;
   onNext: () => void;
   onSave: () => void;
   onSelectStep: (step: ApplicationStep) => void;
@@ -39,6 +42,7 @@ export function StepperFooter({
   isSupplementMode,
   isViewingSubmitted,
   lastSavedAt,
+  missingMandatoryCriteria,
   onNext,
   onSave,
   onSelectStep,
@@ -161,16 +165,23 @@ export function StepperFooter({
 
             {/* Primary Action: Continue or Submit */}
             {step < 4 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onNext}
-                disabled={busy}
-                className="h-10 gap-1.5 rounded-full px-3.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-slate-400/30 sm:text-sm"
+              <GoogleNextStepTooltip
+                missingCriteria={step === 2 ? (missingMandatoryCriteria ?? []) : []}
+                side="top"
               >
-                <span>Tiếp tục</span>
-                <ArrowRight className="size-4" />
-              </Button>
+                <span className="inline-block">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={onNext}
+                    disabled={busy}
+                    className="h-10 gap-1.5 rounded-full px-3.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-slate-400/30 sm:text-sm"
+                  >
+                    <span>Tiếp tục</span>
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </span>
+              </GoogleNextStepTooltip>
             ) : !readOnly ? (
               <Button
                 type="button"
@@ -292,28 +303,33 @@ export function StepperFooter({
 
           {/* 4. Tiếp tục / Nộp hồ sơ */}
           {step < 4 ? (
-            <button
-              type="button"
-              onClick={onNext}
-              disabled={busy}
-              className={`flex h-full flex-1 flex-col items-center justify-center py-1 transition-colors duration-150 ${
-                busy
-                  ? 'text-fg-subtle cursor-not-allowed opacity-30'
-                  : 'group text-fg-subtle hover:text-accent cursor-pointer active:scale-95'
-              }`}
-              title="Tiếp tục bước tiếp theo"
-              aria-label="Tiếp tục"
+            <GoogleNextStepTooltip
+              missingCriteria={step === 2 ? (missingMandatoryCriteria ?? []) : []}
+              side="top"
             >
-              <div className="group-hover:bg-accent-soft/40 flex h-7 w-12 items-center justify-center rounded-full transition-colors">
-                <ArrowRight
-                  aria-hidden="true"
-                  className="size-[18px] stroke-[1.8] transition-transform group-hover:scale-105"
-                />
-              </div>
-              <span className="mt-0.5 max-w-[70px] truncate text-center text-[10px] leading-tight tracking-tight">
-                Tiếp tục
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={onNext}
+                disabled={busy}
+                className={`flex h-full flex-1 flex-col items-center justify-center py-1 transition-colors duration-150 ${
+                  busy
+                    ? 'text-fg-subtle cursor-not-allowed opacity-30'
+                    : 'group text-fg-subtle hover:text-accent cursor-pointer active:scale-95'
+                }`}
+                title="Tiếp tục bước tiếp theo"
+                aria-label="Tiếp tục"
+              >
+                <div className="group-hover:bg-accent-soft/40 flex h-7 w-12 items-center justify-center rounded-full transition-colors">
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-[18px] stroke-[1.8] transition-transform group-hover:scale-105"
+                  />
+                </div>
+                <span className="mt-0.5 max-w-[70px] truncate text-center text-[10px] leading-tight tracking-tight">
+                  Tiếp tục
+                </span>
+              </button>
+            </GoogleNextStepTooltip>
           ) : !readOnly ? (
             <button
               type="button"
