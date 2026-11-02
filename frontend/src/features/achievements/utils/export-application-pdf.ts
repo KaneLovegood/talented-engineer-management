@@ -134,6 +134,11 @@ export async function exportApplicationAndStudyPlanPdf(
               parent.style.left = '0';
               parent.style.visibility = 'visible';
             }
+            // Trình xem mobile thu nhỏ cả trang bằng transform; bỏ scale để PDF xuất đúng khổ A4.
+            if (parent.style.transform && parent.style.transform !== 'none') {
+              parent.style.transform = 'none';
+              parent.style.transformOrigin = 'top left';
+            }
             parent = parent.parentElement;
           }
 

@@ -405,7 +405,7 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="group relative rounded-full focus:outline-none"
+          className="group relative shrink-0 rounded-full focus:outline-none"
           aria-label="Tùy chọn ảnh đại diện"
         >
           <div className="group-hover:ring-accent/40 relative size-20 cursor-pointer overflow-hidden rounded-full border-2 border-slate-100 shadow-xs transition duration-200 group-hover:ring-2">
