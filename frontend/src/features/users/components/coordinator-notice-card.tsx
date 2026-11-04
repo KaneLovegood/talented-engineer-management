@@ -2,15 +2,22 @@
 
 import { ExternalLink, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
 export interface CoordinatorNoticeCardProps {
   className?: string;
+  /** Hành động tuỳ chọn hiển thị dưới liên kết cuối thẻ (VD: tạo kèm đợt xét duyệt). */
+  footerAction?: ReactNode;
   targetType: 'program' | 'criteria';
 }
 
-export function CoordinatorNoticeCard({ className, targetType }: CoordinatorNoticeCardProps) {
+export function CoordinatorNoticeCard({
+  className,
+  footerAction,
+  targetType,
+}: CoordinatorNoticeCardProps) {
   const isProgram = targetType === 'program';
 
   return (
@@ -84,7 +91,7 @@ export function CoordinatorNoticeCard({ className, targetType }: CoordinatorNoti
         </div>
       </div>
 
-      <div className="mt-4 border-t border-slate-100 pt-3">
+      <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
         <Link
           href="/dashboard/coordinators"
           target="_blank"
@@ -94,6 +101,7 @@ export function CoordinatorNoticeCard({ className, targetType }: CoordinatorNoti
           <span>Xem trang Quản lý Người phụ trách</span>
           <ExternalLink className="size-3.5 transition-transform group-hover:translate-x-0.5" />
         </Link>
+        {footerAction}
       </div>
     </div>
   );
