@@ -192,8 +192,6 @@ export function PermissionMatrixView() {
               selectedRoleCode={selectedRoleCode}
               onSelectRole={setSelectedRoleCode}
               isLoading={isLoadingRoles}
-              canCreateRole={canCreateRole}
-              onCreateRoleClick={() => setIsCreateOpen(true)}
             />
           </div>
 

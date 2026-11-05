@@ -93,54 +93,16 @@ export function SystemConfigView() {
   };
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-(--sidebar-width)">
+    <main
+      className={`bg-bg text-fg min-h-dvh transition-[padding,padding-left] duration-200 lg:pl-(--sidebar-width) ${isDirty ? 'pb-24' : 'pb-16'}`}
+    >
       <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
-        <form onSubmit={handleSave} className="space-y-6">
+        <form id="system-config-form" onSubmit={handleSave} className="space-y-6">
           <PageHeader
             icon={Info}
-            title="Thông tin & Cấu hình Hệ thống"
+            title="Thông tin Hệ thống"
             subtitle="Quản lý thông tin đơn vị chủ quản, quy định nộp hồ sơ, máy chủ email thông báo và cẩm nang hướng dẫn sử dụng"
-            actions={
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleReset}
-                  disabled={!isDirty || updateMutation.isPending}
-                  className="h-8.5 gap-1.5 rounded-xl border-slate-300 text-xs font-medium"
-                >
-                  <RotateCcw className="size-3.5" />
-                  <span>Hoàn tác</span>
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={updateMutation.isPending}
-                  className="bg-accent hover:bg-accent-strong h-8.5 gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs"
-                >
-                  <Save className="size-3.5" />
-                  <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu cấu hình'}</span>
-                </Button>
-              </div>
-            }
           />
-
-          {/* Unsaved Changes Floating Alert */}
-          {isDirty && (
-            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs text-amber-900 shadow-2xs">
-              <span className="font-medium">
-                ⚠️ Bạn có những thay đổi cấu hình chưa được lưu vào cơ sở dữ liệu.
-              </span>
-              <button
-                type="button"
-                onClick={() => handleSave()}
-                className="font-bold underline hover:text-amber-950"
-              >
-                Lưu ngay
-              </button>
-            </div>
-          )}
 
           {/* Modern Navigation Tabs Bar */}
           <div className="flex scrollbar-none gap-1.5 overflow-x-auto border-b border-slate-200 pb-px">
@@ -186,6 +148,45 @@ export function SystemConfigView() {
           </div>
         </form>
       </div>
+      {isDirty && (
+        <footer
+          role="status"
+          aria-live="polite"
+          className="border-line bg-surface fixed inset-x-0 bottom-0 z-40 border-t px-4 py-3 shadow-sm sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)+2rem)]"
+        >
+          <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-fg text-sm font-semibold">Có thay đổi chưa lưu</p>
+              <p className="text-fg-muted hidden text-xs sm:block">
+                Lưu để áp dụng cấu hình mới cho hệ thống.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleReset}
+                disabled={updateMutation.isPending}
+                className="h-9 gap-1.5 rounded-lg text-xs font-medium"
+              >
+                <RotateCcw className="size-3.5" />
+                <span>Hoàn tác</span>
+              </Button>
+              <Button
+                type="submit"
+                form="system-config-form"
+                size="sm"
+                disabled={updateMutation.isPending}
+                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white"
+              >
+                <Save className="size-3.5" />
+                <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+              </Button>
+            </div>
+          </div>
+        </footer>
+      )}
     </main>
   );
 }
