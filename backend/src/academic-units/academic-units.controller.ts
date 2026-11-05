@@ -105,7 +105,7 @@ export class AcademicUnitsController {
 
   // ---------------- Lecturers ----------------
   @Get('lecturers')
-  @RequirePermission('FACULTY_READ')
+  @RequirePermission('USER_READ')
   getLecturers(@CurrentUser() user: AuthUser, @Query() query: ListLecturersQueryDto) {
     return this.academicUnitsService.getLecturers(user, query);
   }

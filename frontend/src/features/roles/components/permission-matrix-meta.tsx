@@ -1,6 +1,21 @@
 import { Check } from 'lucide-react';
+import type { ComponentType } from 'react';
 
-import type { RbacScope } from '../types/roles.types';
+import type { RbacAction, RbacResource, RbacScope } from '../types/roles.types';
+
+export interface DynamicResourceItem {
+  actions: RbacAction[];
+  description: string;
+  label: string;
+  resource: RbacResource;
+}
+
+export interface MatrixGroupItem {
+  icon: ComponentType<{ className?: string }>;
+  id: string;
+  label: string;
+  resources: DynamicResourceItem[];
+}
 
 export const RESOURCE_INFO: Record<string, { label: string; description: string }> = {
   PROGRAM: {
@@ -40,7 +55,7 @@ export const RESOURCE_INFO: Record<string, { label: string; description: string 
     description: 'Thông tin tài khoản, phân quyền phụ trách và trạng thái',
   },
   ROLE: {
-    label: 'Vai trò & Phân quyền',
+    label: 'Vai trò & quyền hạn',
     description: 'Cấu hình vai trò và ma trận quyền hạn hệ thống',
   },
 };
@@ -72,7 +87,7 @@ export function getRoleScopeBadge(scopeType?: string) {
   if (scopeType === 'ALL') {
     return {
       label: 'Toàn trường',
-      className: 'bg-slate-100 text-slate-800 border-slate-300 font-medium',
+      className: 'bg-slate-100 text-slate-800 border-slate-200 font-medium',
     };
   }
   if (scopeType === 'FACULTY') {
@@ -89,7 +104,7 @@ export function getRoleScopeBadge(scopeType?: string) {
   }
   return {
     label: 'Cá nhân',
-    className: 'bg-slate-100 text-slate-800 border-slate-300 font-medium',
+    className: 'bg-amber-50 text-amber-900 border-amber-200 font-medium',
   };
 }
 
@@ -103,7 +118,7 @@ interface MatrixCellProps {
 
 export function MatrixCell({ hasAction, checked, editable, onToggle, ariaLabel }: MatrixCellProps) {
   if (!hasAction) {
-    return <span className="text-xs font-semibold text-slate-300 select-none">—</span>;
+    return <span className="text-fg-subtle/40 text-xs font-semibold select-none">—</span>;
   }
 
   if (!editable) {
@@ -111,7 +126,7 @@ export function MatrixCell({ hasAction, checked, editable, onToggle, ariaLabel }
       <span
         title="Có quyền (Chỉ xem)"
         aria-label={`${ariaLabel}: Có quyền`}
-        className="inline-flex size-5 items-center justify-center rounded-md bg-blue-700 text-white"
+        className="bg-accent text-accent-on shadow-3xs inline-flex size-5 items-center justify-center rounded-md"
       >
         <Check className="size-3.5 stroke-[3]" />
       </span>
@@ -119,7 +134,7 @@ export function MatrixCell({ hasAction, checked, editable, onToggle, ariaLabel }
       <span
         title="Không có quyền (Chỉ xem)"
         aria-label={`${ariaLabel}: Không có quyền`}
-        className="inline-flex size-5 items-center justify-center rounded-md border border-slate-300 bg-slate-50"
+        className="border-line bg-surface-2 inline-flex size-5 items-center justify-center rounded-md border opacity-60"
       />
     );
   }
@@ -127,15 +142,17 @@ export function MatrixCell({ hasAction, checked, editable, onToggle, ariaLabel }
   return (
     <button
       type="button"
+      role="checkbox"
+      aria-checked={checked}
       onClick={onToggle}
       aria-label={ariaLabel}
       title={
         checked ? `${ariaLabel}: Đang chọn (nhấp để bỏ)` : `${ariaLabel}: Chưa chọn (nhấp để chọn)`
       }
-      className={`inline-flex size-5 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 focus-visible:outline-none ${
+      className={`shadow-3xs focus-visible:ring-accent inline-flex size-5 cursor-pointer items-center justify-center rounded-md transition-[background-color,border-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none ${
         checked
-          ? 'bg-blue-700 text-white hover:bg-blue-800'
-          : 'border-2 border-slate-300 bg-white hover:border-blue-700'
+          ? 'bg-accent text-accent-on hover:bg-accent-strong'
+          : 'border-line bg-surface hover:border-accent hover:bg-accent-soft/20 border-2'
       }`}
     >
       {checked && <Check className="size-3.5 stroke-[3]" />}

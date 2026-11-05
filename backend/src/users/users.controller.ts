@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
@@ -31,6 +31,13 @@ export class UsersController {
   @RequirePermission('USER_CREATE')
   createUser(@CurrentUser() user: AuthUser, @Body() dto: CreateUserDto) {
     return this.usersService.createUser(user, dto);
+  }
+
+  @Get('permissions/catalog')
+  @RequirePermission('USER_UPDATE')
+  @ApiOperation({ summary: 'Lấy danh mục quyền có thể cấp trực tiếp cho tài khoản' })
+  listAssignablePermissions() {
+    return this.usersService.listAssignablePermissions();
   }
 
   @Get('creation-options')

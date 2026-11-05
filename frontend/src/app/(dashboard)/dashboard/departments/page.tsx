@@ -3,9 +3,8 @@ import type { Metadata } from 'next';
 import { DepartmentLanding } from '@/features/departments/components/department-landing';
 
 export const metadata: Metadata = {
-  description:
-    'Quản lý danh sách giảng viên theo khoa và danh sách sinh viên theo từng ngành đào tạo',
-  title: 'Quản lý Khoa & Ngành | KSTN IUH',
+  description: 'Điều hướng đến chương trình theo khoa hoặc tài khoản giảng viên theo ngành',
+  title: 'Quản lý học vụ | KSTN IUH',
 };
 
 export default function DepartmentsPage() {

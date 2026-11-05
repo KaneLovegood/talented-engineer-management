@@ -22,6 +22,7 @@ function createService(activeProgramCount = 1) {
   const countActiveProgramsByIds = jest.fn().mockResolvedValue(activeProgramCount);
   const programsService = {
     countActiveProgramsByIds,
+    findMajorCodesByFacultyCodes: jest.fn().mockResolvedValue(['SE']),
     findProgramIdsInScope: jest.fn().mockResolvedValue([programId]),
   };
   const scoringService = {
@@ -99,6 +100,49 @@ function createService(activeProgramCount = 1) {
 }
 
 describe('UsersService Program assignments', () => {
+  it('stores direct account permissions only when the actor also holds those permissions', async () => {
+    const { service, usersRepository } = createService(1);
+    const facultyAdministrator: AuthUser = {
+      ...systemAdministrator,
+      facultyCodes: ['FIT'],
+      permissions: ['USER_READ', 'USER_UPDATE', 'PROGRAM_READ'],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+    const account = {
+      createdAt: new Date(),
+      directPermissions: [],
+      email: 'lecturer@iuh.edu.vn',
+      facultyCodes: ['FIT'],
+      id: 'lecturer-1',
+      institutionalCode: 'gv001',
+      institutionalEmail: 'lecturer@iuh.edu.vn',
+      majorCodes: ['SE'],
+      name: 'Giảng viên Một',
+      programIds: [],
+      role: 'KSTN_PROGRAM_COORDINATOR',
+      status: 'ACTIVE',
+    };
+    usersRepository.findById.mockResolvedValue(account);
+    usersRepository.updateUser.mockResolvedValue({
+      ...account,
+      directPermissions: ['PROGRAM_READ'],
+    });
+
+    await service.updateUser(facultyAdministrator, account.id, {
+      directPermissions: ['PROGRAM_READ'],
+    });
+
+    expect(usersRepository.updateUser).toHaveBeenCalledWith(
+      account.id,
+      expect.objectContaining({ directPermissions: ['PROGRAM_READ'] }),
+    );
+    await expect(
+      service.updateUser(facultyAdministrator, account.id, {
+        directPermissions: ['PROGRAM_CREATE'],
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenDomainError);
+  });
+
   it('prevents a non-system administrator from creating a system administrator', async () => {
     const { service } = createService(1);
     const facultyAdministrator: AuthUser = {
@@ -134,6 +178,60 @@ describe('UsersService Program assignments', () => {
 
     await expect(
       service.updateUser(facultyAdministrator, 'user-1', { role: 'SYSTEM_ADMINISTRATOR' }),
+    ).rejects.toBeInstanceOf(ForbiddenDomainError);
+    expect(usersRepository.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('allows a faculty administrator to assign a lower-level role in the same faculty', async () => {
+    const { service, usersRepository } = createService(1);
+    const facultyAdministrator: AuthUser = {
+      ...systemAdministrator,
+      facultyCodes: ['FIT'],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+    const lecturer = {
+      createdAt: new Date(),
+      email: 'lecturer@iuh.edu.vn',
+      facultyCodes: ['FIT'],
+      id: 'lecturer-1',
+      institutionalCode: 'gv001',
+      institutionalEmail: 'lecturer@iuh.edu.vn',
+      majorCodes: ['SE'],
+      name: 'Giảng viên Một',
+      programIds: [],
+      role: 'KSTN_PROGRAM_COORDINATOR',
+      status: 'ACTIVE',
+    };
+    usersRepository.findById.mockResolvedValue(lecturer);
+    usersRepository.updateUser.mockResolvedValue({ ...lecturer, role: 'MAJOR_HEAD' });
+
+    const result = await service.updateUser(facultyAdministrator, lecturer.id, {
+      role: 'MAJOR_HEAD',
+    });
+
+    expect(result.role).toBe('MAJOR_HEAD');
+    expect(usersRepository.updateUser).toHaveBeenCalledWith(
+      lecturer.id,
+      expect.objectContaining({ role: 'MAJOR_HEAD' }),
+    );
+  });
+
+  it('prevents a major head from assigning a faculty-level role', async () => {
+    const { service, usersRepository } = createService(1);
+    const majorHead: AuthUser = {
+      ...systemAdministrator,
+      facultyCodes: ['FIT'],
+      majorCodes: ['SE'],
+      roleCodes: ['MAJOR_HEAD'],
+    };
+    usersRepository.findById.mockResolvedValue({
+      ...majorHead,
+      id: 'lecturer-1',
+      role: 'KSTN_PROGRAM_COORDINATOR',
+    });
+
+    await expect(
+      service.updateUser(majorHead, 'lecturer-1', { role: 'FACULTY_ADMINISTRATOR' }),
     ).rejects.toBeInstanceOf(ForbiddenDomainError);
     expect(usersRepository.updateUser).not.toHaveBeenCalled();
   });

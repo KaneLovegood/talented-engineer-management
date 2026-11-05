@@ -18,11 +18,10 @@ export function FacultiesView() {
   const queryClient = useQueryClient();
   const { user, isSystemAdmin } = useRbac();
 
-  const roleCodes = user?.roleCodes ?? [];
   const facultyCodes = user?.facultyCodes ?? [];
   const majorCodes = user?.majorCodes ?? [];
 
-  const { isAllScope, isFacultyScope, isMajorScope, canManageFaculties } = useMemo(
+  const { isAllScope, isFacultyScope, isMajorScope, canManageFaculties, canManageMajors } = useMemo(
     () => evaluateUserDepartmentScope(user, isSystemAdmin),
     [user, isSystemAdmin],
   );
@@ -74,12 +73,11 @@ export function FacultiesView() {
               isMajorScope={isMajorScope}
               userFacultyCodes={facultyCodes}
               userMajorCodes={majorCodes}
-              queryClient={queryClient}
-              userRoleCodes={roleCodes}
             />
           ) : (
             <FacultyInfoView
               canManage={canManageFaculties}
+              canManageMajors={canManageMajors}
               isAllScope={isAllScope}
               isFacultyScope={isFacultyScope}
               userFacultyCodes={facultyCodes}

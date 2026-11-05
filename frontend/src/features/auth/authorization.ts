@@ -41,17 +41,17 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/departments/faculties',
-    requiredPermission: 'FACULTY_READ',
+    requiredPermission: 'PROGRAM_READ',
     roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/departments/majors',
-    requiredPermission: 'MAJOR_READ',
+    requiredPermission: 'USER_READ',
     roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/departments',
-    requiredAnyPermissions: ['FACULTY_READ', 'MAJOR_READ'],
+    requiredAnyPermissions: ['PROGRAM_READ', 'USER_READ'],
     roles: STAFF_ROLES,
   },
   {

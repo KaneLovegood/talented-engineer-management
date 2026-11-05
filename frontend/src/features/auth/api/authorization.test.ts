@@ -125,13 +125,24 @@ describe('dashboard page authorization', () => {
     ).toBe(true);
   });
 
-  it('allows the department landing route with either faculty or major read access', () => {
-    expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', ['MAJOR_READ'])).toBe(
+  it('routes the academic-management pages by their new program and account permissions', () => {
+    expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', ['USER_READ'])).toBe(
       true,
     );
     expect(
-      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/departments', ['FACULTY_READ']),
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/departments', ['PROGRAM_READ']),
     ).toBe(true);
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/departments/faculties', [
+        'PROGRAM_READ',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments/majors', ['USER_READ']),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments/majors', ['MAJOR_READ']),
+    ).toBe(false);
     expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', [])).toBe(false);
   });
 

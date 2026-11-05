@@ -18,7 +18,6 @@ import {
   PanelLeftOpen,
   Settings,
   ShieldCheck,
-  UserCheck,
   Users,
   UsersRound,
   X,
@@ -72,16 +71,23 @@ const staffNavigationGroups: NavigationGroup[] = [
         icon: ClipboardList,
         label: 'Tiêu chí đánh giá',
       },
-      { href: '/dashboard/coordinators', icon: UserCheck, label: 'Người phụ trách' },
     ],
   },
   {
     id: 'departments',
-    label: 'KHOA & NGÀNH',
+    label: 'KHOA, NGÀNH & NHÂN SỰ',
     icon: Building2,
     items: [
-      { href: '/dashboard/departments/faculties', icon: Building2, label: 'Quản lý khoa' },
-      { href: '/dashboard/departments/majors', icon: GraduationCap, label: 'Quản lý ngành' },
+      {
+        href: '/dashboard/departments/faculties',
+        icon: Building2,
+        label: 'Nhân sự theo khoa',
+      },
+      {
+        href: '/dashboard/departments/majors',
+        icon: GraduationCap,
+        label: 'Nhân sự theo ngành',
+      },
     ],
   },
   {
@@ -99,7 +105,7 @@ const staffNavigationGroups: NavigationGroup[] = [
     icon: ShieldCheck,
     items: [
       { href: '/dashboard/users', icon: Users, label: 'Quản lý tài khoản' },
-      { href: '/dashboard/permissions', icon: Lock, label: 'Phân quyền' },
+      { href: '/dashboard/permissions', icon: Lock, label: 'Cấu hình vai trò' },
     ],
   },
 ];
@@ -199,17 +205,7 @@ export function DashboardSidebar({
   const filteredGroups = staffNavigationGroups
     .map((group) => ({
       ...group,
-      label: group.id === 'departments' ? 'Cơ cấu học vụ' : group.label,
-      items: (group.id === 'departments'
-        ? [
-            {
-              href: '/dashboard/departments',
-              icon: Building2,
-              label: 'Khoa, ngành & nhân sự',
-            },
-          ]
-        : group.items
-      )
+      items: group.items
         .map((item) => {
           if (item.children && item.children.length > 0) {
             const filteredChildren = item.children.filter((child) =>
@@ -285,7 +281,7 @@ export function DashboardSidebar({
                             '/dashboard'
                           }
                           title={group.label}
-                          className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 ${
+                          className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-[background-color,border-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 ${
                             hasActiveChild
                               ? 'border-accent-line bg-accent-soft/40 text-accent font-semibold'
                               : 'text-fg-subtle hover:bg-surface-2 hover:text-accent border-transparent'
@@ -334,7 +330,7 @@ export function DashboardSidebar({
       {/* Mobile Drawer Backdrop & Slide-In Sheet (Staff / Non-student only) */}
       {!isStudent && (
         <div
-          className={`fixed inset-0 z-50 transition-all duration-300 lg:hidden ${
+          className={`fixed inset-0 z-50 transition-opacity duration-300 lg:hidden ${
             isMobileOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
           }`}
           aria-hidden={!isMobileOpen}

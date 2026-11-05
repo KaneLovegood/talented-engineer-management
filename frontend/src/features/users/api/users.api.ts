@@ -1,4 +1,5 @@
 import { apiClient } from '@/features/auth/api/auth.api';
+import type { PermissionDefinition } from '@/features/roles/types/roles.types';
 
 import type {
   AddCoordinatorInput,
@@ -40,6 +41,10 @@ export async function createUser(input: CreateUserInput): Promise<User> {
 
 export async function updateUser(id: string, input: UpdateUserInput): Promise<User> {
   return (await apiClient.put<User>(`/users/${id}`, input)).data;
+}
+
+export async function listAssignablePermissions(): Promise<PermissionDefinition[]> {
+  return (await apiClient.get<PermissionDefinition[]>('/users/permissions/catalog')).data;
 }
 
 export async function resetUserPassword(id: string): Promise<{ message: string }> {
