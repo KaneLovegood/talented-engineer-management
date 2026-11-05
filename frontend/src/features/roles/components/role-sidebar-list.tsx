@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Search, Shield, Users, X } from 'lucide-react';
+import { Plus, Search, Shield, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -8,8 +8,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 import type { RoleItem } from '../types/roles.types';
 import { getRoleScopeBadge } from './permission-matrix-meta';
-
-type RoleTabFilter = 'ALL' | 'SYSTEM' | 'CUSTOM';
 
 interface RoleSidebarListProps {
   canCreateRole: boolean;
@@ -29,18 +27,9 @@ export function RoleSidebarList({
   onCreateRoleClick,
 }: RoleSidebarListProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [tabFilter, setTabFilter] = useState<RoleTabFilter>('ALL');
 
   const filteredRoles = useMemo(() => {
     return roles.filter((role) => {
-      // Tab filter
-      if (tabFilter === 'SYSTEM' && !role.isSystem) {
-        return false;
-      }
-      if (tabFilter === 'CUSTOM' && role.isSystem) {
-        return false;
-      }
-
       // Search query
       if (!searchQuery.trim()) {
         return true;
@@ -48,20 +37,7 @@ export function RoleSidebarList({
       const query = searchQuery.toLowerCase().trim();
       return role.name.toLowerCase().includes(query) || role.code.toLowerCase().includes(query);
     });
-  }, [roles, tabFilter, searchQuery]);
-
-  const counts = useMemo(() => {
-    let system = 0;
-    let custom = 0;
-    for (const r of roles) {
-      if (r.isSystem) {
-        system++;
-      } else {
-        custom++;
-      }
-    }
-    return { all: roles.length, system, custom };
-  }, [roles]);
+  }, [roles, searchQuery]);
 
   const renderRoleList = () => {
     if (isLoading) {
@@ -112,7 +88,7 @@ export function RoleSidebarList({
             <span className="bg-accent absolute top-3 bottom-3 left-0 w-1 rounded-r-full" />
           )}
 
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2">
             <span
               className={`line-clamp-1 text-xs font-semibold tracking-tight ${
                 isSelected ? 'text-accent font-bold' : 'text-fg'
@@ -120,19 +96,7 @@ export function RoleSidebarList({
             >
               {role.name}
             </span>
-
-            {role.isSystem && (
-              <span className="bg-surface-2 text-fg-subtle shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold">
-                Mặc định
-              </span>
-            )}
           </div>
-
-          {role.description && (
-            <p className="text-fg-muted line-clamp-1 text-[11px] leading-normal">
-              {role.description}
-            </p>
-          )}
 
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
             {scopeBadge && (
@@ -142,17 +106,10 @@ export function RoleSidebarList({
                 {scopeBadge.label}
               </span>
             )}
-
-            <span className="text-fg-subtle inline-flex items-center gap-1">
-              <Users className="size-3" />
-              <span className="font-semibold tabular-nums">{role.userCount}</span>
-            </span>
-
-            <span className="text-fg-subtle inline-flex items-center gap-1">
-              <Shield className="size-3" />
-              <span className="font-semibold tabular-nums">{role.permissionCount}</span> quyền
-            </span>
           </div>
+          <p className="text-fg-muted line-clamp-2 text-[11px] leading-normal">
+            {role.description || 'Chưa có mô tả.'}
+          </p>
         </button>
       );
     });
@@ -165,9 +122,6 @@ export function RoleSidebarList({
         <div className="flex items-center gap-2">
           <Shield className="text-accent size-4.5" />
           <h2 className="text-fg text-sm font-semibold tracking-tight">Vai trò người dùng</h2>
-          <span className="bg-surface-2 text-fg-muted rounded-full px-2 py-0.5 text-xs font-semibold">
-            {roles.length}
-          </span>
         </div>
 
         {canCreateRole && (
@@ -205,43 +159,6 @@ export function RoleSidebarList({
               <X className="size-3.5" />
             </button>
           )}
-        </div>
-
-        {/* Filter Segmented Buttons */}
-        <div className="bg-surface-2 flex items-center rounded-lg p-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setTabFilter('ALL')}
-            className={`flex-1 rounded-md py-1 text-center font-medium transition-colors ${
-              tabFilter === 'ALL'
-                ? 'bg-surface text-fg shadow-3xs font-semibold'
-                : 'text-fg-muted hover:text-fg'
-            }`}
-          >
-            Tất cả ({counts.all})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabFilter('SYSTEM')}
-            className={`flex-1 rounded-md py-1 text-center font-medium transition-colors ${
-              tabFilter === 'SYSTEM'
-                ? 'bg-surface text-fg shadow-3xs font-semibold'
-                : 'text-fg-muted hover:text-fg'
-            }`}
-          >
-            Hệ thống ({counts.system})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabFilter('CUSTOM')}
-            className={`flex-1 rounded-md py-1 text-center font-medium transition-colors ${
-              tabFilter === 'CUSTOM'
-                ? 'bg-surface text-fg shadow-3xs font-semibold'
-                : 'text-fg-muted hover:text-fg'
-            }`}
-          >
-            Tùy biến ({counts.custom})
-          </button>
         </div>
       </div>
 

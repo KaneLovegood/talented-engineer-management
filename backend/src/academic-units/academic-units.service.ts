@@ -298,7 +298,7 @@ export class AcademicUnitsService {
         .skip(skip)
         .limit(limit)
         .select(
-          'institutionalCode name institutionalEmail facultyCodes majorCodes role status directPermissions',
+          'institutionalCode name institutionalEmail facultyCodes majorCodes role status directPermissions permissionGrants permissionRevocations',
         )
         .exec(),
     ]);
@@ -307,6 +307,8 @@ export class AcademicUnitsService {
       items: lecturers.map((lecturer) => ({
         email: lecturer.institutionalEmail,
         directPermissions: lecturer.directPermissions ?? [],
+        permissionGrants: lecturer.permissionGrants ?? [],
+        permissionRevocations: lecturer.permissionRevocations ?? [],
         facultyCodes: lecturer.facultyCodes,
         id: lecturer._id.toString(),
         institutionalCode: lecturer.institutionalCode,

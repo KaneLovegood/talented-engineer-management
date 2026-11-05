@@ -64,6 +64,8 @@ export class UsersRepository {
 
   async createUser(data: {
     directPermissions?: string[];
+    permissionGrants?: string[];
+    permissionRevocations?: string[];
     facultyCodes?: string[];
     institutionalCode: string;
     institutionalEmail: string;
@@ -78,6 +80,8 @@ export class UsersRepository {
       {
         facultyCodes: data.facultyCodes ?? [],
         directPermissions: data.directPermissions ?? [],
+        permissionGrants: data.permissionGrants ?? [],
+        permissionRevocations: data.permissionRevocations ?? [],
         institutionalCode: data.institutionalCode.trim().toLowerCase(),
         institutionalEmail: data.institutionalEmail.trim().toLowerCase(),
         majorCodes: data.majorCodes ?? [],
@@ -96,6 +100,8 @@ export class UsersRepository {
     id: string,
     data: {
       directPermissions?: string[];
+      permissionGrants?: string[];
+      permissionRevocations?: string[];
       avatarStorageKey?: string | null;
       avatarUrl?: string | null;
       facultyCodes?: string[];
@@ -126,6 +132,12 @@ export class UsersRepository {
     }
     if (data.directPermissions !== undefined) {
       updateFields.directPermissions = data.directPermissions;
+    }
+    if (data.permissionGrants !== undefined) {
+      updateFields.permissionGrants = data.permissionGrants;
+    }
+    if (data.permissionRevocations !== undefined) {
+      updateFields.permissionRevocations = data.permissionRevocations;
     }
     if (data.majorCodes !== undefined) {
       updateFields.majorCodes = data.majorCodes;
@@ -182,6 +194,8 @@ export class UsersRepository {
       avatarUrl: user.avatarUrl ?? null,
       createdAt: user.createdAt?.toISOString() ?? new Date().toISOString(),
       directPermissions: user.directPermissions ?? [],
+      permissionGrants: user.permissionGrants ?? [],
+      permissionRevocations: user.permissionRevocations ?? [],
       displayName: user.name,
       email: user.institutionalEmail,
       facultyCodes: user.facultyCodes ?? [],
