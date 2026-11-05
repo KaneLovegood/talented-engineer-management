@@ -38,6 +38,10 @@ export class AuthUserEntity {
   @Prop({ default: [], type: [String] })
   programIds!: string[];
 
+  /** Additional permission grants assigned directly to this account. */
+  @Prop({ default: [], type: [String] })
+  directPermissions!: string[];
+
   @Prop({ type: String, enum: [...ROLE_CODES], required: true })
   role!: RoleCode;
 

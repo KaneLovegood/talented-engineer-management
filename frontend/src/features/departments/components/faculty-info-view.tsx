@@ -18,9 +18,11 @@ import {
 } from '../hooks/departments.queries';
 import type { Faculty } from '../types/departments.types';
 import { FacultyModal } from './faculty-modal';
+import { MajorModal } from './major-modal';
 
 interface FacultyInfoViewProps {
   canManage?: boolean;
+  canManageMajors?: boolean;
   isAllScope: boolean;
   isFacultyScope?: boolean;
   queryClient?: any;
@@ -29,6 +31,7 @@ interface FacultyInfoViewProps {
 
 export function FacultyInfoView({
   canManage = false,
+  canManageMajors = false,
   isAllScope,
   queryClient,
   userFacultyCodes,
@@ -38,6 +41,8 @@ export function FacultyInfoView({
 
   const [search, setSearch] = useState('');
   const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
+  const [isMajorModalOpen, setIsMajorModalOpen] = useState(false);
+  const [creatingMajorFor, setCreatingMajorFor] = useState<Faculty | null>(null);
   const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
   const [deletingFaculty, setDeletingFaculty] = useState<Faculty | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -47,6 +52,7 @@ export function FacultyInfoView({
 
   const majorsQuery = useQuery(majorsQueryOptions());
   const majors = majorsQuery.data ?? [];
+  const hasActions = canManage || canManageMajors;
 
   // Filter faculties by scope and search
   const filteredFaculties = useMemo(() => {
@@ -134,16 +140,16 @@ export function FacultyInfoView({
                 <th className="w-28 px-4 py-3.5">Mã Khoa</th>
                 <th className="px-4 py-3.5">Tên Khoa</th>
                 <th className="w-36 px-4 py-3.5 text-center">Số Ngành</th>
-                {canManage && <th className="w-32 px-4 py-3.5 text-center">Thao tác</th>}
+                {hasActions && <th className="w-52 px-4 py-3.5 text-center">Thao tác</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {facultiesQuery.isLoading ? (
-                <TableRowsSkeleton columns={canManage ? 5 : 4} rows={5} />
+                <TableRowsSkeleton columns={hasActions ? 5 : 4} rows={5} />
               ) : filteredFaculties.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canManage ? 5 : 4}
+                    colSpan={hasActions ? 5 : 4}
                     className="py-12 text-center text-xs text-slate-500 dark:text-slate-400"
                   >
                     Không tìm thấy khoa nào phù hợp
@@ -171,32 +177,51 @@ export function FacultyInfoView({
                           {majorCount} ngành
                         </span>
                       </td>
-                      {canManage && (
+                      {hasActions && (
                         <td className="px-4 py-3.5 text-center">
                           <div className="flex items-center justify-center gap-1.5">
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => {
-                                setEditingFaculty(faculty);
-                                setIsFacultyModalOpen(true);
-                              }}
-                              className="h-7 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                              title="Chỉnh sửa khoa"
-                            >
-                              <Edit2 className="size-3.5" />
-                              <span className="ml-1 text-[11px]">Sửa</span>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => setDeletingFaculty(faculty)}
-                              className="h-7 px-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
-                              title="Xóa khoa"
-                            >
-                              <Trash2 className="size-3.5" />
-                              <span className="ml-1 text-[11px]">Xóa</span>
-                            </Button>
+                            {canManageMajors && (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => {
+                                  setCreatingMajorFor(faculty);
+                                  setIsMajorModalOpen(true);
+                                }}
+                                className="h-7 px-2 text-blue-700 hover:bg-blue-50 hover:text-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
+                                title={`Thêm ngành thuộc ${faculty.name}`}
+                              >
+                                <Plus className="size-3.5" />
+                                <span className="ml-1 text-[11px]">Thêm ngành</span>
+                              </Button>
+                            )}
+                            {canManage && (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => {
+                                  setEditingFaculty(faculty);
+                                  setIsFacultyModalOpen(true);
+                                }}
+                                className="h-7 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                                title="Chỉnh sửa khoa"
+                              >
+                                <Edit2 className="size-3.5" />
+                                <span className="ml-1 text-[11px]">Sửa</span>
+                              </Button>
+                            )}
+                            {canManage && (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => setDeletingFaculty(faculty)}
+                                className="h-7 px-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
+                                title="Xóa khoa"
+                              >
+                                <Trash2 className="size-3.5" />
+                                <span className="ml-1 text-[11px]">Xóa</span>
+                              </Button>
+                            )}
                           </div>
                         </td>
                       )}
@@ -219,6 +244,19 @@ export function FacultyInfoView({
         faculty={editingFaculty}
         onSuccess={() => {
           qc.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
+        }}
+      />
+
+      <MajorModal
+        faculties={creatingMajorFor ? [creatingMajorFor] : []}
+        isOpen={isMajorModalOpen}
+        selectedFacultyCode={creatingMajorFor?.code}
+        onClose={() => {
+          setIsMajorModalOpen(false);
+          setCreatingMajorFor(null);
+        }}
+        onSuccess={() => {
+          qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
         }}
       />
 

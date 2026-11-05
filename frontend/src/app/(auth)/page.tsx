@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = config.canonicalUrl?.replace(/\/$/, '') || defaultSiteUrl;
   const fullOgImageUrl = toAbsoluteUrl(config.ogImageUrl, defaultSiteUrl, '/login/logo.webp');
 
-  const titleText = `Đăng nhập - ${config.shortName ?? 'KSTN IUH'}`;
+  const titleText = config.metaTitle ?? config.systemName ?? 'KSTN IUH';
   const ogTitleText = config.ogTitle ?? config.metaTitle ?? titleText;
   const ogDescText =
     config.ogDescription ??
@@ -25,10 +25,10 @@ export async function generateMetadata(): Promise<Metadata> {
     'Đăng nhập vào Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).';
 
   return {
-    title: titleText,
+    title: { absolute: titleText },
     description: config.metaDescription ?? ogDescText,
     alternates: {
-      canonical: '/',
+      canonical: config.canonicalUrl || '/',
     },
     openGraph: {
       title: ogTitleText,

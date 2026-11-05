@@ -26,6 +26,12 @@ export class UpdateUserDto {
   role?: RoleCode;
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayUnique()
+  directPermissions?: string[];
+
+  @IsOptional()
   @IsString()
   @MinLength(6)
   password?: string;

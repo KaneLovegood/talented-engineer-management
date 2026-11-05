@@ -16,6 +16,7 @@ export interface Major {
 }
 
 export interface Lecturer {
+  directPermissions: string[];
   email: string;
   facultyCodes: string[];
   id: string;

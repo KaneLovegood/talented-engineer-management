@@ -1,33 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  Building2,
-  Copy,
-  Edit2,
-  Eye,
-  FileEdit,
-  FolderLock,
-  GraduationCap,
-  Lock,
-  MoreVertical,
-  Plus,
-  RotateCcw,
-  Save,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  Users,
-} from 'lucide-react';
+import { AlertTriangle, Lock, Plus } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PageHeader } from '@/components/ui/page-header';
-import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -39,25 +20,17 @@ import {
   rolesQueryKeys,
   rolesQueryOptions,
 } from '../hooks/roles.queries';
-import type {
-  RbacAction,
-  RbacResource,
-  RbacScope,
-  RoleItem,
-  RolePermissionAssignment,
-} from '../types/roles.types';
+import { usePermissionMatrixResources } from '../hooks/use-permission-matrix-resources';
+import { usePermissionMatrixState } from '../hooks/use-permission-matrix-state';
+import type { RoleItem, RolePermissionAssignment } from '../types/roles.types';
 import { CloneRoleDialog } from './clone-role-dialog';
 import { CreateRoleDialog } from './create-role-dialog';
 import { EditRoleDialog } from './edit-role-dialog';
-import {
-  getRoleScopeBadge,
-  MatrixCell,
-  RESOURCE_INFO,
-  RESOURCE_MENU_ORDER,
-} from './permission-matrix-meta';
+import { PermissionMatrixHeader } from './permission-matrix-header';
+import { PermissionMatrixSaveBar } from './permission-matrix-save-bar';
+import { PermissionMatrixTable } from './permission-matrix-table';
 import { RoleMembersDialog } from './role-members-dialog';
-
-type RoleTab = 'ALL' | 'SYSTEM' | 'CUSTOM';
+import { RoleSidebarList } from './role-sidebar-list';
 
 export function PermissionMatrixView() {
   const queryClient = useQueryClient();
@@ -87,87 +60,7 @@ export function PermissionMatrixView() {
     enabled: canReadMatrix,
   });
 
-  const dynamicResources = useMemo(() => {
-    const map = new Map<string, { label: string; description: string; actions: RbacAction[] }>();
-    for (const p of catalog) {
-      if (p.resource === 'ACHIEVEMENT') {
-        continue;
-      }
-      if (!map.has(p.resource)) {
-        const info = RESOURCE_INFO[p.resource] || {
-          label: p.resource,
-          description: p.description || '',
-        };
-        map.set(p.resource, {
-          label: info.label,
-          description: info.description,
-          actions: [],
-        });
-      }
-      const entry = map.get(p.resource)!;
-      if (!entry.actions.includes(p.action)) {
-        entry.actions.push(p.action);
-      }
-    }
-
-    // Always ensure FACULTY, MAJOR, SYSTEM_CONFIG and SEO_CONFIG are available in matrix
-    if (!map.has('FACULTY')) {
-      map.set('FACULTY', {
-        label: RESOURCE_INFO.FACULTY.label,
-        description: RESOURCE_INFO.FACULTY.description,
-        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
-      });
-    }
-
-    if (!map.has('MAJOR')) {
-      map.set('MAJOR', {
-        label: RESOURCE_INFO.MAJOR.label,
-        description: RESOURCE_INFO.MAJOR.description,
-        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
-      });
-    }
-
-    if (!map.has('SYSTEM_CONFIG')) {
-      map.set('SYSTEM_CONFIG', {
-        label: RESOURCE_INFO.SYSTEM_CONFIG.label,
-        description: RESOURCE_INFO.SYSTEM_CONFIG.description,
-        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
-      });
-    }
-
-    if (!map.has('SEO_CONFIG')) {
-      map.set('SEO_CONFIG', {
-        label: RESOURCE_INFO.SEO_CONFIG.label,
-        description: RESOURCE_INFO.SEO_CONFIG.description,
-        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
-      });
-    }
-
-    // Fallback if catalog is still loading
-    if (map.size === 0) {
-      for (const [key, val] of Object.entries(RESOURCE_INFO)) {
-        map.set(key, {
-          label: val.label,
-          description: val.description,
-          actions:
-            key === 'PROGRAM_CYCLE' || key === 'PROGRAM'
-              ? ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE']
-              : ['READ', 'CREATE', 'UPDATE', 'DELETE'],
-        });
-      }
-    }
-
-    return Array.from(map.entries())
-      .map(([res, data]) => ({
-        resource: res as RbacResource,
-        ...data,
-      }))
-      .sort((a, b) => {
-        const orderA = RESOURCE_MENU_ORDER[a.resource] ?? 99;
-        const orderB = RESOURCE_MENU_ORDER[b.resource] ?? 99;
-        return orderA - orderB;
-      });
-  }, [catalog]);
+  const { dynamicResources, matrixGroups } = usePermissionMatrixResources(catalog);
 
   const [selectedRoleCode, setSelectedRoleCode] = useState<string>(
     searchParams.get('role') &&
@@ -177,80 +70,14 @@ export function PermissionMatrixView() {
       : '',
   );
 
-  // Protected roles cannot be modified or deleted
-  const isProtectedRole =
-    selectedRoleCode === 'SYSTEM_ADMINISTRATOR' || selectedRoleCode === 'STUDENT';
-  const isOwnRole = Boolean(
-    user?.roleCodes?.some((rc) => rc.toUpperCase() === selectedRoleCode.toUpperCase()),
-  );
-  const canEditCurrentRole = !isProtectedRole && (isSystemAdmin || (canUpdateMatrix && !isOwnRole));
+  const [resourceSearch, setResourceSearch] = useState('');
+
   // Dialog states
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<RoleItem | null>(null);
   const [cloningRole, setCloningRole] = useState<RoleItem | null>(null);
   const [deletingRole, setDeletingRole] = useState<RoleItem | null>(null);
   const [membersRole, setMembersRole] = useState<RoleItem | null>(null);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  // Group resources into 4 groups matching sidebar menu
-  const categorizedResources = useMemo(() => {
-    const PROGRAM_RESOURCES = new Set(['PROGRAM', 'PROGRAM_CYCLE', 'CRITERIA', 'COORDINATOR']);
-    const ACADEMIC_UNIT_RESOURCES = new Set(['FACULTY', 'MAJOR']);
-    const CONFIG_RESOURCES = new Set(['SYSTEM_CONFIG', 'SEO_CONFIG']);
-    const programList: typeof dynamicResources = [];
-    const academicUnitList: typeof dynamicResources = [];
-    const configList: typeof dynamicResources = [];
-    const managementList: typeof dynamicResources = [];
-
-    for (const item of dynamicResources) {
-      if (PROGRAM_RESOURCES.has(item.resource)) {
-        programList.push(item);
-      } else if (ACADEMIC_UNIT_RESOURCES.has(item.resource)) {
-        academicUnitList.push(item);
-      } else if (CONFIG_RESOURCES.has(item.resource)) {
-        configList.push(item);
-      } else {
-        managementList.push(item);
-      }
-    }
-
-    return {
-      programResources: programList,
-      academicUnitResources: academicUnitList,
-      configResources: configList,
-      managementResources: managementList,
-    };
-  }, [dynamicResources]);
-
-  const matrixGroups = useMemo(
-    () => [
-      {
-        id: 'programs',
-        label: 'Chương trình & Đào tạo',
-        icon: GraduationCap,
-        resources: categorizedResources.programResources,
-      },
-      {
-        id: 'departments',
-        label: 'Khoa & Ngành',
-        icon: Building2,
-        resources: categorizedResources.academicUnitResources,
-      },
-      {
-        id: 'configuration',
-        label: 'Cấu hình hệ thống',
-        icon: Settings,
-        resources: categorizedResources.configResources,
-      },
-      {
-        id: 'management',
-        label: 'Quản trị hệ thống',
-        icon: ShieldCheck,
-        resources: categorizedResources.managementResources,
-      },
-    ],
-    [categorizedResources],
-  );
 
   useEffect(() => {
     if (roles.length > 0) {
@@ -270,19 +97,29 @@ export function PermissionMatrixView() {
     enabled: Boolean(selectedRoleCode) && canReadMatrix,
   });
 
-  // Local state for permissions matrix: Map<permissionCode, scope>
-  const [activeRoleCode, setActiveRoleCode] = useState<string>('');
-  const [matrixState, setMatrixState] = useState<Map<string, RbacScope>>(new Map());
+  const isProtectedRole =
+    selectedRoleCode === 'SYSTEM_ADMINISTRATOR' || selectedRoleCode === 'STUDENT';
+  const isOwnRole = Boolean(
+    user?.roleCodes?.some((rc) => rc.toUpperCase() === selectedRoleCode.toUpperCase()),
+  );
+  const canEditCurrentRole = !isProtectedRole && (isSystemAdmin || (canUpdateMatrix && !isOwnRole));
 
-  // Synchronously initialize matrix state when roleDetail for the selected role arrives during render
-  if (roleDetail && roleDetail.code !== activeRoleCode) {
-    setActiveRoleCode(roleDetail.code);
-    const nextMap = new Map<string, RbacScope>();
-    for (const p of roleDetail.permissions) {
-      nextMap.set(p.permissionCode, p.scope);
-    }
-    setMatrixState(nextMap);
-  }
+  const {
+    matrixState,
+    isDirty,
+    warnings,
+    handleToggleAction,
+    handleRowSelectAll,
+    handleRowSelectCrud,
+    handleRowDeselectAll,
+    handleApplyPreset,
+    handleReset,
+    getAssignments,
+  } = usePermissionMatrixState({
+    selectedRoleCode,
+    roleDetail,
+    dynamicResources,
+  });
 
   const updateMutation = useMutation({
     mutationFn: (assignments: RolePermissionAssignment[]) =>
@@ -315,153 +152,8 @@ export function PermissionMatrixView() {
     },
   });
 
-  const handleToggleAction = (resource: RbacResource, action: RbacAction) => {
-    const code = `${resource}_${action}`;
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    setMatrixState((prev) => {
-      const next = new Map(prev);
-      if (next.has(code)) {
-        next.delete(code);
-      } else {
-        next.set(code, roleScope);
-      }
-      return next;
-    });
-  };
-
-  const handleRowSelectAll = (resource: RbacResource) => {
-    const target = dynamicResources.find((r) => r.resource === resource);
-    const actions = target ? target.actions : ['READ', 'CREATE', 'UPDATE', 'DELETE'];
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    setMatrixState((prev) => {
-      const next = new Map(prev);
-      for (const act of actions) {
-        next.set(`${resource}_${act}`, roleScope);
-      }
-      return next;
-    });
-  };
-
-  const handleRowSelectCrud = (resource: RbacResource) => {
-    const target = dynamicResources.find((r) => r.resource === resource);
-    const actions = target ? target.actions : ['READ', 'CREATE', 'UPDATE', 'DELETE'];
-    const crudActions: readonly string[] = ['READ', 'CREATE', 'UPDATE', 'DELETE'];
-    const availableCrud = actions.filter((a) => crudActions.includes(a));
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    setMatrixState((prev) => {
-      const next = new Map(prev);
-      for (const act of actions) {
-        next.delete(`${resource}_${act}`);
-      }
-      for (const act of availableCrud) {
-        next.set(`${resource}_${act}`, roleScope);
-      }
-      return next;
-    });
-  };
-
-  const handleRowDeselectAll = (resource: RbacResource) => {
-    const target = dynamicResources.find((r) => r.resource === resource);
-    const actions = target ? target.actions : ['READ', 'CREATE', 'UPDATE', 'DELETE'];
-    setMatrixState((prev) => {
-      const next = new Map(prev);
-      for (const act of actions) {
-        next.delete(`${resource}_${act}`);
-      }
-      return next;
-    });
-  };
-
-  const handleApplyPreset = (preset: 'VIEWER' | 'EDITOR' | 'MANAGER' | 'FULL_ACCESS' | 'CLEAR') => {
-    if (preset === 'CLEAR') {
-      setMatrixState(new Map());
-      return;
-    }
-
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    const next = new Map<string, RbacScope>();
-    for (const resMeta of dynamicResources) {
-      const { resource: resKey, actions } = resMeta;
-      let actionsToAdd: RbacAction[] = [];
-
-      if (preset === 'VIEWER') {
-        actionsToAdd = actions.filter((a) => a === 'READ');
-      } else if (preset === 'EDITOR') {
-        actionsToAdd = actions.filter((a) => ['READ', 'CREATE', 'UPDATE'].includes(a));
-      } else if (preset === 'MANAGER') {
-        actionsToAdd = actions.filter((a) => ['READ', 'CREATE', 'UPDATE', 'DELETE'].includes(a));
-      } else if (preset === 'FULL_ACCESS') {
-        actionsToAdd = actions;
-      }
-
-      for (const act of actionsToAdd) {
-        next.set(`${resKey}_${act}`, roleScope);
-      }
-    }
-    setMatrixState(next);
-  };
-
-  // Detect if there are unsaved modifications compared to roleDetail
-  const isDirty = useMemo(() => {
-    if (
-      !roleDetail ||
-      roleDetail.code !== selectedRoleCode ||
-      activeRoleCode !== selectedRoleCode
-    ) {
-      return false;
-    }
-    if (matrixState.size !== roleDetail.permissions.length) {
-      return true;
-    }
-
-    for (const p of roleDetail.permissions) {
-      if (matrixState.get(p.permissionCode) !== p.scope) {
-        return true;
-      }
-    }
-
-    return false;
-  }, [roleDetail, selectedRoleCode, activeRoleCode, matrixState]);
-
-  // Detect Warnings: has mutation permissions but missing READ
-  const warnings = useMemo(() => {
-    const list: Array<{ resource: RbacResource; message: string }> = [];
-    for (const resMeta of dynamicResources) {
-      const { resource: resKey, label, actions } = resMeta;
-      const hasRead = matrixState.has(`${resKey}_READ`);
-      const hasMutations = actions.some((a) => a !== 'READ' && matrixState.has(`${resKey}_${a}`));
-      if (hasMutations && !hasRead) {
-        list.push({
-          resource: resKey,
-          message: `Tài nguyên "${label}" có quyền thao tác nhưng chưa có quyền Xem (READ). Người dùng có thể không nhìn thấy menu để thực hiện hành động.`,
-        });
-      }
-    }
-    return list;
-  }, [matrixState, dynamicResources]);
-
   const handleSave = () => {
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    const assignments: RolePermissionAssignment[] = Array.from(matrixState.keys())
-      .filter((code) => !code.startsWith('ACHIEVEMENT_'))
-      .map((code) => ({
-        permissionCode: code,
-        scope: roleScope,
-        scopes: [roleScope],
-      }));
-    updateMutation.mutate(assignments);
-  };
-
-  const handleReset = () => {
-    if (roleDetail) {
-      const nextMap = new Map<string, RbacScope>();
-      for (const p of roleDetail.permissions) {
-        nextMap.set(p.permissionCode, p.scope);
-      }
-      setMatrixState(nextMap);
-      setActiveRoleCode(roleDetail.code);
-      notification.info('Đã hoàn tác các thay đổi chưa lưu');
-    }
+    updateMutation.mutate(getAssignments());
   };
 
   if (!canReadMatrix) {
@@ -470,467 +162,104 @@ export function PermissionMatrixView() {
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="space-y-5">
-          {/* Page Header */}
-          <PageHeader
-            icon={Lock}
-            title="Phân quyền vai trò"
-            subtitle="Thiết lập quyền hạn chi tiết cho từng vai trò trên các tài nguyên hệ thống"
-            actions={
-              canCreateRole ? (
-                <Button
-                  onClick={() => setIsCreateOpen(true)}
-                  title="Tạo vai trò mới"
-                  aria-label="Tạo vai trò mới"
-                  className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
-                >
-                  <Plus className="size-3.5" />
-                  <span>Tạo vai trò mới</span>
-                </Button>
-              ) : null
-            }
-          />
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        {/* Page Header */}
+        <PageHeader
+          icon={Lock}
+          title="Cấu hình vai trò"
+          subtitle="Tạo vai trò, thiết lập phạm vi và cấu hình quyền hạn dùng chung cho các tài khoản"
+          actions={
+            canCreateRole ? (
+              <Button
+                onClick={() => setIsCreateOpen(true)}
+                title="Tạo vai trò mới"
+                aria-label="Tạo vai trò mới"
+                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-2xs transition-colors"
+              >
+                <Plus className="size-3.5" />
+                <span>Tạo vai trò mới</span>
+              </Button>
+            ) : null
+          }
+        />
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-              <label className="block min-w-0">
-                <span className="mb-2 block text-sm font-semibold text-slate-800">
-                  Chọn vai trò cần chỉnh sửa
-                </span>
-                {isLoadingRoles ? (
-                  <Skeleton className="h-10 w-full rounded-lg" />
-                ) : (
-                  <select
-                    value={selectedRoleCode}
-                    onChange={(event) => setSelectedRoleCode(event.target.value)}
-                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-950 focus:border-blue-700 focus:ring-2 focus:ring-blue-700/20 focus:outline-none"
-                  >
-                    {roles.map((role) => (
-                      <option key={role.code} value={role.code}>
-                        {role.name} · {role.permissionCount} quyền
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </label>
+        {/* Master-Detail 2-Column Layout */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Left Column: Role Selector & Master List */}
+          <div className="xl:col-span-3.5 lg:col-span-4">
+            <RoleSidebarList
+              roles={roles}
+              selectedRoleCode={selectedRoleCode}
+              onSelectRole={setSelectedRoleCode}
+              isLoading={isLoadingRoles}
+              canCreateRole={canCreateRole}
+              onCreateRoleClick={() => setIsCreateOpen(true)}
+            />
+          </div>
 
-              {roleDetail && (
-                <button
-                  type="button"
-                  onClick={() => setMembersRole(roleDetail)}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:border-blue-300 hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 focus-visible:outline-none"
-                  aria-label={`Xem ${roleDetail.userCount} thành viên của vai trò ${roleDetail.name}`}
-                >
-                  <Users className="size-4" />
-                  <span className="tabular-nums">{roleDetail.userCount}</span>
-                  <span>thành viên · Xem danh sách</span>
-                </button>
-              )}
-            </div>
-          </section>
+          {/* Right Column: Permission Matrix Details */}
+          <div className="xl:col-span-8.5 space-y-4 lg:col-span-8">
+            {/* Role Header Banner */}
+            <PermissionMatrixHeader
+              roleDetail={roleDetail}
+              currentPermissionCount={matrixState.size}
+              isOwnRole={isOwnRole}
+              isSystemAdmin={isSystemAdmin}
+              canEditCurrentRole={canEditCurrentRole}
+              canCreateRole={canCreateRole}
+              canDeleteRole={canDeleteRole}
+              onOpenMembers={() => roleDetail && setMembersRole(roleDetail)}
+              onEditRole={() => roleDetail && setEditingRole(roleDetail)}
+              onCloneRole={() => roleDetail && setCloningRole(roleDetail)}
+              onDeleteRole={() => roleDetail && setDeletingRole(roleDetail)}
+              onApplyPreset={handleApplyPreset}
+              resourceSearch={resourceSearch}
+              onResourceSearchChange={setResourceSearch}
+            />
 
-          <div className="flex flex-col gap-4">
-            <div className="flex h-full flex-col justify-between gap-4">
-              {/* Role Header Banner */}
-              {roleDetail && (
-                <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-lg font-bold text-slate-900">{roleDetail.name}</h2>
-                          {(() => {
-                            const badge = getRoleScopeBadge(roleDetail.scopeType);
-                            if (!badge) {
-                              return null;
-                            }
-                            return (
-                              <span
-                                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${badge.className}`}
-                              >
-                                Phạm vi: {badge.label}
-                              </span>
-                            );
-                          })()}
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                            {matrixState.size} quyền
-                          </span>
-                        </div>
-
-                        <p className="mt-1 text-xs text-slate-600">
-                          {roleDetail.description || 'Chưa có mô tả cho vai trò này'}
-                        </p>
-
-                        {isOwnRole && !isSystemAdmin && (
-                          <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 shadow-2xs">
-                            <ShieldCheck className="size-3.5 shrink-0 text-amber-700" />
-                            <span>
-                              Vai trò hiện tại của bạn (chỉ xem, không thể tự chỉnh sửa quyền của
-                              chính mình)
-                            </span>
-                          </div>
-                        )}
-
-                        {!canEditCurrentRole && !isOwnRole && (
-                          <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-900 shadow-2xs">
-                            <Eye className="size-3.5 shrink-0 text-blue-700" />
-                            <span>
-                              Chế độ chỉ xem (Tài khoản của bạn chỉ có quyền xem thông tin ma trận
-                              phân quyền)
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Options menu */}
-                      {(canEditCurrentRole ||
-                        canCreateRole ||
-                        (canDeleteRole && !roleDetail.isSystem && !isOwnRole)) && (
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setIsMenuOpen((prev) => !prev)}
-                            aria-label="Tùy chọn vai trò"
-                            className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
-                          >
-                            <MoreVertical className="size-4" />
-                          </button>
-
-                          {isMenuOpen && (
-                            <div className="animate-in fade-in zoom-in-95 absolute top-full right-0 z-20 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg duration-150">
-                              {canEditCurrentRole && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setIsMenuOpen(false);
-                                    setEditingRole(roleDetail);
-                                  }}
-                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
-                                >
-                                  <Edit2 className="size-3.5" />
-                                  <span>Chỉnh sửa thông tin</span>
-                                </button>
-                              )}
-                              {canCreateRole && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setIsMenuOpen(false);
-                                    setCloningRole(roleDetail);
-                                  }}
-                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-purple-700 hover:bg-purple-50"
-                                >
-                                  <Copy className="size-3.5" />
-                                  <span>Nhân bản vai trò</span>
-                                </button>
-                              )}
-                              {canDeleteRole && !roleDetail.isSystem && !isOwnRole && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setIsMenuOpen(false);
-                                    setDeletingRole(roleDetail);
-                                  }}
-                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50"
-                                >
-                                  <Trash2 className="size-3.5" />
-                                  <span>Xóa vai trò</span>
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Preset Buttons */}
-                    {canEditCurrentRole && (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                        <span className="mr-1 text-xs font-medium text-slate-500">
-                          Áp dụng mẫu:
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleApplyPreset('VIEWER')}
-                          className="h-7 gap-1.5 rounded-lg border-slate-200 px-2.5 text-xs"
-                        >
-                          <Eye className="size-3.5" />
-                          <span>Chỉ xem</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleApplyPreset('EDITOR')}
-                          className="h-7 gap-1.5 rounded-lg border-slate-200 px-2.5 text-xs"
-                        >
-                          <FileEdit className="size-3.5" />
-                          <span>Biên tập</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleApplyPreset('MANAGER')}
-                          className="h-7 gap-1.5 rounded-lg border-slate-200 px-2.5 text-xs"
-                        >
-                          <FolderLock className="size-3.5" />
-                          <span>Quản lý</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleApplyPreset('FULL_ACCESS')}
-                          className="h-7 gap-1.5 rounded-lg border-blue-200 px-2.5 text-xs text-blue-700 hover:bg-blue-50"
-                        >
-                          <Sparkles className="size-3.5" />
-                          <span>Toàn quyền</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleApplyPreset('CLEAR')}
-                          className="h-7 rounded-lg px-2.5 text-xs text-red-600 hover:bg-red-50"
-                        >
-                          Bỏ chọn
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+            {/* Consistency Warnings */}
+            {warnings.length > 0 && (
+              <div className="bg-warn-soft/60 border-warn/30 space-y-1.5 rounded-xl border p-3.5">
+                <div className="text-warn flex items-center gap-2 text-xs font-semibold">
+                  <AlertTriangle className="size-4 shrink-0" />
+                  <span>Cảnh báo tính nhất quán ({warnings.length}):</span>
                 </div>
-              )}
-
-              {/* Warnings */}
-              {warnings.length > 0 && (
-                <div className="space-y-1.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
-                    <AlertTriangle className="size-4 shrink-0 text-amber-600" />
-                    <span>Cảnh báo tính nhất quán ({warnings.length}):</span>
-                  </div>
-                  <ul className="list-disc space-y-1 pl-5 text-xs text-amber-700">
-                    {warnings.map((w, idx) => (
-                      <li key={idx}>{w.message}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Permission Matrix Table */}
-              <div className="flex flex-1 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <div className="flex flex-1 flex-col overflow-x-auto">
-                  <table className="h-full w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50/90 font-semibold tracking-wider text-slate-700 uppercase">
-                        <th className="py-3.5 pr-2 pl-4">Tài nguyên</th>
-                        <th className="w-10 px-1 py-3.5 text-center">Xem</th>
-                        <th className="w-10 px-1 py-3.5 text-center">Tạo</th>
-                        <th className="w-10 px-1 py-3.5 text-center">Sửa</th>
-                        <th className="w-10 px-1 py-3 text-center">Xóa</th>
-                        <th className="w-10 px-1 py-3 text-center">Duyệt</th>
-                        {canEditCurrentRole && (
-                          <th className="w-28 py-3 pr-4 pl-1 text-center">Thao tác</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 text-slate-800">
-                      {isLoadingRoleDetail ? (
-                        <TableRowsSkeleton columns={canEditCurrentRole ? 7 : 6} rows={8} />
-                      ) : (
-                        matrixGroups.map((group) => {
-                          if (group.resources.length === 0) {
-                            return null;
-                          }
-                          const GroupIcon = group.icon;
-                          return (
-                            <Fragment key={group.id}>
-                              <tr className="bg-surface-2 text-accent border-y border-slate-200 text-[11px] font-bold tracking-wider uppercase">
-                                <td
-                                  colSpan={canEditCurrentRole ? 7 : 6}
-                                  className="py-2.5 pr-2 pl-4"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <GroupIcon className="text-accent size-4" />
-                                    <span>{group.label}</span>
-                                  </div>
-                                </td>
-                              </tr>
-                              {group.resources.map((meta) => {
-                                const resource = meta.resource;
-
-                                const hasRead = meta.actions.includes('READ');
-                                const isReadChecked = matrixState.has(`${resource}_READ`);
-
-                                const hasCreate = meta.actions.includes('CREATE');
-                                const isCreateChecked = matrixState.has(`${resource}_CREATE`);
-
-                                const hasUpdate = meta.actions.includes('UPDATE');
-                                const isUpdateChecked = matrixState.has(`${resource}_UPDATE`);
-
-                                const hasDelete = meta.actions.includes('DELETE');
-                                const isDeleteChecked = matrixState.has(`${resource}_DELETE`);
-
-                                const hasApprove = meta.actions.includes('APPROVE');
-                                const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
-
-                                return (
-                                  <tr key={resource} className="bg-surface">
-                                    {/* Resource Name */}
-                                    <td className="py-3 pr-2 pl-4">
-                                      <p className="leading-tight font-semibold text-slate-900">
-                                        {meta.label}
-                                      </p>
-                                    </td>
-
-                                    {/* READ */}
-                                    <td className="px-1 py-3 text-center">
-                                      <MatrixCell
-                                        hasAction={hasRead}
-                                        checked={isReadChecked}
-                                        editable={canEditCurrentRole}
-                                        onToggle={() => handleToggleAction(resource, 'READ')}
-                                        ariaLabel={`Quyền xem ${meta.label}`}
-                                      />
-                                    </td>
-
-                                    {/* CREATE */}
-                                    <td className="px-1 py-3 text-center">
-                                      <MatrixCell
-                                        hasAction={hasCreate}
-                                        checked={isCreateChecked}
-                                        editable={canEditCurrentRole}
-                                        onToggle={() => handleToggleAction(resource, 'CREATE')}
-                                        ariaLabel={`Quyền tạo ${meta.label}`}
-                                      />
-                                    </td>
-
-                                    {/* UPDATE */}
-                                    <td className="px-1 py-3 text-center">
-                                      <MatrixCell
-                                        hasAction={hasUpdate}
-                                        checked={isUpdateChecked}
-                                        editable={canEditCurrentRole}
-                                        onToggle={() => handleToggleAction(resource, 'UPDATE')}
-                                        ariaLabel={`Quyền sửa ${meta.label}`}
-                                      />
-                                    </td>
-
-                                    {/* DELETE */}
-                                    <td className="px-1 py-3 text-center">
-                                      <MatrixCell
-                                        hasAction={hasDelete}
-                                        checked={isDeleteChecked}
-                                        editable={canEditCurrentRole}
-                                        onToggle={() => handleToggleAction(resource, 'DELETE')}
-                                        ariaLabel={`Quyền xóa ${meta.label}`}
-                                      />
-                                    </td>
-
-                                    {/* APPROVE */}
-                                    <td className="px-1 py-3 text-center">
-                                      <MatrixCell
-                                        hasAction={hasApprove}
-                                        checked={isApproveChecked}
-                                        editable={canEditCurrentRole}
-                                        onToggle={() => handleToggleAction(resource, 'APPROVE')}
-                                        ariaLabel={`Quyền duyệt ${meta.label}`}
-                                      />
-                                    </td>
-
-                                    {/* ROW QUICK ACTIONS */}
-                                    {canEditCurrentRole && (
-                                      <td className="w-28 py-3 pr-4 pl-1 text-center whitespace-nowrap">
-                                        <div className="flex items-center justify-center gap-1 text-[11px]">
-                                          <button
-                                            type="button"
-                                            onClick={() => handleRowSelectAll(resource)}
-                                            className="rounded px-1 py-0.5 font-medium text-blue-700 hover:bg-blue-50"
-                                          >
-                                            Tất cả
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleRowSelectCrud(resource)}
-                                            className="rounded px-1 py-0.5 font-medium text-slate-600 hover:bg-slate-100"
-                                          >
-                                            CRUD
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleRowDeselectAll(resource)}
-                                            className="rounded px-1 py-0.5 font-medium text-red-600 hover:bg-red-50"
-                                          >
-                                            Bỏ
-                                          </button>
-                                        </div>
-                                      </td>
-                                    )}
-                                  </tr>
-                                );
-                              })}
-                            </Fragment>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                <ul className="text-warn-on list-disc space-y-1 pl-5 text-xs">
+                  {warnings.map((w, idx) => (
+                    <li key={idx}>{w.message}</li>
+                  ))}
+                </ul>
               </div>
+            )}
 
-              {/* Sticky Bottom Save Bar (Only shown when modified and allowed to edit) */}
-              {canEditCurrentRole && isDirty && (
-                <div className="animate-in fade-in slide-in-from-bottom-4 sticky bottom-4 z-20 flex items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-white/95 p-3.5 shadow-xl ring-2 ring-blue-500/10 backdrop-blur-md duration-200">
-                  <div className="flex items-center gap-2.5">
-                    <div className="grid size-8 place-items-center rounded-lg bg-blue-50 text-xs font-bold text-blue-700">
-                      <Lock className="size-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">
-                        Có thay đổi chưa lưu (
-                        <span className="text-blue-700">{matrixState.size}</span> quyền hạn)
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Cho vai trò <strong className="text-slate-800">{roleDetail?.name}</strong>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleReset}
-                      disabled={updateMutation.isPending}
-                      className="gap-1.5 rounded-xl border-slate-300 text-xs"
-                    >
-                      <RotateCcw className="size-3.5" />
-                      <span>Hoàn tác</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleSave}
-                      disabled={!canEditCurrentRole || updateMutation.isPending}
-                      className="bg-accent hover:bg-accent-strong gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-md disabled:opacity-50"
-                    >
-                      <Save className="size-3.5" />
-                      <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu ma trận quyền'}</span>
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* Matrix Table */}
+            <PermissionMatrixTable
+              matrixGroups={matrixGroups}
+              matrixState={matrixState}
+              canEditCurrentRole={canEditCurrentRole}
+              isLoading={isLoadingRoleDetail || isLoadingCatalog}
+              resourceSearch={resourceSearch}
+              onToggleAction={handleToggleAction}
+              onRowSelectAll={handleRowSelectAll}
+              onRowSelectCrud={handleRowSelectCrud}
+              onRowDeselectAll={handleRowDeselectAll}
+            />
           </div>
         </div>
       </div>
 
-      {/* Modals */}
+      {/* Sticky Bottom Save Bar */}
+      <PermissionMatrixSaveBar
+        isDirty={isDirty}
+        dirtyCount={matrixState.size}
+        roleName={roleDetail?.name}
+        isPending={updateMutation.isPending}
+        canEditCurrentRole={canEditCurrentRole}
+        onReset={handleReset}
+        onSave={handleSave}
+      />
+
+      {/* Modals & Dialogs */}
       <CreateRoleDialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
       <EditRoleDialog
         isOpen={Boolean(editingRole)}
@@ -948,40 +277,29 @@ export function PermissionMatrixView() {
         role={membersRole}
       />
 
-      {/* Delete confirmation dialog */}
-      {deletingRole && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm duration-200"
-        >
-          <div className="animate-in zoom-in-95 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl duration-200">
-            <div className="mb-3 flex items-center gap-3 text-red-600">
-              <div className="grid size-10 place-items-center rounded-xl bg-red-50">
-                <Trash2 className="size-5" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Xóa vai trò</h3>
-            </div>
-            <p className="mb-6 text-sm text-slate-600">
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={Boolean(deletingRole)}
+        onClose={() => setDeletingRole(null)}
+        onConfirm={() => {
+          if (deletingRole) {
+            deleteMutation.mutate(deletingRole.code);
+          }
+        }}
+        variant="danger"
+        title="Xóa vai trò"
+        description={
+          deletingRole ? (
+            <span>
               Bạn có chắc chắn muốn xóa vai trò{' '}
-              <strong className="text-slate-900">{deletingRole.name}</strong> ({deletingRole.code})?
-              Hành động này không thể hoàn tác.
-            </p>
-            <div className="flex items-center justify-end gap-3">
-              <Button variant="outline" onClick={() => setDeletingRole(null)}>
-                Hủy
-              </Button>
-              <Button
-                disabled={deleteMutation.isPending}
-                onClick={() => deleteMutation.mutate(deletingRole.code)}
-                className="bg-red-600 text-white hover:bg-red-700"
-              >
-                {deleteMutation.isPending ? 'Đang xóa...' : 'Xác nhận xóa'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <strong className="text-fg">{deletingRole.name}</strong> ({deletingRole.code})? Hành
+              động này không thể hoàn tác.
+            </span>
+          ) : null
+        }
+        confirmText={deleteMutation.isPending ? 'Đang xóa...' : 'Xác nhận xóa'}
+        isLoading={deleteMutation.isPending}
+      />
     </main>
   );
 }

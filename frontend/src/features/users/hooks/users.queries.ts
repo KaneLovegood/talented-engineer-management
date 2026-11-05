@@ -3,6 +3,7 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import {
   getUser,
   getUserCreationOptions,
+  listAssignablePermissions,
   listCoordinators,
   listPaginatedCoordinators,
   listUsers,
@@ -11,6 +12,7 @@ import type { ListCoordinatorsQuery, ListUsersQuery } from '../types/users.types
 
 export const usersQueryKeys = {
   all: ['users'] as const,
+  assignablePermissions: () => [...usersQueryKeys.all, 'assignable-permissions'] as const,
   lists: () => [...usersQueryKeys.all, 'list'] as const,
   list: (query: ListUsersQuery) => [...usersQueryKeys.lists(), query] as const,
   details: () => [...usersQueryKeys.all, 'detail'] as const,
@@ -18,6 +20,14 @@ export const usersQueryKeys = {
   options: () => [...usersQueryKeys.all, 'options'] as const,
   coordinators: () => [...usersQueryKeys.all, 'coordinators'] as const,
 };
+
+export function assignablePermissionsQueryOptions() {
+  return queryOptions({
+    queryKey: usersQueryKeys.assignablePermissions(),
+    queryFn: listAssignablePermissions,
+    staleTime: 60_000,
+  });
+}
 
 export function usersQueryOptions(query: ListUsersQuery = {}) {
   return queryOptions({

@@ -217,6 +217,7 @@ export class AuthorizationEngineService {
     const assignments = await this.roleAssignmentModel.find({ userId: user.id }).lean().exec();
 
     const userPermissions = new Set<string>();
+    (user.directPermissions ?? []).forEach((permission) => userPermissions.add(permission));
 
     // Map base permissions from assigned roles
     const assignedRoles =

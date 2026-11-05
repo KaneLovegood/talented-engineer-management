@@ -66,13 +66,13 @@ export function CloneRoleDialog({ isOpen, onClose, role }: CloneRoleDialogProps)
       role="dialog"
       aria-modal="true"
       aria-labelledby="clone-role-title"
-      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm duration-200"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 duration-200"
     >
       <div className="animate-in zoom-in-95 w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-4">
+        <div className="bg-surface-2 flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-purple-50 text-purple-700">
+            <div className="bg-accent-soft text-accent grid size-10 place-items-center rounded-xl">
               <Copy className="size-5" />
             </div>
             <div>
