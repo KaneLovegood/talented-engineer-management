@@ -75,7 +75,7 @@ const staffNavigationGroups: NavigationGroup[] = [
   },
   {
     id: 'departments',
-    label: 'KHOA, NGÀNH & NHÂN SỰ',
+    label: 'CƠ CẤU TỔ CHỨC',
     icon: Building2,
     items: [
       {

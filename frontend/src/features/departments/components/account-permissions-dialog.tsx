@@ -11,6 +11,7 @@ import { roleDetailQueryOptions, rolesQueryKeys } from '@/features/roles/hooks/r
 import type { PermissionDefinition } from '@/features/roles/types/roles.types';
 import { updateUser } from '@/features/users/api/users.api';
 import { assignablePermissionsQueryOptions } from '@/features/users/hooks/users.queries';
+import { ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { departmentQueryKeys } from '../hooks/departments.queries';
@@ -59,11 +60,20 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
   const queryClient = useQueryClient();
   const { user, isSystemAdmin } = useRbac();
   const catalogQuery = useQuery(assignablePermissionsQueryOptions());
-  const roleQuery = useQuery(roleDetailQueryOptions(lecturer.role));
+  const isSystemAdministratorRole = lecturer.role === 'SYSTEM_ADMINISTRATOR';
+  const roleQuery = useQuery({
+    ...roleDetailQueryOptions(lecturer.role),
+    enabled: !isSystemAdministratorRole,
+  });
   const allowedCodes = useMemo(() => new Set(user?.permissions ?? []), [user?.permissions]);
   const rolePermissionCodes = useMemo(
-    () => new Set(roleQuery.data?.permissions.map((item) => item.permissionCode) ?? []),
-    [roleQuery.data?.permissions],
+    () =>
+      new Set(
+        isSystemAdministratorRole
+          ? (catalogQuery.data?.map((permission) => permission.code) ?? [])
+          : (roleQuery.data?.permissions.map((item) => item.permissionCode) ?? []),
+      ),
+    [catalogQuery.data, isSystemAdministratorRole, roleQuery.data?.permissions],
   );
   const [grants, setGrants] = useState<Set<string>>(
     () => new Set([...lecturer.directPermissions, ...lecturer.permissionGrants]),
@@ -72,7 +82,8 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
     () => new Set(lecturer.permissionRevocations),
   );
   const isChecked = (code: string) =>
-    !revocations.has(code) && (rolePermissionCodes.has(code) || grants.has(code));
+    isSystemAdministratorRole ||
+    (!revocations.has(code) && (rolePermissionCodes.has(code) || grants.has(code)));
 
   const groups = useMemo(() => {
     const visible = (catalogQuery.data ?? []).filter(
@@ -141,7 +152,11 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
     });
   };
 
-  const isLoading = catalogQuery.isPending || roleQuery.isPending;
+  const isLoading = catalogQuery.isPending || (!isSystemAdministratorRole && roleQuery.isPending);
+  const isError = catalogQuery.isError || (!isSystemAdministratorRole && roleQuery.isError);
+  const roleName =
+    roleQuery.data?.name ?? ROLE_LABELS[lecturer.role as keyof typeof ROLE_LABELS] ?? lecturer.role;
+  const overrideCount = isSystemAdministratorRole ? 0 : grants.size + revocations.size;
   const isSaving = updateMutation.isPending;
 
   return (
@@ -168,11 +183,17 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
                 Phân quyền tài khoản
               </h2>
               <p className="text-fg-muted mt-1 truncate text-sm">
-                {lecturer.name} · {lecturer.institutionalCode} · Vai trò: {lecturer.role}
+                {lecturer.name} · {lecturer.institutionalCode} · Vai trò: {roleName}
               </p>
               <p className="text-fg-muted mt-1 text-xs">
                 Quyền được kế thừa từ vai trò. Chỉ các thay đổi riêng mới được lưu cho tài khoản.
               </p>
+              {isSystemAdministratorRole && (
+                <p className="text-fg-muted mt-1 text-xs">
+                  Vai trò Quản trị viên hệ thống luôn có toàn quyền; quyền của vai trò này không thể
+                  tắt riêng theo tài khoản.
+                </p>
+              )}
             </div>
           </div>
           <Button type="button" variant="ghost" size="icon" aria-label="Đóng" onClick={onClose}>
@@ -185,7 +206,7 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
             <p role="status" className="text-fg-muted py-10 text-center text-sm">
               Đang tải quyền của vai trò…
             </p>
-          ) : catalogQuery.isError || roleQuery.isError ? (
+          ) : isError ? (
             <div className="py-10 text-center">
               <p className="text-danger text-sm">Không thể tải danh sách quyền.</p>
               <Button
@@ -194,7 +215,9 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
                 className="mt-3"
                 onClick={() => {
                   void catalogQuery.refetch();
-                  void roleQuery.refetch();
+                  if (!isSystemAdministratorRole) {
+                    void roleQuery.refetch();
+                  }
                 }}
               >
                 Thử lại
@@ -214,14 +237,18 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
                   <div className="mt-1 space-y-1">
                     {permissions.map((permission) => {
                       const checked = isChecked(permission.code);
-                      const canGrant = isSystemAdmin || allowedCodes.has(permission.code);
-                      const source = revocations.has(permission.code)
-                        ? 'Tắt riêng'
-                        : rolePermissionCodes.has(permission.code)
-                          ? 'Theo vai trò'
-                          : grants.has(permission.code)
-                            ? 'Bổ sung riêng'
-                            : '';
+                      const canGrant =
+                        !isSystemAdministratorRole &&
+                        (isSystemAdmin || allowedCodes.has(permission.code));
+                      const source = isSystemAdministratorRole
+                        ? 'Theo vai trò'
+                        : revocations.has(permission.code)
+                          ? 'Tắt riêng'
+                          : rolePermissionCodes.has(permission.code)
+                            ? 'Theo vai trò'
+                            : grants.has(permission.code)
+                              ? 'Bổ sung riêng'
+                              : '';
                       return (
                         <label
                           key={permission.code}
@@ -232,6 +259,7 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
                             type="checkbox"
                             checked={checked}
                             disabled={
+                              isSystemAdministratorRole ||
                               (!canGrant &&
                                 !checked &&
                                 !(
@@ -260,9 +288,7 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
         </div>
 
         <footer className="border-line flex items-center justify-between gap-4 border-t px-5 py-3">
-          <span className="text-fg-muted text-xs">
-            {grants.size + revocations.size} thay đổi riêng
-          </span>
+          <span className="text-fg-muted text-xs">{overrideCount} thay đổi riêng</span>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
               Hủy
@@ -270,7 +296,7 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
             <Button
               type="button"
               variant="navy"
-              disabled={isLoading || catalogQuery.isError || roleQuery.isError || isSaving}
+              disabled={isLoading || isError || isSaving || isSystemAdministratorRole}
               onClick={() => updateMutation.mutate()}
             >
               {isSaving && <LoaderCircle className="animate-spin" aria-hidden="true" />}

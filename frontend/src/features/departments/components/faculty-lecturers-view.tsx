@@ -260,11 +260,11 @@ export function FacultyLecturersView({
   return (
     <div className="space-y-4">
       {/* Top Filter & Action Bar */}
-      <div className="border-line bg-surface flex flex-col gap-3 rounded-xl border p-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-fg block text-sm font-medium">
-            <span className="mb-2 flex items-center gap-1.5">
-              <Building2 className="text-fg-muted size-4" aria-hidden="true" />
+      <div className="border-line bg-surface flex flex-col gap-3 rounded-xl border p-3 sm:p-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <label className="text-fg flex min-w-0 items-center gap-2 text-xs font-semibold">
+            <span className="text-fg-muted flex shrink-0 items-center gap-1.5">
+              <Building2 className="size-4" aria-hidden="true" />
               Khoa
             </span>
             <select
@@ -275,7 +275,7 @@ export function FacultyLecturersView({
                 setSelectedMajorCode('ALL');
                 setPage(1);
               }}
-              className={`border-input bg-surface text-fg focus:border-accent focus:ring-accent/20 h-10 min-w-56 rounded-lg border px-3 text-sm outline-none focus:ring-2 ${
+              className={`border-input bg-surface text-fg focus:border-accent focus:ring-accent/20 h-9 min-w-0 flex-1 rounded-lg border px-3 text-xs transition-colors outline-none focus:ring-2 sm:min-w-52 sm:flex-none ${
                 isFacultyLocked ? 'bg-surface-2 cursor-not-allowed opacity-80' : ''
               }`}
               title={isFacultyLocked ? 'Phạm vi vai trò được cố định theo khoa của bạn' : undefined}
@@ -290,9 +290,9 @@ export function FacultyLecturersView({
           </label>
 
           {groupByMajor && (
-            <label className="text-fg block text-sm font-medium">
-              <span className="mb-2 flex items-center gap-1.5">
-                <GraduationCap className="text-fg-muted size-4" aria-hidden="true" />
+            <label className="text-fg flex min-w-0 items-center gap-2 text-xs font-semibold">
+              <span className="text-fg-muted flex shrink-0 items-center gap-1.5">
+                <GraduationCap className="size-4" aria-hidden="true" />
                 Ngành
               </span>
               <select
@@ -301,7 +301,7 @@ export function FacultyLecturersView({
                   setSelectedMajorCode(event.target.value);
                   setPage(1);
                 }}
-                className="border-input bg-surface text-fg focus:border-accent focus:ring-accent/20 h-10 min-w-56 rounded-lg border px-3 text-sm outline-none focus:ring-2"
+                className="border-input bg-surface text-fg focus:border-accent focus:ring-accent/20 h-9 min-w-0 flex-1 rounded-lg border px-3 text-xs transition-colors outline-none focus:ring-2 sm:min-w-52 sm:flex-none"
               >
                 {availableMajors.length !== 1 && <option value="ALL">Tất cả các ngành</option>}
                 {availableMajors.map((major) => (
@@ -315,7 +315,7 @@ export function FacultyLecturersView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full lg:w-72 lg:shrink-0">
             <Search className="text-fg-subtle absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
             <Input
               value={search}
