@@ -1,18 +1,15 @@
 'use client';
 
-import { Plus, Search, Shield, X } from 'lucide-react';
+import { Search, Shield, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import type { RoleItem } from '../types/roles.types';
 import { getRoleScopeBadge } from './permission-matrix-meta';
 
 interface RoleSidebarListProps {
-  canCreateRole: boolean;
   isLoading: boolean;
-  onCreateRoleClick: () => void;
   onSelectRole: (roleCode: string) => void;
   roles: RoleItem[];
   selectedRoleCode: string;
@@ -23,8 +20,6 @@ export function RoleSidebarList({
   selectedRoleCode,
   onSelectRole,
   isLoading,
-  canCreateRole,
-  onCreateRoleClick,
 }: RoleSidebarListProps) {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -88,20 +83,17 @@ export function RoleSidebarList({
             <span className="bg-accent absolute top-3 bottom-3 left-0 w-1 rounded-r-full" />
           )}
 
-          <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-nowrap items-center gap-x-2">
             <span
-              className={`line-clamp-1 text-xs font-semibold tracking-tight ${
+              className={`min-w-0 truncate text-xs font-semibold tracking-tight ${
                 isSelected ? 'text-accent font-bold' : 'text-fg'
               }`}
             >
               {role.name}
             </span>
-          </div>
-
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
             {scopeBadge && (
               <span
-                className={`py-0.2 inline-flex items-center rounded border px-1.5 text-[10px] font-medium ${scopeBadge.className}`}
+                className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${scopeBadge.className}`}
               >
                 {scopeBadge.label}
               </span>
@@ -123,19 +115,6 @@ export function RoleSidebarList({
           <Shield className="text-accent size-4.5" />
           <h2 className="text-fg text-sm font-semibold tracking-tight">Vai trò người dùng</h2>
         </div>
-
-        {canCreateRole && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={onCreateRoleClick}
-            aria-label="Tạo vai trò mới"
-            className="bg-accent hover:bg-accent-strong flex h-7.5 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-white shadow-2xs transition-colors"
-          >
-            <Plus className="size-3.5" />
-            <span>Thêm</span>
-          </Button>
-        )}
       </div>
 
       {/* Search & Filter */}

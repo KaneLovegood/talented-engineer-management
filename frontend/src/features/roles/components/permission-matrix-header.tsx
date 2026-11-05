@@ -67,25 +67,22 @@ export function PermissionMatrixHeader({
     canEditCurrentRole || canCreateRole || (canDeleteRole && !roleDetail.isSystem && !isOwnRole);
 
   return (
-    <section className="border-line bg-surface space-y-4 rounded-xl border p-4.5 shadow-xs">
+    <section className="border-line bg-surface space-y-3 rounded-xl border p-4 shadow-xs">
       {/* Top Bar: Title, Badges, Members & Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-fg text-base font-bold tracking-tight sm:text-lg">
-              {roleDetail.name}
-            </h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <h1 className="text-fg text-base font-bold tracking-tight sm:text-lg">
+            {roleDetail.name}
+          </h1>
 
-            {scopeBadge && (
-              <span
-                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${scopeBadge.className}`}
-              >
-                Phạm vi: {scopeBadge.label}
-              </span>
-            )}
-          </div>
-
-          <p className="text-fg-muted text-xs leading-relaxed">
+          {scopeBadge && (
+            <span
+              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${scopeBadge.className}`}
+            >
+              Phạm vi: {scopeBadge.label}
+            </span>
+          )}
+          <p className="text-fg-muted min-w-0 truncate text-xs leading-relaxed">
             {roleDetail.description || 'Chưa có mô tả cụ thể cho vai trò này.'}
           </p>
         </div>
@@ -156,11 +153,11 @@ export function PermissionMatrixHeader({
       )}
 
       {/* Bottom Controls: Presets & In-Table Resource Search */}
-      <div className="border-line flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="border-line flex min-w-0 flex-col gap-2 border-t pt-3 xl:flex-row xl:items-center xl:justify-between">
         {/* Presets */}
         {canEditCurrentRole ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-fg-subtle mr-1 text-xs font-medium">Mẫu quyền:</span>
+          <div className="flex min-w-0 scrollbar-none items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0">
+            <span className="text-fg-subtle mr-1 shrink-0 text-xs font-medium">Mẫu quyền:</span>
             <Button
               type="button"
               variant="outline"
@@ -219,7 +216,7 @@ export function PermissionMatrixHeader({
         )}
 
         {/* Resource Search */}
-        <div className="relative sm:w-64">
+        <div className="relative shrink-0 xl:w-52">
           <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
           <input
             type="text"
