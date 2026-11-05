@@ -63,6 +63,8 @@ export interface PaginatedCoordinatorResponse {
 export interface UserResponse {
   createdAt: string;
   directPermissions: string[];
+  permissionGrants: string[];
+  permissionRevocations: string[];
   email: string;
   facultyCodes: string[];
   id: string;
@@ -506,11 +508,14 @@ export class UsersService {
       if (dto.role !== undefined && dto.role !== existing.role) {
         this.assertRoleAssignmentAllowed(user, existing.role ?? 'STUDENT', dto.role);
       }
-      this.assertDirectPermissionsAllowed(
+      this.assertPermissionOverridesAllowed(
         user,
         existing.role ?? 'STUDENT',
         dto.directPermissions,
+        dto.permissionGrants,
+        dto.permissionRevocations,
         existing.directPermissions ?? [],
+        existing.permissionGrants ?? [],
       );
       const isSelf = existing.id === user.id;
       const inMajor = existing.majorCodes?.some((code) => user.majorCodes.includes(code));
@@ -559,6 +564,8 @@ export class UsersService {
     const updated = await this.usersRepository.updateUser(id, {
       facultyCodes: dto.facultyCodes?.map((c) => c.trim().toUpperCase()),
       directPermissions: dto.directPermissions,
+      permissionGrants: dto.permissionGrants,
+      permissionRevocations: dto.permissionRevocations,
       institutionalEmail: dto.institutionalEmail?.trim().toLowerCase(),
       majorCodes: dto.majorCodes?.map((c) => c.trim().toUpperCase()),
       name: dto.name?.trim(),
@@ -1164,6 +1171,8 @@ export class UsersService {
     return {
       createdAt: user.createdAt ?? new Date().toISOString(),
       directPermissions: user.directPermissions ?? [],
+      permissionGrants: user.permissionGrants ?? [],
+      permissionRevocations: user.permissionRevocations ?? [],
       email: user.email,
       facultyCodes: user.facultyCodes ?? [],
       id: user.id,
@@ -1223,19 +1232,25 @@ export class UsersService {
     }
   }
 
-  private assertDirectPermissionsAllowed(
+  private assertPermissionOverridesAllowed(
     user: AuthUser,
     targetRole: string,
-    permissions: string[] | undefined,
-    existingPermissions: string[],
+    legacyPermissions: string[] | undefined,
+    grants: string[] | undefined,
+    revocations: string[] | undefined,
+    existingLegacyPermissions: string[],
+    existingGrants: string[],
   ): void {
-    if (permissions === undefined || user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+    if (
+      (legacyPermissions === undefined && grants === undefined && revocations === undefined) ||
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+    ) {
       return;
     }
 
     const ownPermissions = new Set(user.permissions ?? []);
     const knownPermissions = new Set(SYSTEM_PERMISSIONS.map((permission) => permission.code));
-    const existing = new Set(existingPermissions);
+    const existing = new Set([...existingLegacyPermissions, ...existingGrants]);
     const actorAuthority = user.roleCodes.reduce(
       (highest, roleCode) => Math.max(highest, ROLE_ASSIGNMENT_AUTHORITY[roleCode] ?? -1),
       -1,
@@ -1248,15 +1263,19 @@ export class UsersService {
       );
     }
 
-    const hasInvalid = permissions.some(
+    const requestedGrants = grants ?? legacyPermissions ?? [...existing];
+    const hasInvalidGrant = requestedGrants.some(
       (permission) =>
         !knownPermissions.has(permission) ||
         (!ownPermissions.has(permission) && !existing.has(permission)),
     );
-    if (hasInvalid) {
+    const hasInvalidRevocation = (revocations ?? []).some(
+      (permission) => !knownPermissions.has(permission),
+    );
+    if (hasInvalidGrant || hasInvalidRevocation) {
       throw new ForbiddenDomainError(
         ErrorCode.PERMISSION_DENIED,
-        'Bạn chỉ có thể gán quyền hợp lệ mà chính tài khoản của bạn đang sở hữu.',
+        'Quyền ghi đè không hợp lệ hoặc bạn không được phép gán quyền này.',
       );
     }
   }

@@ -202,7 +202,6 @@ export function PermissionMatrixView() {
             {/* Role Header Banner */}
             <PermissionMatrixHeader
               roleDetail={roleDetail}
-              currentPermissionCount={matrixState.size}
               isOwnRole={isOwnRole}
               isSystemAdmin={isSystemAdmin}
               canEditCurrentRole={canEditCurrentRole}

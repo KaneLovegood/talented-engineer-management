@@ -31,7 +31,6 @@ interface PermissionMatrixHeaderProps {
   canCreateRole: boolean;
   canDeleteRole: boolean;
   canEditCurrentRole: boolean;
-  currentPermissionCount: number;
   isOwnRole: boolean;
   isSystemAdmin: boolean;
   onApplyPreset: (preset: 'VIEWER' | 'EDITOR' | 'MANAGER' | 'FULL_ACCESS' | 'CLEAR') => void;
@@ -46,7 +45,6 @@ interface PermissionMatrixHeaderProps {
 
 export function PermissionMatrixHeader({
   roleDetail,
-  currentPermissionCount,
   isOwnRole,
   isSystemAdmin,
   canEditCurrentRole,
@@ -85,16 +83,6 @@ export function PermissionMatrixHeader({
                 Phạm vi: {scopeBadge.label}
               </span>
             )}
-
-            {roleDetail.isSystem && (
-              <span className="bg-surface-2 text-fg-subtle border-line inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold">
-                Vai trò hệ thống
-              </span>
-            )}
-
-            <span className="bg-accent-soft/40 text-accent inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums">
-              {currentPermissionCount} quyền kích hoạt
-            </span>
           </div>
 
           <p className="text-fg-muted text-xs leading-relaxed">

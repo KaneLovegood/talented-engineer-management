@@ -42,6 +42,14 @@ export class AuthUserEntity {
   @Prop({ default: [], type: [String] })
   directPermissions!: string[];
 
+  /** Account grants that supplement the currently assigned role permissions. */
+  @Prop({ default: [], type: [String] })
+  permissionGrants!: string[];
+
+  /** Role permissions explicitly disabled for this account. */
+  @Prop({ default: [], type: [String] })
+  permissionRevocations!: string[];
+
   @Prop({ type: String, enum: [...ROLE_CODES], required: true })
   role!: RoleCode;
 

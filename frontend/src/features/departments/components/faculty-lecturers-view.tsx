@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
@@ -144,6 +144,12 @@ export function FacultyLecturersView({
   const [sortField, setSortField] = useState<LecturerSortField>('code');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [roleEditingLecturer, setRoleEditingLecturer] = useState<Lecturer | null>(null);
+  const tableScrollerRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startScrollLeft: number;
+  } | null>(null);
 
   // Compute effective filter code
   const effectiveFacultyCode = useMemo(() => {
@@ -341,8 +347,61 @@ export function FacultyLecturersView({
         {lecturersQuery.isFetching && (
           <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
         )}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px] border-collapse text-left text-xs sm:text-sm">
+        <div
+          ref={tableScrollerRef}
+          className="cursor-grab touch-pan-x overflow-x-auto active:cursor-grabbing"
+          role="region"
+          aria-label="Bảng cán bộ, giảng viên. Kéo để xem các cột bên phải."
+          tabIndex={0}
+          onPointerDown={(event) => {
+            if (
+              event.button !== 0 ||
+              (event.target as HTMLElement).closest('button, a, input, select, th')
+            ) {
+              return;
+            }
+            dragStateRef.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startScrollLeft: event.currentTarget.scrollLeft,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const drag = dragStateRef.current;
+            if (!drag || drag.pointerId !== event.pointerId) {
+              return;
+            }
+            if (Math.abs(event.clientX - drag.startX) > 3) {
+              event.preventDefault();
+              event.currentTarget.style.userSelect = 'none';
+              event.currentTarget.scrollLeft = drag.startScrollLeft - (event.clientX - drag.startX);
+            }
+          }}
+          onPointerUp={(event) => {
+            if (dragStateRef.current?.pointerId === event.pointerId) {
+              dragStateRef.current = null;
+              event.currentTarget.style.userSelect = '';
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+          }}
+          onPointerCancel={() => {
+            dragStateRef.current = null;
+            if (tableScrollerRef.current) {
+              tableScrollerRef.current.style.userSelect = '';
+            }
+          }}
+          onKeyDown={(event) => {
+            if (
+              tableScrollerRef.current &&
+              (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+            ) {
+              event.preventDefault();
+              tableScrollerRef.current.scrollLeft += event.key === 'ArrowRight' ? 96 : -96;
+            }
+          }}
+        >
+          <table className="w-full min-w-[1080px] border-collapse text-left text-[13px]">
             <thead className="border-line bg-surface-2 text-fg-muted border-b text-xs font-medium">
               <tr>
                 <th className="w-12 px-4 py-3.5 text-center">STT</th>
@@ -412,8 +471,8 @@ export function FacultyLecturersView({
                     <td className="text-fg px-4 py-3.5 font-mono text-xs font-semibold">
                       {lec.institutionalCode || '-'}
                     </td>
-                    <td className="text-fg px-4 py-3.5 font-semibold">{lec.name}</td>
-                    <td className="text-fg-muted px-4 py-3.5">{lec.email || '-'}</td>
+                    <td className="text-fg px-4 py-3.5 text-[13px] font-semibold">{lec.name}</td>
+                    <td className="text-fg-muted px-4 py-3.5 text-[13px]">{lec.email || '-'}</td>
                     <td className="px-4 py-3.5 text-center">
                       <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
                         <span className="bg-surface-2 text-fg inline-flex rounded px-2 py-0.5 text-xs font-medium">

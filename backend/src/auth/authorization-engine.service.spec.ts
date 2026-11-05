@@ -170,6 +170,41 @@ describe('AuthorizationEngineService', () => {
     expect(result.allowed).toBe(true);
   });
 
+  it('inherits current role permissions and applies account grants and revocations', async () => {
+    mockRoleModel.find.mockReturnValue({
+      lean: () => ({
+        exec: async () => [
+          {
+            code: 'FACULTY_ADMINISTRATOR',
+            isSystem: false,
+            permissionsConfigured: true,
+            permissionsMigratedAt: new Date(),
+            permissions: [{ permissionCode: 'USER_READ' }, { permissionCode: 'USER_UPDATE' }],
+          },
+        ],
+      }),
+    });
+    const account: AuthUser = {
+      id: 'fa-overrides-1',
+      name: 'Faculty Admin',
+      email: 'fa@iuh.edu.vn',
+      institutionalCode: 'FA01',
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+      facultyCodes: ['FIT'],
+      majorCodes: [],
+      programIds: [],
+      permissionGrants: ['PROGRAM_READ'],
+      permissionRevocations: ['USER_UPDATE'],
+      createdAt: null,
+    };
+
+    const permissions = await service.resolveBasePermissions(account);
+
+    expect(permissions).toContain('USER_READ');
+    expect(permissions).toContain('PROGRAM_READ');
+    expect(permissions).not.toContain('USER_UPDATE');
+  });
+
   it('should ALLOW Major Head for programs within assigned major scope', async () => {
     const majorHead: AuthUser = {
       id: 'mh-1',
