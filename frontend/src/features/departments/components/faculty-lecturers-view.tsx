@@ -429,14 +429,14 @@ export function FacultyLecturersView({
                 <th
                   scope="col"
                   onClick={() => handleSort('major')}
-                  className="hover:bg-surface-3 group w-32 cursor-pointer px-4 py-3.5 text-center select-none"
+                  className="hover:bg-surface-3 group min-w-40 cursor-pointer px-4 py-3.5 text-left select-none"
                 >
                   Đơn vị {renderSortIcon('major')}
                 </th>
                 <th
                   scope="col"
                   onClick={() => handleSort('role')}
-                  className="hover:bg-surface-3 group min-w-48 cursor-pointer px-4 py-3.5 select-none"
+                  className="hover:bg-surface-3 group min-w-52 cursor-pointer px-4 py-3.5 select-none"
                 >
                   Vai trò hệ thống {renderSortIcon('role')}
                 </th>
@@ -473,21 +473,45 @@ export function FacultyLecturersView({
                     </td>
                     <td className="text-fg px-4 py-3.5 text-[13px] font-semibold">{lec.name}</td>
                     <td className="text-fg-muted px-4 py-3.5 text-[13px]">{lec.email || '-'}</td>
-                    <td className="px-4 py-3.5 text-center">
-                      <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                        <span className="bg-surface-2 text-fg inline-flex rounded px-2 py-0.5 text-xs font-medium">
-                          {lec.facultyCodes.length > 0 ? lec.facultyCodes.join(', ') : '-'}
+                    <td className="px-4 py-3.5">
+                      <div className="flex min-w-32 items-center gap-3 text-xs">
+                        <span
+                          className="text-fg-muted inline-flex min-w-12 items-center gap-1.5"
+                          title={`Khoa: ${lec.facultyCodes.join(', ') || 'Chưa gán'}`}
+                        >
+                          <Building2
+                            className="text-fg-subtle size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="text-fg truncate font-mono font-medium">
+                            <span className="sr-only">Khoa </span>
+                            {lec.facultyCodes.length > 0 ? lec.facultyCodes.join(', ') : '—'}
+                          </span>
                         </span>
-                        <span className="text-fg-subtle" aria-hidden="true">
-                          /
-                        </span>
-                        <span className="bg-surface-2 text-fg inline-flex rounded px-2 py-0.5 text-xs font-medium">
-                          {lec.majorCodes.length > 0 ? lec.majorCodes.join(', ') : '-'}
+                        <span className="bg-line h-4 w-px shrink-0" aria-hidden="true" />
+                        <span
+                          className="text-fg-muted inline-flex min-w-12 items-center gap-1.5"
+                          title={`Ngành: ${lec.majorCodes.join(', ') || 'Chưa gán'}`}
+                        >
+                          <GraduationCap
+                            className="text-fg-subtle size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="text-fg truncate font-mono font-medium">
+                            <span className="sr-only">Ngành </span>
+                            {lec.majorCodes.length > 0 ? lec.majorCodes.join(', ') : '—'}
+                          </span>
                         </span>
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className="bg-accent-soft text-accent inline-flex max-w-56 items-center rounded-full px-2.5 py-1 text-xs font-semibold">
+                      <span
+                        className="border-line bg-surface-2/70 text-fg inline-flex max-w-56 items-center gap-2 rounded-lg border px-2 py-1 text-xs font-medium"
+                        title={getRoleLabel(lec.role)}
+                      >
+                        <span className="bg-accent-soft text-accent grid size-6 shrink-0 place-items-center rounded-md">
+                          <ShieldCheck className="size-3.5" aria-hidden="true" />
+                        </span>
                         <span className="truncate">{getRoleLabel(lec.role)}</span>
                       </span>
                     </td>

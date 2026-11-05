@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 
-import { ProgramsView } from '@/features/programs/components/programs-view';
+import { FacultiesView } from '@/features/departments/components/faculties-view';
 
 export const metadata: Metadata = {
-  description: 'Quản lý và lọc các chương trình Kỹ sư Tài năng theo từng khoa, ngành đào tạo',
-  title: 'Chương trình theo khoa | KSTN IUH',
+  description: 'Quản lý nhân sự, giảng viên và thông tin các khoa đào tạo',
+  title: 'Nhân sự theo khoa | KSTN IUH',
 };
 
 export default function FacultiesPage() {
-  return <ProgramsView />;
+  return <FacultiesView />;
 }
