@@ -18,7 +18,6 @@ import {
 } from '../hooks/departments.queries';
 import type { Faculty } from '../types/departments.types';
 import { FacultyModal } from './faculty-modal';
-import { MajorModal } from './major-modal';
 
 interface FacultyInfoViewProps {
   canManage?: boolean;
@@ -41,8 +40,6 @@ export function FacultyInfoView({
 
   const [search, setSearch] = useState('');
   const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
-  const [isMajorModalOpen, setIsMajorModalOpen] = useState(false);
-  const [creatingMajorFor, setCreatingMajorFor] = useState<Faculty | null>(null);
   const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
   const [deletingFaculty, setDeletingFaculty] = useState<Faculty | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -180,22 +177,7 @@ export function FacultyInfoView({
                       {hasActions && (
                         <td className="px-4 py-3.5 text-center">
                           <div className="flex items-center justify-center gap-1.5">
-                            {canManageMajors && (
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => {
-                                  setCreatingMajorFor(faculty);
-                                  setIsMajorModalOpen(true);
-                                }}
-                                className="h-7 px-2 text-blue-700 hover:bg-blue-50 hover:text-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
-                                title={`Thêm ngành thuộc ${faculty.name}`}
-                              >
-                                <Plus className="size-3.5" />
-                                <span className="ml-1 text-[11px]">Thêm ngành</span>
-                              </Button>
-                            )}
-                            {canManage && (
+                            {(canManage || canManageMajors) && (
                               <Button
                                 variant="ghost"
                                 size="xs"
@@ -204,10 +186,18 @@ export function FacultyInfoView({
                                   setIsFacultyModalOpen(true);
                                 }}
                                 className="h-7 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                                title="Chỉnh sửa khoa"
+                                title={
+                                  canManage ? 'Chỉnh sửa khoa và ngành' : 'Xem và quản lý ngành'
+                                }
                               >
-                                <Edit2 className="size-3.5" />
-                                <span className="ml-1 text-[11px]">Sửa</span>
+                                {canManage ? (
+                                  <Edit2 className="size-3.5" />
+                                ) : (
+                                  <Search className="size-3.5" />
+                                )}
+                                <span className="ml-1 text-[11px]">
+                                  {canManage ? 'Sửa' : 'Ngành'}
+                                </span>
                               </Button>
                             )}
                             {canManage && (
@@ -241,21 +231,11 @@ export function FacultyInfoView({
           setIsFacultyModalOpen(false);
           setEditingFaculty(null);
         }}
+        canManageFaculty={canManage}
+        canManageMajors={canManageMajors}
         faculty={editingFaculty}
         onSuccess={() => {
           qc.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
-        }}
-      />
-
-      <MajorModal
-        faculties={creatingMajorFor ? [creatingMajorFor] : []}
-        isOpen={isMajorModalOpen}
-        selectedFacultyCode={creatingMajorFor?.code}
-        onClose={() => {
-          setIsMajorModalOpen(false);
-          setCreatingMajorFor(null);
-        }}
-        onSuccess={() => {
           qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
         }}
       />
