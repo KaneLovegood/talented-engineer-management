@@ -32,6 +32,18 @@ export class UpdateUserDto {
   directPermissions?: string[];
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayUnique()
+  permissionGrants?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayUnique()
+  permissionRevocations?: string[];
+
+  @IsOptional()
   @IsString()
   @MinLength(6)
   password?: string;

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { rolesQueryKeys } from '@/features/roles/hooks/roles.queries';
+import { roleDetailQueryOptions, rolesQueryKeys } from '@/features/roles/hooks/roles.queries';
 import type { PermissionDefinition } from '@/features/roles/types/roles.types';
 import { updateUser } from '@/features/users/api/users.api';
 import { assignablePermissionsQueryOptions } from '@/features/users/hooks/users.queries';
@@ -16,7 +16,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 import { departmentQueryKeys } from '../hooks/departments.queries';
 import type { Lecturer } from '../types/departments.types';
 
-interface LecturerRoleDialogProps {
+interface AccountPermissionsDialogProps {
   lecturer: Lecturer;
   onClose: () => void;
 }
@@ -55,23 +55,36 @@ function groupPermissions(permissions: PermissionDefinition[]) {
   );
 }
 
-export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDialogProps) {
+export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissionsDialogProps) {
   const queryClient = useQueryClient();
   const { user, isSystemAdmin } = useRbac();
   const catalogQuery = useQuery(assignablePermissionsQueryOptions());
+  const roleQuery = useQuery(roleDetailQueryOptions(lecturer.role));
   const allowedCodes = useMemo(() => new Set(user?.permissions ?? []), [user?.permissions]);
+  const rolePermissionCodes = useMemo(
+    () => new Set(roleQuery.data?.permissions.map((item) => item.permissionCode) ?? []),
+    [roleQuery.data?.permissions],
+  );
+  const [grants, setGrants] = useState<Set<string>>(
+    () => new Set([...lecturer.directPermissions, ...lecturer.permissionGrants]),
+  );
+  const [revocations, setRevocations] = useState<Set<string>>(
+    () => new Set(lecturer.permissionRevocations),
+  );
+  const isChecked = (code: string) =>
+    !revocations.has(code) && (rolePermissionCodes.has(code) || grants.has(code));
+
   const groups = useMemo(() => {
     const visible = (catalogQuery.data ?? []).filter(
       (permission) =>
         isSystemAdmin ||
         allowedCodes.has(permission.code) ||
-        lecturer.directPermissions.includes(permission.code),
+        rolePermissionCodes.has(permission.code) ||
+        grants.has(permission.code) ||
+        revocations.has(permission.code),
     );
     return groupPermissions(visible);
-  }, [allowedCodes, catalogQuery.data, isSystemAdmin, lecturer.directPermissions]);
-  const [selectedPermissions, setSelectedPermissions] = useState<Set<string>>(
-    () => new Set(lecturer.directPermissions),
-  );
+  }, [allowedCodes, catalogQuery.data, grants, isSystemAdmin, revocations, rolePermissionCodes]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -84,9 +97,14 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
   }, [onClose]);
 
   const updateMutation = useMutation({
-    mutationFn: () => updateUser(lecturer.id, { directPermissions: [...selectedPermissions] }),
+    mutationFn: () =>
+      updateUser(lecturer.id, {
+        directPermissions: [],
+        permissionGrants: [...grants],
+        permissionRevocations: [...revocations],
+      }),
     onSuccess: () => {
-      notification.success('Đã cập nhật quyền trực tiếp cho tài khoản.');
+      notification.success('Đã cập nhật quyền riêng cho tài khoản.');
       void queryClient.invalidateQueries({ queryKey: departmentQueryKeys.all });
       void queryClient.invalidateQueries({
         queryKey: rolesQueryKeys.effectivePermissions(lecturer.id),
@@ -102,18 +120,28 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
   });
 
   const togglePermission = (code: string) => {
-    setSelectedPermissions((current) => {
+    const checked = isChecked(code);
+    setGrants((current) => {
       const next = new Set(current);
-      if (next.has(code)) {
+      if (checked || rolePermissionCodes.has(code)) {
         next.delete(code);
       } else {
         next.add(code);
       }
       return next;
     });
+    setRevocations((current) => {
+      const next = new Set(current);
+      if (checked && rolePermissionCodes.has(code)) {
+        next.add(code);
+      } else {
+        next.delete(code);
+      }
+      return next;
+    });
   };
 
-  const isLoading = catalogQuery.isPending;
+  const isLoading = catalogQuery.isPending || roleQuery.isPending;
   const isSaving = updateMutation.isPending;
 
   return (
@@ -140,10 +168,10 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
                 Phân quyền tài khoản
               </h2>
               <p className="text-fg-muted mt-1 truncate text-sm">
-                {lecturer.name} · {lecturer.institutionalCode} · Quyền vai trò: {lecturer.role}
+                {lecturer.name} · {lecturer.institutionalCode} · Vai trò: {lecturer.role}
               </p>
               <p className="text-fg-muted mt-1 text-xs">
-                Chọn quyền bổ sung riêng cho tài khoản. Quyền từ vai trò vẫn được giữ nguyên.
+                Quyền được kế thừa từ vai trò. Chỉ các thay đổi riêng mới được lưu cho tài khoản.
               </p>
             </div>
           </div>
@@ -155,16 +183,19 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {isLoading ? (
             <p role="status" className="text-fg-muted py-10 text-center text-sm">
-              Đang tải danh sách quyền…
+              Đang tải quyền của vai trò…
             </p>
-          ) : catalogQuery.isError ? (
+          ) : catalogQuery.isError || roleQuery.isError ? (
             <div className="py-10 text-center">
               <p className="text-danger text-sm">Không thể tải danh sách quyền.</p>
               <Button
                 type="button"
                 variant="outline"
                 className="mt-3"
-                onClick={() => void catalogQuery.refetch()}
+                onClick={() => {
+                  void catalogQuery.refetch();
+                  void roleQuery.refetch();
+                }}
               >
                 Thử lại
               </Button>
@@ -182,8 +213,15 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
                   </legend>
                   <div className="mt-1 space-y-1">
                     {permissions.map((permission) => {
-                      const checked = selectedPermissions.has(permission.code);
+                      const checked = isChecked(permission.code);
                       const canGrant = isSystemAdmin || allowedCodes.has(permission.code);
+                      const source = revocations.has(permission.code)
+                        ? 'Tắt riêng'
+                        : rolePermissionCodes.has(permission.code)
+                          ? 'Theo vai trò'
+                          : grants.has(permission.code)
+                            ? 'Bổ sung riêng'
+                            : '';
                       return (
                         <label
                           key={permission.code}
@@ -193,14 +231,22 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
                           <input
                             type="checkbox"
                             checked={checked}
-                            disabled={(!canGrant && !checked) || isSaving}
+                            disabled={
+                              (!canGrant &&
+                                !checked &&
+                                !(
+                                  revocations.has(permission.code) &&
+                                  rolePermissionCodes.has(permission.code)
+                                )) ||
+                              isSaving
+                            }
                             onChange={() => togglePermission(permission.code)}
                             className="border-input text-accent focus-visible:ring-accent mt-0.5 size-4 rounded focus-visible:ring-2"
                           />
                           <span className="text-fg flex min-w-0 flex-1 items-center justify-between gap-2">
                             <span className="truncate">{permission.name}</span>
-                            <span className="text-fg-muted shrink-0 text-xs">
-                              {ACTION_LABELS[permission.action] ?? permission.action}
+                            <span className="text-fg-muted shrink-0 text-[11px]">
+                              {source || ACTION_LABELS[permission.action] || permission.action}
                             </span>
                           </span>
                         </label>
@@ -214,7 +260,9 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
         </div>
 
         <footer className="border-line flex items-center justify-between gap-4 border-t px-5 py-3">
-          <span className="text-fg-muted text-xs">{selectedPermissions.size} quyền bổ sung</span>
+          <span className="text-fg-muted text-xs">
+            {grants.size + revocations.size} thay đổi riêng
+          </span>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
               Hủy
@@ -222,7 +270,7 @@ export function AccountPermissionsDialog({ lecturer, onClose }: LecturerRoleDial
             <Button
               type="button"
               variant="navy"
-              disabled={isLoading || catalogQuery.isError || isSaving}
+              disabled={isLoading || catalogQuery.isError || roleQuery.isError || isSaving}
               onClick={() => updateMutation.mutate()}
             >
               {isSaving && <LoaderCircle className="animate-spin" aria-hidden="true" />}

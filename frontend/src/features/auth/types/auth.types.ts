@@ -16,6 +16,8 @@ export interface AuthUser {
   createdAt: string | null;
   email: string;
   directPermissions?: string[];
+  permissionGrants?: string[];
+  permissionRevocations?: string[];
   facultyCodes: string[];
   id: string;
   institutionalCode: string;
