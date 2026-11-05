@@ -1,8 +1,10 @@
 'use client';
 
+import { CheckCheck, ListChecks, X } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
 
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import type { RbacAction, RbacResource, RbacScope } from '../types/roles.types';
 import { MatrixCell, type MatrixGroupItem } from './permission-matrix-meta';
@@ -118,7 +120,9 @@ export function PermissionMatrixTable({
                 {/* Resource Name & Subtitle */}
                 <td className="py-2.5 pr-3 pl-4.5">
                   <div className="space-y-0.5">
-                    <p className="text-fg text-xs leading-tight font-semibold">{meta.label}</p>
+                    <p className="text-fg text-xs leading-tight font-semibold whitespace-nowrap">
+                      {meta.label}
+                    </p>
                     {meta.description && (
                       <p className="text-fg-subtle line-clamp-1 text-[11px] leading-normal">
                         {meta.description}
@@ -185,31 +189,37 @@ export function PermissionMatrixTable({
                 {/* ROW QUICK ACTIONS */}
                 {canEditCurrentRole && (
                   <td className="py-2.5 pr-4.5 pl-2 text-center whitespace-nowrap">
-                    <div className="flex items-center justify-center gap-1 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => onRowSelectAll(res)}
-                        className="text-accent hover:bg-accent-soft/40 rounded px-1.5 py-0.5 font-semibold transition-colors"
-                        title={`Chọn tất cả quyền cho ${meta.label}`}
-                      >
-                        Tất cả
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onRowSelectCrud(res)}
-                        className="text-fg-muted hover:bg-surface-2 hover:text-fg rounded px-1.5 py-0.5 font-medium transition-colors"
-                        title={`Chọn quyền CRUD cho ${meta.label}`}
-                      >
-                        CRUD
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onRowDeselectAll(res)}
-                        className="text-danger hover:bg-danger-soft/40 rounded px-1.5 py-0.5 font-medium transition-colors"
-                        title={`Bỏ chọn tất cả quyền cho ${meta.label}`}
-                      >
-                        Bỏ
-                      </button>
+                    <div className="flex items-center justify-center gap-0.5">
+                      <SimpleTooltip content={`Chọn tất cả quyền cho ${meta.label}`}>
+                        <button
+                          type="button"
+                          onClick={() => onRowSelectAll(res)}
+                          aria-label={`Chọn tất cả quyền cho ${meta.label}`}
+                          className="text-accent hover:bg-accent-soft/40 focus-visible:ring-accent grid size-7 place-items-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          <CheckCheck className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+                      <SimpleTooltip content={`Chọn quyền CRUD cho ${meta.label}`}>
+                        <button
+                          type="button"
+                          onClick={() => onRowSelectCrud(res)}
+                          aria-label={`Chọn quyền CRUD cho ${meta.label}`}
+                          className="text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-accent grid size-7 place-items-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          <ListChecks className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+                      <SimpleTooltip content={`Bỏ chọn tất cả quyền cho ${meta.label}`}>
+                        <button
+                          type="button"
+                          onClick={() => onRowDeselectAll(res)}
+                          aria-label={`Bỏ chọn tất cả quyền cho ${meta.label}`}
+                          className="text-danger hover:bg-danger-soft/40 focus-visible:ring-danger grid size-7 place-items-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      </SimpleTooltip>
                     </div>
                   </td>
                 )}
@@ -259,7 +269,9 @@ export function PermissionMatrixTable({
                 </span>
               </th>
               {canEditCurrentRole && (
-                <th className="w-28 py-3.5 pr-4.5 pl-2 text-center font-semibold">Thao tác</th>
+                <th className="w-32 py-3.5 pr-4.5 pl-2 text-center font-semibold whitespace-nowrap">
+                  Thao tác
+                </th>
               )}
             </tr>
           </thead>
