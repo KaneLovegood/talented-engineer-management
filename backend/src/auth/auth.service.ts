@@ -88,7 +88,7 @@ export class AuthService {
     }
 
     const userRole = this.resolveRole(record.role);
-    const permissions = await this.resolvePermissions([userRole]);
+    const permissions = await this.resolvePermissions([userRole], record.directPermissions);
     const user = this.sanitizeUser(record, permissions);
     this.loginAttemptsService.clear(dto.identifier);
 
@@ -434,6 +434,7 @@ export class AuthService {
       avatarUrl: record.avatarUrl ?? null,
       createdAt: record.createdAt ?? null,
       displayName: record.displayName ?? record.name,
+      directPermissions: record.directPermissions ?? [],
       email: record.email.trim().toLowerCase(),
       facultyCodes: record.facultyCodes ?? [],
       id: record.id,
@@ -448,8 +449,12 @@ export class AuthService {
     };
   }
 
-  private async resolvePermissions(roleCodes: string[]): Promise<string[]> {
+  private async resolvePermissions(
+    roleCodes: string[],
+    directPermissions: string[] = [],
+  ): Promise<string[]> {
     const permissions = new Set<string>();
+    directPermissions.forEach((permission) => permissions.add(permission));
     if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) => permissions.add(p));
     }
@@ -546,7 +551,7 @@ export class AuthService {
     }
 
     const userRole = this.resolveRole(record.role);
-    const permissions = await this.resolvePermissions([userRole]);
+    const permissions = await this.resolvePermissions([userRole], record.directPermissions);
     const user = this.sanitizeUser(record, permissions);
     await this.assertTokenMatchesDatabaseUser(payload, user);
     return user;

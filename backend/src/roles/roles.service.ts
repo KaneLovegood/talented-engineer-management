@@ -1000,6 +1000,10 @@ export class RolesService implements OnModuleInit {
     const allPerms = await this.permissionModel.find().lean();
     const permDetailMap = new Map(allPerms.map((p) => [p.code, p]));
 
+    const directScope =
+      ROLE_DEFAULT_SCOPES[user.role] === 'PROGRAM'
+        ? 'MAJOR'
+        : ((ROLE_DEFAULT_SCOPES[user.role] as RbacScope | undefined) ?? 'ALL');
     const effectiveList = permissions.map((rp) => {
       const def = permDetailMap.get(rp.permissionCode);
       return {
@@ -1013,6 +1017,23 @@ export class RolesService implements OnModuleInit {
       };
     });
 
+    const rolePermissionCodes = new Set(permissions.map((permission) => permission.permissionCode));
+    for (const permissionCode of user.directPermissions ?? []) {
+      if (rolePermissionCodes.has(permissionCode)) {
+        continue;
+      }
+      const definition = permDetailMap.get(permissionCode);
+      effectiveList.push({
+        permissionCode,
+        resource: definition?.resource || permissionCode.split('_')[0],
+        action: definition?.action || permissionCode.split('_').slice(1).join('_'),
+        name: definition?.name || permissionCode,
+        description: definition?.description || '',
+        scope: directScope,
+        scopes: [directScope],
+      });
+    }
+
     return {
       user: {
         id: user._id.toString(),
@@ -1024,6 +1045,7 @@ export class RolesService implements OnModuleInit {
         majorCodes: user.majorCodes,
         programIds: user.programIds,
         status: user.status,
+        directPermissions: user.directPermissions ?? [],
       },
       role: role || { code: user.role, name: user.role },
       permissions: effectiveList,

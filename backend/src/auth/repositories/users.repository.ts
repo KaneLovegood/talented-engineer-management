@@ -63,6 +63,7 @@ export class UsersRepository {
   }
 
   async createUser(data: {
+    directPermissions?: string[];
     facultyCodes?: string[];
     institutionalCode: string;
     institutionalEmail: string;
@@ -76,6 +77,7 @@ export class UsersRepository {
     const [created] = await this.authUserModel.create([
       {
         facultyCodes: data.facultyCodes ?? [],
+        directPermissions: data.directPermissions ?? [],
         institutionalCode: data.institutionalCode.trim().toLowerCase(),
         institutionalEmail: data.institutionalEmail.trim().toLowerCase(),
         majorCodes: data.majorCodes ?? [],
@@ -93,6 +95,7 @@ export class UsersRepository {
   async updateUser(
     id: string,
     data: {
+      directPermissions?: string[];
       avatarStorageKey?: string | null;
       avatarUrl?: string | null;
       facultyCodes?: string[];
@@ -120,6 +123,9 @@ export class UsersRepository {
     }
     if (data.facultyCodes !== undefined) {
       updateFields.facultyCodes = data.facultyCodes;
+    }
+    if (data.directPermissions !== undefined) {
+      updateFields.directPermissions = data.directPermissions;
     }
     if (data.majorCodes !== undefined) {
       updateFields.majorCodes = data.majorCodes;
@@ -175,6 +181,7 @@ export class UsersRepository {
       avatarStorageKey: user.avatarStorageKey ?? undefined,
       avatarUrl: user.avatarUrl ?? null,
       createdAt: user.createdAt?.toISOString() ?? new Date().toISOString(),
+      directPermissions: user.directPermissions ?? [],
       displayName: user.name,
       email: user.institutionalEmail,
       facultyCodes: user.facultyCodes ?? [],

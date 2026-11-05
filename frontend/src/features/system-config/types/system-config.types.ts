@@ -148,7 +148,7 @@ Tài liệu hướng dẫn nghiệp vụ dành cho Cán bộ Quản trị, Trư�
 - Đề xuất danh sách trúng tuyển sơ bộ chuyển Hội đồng phê duyệt.
 
 ## 5. Quản trị phân quyền
-- Truy cập **"Phân quyền"** để phân bổ quyền hạn chi tiết theo vai trò hoặc theo đơn vị Khoa/Bộ môn.`,
+- Truy cập **"Cấu hình vai trò"** để phân bổ quyền hạn chi tiết theo vai trò hoặc theo đơn vị Khoa/Bộ môn.`,
 
   smtpHost: '',
   smtpPort: 587,

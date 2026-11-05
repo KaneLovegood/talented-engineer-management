@@ -146,6 +146,30 @@ describe('AuthorizationEngineService', () => {
     expect(res.reason).toContain('không có quyền cơ sở');
   });
 
+  it('allows a directly assigned account permission within the user scope', async () => {
+    const facultyAdmin: AuthUser = {
+      id: 'fa-direct-1',
+      name: 'Faculty Admin',
+      email: 'fa@iuh.edu.vn',
+      institutionalCode: 'FA01',
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+      facultyCodes: ['FIT'],
+      majorCodes: [],
+      programIds: [],
+      directPermissions: ['PROGRAM_CREATE'],
+      createdAt: null,
+    };
+
+    const result = await service.evaluate({
+      user: facultyAdmin,
+      permissionCode: 'PROGRAM_CREATE',
+      resource: 'PROGRAM',
+      action: 'CREATE',
+    });
+
+    expect(result.allowed).toBe(true);
+  });
+
   it('should ALLOW Major Head for programs within assigned major scope', async () => {
     const majorHead: AuthUser = {
       id: 'mh-1',

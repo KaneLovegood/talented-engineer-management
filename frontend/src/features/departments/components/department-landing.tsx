@@ -28,7 +28,7 @@ export function DepartmentLanding() {
     <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-10 lg:pl-(--sidebar-width)">
       <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
         <p role="status" className="text-fg-muted text-sm">
-          Đang mở không gian Khoa, ngành và nhân sự phù hợp với phạm vi của bạn…
+          Đang mở không gian quản lý chương trình và tài khoản phù hợp với phạm vi của bạn…
         </p>
       </div>
     </main>

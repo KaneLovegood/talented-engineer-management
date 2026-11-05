@@ -139,6 +139,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'COORDINATOR_DELETE',
     'ACHIEVEMENT_READ',
     'USER_READ',
+    'USER_UPDATE',
     'FACULTY_READ',
     'FACULTY_CREATE',
     'FACULTY_UPDATE',
