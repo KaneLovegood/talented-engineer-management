@@ -1,10 +1,8 @@
 'use client';
 
-import { Eye, Image as ImageIcon, Search, Share2, X } from 'lucide-react';
+import { Image as ImageIcon, Search, Share2 } from 'lucide-react';
 import Image from 'next/image';
-import React, { useEffect, useRef, useState } from 'react';
-
-import { Button } from '@/components/ui/button';
+import React, { useState } from 'react';
 
 import { type SystemConfig } from '../types/system-config.types';
 
@@ -21,9 +19,6 @@ function resolvePreviewUrl(value: string | undefined, base: string, fallback: st
 }
 
 export function SeoPreviewCard({ formState }: SeoPreviewCardProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-
   const displayTitle = formState.metaTitle?.trim() ? formState.metaTitle : formState.systemName;
   const displayDesc =
     (formState.metaDescription?.trim() ? formState.metaDescription : '') ||
@@ -38,95 +33,24 @@ export function SeoPreviewCard({ formState }: SeoPreviewCardProps) {
   const faviconUrl = resolvePreviewUrl(formState.faviconUrl, publicBaseUrl, '/favicon.ico');
   const socialImageUrl = resolvePreviewUrl(formState.ogImageUrl, publicBaseUrl, '/login/logo.webp');
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
-
   return (
-    <>
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Eye className="size-4 text-blue-600" />
-          <h3 className="text-sm font-semibold text-slate-800">Xem trước kết quả chia sẻ</h3>
-        </div>
-        <p className="mb-3 text-xs text-slate-500">
-          Xem tiêu đề, mô tả, favicon và ảnh sẽ hiển thị khi chia sẻ website.
-        </p>
-        <Button type="button" variant="outline" onClick={() => setIsOpen(true)} className="w-full">
-          <Eye className="size-4" />
-          Xem trước
-        </Button>
-      </div>
-
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setIsOpen(false);
-            }
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="seo-preview-title"
-            className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6"
-          >
-            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <h2 id="seo-preview-title" className="text-base font-bold text-slate-900">
-                  Xem trước khi chia sẻ
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">Mô phỏng Google, Facebook và Zalo</p>
-              </div>
-              <button
-                ref={closeButtonRef}
-                type="button"
-                onClick={() => setIsOpen(false)}
-                aria-label="Đóng xem trước"
-                className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-600"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="grid gap-5 md:grid-cols-2">
-              <SearchPreview
-                key={faviconUrl}
-                displayDomain={displayDomain}
-                displayUrl={displayUrl}
-                displayTitle={displayTitle}
-                displayDesc={displayDesc}
-                faviconUrl={faviconUrl}
-              />
-              <SocialPreview
-                key={socialImageUrl}
-                displayDomain={displayDomain}
-                displayOgTitle={displayOgTitle}
-                displayOgDesc={displayOgDesc}
-                imageUrl={socialImageUrl}
-              />
-            </div>
-          </section>
-        </div>
-      )}
-    </>
+    <div className="space-y-6 lg:sticky lg:top-24">
+      <SearchPreview
+        key={faviconUrl}
+        displayDomain={displayDomain}
+        displayUrl={displayUrl}
+        displayTitle={displayTitle}
+        displayDesc={displayDesc}
+        faviconUrl={faviconUrl}
+      />
+      <SocialPreview
+        key={socialImageUrl}
+        displayDomain={displayDomain}
+        displayOgTitle={displayOgTitle}
+        displayOgDesc={displayOgDesc}
+        imageUrl={socialImageUrl}
+      />
+    </div>
   );
 }
 
@@ -146,7 +70,7 @@ function SearchPreview({
   const [faviconError, setFaviconError] = useState(false);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
       <div className="mb-3.5 flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex min-w-0 items-center gap-2">
           <Search className="size-4 text-blue-600" />
@@ -209,7 +133,7 @@ function SocialPreview({
   const [imgError, setImgError] = useState(false);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
       <div className="mb-3.5 flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex min-w-0 items-center gap-2">
           <Share2 className="size-4 text-indigo-600" />
@@ -232,7 +156,7 @@ function SocialPreview({
               width={640}
               height={336}
               unoptimized
-              className="h-full max-h-48 w-full object-contain"
+              className="h-full max-h-48 w-full object-cover"
               onError={() => setImgError(true)}
             />
           ) : (
