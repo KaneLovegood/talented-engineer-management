@@ -2,10 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, RotateCcw, Save } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { FormSkeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
@@ -39,22 +40,43 @@ function withSeoDefaults(config: SystemConfig): SystemConfig {
 }
 
 export function SeoConfigView() {
-  const queryClient = useQueryClient();
-
-  const { data: config = DEFAULT_SYSTEM_CONFIG } = useQuery({
+  const { data: config, isLoading } = useQuery({
     queryKey: ['system-config'],
     queryFn: getSystemConfig,
   });
 
-  const baseline = withSeoDefaults(config);
-  const [formState, setFormState] = useState<SystemConfig>(() => withSeoDefaults(config));
+  if (isLoading || !config) {
+    return (
+      <main className="bg-bg text-fg min-h-dvh pb-16 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
+        <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
+          <PageHeader
+            icon={Globe}
+            title="Quản lý SEO & Social Metadata"
+            subtitle="Tối ưu hóa công cụ tìm kiếm (Google, Bing), phân phối XML Sitemap và tùy biến giao diện chia sẻ mạng xã hội"
+          />
+          <div className="mt-6">
+            <FormSkeleton label="Đang tải cấu hình SEO & Social Metadata..." />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return <SeoConfigForm initialConfig={config} />;
+}
+
+function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
+  const queryClient = useQueryClient();
+
+  const baseline = useMemo(() => withSeoDefaults(initialConfig), [initialConfig]);
+  const [formState, setFormState] = useState<SystemConfig>(() => withSeoDefaults(initialConfig));
   const isDirty = JSON.stringify(formState) !== JSON.stringify(baseline);
 
   useEffect(() => {
-    if (config && !isDirty) {
-      setFormState(config);
+    if (!isDirty && initialConfig) {
+      setFormState(withSeoDefaults(initialConfig));
     }
-  }, [config, isDirty]);
+  }, [initialConfig, isDirty]);
 
   const updateMutation = useMutation({
     mutationFn: (data: Partial<SystemConfig>) => updateSystemConfig(data),
@@ -89,7 +111,7 @@ export function SeoConfigView() {
 
   return (
     <main
-      className={`bg-bg text-fg min-h-dvh transition-[padding,padding-left] duration-200 lg:pl-(--sidebar-width) ${isDirty ? 'pb-24' : 'pb-16'}`}
+      className={`bg-bg text-fg min-h-dvh transition-[padding,padding-left] duration-200 lg:pl-(--sidebar-width) ${isDirty ? 'pb-28' : 'pb-16'}`}
     >
       <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
         <form id="seo-config-form" onSubmit={handleSave} className="space-y-6">
@@ -114,16 +136,18 @@ export function SeoConfigView() {
           </div>
         </form>
       </div>
+
+      {/* Floating Save Bar contained cleanly within content area */}
       {isDirty && (
-        <footer
-          role="status"
-          aria-live="polite"
-          className="border-line bg-surface fixed inset-x-0 bottom-0 z-40 border-t px-4 py-3 shadow-sm sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)+2rem)]"
-        >
-          <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4">
+        <div className="pointer-events-none fixed inset-x-4 bottom-6 z-40 flex justify-center lg:right-0 lg:left-(--sidebar-width)">
+          <div
+            role="status"
+            aria-live="polite"
+            className="animate-in fade-in slide-in-from-bottom-4 pointer-events-auto flex w-full max-w-2xl items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-2xl ring-1 ring-slate-900/5 backdrop-blur-md duration-200 sm:px-5"
+          >
             <div className="min-w-0">
-              <p className="text-fg text-sm font-semibold">Có thay đổi SEO chưa lưu</p>
-              <p className="text-fg-muted hidden text-xs sm:block">
+              <p className="text-sm font-semibold text-slate-900">Có thay đổi SEO chưa lưu</p>
+              <p className="hidden text-xs text-slate-500 sm:block">
                 Lưu để cập nhật thông tin tìm kiếm và chia sẻ.
               </p>
             </div>
@@ -134,7 +158,7 @@ export function SeoConfigView() {
                 size="sm"
                 onClick={handleReset}
                 disabled={updateMutation.isPending}
-                className="h-9 gap-1.5 rounded-lg text-xs font-medium"
+                className="h-9 gap-1.5 rounded-xl border-slate-200 text-xs font-medium hover:bg-slate-50"
               >
                 <RotateCcw className="size-3.5" />
                 <span>Hoàn tác</span>
@@ -144,14 +168,14 @@ export function SeoConfigView() {
                 form="seo-config-form"
                 size="sm"
                 disabled={updateMutation.isPending}
-                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white"
+                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs"
               >
                 <Save className="size-3.5" />
                 <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
               </Button>
             </div>
           </div>
-        </footer>
+        </div>
       )}
     </main>
   );
