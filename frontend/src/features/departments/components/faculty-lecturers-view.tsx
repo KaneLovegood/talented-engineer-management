@@ -16,6 +16,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 import { CoordinatorAssignmentDialog } from '@/features/users/components/coordinator-assignment-dialog';
@@ -443,11 +444,15 @@ export function FacultyLecturersView({
                 <th
                   scope="col"
                   onClick={() => handleSort('status')}
-                  className="hover:bg-surface-3 group cursor-pointer px-4 py-3.5 text-center select-none"
+                  className="hover:bg-surface-3 group w-32 cursor-pointer px-4 py-3.5 text-center whitespace-nowrap select-none"
                 >
                   Trạng thái {renderSortIcon('status')}
                 </th>
-                {hasActionColumn && <th className="px-4 py-3.5 text-right">Thao tác</th>}
+                {hasActionColumn && (
+                  <th className="w-24 min-w-[96px] px-4 py-3.5 text-right whitespace-nowrap">
+                    Thao tác
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-line divide-y">
@@ -515,48 +520,55 @@ export function FacultyLecturersView({
                         <span className="truncate">{getRoleLabel(lec.role)}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          lec.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                            : 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300'
-                        }`}
-                      >
-                        {lec.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
-                      </span>
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                      {lec.status === 'ACTIVE' ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/30 dark:text-emerald-300">
+                          <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                          Hoạt động
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-rose-700 dark:border-rose-800/40 dark:bg-rose-950/30 dark:text-rose-300">
+                          <span className="size-1.5 shrink-0 rounded-full bg-rose-500" />
+                          Đã khóa
+                        </span>
+                      )}
                     </td>
                     {(canUpdateAccountPermissions || canUpdateCoordinator) && (
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="flex justify-end gap-1">
-                          <button
-                            type="button"
-                            hidden={
-                              lec.role !== 'KSTN_PROGRAM_COORDINATOR' || !canUpdateCoordinator
-                            }
-                            onClick={() => {
-                              const coordinator = coordinatorsById.get(lec.id);
-                              if (coordinator) {
-                                setAssigningCoordinator(coordinator);
-                              }
-                            }}
-                            disabled={!coordinatorsById.has(lec.id)}
-                            className="text-accent hover:bg-accent-soft focus-visible:ring-accent/40 inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
-                            aria-label={`Phân công chương trình cho ${lec.name}`}
-                          >
-                            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                            Phân công
-                          </button>
-                          {canUpdateAccountPermissions && (
-                            <button
-                              type="button"
-                              onClick={() => setRoleEditingLecturer(lec)}
-                              className="text-accent hover:bg-accent-soft focus-visible:ring-accent/40 inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2"
-                              aria-label={`Phân quyền trực tiếp cho ${lec.name}`}
+                      <td className="w-24 min-w-[96px] px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
+                          {canUpdateCoordinator && lec.role === 'KSTN_PROGRAM_COORDINATOR' && (
+                            <SimpleTooltip
+                              content={`Phân công chương trình & tiêu chí (${lec.name})`}
                             >
-                              <ShieldCheck className="size-3.5" aria-hidden="true" />
-                              Phân quyền
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const coordinator = coordinatorsById.get(lec.id);
+                                  if (coordinator) {
+                                    setAssigningCoordinator(coordinator);
+                                  }
+                                }}
+                                disabled={!coordinatorsById.has(lec.id)}
+                                title={`Phân công chương trình cho ${lec.name}`}
+                                aria-label={`Phân công chương trình cho ${lec.name}`}
+                                className="text-fg-muted hover:text-accent hover:bg-accent-soft focus-visible:ring-accent/40 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-35"
+                              >
+                                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                              </button>
+                            </SimpleTooltip>
+                          )}
+                          {canUpdateAccountPermissions && (
+                            <SimpleTooltip content={`Phân quyền trực tiếp (${lec.name})`}>
+                              <button
+                                type="button"
+                                onClick={() => setRoleEditingLecturer(lec)}
+                                title={`Phân quyền trực tiếp cho ${lec.name}`}
+                                aria-label={`Phân quyền trực tiếp cho ${lec.name}`}
+                                className="text-fg-muted hover:text-accent hover:bg-accent-soft focus-visible:ring-accent/40 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+                              >
+                                <ShieldCheck className="size-4" aria-hidden="true" />
+                              </button>
+                            </SimpleTooltip>
                           )}
                         </div>
                       </td>
