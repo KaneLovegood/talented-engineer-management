@@ -17,7 +17,7 @@ export function BrowserTabPreview({ formState }: BrowserTabPreviewProps) {
 
   const tabTitle =
     previewPage === 'login'
-      ? `Đăng nhập - ${formState.shortName || 'Chương trình Kỹ sư Tài năng'}`
+      ? formState.metaTitle || formState.systemName || 'Hệ thống Quản lý KSTN - IUH'
       : formState.metaTitle || formState.systemName || 'Hệ thống Quản lý KSTN - IUH';
 
   return (

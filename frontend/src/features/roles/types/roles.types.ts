@@ -112,6 +112,9 @@ export interface EffectivePermissionsResponse {
     email: string;
     facultyCodes: string[];
     id: string;
+    directPermissions?: string[];
+    permissionGrants?: string[];
+    permissionRevocations?: string[];
     institutionalCode: string;
     majorCodes: string[];
     name: string;

@@ -19,6 +19,9 @@ export interface AuthUserRecord {
   avatarStorageKey?: string | null;
   avatarUrl?: string | null;
   createdAt?: string;
+  directPermissions?: string[];
+  permissionGrants?: string[];
+  permissionRevocations?: string[];
   /** @deprecated Alias of `institutionalEmail` — prefer the canonical field. */
   email: string;
   /** Canonical email; `email` mirrors this value for backward compatibility. */
@@ -48,6 +51,9 @@ export interface AuthUser {
   institutionalEmail?: string;
   /** Alias of `name` (canonical) for backward compatibility. */
   displayName?: string;
+  directPermissions?: string[];
+  permissionGrants?: string[];
+  permissionRevocations?: string[];
   facultyCodes: string[];
   id: string;
   institutionalCode: string;

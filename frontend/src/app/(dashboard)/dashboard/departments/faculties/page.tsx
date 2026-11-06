@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { FacultiesView } from '@/features/departments/components/faculties-view';
 
 export const metadata: Metadata = {
-  description: 'Quản lý danh sách các khoa và cán bộ, giảng viên trực thuộc từng khoa',
-  title: 'Quản lý Khoa | KSTN IUH',
+  description: 'Quản lý nhân sự, giảng viên và thông tin các khoa đào tạo',
+  title: 'Nhân sự theo khoa | KSTN IUH',
 };
 
 export default function FacultiesPage() {

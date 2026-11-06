@@ -217,6 +217,8 @@ export class AuthorizationEngineService {
     const assignments = await this.roleAssignmentModel.find({ userId: user.id }).lean().exec();
 
     const userPermissions = new Set<string>();
+    (user.directPermissions ?? []).forEach((permission) => userPermissions.add(permission));
+    (user.permissionGrants ?? []).forEach((permission) => userPermissions.add(permission));
 
     // Map base permissions from assigned roles
     const assignedRoles =
@@ -282,6 +284,7 @@ export class AuthorizationEngineService {
       (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) => userPermissions.add(p));
     }
 
+    (user.permissionRevocations ?? []).forEach((permission) => userPermissions.delete(permission));
     return Array.from(userPermissions);
   }
 

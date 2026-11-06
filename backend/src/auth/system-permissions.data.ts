@@ -288,20 +288,14 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     'FACULTY',
     'READ',
     'Xem quản lý khoa',
-    'Cho phép xem danh sách khoa đào tạo và cán bộ giảng viên',
+    'Cho phép xem danh sách khoa đào tạo',
   ),
   perm('FACULTY_CREATE', 'FACULTY', 'CREATE', 'Tạo mới khoa', 'Cho phép thêm mới khoa đào tạo'),
   perm('FACULTY_UPDATE', 'FACULTY', 'UPDATE', 'Cập nhật khoa', 'Cho phép chỉnh sửa thông tin khoa'),
   perm('FACULTY_DELETE', 'FACULTY', 'DELETE', 'Xóa khoa', 'Cho phép xóa khoa đào tạo'),
 
   // MAJOR (Quản lý ngành)
-  perm(
-    'MAJOR_READ',
-    'MAJOR',
-    'READ',
-    'Xem quản lý ngành',
-    'Cho phép xem danh sách ngành đào tạo và sinh viên theo ngành',
-  ),
+  perm('MAJOR_READ', 'MAJOR', 'READ', 'Xem quản lý ngành', 'Cho phép xem danh sách ngành đào tạo'),
   perm(
     'MAJOR_CREATE',
     'MAJOR',

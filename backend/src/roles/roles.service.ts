@@ -1000,18 +1000,48 @@ export class RolesService implements OnModuleInit {
     const allPerms = await this.permissionModel.find().lean();
     const permDetailMap = new Map(allPerms.map((p) => [p.code, p]));
 
-    const effectiveList = permissions.map((rp) => {
-      const def = permDetailMap.get(rp.permissionCode);
-      return {
-        permissionCode: rp.permissionCode,
-        resource: def?.resource || rp.permissionCode.split('_')[0],
-        action: def?.action || rp.permissionCode.split('_')[1],
-        name: def?.name || rp.permissionCode,
-        description: def?.description || '',
-        scope: rp.scopes?.[0] ?? rp.scope ?? 'ALL',
-        scopes: rp.scopes?.length ? rp.scopes : [rp.scope ?? 'ALL'],
-      };
-    });
+    const directScope =
+      ROLE_DEFAULT_SCOPES[user.role] === 'PROGRAM'
+        ? 'MAJOR'
+        : ((ROLE_DEFAULT_SCOPES[user.role] as RbacScope | undefined) ?? 'ALL');
+    const revokedPermissions = new Set(user.permissionRevocations ?? []);
+    const effectiveList = permissions
+      .filter((rp) => !revokedPermissions.has(rp.permissionCode))
+      .map((rp) => {
+        const def = permDetailMap.get(rp.permissionCode);
+        return {
+          permissionCode: rp.permissionCode,
+          resource: def?.resource || rp.permissionCode.split('_')[0],
+          action: def?.action || rp.permissionCode.split('_')[1],
+          name: def?.name || rp.permissionCode,
+          description: def?.description || '',
+          scope: rp.scopes?.[0] ?? rp.scope ?? 'ALL',
+          scopes: rp.scopes?.length ? rp.scopes : [rp.scope ?? 'ALL'],
+        };
+      });
+
+    const rolePermissionCodes = new Set(permissions.map((permission) => permission.permissionCode));
+    for (const permissionCode of [
+      ...(user.directPermissions ?? []),
+      ...(user.permissionGrants ?? []),
+    ]) {
+      if (revokedPermissions.has(permissionCode)) {
+        continue;
+      }
+      if (rolePermissionCodes.has(permissionCode)) {
+        continue;
+      }
+      const definition = permDetailMap.get(permissionCode);
+      effectiveList.push({
+        permissionCode,
+        resource: definition?.resource || permissionCode.split('_')[0],
+        action: definition?.action || permissionCode.split('_').slice(1).join('_'),
+        name: definition?.name || permissionCode,
+        description: definition?.description || '',
+        scope: directScope,
+        scopes: [directScope],
+      });
+    }
 
     return {
       user: {
@@ -1024,6 +1054,9 @@ export class RolesService implements OnModuleInit {
         majorCodes: user.majorCodes,
         programIds: user.programIds,
         status: user.status,
+        directPermissions: user.directPermissions ?? [],
+        permissionGrants: user.permissionGrants ?? [],
+        permissionRevocations: user.permissionRevocations ?? [],
       },
       role: role || { code: user.role, name: user.role },
       permissions: effectiveList,

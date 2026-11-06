@@ -61,9 +61,7 @@ export function SmtpTab({
             <Server className="size-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900">
-              Máy chủ gửi thư điện tử (SMTP Server)
-            </h3>
+            <h3 className="text-base font-bold text-slate-900">Máy chủ gửi Email</h3>
             <p className="text-xs text-slate-500">
               Cấu hình dịch vụ gửi email thông báo kết quả xét tuyển, cấp tài khoản và thông báo bổ
               sung minh chứng

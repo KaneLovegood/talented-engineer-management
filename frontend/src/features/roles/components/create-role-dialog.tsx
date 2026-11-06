@@ -105,11 +105,11 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-role-title"
-      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm duration-200"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 duration-200"
     >
       <div className="animate-in zoom-in-95 flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-4">
+        <div className="bg-surface-2 flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
               <Shield className="size-5" />
@@ -205,7 +205,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                     key={item.id}
                     type="button"
                     onClick={() => setPreset(item.id as CreateRoleInput['preset'])}
-                    className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-all ${
+                    className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-[background-color,border-color,color,box-shadow] ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20'
                         : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'

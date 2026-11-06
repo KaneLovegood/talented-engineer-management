@@ -18,7 +18,6 @@ export function DepartmentsView() {
   const queryClient = useQueryClient();
   const { user, isSystemAdmin } = useRbac();
 
-  const roleCodes = user?.roleCodes ?? [];
   const facultyCodes = user?.facultyCodes ?? [];
   const majorCodes = user?.majorCodes ?? [];
 
@@ -80,8 +79,6 @@ export function DepartmentsView() {
               isMajorScope={isMajorScope}
               userFacultyCodes={facultyCodes}
               userMajorCodes={majorCodes}
-              queryClient={queryClient}
-              userRoleCodes={roleCodes}
             />
           ) : (
             <MajorStudentsView

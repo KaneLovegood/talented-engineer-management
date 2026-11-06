@@ -6,7 +6,7 @@ import { hash } from 'bcrypt';
 import { type ClientSession, type Connection, type Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import { type AuthUser, type AuthUserRecord } from '../auth/auth.types';
+import { type AuthUser, type AuthUserRecord, type RoleCode } from '../auth/auth.types';
 import { BCRYPT_COST } from '../auth/demo-users.data';
 import { AuthSessionsRepository } from '../auth/repositories/auth-sessions.repository';
 import { UsersRepository } from '../auth/repositories/users.repository';
@@ -16,6 +16,7 @@ import {
   type RolePermissionDocument,
   RolePermissionEntity,
 } from '../auth/schemas/role-permission.schema';
+import { SYSTEM_PERMISSIONS } from '../auth/system-permissions.data';
 import { TokenBlacklistService } from '../auth/token-blacklist.service';
 import {
   ConflictDomainError,
@@ -36,6 +37,17 @@ import { ListCoordinatorsQueryDto } from './dto/list-coordinators-query.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
+const ROLE_ASSIGNMENT_AUTHORITY: Record<RoleCode, number> = {
+  SYSTEM_ADMINISTRATOR: 100,
+  SCHOOL_LEADERSHIP: 80,
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 70,
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 60,
+  FACULTY_ADMINISTRATOR: 50,
+  MAJOR_HEAD: 40,
+  KSTN_PROGRAM_COORDINATOR: 30,
+  STUDENT: 0,
+};
+
 export interface PaginatedCoordinatorResponse {
   items: CoordinatorDelegationResponse[];
   pagination: {
@@ -50,6 +62,9 @@ export interface PaginatedCoordinatorResponse {
 
 export interface UserResponse {
   createdAt: string;
+  directPermissions: string[];
+  permissionGrants: string[];
+  permissionRevocations: string[];
   email: string;
   facultyCodes: string[];
   id: string;
@@ -385,6 +400,10 @@ export class UsersService {
     return this.sanitizeUser(record);
   }
 
+  listAssignablePermissions() {
+    return SYSTEM_PERMISSIONS.filter((permission) => permission.resource !== 'ACHIEVEMENT');
+  }
+
   async createUser(user: AuthUser, dto: CreateUserDto): Promise<UserResponse> {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
@@ -487,11 +506,17 @@ export class UsersService {
         );
       }
       if (dto.role !== undefined && dto.role !== existing.role) {
-        throw new ForbiddenDomainError(
-          ErrorCode.PERMISSION_DENIED,
-          'Chỉ Quản trị viên hệ thống mới có thể thay đổi vai trò tài khoản.',
-        );
+        this.assertRoleAssignmentAllowed(user, existing.role ?? 'STUDENT', dto.role);
       }
+      this.assertPermissionOverridesAllowed(
+        user,
+        existing.role ?? 'STUDENT',
+        dto.directPermissions,
+        dto.permissionGrants,
+        dto.permissionRevocations,
+        existing.directPermissions ?? [],
+        existing.permissionGrants ?? [],
+      );
       const isSelf = existing.id === user.id;
       const inMajor = existing.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = existing.facultyCodes?.some((code) => user.facultyCodes.includes(code));
@@ -538,6 +563,9 @@ export class UsersService {
 
     const updated = await this.usersRepository.updateUser(id, {
       facultyCodes: dto.facultyCodes?.map((c) => c.trim().toUpperCase()),
+      directPermissions: dto.directPermissions,
+      permissionGrants: dto.permissionGrants,
+      permissionRevocations: dto.permissionRevocations,
       institutionalEmail: dto.institutionalEmail?.trim().toLowerCase(),
       majorCodes: dto.majorCodes?.map((c) => c.trim().toUpperCase()),
       name: dto.name?.trim(),
@@ -1142,6 +1170,9 @@ export class UsersService {
   private sanitizeUser(user: AuthUserRecord): UserResponse {
     return {
       createdAt: user.createdAt ?? new Date().toISOString(),
+      directPermissions: user.directPermissions ?? [],
+      permissionGrants: user.permissionGrants ?? [],
+      permissionRevocations: user.permissionRevocations ?? [],
       email: user.email,
       facultyCodes: user.facultyCodes ?? [],
       id: user.id,
@@ -1168,6 +1199,83 @@ export class UsersService {
       throw new ForbiddenDomainError(
         ErrorCode.PERMISSION_DENIED,
         'Chỉ Quản trị viên hệ thống mới có thể tạo tài khoản với vai trò nhân sự hoặc quản trị.',
+      );
+    }
+  }
+
+  private assertRoleAssignmentAllowed(
+    user: AuthUser,
+    currentRole: string,
+    nextRole: RoleCode,
+  ): void {
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return;
+    }
+
+    const actorAuthority = user.roleCodes.reduce(
+      (highest, roleCode) => Math.max(highest, ROLE_ASSIGNMENT_AUTHORITY[roleCode] ?? -1),
+      -1,
+    );
+    const currentAuthority = ROLE_ASSIGNMENT_AUTHORITY[currentRole as RoleCode] ?? 101;
+    const nextAuthority = ROLE_ASSIGNMENT_AUTHORITY[nextRole];
+
+    if (
+      nextRole === 'SYSTEM_ADMINISTRATOR' ||
+      nextRole === 'STUDENT' ||
+      actorAuthority <= currentAuthority ||
+      actorAuthority <= nextAuthority
+    ) {
+      throw new ForbiddenDomainError(
+        ErrorCode.PERMISSION_DENIED,
+        'Bạn chỉ có thể phân công vai trò nhân sự cấp dưới trong phạm vi khoa/ngành được quản lý.',
+      );
+    }
+  }
+
+  private assertPermissionOverridesAllowed(
+    user: AuthUser,
+    targetRole: string,
+    legacyPermissions: string[] | undefined,
+    grants: string[] | undefined,
+    revocations: string[] | undefined,
+    existingLegacyPermissions: string[],
+    existingGrants: string[],
+  ): void {
+    if (
+      (legacyPermissions === undefined && grants === undefined && revocations === undefined) ||
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+    ) {
+      return;
+    }
+
+    const ownPermissions = new Set(user.permissions ?? []);
+    const knownPermissions = new Set(SYSTEM_PERMISSIONS.map((permission) => permission.code));
+    const existing = new Set([...existingLegacyPermissions, ...existingGrants]);
+    const actorAuthority = user.roleCodes.reduce(
+      (highest, roleCode) => Math.max(highest, ROLE_ASSIGNMENT_AUTHORITY[roleCode] ?? -1),
+      -1,
+    );
+    const targetAuthority = ROLE_ASSIGNMENT_AUTHORITY[targetRole as RoleCode] ?? 101;
+    if (targetAuthority > actorAuthority) {
+      throw new ForbiddenDomainError(
+        ErrorCode.PERMISSION_DENIED,
+        'Bạn chỉ có thể phân bổ quyền trong phạm vi vai trò của chính mình hoặc thấp hơn.',
+      );
+    }
+
+    const requestedGrants = grants ?? legacyPermissions ?? [...existing];
+    const hasInvalidGrant = requestedGrants.some(
+      (permission) =>
+        !knownPermissions.has(permission) ||
+        (!ownPermissions.has(permission) && !existing.has(permission)),
+    );
+    const hasInvalidRevocation = (revocations ?? []).some(
+      (permission) => !knownPermissions.has(permission),
+    );
+    if (hasInvalidGrant || hasInvalidRevocation) {
+      throw new ForbiddenDomainError(
+        ErrorCode.PERMISSION_DENIED,
+        'Quyền ghi đè không hợp lệ hoặc bạn không được phép gán quyền này.',
       );
     }
   }

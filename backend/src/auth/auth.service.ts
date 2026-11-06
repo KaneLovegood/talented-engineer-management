@@ -87,8 +87,7 @@ export class AuthService {
       throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
     }
 
-    const userRole = this.resolveRole(record.role);
-    const permissions = await this.resolvePermissions([userRole]);
+    const permissions = await this.resolvePermissions(record);
     const user = this.sanitizeUser(record, permissions);
     this.loginAttemptsService.clear(dto.identifier);
 
@@ -434,6 +433,9 @@ export class AuthService {
       avatarUrl: record.avatarUrl ?? null,
       createdAt: record.createdAt ?? null,
       displayName: record.displayName ?? record.name,
+      directPermissions: record.directPermissions ?? [],
+      permissionGrants: record.permissionGrants ?? [],
+      permissionRevocations: record.permissionRevocations ?? [],
       email: record.email.trim().toLowerCase(),
       facultyCodes: record.facultyCodes ?? [],
       id: record.id,
@@ -448,8 +450,12 @@ export class AuthService {
     };
   }
 
-  private async resolvePermissions(roleCodes: string[]): Promise<string[]> {
+  private async resolvePermissions(record: AuthUserRecord): Promise<string[]> {
+    const roleCodes = [this.resolveRole(record.role)];
     const permissions = new Set<string>();
+    [...(record.directPermissions ?? []), ...(record.permissionGrants ?? [])].forEach(
+      (permission) => permissions.add(permission),
+    );
     if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) => permissions.add(p));
     }
@@ -498,6 +504,7 @@ export class AuthService {
       }
     }
 
+    (record.permissionRevocations ?? []).forEach((permission) => permissions.delete(permission));
     return Array.from(permissions);
   }
 
@@ -545,8 +552,7 @@ export class AuthService {
       );
     }
 
-    const userRole = this.resolveRole(record.role);
-    const permissions = await this.resolvePermissions([userRole]);
+    const permissions = await this.resolvePermissions(record);
     const user = this.sanitizeUser(record, permissions);
     await this.assertTokenMatchesDatabaseUser(payload, user);
     return user;
