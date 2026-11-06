@@ -1,19 +1,76 @@
-echo "🚀 [pre-push] Running full CI checks (format check, lint, typecheck, build)..."
+echo "🚀 [pre-push] Running smart CI gates..."
 
-echo "🎨 1/4 Format checking backend & frontend..."
-pnpm --dir backend format:check
-pnpm --dir frontend format:check
+# Detect changed files relative to upstream or origin/main
+CHANGED_FILES=""
+if git rev-parse --abbrev-ref @{u} >/dev/null 2>&1; then
+  CHANGED_FILES=$(git diff --name-only @{u}..HEAD 2>/dev/null)
+elif git rev-parse --verify origin/main >/dev/null 2>&1; then
+  CHANGED_FILES=$(git diff --name-only origin/main..HEAD 2>/dev/null)
+else
+  CHANGED_FILES=$(git diff --name-only HEAD~1..HEAD 2>/dev/null)
+fi
 
-echo "📦 2/4 Linting backend & frontend..."
-pnpm --dir backend lint
-pnpm --dir frontend lint
+# Fallback: if empty, inspect working directory or assume both
+if [ -z "$CHANGED_FILES" ]; then
+  CHECK_BACKEND=true
+  CHECK_FRONTEND=true
+else
+  CHECK_BACKEND=false
+  CHECK_FRONTEND=false
 
-echo "🔎 3/4 Typechecking backend & frontend..."
-pnpm --dir backend typecheck
-pnpm --dir frontend typecheck
+  if echo "$CHANGED_FILES" | grep -q '^backend/'; then
+    CHECK_BACKEND=true
+  fi
+  if echo "$CHANGED_FILES" | grep -q '^frontend/'; then
+    CHECK_FRONTEND=true
+  fi
+  # If root/shared files changed, check both
+  if echo "$CHANGED_FILES" | grep -qvE '^(backend|frontend)/'; then
+    CHECK_BACKEND=true
+    CHECK_FRONTEND=true
+  fi
+fi
 
-echo "🔨 4/4 Building backend & frontend..."
-pnpm --dir backend build
-pnpm --dir frontend build
+echo "📋 Target scope: backend=$CHECK_BACKEND, frontend=$CHECK_FRONTEND"
 
-echo "✅ [pre-push] All 4 checks passed! Proceeding with push."
+# 1. Format check
+if [ "$CHECK_BACKEND" = true ]; then
+  echo "🎨 [Backend] Format check..."
+  pnpm --dir backend format:check || exit 1
+fi
+if [ "$CHECK_FRONTEND" = true ]; then
+  echo "🎨 [Frontend] Format check..."
+  pnpm --dir frontend format:check || exit 1
+fi
+
+# 2. Linting (cached)
+if [ "$CHECK_BACKEND" = true ]; then
+  echo "📦 [Backend] Linting..."
+  pnpm --dir backend lint || exit 1
+fi
+if [ "$CHECK_FRONTEND" = true ]; then
+  echo "📦 [Frontend] Linting..."
+  pnpm --dir frontend lint || exit 1
+fi
+
+# 3. Typechecking
+if [ "$CHECK_BACKEND" = true ]; then
+  echo "🔎 [Backend] Typecheck..."
+  pnpm --dir backend typecheck || exit 1
+fi
+if [ "$CHECK_FRONTEND" = true ]; then
+  echo "🔎 [Frontend] Typecheck..."
+  pnpm --dir frontend typecheck || exit 1
+fi
+
+# 4. Building
+if [ "$CHECK_BACKEND" = true ]; then
+  echo "🔨 [Backend] Compile..."
+  pnpm --dir backend build || exit 1
+fi
+if [ "$CHECK_FRONTEND" = true ]; then
+  echo "🔨 [Frontend] Next.js build..."
+  pnpm --dir frontend build || exit 1
+fi
+
+echo "✅ [pre-push] All checks passed! Proceeding with push."
