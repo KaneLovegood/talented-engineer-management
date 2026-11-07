@@ -9,7 +9,7 @@ interface ProgramDetailBannersProps {
   proposalStatus: string;
 }
 
-// Banner lỗi form + thông báo phê duyệt, tách từ program-detail-view.tsx.
+// Banner thông báo chuẩn Google Material 3 (Tonal Containers)
 export function ProgramDetailBanners({
   formError,
   isEditing,
@@ -21,7 +21,7 @@ export function ProgramDetailBanners({
       {isEditing && formError && (
         <div
           role="alert"
-          className="mt-3 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2 text-xs font-medium text-rose-700 sm:text-sm"
+          className="mt-4 rounded-2xl border border-rose-300/80 bg-rose-50 p-4 text-xs font-medium text-rose-800 sm:text-sm"
         >
           {formError}
         </div>
@@ -29,8 +29,8 @@ export function ProgramDetailBanners({
 
       {/* Thông báo lý do điều chỉnh hoặc quyết định phê duyệt */}
       {!isEditing && proposalDetail && proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
-        <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-purple-200 bg-purple-50/90 p-3.5 text-xs text-purple-900">
-          <Clock className="mt-0.5 size-4 shrink-0 text-purple-600" />
+        <div className="border-drive-blue/30 bg-drive-blue-container/60 text-drive-blue-on-container mt-4 flex items-start gap-3 rounded-2xl border p-4 text-xs sm:text-sm">
+          <Clock className="text-drive-blue mt-0.5 size-4.5 shrink-0" />
           <div>
             <strong className="font-semibold">
               Ban Giám hiệu đã có ý kiến (
@@ -39,7 +39,7 @@ export function ProgramDetailBanners({
                 : 'Yêu cầu điều chỉnh'}
               ):
             </strong>
-            <p className="mt-0.5 leading-relaxed text-slate-700">
+            <p className="text-drive-text-muted mt-1 leading-relaxed">
               {proposalDetail.proposal.rectorNotes
                 ? `Ý kiến BGH: ${proposalDetail.proposal.rectorNotes}. `
                 : ''}
@@ -50,11 +50,11 @@ export function ProgramDetailBanners({
       )}
 
       {!isEditing && proposalDetail && proposalStatus === 'REJECTED' && (
-        <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-900">
-          <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+        <div className="bg-drive-yellow-container text-drive-yellow-on-container mt-4 flex items-start gap-3 rounded-2xl border border-amber-300/80 p-4 text-xs sm:text-sm">
+          <AlertCircle className="mt-0.5 size-4.5 shrink-0 text-amber-700" />
           <div>
             <strong className="font-semibold">Yêu cầu điều chỉnh danh sách:</strong>
-            <p className="mt-0.5 leading-relaxed text-slate-700">
+            <p className="text-drive-text-muted mt-1 leading-relaxed">
               {proposalDetail.proposal.academicAffairsReturnNotes
                 ? `Ghi chú PĐT trả kết quả: ${proposalDetail.proposal.academicAffairsReturnNotes}. `
                 : ''}
