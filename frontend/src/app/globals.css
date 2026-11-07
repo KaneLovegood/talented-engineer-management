@@ -61,6 +61,41 @@
   --color-tier-mid: var(--color-tier-mid);
   --color-tier-high: var(--color-tier-high);
 
+  /* Google Drive Material 3 Design System Tokens (Xanh - Trắng - Vàng) */
+  --color-drive-bg: var(--color-drive-bg);
+  --color-drive-surface: var(--color-drive-surface);
+  --color-drive-card: var(--color-drive-card);
+  --color-drive-card-hover: var(--color-drive-card-hover);
+  --color-drive-border: var(--color-drive-border);
+
+  --color-drive-blue: var(--color-drive-blue);
+  --color-drive-blue-hover: var(--color-drive-blue-hover);
+  --color-drive-blue-container: var(--color-drive-blue-container);
+  --color-drive-blue-on-container: var(--color-drive-blue-on-container);
+
+  /* Google Blue (#0B57D0) CTA button tokens */
+  --color-google-blue: var(--color-drive-blue);
+  --color-google-blue-hover: var(--color-drive-blue-hover);
+  --color-google-blue-container: var(--color-drive-blue-container);
+  --color-google-blue-on-container: var(--color-drive-blue-on-container);
+
+  --color-drive-yellow: var(--color-drive-yellow);
+  --color-drive-yellow-hover: var(--color-drive-yellow-hover);
+  --color-drive-yellow-container: var(--color-drive-yellow-container);
+  --color-drive-yellow-on-container: var(--color-drive-yellow-on-container);
+
+  --color-drive-text-main: var(--color-drive-text-main);
+  --color-drive-text-muted: var(--color-drive-text-muted);
+  --color-drive-text-subtle: var(--color-drive-text-subtle);
+
+  /* Official IUH Brand Guidelines Colors */
+  --color-iuh-dark-blue: var(--color-iuh-dark-blue);
+  --color-iuh-yellow: var(--color-iuh-yellow);
+  --color-iuh-white: var(--color-iuh-white);
+  --color-iuh-sky-blue: var(--color-iuh-sky-blue);
+  --color-iuh-green-sheen: var(--color-iuh-green-sheen);
+  --color-iuh-light-yellow: var(--color-iuh-light-yellow);
+
   /* Legacy IUH helpers */
   --color-iuh-blue-dark: var(--color-accent);
   --color-iuh-blue-light: var(--color-accent-soft);
@@ -170,6 +205,35 @@
   --color-brand: #002b6b;
   --color-brand-on: #ffffff;
 
+  /* Google Drive Material 3 Palette (Chủ đạo: Xanh - Trắng - Vàng) */
+  --color-drive-bg: rgb(248, 250, 253);
+  --color-drive-surface: rgb(255, 255, 255);
+  --color-drive-card: rgb(240, 244, 249);
+  --color-drive-card-hover: rgb(233, 238, 246);
+  --color-drive-border: rgb(224, 226, 236);
+
+  --color-drive-blue: rgb(11, 87, 208);
+  --color-drive-blue-hover: rgb(8, 66, 160);
+  --color-drive-blue-container: rgb(211, 227, 253);
+  --color-drive-blue-on-container: rgb(4, 30, 73);
+
+  --color-drive-yellow: rgb(253, 185, 36);
+  --color-drive-yellow-hover: rgb(229, 164, 23);
+  --color-drive-yellow-container: rgb(254, 247, 224);
+  --color-drive-yellow-on-container: rgb(122, 65, 0);
+
+  --color-drive-text-main: rgb(31, 31, 31);
+  --color-drive-text-muted: rgb(68, 71, 70);
+  --color-drive-text-subtle: rgb(116, 119, 117);
+
+  /* Official IUH Brand Guidelines Colors (aligned with Drive M3) */
+  --color-iuh-dark-blue: rgb(11, 87, 208);
+  --color-iuh-yellow: rgb(253, 185, 36);
+  --color-iuh-white: rgb(255, 255, 255);
+  --color-iuh-sky-blue: rgb(211, 227, 253);
+  --color-iuh-green-sheen: rgb(19, 115, 51);
+  --color-iuh-light-yellow: rgb(254, 247, 224);
+
   /* Charts & Series */
   --color-series-1: #002b6b;
   --color-series-2: #b25e00;
@@ -268,6 +332,35 @@
 
   --color-brand: #91b1ff;
   --color-brand-on: #001944;
+
+  /* Google Drive Material 3 Palette (Dark Mode) */
+  --color-drive-bg: rgb(17, 19, 24);
+  --color-drive-surface: rgb(30, 31, 37);
+  --color-drive-card: rgb(40, 42, 48);
+  --color-drive-card-hover: rgb(51, 53, 59);
+  --color-drive-border: rgb(68, 71, 78);
+
+  --color-drive-blue: rgb(168, 199, 250);
+  --color-drive-blue-hover: rgb(211, 227, 253);
+  --color-drive-blue-container: rgb(8, 66, 160);
+  --color-drive-blue-on-container: rgb(211, 227, 253);
+
+  --color-drive-yellow: rgb(253, 185, 36);
+  --color-drive-yellow-hover: rgb(229, 164, 23);
+  --color-drive-yellow-container: rgb(73, 51, 0);
+  --color-drive-yellow-on-container: rgb(254, 247, 224);
+
+  --color-drive-text-main: rgb(226, 226, 232);
+  --color-drive-text-muted: rgb(196, 199, 208);
+  --color-drive-text-subtle: rgb(142, 145, 154);
+
+  /* Official IUH Brand Guidelines Colors (Dark Mode) */
+  --color-iuh-dark-blue: rgb(168, 199, 250);
+  --color-iuh-yellow: rgb(253, 185, 36);
+  --color-iuh-white: rgb(255, 255, 255);
+  --color-iuh-sky-blue: rgb(8, 66, 160);
+  --color-iuh-green-sheen: rgb(70, 201, 122);
+  --color-iuh-light-yellow: rgb(73, 51, 0);
 
   --color-series-1: #91b1ff;
   --color-series-2: #e0a648;
