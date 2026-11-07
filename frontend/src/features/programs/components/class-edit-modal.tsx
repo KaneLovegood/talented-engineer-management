@@ -108,14 +108,14 @@ export function ClassEditModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+        className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-[28px] bg-white p-6 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h3 className="text-base font-bold text-slate-900">Tùy chỉnh lớp KSTN</h3>
+          <h3 className="text-drive-text-main text-base font-semibold">Tùy chỉnh lớp KSTN</h3>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="text-drive-text-muted grid size-8 place-items-center rounded-full hover:bg-black/5"
           >
             <X className="size-4" />
           </button>
@@ -123,43 +123,45 @@ export function ClassEditModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              MÃ LỚP <span className="text-rose-600">*</span>
+            <label className="text-drive-text-muted block text-xs font-medium uppercase">
+              Mã lớp <span className="text-rose-600">*</span>
             </label>
             <input
               type="text"
               required
               value={editClassCode}
               onChange={(e) => setEditClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
-              className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:outline-none"
+              className="text-drive-text-main focus:border-drive-blue mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm uppercase focus:border-2 focus:outline-none"
             />
             {suggested && suggested !== trimmedCode && (
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700">
+              <div className="bg-drive-yellow-container text-drive-yellow-on-container mt-2 flex items-center justify-between gap-2 rounded-2xl border border-amber-300/80 px-3.5 py-2 text-xs">
                 <span className="flex min-w-0 items-center gap-1.5 truncate">
-                  <Lightbulb className="size-3.5 shrink-0 text-amber-500" />
+                  <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
                   <span>
                     Gợi ý theo khóa {targetCohort}:{' '}
-                    <strong className="font-mono font-semibold text-slate-900">{suggested}</strong>
+                    <strong className="text-drive-text-main font-mono font-semibold">
+                      {suggested}
+                    </strong>
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setEditClassCode(suggested)}
-                  className="text-accent shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-100"
+                  className="border-drive-blue/30 bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue/20 shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
                 >
                   Áp dụng
                 </button>
               </div>
             )}
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="text-drive-text-subtle mt-1 text-[11px]">
               Mã lớp là định danh duy nhất của lớp học.
             </p>
           </div>
 
           {isSystemAdmin && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                LÝ DO THỰC HIỆN (ADMIN BẮT BUỘC) <span className="text-rose-600">*</span>
+              <label className="text-drive-text-muted block text-xs font-medium uppercase">
+                Lý do thực hiện (Admin bắt buộc) <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
@@ -167,24 +169,25 @@ export function ClassEditModal({
                 value={adminReason}
                 onChange={(e) => setAdminReason(e.target.value)}
                 placeholder="Nhập lý do sửa lớp..."
-                className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
+                className="text-drive-text-main focus:border-drive-blue mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-xs focus:border-2 focus:outline-none"
               />
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={updateClassMutation.isPending}
+              className="text-drive-text-main h-10 rounded-full border-slate-300 px-5 text-sm font-medium shadow-none hover:bg-black/5"
             >
               Hủy
             </Button>
             <Button
               type="submit"
               disabled={updateClassMutation.isPending}
-              className="bg-accent hover:bg-accent-strong text-white"
+              className="bg-drive-blue hover:bg-drive-blue-hover h-10 rounded-full px-6 text-sm font-medium text-white shadow-xs"
             >
               {updateClassMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>
