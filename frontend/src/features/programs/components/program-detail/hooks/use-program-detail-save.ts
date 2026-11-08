@@ -118,9 +118,6 @@ export function useProgramDetailSave({
 
   const openEditClassModal = (cls: ProgramClass) => {
     setClassToEdit(cls);
-    setNewClassCode(cls.code);
-    setNewClassCapacity(String(cls.capacity || '20'));
-    setIsAddClassModalOpen(true);
   };
 
   const handleAddClassSubmit = (e: FormEvent) => {

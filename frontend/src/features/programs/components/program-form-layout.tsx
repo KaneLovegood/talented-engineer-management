@@ -79,58 +79,60 @@ export function ProgramSummaryBar({ icon, content, className }: ProgramSummaryBa
   );
 }
 
-export interface ProgramStatusBadgeProps {
+export interface ProgramStatusBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   status: string;
   variant?: 'pill' | 'dot';
   className?: string;
 }
 
-export function ProgramStatusBadge({
-  status,
-  variant = 'pill',
-  className,
-}: ProgramStatusBadgeProps) {
-  const isDraft = status === 'DRAFT';
-  const isActive = status === 'ACTIVE';
+export const ProgramStatusBadge = React.forwardRef<HTMLSpanElement, ProgramStatusBadgeProps>(
+  function ProgramStatusBadge({ status, variant = 'pill', className, ...props }, ref) {
+    const isDraft = status === 'DRAFT';
+    const isActive = status === 'ACTIVE';
 
-  let label = 'Ngừng hoạt động';
-  let badgeColor = 'border border-rose-200 bg-rose-50 text-rose-700';
-  let dotColor = 'bg-rose-500';
+    let label = 'Ngừng hoạt động';
+    let badgeColor = 'border border-rose-200 bg-rose-50 text-rose-700';
+    let dotColor = 'bg-rose-500';
 
-  if (isActive) {
-    label = 'Đang hoạt động';
-    badgeColor = 'border border-emerald-200 bg-emerald-50 text-emerald-700';
-    dotColor = 'bg-emerald-500';
-  } else if (isDraft) {
-    label = 'Bản nháp';
-    badgeColor = 'border border-amber-200 bg-amber-50 text-amber-700';
-    dotColor = 'bg-amber-500';
-  }
+    if (isActive) {
+      label = 'Đang hoạt động';
+      badgeColor = 'border border-emerald-200 bg-emerald-50 text-emerald-700';
+      dotColor = 'bg-emerald-500';
+    } else if (isDraft) {
+      label = 'Bản nháp';
+      badgeColor = 'border border-amber-200 bg-amber-50 text-amber-700';
+      dotColor = 'bg-amber-500';
+    }
 
-  if (variant === 'dot') {
+    if (variant === 'dot') {
+      return (
+        <span
+          ref={ref}
+          className={cn(
+            'inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700',
+            className,
+          )}
+          {...props}
+        >
+          <span className={cn('size-1.5 rounded-full', dotColor)} />
+          {label}
+        </span>
+      );
+    }
+
     return (
       <span
+        ref={ref}
         className={cn(
-          'inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700',
+          'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
+          badgeColor,
           className,
         )}
+        {...props}
       >
         <span className={cn('size-1.5 rounded-full', dotColor)} />
         {label}
       </span>
     );
-  }
-
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-        badgeColor,
-        className,
-      )}
-    >
-      <span className={cn('size-1.5 rounded-full', dotColor)} />
-      {label}
-    </span>
-  );
-}
+  },
+);

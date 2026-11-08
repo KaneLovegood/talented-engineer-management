@@ -241,8 +241,7 @@ export function ProgramsTable({
                 return (
                   <tr
                     key={program.id}
-                    onClick={() => router.push(`/dashboard/programs/${program.id}`)}
-                    className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
+                    className="bg-surface transition-colors hover:bg-slate-50/80"
                   >
                     {/* STT */}
                     <td className="px-4 py-3.5 text-center text-xs text-slate-400">
@@ -264,12 +263,7 @@ export function ProgramsTable({
                           title={statusMeta.label}
                           aria-label={statusMeta.label}
                         />
-                        <Link
-                          href={`/dashboard/programs/${program.id}`}
-                          className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
-                        >
-                          {program.name}
-                        </Link>
+                        <span className="font-semibold text-slate-900">{program.name}</span>
                       </div>
                       {program.description && (
                         <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
@@ -293,7 +287,7 @@ export function ProgramsTable({
                     </td>
 
                     {/* Actions */}
-                    <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-4 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/dashboard/programs/${program.id}`}
@@ -325,7 +319,7 @@ export function ProgramsTable({
                               </DropdownMenuItem>
                               {canEditProgram(program) && (
                                 <DropdownMenuItem
-                                  title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
+                                  title="Chỉnh sửa các thông tin của chương trình"
                                   onClick={() =>
                                     router.push(`/dashboard/programs/${program.id}?edit=1`)
                                   }

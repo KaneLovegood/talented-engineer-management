@@ -175,11 +175,11 @@ export function ProgramDetailView() {
   };
 
   return (
-    <main className="bg-drive-bg text-drive-text-main mt-16 flex min-h-[calc(100dvh-4rem)] flex-col py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-        <div className="rounded-[28px] border border-slate-200/60 bg-white p-6 shadow-xs sm:p-8">
+    <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col bg-[#F8FAFD] py-4 text-slate-900 transition-[padding-left] duration-200 sm:py-6 lg:py-8 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-[28px] sm:p-6 lg:p-8">
           {/* Page Header Google Drive M3 */}
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-5">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 sm:gap-3 sm:pb-5">
             <ProgramDetailHeader isEditing={form.isEditing} />
             <ProgramDetailActions
               activeAdmissionCycle={data.activeAdmissionCycle}

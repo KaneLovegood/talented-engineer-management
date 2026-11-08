@@ -89,12 +89,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
 
                   {/* Program Name */}
                   <td className="px-4 py-3.5">
-                    <Link
-                      href={`/dashboard/programs/${program.id}`}
-                      className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
-                    >
-                      {program.name}
-                    </Link>
+                    <span className="font-semibold text-slate-900">{program.name}</span>
                     {program.description && (
                       <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
                         {program.description}
@@ -154,7 +149,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
                             </DropdownMenuItem>
                             {canEditProgram(program) && (
                               <DropdownMenuItem
-                                title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
+                                title="Chỉnh sửa các thông tin của chương trình"
                                 onClick={() =>
                                   router.push(`/dashboard/programs/${program.id}?edit=1`)
                                 }
