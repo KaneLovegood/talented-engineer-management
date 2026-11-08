@@ -94,7 +94,7 @@ export function ProgramDetailActions({
 
   if (isEditing) {
     return (
-      <div key="edit-mode-actions" className="flex shrink-0 items-center gap-2.5">
+      <div key="edit-mode-actions" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         <Button
           key="btn-edit-cancel"
           type="button"
@@ -104,7 +104,7 @@ export function ProgramDetailActions({
             e.preventDefault();
             onCancelEdit();
           }}
-          className="text-drive-text-main h-10 rounded-full border border-[#747775]/50 bg-white px-5 text-sm font-medium shadow-none transition-colors hover:bg-black/5"
+          className="text-drive-text-main h-9 rounded-full border border-[#747775]/50 bg-white px-3 text-xs font-medium shadow-none transition-colors hover:bg-black/5 sm:h-10 sm:px-5 sm:text-sm"
         >
           Hủy
         </Button>
@@ -113,10 +113,16 @@ export function ProgramDetailActions({
           type="button"
           disabled={isSaving}
           onClick={onSaveEdit}
-          className="bg-drive-blue hover:bg-drive-blue-hover h-10 rounded-full px-6 text-sm font-medium text-white shadow-xs"
+          className="bg-drive-blue hover:bg-drive-blue-hover h-9 rounded-full px-3.5 text-xs font-medium text-white shadow-xs sm:h-10 sm:px-6 sm:text-sm"
         >
-          {isSaving && <LoaderCircle className="mr-2 size-4 animate-spin" />}
-          {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
+          {isSaving && <LoaderCircle className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4" />}
+          {isSaving ? (
+            'Đang lưu...'
+          ) : (
+            <>
+              Lưu<span className="hidden min-[380px]:inline"> thay đổi</span>
+            </>
+          )}
         </Button>
       </div>
     );
@@ -312,10 +318,10 @@ export function ProgramDetailActions({
             e.preventDefault();
             onStartEdit();
           }}
-          className="text-drive-blue hover:bg-drive-blue-container/30 h-10 rounded-full border border-[#747775]/50 bg-white px-5 text-sm font-medium shadow-none transition-colors"
-          title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
+          className="h-9 rounded-full border border-slate-300/80 bg-white px-3 text-xs font-semibold text-[#0B57D0] shadow-2xs transition-colors hover:bg-blue-50/60 sm:h-10 sm:px-5 sm:text-sm"
+          title="Chỉnh sửa các thông tin của chương trình"
         >
-          <Edit3 className="text-drive-blue mr-2 size-4" />
+          <Edit3 className="mr-1.5 size-3.5 text-[#0B57D0] sm:mr-2 sm:size-4" />
           <span>Chỉnh sửa</span>
         </Button>
       )}
@@ -325,12 +331,12 @@ export function ProgramDetailActions({
         <DropdownMenu>
           <DropdownMenuTrigger
             type="button"
-            className="text-drive-text-muted hover:text-drive-text-main flex h-10 items-center gap-1.5 rounded-full border border-[#747775]/50 bg-white px-4 text-sm font-medium shadow-none transition-colors hover:bg-black/5 focus:outline-none"
+            className="flex h-9 items-center gap-1 rounded-full border border-slate-300/80 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none sm:h-10 sm:gap-1.5 sm:px-4 sm:text-sm"
             title="Danh sách thao tác"
             aria-label="Danh sách thao tác"
           >
-            <MoreHorizontal className="text-drive-text-muted size-4" />
-            <span>Thao tác</span>
+            <MoreHorizontal className="size-4 text-slate-500" />
+            <span className="hidden min-[380px]:inline">Thao tác</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             side="bottom"

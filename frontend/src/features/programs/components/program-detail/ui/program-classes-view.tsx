@@ -2,17 +2,26 @@
 
 import {
   ArrowUpRight,
+  Copy,
   Edit2,
-  LayoutGrid,
+  ExternalLink,
   Lightbulb,
-  List,
+  MoreVertical,
   Plus,
   Trash2,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { ProgramClass } from '@/features/programs/types/programs.types';
 
 interface ProgramClassesViewProps {
@@ -27,6 +36,7 @@ interface ProgramClassesViewProps {
   onEditClass: (cls: ProgramClass) => void;
   onOpenAddClass: () => void;
   programId: string;
+  viewMode?: 'grid' | 'list';
 }
 
 export function ProgramClassesView({
@@ -41,12 +51,32 @@ export function ProgramClassesView({
   onEditClass,
   onOpenAddClass,
   programId,
+  viewMode = 'grid',
 }: ProgramClassesViewProps) {
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const router = useRouter();
 
+  const handleCopyCode = async (e: React.MouseEvent, code: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = code;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      toast.success(`Đã sao chép mã lớp: ${code}`);
+    } catch {
+      toast.error('Không thể sao chép vào bộ nhớ tạm');
+    }
+  };
   if (classesLoading) {
     return (
-      <div className="text-drive-text-muted flex items-center justify-center py-12 text-sm font-medium">
+      <div className="flex items-center justify-center py-12 text-sm font-medium text-slate-500">
         Đang tải danh sách lớp học...
       </div>
     );
@@ -54,21 +84,19 @@ export function ProgramClassesView({
 
   if (classes.length === 0) {
     return (
-      <div className="bg-drive-card/40 flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200/80 p-8 text-center sm:p-12">
-        <div className="bg-drive-blue-container text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl shadow-2xs">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
+        <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0B57D0] shadow-2xs">
           <Users className="size-7" />
         </div>
-        <p className="text-drive-text-main text-base font-semibold">
-          Chưa có lớp nào trong chương trình
-        </p>
-        <p className="text-drive-text-muted mt-1 max-w-md text-xs leading-relaxed sm:text-sm">
+        <p className="text-base font-bold text-slate-900">Chưa có lớp nào trong chương trình</p>
+        <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
           Tạo các lớp học KSTN để phân bổ sinh viên trúng tuyển và quản lý sĩ số theo từng khóa.
         </p>
-        {isEditing && canManageClasses && (
+        {canManageClasses && (
           <button
             type="button"
             onClick={onOpenAddClass}
-            className="bg-drive-blue hover:bg-drive-blue-hover mt-4 flex h-9 items-center gap-1.5 rounded-full px-4.5 text-xs font-medium text-white shadow-xs transition-colors"
+            className="mt-4 flex h-9 items-center gap-1.5 rounded-full bg-[#0B57D0] px-4.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0842A0]"
           >
             <Plus className="size-4" /> Tạo lớp học mới
           </button>
@@ -79,199 +107,224 @@ export function ProgramClassesView({
 
   return (
     <div className="space-y-4">
-      {/* Switcher & Actions bar */}
-      <div className="flex items-center justify-end gap-2.5">
-        <div
-          role="group"
-          aria-label="Chế độ hiển thị lớp học"
-          className="bg-drive-card flex items-center rounded-full border border-slate-200/80 p-0.5"
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            title="Chế độ danh sách"
-            aria-label="Chế độ danh sách"
-            className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-              viewMode === 'list'
-                ? 'bg-drive-blue-container text-drive-blue-on-container font-semibold shadow-2xs'
-                : 'text-drive-text-muted hover:text-drive-text-main'
-            }`}
-          >
-            <List className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('grid')}
-            title="Chế độ lưới"
-            aria-label="Chế độ lưới"
-            className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-              viewMode === 'grid'
-                ? 'bg-drive-blue-container text-drive-blue-on-container font-semibold shadow-2xs'
-                : 'text-drive-text-muted hover:text-drive-text-main'
-            }`}
-          >
-            <LayoutGrid className="size-4" />
-          </button>
-        </div>
+      {/* Grid View (Thẻ): Luôn hiển thị dạng thẻ trên mobile, hoặc trên desktop khi viewMode === 'grid' */}
+      <div
+        className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${
+          viewMode === 'list' ? 'sm:hidden' : ''
+        }`}
+      >
+        {classes.map((cls) => {
+          const currentLimit = cls.capacity;
+          const clsMismatch = mismatchedClasses?.find((m) => m.id === cls.id);
 
-        {isEditing && canManageClasses && (
-          <button
-            type="button"
-            onClick={onOpenAddClass}
-            className="bg-drive-blue hover:bg-drive-blue-hover flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-white shadow-xs transition-colors"
-          >
-            <Plus className="size-4" /> Thêm lớp mới
-          </button>
-        )}
-      </div>
-
-      {/* Grid View */}
-      {viewMode === 'grid' && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {classes.map((cls) => {
-            const currentLimit = cls.capacity;
-            const clsMismatch = mismatchedClasses?.find((m) => m.id === cls.id);
-            const fillPercent = currentLimit
-              ? Math.min(100, Math.round((cls.memberCount / currentLimit) * 100))
-              : 0;
-
-            const cardInner = (
-              <>
-                <div>
-                  <div className="flex items-start gap-3">
-                    <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs">
-                      <Users className="size-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-drive-text-main group-hover:text-drive-blue truncate font-mono text-sm font-bold transition-colors">
-                          {cls.code}
-                        </span>
-                        {isStudent && (
-                          <span className="rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-900">
-                            Lớp của bạn
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-drive-text-muted mt-0.5 text-xs">Lớp sinh viên KSTN</p>
-                    </div>
+          const cardInner = (
+            <>
+              {/* Header thẻ: Icon + Tên lớp + Sĩ số + Menu 3 chấm chuẩn Google Drive */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B57D0] shadow-2xs">
+                    <Users className="size-5" />
                   </div>
-
-                  <div className="mt-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-drive-text-muted font-medium">Sĩ số sinh viên:</span>
-                      <span className="text-drive-text-main font-semibold">
-                        {cls.memberCount}
-                        {currentLimit ? ` / ${currentLimit}` : ''} SV
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate font-mono text-sm font-bold text-slate-900 transition-colors group-hover:text-[#0B57D0]">
+                        {cls.code}
                       </span>
+                      {isStudent && (
+                        <span className="shrink-0 rounded-full border border-emerald-300/80 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          Lớp của bạn
+                        </span>
+                      )}
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
-                      <div
-                        className="bg-drive-blue h-full rounded-full transition-all"
-                        style={{ width: `${fillPercent}%` }}
-                      />
-                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Sĩ số: {cls.memberCount}
+                      {currentLimit ? ` / ${currentLimit}` : ''} SV
+                    </p>
                   </div>
                 </div>
 
-                {isEditing && canManageClasses ? (
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-200/60 pt-3">
-                    {clsMismatch && (
-                      <div className="group/clsBulb relative flex items-center">
-                        <button
-                          type="button"
-                          className="flex size-7 items-center justify-center rounded-full text-amber-600 hover:bg-amber-100"
-                          title="Xem gợi ý mã lớp"
-                        >
-                          <Lightbulb className="size-3.5" />
-                        </button>
-                        <div className="text-drive-text-main pointer-events-none absolute bottom-full left-0 z-30 mb-2 flex min-w-[220px] items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 text-xs opacity-0 shadow-lg group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
-                          <span className="truncate">
-                            Gợi ý: <strong>{clsMismatch.suggestedCode}</strong>
-                          </span>
-                          <button
-                            type="button"
+                {/* Nút menu 3 chấm phong cách Google Drive M3 */}
+                <div className="-mt-1 -mr-1 shrink-0">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      type="button"
+                      title="Tùy chọn thao tác"
+                      aria-label={`Tùy chọn cho lớp ${cls.code}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 data-[popup-open]:bg-slate-100 data-[popup-open]:text-slate-900"
+                    >
+                      <MoreVertical className="size-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent side="bottom" align="end" className="min-w-[190px]">
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(`/dashboard/programs/${programId}/classes/${cls.id}`);
+                        }}
+                      >
+                        <ExternalLink className="size-4 text-slate-500" />
+                        <span>Xem chi tiết lớp</span>
+                      </DropdownMenuItem>
+
+                      <DropdownMenuItem onClick={(e) => handleCopyCode(e, cls.code)}>
+                        <Copy className="size-4 text-slate-500" />
+                        <span>Sao chép mã lớp</span>
+                      </DropdownMenuItem>
+
+                      {canManageClasses && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
                             onClick={(e) => {
                               e.stopPropagation();
-                              onApplyClassSuggestion(cls.id, clsMismatch.suggestedCode);
+                              onEditClass(cls);
                             }}
-                            className="bg-drive-blue-container text-drive-blue-on-container rounded-full px-2.5 py-0.5 text-[11px] font-medium"
                           >
-                            Áp dụng
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                    <div className="ml-auto flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditClass(cls);
-                        }}
-                        title="Chỉnh sửa mã lớp"
-                        className="hover:text-drive-text-main flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200/60"
-                      >
-                        <Edit2 className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={cls.memberCount > 0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (cls.memberCount === 0) {
-                            onDeleteClass(cls);
-                          }
-                        }}
-                        title={
-                          cls.memberCount > 0 ? 'Không thể xóa lớp đã có sinh viên' : 'Xóa lớp'
-                        }
-                        className={`flex size-7 items-center justify-center rounded-full ${
-                          cls.memberCount > 0
-                            ? 'cursor-not-allowed text-slate-300'
-                            : 'text-rose-600 hover:bg-rose-50'
-                        }`}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-drive-blue group-hover:text-drive-blue-hover mt-4 flex items-center justify-between border-t border-slate-200/60 pt-3 text-xs font-medium">
-                    <span className="group-hover:underline">Xem chi tiết lớp</span>
-                    <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </div>
-                )}
-              </>
-            );
+                            <Edit2 className="size-4 text-slate-500" />
+                            <span>Chỉnh sửa lớp</span>
+                          </DropdownMenuItem>
 
-            const cardClasses = `group flex flex-col justify-between rounded-2xl border p-4.5 transition-all duration-150 ${
-              clsMismatch
-                ? 'border-amber-300/80 bg-drive-yellow-container'
-                : 'bg-drive-card hover:bg-drive-card-hover border-transparent hover:border-slate-300/50'
-            }`;
+                          {clsMismatch && (
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onApplyClassSuggestion(cls.id, clsMismatch.suggestedCode);
+                              }}
+                            >
+                              <Lightbulb className="size-4 text-amber-500" />
+                              <span>Gợi ý: {clsMismatch.suggestedCode}</span>
+                            </DropdownMenuItem>
+                          )}
 
-            return !isEditing ? (
-              <Link
-                key={cls.id}
-                href={`/dashboard/programs/${programId}/classes/${cls.id}`}
-                className={cardClasses}
-              >
-                {cardInner}
-              </Link>
-            ) : (
-              <div key={cls.id} className={cardClasses}>
-                {cardInner}
+                          <DropdownMenuItem
+                            destructive
+                            disabled={cls.memberCount > 0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (cls.memberCount === 0) {
+                                onDeleteClass(cls);
+                              }
+                            }}
+                          >
+                            <Trash2 className="size-4" />
+                            <span>{cls.memberCount > 0 ? 'Không thể xóa (có SV)' : 'Xóa lớp'}</span>
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
-            );
-          })}
-        </div>
-      )}
 
-      {/* List View */}
+              {isEditing && canManageClasses ? (
+                <div className="mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5">
+                  {clsMismatch && (
+                    <div className="group/clsBulb relative flex items-center">
+                      <button
+                        type="button"
+                        className="flex size-7 items-center justify-center rounded-full text-amber-600 hover:bg-amber-100"
+                        title="Xem gợi ý mã lớp"
+                      >
+                        <Lightbulb className="size-3.5" />
+                      </button>
+                      <div className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 flex min-w-[220px] items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 opacity-0 shadow-lg group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
+                        <span className="truncate">
+                          Gợi ý: <strong>{clsMismatch.suggestedCode}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onApplyClassSuggestion(cls.id, clsMismatch.suggestedCode);
+                          }}
+                          className="rounded-full bg-[#D3E3FD] px-2.5 py-0.5 text-[11px] font-semibold text-[#041E49]"
+                        >
+                          Áp dụng
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditClass(cls);
+                      }}
+                      title="Chỉnh sửa mã lớp"
+                      className="flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"
+                    >
+                      <Edit2 className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cls.memberCount > 0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (cls.memberCount === 0) {
+                          onDeleteClass(cls);
+                        }
+                      }}
+                      title={cls.memberCount > 0 ? 'Không thể xóa lớp đã có sinh viên' : 'Xóa lớp'}
+                      className={`flex size-7 items-center justify-center rounded-full ${
+                        cls.memberCount > 0
+                          ? 'cursor-not-allowed text-slate-300'
+                          : 'text-rose-600 hover:bg-rose-50'
+                      }`}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  href={`/dashboard/programs/${programId}/classes/${cls.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold text-[#0B57D0]"
+                >
+                  <span className="group-hover:underline">Xem chi tiết lớp</span>
+                  <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </Link>
+              )}
+            </>
+          );
+
+          const cardClasses = `group flex flex-col justify-between rounded-2xl border p-4.5 transition-all duration-200 shadow-2xs hover:shadow-xs ${
+            clsMismatch
+              ? 'border-amber-300/80 bg-amber-50/80'
+              : 'border-slate-200/70 bg-white hover:border-slate-300/80 hover:bg-slate-50/50'
+          } ${!isEditing ? 'cursor-pointer' : ''}`;
+
+          return (
+            <div
+              key={cls.id}
+              onClick={(e) => {
+                if (isEditing) {
+                  return;
+                }
+                const target = e.target as HTMLElement;
+                if (
+                  target.closest('button, [role="menuitem"], [data-slot="dropdown-menu-trigger"]')
+                ) {
+                  return;
+                }
+                router.push(`/dashboard/programs/${programId}/classes/${cls.id}`);
+              }}
+              className={cardClasses}
+            >
+              {cardInner}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* List View: Chỉ hiển thị trên desktop khi viewMode === 'list' */}
       {viewMode === 'list' && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
-          <div className="bg-drive-card/60 text-drive-text-muted grid grid-cols-12 border-b border-slate-200/60 px-4 py-2.5 text-xs font-semibold uppercase">
+        <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:block">
+          <div className="grid grid-cols-12 border-b border-slate-200/70 bg-[#F0F4F9] px-4 py-3 text-xs font-semibold tracking-wider text-slate-600 uppercase">
             <span className="col-span-5 sm:col-span-4">Mã lớp</span>
             <span className="col-span-3 sm:col-span-3">Sĩ số</span>
             <span className="hidden sm:col-span-3 sm:block">Tiến độ</span>
@@ -287,36 +340,34 @@ export function ProgramClassesView({
               return (
                 <div
                   key={cls.id}
-                  className="hover:bg-drive-card/50 grid grid-cols-12 items-center px-4 py-3 text-xs transition-colors sm:text-sm"
+                  className="grid grid-cols-12 items-center px-4 py-3 text-xs transition-colors hover:bg-[#F0F4F9]/60 sm:text-sm"
                 >
                   <div className="col-span-5 flex items-center gap-2.5 sm:col-span-4">
-                    <div className="bg-drive-blue-container/60 text-drive-blue flex size-8 shrink-0 items-center justify-center rounded-lg">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
                       <Users className="size-4" />
                     </div>
-                    <span className="text-drive-text-main font-mono font-bold">{cls.code}</span>
+                    <span className="font-mono font-bold text-slate-900">{cls.code}</span>
                   </div>
-                  <div className="text-drive-text-muted col-span-3 font-medium sm:col-span-3">
-                    <span className="text-drive-text-main font-semibold">{cls.memberCount}</span>
+                  <div className="col-span-3 font-medium text-slate-600 sm:col-span-3">
+                    <span className="font-semibold text-slate-900">{cls.memberCount}</span>
                     {currentLimit ? ` / ${currentLimit}` : ''} SV
                   </div>
                   <div className="hidden sm:col-span-3 sm:block">
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200/80">
                         <div
-                          className="bg-drive-blue h-full rounded-full"
+                          className="h-full rounded-full bg-[#0B57D0]"
                           style={{ width: `${fillPercent}%` }}
                         />
                       </div>
-                      <span className="text-drive-text-subtle font-mono text-xs">
-                        {fillPercent}%
-                      </span>
+                      <span className="font-mono text-xs text-slate-500">{fillPercent}%</span>
                     </div>
                   </div>
                   <div className="col-span-4 text-right sm:col-span-2">
                     {!isEditing ? (
                       <Link
                         href={`/dashboard/programs/${programId}/classes/${cls.id}`}
-                        className="text-drive-blue hover:text-drive-blue-hover inline-flex items-center gap-1 font-medium hover:underline"
+                        className="inline-flex items-center gap-1 font-semibold text-[#0B57D0] transition-colors hover:underline"
                       >
                         <span>Chi tiết</span>
                         <ArrowUpRight className="size-3.5" />
@@ -327,7 +378,7 @@ export function ProgramClassesView({
                           type="button"
                           onClick={() => onEditClass(cls)}
                           title="Chỉnh sửa mã lớp"
-                          className="hover:text-drive-text-main flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+                          className="flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                         >
                           <Edit2 className="size-3.5" />
                         </button>

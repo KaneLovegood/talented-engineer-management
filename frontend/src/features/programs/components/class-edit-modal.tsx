@@ -35,6 +35,7 @@ export function ClassEditModal({
 }: ClassEditModalProps) {
   const queryClient = useQueryClient();
   const [editClassCode, setEditClassCode] = useState('');
+  const [capacity, setCapacity] = useState('20');
   const [adminReason, setAdminReason] = useState('');
   const [mounted, setMounted] = useState(false);
 
@@ -45,6 +46,7 @@ export function ClassEditModal({
   useEffect(() => {
     if (isOpen && classItem) {
       setEditClassCode(classItem.code);
+      setCapacity(String(classItem.capacity || '20'));
       setAdminReason('');
     }
   }, [isOpen, classItem]);
@@ -79,12 +81,18 @@ export function ClassEditModal({
       return;
     }
 
+    const cap = Number(capacity);
+    if (!Number.isInteger(cap) || cap < 1) {
+      notification.error('Sĩ số tối đa phải là số nguyên dương.');
+      return;
+    }
+
     if (isSystemAdmin && !adminReason.trim()) {
       notification.error('Vui lòng nhập lý do thực hiện.');
       return;
     }
 
-    if (trimmedCode === classItem.code && !adminReason.trim()) {
+    if (trimmedCode === classItem.code && cap === classItem.capacity && !adminReason.trim()) {
       onClose();
       return;
     }
@@ -93,6 +101,7 @@ export function ClassEditModal({
       classId: classItem.id,
       data: {
         adminReason: isSystemAdmin ? adminReason.trim() : undefined,
+        capacity: cap,
         code: trimmedCode,
         name: trimmedCode,
       },
@@ -111,11 +120,11 @@ export function ClassEditModal({
         className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-[28px] bg-white p-6 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h3 className="text-drive-text-main text-base font-semibold">Tùy chỉnh lớp KSTN</h3>
+          <h3 className="text-base font-bold text-slate-900">Chỉnh sửa lớp KSTN</h3>
           <button
             type="button"
             onClick={onClose}
-            className="text-drive-text-muted grid size-8 place-items-center rounded-full hover:bg-black/5"
+            className="grid size-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100"
           >
             <X className="size-4" />
           </button>
@@ -123,7 +132,7 @@ export function ClassEditModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-drive-text-muted block text-xs font-medium uppercase">
+            <label className="block text-xs font-semibold text-slate-600 uppercase">
               Mã lớp <span className="text-rose-600">*</span>
             </label>
             <input
@@ -131,36 +140,51 @@ export function ClassEditModal({
               required
               value={editClassCode}
               onChange={(e) => setEditClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
-              className="text-drive-text-main focus:border-drive-blue mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm uppercase focus:border-2 focus:outline-none"
+              placeholder="VD: DHKTPM21AKSTN"
+              className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 uppercase focus:border-2 focus:border-[#0B57D0] focus:outline-none"
             />
             {suggested && suggested !== trimmedCode && (
-              <div className="bg-drive-yellow-container text-drive-yellow-on-container mt-2 flex items-center justify-between gap-2 rounded-2xl border border-amber-300/80 px-3.5 py-2 text-xs">
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
                 <span className="flex min-w-0 items-center gap-1.5 truncate">
                   <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
                   <span>
                     Gợi ý theo khóa {targetCohort}:{' '}
-                    <strong className="text-drive-text-main font-mono font-semibold">
-                      {suggested}
-                    </strong>
+                    <strong className="font-mono font-semibold text-slate-900">{suggested}</strong>
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setEditClassCode(suggested)}
-                  className="border-drive-blue/30 bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue/20 shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+                  className="shrink-0 rounded-full bg-[#D3E3FD] px-2.5 py-0.5 text-[11px] font-semibold text-[#041E49] hover:bg-[#C2E7FF]"
                 >
                   Áp dụng
                 </button>
               </div>
             )}
-            <p className="text-drive-text-subtle mt-1 text-[11px]">
+            <p className="mt-1 text-[11px] text-slate-400">
               Mã lớp là định danh duy nhất của lớp học.
             </p>
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 uppercase">
+              Sĩ số tối đa <span className="text-rose-600">*</span>
+            </label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              required
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value)}
+              placeholder="Ví dụ: 20"
+              className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm font-medium text-slate-900 focus:border-2 focus:border-[#0B57D0] focus:outline-none"
+            />
+          </div>
+
           {isSystemAdmin && (
             <div>
-              <label className="text-drive-text-muted block text-xs font-medium uppercase">
+              <label className="block text-xs font-semibold text-slate-600 uppercase">
                 Lý do thực hiện (Admin bắt buộc) <span className="text-rose-600">*</span>
               </label>
               <input
@@ -169,7 +193,7 @@ export function ClassEditModal({
                 value={adminReason}
                 onChange={(e) => setAdminReason(e.target.value)}
                 placeholder="Nhập lý do sửa lớp..."
-                className="text-drive-text-main focus:border-drive-blue mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-xs focus:border-2 focus:outline-none"
+                className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-xs text-slate-900 focus:border-2 focus:border-[#0B57D0] focus:outline-none"
               />
             </div>
           )}
@@ -180,14 +204,14 @@ export function ClassEditModal({
               variant="outline"
               onClick={onClose}
               disabled={updateClassMutation.isPending}
-              className="text-drive-text-main h-10 rounded-full border-slate-300 px-5 text-sm font-medium shadow-none hover:bg-black/5"
+              className="h-10 rounded-full border-slate-300 px-5 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Hủy
             </Button>
             <Button
               type="submit"
               disabled={updateClassMutation.isPending}
-              className="bg-drive-blue hover:bg-drive-blue-hover h-10 rounded-full px-6 text-sm font-medium text-white shadow-xs"
+              className="h-10 rounded-full bg-[#0B57D0] px-6 text-sm font-semibold text-white shadow-xs hover:bg-[#0842A0]"
             >
               {updateClassMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>

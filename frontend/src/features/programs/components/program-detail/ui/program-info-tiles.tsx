@@ -1,7 +1,19 @@
 'use client';
 
-import { AlertCircle, BookOpen, Building2, Clock, FileText, Hash, Layers } from 'lucide-react';
+import {
+  AlertCircle,
+  BookOpen,
+  Building2,
+  Check,
+  Clock,
+  Copy,
+  FileText,
+  Hash,
+  Layers,
+} from 'lucide-react';
+import { useState } from 'react';
 
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 
 interface ProgramInfoTilesProps {
@@ -11,36 +23,62 @@ interface ProgramInfoTilesProps {
   proposalStatus?: string;
 }
 
-// Khối hiển thị thông tin chương trình chuẩn Google Workspace / Drive M3 (Flat Details Layout)
+function formatCohortDisplay(code?: string | null, number?: number | string | null): string {
+  const raw = (code || (number ? `K${number}` : '') || '').trim();
+  if (!raw) {
+    return '—';
+  }
+  const cleaned = raw.replace(/^(Khóa|Khoá)\s+/i, '');
+  return /^\d+$/.test(cleaned)
+    ? `K${cleaned}`
+    : cleaned.startsWith('k') || cleaned.startsWith('K')
+      ? cleaned.toUpperCase()
+      : `K${cleaned}`;
+}
+
+// Khối hiển thị thông tin chương trình chuẩn Google Workspace / Drive M3
 export function ProgramInfoTiles({
   program,
   activeAdmissionCycle,
   proposalDetail,
   proposalStatus,
 }: ProgramInfoTilesProps) {
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const handleCopyCode = async () => {
+    if (!program?.code) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(program.code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // ignore clipboard error
+    }
+  };
+
   return (
-    <div className="flex flex-1 flex-col justify-between gap-6">
-      {/* 1. Header Hero chương trình */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-drive-text-main inline-flex items-center rounded-full border border-slate-200/80 bg-slate-100 px-3 py-1 font-mono text-xs font-semibold">
-              {program.code}
-            </span>
-            <span className="text-slate-300">•</span>
-            <span className="text-drive-text-main text-xs font-medium">{program.facultyName}</span>
-          </div>
-          <h2 className="text-drive-text-main text-2xl font-semibold tracking-tight sm:text-3xl">
+    <div className="flex flex-1 flex-col gap-6">
+      {/* 1. Header Hero chương trình chuẩn Drive M3 */}
+      <div className="flex flex-col gap-3.5 border-b border-slate-200/70 pb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-xl font-bold tracking-tight break-words text-slate-900 sm:text-2xl lg:text-3xl">
             {program.name}
-          </h2>
+          </h1>
+          <span className="inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-xs font-bold text-[#0B57D0]">
+            Năm {program.talentedEngineerYear ?? 1}
+          </span>
         </div>
 
-        {/* Cụm trạng thái dạng Google M3 pill chips */}
+        {/* Cụm trạng thái dạng Google M3 Tonal Chips */}
         <div className="flex flex-wrap items-center gap-2">
-          <ProgramStatusBadge
-            status={program.status}
-            className="h-8 rounded-full border border-emerald-300/80 bg-emerald-50 px-3.5 text-xs font-medium text-emerald-900 shadow-2xs"
-          />
+          <SimpleTooltip content="Có thể thay đổi trạng thái trong menu Thao tác" side="bottom">
+            <ProgramStatusBadge
+              status={program.status}
+              className="h-8 cursor-help rounded-full border border-emerald-300/80 bg-emerald-50 px-3.5 text-xs font-medium text-emerald-900 shadow-2xs transition-colors hover:bg-emerald-100"
+            />
+          </SimpleTooltip>
           {activeAdmissionCycle && proposalDetail && (
             <>
               {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
@@ -72,69 +110,119 @@ export function ProgramInfoTiles({
         </div>
       </div>
 
-      {/* 2. Dải thuộc tính thông tin phẳng (Flat Details - Không đóng thẻ, không dùng màu ghi xám) */}
-      <div className="grid grid-cols-1 gap-6 border-b border-slate-100 pb-6 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Khoa / Đơn vị */}
-        <div className="space-y-1">
-          <div className="text-drive-text-muted flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase">
-            <Building2 className="text-drive-text-subtle size-3.5" />
-            <span>Khoa / Đơn vị</span>
+      {/* 2. Container thuộc tính thông tin chuẩn Google Drive Details Box */}
+      <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-4.5 sm:p-5.5">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Khoa */}
+          <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+                <Building2 className="size-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                  Khoa
+                </p>
+                <p
+                  className="mt-0.5 line-clamp-1 text-sm font-bold text-slate-900"
+                  title={program.facultyName}
+                >
+                  {program.facultyName?.replace(/^Khoa\s+/i, '') || program.facultyName}
+                </p>
+              </div>
+            </div>
+            {program.facultyCode && (
+              <p className="mt-2 text-right font-mono text-xs text-slate-400">
+                Mã: {program.facultyCode}
+              </p>
+            )}
           </div>
-          <p className="text-drive-text-main text-sm font-semibold">{program.facultyName}</p>
-          {program.facultyCode && (
-            <p className="text-drive-text-subtle font-mono text-xs">
-              Mã đơn vị: {program.facultyCode}
-            </p>
-          )}
+
+          {/* Ngành */}
+          <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+                <BookOpen className="size-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                  Ngành
+                </p>
+                <p
+                  className="mt-0.5 line-clamp-1 text-sm font-bold text-slate-900"
+                  title={program.majorName}
+                >
+                  {program.majorName}
+                </p>
+              </div>
+            </div>
+            {program.majorCode && (
+              <p className="mt-2 text-right font-mono text-xs text-slate-400">
+                Mã: {program.majorCode}
+              </p>
+            )}
+          </div>
+
+          {/* Khóa */}
+          <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+                <Layers className="size-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                  Khóa
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-slate-900">
+                  {formatCohortDisplay(program.entryCohortCode, program.entryCohortNumber)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Mã chương trình */}
+          <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+                <Hash className="size-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                  Mã chương trình
+                </p>
+                <div className="mt-0.5 flex items-center justify-between gap-1">
+                  <span className="font-mono text-sm font-bold text-slate-900">{program.code}</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyCode}
+                    title="Sao chép mã chương trình"
+                    className="flex size-6 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-95"
+                  >
+                    {copiedCode ? (
+                      <Check className="size-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="size-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Ngành áp dụng */}
-        <div className="space-y-1">
-          <div className="text-drive-text-muted flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase">
-            <BookOpen className="text-drive-text-subtle size-3.5" />
-            <span>Ngành áp dụng</span>
+        {/* 3. Mô tả chương trình (Google Drive Note container) */}
+        <div className="mt-4 rounded-xl border border-slate-200/60 bg-white p-4 shadow-2xs">
+          <div className="flex items-center gap-2 text-slate-500">
+            <FileText className="size-4 text-slate-400" />
+            <span className="text-[11px] font-semibold tracking-wider uppercase">
+              Mô tả chương trình
+            </span>
           </div>
-          <p className="text-drive-text-main text-sm font-semibold">{program.majorName}</p>
-          {program.majorCode && (
-            <p className="text-drive-text-subtle font-mono text-xs">
-              Mã ngành: {program.majorCode}
-            </p>
-          )}
-        </div>
-
-        {/* Khóa áp dụng */}
-        <div className="space-y-1">
-          <div className="text-drive-text-muted flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase">
-            <Layers className="text-drive-text-subtle size-3.5" />
-            <span>Khóa áp dụng</span>
+          <div className="mt-2 text-sm leading-relaxed whitespace-pre-line text-slate-700">
+            {program.description || (
+              <span className="text-slate-400 italic">Chưa có mô tả cho chương trình này.</span>
+            )}
           </div>
-          <p className="text-drive-text-main text-sm font-semibold">
-            Khóa {program.entryCohortCode || program.entryCohortNumber || '—'}
-          </p>
-          <p className="text-drive-text-subtle text-xs">Sinh viên chính thức</p>
-        </div>
-
-        {/* Mã chương trình */}
-        <div className="space-y-1">
-          <div className="text-drive-text-muted flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase">
-            <Hash className="text-drive-text-subtle size-3.5" />
-            <span>Mã chương trình</span>
-          </div>
-          <p className="text-drive-text-main font-mono text-sm font-semibold">{program.code}</p>
-          <p className="text-drive-text-subtle text-xs">Mã định danh hệ thống</p>
-        </div>
-      </div>
-
-      {/* 3. Mô tả chương trình (Phẳng, thanh lịch chuẩn Drive Details) */}
-      <div className="space-y-1.5">
-        <div className="text-drive-text-muted flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase">
-          <FileText className="text-drive-text-subtle size-3.5" />
-          <span>Mô tả chương trình</span>
-        </div>
-        <div className="text-drive-text-main text-sm leading-relaxed whitespace-pre-line">
-          {program.description || (
-            <span className="text-slate-400 italic">Chưa có mô tả cho chương trình này.</span>
-          )}
         </div>
       </div>
     </div>
