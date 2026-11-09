@@ -66,14 +66,14 @@ function getProgramStatusMeta(status: ProgramSummary['status']) {
       };
     case 'DRAFT':
       return {
-        className: 'bg-amber-500',
+        className: 'bg-slate-400',
         label: 'Bản nháp',
       };
     case 'INACTIVE':
     default:
       return {
-        className: 'bg-slate-400',
-        label: 'Ngừng hoạt động',
+        className: 'bg-amber-500',
+        label: 'Tạm dừng',
       };
   }
 }

@@ -13,14 +13,16 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
-import { SimpleTooltip } from '@/components/ui/tooltip';
-import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
+import { ProgramStatusSelector } from '@/features/programs/components/program-detail/ui/program-status-selector';
 
 interface ProgramInfoTilesProps {
   program: any;
   activeAdmissionCycle?: any;
+  canEditProgram?: boolean;
+  onStatusChange?: (status: 'ACTIVE' | 'INACTIVE') => void;
   proposalDetail?: any;
   proposalStatus?: string;
+  statusPending?: boolean;
 }
 
 function formatCohortDisplay(code?: string | null, number?: number | string | null): string {
@@ -40,8 +42,11 @@ function formatCohortDisplay(code?: string | null, number?: number | string | nu
 export function ProgramInfoTiles({
   program,
   activeAdmissionCycle,
+  canEditProgram,
+  onStatusChange,
   proposalDetail,
   proposalStatus,
+  statusPending,
 }: ProgramInfoTilesProps) {
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -73,12 +78,12 @@ export function ProgramInfoTiles({
 
         {/* Cụm trạng thái dạng Google M3 Tonal Chips */}
         <div className="flex flex-wrap items-center gap-2">
-          <SimpleTooltip content="Có thể thay đổi trạng thái trong menu Thao tác" side="bottom">
-            <ProgramStatusBadge
-              status={program.status}
-              className="h-8 cursor-help rounded-full border border-emerald-300/80 bg-emerald-50 px-3.5 text-xs font-medium text-emerald-900 shadow-2xs transition-colors hover:bg-emerald-100"
-            />
-          </SimpleTooltip>
+          <ProgramStatusSelector
+            status={program.status}
+            canEditProgram={canEditProgram}
+            onStatusChange={onStatusChange}
+            statusPending={statusPending}
+          />
           {activeAdmissionCycle && proposalDetail && (
             <>
               {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (

@@ -30,9 +30,9 @@ const ENTRY_COHORT_YEAR_BASE = 2004;
 
 const programTabs = [
   { dotColor: null, key: 'all' as const, label: 'Tất cả' },
-  { dotColor: 'bg-amber-500', key: 'draft' as const, label: 'Bản nháp' },
+  { dotColor: 'bg-slate-400', key: 'draft' as const, label: 'Bản nháp' },
   { dotColor: 'bg-emerald-500', key: 'active' as const, label: 'Đang hoạt động' },
-  { dotColor: 'bg-slate-400', key: 'inactive' as const, label: 'Ngừng hoạt động' },
+  { dotColor: 'bg-amber-500', key: 'inactive' as const, label: 'Tạm dừng' },
 ] as const;
 
 type ProgramTabKey = (typeof programTabs)[number]['key'];
@@ -41,7 +41,7 @@ const emptyStateTitles: Record<ProgramTabKey, string> = {
   all: 'Chưa có chương trình nào',
   active: 'Chưa có chương trình đang hoạt động nào',
   draft: 'Chưa có chương trình bản nháp nào',
-  inactive: 'Chưa có chương trình ngừng hoạt động nào',
+  inactive: 'Chưa có chương trình tạm dừng nào',
 };
 
 const programTabStatuses: Record<ProgramTabKey, 'DRAFT' | 'ACTIVE' | 'INACTIVE' | undefined> = {
