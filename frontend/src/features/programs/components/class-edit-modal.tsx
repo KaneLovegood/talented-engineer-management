@@ -15,6 +15,7 @@ import type {
 import { deriveSuggestedClassCode } from '@/features/programs/utils/program-sync-suggestions';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+import { useNumberInputWheel } from '@/lib/number-input-wheel';
 
 export interface ClassEditModalProps {
   classItem: ProgramClass | null;
@@ -38,6 +39,7 @@ export function ClassEditModal({
   const [capacity, setCapacity] = useState('20');
   const [adminReason, setAdminReason] = useState('');
   const [mounted, setMounted] = useState(false);
+  const capacityInputRef = useNumberInputWheel<HTMLInputElement>();
 
   useEffect(() => {
     setMounted(true);
@@ -171,6 +173,7 @@ export function ClassEditModal({
               Sĩ số tối đa <span className="text-rose-600">*</span>
             </label>
             <input
+              ref={capacityInputRef}
               type="number"
               min="1"
               step="1"

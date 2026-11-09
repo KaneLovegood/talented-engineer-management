@@ -7,8 +7,6 @@ import {
   ExternalLink,
   FileText,
   Info,
-  LayoutGrid,
-  List,
   MoreVertical,
   Plus,
 } from 'lucide-react';
@@ -17,7 +15,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { DriveSurface } from '@/components/ui/drive-surface';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import { ProgramClassesView } from '@/features/programs/components/program-detail/ui/program-classes-view';
 import { ScrollDownHint } from '@/features/programs/components/program-detail/ui/scroll-down-hint';
 import type { ProgramClass } from '@/features/programs/types/programs.types';
@@ -93,7 +93,7 @@ export function ProgramSideSections({
   return (
     <div id="program-side-sections" className="flex w-full scroll-mt-20 flex-col gap-6">
       {/* KHỐI 1: DANH SÁCH LỚP HỌC (Zone container chuẩn Google Drive M3) */}
-      <section className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-4.5 shadow-2xs sm:p-6">
+      <DriveSurface as="section" className="shadow-2xs sm:p-6">
         {/* Thông báo sinh viên nếu chưa xếp lớp */}
         {isStudent && classes.length === 0 && (
           <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-2xs">
@@ -115,7 +115,7 @@ export function ProgramSideSections({
               <span>Danh sách lớp học</span>
               <span
                 title={`${classes.length} lớp học`}
-                className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D3E3FD] px-2 font-mono text-xs font-bold text-[#041E49]"
+                className="bg-drive-blue-container text-drive-blue-on-container inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
               >
                 {classes.length}
               </span>
@@ -125,52 +125,28 @@ export function ProgramSideSections({
           <div className="flex items-center gap-2.5">
             {canManageClasses && (
               <SimpleTooltip content="Tạo lớp học mới cho chương trình" side="top">
-                <button
+                <Button
+                  variant="drive-primary"
+                  shape="pill"
                   type="button"
                   onClick={onOpenAddClass}
                   title="Thêm lớp học"
                   aria-label="Thêm lớp học"
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0B57D0] text-white shadow-xs transition-colors hover:bg-[#0842A0] sm:h-9 sm:w-[108px] sm:gap-1.5 sm:text-xs sm:font-semibold"
+                  className="flex size-8 shrink-0 items-center justify-center shadow-xs sm:h-9 sm:w-[108px] sm:gap-1.5 sm:text-xs sm:font-semibold"
                 >
                   <Plus className="size-4" />
                   <span className="hidden sm:inline">Thêm lớp</span>
-                </button>
+                </Button>
               </SimpleTooltip>
             )}
 
             {/* Ẩn nút chọn chế độ danh sách/lưới trên mobile, trên mobile luôn hiển thị dạng thẻ */}
-            <div
-              role="group"
-              aria-label="Chế độ hiển thị lớp học"
-              className="hidden items-center rounded-full border border-slate-300/80 bg-white p-0.5 shadow-2xs sm:flex"
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                title="Chế độ danh sách"
-                aria-label="Chế độ danh sách"
-                className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-                  viewMode === 'list'
-                    ? 'bg-[#D3E3FD] font-semibold text-[#041E49]'
-                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <List className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                title="Chế độ lưới"
-                aria-label="Chế độ lưới"
-                className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-                  viewMode === 'grid'
-                    ? 'bg-[#D3E3FD] font-semibold text-[#041E49]'
-                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <LayoutGrid className="size-4" />
-              </button>
-            </div>
+            <ViewModeSwitch
+              label="Chế độ hiển thị lớp học"
+              value={viewMode}
+              onChange={setViewMode}
+              className="hidden sm:flex"
+            />
           </div>
         </div>
 
@@ -189,18 +165,18 @@ export function ProgramSideSections({
           programId={programId}
           viewMode={viewMode}
         />
-      </section>
+      </DriveSurface>
 
       {/* KHỐI 2: CÁC ĐỢT XÉT DUYỆT (Zone container chuẩn Google Drive M3) */}
       {!isEditing && (
-        <section className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-4.5 shadow-2xs sm:p-6">
+        <DriveSurface as="section" className="shadow-2xs sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5">
             <div className="flex items-center">
               <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-slate-800 uppercase">
                 <span>Các đợt xét duyệt</span>
                 <span
                   title={`${programCycles.length} đợt xét tuyển`}
-                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D3E3FD] px-2 font-mono text-xs font-bold text-[#041E49]"
+                  className="bg-drive-blue-container text-drive-blue-on-container inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
                 >
                   {programCycles.length}
                 </span>
@@ -214,7 +190,12 @@ export function ProgramSideSections({
                     href={`/dashboard/admission-cycles/new?programId=${programId}`}
                     title="Thêm đợt xét tuyển mới"
                     aria-label="Thêm đợt xét tuyển mới"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0B57D0] text-white shadow-xs transition-colors hover:bg-[#0842A0] sm:h-9 sm:w-[108px] sm:gap-1.5 sm:text-xs sm:font-semibold"
+                    className={buttonVariants({
+                      variant: 'drive-primary',
+                      shape: 'pill',
+                      className:
+                        'size-8 sm:h-9 sm:w-[108px] sm:gap-1.5 sm:text-xs sm:font-semibold',
+                    })}
                   >
                     <Plus className="size-4" />
                     <span className="hidden sm:inline">Thêm đợt</span>
@@ -223,38 +204,12 @@ export function ProgramSideSections({
               )}
 
               {/* Ẩn nút chọn chế độ danh sách/lưới trên mobile, trên mobile luôn hiển thị dạng thẻ */}
-              <div
-                role="group"
-                aria-label="Chế độ hiển thị đợt xét duyệt"
-                className="hidden items-center rounded-full border border-slate-300/80 bg-white p-0.5 shadow-2xs sm:flex"
-              >
-                <button
-                  type="button"
-                  onClick={() => setCycleViewMode('list')}
-                  title="Chế độ danh sách"
-                  aria-label="Chế độ danh sách"
-                  className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-                    cycleViewMode === 'list'
-                      ? 'bg-[#D3E3FD] font-semibold text-[#041E49]'
-                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <List className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCycleViewMode('grid')}
-                  title="Chế độ lưới"
-                  aria-label="Chế độ lưới"
-                  className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-                    cycleViewMode === 'grid'
-                      ? 'bg-[#D3E3FD] font-semibold text-[#041E49]'
-                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <LayoutGrid className="size-4" />
-                </button>
-              </div>
+              <ViewModeSwitch
+                label="Chế độ hiển thị đợt xét duyệt"
+                value={cycleViewMode}
+                onChange={setCycleViewMode}
+                className="hidden sm:flex"
+              />
             </div>
           </div>
 
@@ -266,7 +221,7 @@ export function ProgramSideSections({
 
           {!cyclesLoading && programCycles.length === 0 && (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
-              <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0B57D0] shadow-2xs">
+              <div className="text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 shadow-2xs">
                 <Calendar className="size-7" />
               </div>
               <p className="text-base font-bold text-slate-900">
@@ -282,9 +237,11 @@ export function ProgramSideSections({
                   className="mt-4"
                 >
                   <Button
+                    variant="drive-primary"
+                    shape="pill"
                     type="button"
                     size="sm"
-                    className="h-9 rounded-full bg-[#0B57D0] px-4.5 text-xs font-semibold text-white shadow-xs hover:bg-[#0842A0]"
+                    className="h-9 px-4.5 text-xs font-semibold shadow-xs"
                   >
                     <Plus className="mr-1.5 size-4" /> Tạo đợt xét tuyển
                   </Button>
@@ -319,12 +276,12 @@ export function ProgramSideSections({
                   {/* Header card đợt: Icon + Title + Subtitle + Menu 3 chấm chuẩn Google Drive */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B57D0] shadow-2xs">
+                      <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs">
                         <Calendar className="size-5" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p
-                          className="line-clamp-1 text-sm font-bold text-slate-900 transition-colors group-hover:text-[#0B57D0]"
+                          className="group-hover:text-drive-blue line-clamp-1 text-sm font-bold text-slate-900 transition-colors"
                           title={cycle.name}
                         >
                           {cycle.name}
@@ -386,7 +343,7 @@ export function ProgramSideSections({
                   <Link
                     href={`/dashboard/admission-cycles/${cycle.id}/applications`}
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold text-[#0B57D0] transition-colors"
+                    className="text-drive-blue mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors"
                   >
                     <span className="group-hover:underline">Xem hồ sơ xét tuyển</span>
                     <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -399,7 +356,7 @@ export function ProgramSideSections({
           {/* List View: Chỉ hiển thị trên desktop khi cycleViewMode === 'list' */}
           {!cyclesLoading && programCycles.length > 0 && cycleViewMode === 'list' && (
             <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:block">
-              <div className="grid grid-cols-12 border-b border-slate-200/70 bg-[#F0F4F9] px-4 py-3 text-xs font-semibold tracking-wider text-slate-600 uppercase">
+              <div className="bg-drive-card grid grid-cols-12 border-b border-slate-200/70 px-4 py-3 text-xs font-semibold tracking-wider text-slate-600 uppercase">
                 <span className="col-span-6 sm:col-span-6">Tên đợt xét duyệt</span>
                 <span className="col-span-3 sm:col-span-4">Năm học</span>
                 <span className="col-span-3 text-right sm:col-span-2">Thao tác</span>
@@ -408,10 +365,10 @@ export function ProgramSideSections({
                 {programCycles.map((cycle) => (
                   <div
                     key={cycle.id}
-                    className="grid grid-cols-12 items-center px-4 py-3 text-xs transition-colors hover:bg-[#F0F4F9]/60 sm:text-sm"
+                    className="hover:bg-drive-card/60 grid grid-cols-12 items-center px-4 py-3 text-xs transition-colors sm:text-sm"
                   >
                     <div className="col-span-6 flex items-center gap-2.5 sm:col-span-6">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+                      <div className="text-drive-blue flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50">
                         <Calendar className="size-4" />
                       </div>
                       <span
@@ -427,7 +384,7 @@ export function ProgramSideSections({
                     <div className="col-span-3 text-right sm:col-span-2">
                       <Link
                         href={`/dashboard/admission-cycles/${cycle.id}/applications`}
-                        className="inline-flex items-center gap-1 font-semibold text-[#0B57D0] transition-colors hover:underline"
+                        className="text-drive-blue inline-flex items-center gap-1 font-semibold transition-colors hover:underline"
                       >
                         <span>Chi tiết</span>
                         <ArrowUpRight className="size-3.5" />
@@ -438,7 +395,7 @@ export function ProgramSideSections({
               </div>
             </div>
           )}
-        </section>
+        </DriveSurface>
       )}
 
       {/* Gợi ý cuộn xuống động (Google Drive M3 floating scroll hint) */}

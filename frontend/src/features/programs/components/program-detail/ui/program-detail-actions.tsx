@@ -99,21 +99,24 @@ export function ProgramDetailActions({
           key="btn-edit-cancel"
           type="button"
           variant="outline"
+          shape="pill"
           disabled={isSaving}
           onClick={(e) => {
             e.preventDefault();
             onCancelEdit();
           }}
-          className="text-drive-text-main h-9 rounded-full border border-[#747775]/50 bg-white px-3 text-xs font-medium shadow-none transition-colors hover:bg-black/5 sm:h-10 sm:px-5 sm:text-sm"
+          className="text-drive-text-main border-drive-text-subtle/50 h-9 rounded-full border bg-white px-3 text-xs font-medium shadow-none transition-colors hover:bg-black/5 sm:h-10 sm:px-5 sm:text-sm"
         >
           Hủy
         </Button>
         <Button
+          variant="drive-primary"
+          shape="pill"
           key="btn-edit-save-submit"
           type="button"
           disabled={isSaving}
           onClick={onSaveEdit}
-          className="bg-drive-blue hover:bg-drive-blue-hover h-9 rounded-full px-3.5 text-xs font-medium text-white shadow-xs sm:h-10 sm:px-6 sm:text-sm"
+          className="h-9 px-3.5 text-xs font-medium shadow-xs sm:h-10 sm:px-6 sm:text-sm"
         >
           {isSaving && <LoaderCircle className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4" />}
           {isSaving ? (
@@ -196,10 +199,12 @@ export function ProgramDetailActions({
                   {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
                     <>
                       <Button
+                        variant="drive-primary"
+                        shape="pill"
                         type="button"
                         size="sm"
                         onClick={onForwardModal}
-                        className="bg-drive-blue hover:bg-drive-blue-hover h-10 rounded-full px-5 text-sm font-medium text-white shadow-xs"
+                        className="h-10 px-5 text-sm font-medium shadow-xs"
                         title="Phòng Đào tạo thẩm định và trình Ban Giám hiệu phê duyệt"
                       >
                         <FileCheck className="mr-2 size-4" />
@@ -261,13 +266,15 @@ export function ProgramDetailActions({
                     </Button>
                   ) : proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED' ? (
                     <Button
+                      variant="drive-primary"
+                      shape="pill"
                       type="button"
                       size="sm"
                       onClick={onSubmitProposalModal}
                       disabled={
                         submitProposalPending || (proposalDetail?.candidates?.length ?? 0) === 0
                       }
-                      className="bg-drive-blue hover:bg-drive-blue-hover h-10 rounded-full px-5 text-sm font-medium text-white shadow-xs"
+                      className="h-10 px-5 text-sm font-medium shadow-xs"
                       title={
                         (proposalDetail?.candidates?.length ?? 0) === 0
                           ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
@@ -313,15 +320,16 @@ export function ProgramDetailActions({
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="drive-outline-accent"
+          shape="pill"
           onClick={(e) => {
             e.preventDefault();
             onStartEdit();
           }}
-          className="h-9 rounded-full border border-slate-300/80 bg-white px-3 text-xs font-semibold text-[#0B57D0] shadow-2xs transition-colors hover:bg-blue-50/60 sm:h-10 sm:px-5 sm:text-sm"
+          className="h-9 px-3 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
           title="Chỉnh sửa các thông tin của chương trình"
         >
-          <Edit3 className="mr-1.5 size-3.5 text-[#0B57D0] sm:mr-2 sm:size-4" />
+          <Edit3 className="text-drive-blue mr-1.5 size-3.5 sm:mr-2 sm:size-4" />
           <span>Chỉnh sửa</span>
         </Button>
       )}

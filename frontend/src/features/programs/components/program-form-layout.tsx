@@ -90,18 +90,18 @@ export const ProgramStatusBadge = React.forwardRef<HTMLSpanElement, ProgramStatu
     const isDraft = status === 'DRAFT';
     const isActive = status === 'ACTIVE';
 
-    let label = 'Ngừng hoạt động';
-    let badgeColor = 'border border-rose-200 bg-rose-50 text-rose-700';
-    let dotColor = 'bg-rose-500';
+    let label = 'Tạm dừng';
+    let badgeColor = 'border border-amber-300/80 bg-amber-50 text-amber-900';
+    let dotColor = 'bg-amber-500';
 
     if (isActive) {
       label = 'Đang hoạt động';
-      badgeColor = 'border border-emerald-200 bg-emerald-50 text-emerald-700';
+      badgeColor = 'border border-emerald-300/80 bg-emerald-50 text-emerald-900';
       dotColor = 'bg-emerald-500';
     } else if (isDraft) {
       label = 'Bản nháp';
-      badgeColor = 'border border-amber-200 bg-amber-50 text-amber-700';
-      dotColor = 'bg-amber-500';
+      badgeColor = 'border border-slate-300/80 bg-slate-100 text-slate-700';
+      dotColor = 'bg-slate-400';
     }
 
     if (variant === 'dot') {

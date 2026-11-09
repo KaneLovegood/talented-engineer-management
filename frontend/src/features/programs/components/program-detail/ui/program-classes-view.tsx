@@ -85,7 +85,7 @@ export function ProgramClassesView({
   if (classes.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
-        <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0B57D0] shadow-2xs">
+        <div className="text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 shadow-2xs">
           <Users className="size-7" />
         </div>
         <p className="text-base font-bold text-slate-900">Chưa có lớp nào trong chương trình</p>
@@ -96,7 +96,7 @@ export function ProgramClassesView({
           <button
             type="button"
             onClick={onOpenAddClass}
-            className="mt-4 flex h-9 items-center gap-1.5 rounded-full bg-[#0B57D0] px-4.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0842A0]"
+            className="bg-drive-blue hover:bg-drive-blue-hover mt-4 flex h-9 items-center gap-1.5 rounded-full px-4.5 text-xs font-semibold text-white shadow-xs transition-colors"
           >
             <Plus className="size-4" /> Tạo lớp học mới
           </button>
@@ -122,12 +122,12 @@ export function ProgramClassesView({
               {/* Header thẻ: Icon + Tên lớp + Sĩ số + Menu 3 chấm chuẩn Google Drive */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B57D0] shadow-2xs">
+                  <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs">
                     <Users className="size-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate font-mono text-sm font-bold text-slate-900 transition-colors group-hover:text-[#0B57D0]">
+                      <span className="group-hover:text-drive-blue truncate font-mono text-sm font-bold text-slate-900 transition-colors">
                         {cls.code}
                       </span>
                       {isStudent && (
@@ -240,7 +240,7 @@ export function ProgramClassesView({
                             e.stopPropagation();
                             onApplyClassSuggestion(cls.id, clsMismatch.suggestedCode);
                           }}
-                          className="rounded-full bg-[#D3E3FD] px-2.5 py-0.5 text-[11px] font-semibold text-[#041E49]"
+                          className="bg-drive-blue-container text-drive-blue-on-container rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                         >
                           Áp dụng
                         </button>
@@ -283,7 +283,7 @@ export function ProgramClassesView({
                 <Link
                   href={`/dashboard/programs/${programId}/classes/${cls.id}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold text-[#0B57D0]"
+                  className="text-drive-blue mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold"
                 >
                   <span className="group-hover:underline">Xem chi tiết lớp</span>
                   <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -324,7 +324,7 @@ export function ProgramClassesView({
       {/* List View: Chỉ hiển thị trên desktop khi viewMode === 'list' */}
       {viewMode === 'list' && (
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:block">
-          <div className="grid grid-cols-12 border-b border-slate-200/70 bg-[#F0F4F9] px-4 py-3 text-xs font-semibold tracking-wider text-slate-600 uppercase">
+          <div className="bg-drive-card grid grid-cols-12 border-b border-slate-200/70 px-4 py-3 text-xs font-semibold tracking-wider text-slate-600 uppercase">
             <span className="col-span-5 sm:col-span-4">Mã lớp</span>
             <span className="col-span-3 sm:col-span-3">Sĩ số</span>
             <span className="hidden sm:col-span-3 sm:block">Tiến độ</span>
@@ -340,10 +340,10 @@ export function ProgramClassesView({
               return (
                 <div
                   key={cls.id}
-                  className="grid grid-cols-12 items-center px-4 py-3 text-xs transition-colors hover:bg-[#F0F4F9]/60 sm:text-sm"
+                  className="hover:bg-drive-card/60 grid grid-cols-12 items-center px-4 py-3 text-xs transition-colors sm:text-sm"
                 >
                   <div className="col-span-5 flex items-center gap-2.5 sm:col-span-4">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+                    <div className="text-drive-blue flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50">
                       <Users className="size-4" />
                     </div>
                     <span className="font-mono font-bold text-slate-900">{cls.code}</span>
@@ -356,7 +356,7 @@ export function ProgramClassesView({
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200/80">
                         <div
-                          className="h-full rounded-full bg-[#0B57D0]"
+                          className="bg-drive-blue h-full rounded-full"
                           style={{ width: `${fillPercent}%` }}
                         />
                       </div>
@@ -367,7 +367,7 @@ export function ProgramClassesView({
                     {!isEditing ? (
                       <Link
                         href={`/dashboard/programs/${programId}/classes/${cls.id}`}
-                        className="inline-flex items-center gap-1 font-semibold text-[#0B57D0] transition-colors hover:underline"
+                        className="text-drive-blue inline-flex items-center gap-1 font-semibold transition-colors hover:underline"
                       >
                         <span>Chi tiết</span>
                         <ArrowUpRight className="size-3.5" />
