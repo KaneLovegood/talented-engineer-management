@@ -7,9 +7,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Frontend design rules
 
-`DESIGN.md` is the normative design system for this frontend, not optional reference material.
+`DESIGN.md` and `docs/google-drive-material3-ui-guide.md` are the normative design system and engineering playbook for this frontend, not optional reference material.
 
-- Read `DESIGN.md` before creating or changing any frontend UI.
+- Read `DESIGN.md` and `docs/google-drive-material3-ui-guide.md` before creating or changing any frontend UI.
 - Follow its design tokens and implementation rules for colors, typography, spacing, radii, layout, elevation, responsive behavior, and component states.
 - Reuse existing components and tokens where practical; do not introduce unexplained visual exceptions or duplicate design values.
 - Treat accessibility, keyboard focus, readable contrast, and functional states as mandatory requirements.

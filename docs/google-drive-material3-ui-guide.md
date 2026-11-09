@@ -158,3 +158,57 @@ Tài liệu này đúc kết toàn bộ nguyên lý thiết kế, cấu trúc ph
 - [ ] **Kiểm tra nút chuyển đổi:** Đã có bộ chuyển đổi `[ List | Grid ]` ở thanh tiêu đề chưa? Cả chế độ lưới và danh sách đều hoạt động trơn tru không?
 - [ ] **Kiểm tra kích thước thẻ:** Thẻ của các section khác nhau có cùng kích thước và độ cao tương đương không?
 - [ ] **Kiểm tra trên 390px:** Có bị vỡ viền ngang (horizontal scroll) ở màn hình điện thoại 390px không?
+
+---
+
+## 7. Đúc Kết Kinh Nghiệm Code Frontend Thực Chiến (Hard-Won Engineering Lessons)
+
+Phần này đúc kết toàn bộ bài học kỹ thuật cốt lõi và các lỗi tiềm ẩn được giải quyết trong quá trình phát triển UI:
+
+### 7.1. Xử lý Vùng Hitbox Cuộn Số & Chặn Scroll Trang (`setupNumberInputWheel`)
+- **Vấn đề thực tế:** Khi người dùng rê chuột vào các ô nhập số (`<Input type="number">`, `InputGroup` chứa số như khóa `[ K | 18 ]`, hoặc chip `Năm [ 1 ]`) và lăn con lăn chuột để tăng/giảm giá trị, trình duyệt mặc định vừa nhảy số vừa cuộn cả trang web lên xuống, gây giật màn hình và ức chế trải nghiệm.
+- **Giải pháp chuẩn:**
+  1. Sử dụng tiện ích dùng chung [`frontend/src/lib/number-input-wheel.ts`](../frontend/src/lib/number-input-wheel.ts).
+  2. Lắng nghe sự kiện `wheel` với `{ passive: false }` và gọi ngay `e.preventDefault()`, `e.stopPropagation()`.
+  3. **Cơ chế Hitbox linh hoạt:** Gắn listener lên container bao ngoài (`InputGroup` hoặc pill chip). Khi trỏ vào nhãn "K", viền, hay ô số, sự kiện tự động tìm `input[type="number"]` bên trong để xử lý.
+  4. **Tích lũy Delta & Debounce:** Sử dụng ngưỡng tích lũy `accumulatedDelta >= 30` kèm timer tự reset sau 200ms để con lăn chuột vật lý nhảy dứt khoát 1 đơn vị/nấc, còn trackpad vuốt mượt mà không bị nhảy số hàng loạt.
+  5. **Tương thích React State:** Gọi native descriptor setter (`Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set`) kết hợp gán `(el as any)._valueTracker?.setValue(...)` trước khi `dispatchEvent(new Event('input'))` để React Synthetic Event bắt được sự thay đổi và kích hoạt `onChange` 100% tin cậy.
+  6. Tích hợp trực tiếp vào `<InputGroup>` và `<Input>` để mọi màn hình trong hệ thống tự động thừa hưởng hành vi chuẩn này.
+
+### 7.2. Kiểm Soát Body Scroll Lock Khi Đóng/Mở Modal Đa Tầng
+- **Vấn đề thực tế:** Khi modal mở ra, `document.body.style.overflow = 'hidden'` được set để chống cuộn trang nền. Nếu mở nhiều modal lồng nhau (hoặc modal gọi confirmation modal) rồi đóng lại, trang thường bị mất thanh cuộn vĩnh viễn (kẹt scroll).
+- **Giải pháp chuẩn:**
+  - Luôn dọn dẹp thuộc tính `overflow` trong cleanup function của `useEffect` khi modal unmount hoặc đóng:
+    ```tsx
+    useEffect(() => {
+      if (isOpen) {
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+          document.body.style.overflow = prevOverflow;
+        };
+      }
+    }, [isOpen]);
+    ```
+  - Khung trang tổng thể luôn đảm bảo cấu trúc: `min-h-dvh bg-[#F8FAFD] pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)` để scrollbar của trình duyệt luôn hoạt động thông suốt.
+
+### 7.3. Kiến Trúc Phân Tách Component Đảm Bảo Quy Tắc < 500 Dòng Code
+- **Quy tắc bất biến:** Không có file code `.ts`/`.tsx` nào được vượt quá 500 dòng code.
+- **Mô hình phân tách 4 lớp (Pattern):** Khi một tính năng hoặc màn hình nghiệp vụ (như `ProgramCreateView` hay `ProgramDetailView`) bắt đầu phình to:
+  1. `hooks/use-<feature>.ts`: Chứa toàn bộ state nghiệp vụ, API query/mutation, validation logic và event handlers (giữ dưới 500 dòng).
+  2. `lib/<feature>-utils.ts`: Chứa các hàm tiện ích thuần túy (pure functions), logic sinh mã tự động, gợi ý khóa/năm, định dạng chuỗi.
+  3. `ui/<feature>-<section>.tsx`: Chia nhỏ giao diện thành các controlled dumb components độc lập (Header, Hero/Title, Attribute Tiles, Section Lists, Modals).
+  4. `<feature>-view.tsx`: File điều phối chính mỏng nhẹ (dưới 200 dòng), chỉ kết nối hook với các component UI con.
+- **Lưu ý React Compiler:** Tuyệt đối không thay đổi trực tiếp giá trị của Ref trong luồng render hoặc trong JSX (ví dụ: `ref.current = value`). Mọi cập nhật ref phải được bao bọc trong handlers hoặc effects bên trong hook.
+
+### 7.4. Nút Chuyển Trạng Thái Tương Tác Tại Chỗ (In-Place Status Pill Selector)
+- **Thiết kế:** Thay vì hiển thị badge trạng thái tĩnh, chuyển thành nút bấm dạng pill bo tròn (`rounded-full`) cho phép người dùng click để mở popover chọn trạng thái trực tiếp mà không cần bấm "Chỉnh sửa".
+- **Bảng màu trạng thái chuẩn Google M3:**
+  - **Hoạt động (Active):** Nền xanh lá dịu `bg-emerald-50 text-emerald-800 border-emerald-200`, chấm trạng thái `bg-emerald-500`.
+  - **Tạm dừng / Đang chờ (Pending / Paused):** Nền vàng hổ phách `bg-amber-50 text-amber-800 border-amber-200`, chấm trạng thái `bg-amber-500`.
+  - **Ngừng hoạt động / Bản nháp (Inactive / Draft):** Nền xám/đỏ hồng dịu `bg-slate-100 text-slate-700 border-slate-200` hoặc `bg-rose-50 text-rose-800 border-rose-200`, chấm trạng thái tương ứng.
+
+### 7.5. Tối Giản Thẩm Mỹ Form Nhập Liệu (Google Docs / Workspace Style)
+- **Tên đối tượng chính:** Không đóng khung trong ô xám thô kệch. Sử dụng phong cách ô tiêu đề tài liệu Google Docs (`text-xl font-bold tracking-tight text-slate-900 border-slate-200/90 bg-slate-50/50 hover:bg-white focus:bg-white focus:border-[#0B57D0] focus:ring-2 focus:ring-[#0B57D0]/15 rounded-xl`).
+- **Gợi ý thông minh (Suggestion Bulb):** Tích hợp nút bóng đèn nhỏ xinh xắn ngay bên trong ô nhập khi phát hiện có gợi ý tự động (dựa trên khoa/ngành/khóa), người dùng click vào là tự điền.
+- **Loại bỏ nhãn rác:** Không lặp lại các nhãn thừa như "Khóa tuyển sinh", "Mã chương trình dự kiến", "K 21". Giữ giao diện tinh gọn, để nội dung chính tự nói lên ý nghĩa.

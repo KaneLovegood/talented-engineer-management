@@ -158,9 +158,11 @@ export function ProgramDetailModals({
                   Hủy
                 </Button>
                 <Button
+                  variant="drive-primary"
+                  shape="pill"
                   type="submit"
                   disabled={createClassPending}
-                  className="bg-drive-blue hover:bg-drive-blue-hover h-10 rounded-full px-6 text-sm font-medium text-white shadow-xs"
+                  className="h-10 px-6 text-sm font-medium shadow-xs"
                 >
                   {createClassPending ? 'Đang tạo...' : 'Tạo lớp'}
                 </Button>

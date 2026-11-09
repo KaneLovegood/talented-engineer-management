@@ -50,6 +50,73 @@ export function generateDefaultClassCode(
   return `${classCodePrefix}${cohortNumber}${letter}KSTN`;
 }
 
+export function buildProgramAutoName(majorName?: string, cohortNumber?: string): string {
+  if (!majorName || !cohortNumber) {
+    return '';
+  }
+  const cleanCohort = cohortNumber.trim().replace(/^K/i, '');
+  if (!cleanCohort) {
+    return '';
+  }
+  return `Kỹ Sư Tài Năng - ${majorName} - K${cleanCohort}`;
+}
+
+export function buildProgramAutoDescription(params: {
+  facultyName?: string;
+  majorName?: string;
+  cohortNumber?: string;
+}): string {
+  const { facultyName, majorName, cohortNumber } = params;
+  const cleanCohort = cohortNumber ? cohortNumber.trim().replace(/^K/i, '') : '';
+  const cohortPart = cleanCohort ? `khóa K${cleanCohort}` : '';
+  const majorPart = majorName ? `ngành ${majorName}` : '';
+  const facultyPart = facultyName ? `thuộc ${facultyName}` : '';
+
+  const subject = [majorPart, cohortPart, facultyPart].filter(Boolean).join(', ');
+
+  if (!subject) {
+    return 'Chương trình đào tạo Kỹ sư Tài năng (KSTN) chất lượng cao. Đào tạo các kỹ sư xuất sắc với trình độ chuyên môn cao, năng lực nghiên cứu và sáng tạo công nghệ vượt trội.';
+  }
+
+  return `Chương trình đào tạo Kỹ sư Tài năng ${subject}. Đào tạo các kỹ sư xuất sắc với trình độ chuyên môn cao, năng lực nghiên cứu và sáng tạo công nghệ vượt trội.`;
+}
+
+export function computeSuggestedClassCodes(
+  count: number,
+  classCodePrefix: string,
+  cohortNumber: string,
+): string[] {
+  if (count < 1 || count > 26 || !classCodePrefix || !cohortNumber) {
+    return [];
+  }
+  return Array.from({ length: count }, (_, i) =>
+    generateDefaultClassCode(classCodePrefix, cohortNumber, i),
+  );
+}
+
+export function computeEffectiveClasses(params: {
+  classCount: number;
+  classCodePrefix: string;
+  cohortNumber: string;
+  customClasses: EffectiveClassItem[];
+  isCustomized: boolean;
+}): EffectiveClassItem[] {
+  const { classCount, classCodePrefix, cohortNumber, customClasses, isCustomized } = params;
+  if (classCount < 1 || classCount > 26) {
+    return [];
+  }
+  return Array.from({ length: classCount }, (_, i) => {
+    const custom = customClasses[i];
+    return {
+      capacity: custom?.capacity ?? '20',
+      code:
+        isCustomized && custom?.code
+          ? custom.code
+          : generateDefaultClassCode(classCodePrefix, cohortNumber, i),
+    };
+  });
+}
+
 export function computeEffectiveFacultyCode(params: {
   faculties?: Array<{ code: string; name: string }>;
   facultyCode: string;

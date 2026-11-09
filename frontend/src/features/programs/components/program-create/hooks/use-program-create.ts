@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createProgram } from '@/features/programs/api/programs.api';
@@ -10,19 +10,24 @@ import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
 } from '@/features/programs/hooks/programs.queries';
-import type { MajorOption } from '@/features/programs/types/programs.types';
+import type { CreatedProgram, MajorOption } from '@/features/programs/types/programs.types';
 import { deriveProgramSuggestions } from '@/features/programs/utils/program-sync-suggestions';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 import {
+  buildProgramAutoName,
+  computeEffectiveClasses,
   computeEffectiveFacultyCode,
+  computeSuggestedClassCodes,
   createProgramWithDraftCycleAction,
   deriveClassCodePrefix,
   type EffectiveClassItem,
   generateDefaultClassCode,
   validateProgramCreationRules,
 } from '../lib/program-create-utils';
+
+export type { EffectiveClassItem };
 
 export function useProgramCreate() {
   const router = useRouter();
@@ -42,6 +47,7 @@ export function useProgramCreate() {
 
   const [facultyCode, setFacultyCode] = useState('');
   const [name, setName] = useState('');
+  const [isNameCustomized, setIsNameCustomized] = useState(false);
   const [customCode, setCustomCode] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [majorCode, setMajorCode] = useState('');
@@ -55,9 +61,11 @@ export function useProgramCreate() {
   const [tempClassCode, setTempClassCode] = useState('');
   const [tempClassCapacity, setTempClassCapacity] = useState('20');
   const [error, setError] = useState<string | null>(null);
-  const [isCreatingWithDraftCycle, setIsCreatingWithDraftCycle] = useState(false);
 
-  const withDraftCycleRef = useRef(false);
+  // Success modal & post-creation states
+  const [createdProgram, setCreatedProgram] = useState<CreatedProgram | null>(null);
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [isCreatingCycleFromModal, setIsCreatingCycleFromModal] = useState(false);
 
   const mutation = useMutation({
     mutationFn: createProgram,
@@ -116,46 +124,35 @@ export function useProgramCreate() {
     [entryCohortNumber],
   );
 
-  const suggestedClassCodes = useMemo(() => {
-    if (classCount < 1 || classCount > 26) {
-      return [];
-    }
-    if (!effectiveClassCodePrefix || !effectiveCohortNumber) {
-      return [];
-    }
-    return Array.from({ length: classCount }, (_, i) =>
-      generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
-    );
-  }, [classCount, effectiveClassCodePrefix, effectiveCohortNumber]);
+  const suggestedClassCodes = useMemo(
+    () => computeSuggestedClassCodes(classCount, effectiveClassCodePrefix, effectiveCohortNumber),
+    [classCount, effectiveClassCodePrefix, effectiveCohortNumber],
+  );
 
-  const effectiveClasses = useMemo<EffectiveClassItem[]>(() => {
-    if (classCount < 1 || classCount > 26) {
-      return [];
-    }
-    return Array.from({ length: classCount }, (_, i) => {
-      const customClass = customClasses[i];
-      return {
-        capacity: customClass?.capacity ?? '20',
-        code:
-          isClassCodesCustomized && customClass?.code
-            ? customClass.code
-            : generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
-      };
-    });
-  }, [
-    isClassCodesCustomized,
-    customClasses,
-    classCount,
-    effectiveClassCodePrefix,
-    effectiveCohortNumber,
-  ]);
+  const effectiveClasses = useMemo<EffectiveClassItem[]>(
+    () =>
+      computeEffectiveClasses({
+        classCount,
+        classCodePrefix: effectiveClassCodePrefix,
+        cohortNumber: effectiveCohortNumber,
+        customClasses,
+        isCustomized: isClassCodesCustomized,
+      }),
+    [
+      isClassCodesCustomized,
+      customClasses,
+      classCount,
+      effectiveClassCodePrefix,
+      effectiveCohortNumber,
+    ],
+  );
 
   const totalCapacity = useMemo(
     () => effectiveClasses.reduce((total, item) => total + (Number(item.capacity) || 0), 0),
     [effectiveClasses],
   );
 
-  const isSubmitting = mutation.isPending || isCreatingWithDraftCycle;
+  const isSubmitting = mutation.isPending;
 
   const handleFormatClassCodes = (silent = false) => {
     if (!effectiveClassCodePrefix || !effectiveCohortNumber) {
@@ -237,21 +234,42 @@ export function useProgramCreate() {
       return;
     }
 
-    const nextClasses = effectiveClasses.map((item, idx) => {
-      if (idx === editingClassIndex) {
-        return {
-          capacity: String(cap),
-          code: normalized,
-        };
-      }
-      return item;
-    });
-
-    setCustomClasses(nextClasses);
+    setCustomClasses(
+      effectiveClasses.map((item, idx) =>
+        idx === editingClassIndex ? { capacity: String(cap), code: normalized } : item,
+      ),
+    );
     setIsClassCodesCustomized(true);
     setEditingClassIndex(null);
     setError(null);
     notification.success('Đã cập nhật thông tin lớp.');
+  };
+
+  const autoGeneratedName = useMemo(() => {
+    return buildProgramAutoName(selectedMajor?.name, effectiveCohortNumber);
+  }, [selectedMajor?.name, effectiveCohortNumber]);
+
+  const handleNameChange = (val: string) => {
+    setName(val);
+    setIsNameCustomized(
+      Boolean(val.trim() && (!autoGeneratedName || val.trim() !== autoGeneratedName)),
+    );
+  };
+
+  const handleMajorChange = (newMajorCode: string) => {
+    setMajorCode(newMajorCode);
+    const targetMajor = majors?.find((m) => m.code === newMajorCode);
+    if (targetMajor?.name && effectiveCohortNumber && (!isNameCustomized || !name.trim())) {
+      setName(buildProgramAutoName(targetMajor.name, effectiveCohortNumber));
+    }
+  };
+
+  const handleEntryCohortChange = (newCohort: string) => {
+    setEntryCohortNumber(newCohort);
+    const cleanCohort = newCohort.trim().replace(/^K/i, '');
+    if (selectedMajor?.name && cleanCohort && (!isNameCustomized || !name.trim())) {
+      setName(buildProgramAutoName(selectedMajor.name, cleanCohort));
+    }
   };
 
   const autoGeneratedCode = useMemo(() => {
@@ -305,24 +323,19 @@ export function useProgramCreate() {
       entryCohortNumber?: string;
       name?: string;
     },
-    withDraftCycleParam?: boolean,
   ) {
     if (event) {
       event.preventDefault();
     }
     setError(null);
-
-    const withDraftCycle =
-      withDraftCycleParam !== undefined ? withDraftCycleParam : withDraftCycleRef.current;
+    if (!validateBusinessRules()) {
+      return;
+    }
 
     const targetName = (overrides?.name ?? name).trim();
     const targetCode = (overrides?.code ?? code).trim().toUpperCase();
     const targetCohort = (overrides?.entryCohortNumber ?? entryCohortNumber).trim();
     const targetClassesList = overrides?.classes ?? effectiveClasses;
-
-    if (!validateBusinessRules()) {
-      return;
-    }
 
     if (!skipSuggestionCheck) {
       const mismatchedClassesCount = isClassCodesCustomized
@@ -340,14 +353,12 @@ export function useProgramCreate() {
       );
 
       if (hasUnsynced) {
-        withDraftCycleRef.current = withDraftCycle;
         setIsConfirmSaveModalOpen(true);
         return;
       }
     }
 
     try {
-      withDraftCycleRef.current = withDraftCycle;
       const created = await mutation.mutateAsync({
         classes: targetClassesList.map(({ code: classCode, capacity }) => ({
           capacity: Number(capacity),
@@ -360,18 +371,9 @@ export function useProgramCreate() {
         name: targetName,
       });
 
-      if (withDraftCycle) {
-        setIsCreatingWithDraftCycle(true);
-        try {
-          await createProgramWithDraftCycleAction({
-            created,
-            queryClient,
-            router,
-            totalCapacity,
-          });
-        } finally {
-          setIsCreatingWithDraftCycle(false);
-        }
+      if (canCreateWithDraftCycle) {
+        setCreatedProgram(created);
+        setIsSuccessModalOpen(true);
       } else {
         notification.success('Đã tạo chương trình KSTN mới.');
         router.push(`/dashboard/programs/${created.id}`);
@@ -379,8 +381,6 @@ export function useProgramCreate() {
       }
     } catch (cause) {
       setError(getApiErrorMessage(cause));
-    } finally {
-      withDraftCycleRef.current = false;
     }
   }
 
@@ -405,41 +405,53 @@ export function useProgramCreate() {
     }
     handleResetClassCodes();
 
-    await handleSubmit(
-      undefined,
-      true,
-      {
-        classes: finalClasses,
-        code: finalCode,
-        entryCohortNumber: finalCohort,
-        name: finalName,
-      },
-      withDraftCycleRef.current,
-    );
+    await handleSubmit(undefined, true, {
+      classes: finalClasses,
+      code: finalCode,
+      entryCohortNumber: finalCohort,
+      name: finalName,
+    });
   };
 
-  const handleCreateProgram = () => {
-    withDraftCycleRef.current = false;
-    void handleSubmit(undefined, false, undefined, false);
+  const handleCreateProgram = () => void handleSubmit();
+  const handleCancelSyncModal = () => setIsConfirmSaveModalOpen(false);
+
+  const handleCreateCycleFromModal = async () => {
+    if (!createdProgram) {
+      return;
+    }
+    setIsCreatingCycleFromModal(true);
+    try {
+      await createProgramWithDraftCycleAction({
+        created: createdProgram,
+        queryClient,
+        router,
+        totalCapacity,
+      });
+    } finally {
+      setIsCreatingCycleFromModal(false);
+    }
   };
 
-  const handleCreateWithDraftCycle = () => {
-    withDraftCycleRef.current = true;
-    void handleSubmit(undefined, false, undefined, true);
-  };
-
-  const handleCancelSyncModal = () => {
-    withDraftCycleRef.current = false;
-    setIsConfirmSaveModalOpen(false);
+  const handleGoToProgramDetail = () => {
+    if (!createdProgram) {
+      return;
+    }
+    setIsSuccessModalOpen(false);
+    notification.success('Đã tạo chương trình KSTN mới.');
+    router.push(`/dashboard/programs/${createdProgram.id}`);
+    router.refresh();
   };
 
   return {
     autoGeneratedCode,
+    autoGeneratedName,
     availableMajors,
     canCreateProgram,
     canCreateWithDraftCycle,
     classCount,
     code,
+    createdProgram,
     description,
     editingClassIndex,
     effectiveClasses,
@@ -451,9 +463,13 @@ export function useProgramCreate() {
     handleApplyAllSuggestions,
     handleAddClass,
     handleCancelSyncModal,
+    handleCreateCycleFromModal,
     handleCreateProgram,
-    handleCreateWithDraftCycle,
+    handleEntryCohortChange,
     handleFormatClassCodes,
+    handleGoToProgramDetail,
+    handleMajorChange,
+    handleNameChange,
     handleOpenEditClass,
     handleRemoveClass,
     handleResetClassCodes,
@@ -462,8 +478,10 @@ export function useProgramCreate() {
     isClassCodesCustomized,
     isCodeCustomized,
     isConfirmSaveModalOpen,
-    isCreatingWithDraftCycle,
+    isCreatingCycleFromModal,
+    isNameCustomized,
     isSubmitting,
+    isSuccessModalOpen,
     isSystemAdministrator,
     majorCode,
     name,
@@ -471,12 +489,14 @@ export function useProgramCreate() {
     optionsQuery,
     resetToAutoCode,
     selectedMajor,
+    setCustomCode,
     setDescription,
     setEditingClassIndex,
     setEntryCohortNumber,
     setError,
     setFacultyCode,
     setIsConfirmSaveModalOpen,
+    setIsSuccessModalOpen,
     setMajorCode,
     setName,
     setTalentedEngineerYear,

@@ -1,18 +1,10 @@
 'use client';
 
-import {
-  BookOpen,
-  Building2,
-  Check,
-  Copy,
-  FileText,
-  Hash,
-  Layers,
-  Lock,
-  RefreshCw,
-} from 'lucide-react';
-import { useState } from 'react';
+import { BookOpen, Building2, FileText, Hash, Layers, Lock, RefreshCw } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/copy-button';
+import { AttributeCard, DriveSurface, IconTile } from '@/components/ui/drive-surface';
 import { Input } from '@/components/ui/input';
 import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { SearchableSelect } from '@/components/ui/searchable-select';
@@ -20,6 +12,9 @@ import { Select } from '@/components/ui/select';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { SuggestionBulb } from '@/features/programs/components/program-detail/ui/suggestion-bulb';
 import type { MajorOption } from '@/features/programs/types/programs.types';
+import { notification } from '@/lib/notification';
+
+import { buildProgramAutoDescription } from '../lib/program-create-utils';
 
 interface ProgramCreateAttributeTilesProps {
   availableMajors: MajorOption[];
@@ -63,21 +58,6 @@ export function ProgramCreateAttributeTiles({
   selectedFacultyCode,
   suggestions,
 }: ProgramCreateAttributeTilesProps) {
-  const [copiedCode, setCopiedCode] = useState(false);
-
-  const handleCopyCode = async () => {
-    if (!code) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2000);
-    } catch {
-      // ignore
-    }
-  };
-
   let majorSelectPlaceholder = 'Chọn ngành';
   if (!selectedFacultyCode) {
     majorSelectPlaceholder = 'Vui lòng chọn khoa trước';
@@ -86,18 +66,29 @@ export function ProgramCreateAttributeTiles({
   }
 
   const selectedFacultyObj = facultyOptions.find((f) => f.value === selectedFacultyCode);
+  const selectedMajorObj = availableMajors.find((m) => m.code === majorCode);
+
+  const handleQuickFillDescription = () => {
+    const autoDesc = buildProgramAutoDescription({
+      facultyName: selectedFacultyObj?.label,
+      majorName: selectedMajorObj?.name,
+      cohortNumber: entryCohortNumber,
+    });
+    onDescriptionChange(autoDesc);
+    notification.success('Đã điền nhanh mô tả theo thông tin chương trình.');
+  };
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-4.5 sm:p-5.5">
+    <DriveSurface>
       {/* 4 Cards Grid */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {/* 1. Card Khoa */}
-        <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+        <AttributeCard>
           <div>
             <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+              <IconTile>
                 <Building2 className="size-4.5" />
-              </div>
+              </IconTile>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   <span>Khoa</span>
@@ -143,15 +134,15 @@ export function ProgramCreateAttributeTiles({
               <span className="text-slate-400 italic">Đơn vị của bạn</span>
             )}
           </div>
-        </div>
+        </AttributeCard>
 
         {/* 2. Card Ngành */}
-        <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+        <AttributeCard>
           <div>
             <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+              <IconTile>
                 <BookOpen className="size-4.5" />
-              </div>
+              </IconTile>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   <span>Ngành</span>
@@ -189,15 +180,15 @@ export function ProgramCreateAttributeTiles({
               <span className="text-slate-400 italic">Chọn để sinh mã lớp</span>
             )}
           </div>
-        </div>
+        </AttributeCard>
 
         {/* 3. Card Khóa */}
-        <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+        <AttributeCard>
           <div>
             <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+              <IconTile>
                 <Layers className="size-4.5" />
-              </div>
+              </IconTile>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   <span>Khóa</span>
@@ -256,15 +247,15 @@ export function ProgramCreateAttributeTiles({
               )}
             </div>
           </div>
-        </div>
+        </AttributeCard>
 
         {/* 4. Card Mã chương trình */}
-        <div className="group flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300/80 hover:shadow-xs">
+        <AttributeCard>
           <div>
             <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0]">
+              <IconTile>
                 <Hash className="size-4.5" />
-              </div>
+              </IconTile>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   <span>Mã chương trình</span>
@@ -301,21 +292,7 @@ export function ProgramCreateAttributeTiles({
                     </button>
                   </SimpleTooltip>
                 )}
-                {code && (
-                  <SimpleTooltip content={copiedCode ? 'Đã chép!' : 'Sao chép mã'} side="top">
-                    <button
-                      type="button"
-                      onClick={handleCopyCode}
-                      className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#0B57D0]"
-                    >
-                      {copiedCode ? (
-                        <Check className="size-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="size-3.5" />
-                      )}
-                    </button>
-                  </SimpleTooltip>
-                )}
+                {code && <CopyButton value={code} />}
                 {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
                   <SuggestionBulb
                     title="Xem gợi ý mã chương trình"
@@ -345,27 +322,40 @@ export function ProgramCreateAttributeTiles({
             </span>
             <span className="text-slate-400 italic">Mã duy nhất</span>
           </div>
-        </div>
+        </AttributeCard>
       </div>
 
       {/* Card Mô tả chương trình (Google Drive Note container) */}
       <div className="mt-3.5 rounded-xl border border-slate-200/60 bg-white p-4 shadow-2xs">
-        <div className="flex items-center gap-2 text-slate-500">
-          <FileText className="size-4 text-slate-400" />
-          <span className="text-[11px] font-semibold tracking-wider uppercase">
-            Mô tả chương trình
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-slate-500">
+            <FileText className="size-4 text-slate-400" />
+            <span className="text-[11px] font-semibold tracking-wider uppercase">Mô tả</span>
+          </div>
+
+          <Button
+            type="button"
+            onClick={handleQuickFillDescription}
+            variant="drive-tonal"
+            shape="pill"
+            size="sm"
+            className="px-3.5 font-semibold"
+            title="Điền nhanh mô tả theo thông tin chương trình"
+          >
+            Điền nhanh
+          </Button>
         </div>
+
         <div className="mt-2.5">
           <textarea
             rows={3}
             value={description}
             onChange={(e) => onDescriptionChange(e.target.value)}
             placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
-            className="min-h-[85px] w-full rounded-xl border border-slate-300 p-2.5 text-sm leading-relaxed text-slate-900 transition-colors focus:border-2 focus:border-[#0B57D0] focus:ring-0 focus:outline-none"
+            className="focus:border-drive-blue min-h-[85px] w-full rounded-xl border border-slate-300 p-2.5 text-sm leading-relaxed text-slate-900 transition-colors focus:border-2 focus:ring-0 focus:outline-none"
           />
         </div>
       </div>
-    </div>
+    </DriveSurface>
   );
 }

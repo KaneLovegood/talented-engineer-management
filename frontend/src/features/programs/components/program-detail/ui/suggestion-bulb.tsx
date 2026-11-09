@@ -35,7 +35,7 @@ export function SuggestionBulb({
         <button
           type="button"
           onClick={onApply}
-          className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-[#0B57D0] hover:bg-blue-100"
+          className="text-drive-blue shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium hover:bg-blue-100"
         >
           Áp dụng
         </button>

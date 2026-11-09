@@ -70,7 +70,9 @@
 
   --color-drive-blue: var(--color-drive-blue);
   --color-drive-blue-hover: var(--color-drive-blue-hover);
+  --color-drive-blue-on: var(--drive-blue-on);
   --color-drive-blue-container: var(--color-drive-blue-container);
+  --color-drive-blue-container-hover: var(--drive-blue-container-hover);
   --color-drive-blue-on-container: var(--color-drive-blue-on-container);
 
   /* Google Blue (#0B57D0) CTA button tokens */
@@ -165,6 +167,8 @@
 }
 
 :root {
+  --drive-blue-on: #ffffff;
+  --drive-blue-container-hover: #c2e7ff;
   --font-hanken: var(--font-app);
   --sidebar-width: 16rem;
   /* Canvas & Surfaces (Academic Excellence Theme) */
@@ -300,6 +304,8 @@
 }
 
 .dark {
+  --drive-blue-on: #062e6f;
+  --drive-blue-container-hover: #0b57d0;
   --color-bg: #0d0f12;
   --color-surface: #16181d;
   --color-surface-2: #1e2127;

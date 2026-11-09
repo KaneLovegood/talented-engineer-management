@@ -8,6 +8,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        'drive-primary': 'bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover shadow-2xs',
+        'drive-outline': 'border-slate-300/80 bg-white text-slate-700 shadow-2xs hover:bg-slate-50',
+        'drive-outline-accent':
+          'text-drive-blue dark:bg-drive-surface dark:hover:bg-drive-card border-slate-300/80 bg-white shadow-2xs hover:bg-blue-50/60',
+        'drive-tonal':
+          'bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container-hover shadow-2xs',
+        'drive-ghost': 'hover:text-drive-blue text-slate-400 hover:bg-slate-100',
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         navy: 'bg-accent text-accent-on hover:bg-accent-strong',
         outline:
@@ -21,6 +28,8 @@ const buttonVariants = cva(
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
+        'pill-sm': 'h-9 gap-1.5 px-4 text-xs font-semibold',
+        pill: 'h-9 gap-1.5 px-4 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm',
         default:
           'h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
@@ -32,6 +41,10 @@ const buttonVariants = cva(
         'icon-sm':
           'size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg',
         'icon-lg': 'size-9',
+      },
+      shape: {
+        default: '',
+        pill: 'rounded-full',
       },
     },
     defaultVariants: {
@@ -45,12 +58,13 @@ function Button({
   className,
   variant = 'default',
   size = 'default',
+  shape = 'default',
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, shape, className }))}
       {...props}
     />
   );

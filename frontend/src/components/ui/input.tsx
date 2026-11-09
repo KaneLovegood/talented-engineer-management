@@ -1,5 +1,6 @@
 import * as React from 'react';
 
+import { setupNumberInputWheel } from '@/lib/number-input-wheel';
 import { cn } from '@/lib/utils';
 
 export const fieldClass =
@@ -11,6 +12,14 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, error, type, ...props }, ref) => {
+    const inputRef = React.useRef<HTMLInputElement | null>(null);
+
+    React.useEffect(() => {
+      if (type === 'number') {
+        return setupNumberInputWheel(inputRef.current);
+      }
+    }, [type]);
+
     return (
       <input
         type={type}
@@ -20,7 +29,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             'border-danger hover:border-danger focus:border-danger focus:ring-danger/25 focus:ring-1',
           className,
         )}
-        ref={ref}
+        ref={(node) => {
+          inputRef.current = node;
+          if (typeof ref === 'function') {
+            ref(node);
+          } else if (ref) {
+            (ref as React.MutableRefObject<HTMLInputElement | null>).current = node;
+          }
+        }}
         {...props}
       />
     );

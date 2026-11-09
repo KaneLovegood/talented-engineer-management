@@ -1,5 +1,6 @@
 import * as React from 'react';
 
+import { setupNumberInputWheel } from '@/lib/number-input-wheel';
 import { cn } from '@/lib/utils';
 
 export interface InputGroupProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -9,9 +10,22 @@ export interface InputGroupProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export const InputGroup = React.forwardRef<HTMLDivElement, InputGroupProps>(
   ({ className, error, disabled, children, ...props }, ref) => {
+    const groupRef = React.useRef<HTMLDivElement | null>(null);
+
+    React.useEffect(() => {
+      return setupNumberInputWheel(groupRef.current);
+    }, []);
+
     return (
       <div
-        ref={ref}
+        ref={(node) => {
+          groupRef.current = node;
+          if (typeof ref === 'function') {
+            ref(node);
+          } else if (ref) {
+            (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
+          }
+        }}
         className={cn(
           'border-line bg-surface focus-within:border-accent focus-within:ring-accent/25 flex h-10 w-full overflow-hidden rounded-lg border transition focus-within:ring-1 hover:border-slate-400/80',
           Boolean(error) &&

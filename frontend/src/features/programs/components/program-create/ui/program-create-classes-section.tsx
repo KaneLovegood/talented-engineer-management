@@ -3,9 +3,7 @@
 import {
   Copy,
   Edit2,
-  LayoutGrid,
   Lightbulb,
-  List,
   MoreVertical,
   Plus,
   RefreshCw,
@@ -17,6 +15,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
+import { DriveSurface } from '@/components/ui/drive-surface';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +26,7 @@ import {
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
 
 import type { EffectiveClassItem } from '../hooks/use-program-create';
 
@@ -75,15 +75,15 @@ export function ProgramCreateClassesSection({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-4.5 shadow-2xs sm:p-6">
+    <DriveSurface as="section" className="shadow-2xs sm:p-6">
       {/* Header */}
       <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5">
         <div className="flex items-center">
           <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-slate-800 uppercase">
-            <span>Danh sách lớp học</span>
+            <span>Các lớp học</span>
             <span
               title={`${effectiveClasses.length} lớp học`}
-              className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D3E3FD] px-2 font-mono text-xs font-bold text-[#041E49]"
+              className="bg-drive-blue-container text-drive-blue-on-container inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
             >
               {effectiveClasses.length}
             </span>
@@ -92,71 +92,52 @@ export function ProgramCreateClassesSection({
 
         <div className="flex items-center gap-2 sm:gap-2.5">
           <SimpleTooltip content="Chuẩn hóa lại mã các lớp theo ngành và khóa" side="top">
-            <button
+            <Button
+              variant="drive-outline"
+              shape="pill"
               type="button"
               onClick={handleFormatClassCodes}
               aria-label="Chuẩn hóa lại mã các lớp"
-              className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-300/80 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-[#0B57D0]"
+              className="hover:text-drive-blue inline-flex h-8 items-center gap-1 px-3 text-xs font-semibold"
             >
               <RefreshCw className="size-3.5" />
               <span className="hidden sm:inline">Chuẩn hóa</span>
-            </button>
+            </Button>
           </SimpleTooltip>
 
           <SimpleTooltip
             content={effectiveClasses.length >= 26 ? 'Tối đa 26 lớp học' : 'Tạo lớp học mới'}
             side="top"
           >
-            <button
+            <Button
+              variant="drive-primary"
+              shape="pill"
               type="button"
               onClick={handleAddClass}
               disabled={effectiveClasses.length >= 26}
               title="Thêm lớp học"
               aria-label="Thêm lớp học"
-              className="flex h-8 items-center gap-1.5 rounded-full bg-[#0B57D0] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0842A0] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-8 items-center justify-center gap-1.5 px-2.5 text-xs font-semibold shadow-xs disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5"
             >
-              <Plus className="size-3.5" />
-              <span>Thêm lớp</span>
-            </button>
+              <Plus className="size-4 sm:size-3.5" />
+              <span className="hidden sm:inline">Thêm lớp</span>
+            </Button>
           </SimpleTooltip>
 
           {/* Grid / List Switcher */}
-          <div
-            role="group"
-            aria-label="Chế độ hiển thị lớp học"
-            className="hidden items-center rounded-full border border-slate-300/80 bg-white p-0.5 shadow-2xs sm:flex"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              title="Chế độ danh sách"
-              className={`flex size-7 items-center justify-center rounded-full transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-[#D3E3FD] text-[#041E49]'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <List className="size-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              title="Chế độ lưới thẻ"
-              className={`flex size-7 items-center justify-center rounded-full transition-colors ${
-                viewMode === 'grid'
-                  ? 'bg-[#D3E3FD] text-[#041E49]'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <LayoutGrid className="size-3.5" />
-            </button>
-          </div>
+          <ViewModeSwitch
+            label="Chế độ hiển thị lớp học"
+            value={viewMode}
+            onChange={setViewMode}
+            className="hidden sm:flex"
+            compact
+          />
         </div>
       </div>
 
       {effectiveClasses.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
-          <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0B57D0] shadow-2xs">
+          <div className="text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 shadow-2xs">
             <Users className="size-7" />
           </div>
           <p className="text-base font-bold text-slate-900">Chưa có lớp nào</p>
@@ -187,11 +168,11 @@ export function ProgramCreateClassesSection({
                     {/* Header: Icon + Code + Sĩ số + 3-dots menu */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-1 items-start gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B57D0] shadow-2xs">
+                        <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 shadow-2xs">
                           <Users className="size-5" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <span className="block truncate font-mono text-sm font-bold text-slate-900 transition-colors group-hover:text-[#0B57D0]">
+                          <span className="group-hover:text-drive-blue block truncate font-mono text-sm font-bold text-slate-900 transition-colors">
                             {cls.code || (
                               <span className="font-sans text-xs font-normal text-slate-400 italic">
                                 Lớp {index + 1}
@@ -420,9 +401,11 @@ export function ProgramCreateClassesSection({
                 Hủy
               </Button>
               <Button
+                variant="drive-primary"
+                shape="pill"
                 type="button"
                 onClick={handleSaveEditClass}
-                className="h-9 rounded-full bg-[#0B57D0] px-4.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#0842A0] sm:text-sm"
+                className="h-9 px-4.5 text-xs font-semibold sm:text-sm"
               >
                 Lưu thay đổi
               </Button>
@@ -430,6 +413,6 @@ export function ProgramCreateClassesSection({
           </div>
         </div>
       )}
-    </section>
+    </DriveSurface>
   );
 }

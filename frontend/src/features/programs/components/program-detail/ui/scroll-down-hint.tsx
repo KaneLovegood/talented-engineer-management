@@ -82,17 +82,17 @@ export function ScrollDownHint({
         aria-label="Cuộn xuống để xem thêm"
         className={`group inline-flex h-11 items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 pr-5 pl-2 shadow-md backdrop-blur-xs transition-all duration-200 ${
           isVisible
-            ? 'pointer-events-auto cursor-pointer hover:-translate-y-0.5 hover:border-slate-300 hover:bg-[#F8FAFD] hover:shadow-lg active:translate-y-0 active:scale-95'
+            ? 'hover:bg-drive-bg pointer-events-auto cursor-pointer hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg active:translate-y-0 active:scale-95'
             : 'pointer-events-none cursor-default'
         }`}
       >
         {/* Vòng tròn xanh nhạt chứa icon mũi tên hướng xuống chuyển động nhịp nhàng */}
-        <span className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-[#D3E3FD] text-[#0B57D0] transition-colors group-hover:bg-[#C2E7FF]">
-          <ArrowDown className="size-4 animate-bounce stroke-[2.2] text-[#0B57D0]" />
+        <span className="bg-drive-blue-container text-drive-blue group-hover:bg-drive-blue-container-hover flex size-7.5 shrink-0 items-center justify-center rounded-full transition-colors">
+          <ArrowDown className="text-drive-blue size-4 animate-bounce stroke-[2.2]" />
         </span>
 
         {/* Nhãn chữ "Xem thêm" màu xanh Google nổi bật */}
-        <span className="text-xs font-semibold tracking-tight text-[#0B57D0] sm:text-sm">
+        <span className="text-drive-blue text-xs font-semibold tracking-tight sm:text-sm">
           Xem thêm
         </span>
       </button>

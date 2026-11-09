@@ -23,7 +23,7 @@ export function ProgramCreateDraftCycleCard({
     <section className="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-4.5 shadow-2xs sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3.5">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B57D0] shadow-2xs">
+          <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs">
             <CalendarPlus className="size-5" />
           </div>
           <div>
@@ -38,10 +38,12 @@ export function ProgramCreateDraftCycleCard({
         </div>
 
         <Button
+          variant="drive-primary"
+          shape="pill"
           type="button"
           disabled={isSubmitting}
           onClick={onDraftCycleSubmit}
-          className="shrink-0 rounded-full bg-[#0B57D0] px-4.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#0842A0]"
+          className="shrink-0 px-4.5 text-xs font-semibold"
         >
           {isSubmitting ? (
             <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />

@@ -124,7 +124,7 @@ export function ProgramCreateSyncModal({
           <button
             type="button"
             onClick={onApplyAll}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-[#0B57D0] shadow-2xs transition-colors hover:bg-blue-50"
+            className="text-drive-blue inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-2 text-xs font-semibold shadow-2xs transition-colors hover:bg-blue-50"
           >
             <Lightbulb className="size-3.5 text-amber-500" />
             Đồng bộ tất cả & Tạo ngay
