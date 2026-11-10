@@ -38,7 +38,7 @@ export function ProgramStatusSelector({
   let dotColor = 'bg-amber-500';
 
   if (isActive) {
-    label = 'Đang hoạt động';
+    label = 'Hoạt động';
     badgeColor = 'border-emerald-300/80 bg-emerald-50 text-emerald-900 hover:bg-emerald-100';
     dotColor = 'bg-emerald-500';
   } else if (isDraft) {
@@ -66,7 +66,7 @@ export function ProgramStatusSelector({
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <SimpleTooltip content="Nhấn để chọn trạng thái chương trình" side="bottom">
         <DropdownMenuTrigger
           type="button"
@@ -95,11 +95,11 @@ export function ProgramStatusSelector({
         className="min-w-[210px] rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-lg"
       >
         <DropdownMenuLabel className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-          Chọn trạng thái
+          Chuyển trạng thái
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
 
-        {/* Lựa chọn 1: Đang hoạt động */}
+        {/* Lựa chọn 1: Hoạt động */}
         <DropdownMenuItem
           disabled={statusPending || isActive}
           onClick={(e) => {
@@ -114,7 +114,7 @@ export function ProgramStatusSelector({
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-emerald-500" />
             <div className="flex flex-col">
-              <span className="font-semibold text-slate-900">Đang hoạt động</span>
+              <span className="font-semibold text-slate-900">Hoạt động</span>
               <span className="text-[11px] text-slate-500">Mở xét tuyển & nhận sinh viên</span>
             </div>
           </div>

@@ -4,11 +4,13 @@ export interface ProgramClassItem {
 }
 
 export interface ProgramSyncSuggestions {
-  suggestedName?: string;
+  isDescriptionMismatched?: boolean;
+  mismatchedClasses: Array<{ id: string; code: string; suggestedCode: string }>;
   suggestedCode?: string;
   suggestedCohort?: string;
+  suggestedDescription?: string;
+  suggestedName?: string;
   targetCohort?: string;
-  mismatchedClasses: Array<{ id: string; code: string; suggestedCode: string }>;
 }
 
 export function extractCohortNumber(cohortInput: string): string | null {
@@ -74,26 +76,34 @@ export function deriveSuggestedClassCode(classCode: string, targetCohort: string
 }
 
 export function deriveProgramSuggestions(params: {
-  name: string;
+  classes?: ProgramClassItem[];
   code: string;
   cohortInput: string;
-  classes?: ProgramClassItem[];
+  description?: string;
   facultyCode?: string;
-  majorCode?: string;
-  initialCohort?: string;
+  facultyName?: string;
   initialCode?: string;
+  initialCohort?: string;
   initialName?: string;
+  majorCode?: string;
+  majorName?: string;
+  name: string;
+  suggestedDescription?: string;
 }): ProgramSyncSuggestions {
   const {
-    name,
+    classes = [],
     code,
     cohortInput,
-    classes = [],
+    description,
     facultyCode,
-    majorCode,
-    initialCohort,
+    facultyName,
     initialCode,
+    initialCohort,
     initialName,
+    majorCode,
+    majorName,
+    name,
+    suggestedDescription,
   } = params;
 
   const validCohortInput = extractCohortNumber(cohortInput);
@@ -176,11 +186,34 @@ export function deriveProgramSuggestions(params: {
     }
   }
 
+  // 4. Suggest Description if description cohort or content differs from target
+  let isDescriptionMismatched = false;
+  if (description && description.trim() && targetCohort) {
+    const cohortInDesc = extractCohortFromName(description);
+    if (cohortInDesc && cohortInDesc !== targetCohort) {
+      isDescriptionMismatched = true;
+    } else if (
+      majorName &&
+      description.includes('ngành ') &&
+      !description.includes(`ngành ${majorName}`)
+    ) {
+      isDescriptionMismatched = true;
+    } else if (
+      facultyName &&
+      description.includes('thuộc ') &&
+      !description.includes(`thuộc ${facultyName}`)
+    ) {
+      isDescriptionMismatched = true;
+    }
+  }
+
   return {
-    suggestedName,
+    isDescriptionMismatched,
+    mismatchedClasses,
     suggestedCode,
     suggestedCohort,
+    suggestedDescription: isDescriptionMismatched ? suggestedDescription : undefined,
+    suggestedName,
     targetCohort,
-    mismatchedClasses,
   };
 }

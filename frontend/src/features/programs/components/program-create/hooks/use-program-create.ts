@@ -16,18 +16,19 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 import {
+  buildProgramAutoDescription,
   buildProgramAutoName,
-  computeEffectiveClasses,
   computeEffectiveFacultyCode,
-  computeSuggestedClassCodes,
   createProgramWithDraftCycleAction,
   deriveClassCodePrefix,
   type EffectiveClassItem,
-  generateDefaultClassCode,
+  type ProgramCreatePayloadOverrides,
+  scrollAndFocusMismatchedField,
   validateProgramCreationRules,
 } from '../lib/program-create-utils';
+import { useProgramCreateClasses } from './use-program-create-classes';
 
-export type { EffectiveClassItem };
+export type { EffectiveClassItem, ProgramCreatePayloadOverrides };
 
 export function useProgramCreate() {
   const router = useRouter();
@@ -50,17 +51,16 @@ export function useProgramCreate() {
   const [isNameCustomized, setIsNameCustomized] = useState(false);
   const [customCode, setCustomCode] = useState<string | null>(null);
   const [description, setDescription] = useState('');
+  const [isDescriptionCustomized, setIsDescriptionCustomized] = useState(false);
+  const [hasQuickFilledDescription, setHasQuickFilledDescription] = useState(false);
   const [majorCode, setMajorCode] = useState('');
   const [entryCohortNumber, setEntryCohortNumber] = useState('21');
   const [talentedEngineerYear, setTalentedEngineerYear] = useState('1');
-  const [classCount, setClassCount] = useState<number>(1);
-  const [customClasses, setCustomClasses] = useState<EffectiveClassItem[]>([]);
-  const [isClassCodesCustomized, setIsClassCodesCustomized] = useState(false);
   const [isConfirmSaveModalOpen, setIsConfirmSaveModalOpen] = useState(false);
-  const [editingClassIndex, setEditingClassIndex] = useState<number | null>(null);
-  const [tempClassCode, setTempClassCode] = useState('');
-  const [tempClassCapacity, setTempClassCapacity] = useState('20');
+  const [isConfirmCreateModalOpen, setIsConfirmCreateModalOpen] = useState(false);
+  const [pendingPayload, setPendingPayload] = useState<ProgramCreatePayloadOverrides | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [highlightedField, setHighlightedField] = useState<string | null>(null);
 
   // Success modal & post-creation states
   const [createdProgram, setCreatedProgram] = useState<CreatedProgram | null>(null);
@@ -76,8 +76,9 @@ export function useProgramCreate() {
 
   const options = optionsQuery.data;
   const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-
   const faculties = options?.faculties;
+  const majors = options?.majors;
+
   const facultyOptions = useMemo(
     () =>
       faculties?.map((f) => ({
@@ -99,16 +100,19 @@ export function useProgramCreate() {
     [facultyCode, faculties, isSystemAdministrator, user.facultyCodes],
   );
 
-  const majors = options?.majors;
   const availableMajors = useMemo<MajorOption[]>(() => {
     if (!majors) {
       return [];
     }
-    if (!effectiveFacultyCode) {
-      return majors;
-    }
-    return majors.filter((major) => major.facultyCode === effectiveFacultyCode);
+    return effectiveFacultyCode
+      ? majors.filter((major) => major.facultyCode === effectiveFacultyCode)
+      : majors;
   }, [majors, effectiveFacultyCode]);
+
+  const selectedFaculty = useMemo(
+    () => faculties?.find((f) => f.code === effectiveFacultyCode),
+    [faculties, effectiveFacultyCode],
+  );
 
   const selectedMajor = useMemo(
     () => majors?.find((m) => m.code === majorCode),
@@ -124,130 +128,23 @@ export function useProgramCreate() {
     [entryCohortNumber],
   );
 
-  const suggestedClassCodes = useMemo(
-    () => computeSuggestedClassCodes(classCount, effectiveClassCodePrefix, effectiveCohortNumber),
-    [classCount, effectiveClassCodePrefix, effectiveCohortNumber],
-  );
-
-  const effectiveClasses = useMemo<EffectiveClassItem[]>(
-    () =>
-      computeEffectiveClasses({
-        classCount,
-        classCodePrefix: effectiveClassCodePrefix,
-        cohortNumber: effectiveCohortNumber,
-        customClasses,
-        isCustomized: isClassCodesCustomized,
-      }),
-    [
-      isClassCodesCustomized,
-      customClasses,
-      classCount,
-      effectiveClassCodePrefix,
-      effectiveCohortNumber,
-    ],
-  );
-
-  const totalCapacity = useMemo(
-    () => effectiveClasses.reduce((total, item) => total + (Number(item.capacity) || 0), 0),
-    [effectiveClasses],
-  );
-
-  const isSubmitting = mutation.isPending;
-
-  const handleFormatClassCodes = (silent = false) => {
-    if (!effectiveClassCodePrefix || !effectiveCohortNumber) {
-      if (!silent) {
-        notification.warning('Vui lòng chọn ngành và khóa áp dụng trước khi format mã lớp.');
-      }
-      return;
-    }
-    setIsClassCodesCustomized(false);
-    setCustomClasses(
-      Array.from({ length: classCount }, (_, i) => ({
-        capacity: effectiveClasses[i]?.capacity ?? '20',
-        code: generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
-      })),
-    );
-    setError(null);
-    if (!silent) {
-      notification.success('Đã format lại mã lớp theo chuẩn ngành và khóa.');
-    }
-  };
-
-  const handleResetClassCodes = () => {
-    handleFormatClassCodes(true);
-  };
-
-  const handleAddClass = () => {
-    if (effectiveClasses.length >= 26) {
-      notification.warning('Tối đa 26 lớp học trong một chương trình.');
-      return;
-    }
-    const nextCount = effectiveClasses.length + 1;
-    setClassCount(nextCount);
-    if (isClassCodesCustomized) {
-      setCustomClasses((prev) => [
-        ...prev,
-        {
-          capacity: '20',
-          code: generateDefaultClassCode(
-            effectiveClassCodePrefix,
-            effectiveCohortNumber,
-            effectiveClasses.length,
-          ),
-        },
-      ]);
-    }
-    setError(null);
-  };
-
-  const handleRemoveClass = (indexToRemove: number) => {
-    if (effectiveClasses.length <= 1) {
-      notification.warning('Chương trình cần có ít nhất 1 lớp học.');
-      return;
-    }
-    const nextClasses = effectiveClasses.filter((_, i) => i !== indexToRemove);
-    setCustomClasses(nextClasses);
-    setClassCount(nextClasses.length);
-    setIsClassCodesCustomized(true);
-    setError(null);
-  };
-
-  const handleOpenEditClass = (index: number) => {
-    setEditingClassIndex(index);
-    setTempClassCode(effectiveClasses[index]?.code || '');
-    setTempClassCapacity(effectiveClasses[index]?.capacity || '20');
-  };
-
-  const handleSaveEditClass = () => {
-    if (editingClassIndex === null) {
-      return;
-    }
-    const normalized = tempClassCode.trim().toUpperCase().replace(/\s+/g, '_');
-    if (!normalized) {
-      notification.error('Vui lòng nhập mã lớp.');
-      return;
-    }
-    const cap = Number(tempClassCapacity);
-    if (!Number.isInteger(cap) || cap < 1) {
-      notification.error('Sĩ số tối đa phải là số nguyên dương.');
-      return;
-    }
-
-    setCustomClasses(
-      effectiveClasses.map((item, idx) =>
-        idx === editingClassIndex ? { capacity: String(cap), code: normalized } : item,
-      ),
-    );
-    setIsClassCodesCustomized(true);
-    setEditingClassIndex(null);
-    setError(null);
-    notification.success('Đã cập nhật thông tin lớp.');
-  };
+  const classesState = useProgramCreateClasses({
+    effectiveClassCodePrefix,
+    effectiveCohortNumber,
+    onClearError: () => setError(null),
+  });
 
   const autoGeneratedName = useMemo(() => {
     return buildProgramAutoName(selectedMajor?.name, effectiveCohortNumber);
   }, [selectedMajor?.name, effectiveCohortNumber]);
+
+  const autoGeneratedDescription = useMemo(() => {
+    return buildProgramAutoDescription({
+      cohortNumber: effectiveCohortNumber,
+      facultyName: selectedFaculty?.name,
+      majorName: selectedMajor?.name,
+    });
+  }, [selectedFaculty?.name, selectedMajor?.name, effectiveCohortNumber]);
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -256,11 +153,58 @@ export function useProgramCreate() {
     );
   };
 
+  const handleDescriptionChange = (val: string) => {
+    setDescription(val);
+    if (!val.trim()) {
+      setHasQuickFilledDescription(false);
+      setIsDescriptionCustomized(false);
+      return;
+    }
+    const isAutoTemplate =
+      autoGeneratedDescription && val.trim() === autoGeneratedDescription.trim();
+    if (isAutoTemplate) {
+      setHasQuickFilledDescription(true);
+      setIsDescriptionCustomized(false);
+    } else {
+      setIsDescriptionCustomized(true);
+    }
+  };
+
+  const handleQuickFillDescription = () => {
+    setDescription(autoGeneratedDescription);
+    setHasQuickFilledDescription(true);
+    setIsDescriptionCustomized(false);
+    notification.success('Đã điền nhanh mô tả theo thông tin chương trình.');
+  };
+
+  const handleFacultyChange = (newFacultyCode: string) => {
+    setFacultyCode(newFacultyCode);
+    const targetFaculty = faculties?.find((f) => f.code === newFacultyCode);
+    if (hasQuickFilledDescription && !isDescriptionCustomized) {
+      setDescription(
+        buildProgramAutoDescription({
+          cohortNumber: effectiveCohortNumber,
+          facultyName: targetFaculty?.name,
+          majorName: selectedMajor?.name,
+        }),
+      );
+    }
+  };
+
   const handleMajorChange = (newMajorCode: string) => {
     setMajorCode(newMajorCode);
     const targetMajor = majors?.find((m) => m.code === newMajorCode);
     if (targetMajor?.name && effectiveCohortNumber && (!isNameCustomized || !name.trim())) {
       setName(buildProgramAutoName(targetMajor.name, effectiveCohortNumber));
+    }
+    if (hasQuickFilledDescription && !isDescriptionCustomized) {
+      setDescription(
+        buildProgramAutoDescription({
+          cohortNumber: effectiveCohortNumber,
+          facultyName: selectedFaculty?.name,
+          majorName: targetMajor?.name,
+        }),
+      );
     }
   };
 
@@ -269,6 +213,15 @@ export function useProgramCreate() {
     const cleanCohort = newCohort.trim().replace(/^K/i, '');
     if (selectedMajor?.name && cleanCohort && (!isNameCustomized || !name.trim())) {
       setName(buildProgramAutoName(selectedMajor.name, cleanCohort));
+    }
+    if (hasQuickFilledDescription && !isDescriptionCustomized) {
+      setDescription(
+        buildProgramAutoDescription({
+          cohortNumber: cleanCohort,
+          facultyName: selectedFaculty?.name,
+          majorName: selectedMajor?.name,
+        }),
+      );
     }
   };
 
@@ -285,63 +238,84 @@ export function useProgramCreate() {
     return deriveProgramSuggestions({
       code,
       cohortInput: entryCohortNumber,
+      description,
       facultyCode: effectiveFacultyCode,
+      facultyName: selectedFaculty?.name,
       majorCode,
+      majorName: selectedMajor?.name,
       name,
+      suggestedDescription: autoGeneratedDescription,
     });
-  }, [entryCohortNumber, code, name, effectiveFacultyCode, majorCode]);
+  }, [
+    entryCohortNumber,
+    code,
+    name,
+    description,
+    autoGeneratedDescription,
+    effectiveFacultyCode,
+    selectedFaculty?.name,
+    majorCode,
+    selectedMajor?.name,
+  ]);
 
   const resetToAutoCode = () => {
     setCustomCode(null);
     setError(null);
   };
 
-  function validateBusinessRules(): boolean {
-    const validationError = validateProgramCreationRules({
-      code,
-      effectiveClasses,
-      effectiveFacultyCode,
-      entryCohortNumber,
-      existingCodes: options?.existingCodes,
-      majorCode,
-      name,
-    });
-    if (validationError) {
-      setError(validationError);
-      return false;
-    }
-    setError(null);
-    return true;
-  }
+  const handleReviewMismatchedField = (targetField?: string) => {
+    setIsConfirmSaveModalOpen(false);
+    const field =
+      targetField ||
+      (suggestions.suggestedName && suggestions.suggestedName !== name.trim()
+        ? 'name'
+        : suggestions.suggestedCode && suggestions.suggestedCode !== code.trim().toUpperCase()
+          ? 'code'
+          : suggestions.suggestedCohort && suggestions.suggestedCohort !== entryCohortNumber.trim()
+            ? 'cohort'
+            : suggestions.isDescriptionMismatched
+              ? 'description'
+              : 'classes');
 
-  async function handleSubmit(
+    setHighlightedField(field);
+    setTimeout(() => scrollAndFocusMismatchedField(field), 120);
+    setTimeout(() => setHighlightedField(null), 3500);
+  };
+
+  function handleSubmit(
     event?: React.FormEvent<HTMLFormElement>,
     skipSuggestionCheck = false,
-    overrides?: {
-      classes?: Array<{ capacity: string; code: string }>;
-      code?: string;
-      entryCohortNumber?: string;
-      name?: string;
-    },
+    overrides?: ProgramCreatePayloadOverrides,
   ) {
     if (event) {
       event.preventDefault();
     }
     setError(null);
-    if (!validateBusinessRules()) {
-      return;
-    }
-
     const targetName = (overrides?.name ?? name).trim();
     const targetCode = (overrides?.code ?? code).trim().toUpperCase();
     const targetCohort = (overrides?.entryCohortNumber ?? entryCohortNumber).trim();
-    const targetClassesList = overrides?.classes ?? effectiveClasses;
+    const targetClassesList = overrides?.classes ?? classesState.effectiveClasses;
+
+    const validationError = validateProgramCreationRules({
+      code: targetCode,
+      effectiveClasses: targetClassesList,
+      effectiveFacultyCode,
+      entryCohortNumber: targetCohort,
+      existingCodes: options?.existingCodes,
+      majorCode,
+      name: targetName,
+    });
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
 
     if (!skipSuggestionCheck) {
-      const mismatchedClassesCount = isClassCodesCustomized
+      const mismatchedClassesCount = classesState.isClassCodesCustomized
         ? targetClassesList.filter(
             ({ code: classCode }, i) =>
-              suggestedClassCodes[i] && classCode !== suggestedClassCodes[i],
+              classesState.suggestedClassCodes[i] &&
+              classCode !== classesState.suggestedClassCodes[i],
           ).length
         : 0;
 
@@ -349,6 +323,7 @@ export function useProgramCreate() {
         (suggestions.suggestedName && suggestions.suggestedName !== targetName) ||
         (suggestions.suggestedCode && suggestions.suggestedCode !== targetCode) ||
         (suggestions.suggestedCohort && suggestions.suggestedCohort !== targetCohort) ||
+        suggestions.isDescriptionMismatched ||
         mismatchedClassesCount > 0,
       );
 
@@ -358,6 +333,17 @@ export function useProgramCreate() {
       }
     }
 
+    setPendingPayload(overrides ?? null);
+    setIsConfirmCreateModalOpen(true);
+  }
+
+  const handleExecuteCreateProgram = async () => {
+    const targetName = (pendingPayload?.name ?? name).trim();
+    const targetCode = (pendingPayload?.code ?? code).trim().toUpperCase();
+    const targetCohort = (pendingPayload?.entryCohortNumber ?? entryCohortNumber).trim();
+    const targetClassesList = pendingPayload?.classes ?? classesState.effectiveClasses;
+    const targetDescription = (pendingPayload?.description ?? description).trim();
+
     try {
       const created = await mutation.mutateAsync({
         classes: targetClassesList.map(({ code: classCode, capacity }) => ({
@@ -365,33 +351,33 @@ export function useProgramCreate() {
           code: classCode.trim().toUpperCase(),
         })),
         code: targetCode,
-        description: description.trim(),
+        description: targetDescription,
         entryCohortCode: `K${targetCohort}`,
         majorCode,
         name: targetName,
+        status: 'ACTIVE',
       });
 
-      if (canCreateWithDraftCycle) {
-        setCreatedProgram(created);
-        setIsSuccessModalOpen(true);
-      } else {
-        notification.success('Đã tạo chương trình KSTN mới.');
-        router.push(`/dashboard/programs/${created.id}`);
-        router.refresh();
-      }
+      setIsConfirmCreateModalOpen(false);
+      setPendingPayload(null);
+      setCreatedProgram(created);
+      setIsSuccessModalOpen(true);
+      notification.success('Đã tạo chương trình KSTN mới thành công.');
     } catch (cause) {
+      setIsConfirmCreateModalOpen(false);
       setError(getApiErrorMessage(cause));
     }
-  }
+  };
 
-  const handleApplyAllSuggestions = async () => {
+  const handleApplyAllSuggestions = () => {
     setIsConfirmSaveModalOpen(false);
     const finalName = (suggestions.suggestedName || name).trim();
     const finalCode = (suggestions.suggestedCode || code).trim().toUpperCase();
     const finalCohort = (suggestions.suggestedCohort || entryCohortNumber).trim();
-    const finalClasses = effectiveClasses.map((classItem, index) => ({
+    const finalDescription = (suggestions.suggestedDescription || description).trim();
+    const finalClasses = classesState.effectiveClasses.map((classItem, index) => ({
       ...classItem,
-      code: suggestedClassCodes[index] ?? classItem.code,
+      code: classesState.suggestedClassCodes[index] ?? classItem.code,
     }));
 
     if (suggestions.suggestedName) {
@@ -403,18 +389,21 @@ export function useProgramCreate() {
     if (suggestions.suggestedCohort) {
       setEntryCohortNumber(suggestions.suggestedCohort);
     }
-    handleResetClassCodes();
+    if (suggestions.suggestedDescription) {
+      setDescription(suggestions.suggestedDescription);
+      setHasQuickFilledDescription(true);
+      setIsDescriptionCustomized(false);
+    }
+    classesState.handleResetClassCodes();
 
-    await handleSubmit(undefined, true, {
+    handleSubmit(undefined, true, {
       classes: finalClasses,
       code: finalCode,
+      description: finalDescription,
       entryCohortNumber: finalCohort,
       name: finalName,
     });
   };
-
-  const handleCreateProgram = () => void handleSubmit();
-  const handleCancelSyncModal = () => setIsConfirmSaveModalOpen(false);
 
   const handleCreateCycleFromModal = async () => {
     if (!createdProgram) {
@@ -426,7 +415,7 @@ export function useProgramCreate() {
         created: createdProgram,
         queryClient,
         router,
-        totalCapacity,
+        totalCapacity: classesState.totalCapacity,
       });
     } finally {
       setIsCreatingCycleFromModal(false);
@@ -445,42 +434,40 @@ export function useProgramCreate() {
 
   return {
     autoGeneratedCode,
+    autoGeneratedDescription,
     autoGeneratedName,
     availableMajors,
     canCreateProgram,
     canCreateWithDraftCycle,
-    classCount,
     code,
     createdProgram,
     description,
-    editingClassIndex,
-    effectiveClasses,
     effectiveCohortNumber,
     effectiveFacultyCode,
     entryCohortNumber,
     error,
     facultyOptions,
     handleApplyAllSuggestions,
-    handleAddClass,
-    handleCancelSyncModal,
+    handleCancelSyncModal: () => setIsConfirmSaveModalOpen(false),
     handleCreateCycleFromModal,
-    handleCreateProgram,
+    handleCreateProgram: () => void handleSubmit(),
+    handleDescriptionChange,
     handleEntryCohortChange,
-    handleFormatClassCodes,
+    handleExecuteCreateProgram,
     handleGoToProgramDetail,
     handleMajorChange,
     handleNameChange,
-    handleOpenEditClass,
-    handleRemoveClass,
-    handleResetClassCodes,
-    handleSaveEditClass,
+    handleQuickFillDescription,
+    handleReviewMismatchedField,
     handleSubmit,
-    isClassCodesCustomized,
+    highlightedField,
     isCodeCustomized,
+    isConfirmCreateModalOpen,
     isConfirmSaveModalOpen,
     isCreatingCycleFromModal,
+    isDescriptionCustomized,
     isNameCustomized,
-    isSubmitting,
+    isSubmitting: mutation.isPending,
     isSuccessModalOpen,
     isSystemAdministrator,
     majorCode,
@@ -491,22 +478,18 @@ export function useProgramCreate() {
     selectedMajor,
     setCustomCode,
     setDescription,
-    setEditingClassIndex,
     setEntryCohortNumber,
     setError,
     setFacultyCode,
+    setHighlightedField,
+    setIsConfirmCreateModalOpen,
     setIsConfirmSaveModalOpen,
     setIsSuccessModalOpen,
     setMajorCode,
     setName,
     setTalentedEngineerYear,
-    setTempClassCapacity,
-    setTempClassCode,
-    suggestedClassCodes,
     suggestions,
     talentedEngineerYear,
-    tempClassCapacity,
-    tempClassCode,
-    totalCapacity,
+    ...classesState,
   };
 }

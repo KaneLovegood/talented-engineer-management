@@ -1,8 +1,10 @@
 'use client';
 
-import { ChevronDown, ChevronUp, House, type LucideIcon } from 'lucide-react';
+import { ChevronDown, House, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+
+import { SimpleTooltip } from '@/components/ui/tooltip';
 
 export interface NavigationItem {
   children?: NavigationItem[];
@@ -38,24 +40,22 @@ export function StudentNavItem({
 
   if (isSidebarExpanded === false) {
     return (
-      <div className="group relative flex justify-center py-1">
-        <Link
-          href={item.href}
-          title={item.label}
-          aria-current={isActive ? 'page' : undefined}
-          className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 ${
-            isActive
-              ? 'border-accent-line bg-accent-soft/40 text-accent font-semibold shadow-xs'
-              : 'text-fg-subtle hover:bg-surface-2 hover:text-accent border-transparent'
-          }`}
-        >
-          <Icon className="size-[18px]" />
-        </Link>
-        <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
-          <div className="bg-fg rounded-md px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
-            {item.label}
-          </div>
-        </div>
+      <div className="flex justify-center py-1">
+        <SimpleTooltip side="right" content={item.label} sideOffset={8}>
+          <Link
+            href={item.href}
+            onClick={onClick}
+            aria-label={item.label}
+            aria-current={isActive ? 'page' : undefined}
+            className={`flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+              isActive
+                ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+            }`}
+          >
+            <Icon className="size-5 shrink-0" />
+          </Link>
+        </SimpleTooltip>
       </div>
     );
   }
@@ -65,13 +65,19 @@ export function StudentNavItem({
       href={item.href}
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
-      className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
+      className={`group flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
         isActive
-          ? 'border-accent-line bg-accent-soft/40 text-accent border font-semibold shadow-2xs'
-          : 'text-fg-muted hover:bg-surface-2 hover:text-accent border border-transparent'
+          ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+          : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
       }`}
     >
-      <Icon className={`size-[18px] shrink-0 ${isActive ? 'text-accent' : 'text-fg-subtle'}`} />
+      <Icon
+        className={`size-5 shrink-0 transition-colors ${
+          isActive
+            ? 'text-[#041E49] dark:text-[#C2E7FF]'
+            : 'text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-white'
+        }`}
+      />
       <span className="truncate">{item.label}</span>
     </Link>
   );
@@ -88,6 +94,7 @@ export function StaffSubmenuItem({
 }) {
   const isChildActive = (item.children ?? []).some((child) => isActivePath(pathname, child.href));
   const [isOpen, setIsOpen] = useState(isChildActive);
+  const ItemIcon = item.icon;
 
   useEffect(() => {
     if (isChildActive) {
@@ -100,23 +107,35 @@ export function StaffSubmenuItem({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
+        className={`group flex h-10 w-full cursor-pointer items-center justify-between rounded-full px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
           isChildActive
-            ? 'text-accent font-semibold'
-            : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
+            ? 'font-semibold text-[#0B57D0] dark:text-blue-300'
+            : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
         }`}
       >
-        <span className="truncate">{item.label}</span>
-        {isOpen ? (
-          <ChevronUp className="size-3.5 shrink-0 opacity-70" />
-        ) : (
-          <ChevronDown className="size-3.5 shrink-0 opacity-70" />
-        )}
+        <div className="flex min-w-0 items-center gap-3">
+          {ItemIcon ? (
+            <ItemIcon
+              className={`size-5 shrink-0 transition-colors ${
+                isChildActive
+                  ? 'text-[#0B57D0] dark:text-blue-300'
+                  : 'text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-white'
+              }`}
+            />
+          ) : null}
+          <span className="truncate">{item.label}</span>
+        </div>
+        <ChevronDown
+          className={`size-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
+            isOpen ? 'rotate-180 text-slate-600 dark:text-slate-300' : ''
+          }`}
+        />
       </button>
 
       {isOpen && (
-        <div className="border-border/40 ml-3.5 flex flex-col gap-0.5 border-l-2 pt-0.5 pr-0.5 pl-3">
+        <div className="ml-5 space-y-0.5 border-l border-slate-200/80 pl-2.5 dark:border-slate-800">
           {item.children?.map((child) => {
+            const ChildIcon = child.icon;
             const isActive = isActivePath(pathname, child.href);
             return (
               <Link
@@ -124,12 +143,21 @@ export function StaffSubmenuItem({
                 href={child.href}
                 onClick={onItemClick}
                 aria-current={isActive ? 'page' : undefined}
-                className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center rounded-md px-2.5 py-1 text-[12.5px] font-medium transition-all outline-none focus-visible:ring-2 ${
+                className={`group flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-full px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
                   isActive
-                    ? 'bg-surface-3/80 text-accent font-semibold shadow-2xs'
-                    : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
+                    ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+                    : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
                 }`}
               >
+                {ChildIcon ? (
+                  <ChildIcon
+                    className={`size-4 shrink-0 transition-colors ${
+                      isActive
+                        ? 'text-[#041E49] dark:text-[#C2E7FF]'
+                        : 'text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
+                    }`}
+                  />
+                ) : null}
                 <span className="truncate">{child.label}</span>
               </Link>
             );
@@ -159,21 +187,21 @@ export function StaffGroupSection({
       <button
         type="button"
         onClick={onToggle}
-        className="text-accent hover:bg-surface-2 focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-semibold tracking-[0.03em] uppercase transition-colors outline-none focus-visible:ring-2"
+        className="flex w-full cursor-pointer items-center justify-between rounded-full px-3 py-1.5 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase transition-colors outline-none hover:bg-slate-200/50 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <GroupIcon className="text-accent size-4 shrink-0" />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <GroupIcon className="size-4 shrink-0 text-[#0B57D0] dark:text-blue-400" />
           <span className="truncate">{group.label}</span>
         </div>
-        {isOpen ? (
-          <ChevronUp className="text-accent size-3.5 shrink-0" />
-        ) : (
-          <ChevronDown className="text-fg-subtle size-3.5 shrink-0" />
-        )}
+        <ChevronDown
+          className={`size-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
+            isOpen ? 'rotate-180 text-slate-600 dark:text-slate-300' : ''
+          }`}
+        />
       </button>
 
       {isOpen && (
-        <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
+        <div className="space-y-0.5 pt-0.5">
           {group.items.map((item) => {
             if (item.children && item.children.length > 0) {
               return (
@@ -186,6 +214,7 @@ export function StaffGroupSection({
               );
             }
 
+            const ItemIcon = item.icon;
             const isActive = isActivePath(pathname, item.href);
             return (
               <Link
@@ -193,12 +222,21 @@ export function StaffGroupSection({
                 href={item.href}
                 onClick={onItemClick}
                 aria-current={isActive ? 'page' : undefined}
-                className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
+                className={`group flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
                   isActive
-                    ? 'bg-surface-3/80 text-accent font-semibold shadow-2xs'
-                    : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
+                    ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+                    : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                 }`}
               >
+                {ItemIcon ? (
+                  <ItemIcon
+                    className={`size-5 shrink-0 transition-colors ${
+                      isActive
+                        ? 'text-[#041E49] dark:text-[#C2E7FF]'
+                        : 'text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-white'
+                    }`}
+                  />
+                ) : null}
                 <span className="truncate">{item.label}</span>
               </Link>
             );

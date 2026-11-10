@@ -52,7 +52,7 @@ export function StudentBottomNav({ permissions, roleCodes }: StudentBottomNavPro
   return (
     <nav
       aria-label="Thanh điều hướng sinh viên"
-      className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-40 border-t shadow-[0_-2px_12px_rgba(27,47,79,0.08)] backdrop-blur-md select-none lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#F8FAFD]/95 shadow-lg backdrop-blur-md select-none lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
     >
       <div className="mx-auto flex h-16 max-w-lg items-center justify-around px-2 pb-[env(safe-area-inset-bottom,0px)]">
         {permittedItems.map((item) => {
@@ -65,12 +65,16 @@ export function StudentBottomNav({ permissions, roleCodes }: StudentBottomNavPro
               href={item.href}
               aria-current={isActive ? 'page' : undefined}
               className={`flex h-full flex-1 flex-col items-center justify-center py-1 transition-colors duration-150 ${
-                isActive ? 'text-accent font-semibold' : 'text-fg-subtle hover:text-accent'
+                isActive
+                  ? 'font-semibold text-[#041E49] dark:text-[#C2E7FF]'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               <div
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                  isActive ? 'bg-accent-soft/50 text-accent' : 'bg-transparent'
+                  isActive
+                    ? 'bg-[#D3E3FD] text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+                    : 'bg-transparent'
                 }`}
               >
                 <Icon

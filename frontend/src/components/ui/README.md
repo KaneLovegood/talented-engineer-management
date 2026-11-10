@@ -18,14 +18,15 @@ Use the existing `Button` from `@/components/ui/button`:
 
 ## Surfaces and controls
 
-| Component        | Purpose                                                                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DriveSurface`   | Tonal section; `as="section"` preserves section semantics. Accepts native HTML attributes and `className`.                                                     |
-| `AttributeCard`  | White metadata tile with shared padding, border and hover treatment. Contents remain caller-owned.                                                             |
-| `IconTile`       | Decorative blue icon box, hidden from assistive technology.                                                                                                    |
-| `BreadcrumbBack` | Existing BackButton plus parent link/current breadcrumb. Supply `href`, `parentLabel`, `currentLabel`, `backLabel`.                                            |
-| `CopyButton`     | Copies `value`; optional `label` and `className`. Accessible success/failure feedback, disabled for an empty value.                                            |
-| `ViewModeSwitch` | Controlled list/grid buttons with `aria-pressed`. Supply `value`, `onChange`, `label`; `compact` uses smaller controls. Caller controls responsive visibility. |
+| Component        | Purpose                                                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DriveSurface`   | Tonal section; `as="section"` preserves section semantics. Accepts native HTML attributes and `className`.                                                                   |
+| `AttributeCard`  | White metadata tile with shared padding, border and hover treatment. Contents remain caller-owned.                                                                           |
+| `IconTile`       | Decorative blue icon box, hidden from assistive technology.                                                                                                                  |
+| `BreadcrumbBack` | Existing BackButton plus parent link/current breadcrumb. Supply `href`, `parentLabel`, `currentLabel`, `backLabel`.                                                          |
+| `CopyButton`     | Copies `value`; optional `label` and `className`. Accessible success/failure feedback, disabled for an empty value.                                                          |
+| `DriveAddButton` | Standard Drive M3 add action button (circle 32x32px icon on mobile, pill h-9 with label on desktop). Supports `onClick`, `href` (Next.js Link), tooltip and disabled states. |
+| `ViewModeSwitch` | Controlled list/grid buttons with `aria-pressed`. Supply `value`, `onChange`, `label`; `compact` uses smaller controls. Caller controls responsive visibility.               |
 
 ## Colors
 

@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
@@ -227,23 +228,23 @@ export function DashboardSidebar({
 
   return (
     <>
-      {/* Desktop Sidebar - MongoDB Atlas Style with IUH Brand */}
+      {/* Desktop Sidebar - Google Drive Material 3 Expressive Style */}
       <aside
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`border-line bg-surface fixed top-0 bottom-0 left-0 z-40 hidden border-r transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between ${
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-slate-200/80 bg-[#F8FAFD] transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between dark:border-slate-800 dark:bg-slate-900 ${
           isSidebarExpanded ? 'w-64' : 'w-16'
         } ${isCollapsed && isHovered ? 'shadow-xl' : ''}`}
       >
         {/* Top Branding Section */}
-        <div className="border-line flex h-16 shrink-0 items-center border-b px-3.5">
+        <div className="flex h-16 shrink-0 items-center border-b border-slate-200/80 px-3.5 dark:border-slate-800">
           <SidebarBrand homeHref={homeHref} isSidebarExpanded={isSidebarExpanded} />
         </div>
 
         {/* Scrollable Navigation Area */}
         <nav
           aria-label="Điều hướng chính"
-          className="flex-1 scrollbar-thin space-y-3.5 overflow-x-hidden overflow-y-auto p-3"
+          className="flex-1 scrollbar-thin space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3"
         >
           {isStudent ? (
             <div className="space-y-1">
@@ -257,9 +258,8 @@ export function DashboardSidebar({
               ))}
             </div>
           ) : (
-            <>
-              {/* Group Sections (MongoDB Atlas Hierarchical Accordion) */}
-              {filteredGroups.map((group) => {
+            <div className="space-y-2.5">
+              {filteredGroups.map((group, index) => {
                 const GroupIcon = group.icon;
                 const isOpen = openGroups[group.id] ?? true;
                 const hasActiveChild = group.items.some((item) => {
@@ -273,57 +273,78 @@ export function DashboardSidebar({
                   <div key={group.id} className="w-full">
                     {!isSidebarExpanded ? (
                       /* Collapsed Rail Item */
-                      <div className="group relative flex justify-center py-1">
-                        <Link
-                          href={
-                            group.items[0]?.children?.[0]?.href ||
-                            group.items[0]?.href ||
-                            '/dashboard'
-                          }
-                          title={group.label}
-                          className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-[background-color,border-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 ${
-                            hasActiveChild
-                              ? 'border-accent-line bg-accent-soft/40 text-accent font-semibold'
-                              : 'text-fg-subtle hover:bg-surface-2 hover:text-accent border-transparent'
-                          }`}
-                        >
-                          <GroupIcon className="size-[18px]" />
-                        </Link>
+                      <div>
+                        {index > 0 && (
+                          <div className="mx-auto my-1.5 w-7 border-t border-slate-200/70 dark:border-slate-800" />
+                        )}
+                        <div className="flex justify-center py-1">
+                          <SimpleTooltip side="right" content={group.label} sideOffset={8}>
+                            <Link
+                              href={
+                                group.items[0]?.children?.[0]?.href ||
+                                group.items[0]?.href ||
+                                '/dashboard'
+                              }
+                              aria-label={group.label}
+                              className={`flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+                                hasActiveChild
+                                  ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+                                  : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                              }`}
+                            >
+                              <GroupIcon className="size-5 shrink-0" />
+                            </Link>
+                          </SimpleTooltip>
+                        </div>
                       </div>
                     ) : (
-                      <StaffGroupSection
-                        group={group}
-                        isOpen={isOpen}
-                        onToggle={() => toggleGroup(group.id)}
-                        pathname={pathname}
-                      />
+                      <div>
+                        {index > 0 && (
+                          <div className="my-2 border-t border-slate-200/70 dark:border-slate-800" />
+                        )}
+                        <StaffGroupSection
+                          group={group}
+                          isOpen={isOpen}
+                          onToggle={() => toggleGroup(group.id)}
+                          pathname={pathname}
+                        />
+                      </div>
                     )}
                   </div>
                 );
               })}
-            </>
+            </div>
           )}
         </nav>
 
-        {/* Bottom Sidebar Footer with MongoDB Atlas Collapse Toggle */}
+        {/* Bottom Sidebar Footer with Material 3 Collapse Toggle */}
         <div
-          className={`border-line flex h-12 shrink-0 items-center border-t px-3 ${
+          className={`flex h-12 shrink-0 items-center border-t border-slate-200/80 px-3 dark:border-slate-800 ${
             !isSidebarExpanded ? 'justify-center' : 'justify-end'
           }`}
         >
-          <button
-            type="button"
-            onClick={handleToggleSidebar}
-            aria-label={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
-            title={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
-            className="text-fg-subtle hover:bg-surface-2 hover:text-accent focus-visible:ring-accent grid size-8 cursor-pointer place-items-center rounded-md transition-colors outline-none focus-visible:ring-2"
-          >
-            {isCollapsed ? (
-              <PanelLeftOpen className="size-4" />
-            ) : (
+          {!isSidebarExpanded ? (
+            <SimpleTooltip side="right" content="Mở rộng menu" sideOffset={8}>
+              <button
+                type="button"
+                onClick={handleToggleSidebar}
+                aria-label="Mở rộng & Ghim menu"
+                className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                <PanelLeftOpen className="size-4" />
+              </button>
+            </SimpleTooltip>
+          ) : (
+            <button
+              type="button"
+              onClick={handleToggleSidebar}
+              aria-label="Thu gọn menu"
+              title="Thu gọn menu"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            >
               <PanelLeftClose className="size-4" />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -338,7 +359,7 @@ export function DashboardSidebar({
           {/* Backdrop */}
           <div
             onClick={closeMobileSidebar}
-            className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${
+            className={`absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-300 ${
               isMobileOpen ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -348,12 +369,12 @@ export function DashboardSidebar({
             role="dialog"
             aria-modal="true"
             aria-label="Menu điều hướng hệ thống"
-            className={`bg-surface absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col shadow-2xl transition-transform duration-300 ease-out ${
+            className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-[#F8FAFD] shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
               isMobileOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
           >
             {/* Drawer Header */}
-            <div className="border-line flex h-16 shrink-0 items-center justify-between border-b px-4">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
               <SidebarBrand
                 homeHref="/dashboard"
                 isSidebarExpanded={true}
@@ -363,28 +384,32 @@ export function DashboardSidebar({
                 type="button"
                 onClick={closeMobileSidebar}
                 aria-label="Đóng menu"
-                className="text-fg-subtle hover:bg-surface-2 hover:text-accent focus-visible:ring-accent grid size-8 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+                className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               >
                 <X className="size-5" />
               </button>
             </div>
 
             {/* Drawer Navigation List */}
-            <div className="flex-1 scrollbar-thin space-y-3.5 overflow-y-auto p-3">
-              {filteredGroups.map((group) => (
-                <StaffGroupSection
-                  key={group.id}
-                  group={group}
-                  isOpen={openGroups[group.id] ?? true}
-                  onToggle={() => toggleGroup(group.id)}
-                  pathname={pathname}
-                  onItemClick={closeMobileSidebar}
-                />
+            <div className="flex-1 scrollbar-thin space-y-3 overflow-y-auto px-3 py-3">
+              {filteredGroups.map((group, index) => (
+                <div key={group.id}>
+                  {index > 0 && (
+                    <div className="my-2 border-t border-slate-200/70 dark:border-slate-800" />
+                  )}
+                  <StaffGroupSection
+                    group={group}
+                    isOpen={openGroups[group.id] ?? true}
+                    onToggle={() => toggleGroup(group.id)}
+                    pathname={pathname}
+                    onItemClick={closeMobileSidebar}
+                  />
+                </div>
               ))}
             </div>
 
             {/* Drawer Footer */}
-            <div className="border-line border-t p-3">
+            <div className="border-t border-slate-200/80 p-3 dark:border-slate-800">
               {onLogout ? (
                 <button
                   type="button"
@@ -393,9 +418,9 @@ export function DashboardSidebar({
                     closeMobileSidebar();
                     void onLogout();
                   }}
-                  className="text-danger hover:bg-danger-soft/50 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+                  className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-4 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/40"
                 >
-                  <LogOut className="size-4" />
+                  <LogOut className="size-4.5" />
                   <span>Đăng xuất</span>
                 </button>
               ) : null}

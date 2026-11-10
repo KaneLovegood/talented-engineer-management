@@ -1,20 +1,11 @@
 'use client';
 
-import {
-  Copy,
-  Edit2,
-  Lightbulb,
-  MoreVertical,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Users,
-  X,
-} from 'lucide-react';
+import { Copy, Edit2, Lightbulb, MoreVertical, RefreshCw, Trash2, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
+import { DriveAddButton } from '@/components/ui/drive-add-button';
 import { DriveSurface } from '@/components/ui/drive-surface';
 import {
   DropdownMenu,
@@ -38,6 +29,7 @@ interface ProgramCreateClassesSectionProps {
   handleOpenEditClass: (index: number) => void;
   handleRemoveClass: (index: number) => void;
   handleSaveEditClass: () => void;
+  highlightedField?: string | null;
   onCloseEditClass: () => void;
   setTempClassCapacity: (value: string) => void;
   setTempClassCode: (value: string) => void;
@@ -54,6 +46,7 @@ export function ProgramCreateClassesSection({
   handleOpenEditClass,
   handleRemoveClass,
   handleSaveEditClass,
+  highlightedField,
   onCloseEditClass,
   setTempClassCapacity,
   setTempClassCode,
@@ -75,7 +68,15 @@ export function ProgramCreateClassesSection({
   };
 
   return (
-    <DriveSurface as="section" className="shadow-2xs sm:p-6">
+    <DriveSurface
+      as="section"
+      id="program-classes-section"
+      className={`scroll-mt-24 shadow-2xs transition-all duration-300 sm:p-6 ${
+        highlightedField === 'classes'
+          ? 'border-amber-500 bg-amber-50/30 ring-4 ring-amber-400/80'
+          : ''
+      }`}
+    >
       {/* Header */}
       <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5">
         <div className="flex items-center">
@@ -105,24 +106,12 @@ export function ProgramCreateClassesSection({
             </Button>
           </SimpleTooltip>
 
-          <SimpleTooltip
-            content={effectiveClasses.length >= 26 ? 'Tối đa 26 lớp học' : 'Tạo lớp học mới'}
-            side="top"
-          >
-            <Button
-              variant="drive-primary"
-              shape="pill"
-              type="button"
-              onClick={handleAddClass}
-              disabled={effectiveClasses.length >= 26}
-              title="Thêm lớp học"
-              aria-label="Thêm lớp học"
-              className="flex h-8 items-center justify-center gap-1.5 px-2.5 text-xs font-semibold shadow-xs disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5"
-            >
-              <Plus className="size-4 sm:size-3.5" />
-              <span className="hidden sm:inline">Thêm lớp</span>
-            </Button>
-          </SimpleTooltip>
+          <DriveAddButton
+            label="Thêm lớp"
+            tooltip={effectiveClasses.length >= 26 ? 'Tối đa 26 lớp học' : 'Tạo lớp học mới'}
+            onClick={handleAddClass}
+            disabled={effectiveClasses.length >= 26}
+          />
 
           {/* Grid / List Switcher */}
           <ViewModeSwitch

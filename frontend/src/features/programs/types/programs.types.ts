@@ -66,6 +66,7 @@ export interface CreateProgramInput {
   entryCohortCode: string;
   majorCode: string;
   name: string;
+  status?: ProgramStatus;
 }
 
 export interface UpdateProgramInput {

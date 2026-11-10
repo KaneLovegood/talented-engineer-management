@@ -8,47 +8,45 @@ interface ScrollDownHintProps {
   targetId?: string;
 }
 
-export function ScrollDownHint({
-  isEditing = false,
-  targetId = 'program-side-sections',
-}: ScrollDownHintProps) {
+export function ScrollDownHint({ targetId = 'program-side-sections' }: ScrollDownHintProps) {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    if (isEditing) {
-      setIsVisible(false);
-      return;
-    }
-
     const checkScrollState = () => {
-      if (isEditing) {
-        setIsVisible(false);
-        return;
-      }
-
       const scrollY = window.scrollY;
       const windowHeight = window.innerHeight;
       const documentHeight = document.documentElement.scrollHeight;
 
-      // Chỉ hiển thị khi trang có nội dung phía dưới cần cuộn (> 120px) và người dùng chưa cuộn nhiều (scrollY < 80px)
-      const hasMoreContent = documentHeight - (windowHeight + scrollY) > 120;
+      // Chỉ hiển thị khi trang có nội dung phía dưới cần cuộn (> 80px) và người dùng chưa cuộn nhiều (scrollY < 80px)
+      const hasMoreContent = documentHeight - (windowHeight + scrollY) > 80;
       const isNearTop = scrollY < 80;
 
       setIsVisible(hasMoreContent && isNearTop);
     };
 
     // Kiểm tra sau khi layout & data đã mount
-    const timer = setTimeout(checkScrollState, 350);
+    const timer1 = setTimeout(checkScrollState, 300);
+    const timer2 = setTimeout(checkScrollState, 800);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && document.body) {
+      resizeObserver = new ResizeObserver(() => {
+        checkScrollState();
+      });
+      resizeObserver.observe(document.body);
+    }
 
     window.addEventListener('scroll', checkScrollState, { passive: true });
     window.addEventListener('resize', checkScrollState);
 
     return () => {
-      clearTimeout(timer);
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      resizeObserver?.disconnect();
       window.removeEventListener('scroll', checkScrollState);
       window.removeEventListener('resize', checkScrollState);
     };
-  }, [isEditing]);
+  }, []);
 
   const handleScrollDown = () => {
     const targetElement = document.getElementById(targetId);
@@ -58,10 +56,6 @@ export function ScrollDownHint({
       window.scrollBy({ top: 400, behavior: 'smooth' });
     }
   };
-
-  if (isEditing) {
-    return null;
-  }
 
   return (
     <div
