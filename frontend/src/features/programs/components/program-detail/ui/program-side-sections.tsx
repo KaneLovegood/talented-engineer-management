@@ -15,7 +15,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
+import { DriveAddButton } from '@/components/ui/drive-add-button';
 import { DriveSurface } from '@/components/ui/drive-surface';
 import {
   DropdownMenu,
@@ -24,7 +25,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { SimpleTooltip } from '@/components/ui/tooltip';
 import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import { ProgramClassesView } from '@/features/programs/components/program-detail/ui/program-classes-view';
 import { ScrollDownHint } from '@/features/programs/components/program-detail/ui/scroll-down-hint';
@@ -124,20 +124,11 @@ export function ProgramSideSections({
 
           <div className="flex items-center gap-2.5">
             {canManageClasses && (
-              <SimpleTooltip content="Tạo lớp học mới cho chương trình" side="top">
-                <Button
-                  variant="drive-primary"
-                  shape="pill"
-                  type="button"
-                  onClick={onOpenAddClass}
-                  title="Thêm lớp học"
-                  aria-label="Thêm lớp học"
-                  className="flex size-8 shrink-0 items-center justify-center shadow-xs sm:h-9 sm:w-[108px] sm:gap-1.5 sm:text-xs sm:font-semibold"
-                >
-                  <Plus className="size-4" />
-                  <span className="hidden sm:inline">Thêm lớp</span>
-                </Button>
-              </SimpleTooltip>
+              <DriveAddButton
+                label="Thêm lớp"
+                tooltip="Tạo lớp học mới cho chương trình"
+                onClick={onOpenAddClass}
+              />
             )}
 
             {/* Ẩn nút chọn chế độ danh sách/lưới trên mobile, trên mobile luôn hiển thị dạng thẻ */}
@@ -185,22 +176,11 @@ export function ProgramSideSections({
 
             <div className="flex items-center gap-2.5">
               {canCreateCycle && (
-                <SimpleTooltip content="Thêm đợt xét tuyển mới" side="top">
-                  <Link
-                    href={`/dashboard/admission-cycles/new?programId=${programId}`}
-                    title="Thêm đợt xét tuyển mới"
-                    aria-label="Thêm đợt xét tuyển mới"
-                    className={buttonVariants({
-                      variant: 'drive-primary',
-                      shape: 'pill',
-                      className:
-                        'size-8 sm:h-9 sm:w-[108px] sm:gap-1.5 sm:text-xs sm:font-semibold',
-                    })}
-                  >
-                    <Plus className="size-4" />
-                    <span className="hidden sm:inline">Thêm đợt</span>
-                  </Link>
-                </SimpleTooltip>
+                <DriveAddButton
+                  label="Thêm đợt"
+                  tooltip="Thêm đợt xét tuyển mới"
+                  href={`/dashboard/admission-cycles/new?programId=${programId}`}
+                />
               )}
 
               {/* Ẩn nút chọn chế độ danh sách/lưới trên mobile, trên mobile luôn hiển thị dạng thẻ */}

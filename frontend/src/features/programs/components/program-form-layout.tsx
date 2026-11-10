@@ -95,7 +95,7 @@ export const ProgramStatusBadge = React.forwardRef<HTMLSpanElement, ProgramStatu
     let dotColor = 'bg-amber-500';
 
     if (isActive) {
-      label = 'Đang hoạt động';
+      label = 'Hoạt động';
       badgeColor = 'border border-emerald-300/80 bg-emerald-50 text-emerald-900';
       dotColor = 'bg-emerald-500';
     } else if (isDraft) {

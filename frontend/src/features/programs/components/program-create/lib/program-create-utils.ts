@@ -22,6 +22,14 @@ export interface EffectiveClassItem {
   code: string;
 }
 
+export interface ProgramCreatePayloadOverrides {
+  classes?: Array<{ capacity: string; code: string }>;
+  code?: string;
+  description?: string;
+  entryCohortNumber?: string;
+  name?: string;
+}
+
 export function deriveClassCodePrefix(majorName?: string): string {
   if (!majorName) {
     return '';
@@ -115,6 +123,19 @@ export function computeEffectiveClasses(params: {
           : generateDefaultClassCode(classCodePrefix, cohortNumber, i),
     };
   });
+}
+
+export function formatClassItems(params: {
+  classCodePrefix: string;
+  classCount: number;
+  cohortNumber: string;
+  existingClasses: EffectiveClassItem[];
+}): EffectiveClassItem[] {
+  const { classCodePrefix, classCount, cohortNumber, existingClasses } = params;
+  return Array.from({ length: classCount }, (_, i) => ({
+    capacity: existingClasses[i]?.capacity ?? '20',
+    code: generateDefaultClassCode(classCodePrefix, cohortNumber, i),
+  }));
 }
 
 export function computeEffectiveFacultyCode(params: {
@@ -287,5 +308,27 @@ export async function createProgramWithDraftCycleAction({
     );
     router.push(`/dashboard/programs/${created.id}`);
     router.refresh();
+  }
+}
+
+export function scrollAndFocusMismatchedField(field: string): void {
+  const elementIdMap: Record<string, string> = {
+    classes: 'program-classes-section',
+    code: 'program-code-input',
+    cohort: 'program-cohort-input',
+    description: 'program-description-card',
+    name: 'program-name-input',
+  };
+  const elementId = elementIdMap[field];
+  const el = elementId ? document.getElementById(elementId) : null;
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const focusTarget =
+      el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+        ? el
+        : el.querySelector('input, textarea');
+    if (focusTarget instanceof HTMLElement) {
+      focusTarget.focus();
+    }
   }
 }

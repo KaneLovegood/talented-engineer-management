@@ -241,6 +241,7 @@ export class ProgramsService {
         initialClasses,
         majorCode: major.code,
         name: dto.name,
+        status: dto.status ?? 'ACTIVE',
       });
       return {
         code: program.code,

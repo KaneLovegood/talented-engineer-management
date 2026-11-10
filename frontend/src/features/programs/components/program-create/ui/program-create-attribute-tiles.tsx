@@ -12,9 +12,6 @@ import { Select } from '@/components/ui/select';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { SuggestionBulb } from '@/features/programs/components/program-detail/ui/suggestion-bulb';
 import type { MajorOption } from '@/features/programs/types/programs.types';
-import { notification } from '@/lib/notification';
-
-import { buildProgramAutoDescription } from '../lib/program-create-utils';
 
 interface ProgramCreateAttributeTilesProps {
   availableMajors: MajorOption[];
@@ -22,6 +19,7 @@ interface ProgramCreateAttributeTilesProps {
   description: string;
   entryCohortNumber: string;
   facultyOptions: Array<{ label: string; sublabel: string; value: string }>;
+  highlightedField?: string | null;
   isCodeCustomized: boolean;
   isSystemAdministrator: boolean;
   majorCode: string;
@@ -31,11 +29,14 @@ interface ProgramCreateAttributeTilesProps {
   onEntryCohortChange: (value: string) => void;
   onFacultyChange: (value: string) => void;
   onMajorChange: (value: string) => void;
+  onQuickFillDescription?: () => void;
   onResetToAutoCode: () => void;
   selectedFacultyCode: string;
   suggestions: {
+    isDescriptionMismatched?: boolean;
     suggestedCode?: string;
     suggestedCohort?: string;
+    suggestedDescription?: string;
   };
 }
 
@@ -45,6 +46,7 @@ export function ProgramCreateAttributeTiles({
   description,
   entryCohortNumber,
   facultyOptions,
+  highlightedField,
   isCodeCustomized,
   isSystemAdministrator,
   majorCode,
@@ -54,6 +56,7 @@ export function ProgramCreateAttributeTiles({
   onEntryCohortChange,
   onFacultyChange,
   onMajorChange,
+  onQuickFillDescription,
   onResetToAutoCode,
   selectedFacultyCode,
   suggestions,
@@ -67,16 +70,6 @@ export function ProgramCreateAttributeTiles({
 
   const selectedFacultyObj = facultyOptions.find((f) => f.value === selectedFacultyCode);
   const selectedMajorObj = availableMajors.find((m) => m.code === majorCode);
-
-  const handleQuickFillDescription = () => {
-    const autoDesc = buildProgramAutoDescription({
-      facultyName: selectedFacultyObj?.label,
-      majorName: selectedMajorObj?.name,
-      cohortNumber: entryCohortNumber,
-    });
-    onDescriptionChange(autoDesc);
-    notification.success('Đã điền nhanh mô tả theo thông tin chương trình.');
-  };
 
   return (
     <DriveSurface>
@@ -199,10 +192,14 @@ export function ProgramCreateAttributeTiles({
 
             <div className="relative mt-2.5">
               <InputGroup
-                className={`transition-colors ${
-                  suggestions.suggestedCohort && suggestions.suggestedCohort !== entryCohortNumber
-                    ? 'border-amber-300 bg-amber-50/30'
-                    : ''
+                id="program-cohort-input"
+                className={`transition-all duration-300 ${
+                  highlightedField === 'cohort'
+                    ? 'border-amber-500 bg-amber-50/40 ring-4 ring-amber-400/80'
+                    : suggestions.suggestedCohort &&
+                        suggestions.suggestedCohort !== entryCohortNumber
+                      ? 'border-amber-300 bg-amber-50/30'
+                      : ''
                 }`}
               >
                 <InputAddon className="text-sm font-semibold text-slate-600">K</InputAddon>
@@ -266,6 +263,7 @@ export function ProgramCreateAttributeTiles({
 
             <div className="relative mt-2.5">
               <Input
+                id="program-code-input"
                 required
                 value={code}
                 onChange={(e) => {
@@ -274,10 +272,12 @@ export function ProgramCreateAttributeTiles({
                 }}
                 placeholder="Tự sinh khi đủ thông tin"
                 aria-label="Mã chương trình"
-                className={`h-9 font-mono text-xs font-semibold tracking-wider transition-colors ${
-                  suggestions.suggestedCode && suggestions.suggestedCode !== code
-                    ? 'border-amber-300 bg-amber-50/30'
-                    : ''
+                className={`h-9 font-mono text-xs font-semibold tracking-wider transition-all duration-300 ${
+                  highlightedField === 'code'
+                    ? 'border-amber-500 bg-amber-50/40 ring-4 ring-amber-400/80'
+                    : suggestions.suggestedCode && suggestions.suggestedCode !== code
+                      ? 'border-amber-300 bg-amber-50/30'
+                      : ''
                 } pr-16`}
               />
               <div className="absolute top-1/2 right-1.5 z-20 flex -translate-y-1/2 items-center gap-0.5">
@@ -326,16 +326,45 @@ export function ProgramCreateAttributeTiles({
       </div>
 
       {/* Card Mô tả chương trình (Google Drive Note container) */}
-      <div className="mt-3.5 rounded-xl border border-slate-200/60 bg-white p-4 shadow-2xs">
+      <div
+        id="program-description-card"
+        className={`mt-3.5 rounded-xl border p-4 shadow-2xs transition-all duration-300 ${
+          highlightedField === 'description'
+            ? 'border-amber-500 bg-amber-50/40 shadow-md ring-4 ring-amber-400/80'
+            : suggestions.isDescriptionMismatched
+              ? 'border-amber-300 bg-amber-50/20'
+              : 'border-slate-200/60 bg-white'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-slate-500">
             <FileText className="size-4 text-slate-400" />
             <span className="text-[11px] font-semibold tracking-wider uppercase">Mô tả</span>
+            {suggestions.isDescriptionMismatched && suggestions.suggestedDescription && (
+              <SuggestionBulb
+                title="Xem gợi ý mô tả đồng bộ"
+                minWidth="min-w-[280px]"
+                label={
+                  <>
+                    Gợi ý đồng bộ theo khóa K{entryCohortNumber}:{' '}
+                    <span className="mt-1 block font-normal text-slate-700 italic">
+                      {suggestions.suggestedDescription}
+                    </span>
+                  </>
+                }
+                onApply={() => {
+                  if (suggestions.suggestedDescription) {
+                    onDescriptionChange(suggestions.suggestedDescription);
+                    onClearError();
+                  }
+                }}
+              />
+            )}
           </div>
 
           <Button
             type="button"
-            onClick={handleQuickFillDescription}
+            onClick={onQuickFillDescription}
             variant="drive-tonal"
             shape="pill"
             size="sm"
@@ -348,11 +377,14 @@ export function ProgramCreateAttributeTiles({
 
         <div className="mt-2.5">
           <textarea
+            id="program-description-textarea"
             rows={3}
             value={description}
             onChange={(e) => onDescriptionChange(e.target.value)}
             placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
-            className="focus:border-drive-blue min-h-[85px] w-full rounded-xl border border-slate-300 p-2.5 text-sm leading-relaxed text-slate-900 transition-colors focus:border-2 focus:ring-0 focus:outline-none"
+            className={`focus:border-drive-blue min-h-[85px] w-full rounded-xl border p-2.5 text-sm leading-relaxed text-slate-900 transition-colors focus:border-2 focus:ring-0 focus:outline-none ${
+              suggestions.isDescriptionMismatched ? 'border-amber-300 bg-white' : 'border-slate-300'
+            }`}
           />
         </div>
       </div>

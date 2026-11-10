@@ -26,6 +26,7 @@ export interface CreateProgramPersistenceInput {
   initialClasses: Array<{ capacity: number; code: string; name: string }>;
   majorCode: string;
   name: string;
+  status?: ProgramStatus;
 }
 
 export interface UpdateProgramDetailsInput {
@@ -379,7 +380,7 @@ export class ProgramsRepository {
               facultyCode: input.facultyCode,
               majorCode: input.majorCode,
               name: input.name,
-              status: 'DRAFT',
+              status: input.status ?? 'ACTIVE',
             },
           ],
           { session },

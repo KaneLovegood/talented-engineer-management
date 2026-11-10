@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
+import { DriveAddButton } from '@/components/ui/drive-add-button';
 import { AttributeCard, DriveSurface, IconTile } from '@/components/ui/drive-surface';
 import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import { ProgramCreateAttributeTiles } from '@/features/programs/components/program-create/ui/program-create-attribute-tiles';
@@ -56,6 +57,12 @@ function SharedComponents() {
         <Button variant="drive-primary" shape="pill" size="pill" disabled>
           Đang lưu
         </Button>
+        <DriveAddButton label="Thêm lớp" tooltip="Tạo lớp học mới cho chương trình" />
+        <DriveAddButton
+          label="Thêm đợt"
+          tooltip="Thêm đợt xét tuyển mới"
+          href="/dashboard/admission-cycles/new"
+        />
         <ViewModeSwitch value={mode} onChange={setMode} label="Chế độ hiển thị" />
       </div>
       <AttributeCard className="max-w-sm">
@@ -132,6 +139,7 @@ function CreatePreview() {
         onEntryCohortChange={setCohort}
         onFacultyChange={setFaculty}
         onMajorChange={setMajor}
+        onQuickFillDescription={() => {}}
         onResetToAutoCode={() => setCode('FIT_SE_K23')}
       />
     </div>
