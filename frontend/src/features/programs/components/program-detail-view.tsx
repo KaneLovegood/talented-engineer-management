@@ -57,6 +57,7 @@ export function ProgramDetailView() {
     createClassMutation: mutations.createClassMutation,
     description: form.description,
     entryCohortNumber: form.entryCohortNumber,
+    hasEnrolledStudents: data.hasEnrolledStudents,
     isActive: data.isActive,
     isDraft: data.program?.status === 'DRAFT',
     isEditing: form.isEditing,
@@ -253,6 +254,7 @@ export function ProgramDetailView() {
               description={form.description}
               entryCohortNumber={form.entryCohortNumber}
               facultyOptions={form.facultyOptions}
+              hasEnrolledStudents={data.hasEnrolledStudents}
               isActive={data.isActive ?? false}
               isDraft={isDraft}
               isEditing={form.isEditing}

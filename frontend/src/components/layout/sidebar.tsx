@@ -250,7 +250,7 @@ export function DashboardSidebar({
         {/* Scrollable Navigation Area */}
         <nav
           aria-label="Điều hướng chính"
-          className="flex-1 scrollbar-thin space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3"
+          className="no-scrollbar flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3"
         >
           {isStudent && filteredGroups.length === 0 ? (
             <div className="space-y-1">
@@ -408,7 +408,7 @@ export function DashboardSidebar({
           </div>
 
           {/* Drawer Navigation List */}
-          <div className="flex-1 scrollbar-thin space-y-3 overflow-y-auto px-3 py-3">
+          <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-3 py-3">
             {isStudent ? (
               <div className="space-y-1">
                 {permittedStudentItems.map((item) => (

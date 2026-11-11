@@ -1,9 +1,9 @@
 'use client';
 
-import { AlertCircle, BookOpen, Building2, Clock, FileText, Hash, Layers } from 'lucide-react';
+import { AlertCircle, Clock } from 'lucide-react';
 
 import { CopyButton } from '@/components/ui/copy-button';
-import { AttributeCard, DriveSurface, IconTile } from '@/components/ui/drive-surface';
+import { DriveSurface } from '@/components/ui/drive-surface';
 import { ProgramStatusSelector } from '@/features/programs/components/program-detail/ui/program-status-selector';
 
 interface ProgramInfoTilesProps {
@@ -91,106 +91,68 @@ export function ProgramInfoTiles({
         </div>
       </div>
 
-      {/* 2. Container thuộc tính thông tin chuẩn Google Drive Details Box */}
-      <DriveSurface>
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 2. Khối thông tin chi tiết chương trình */}
+      <DriveSurface className="p-5 sm:p-7 dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-12">
           {/* Khoa */}
-          <AttributeCard>
-            <div className="flex items-start gap-3">
-              <IconTile>
-                <Building2 className="size-4.5" />
-              </IconTile>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Khoa
-                </p>
-                <p
-                  className="mt-0.5 line-clamp-1 text-sm font-bold text-slate-900"
-                  title={program.facultyName}
-                >
-                  {program.facultyName?.replace(/^Khoa\s+/i, '') || program.facultyName}
-                </p>
-              </div>
-            </div>
+          <div>
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Khoa</p>
+            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+              {program.facultyName?.replace(/^Khoa\s+/i, '') || program.facultyName || '—'}
+            </p>
             {program.facultyCode && (
-              <p className="mt-2 text-right font-mono text-xs text-slate-400">
-                Mã: {program.facultyCode}
+              <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+                {program.facultyCode}
               </p>
             )}
-          </AttributeCard>
+          </div>
 
           {/* Ngành */}
-          <AttributeCard>
-            <div className="flex items-start gap-3">
-              <IconTile>
-                <BookOpen className="size-4.5" />
-              </IconTile>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Ngành
-                </p>
-                <p
-                  className="mt-0.5 line-clamp-1 text-sm font-bold text-slate-900"
-                  title={program.majorName}
-                >
-                  {program.majorName}
-                </p>
-              </div>
-            </div>
+          <div>
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Ngành</p>
+            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+              {program.majorName || '—'}
+            </p>
             {program.majorCode && (
-              <p className="mt-2 text-right font-mono text-xs text-slate-400">
-                Mã: {program.majorCode}
+              <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+                {program.majorCode}
               </p>
             )}
-          </AttributeCard>
+          </div>
 
-          {/* Khóa */}
-          <AttributeCard>
-            <div className="flex items-start gap-3">
-              <IconTile>
-                <Layers className="size-4.5" />
-              </IconTile>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Khóa
-                </p>
-                <p className="mt-0.5 text-sm font-bold text-slate-900">
-                  {formatCohortDisplay(program.entryCohortCode, program.entryCohortNumber)}
-                </p>
-              </div>
-            </div>
-          </AttributeCard>
+          {/* Khóa tuyển sinh */}
+          <div>
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Khóa tuyển sinh</p>
+            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+              {formatCohortDisplay(program.entryCohortCode, program.entryCohortNumber)}
+            </p>
+          </div>
 
           {/* Mã chương trình */}
-          <AttributeCard>
-            <div className="flex items-start gap-3">
-              <IconTile>
-                <Hash className="size-4.5" />
-              </IconTile>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Mã chương trình
-                </p>
-                <div className="mt-0.5 flex items-center justify-between gap-1">
-                  <span className="font-mono text-sm font-bold text-slate-900">{program.code}</span>
-                  <CopyButton value={program.code} />
-                </div>
-              </div>
+          <div>
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Mã chương trình</p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="font-mono text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                {program.code}
+              </span>
+              <CopyButton value={program.code} label="Sao chép mã chương trình" />
             </div>
-          </AttributeCard>
+          </div>
         </div>
 
-        {/* 3. Mô tả chương trình (Google Drive Note container) */}
-        <div className="mt-4 rounded-xl border border-slate-200/60 bg-white p-4 shadow-2xs">
-          <div className="flex items-center gap-2 text-slate-500">
-            <FileText className="size-4 text-slate-400" />
-            <span className="text-[11px] font-semibold tracking-wider uppercase">Mô tả</span>
-          </div>
-          <div className="mt-2 text-sm leading-relaxed whitespace-pre-line text-slate-700">
+        {/* Đường phân cách */}
+        <div className="my-6 border-t border-slate-200/80 dark:border-slate-800" />
+
+        {/* Mô tả */}
+        <div>
+          <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Mô tả</p>
+          <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-300">
             {program.description || (
-              <span className="text-slate-400 italic">Chưa có mô tả cho chương trình này.</span>
+              <span className="text-slate-400 italic dark:text-slate-500">
+                Chưa có mô tả cho chương trình này.
+              </span>
             )}
-          </div>
+          </p>
         </div>
       </DriveSurface>
     </div>

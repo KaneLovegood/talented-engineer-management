@@ -135,6 +135,11 @@ export function useProgramDetailData(programId: string) {
     };
   }, [classes]);
 
+  const hasEnrolledStudents = useMemo(
+    () => classes.some((cls) => (cls.memberCount ?? 0) > 0),
+    [classes],
+  );
+
   return {
     activeAdmissionCycle,
     activeProgramCycles,
@@ -148,6 +153,7 @@ export function useProgramDetailData(programId: string) {
     cyclesQuery,
     faculties,
     hasAnyAction,
+    hasEnrolledStudents,
     isAcademicAffairs,
     isActive,
     isFaculty,
