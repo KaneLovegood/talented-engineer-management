@@ -235,7 +235,7 @@ export function PermissionMatrixTable({
     <div className="border-line bg-surface overflow-hidden rounded-xl border shadow-xs">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[700px] border-collapse text-left text-xs">
-          <thead>
+          <thead className="table-header-brand">
             <tr className="bg-surface-2 text-fg-muted border-line border-b text-xs font-semibold">
               <th className="py-3.5 pr-3 pl-4.5 font-semibold">Tài nguyên & Phạm vi</th>
               <th className="w-14 px-1.5 py-3.5 text-center">

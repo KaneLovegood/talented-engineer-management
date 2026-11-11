@@ -14,6 +14,8 @@ interface CycleCreateBasicInfoCardProps {
   allowPaperSubmission: boolean;
   applicationFormTemplateId: string;
   admissionFormTemplates: TemplateLibraryItem[];
+  studyPlanTemplates: TemplateLibraryItem[];
+  studyPlanTemplateId: string;
   description: string;
   isLoadingOptions: boolean;
   isQuotaBelowProgram: boolean;
@@ -22,6 +24,7 @@ interface CycleCreateBasicInfoCardProps {
   name: string;
   onAllowPaperSubmissionChange: (value: boolean) => void;
   onApplicationFormTemplateChange: (value: string) => void;
+  onStudyPlanTemplateChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
   onNameChange: (value: string) => void;
   onProgramChange: (programId: string) => void;
@@ -38,6 +41,8 @@ export function CycleCreateBasicInfoCard({
   allowPaperSubmission,
   applicationFormTemplateId,
   admissionFormTemplates,
+  studyPlanTemplates,
+  studyPlanTemplateId,
   description,
   isLoadingOptions,
   isQuotaBelowProgram,
@@ -46,6 +51,7 @@ export function CycleCreateBasicInfoCard({
   name,
   onAllowPaperSubmissionChange,
   onApplicationFormTemplateChange,
+  onStudyPlanTemplateChange,
   onDescriptionChange,
   onNameChange,
   onProgramChange,
@@ -216,6 +222,41 @@ export function CycleCreateBasicInfoCard({
                 </select>
                 <p className="mt-1 text-[11px] text-slate-500">
                   Đợt tuyển sinh lưu một bản chụp riêng; chỉnh sửa mẫu sau này không đổi đơn đã tạo.
+                </p>
+              </div>
+            )}
+
+            {!isRosterCycle && (
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    className="block text-xs font-semibold text-slate-700"
+                    htmlFor="cycle-study-plan-template"
+                  >
+                    MẪU KẾ HOẠCH HỌC TẬP
+                  </label>
+                  <Link
+                    href="/dashboard/templates?type=STUDENT_DECLARATION"
+                    className="text-drive-blue text-xs font-semibold hover:underline"
+                  >
+                    Mở thư viện mẫu
+                  </Link>
+                </div>
+                <select
+                  id="cycle-study-plan-template"
+                  value={studyPlanTemplateId}
+                  onChange={(event) => onStudyPlanTemplateChange(event.target.value)}
+                  className="text-drive-text-main focus:border-drive-blue focus:ring-drive-blue/15 mt-1.5 h-10 w-full rounded-xl border border-slate-300/80 bg-white px-3 text-sm shadow-2xs transition outline-none focus:ring-2"
+                >
+                  <option value="">Dùng mẫu kế hoạch hiện tại</option>
+                  {studyPlanTemplates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Đợt tuyển sinh lưu một bản chụp riêng của mẫu kế hoạch đã chọn.
                 </p>
               </div>
             )}

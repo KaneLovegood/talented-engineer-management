@@ -124,7 +124,7 @@ export function AdmissionCycleList({
       <div className="hidden overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
+            <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
               <tr>
                 <th scope="col" className="w-12 px-4 py-3.5 text-center sm:pl-6">
                   STT

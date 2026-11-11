@@ -114,15 +114,15 @@ export function UsersManagementView() {
     return ['STUDENT'];
   }, [isAllScopeUser, isFacultyScopeUser, isMajorScopeUser, user?.roleCodes]);
 
-  const defaultRole: RoleCode = isAllScopeUser ? 'SYSTEM_ADMINISTRATOR' : 'STUDENT';
-  const defaultFaculty = user?.facultyCodes?.[0] ?? 'FIT';
-  const defaultMajor = user?.majorCodes?.[0] ?? 'SE';
+  const defaultRole: RoleCode | 'ALL' = 'ALL';
+  const defaultFaculty = isAllScopeUser ? 'ALL' : (user?.facultyCodes?.[0] ?? 'FIT');
+  const defaultMajor = isAllScopeUser ? 'ALL' : (user?.majorCodes?.[0] ?? 'SE');
 
   const [search, setSearch] = useState('');
-  const [selectedRole, setSelectedRole] = useState<RoleCode>(defaultRole);
+  const [selectedRole, setSelectedRole] = useState<RoleCode | 'ALL'>(defaultRole);
   const [selectedFaculty, setSelectedFaculty] = useState<string>(defaultFaculty);
   const [selectedMajor, setSelectedMajor] = useState<string>(defaultMajor);
-  const [selectedStatus, setSelectedStatus] = useState<UserStatus | 'ALL'>('ACTIVE');
+  const [selectedStatus, setSelectedStatus] = useState<UserStatus | 'ALL'>('ALL');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
@@ -153,7 +153,6 @@ export function UsersManagementView() {
       return;
     }
     if (!isAllScopeUser) {
-      setSelectedRole('STUDENT');
       if (user.facultyCodes?.[0]) {
         setSelectedFaculty(user.facultyCodes[0]);
       }
@@ -186,7 +185,10 @@ export function UsersManagementView() {
     const allMajors = options?.majors ?? [
       { code: 'SE', facultyCode: 'FIT', name: 'Kỹ thuật Phần mềm' },
     ];
-    let filtered = allMajors.filter((m) => m.facultyCode === selectedFaculty);
+    let filtered =
+      selectedFaculty === 'ALL'
+        ? allMajors
+        : allMajors.filter((m) => m.facultyCode === selectedFaculty);
     if (filtered.length === 0) {
       filtered = allMajors;
     }
@@ -197,37 +199,47 @@ export function UsersManagementView() {
       }
       return user.majorCodes.map((code) => ({
         code,
-        facultyCode: selectedFaculty,
+        facultyCode: selectedFaculty === 'ALL' ? '' : selectedFaculty,
         name: code,
       }));
     }
     return filtered;
   }, [options?.majors, selectedFaculty, isMajorScopeUser, user?.majorCodes]);
 
-  const currentRole = allowedRoles.includes(selectedRole)
-    ? selectedRole
-    : (allowedRoles[0] ?? selectedRole);
+  const currentRole: RoleCode =
+    selectedRole !== 'ALL' && allowedRoles.includes(selectedRole)
+      ? selectedRole
+      : (allowedRoles[0] ?? 'STUDENT');
 
-  const currentFaculty = availableFaculties.some((f) => f.code === selectedFaculty)
-    ? selectedFaculty
-    : (availableFaculties[0]?.code ?? selectedFaculty);
+  const currentFaculty =
+    selectedFaculty === 'ALL'
+      ? 'ALL'
+      : availableFaculties.some((f) => f.code === selectedFaculty)
+        ? selectedFaculty
+        : (availableFaculties[0]?.code ?? selectedFaculty);
 
-  const currentMajor = availableMajors.some((m) => m.code === selectedMajor)
-    ? selectedMajor
-    : (availableMajors[0]?.code ?? selectedMajor);
+  const currentMajor =
+    selectedMajor === 'ALL'
+      ? 'ALL'
+      : availableMajors.some((m) => m.code === selectedMajor)
+        ? selectedMajor
+        : (availableMajors[0]?.code ?? selectedMajor);
 
-  const isFacultyNotApplicable = isUniversityLevelRole(currentRole);
+  const isFacultyNotApplicable = selectedRole !== 'ALL' && isUniversityLevelRole(currentRole);
   const isFacultyLocked =
     (isFacultyScopeUser || isMajorScopeUser) && availableFaculties.length <= 1;
   const isFacultySelectDisabled = isFacultyNotApplicable || isFacultyLocked;
 
   const isMajorNotApplicable =
-    isUniversityLevelRole(currentRole) || isFacultyLevelRole(currentRole);
+    selectedRole !== 'ALL' &&
+    (isUniversityLevelRole(currentRole) || isFacultyLevelRole(currentRole));
   const isMajorLocked = isMajorScopeUser && availableMajors.length <= 1;
   const isMajorSelectDisabled = isMajorNotApplicable || isMajorLocked;
 
-  const effectiveFacultyCode = isFacultyNotApplicable ? undefined : currentFaculty;
-  const effectiveMajorCode = isMajorNotApplicable ? undefined : currentMajor;
+  const effectiveFacultyCode =
+    currentFaculty === 'ALL' || isFacultyNotApplicable ? undefined : currentFaculty;
+  const effectiveMajorCode =
+    currentMajor === 'ALL' || isMajorNotApplicable ? undefined : currentMajor;
 
   const facultySelectTitle = useMemo(() => {
     if (!isFacultySelectDisabled) {
@@ -258,7 +270,7 @@ export function UsersManagementView() {
       limit,
       majorCode: effectiveMajorCode,
       page,
-      role: currentRole,
+      role: selectedRole === 'ALL' ? undefined : currentRole,
       search: search.trim() || undefined,
       status: selectedStatus === 'ALL' ? undefined : selectedStatus,
     }),
@@ -277,7 +289,7 @@ export function UsersManagementView() {
 
   const isFilterActive =
     Boolean(search.trim()) ||
-    selectedStatus !== 'ACTIVE' ||
+    selectedStatus !== 'ALL' ||
     selectedRole !== defaultRole ||
     (isAllScopeUser && selectedFaculty !== defaultFaculty) ||
     (isAllScopeUser && selectedMajor !== defaultMajor);
@@ -287,7 +299,7 @@ export function UsersManagementView() {
     setSelectedRole(defaultRole);
     setSelectedFaculty(defaultFaculty);
     setSelectedMajor(defaultMajor);
-    setSelectedStatus('ACTIVE');
+    setSelectedStatus('ALL');
     setPage(1);
   };
 
@@ -480,13 +492,14 @@ export function UsersManagementView() {
               <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
                 <Shield className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
                 <select
-                  value={currentRole}
+                  value={selectedRole}
                   onChange={(e) => {
-                    setSelectedRole(e.target.value as RoleCode);
+                    setSelectedRole(e.target.value as RoleCode | 'ALL');
                     setPage(1);
                   }}
                   className="focus:border-accent h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300"
                 >
+                  <option value="ALL">Tất cả vai trò</option>
                   {allowedRoles.map((r) => (
                     <option key={r} value={r}>
                       {roleLabelMap[r] ?? ROLE_LABELS[r] ?? r}
@@ -512,7 +525,9 @@ export function UsersManagementView() {
                     const nextMajors = (options?.majors ?? []).filter(
                       (m) => m.facultyCode === nextFaculty,
                     );
-                    if (nextMajors.length > 0) {
+                    if (nextFaculty === 'ALL') {
+                      setSelectedMajor('ALL');
+                    } else if (nextMajors.length > 0) {
                       setSelectedMajor(nextMajors[0].code);
                     }
                     setPage(1);
@@ -527,11 +542,14 @@ export function UsersManagementView() {
                   {isFacultyNotApplicable ? (
                     <option value="">Toàn trường</option>
                   ) : (
-                    availableFaculties.map((f) => (
-                      <option key={f.code} value={f.code}>
-                        {f.name.startsWith('Khoa') ? f.name : `Khoa ${f.name}`}
-                      </option>
-                    ))
+                    <>
+                      {isAllScopeUser && <option value="ALL">Tất cả khoa</option>}
+                      {availableFaculties.map((f) => (
+                        <option key={f.code} value={f.code}>
+                          {f.name.startsWith('Khoa') ? f.name : `Khoa ${f.name}`}
+                        </option>
+                      ))}
+                    </>
                   )}
                 </select>
                 <ChevronDown
@@ -567,11 +585,14 @@ export function UsersManagementView() {
                       {isUniversityLevelRole(currentRole) ? 'Toàn trường' : 'Toàn khoa'}
                     </option>
                   ) : (
-                    availableMajors.map((m) => (
-                      <option key={m.code} value={m.code}>
-                        {m.name}
-                      </option>
-                    ))
+                    <>
+                      {isAllScopeUser && <option value="ALL">Tất cả ngành</option>}
+                      {availableMajors.map((m) => (
+                        <option key={m.code} value={m.code}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </>
                   )}
                 </select>
                 <ChevronDown
@@ -590,7 +611,7 @@ export function UsersManagementView() {
                 aria-busy={usersQuery.isFetching}
                 className="w-full min-w-[860px] text-left text-sm"
               >
-                <thead className="sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
+                <thead className="table-header-brand sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
                   <tr>
                     <th className="px-6 py-3.5 whitespace-nowrap">
                       <button
@@ -808,7 +829,7 @@ export function UsersManagementView() {
                 )}
               </div>
 
-              {pagination && pagination.totalPages > 1 && (
+              {pagination && pagination.total > 0 && (
                 <div className="flex items-center gap-1.5">
                   <Button
                     type="button"

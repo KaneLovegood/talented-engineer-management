@@ -2,13 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, ShieldCheck, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { MatrixCell, RESOURCE_INFO } from '@/features/roles/components/permission-matrix-meta';
 import { roleDetailQueryOptions, rolesQueryKeys } from '@/features/roles/hooks/roles.queries';
-import type { PermissionDefinition } from '@/features/roles/types/roles.types';
+import type { PermissionDefinition, RbacAction } from '@/features/roles/types/roles.types';
 import { updateUser } from '@/features/users/api/users.api';
 import { assignablePermissionsQueryOptions } from '@/features/users/hooks/users.queries';
 import { ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
@@ -44,6 +45,8 @@ const ACTION_LABELS: Record<string, string> = {
   UPDATE: 'Sửa',
 };
 
+const ACTION_COLUMNS: RbacAction[] = ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'];
+
 function groupPermissions(permissions: PermissionDefinition[]) {
   const groups = new Map<string, PermissionDefinition[]>();
   for (const permission of permissions) {
@@ -54,6 +57,10 @@ function groupPermissions(permissions: PermissionDefinition[]) {
   return [...groups.entries()].sort(([left], [right]) =>
     (RESOURCE_LABELS[left] ?? left).localeCompare(RESOURCE_LABELS[right] ?? right, 'vi'),
   );
+}
+
+function areSetsEqual(left: Set<string>, right: Set<string>) {
+  return left.size === right.size && [...left].every((value) => right.has(value));
 }
 
 export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissionsDialogProps) {
@@ -75,12 +82,12 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
       ),
     [catalogQuery.data, isSystemAdministratorRole, roleQuery.data?.permissions],
   );
-  const [grants, setGrants] = useState<Set<string>>(
-    () => new Set([...lecturer.directPermissions, ...lecturer.permissionGrants]),
-  );
-  const [revocations, setRevocations] = useState<Set<string>>(
-    () => new Set(lecturer.permissionRevocations),
-  );
+  const [initialOverrides] = useState(() => ({
+    grants: new Set([...lecturer.directPermissions, ...lecturer.permissionGrants]),
+    revocations: new Set(lecturer.permissionRevocations),
+  }));
+  const [grants, setGrants] = useState(() => new Set(initialOverrides.grants));
+  const [revocations, setRevocations] = useState(() => new Set(initialOverrides.revocations));
   const isChecked = (code: string) =>
     isSystemAdministratorRole ||
     (!revocations.has(code) && (rolePermissionCodes.has(code) || grants.has(code)));
@@ -156,7 +163,16 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
   const isError = catalogQuery.isError || (!isSystemAdministratorRole && roleQuery.isError);
   const roleName =
     roleQuery.data?.name ?? ROLE_LABELS[lecturer.role as keyof typeof ROLE_LABELS] ?? lecturer.role;
-  const overrideCount = isSystemAdministratorRole ? 0 : grants.size + revocations.size;
+  const isDirty =
+    !areSetsEqual(grants, initialOverrides.grants) ||
+    !areSetsEqual(revocations, initialOverrides.revocations);
+  const dirtyCount =
+    [...new Set([...grants, ...initialOverrides.grants])].filter(
+      (code) => grants.has(code) !== initialOverrides.grants.has(code),
+    ).length +
+    [...new Set([...revocations, ...initialOverrides.revocations])].filter(
+      (code) => revocations.has(code) !== initialOverrides.revocations.has(code),
+    ).length;
   const isSaving = updateMutation.isPending;
 
   return (
@@ -228,82 +244,118 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
               Bạn không có quyền để phân bổ cho tài khoản này.
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {groups.map(([resource, permissions]) => (
-                <fieldset key={resource} className="border-line rounded-lg border p-3">
-                  <legend className="text-fg px-1 text-sm font-semibold">
-                    {RESOURCE_LABELS[resource] ?? resource}
-                  </legend>
-                  <div className="mt-1 space-y-1">
-                    {permissions.map((permission) => {
-                      const checked = isChecked(permission.code);
-                      const canGrant =
-                        !isSystemAdministratorRole &&
-                        (isSystemAdmin || allowedCodes.has(permission.code));
-                      const source = isSystemAdministratorRole
-                        ? 'Theo vai trò'
-                        : revocations.has(permission.code)
-                          ? 'Tắt riêng'
-                          : rolePermissionCodes.has(permission.code)
+            <div className="border-line bg-surface overflow-hidden rounded-xl border shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                  <thead className="table-header-brand">
+                    <tr className="border-line border-b text-xs font-semibold">
+                      <th className="py-3.5 pr-3 pl-4.5 font-semibold">Tài nguyên & quyền hạn</th>
+                      {ACTION_COLUMNS.map((action) => (
+                        <th key={action} className="w-16 px-1.5 py-3.5 text-center font-semibold">
+                          {ACTION_LABELS[action]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-line text-fg divide-y">
+                    {groups.map(([resource, permissions]) => (
+                      <Fragment key={resource}>
+                        <tr className="bg-surface-2/80 border-line border-y">
+                          <td colSpan={ACTION_COLUMNS.length + 1} className="py-2.5 pr-3 pl-4.5">
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-accent text-xs font-bold tracking-tight">
+                                {RESOURCE_INFO[resource]?.label ??
+                                  RESOURCE_LABELS[resource] ??
+                                  resource}
+                              </span>
+                              <span className="bg-surface text-fg-subtle border-line rounded border px-2 py-0.5 text-[10px] font-semibold">
+                                {permissions.length} quyền
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                        {permissions.map((permission) => {
+                          const checked = isChecked(permission.code);
+                          const canGrant =
+                            !isSystemAdministratorRole &&
+                            (isSystemAdmin || allowedCodes.has(permission.code));
+                          const disabled =
+                            isSystemAdministratorRole ||
+                            (!canGrant &&
+                              !checked &&
+                              !(
+                                revocations.has(permission.code) &&
+                                rolePermissionCodes.has(permission.code)
+                              )) ||
+                            isSaving;
+                          const source = isSystemAdministratorRole
                             ? 'Theo vai trò'
-                            : grants.has(permission.code)
-                              ? 'Bổ sung riêng'
-                              : '';
-                      return (
-                        <label
-                          key={permission.code}
-                          className="hover:bg-surface-2 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm"
-                          title={permission.description}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={
-                              isSystemAdministratorRole ||
-                              (!canGrant &&
-                                !checked &&
-                                !(
-                                  revocations.has(permission.code) &&
-                                  rolePermissionCodes.has(permission.code)
-                                )) ||
-                              isSaving
-                            }
-                            onChange={() => togglePermission(permission.code)}
-                            className="border-input text-accent focus-visible:ring-accent mt-0.5 size-4 rounded focus-visible:ring-2"
-                          />
-                          <span className="text-fg flex min-w-0 flex-1 items-center justify-between gap-2">
-                            <span className="truncate">{permission.name}</span>
-                            <span className="text-fg-muted shrink-0 text-[11px]">
-                              {source || ACTION_LABELS[permission.action] || permission.action}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ))}
+                            : revocations.has(permission.code)
+                              ? 'Tắt riêng'
+                              : rolePermissionCodes.has(permission.code)
+                                ? 'Theo vai trò'
+                                : grants.has(permission.code)
+                                  ? 'Bổ sung riêng'
+                                  : '';
+
+                          return (
+                            <tr
+                              key={permission.code}
+                              className="hover:bg-surface-2/50 transition-colors"
+                            >
+                              <td className="py-2.5 pr-3 pl-4.5">
+                                <div className="space-y-0.5">
+                                  <p className="text-fg text-xs leading-tight font-semibold">
+                                    {permission.name}
+                                  </p>
+                                  <p className="text-fg-subtle line-clamp-1 text-[11px] leading-normal">
+                                    {permission.description}
+                                    {source ? ` · ${source}` : ''}
+                                  </p>
+                                </div>
+                              </td>
+                              {ACTION_COLUMNS.map((action) => (
+                                <td key={action} className="px-1.5 py-2.5 text-center">
+                                  <MatrixCell
+                                    hasAction={permission.action === action}
+                                    checked={checked}
+                                    editable={!disabled}
+                                    onToggle={() => togglePermission(permission.code)}
+                                    ariaLabel={`${ACTION_LABELS[action]} ${permission.name}`}
+                                  />
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
 
-        <footer className="border-line flex items-center justify-between gap-4 border-t px-5 py-3">
-          <span className="text-fg-muted text-xs">{overrideCount} thay đổi riêng</span>
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              Hủy
-            </Button>
-            <Button
-              type="button"
-              variant="navy"
-              disabled={isLoading || isError || isSaving || isSystemAdministratorRole}
-              onClick={() => updateMutation.mutate()}
-            >
-              {isSaving && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-              Lưu quyền
-            </Button>
-          </div>
-        </footer>
+        {isDirty && (
+          <footer className="border-line flex items-center justify-between gap-4 border-t px-5 py-3">
+            <span className="text-fg-muted text-xs">{dirtyCount} thay đổi riêng</span>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                variant="navy"
+                disabled={isLoading || isError || isSaving || isSystemAdministratorRole}
+                onClick={() => updateMutation.mutate()}
+              >
+                {isSaving && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+                Lưu quyền
+              </Button>
+            </div>
+          </footer>
+        )}
       </section>
     </div>
   );

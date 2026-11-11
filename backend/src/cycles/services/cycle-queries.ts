@@ -272,9 +272,17 @@ export class CycleQueries {
     }
 
     const mappedCycle = mapCycle(cycle);
+    const cycleFormTemplate = mappedCycle.applicationFormTemplate as Record<string, unknown> | null;
+    const applicationFormTemplate = ruleSetFormTemplate ?? cycleFormTemplate;
     return {
       ...mappedCycle,
-      applicationFormTemplate: ruleSetFormTemplate ?? mappedCycle.applicationFormTemplate,
+      applicationFormTemplate:
+        applicationFormTemplate && cycleFormTemplate?.studyPlanTemplate
+          ? {
+              ...applicationFormTemplate,
+              studyPlanTemplate: cycleFormTemplate.studyPlanTemplate,
+            }
+          : applicationFormTemplate,
       criterionCount,
       scoringRuleSetId,
       scoringRuleSetName,

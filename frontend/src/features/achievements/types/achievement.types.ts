@@ -6,6 +6,8 @@ import type {
   ProfessionalTrainingConfigResponse,
 } from '@/features/scoring/types/scoring.types';
 
+import type { StudyPlanTemplateConfig } from './study-plan-template.types';
+
 export type AchievementStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
 export type AchievementSourceFlow = 'MANUAL';
 
@@ -299,6 +301,7 @@ export interface StudyPlanData {
   academicYear?: string;
   cohortCode?: string;
   studyGoals?: string;
+  templateConfig?: StudyPlanTemplateConfig;
   items: StudyPlanItem[];
 }
 

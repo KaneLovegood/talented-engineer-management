@@ -55,7 +55,7 @@ export function Pagination({
   variant = 'default',
   size = 'default',
   pageSize,
-  pageSizeOptions = [10, 20, 50],
+  pageSizeOptions = [5, 10],
   onPageSizeChange,
 }: PaginationProps) {
   const [jumpValue, setJumpValue] = useState(String(page));
@@ -64,9 +64,6 @@ export function Pagination({
     setJumpValue(String(page));
   }, [page]);
 
-  if (totalPages <= 1 && !onPageSizeChange) {
-    return null;
-  }
   if (totalPages <= 1 && totalItems === 0) {
     return null;
   }
@@ -140,142 +137,140 @@ export function Pagination({
         )}
       </div>
 
-      {totalPages > 1 && (
-        <div
-          className={cn(
-            'flex flex-wrap items-center gap-2',
-            totalItems === undefined &&
-              !onPageSizeChange &&
-              'w-full justify-between sm:justify-end sm:gap-3',
-          )}
-        >
-          <div className="flex items-center gap-1">
-            {showFirstLast && (
-              <Button
-                type="button"
-                variant="outline"
-                size={btnSize}
-                disabled={disabled || !canGoPrev}
-                onClick={() => onPageChange(1)}
-                aria-label="Trang đầu"
-                title="Trang đầu"
-                className="border-line text-fg hover:bg-surface-2 h-8 w-8 rounded-lg p-0 text-xs"
-              >
-                <ChevronsLeft className="size-3.5" />
-              </Button>
-            )}
-
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-2',
+          totalItems === undefined &&
+            !onPageSizeChange &&
+            'w-full justify-between sm:justify-end sm:gap-3',
+        )}
+      >
+        <div className="flex items-center gap-1">
+          {showFirstLast && (
             <Button
               type="button"
               variant="outline"
               size={btnSize}
               disabled={disabled || !canGoPrev}
-              onClick={() => onPageChange(Math.max(1, page - 1))}
-              aria-label="Trang trước"
-              title="Trang trước"
-              className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg px-2.5 text-xs"
+              onClick={() => onPageChange(1)}
+              aria-label="Trang đầu"
+              title="Trang đầu"
+              className="border-line text-fg hover:bg-surface-2 h-8 w-8 rounded-lg p-0 text-xs"
             >
-              <ChevronLeft className="size-3.5" />
-              <span className="hidden sm:inline">Trước</span>
+              <ChevronsLeft className="size-3.5" />
             </Button>
+          )}
 
-            {showPageNumbers ? (
-              <div className="flex items-center gap-1">
-                {pageNumbers.map((p, idx) => {
-                  if (p === '...') {
-                    return (
-                      <span
-                        key={`ellipsis-${idx}`}
-                        className="text-fg-subtle px-1 text-xs select-none"
-                        aria-hidden="true"
-                      >
-                        …
-                      </span>
-                    );
-                  }
-                  const isActive = p === page;
+          <Button
+            type="button"
+            variant="outline"
+            size={btnSize}
+            disabled={disabled || !canGoPrev}
+            onClick={() => onPageChange(Math.max(1, page - 1))}
+            aria-label="Trang trước"
+            title="Trang trước"
+            className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg px-2.5 text-xs"
+          >
+            <ChevronLeft className="size-3.5" />
+            <span className="hidden sm:inline">Trước</span>
+          </Button>
+
+          {showPageNumbers ? (
+            <div className="flex items-center gap-1">
+              {pageNumbers.map((p, idx) => {
+                if (p === '...') {
                   return (
-                    <Button
-                      key={p}
-                      type="button"
-                      variant={isActive ? 'default' : 'outline'}
-                      size={btnSize}
-                      disabled={disabled}
-                      onClick={() => onPageChange(p)}
-                      aria-label={`Trang ${p}`}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={cn(
-                        'h-8 min-w-8 rounded-lg px-2 text-xs font-medium',
-                        isActive
-                          ? 'bg-accent hover:bg-accent-strong border-transparent text-white'
-                          : 'border-line text-fg hover:bg-surface-2',
-                      )}
+                    <span
+                      key={`ellipsis-${idx}`}
+                      className="text-fg-subtle px-1 text-xs select-none"
+                      aria-hidden="true"
                     >
-                      {p}
-                    </Button>
+                      …
+                    </span>
                   );
-                })}
-              </div>
-            ) : (
-              <span className="text-fg px-2 text-xs font-semibold">
-                Trang {page} / {Math.max(1, totalPages)}
-              </span>
-            )}
+                }
+                const isActive = p === page;
+                return (
+                  <Button
+                    key={p}
+                    type="button"
+                    variant={isActive ? 'default' : 'outline'}
+                    size={btnSize}
+                    disabled={disabled}
+                    onClick={() => onPageChange(p)}
+                    aria-label={`Trang ${p}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'h-8 min-w-8 rounded-lg px-2 text-xs font-medium',
+                      isActive
+                        ? 'bg-accent hover:bg-accent-strong border-transparent text-white'
+                        : 'border-line text-fg hover:bg-surface-2',
+                    )}
+                  >
+                    {p}
+                  </Button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="text-fg px-2 text-xs font-semibold">
+              Trang {page} / {Math.max(1, totalPages)}
+            </span>
+          )}
 
+          <Button
+            type="button"
+            variant="outline"
+            size={btnSize}
+            disabled={disabled || !canGoNext}
+            onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+            aria-label="Trang sau"
+            title="Trang sau"
+            className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg px-2.5 text-xs"
+          >
+            <span className="hidden sm:inline">Sau</span>
+            <ChevronRight className="size-3.5" />
+          </Button>
+
+          {showFirstLast && (
             <Button
               type="button"
               variant="outline"
               size={btnSize}
               disabled={disabled || !canGoNext}
-              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-              aria-label="Trang sau"
-              title="Trang sau"
-              className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg px-2.5 text-xs"
+              onClick={() => onPageChange(totalPages)}
+              aria-label="Trang cuối"
+              title="Trang cuối"
+              className="border-line text-fg hover:bg-surface-2 h-8 w-8 rounded-lg p-0 text-xs"
             >
-              <span className="hidden sm:inline">Sau</span>
-              <ChevronRight className="size-3.5" />
+              <ChevronsRight className="size-3.5" />
             </Button>
-
-            {showFirstLast && (
-              <Button
-                type="button"
-                variant="outline"
-                size={btnSize}
-                disabled={disabled || !canGoNext}
-                onClick={() => onPageChange(totalPages)}
-                aria-label="Trang cuối"
-                title="Trang cuối"
-                className="border-line text-fg hover:bg-surface-2 h-8 w-8 rounded-lg p-0 text-xs"
-              >
-                <ChevronsRight className="size-3.5" />
-              </Button>
-            )}
-          </div>
-
-          {showJumpInput && totalPages > 1 && (
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <span className="whitespace-nowrap">Đến trang:</span>
-              <input
-                type="number"
-                min={1}
-                max={totalPages}
-                value={jumpValue}
-                disabled={disabled}
-                onChange={(e) => setJumpValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleJump();
-                  }
-                }}
-                onBlur={handleJump}
-                aria-label="Nhập số trang chuyển đến"
-                className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-8 w-12 [appearance:textfield] rounded-lg border px-1.5 text-center text-xs font-semibold shadow-2xs transition outline-none focus:ring-2 disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
-            </div>
           )}
         </div>
-      )}
+
+        {showJumpInput && totalPages > 1 && (
+          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <span className="whitespace-nowrap">Đến trang:</span>
+            <input
+              type="number"
+              min={1}
+              max={totalPages}
+              value={jumpValue}
+              disabled={disabled}
+              onChange={(e) => setJumpValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleJump();
+                }
+              }}
+              onBlur={handleJump}
+              aria-label="Nhập số trang chuyển đến"
+              className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-8 w-12 [appearance:textfield] rounded-lg border px-1.5 text-center text-xs font-semibold shadow-2xs transition outline-none focus:ring-2 disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -20,22 +20,39 @@ export interface NavigationGroup {
   label: string;
 }
 
-export function isActivePath(pathname: string, href: string) {
-  return href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+export function isActivePath(pathname: string, href: string, search = '') {
+  const [path, query] = href.split('?');
+  const isPathActive =
+    path === '/dashboard' || path === '/dashboard/system-config'
+      ? pathname === path
+      : pathname.startsWith(path);
+  if (!isPathActive) {
+    return false;
+  }
+
+  const currentParams = new URLSearchParams(search);
+  const targetParams = new URLSearchParams(query ?? '');
+  if (targetParams.size > 0) {
+    return [...targetParams].every(([key, value]) => currentParams.get(key) === value);
+  }
+
+  return !(pathname === path && currentParams.get('tab') === 'appearance');
 }
 
 export function StudentNavItem({
   item,
   pathname,
   isSidebarExpanded,
+  search = '',
   onClick,
 }: {
   item: NavigationItem;
   pathname: string;
   isSidebarExpanded?: boolean;
+  search?: string;
   onClick?: () => void;
 }) {
-  const isActive = isActivePath(pathname, item.href);
+  const isActive = isActivePath(pathname, item.href, search);
   const Icon = item.icon || House;
 
   if (isSidebarExpanded === false) {
@@ -47,7 +64,7 @@ export function StudentNavItem({
             onClick={onClick}
             aria-label={item.label}
             aria-current={isActive ? 'page' : undefined}
-            className={`flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+            className={`flex h-8 w-12 cursor-pointer items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
               isActive
                 ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
                 : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -65,7 +82,7 @@ export function StudentNavItem({
       href={item.href}
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
-      className={`group flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+      className={`group flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
         isActive
           ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
           : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -86,13 +103,17 @@ export function StudentNavItem({
 export function StaffSubmenuItem({
   item,
   pathname,
+  search = '',
   onItemClick,
 }: {
   item: NavigationItem;
   pathname: string;
+  search?: string;
   onItemClick?: () => void;
 }) {
-  const isChildActive = (item.children ?? []).some((child) => isActivePath(pathname, child.href));
+  const isChildActive = (item.children ?? []).some((child) =>
+    isActivePath(pathname, child.href, search),
+  );
   const [isOpen, setIsOpen] = useState(isChildActive);
   const ItemIcon = item.icon;
 
@@ -107,7 +128,7 @@ export function StaffSubmenuItem({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`group flex h-10 w-full cursor-pointer items-center justify-between rounded-full px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+        className={`group flex h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
           isChildActive
             ? 'font-semibold text-[#0B57D0] dark:text-blue-300'
             : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -136,14 +157,14 @@ export function StaffSubmenuItem({
         <div className="ml-5 space-y-0.5 border-l border-slate-200/80 pl-2.5 dark:border-slate-800">
           {item.children?.map((child) => {
             const ChildIcon = child.icon;
-            const isActive = isActivePath(pathname, child.href);
+            const isActive = isActivePath(pathname, child.href, search);
             return (
               <Link
                 key={child.href}
                 href={child.href}
                 onClick={onItemClick}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-full px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+                className={`group flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
                   isActive
                     ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
                     : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -173,12 +194,14 @@ export function StaffGroupSection({
   isOpen,
   onToggle,
   pathname,
+  search = '',
   onItemClick,
 }: {
   group: NavigationGroup;
   isOpen: boolean;
   onToggle: () => void;
   pathname: string;
+  search?: string;
   onItemClick?: () => void;
 }) {
   const GroupIcon = group.icon;
@@ -187,11 +210,11 @@ export function StaffGroupSection({
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full cursor-pointer items-center justify-between rounded-full px-3 py-1.5 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase transition-colors outline-none hover:bg-slate-200/50 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[13px] font-bold tracking-wider text-[#0B57D0] uppercase transition-colors outline-none hover:bg-slate-200/50 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:hover:bg-slate-800"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <GroupIcon className="size-4 shrink-0 text-[#0B57D0] dark:text-blue-400" />
-          <span className="truncate">{group.label}</span>
+          <span className="whitespace-nowrap">{group.label}</span>
         </div>
         <ChevronDown
           className={`size-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
@@ -209,20 +232,21 @@ export function StaffGroupSection({
                   key={item.href || item.label}
                   item={item}
                   pathname={pathname}
+                  search={search}
                   onItemClick={onItemClick}
                 />
               );
             }
 
             const ItemIcon = item.icon;
-            const isActive = isActivePath(pathname, item.href);
+            const isActive = isActivePath(pathname, item.href, search);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={onItemClick}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+                className={`group flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
                   isActive
                     ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
                     : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'

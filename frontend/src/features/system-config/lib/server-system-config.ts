@@ -1,4 +1,5 @@
 import { DEFAULT_SYSTEM_CONFIG, type SystemConfig } from '../types/system-config.types';
+import { normalizeAppearanceTheme } from './appearance-theme';
 
 export async function getServerSystemConfig(): Promise<SystemConfig> {
   const backendUrl = (
@@ -16,6 +17,7 @@ export async function getServerSystemConfig(): Promise<SystemConfig> {
       return {
         ...DEFAULT_SYSTEM_CONFIG,
         ...data,
+        appearance: normalizeAppearanceTheme(data.appearance),
       };
     }
   } catch {

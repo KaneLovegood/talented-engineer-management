@@ -141,8 +141,10 @@ function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">{children}</div>
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        {children}
+      </div>
     </main>
   );
 }
@@ -222,6 +224,7 @@ export function ScoringCriteriaManagerList({
     'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION'
   >('ALL');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
     setPage(1);
@@ -285,13 +288,14 @@ export function ScoringCriteriaManagerList({
       lifecycle: activeLifecycle,
       cohort: normalizedCohort,
       page,
-      limit: 20,
+      limit: pageSize,
       q: searchQuery.trim() || undefined,
       templateKind: selectedKind !== 'ALL' ? selectedKind : undefined,
     }),
   );
   const rawRuleSets = ruleSetsQuery.data?.items ?? [];
   const pagination = ruleSetsQuery.data?.pagination;
+  const visiblePageSize = pagination && pagination.total <= 5 ? 5 : pageSize;
 
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
@@ -711,7 +715,7 @@ export function ScoringCriteriaManagerList({
         )}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <tr>
                 <th scope="col" className="w-12 px-4 py-3 text-center">
                   STT
@@ -794,204 +798,224 @@ export function ScoringCriteriaManagerList({
                   </td>
                 </tr>
               ) : (
-                sortedRuleSets.map((ruleSet, index) => {
-                  const latestVersion = ruleSet.latestVersion;
-                  const status = getRuleSetCardStatus(ruleSet);
-                  const needsNewVersionToEdit =
-                    status === 'PUBLISHED' && !isVersionEditableInPlace(latestVersion ?? null);
-                  const isStatusChangePending =
-                    deactivateVersionMutation.isPending || activateVersionMutation.isPending;
+                <>
+                  {sortedRuleSets.map((ruleSet, index) => {
+                    const latestVersion = ruleSet.latestVersion;
+                    const status = getRuleSetCardStatus(ruleSet);
+                    const needsNewVersionToEdit =
+                      status === 'PUBLISHED' && !isVersionEditableInPlace(latestVersion ?? null);
+                    const isStatusChangePending =
+                      deactivateVersionMutation.isPending || activateVersionMutation.isPending;
 
-                  return (
-                    <tr
-                      key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
-                      onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                      className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
-                    >
-                      {/* STT */}
-                      <td className="px-4 py-3 text-center text-xs text-slate-400">
-                        {(page - 1) * 20 + index + 1}
-                      </td>
+                    return (
+                      <tr
+                        key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
+                        onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                        className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
+                      >
+                        {/* STT */}
+                        <td className="px-4 py-3 text-center text-xs text-slate-400">
+                          {(page - 1) * pageSize + index + 1}
+                        </td>
 
-                      {/* Khóa */}
-                      <td className="px-4 py-3">
-                        <span className="font-mono text-xs font-semibold text-slate-800">
-                          {ruleSet.entryCohortCode || '—'}
-                        </span>
-                      </td>
+                        {/* Khóa */}
+                        <td className="px-4 py-3">
+                          <span className="font-mono text-xs font-semibold text-slate-800">
+                            {ruleSet.entryCohortCode || '—'}
+                          </span>
+                        </td>
 
-                      {/* Tên bộ tiêu chí */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`size-1.5 shrink-0 rounded-full ${
-                              status === 'PUBLISHED'
-                                ? 'bg-emerald-500'
-                                : status === 'DRAFT'
-                                  ? 'bg-amber-500'
-                                  : 'bg-slate-400'
-                            }`}
-                            title={ruleSetStatusLabel(status)}
-                            aria-label={ruleSetStatusLabel(status)}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                            className="hover:text-accent cursor-pointer text-left font-semibold text-slate-900 transition-colors hover:underline"
-                          >
-                            {ruleSet.name}
-                          </button>
-                        </div>
-                      </td>
-
-                      {/* Ngành / Khoa */}
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-slate-900">
-                          {ruleSet.majorName || 'Tất cả ngành'}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {ruleSet.managingDepartment || 'Khoa Công nghệ thông tin'}
-                        </div>
-                      </td>
-
-                      {/* Loại tiêu chí */}
-                      <td className="px-4 py-3">
-                        <span className="text-xs font-medium whitespace-nowrap text-slate-700">
-                          {ruleSet.templateKind
-                            ? RULE_SET_KIND_LABELS[ruleSet.templateKind]
-                            : 'Chưa phân loại'}
-                        </span>
-                      </td>
-
-                      {/* Phiên bản */}
-                      <td className="px-4 py-3 text-center">
-                        <span className="font-mono text-xs font-medium whitespace-nowrap text-slate-600">
-                          v{latestVersion?.versionNumber ?? 1}
-                        </span>
-                      </td>
-
-                      {/* Thao tác */}
-                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
-                          <SimpleTooltip content="Xem chi tiết">
+                        {/* Tên bộ tiêu chí */}
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`size-1.5 shrink-0 rounded-full ${
+                                status === 'PUBLISHED'
+                                  ? 'bg-emerald-500'
+                                  : status === 'DRAFT'
+                                    ? 'bg-amber-500'
+                                    : 'bg-slate-400'
+                              }`}
+                              title={ruleSetStatusLabel(status)}
+                              aria-label={ruleSetStatusLabel(status)}
+                            />
                             <button
                               type="button"
                               onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                              title="Xem chi tiết"
-                              aria-label={`Xem chi tiết ${ruleSet.name}`}
-                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+                              className="hover:text-accent cursor-pointer text-left font-semibold text-slate-900 transition-colors hover:underline"
                             >
-                              <Eye className="size-4" aria-hidden="true" />
+                              {ruleSet.name}
                             </button>
-                          </SimpleTooltip>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              aria-label={`Thao tác cho ${ruleSet.name}`}
-                              title="Thao tác"
-                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                            >
-                              <MoreVertical className="size-4" aria-hidden="true" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent side="bottom" align="end">
-                              <DropdownMenuItem
+                          </div>
+                        </td>
+
+                        {/* Ngành / Khoa */}
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-slate-900">
+                            {ruleSet.majorName || 'Tất cả ngành'}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {ruleSet.managingDepartment || 'Khoa Công nghệ thông tin'}
+                          </div>
+                        </td>
+
+                        {/* Loại tiêu chí */}
+                        <td className="px-4 py-3">
+                          <span className="text-xs font-medium whitespace-nowrap text-slate-700">
+                            {ruleSet.templateKind
+                              ? RULE_SET_KIND_LABELS[ruleSet.templateKind]
+                              : 'Chưa phân loại'}
+                          </span>
+                        </td>
+
+                        {/* Phiên bản */}
+                        <td className="px-4 py-3 text-center">
+                          <span className="font-mono text-xs font-medium whitespace-nowrap text-slate-600">
+                            v{latestVersion?.versionNumber ?? 1}
+                          </span>
+                        </td>
+
+                        {/* Thao tác */}
+                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            <SimpleTooltip content="Xem chi tiết">
+                              <button
+                                type="button"
                                 onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                                title="Xem chi tiết"
+                                aria-label={`Xem chi tiết ${ruleSet.name}`}
+                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                               >
                                 <Eye className="size-4" aria-hidden="true" />
-                                Xem chi tiết
-                              </DropdownMenuItem>
-
-                              {ruleSet.isManageable !== false &&
-                              (canManage || ruleSet.isManageable) ? (
+                              </button>
+                            </SimpleTooltip>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                aria-label={`Thao tác cho ${ruleSet.name}`}
+                                title="Thao tác"
+                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+                              >
+                                <MoreVertical className="size-4" aria-hidden="true" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent side="bottom" align="end">
                                 <DropdownMenuItem
-                                  onClick={() => {
-                                    if (needsNewVersionToEdit) {
-                                      setCloneConfirm({ ruleSet, versionId: latestVersion?.id });
-                                    } else {
-                                      onManage(ruleSet.id, latestVersion?.id);
-                                    }
-                                  }}
+                                  onClick={() => onManage(ruleSet.id, latestVersion?.id)}
                                 >
-                                  <Pencil className="size-4" aria-hidden="true" />
-                                  Chỉnh sửa
+                                  <Eye className="size-4" aria-hidden="true" />
+                                  Xem chi tiết
                                 </DropdownMenuItem>
-                              ) : null}
 
-                              {canDeactivate ? (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  {status === 'PUBLISHED' ? (
-                                    <DropdownMenuItem
-                                      disabled={isStatusChangePending}
-                                      onClick={() => requestStatusChange(ruleSet, 'INACTIVE')}
-                                    >
-                                      <Power className="size-4 text-rose-600" aria-hidden="true" />
-                                      Dừng hoạt động phiên bản
-                                    </DropdownMenuItem>
-                                  ) : status === 'DRAFT' ? (
-                                    <DropdownMenuItem
-                                      disabled={isStatusChangePending}
-                                      onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
-                                    >
-                                      <CheckCircle2
-                                        className="size-4 text-emerald-600"
-                                        aria-hidden="true"
-                                      />
-                                      Công bố phiên bản
-                                    </DropdownMenuItem>
-                                  ) : (
-                                    <DropdownMenuItem
-                                      disabled={isStatusChangePending}
-                                      onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
-                                    >
-                                      <RotateCcw
-                                        className="size-4 text-emerald-600"
-                                        aria-hidden="true"
-                                      />
-                                      Kích hoạt lại phiên bản
-                                    </DropdownMenuItem>
-                                  )}
-                                </>
-                              ) : null}
-
-                              {latestVersion &&
-                              ruleSet.isManageable !== false &&
-                              (canDelete || ruleSet.isManageable) ? (
-                                <>
-                                  <DropdownMenuSeparator />
+                                {ruleSet.isManageable !== false &&
+                                (canManage || ruleSet.isManageable) ? (
                                   <DropdownMenuItem
-                                    destructive
-                                    render={<button type="button" />}
-                                    aria-label={`Xóa vĩnh viễn phiên bản ${latestVersion.versionNumber}`}
-                                    disabled={deleteVersionMutation.isPending}
-                                    onClick={() =>
-                                      setDeleteVersionConfirm({ ruleSet, version: latestVersion })
-                                    }
+                                    onClick={() => {
+                                      if (needsNewVersionToEdit) {
+                                        setCloneConfirm({ ruleSet, versionId: latestVersion?.id });
+                                      } else {
+                                        onManage(ruleSet.id, latestVersion?.id);
+                                      }
+                                    }}
                                   >
-                                    <Trash2 className="size-4" aria-hidden="true" />
-                                    Xóa vĩnh viễn
+                                    <Pencil className="size-4" aria-hidden="true" />
+                                    Chỉnh sửa
                                   </DropdownMenuItem>
-                                </>
-                              ) : null}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                                ) : null}
+
+                                {canDeactivate ? (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    {status === 'PUBLISHED' ? (
+                                      <DropdownMenuItem
+                                        disabled={isStatusChangePending}
+                                        onClick={() => requestStatusChange(ruleSet, 'INACTIVE')}
+                                      >
+                                        <Power
+                                          className="size-4 text-rose-600"
+                                          aria-hidden="true"
+                                        />
+                                        Dừng hoạt động phiên bản
+                                      </DropdownMenuItem>
+                                    ) : status === 'DRAFT' ? (
+                                      <DropdownMenuItem
+                                        disabled={isStatusChangePending}
+                                        onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
+                                      >
+                                        <CheckCircle2
+                                          className="size-4 text-emerald-600"
+                                          aria-hidden="true"
+                                        />
+                                        Công bố phiên bản
+                                      </DropdownMenuItem>
+                                    ) : (
+                                      <DropdownMenuItem
+                                        disabled={isStatusChangePending}
+                                        onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
+                                      >
+                                        <RotateCcw
+                                          className="size-4 text-emerald-600"
+                                          aria-hidden="true"
+                                        />
+                                        Kích hoạt lại phiên bản
+                                      </DropdownMenuItem>
+                                    )}
+                                  </>
+                                ) : null}
+
+                                {latestVersion &&
+                                ruleSet.isManageable !== false &&
+                                (canDelete || ruleSet.isManageable) ? (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      destructive
+                                      render={<button type="button" />}
+                                      aria-label={`Xóa vĩnh viễn phiên bản ${latestVersion.versionNumber}`}
+                                      disabled={deleteVersionMutation.isPending}
+                                      onClick={() =>
+                                        setDeleteVersionConfirm({ ruleSet, version: latestVersion })
+                                      }
+                                    >
+                                      <Trash2 className="size-4" aria-hidden="true" />
+                                      Xóa vĩnh viễn
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {pagination &&
+                    pagination.total > 0 &&
+                    Array.from({ length: visiblePageSize - sortedRuleSets.length }, (_, index) => (
+                      <tr key={`empty-row-${index}`} aria-hidden="true">
+                        <td colSpan={7} className="h-14 border-t border-slate-100" />
+                      </tr>
+                    ))}
+                </>
               )}
             </tbody>
           </table>
         </div>
 
         {/* Pagination Footer */}
-        {pagination && pagination.totalPages > 1 && (
+        {pagination && pagination.total > 0 && (
           <Pagination
             page={page}
             totalPages={pagination.totalPages}
+            totalItems={pagination.total}
             hasPreviousPage={pagination.hasPreviousPage}
             hasNextPage={pagination.hasNextPage}
             onPageChange={(newPage) => setPage(newPage)}
+            pageSize={visiblePageSize}
+            pageSizeOptions={pagination.total > 5 ? [5, 10] : [5]}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            itemLabel="bộ tiêu chí"
             variant="bordered"
           />
         )}

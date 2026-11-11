@@ -272,7 +272,7 @@ export function CopyCriteriaDialog({
                   )}
                 </select>
 
-                {sourcesPagination && sourcesPagination.totalPages > 1 ? (
+                {sourcesPagination && sourcesPagination.total > 0 ? (
                   <div className="text-fg-subtle mt-2 flex items-center justify-between text-[11px]">
                     <span>
                       Trang {sourcesPagination.page} / {sourcesPagination.totalPages} (
@@ -439,7 +439,7 @@ export function CopyCriteriaDialog({
                   })}
                 </div>
 
-                {criteriaPagination && criteriaPagination.totalPages > 1 ? (
+                {criteriaPagination && criteriaPagination.total > 0 ? (
                   <div className="border-line text-fg-subtle flex items-center justify-between border-t pt-3 text-xs">
                     <span>
                       Trang {criteriaPagination.page} / {criteriaPagination.totalPages} (

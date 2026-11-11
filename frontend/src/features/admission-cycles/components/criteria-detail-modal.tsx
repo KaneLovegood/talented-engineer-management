@@ -97,7 +97,7 @@ export function CriteriaDetailModal({
     return (
       <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
         <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">
-          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 text-[11px] font-semibold tracking-wider text-slate-500 uppercase backdrop-blur-xs">
+          <thead className="table-header-brand sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 text-[11px] font-semibold tracking-wider text-slate-500 uppercase backdrop-blur-xs">
             <tr>
               <th scope="col" className="w-12 px-3.5 py-3 text-center">
                 STT

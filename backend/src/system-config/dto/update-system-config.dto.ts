@@ -1,5 +1,78 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  Validate,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
+} from 'class-validator';
+
+const APPEARANCE_COLOR_KEYS = [
+  'primary',
+  'primaryForeground',
+  'primaryHover',
+  'primarySoft',
+  'secondary',
+  'secondaryForeground',
+  'background',
+  'surface',
+  'surfaceMuted',
+  'text',
+  'textMuted',
+  'border',
+  'tableHeader',
+  'tableHeaderText',
+  'tableRowHover',
+  'toastSuccessBackground',
+  'toastSuccessText',
+  'toastSuccessBorder',
+  'toastInfoBackground',
+  'toastInfoText',
+  'toastInfoBorder',
+  'toastWarningBackground',
+  'toastWarningText',
+  'toastWarningBorder',
+  'toastErrorBackground',
+  'toastErrorText',
+  'toastErrorBorder',
+] as const;
+const APPEARANCE_THEME_KEYS = new Set<string>([
+  ...APPEARANCE_COLOR_KEYS,
+  'fontFamily',
+  'baseFontSize',
+]);
+const isSupportedFontFamily = (value: unknown) =>
+  typeof value === 'string' && value.length <= 80 && /^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(value);
+
+@ValidatorConstraint({ name: 'isAppearanceTheme', async: false })
+class IsAppearanceThemeConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return false;
+    }
+    const theme = value as Record<string, unknown>;
+    return (
+      APPEARANCE_COLOR_KEYS.every(
+        (key) => typeof theme[key] === 'string' && /^#[\da-f]{6}$/i.test(theme[key] as string),
+      ) &&
+      isSupportedFontFamily(theme.fontFamily) &&
+      typeof theme.baseFontSize === 'number' &&
+      theme.baseFontSize >= 12 &&
+      theme.baseFontSize <= 20 &&
+      Object.keys(theme).every((key) => APPEARANCE_THEME_KEYS.has(key))
+    );
+  }
+
+  defaultMessage() {
+    return 'Appearance contains invalid colors, font settings, or unsupported fields.';
+  }
+}
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -12,6 +85,11 @@ const toOptionalNumber = ({ value }: { value: unknown }) => {
 };
 
 export class UpdateSystemConfigDto {
+  @IsOptional()
+  @IsObject()
+  @Validate(IsAppearanceThemeConstraint)
+  appearance?: Record<string, string | number>;
+
   @IsOptional()
   _id?: string;
 

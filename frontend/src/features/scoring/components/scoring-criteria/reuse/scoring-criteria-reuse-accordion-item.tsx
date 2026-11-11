@@ -229,7 +229,7 @@ export function ScoringCriteriaReuseAccordionItem({
                 />
 
                 {/* Phân trang danh sách tiêu chí */}
-                {criteriaPagination && criteriaPagination.totalPages > 1 ? (
+                {criteriaPagination && criteriaPagination.total > 0 ? (
                   <div className="border-line text-fg-subtle flex items-center justify-between border-t pt-3 text-xs">
                     <span>
                       Trang {criteriaPagination.page} / {criteriaPagination.totalPages} (

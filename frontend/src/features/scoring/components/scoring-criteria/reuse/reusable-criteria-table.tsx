@@ -294,7 +294,7 @@ export function ReusableCriteriaTable({
       <div className="border-line overflow-hidden rounded-xl border bg-white shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
-            <thead>
+            <thead className="table-header-brand">
               <tr className="border-line bg-surface-2/80 text-fg-subtle border-b text-[11px] font-bold tracking-wider whitespace-nowrap uppercase">
                 <th scope="col" className="w-12 px-3 py-2 text-center align-middle">
                   <input

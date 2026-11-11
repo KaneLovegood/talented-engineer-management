@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,10 @@ interface UserPermissionOverridesDialogProps {
   user: User;
 }
 
+function areSetsEqual(left: Set<string>, right: Set<string>) {
+  return left.size === right.size && [...left].every((value) => right.has(value));
+}
+
 export function UserPermissionOverridesDialog({
   onClose,
   user,
@@ -27,10 +32,12 @@ export function UserPermissionOverridesDialog({
   const catalogQuery = useQuery(permissionsCatalogQueryOptions());
   const roleQuery = useQuery(roleDetailQueryOptions(user.role));
   const [search, setSearch] = useState('');
-  const [grants, setGrants] = useState(
-    () => new Set([...(user.permissionGrants ?? []), ...(user.directPermissions ?? [])]),
-  );
-  const [revocations, setRevocations] = useState(() => new Set(user.permissionRevocations ?? []));
+  const [initialOverrides] = useState(() => ({
+    grants: new Set([...(user.permissionGrants ?? []), ...(user.directPermissions ?? [])]),
+    revocations: new Set(user.permissionRevocations ?? []),
+  }));
+  const [grants, setGrants] = useState(() => new Set(initialOverrides.grants));
+  const [revocations, setRevocations] = useState(() => new Set(initialOverrides.revocations));
 
   const basePermissions = useMemo(
     () => new Set(roleQuery.data?.permissions.map((permission) => permission.permissionCode) ?? []),
@@ -88,6 +95,9 @@ export function UserPermissionOverridesDialog({
 
   const isLoading = catalogQuery.isLoading || roleQuery.isLoading;
   const hasQueryError = catalogQuery.isError || roleQuery.isError;
+  const isDirty =
+    !areSetsEqual(grants, initialOverrides.grants) ||
+    !areSetsEqual(revocations, initialOverrides.revocations);
 
   return (
     <div
@@ -97,14 +107,19 @@ export function UserPermissionOverridesDialog({
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/40 p-4"
     >
       <section className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <header className="border-b border-slate-200 px-5 py-4">
-          <h2 id="user-permissions-title" className="text-lg font-semibold text-slate-900">
-            Quyền riêng của tài khoản
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Quyền nền từ vai trò <strong>{roleQuery.data?.name ?? user.role}</strong>. Có thể cấp
-            thêm hoặc thu hồi quyền riêng cho {user.name}.
-          </p>
+        <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 id="user-permissions-title" className="text-lg font-semibold text-slate-900">
+              Quyền riêng của tài khoản
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Quyền nền từ vai trò <strong>{roleQuery.data?.name ?? user.role}</strong>. Có thể cấp
+              thêm hoặc thu hồi quyền riêng cho {user.name}.
+            </p>
+          </div>
+          <Button type="button" variant="ghost" size="icon" aria-label="Đóng" onClick={onClose}>
+            <X aria-hidden="true" />
+          </Button>
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
           <input
@@ -159,18 +174,20 @@ export function UserPermissionOverridesDialog({
             </ul>
           ) : null}
         </div>
-        <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            disabled={isLoading || hasQueryError || saveMutation.isPending}
-            onClick={() => saveMutation.mutate()}
-          >
-            {saveMutation.isPending ? 'Đang lưu…' : 'Lưu quyền'}
-          </Button>
-        </footer>
+        {isDirty && (
+          <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              disabled={isLoading || hasQueryError || saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+            >
+              {saveMutation.isPending ? 'Đang lưu…' : 'Lưu quyền'}
+            </Button>
+          </footer>
+        )}
       </section>
     </div>
   );

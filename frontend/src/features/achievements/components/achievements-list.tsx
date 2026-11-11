@@ -120,7 +120,7 @@ export function AchievementsList(props: ListProps) {
         >
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
-              <thead>
+              <thead className="table-header-brand">
                 <tr className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap uppercase">
                   <th scope="col" className="w-12 px-3.5 py-3 text-center whitespace-nowrap">
                     #
@@ -232,7 +232,7 @@ export function AchievementsList(props: ListProps) {
       >
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
-            <thead>
+            <thead className="table-header-brand">
               <tr className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap uppercase">
                 <th scope="col" className="w-12 px-3.5 py-3 text-center whitespace-nowrap">
                   #

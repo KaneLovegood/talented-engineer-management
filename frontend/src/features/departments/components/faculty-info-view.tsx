@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Edit2, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Edit2, Eye, Plus, Search, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -17,6 +17,7 @@ import {
   majorsQueryOptions,
 } from '../hooks/departments.queries';
 import type { Faculty } from '../types/departments.types';
+import { FacultyDetailView } from './faculty-detail-view';
 import { FacultyModal } from './faculty-modal';
 
 interface FacultyInfoViewProps {
@@ -39,6 +40,7 @@ export function FacultyInfoView({
   const qc = queryClient ?? hookQueryClient;
 
   const [search, setSearch] = useState('');
+  const [selectedFaculty, setSelectedFaculty] = useState<Faculty | null>(null);
   const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
   const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
   const [deletingFaculty, setDeletingFaculty] = useState<Faculty | null>(null);
@@ -49,8 +51,6 @@ export function FacultyInfoView({
 
   const majorsQuery = useQuery(majorsQueryOptions());
   const majors = majorsQuery.data ?? [];
-  const hasActions = canManage || canManageMajors;
-
   // Filter faculties by scope and search
   const filteredFaculties = useMemo(() => {
     let list = faculties;
@@ -72,6 +72,17 @@ export function FacultyInfoView({
     }
     return map;
   }, [majors]);
+
+  if (selectedFaculty) {
+    return (
+      <section className="space-y-4">
+        <Button variant="ghost" size="sm" onClick={() => setSelectedFaculty(null)}>
+          <ArrowLeft className="mr-1 size-4" /> Danh sách khoa
+        </Button>
+        <FacultyDetailView faculty={selectedFaculty} />
+      </section>
+    );
+  }
 
   const handleDeleteFaculty = async () => {
     if (!deletingFaculty) {
@@ -127,22 +138,22 @@ export function FacultyInfoView({
             aria-busy={facultiesQuery.isFetching}
             className="w-full min-w-[700px] border-collapse text-left text-xs sm:text-sm"
           >
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+            <thead className="table-header-brand border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <tr>
                 <th className="w-14 px-4 py-3.5 text-center">STT</th>
                 <th className="w-28 px-4 py-3.5">Mã Khoa</th>
                 <th className="px-4 py-3.5">Tên Khoa</th>
                 <th className="w-36 px-4 py-3.5 text-center">Số Ngành</th>
-                {hasActions && <th className="w-52 px-4 py-3.5 text-center">Thao tác</th>}
+                <th className="w-64 px-4 py-3.5 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {facultiesQuery.isLoading ? (
-                <TableRowsSkeleton columns={hasActions ? 5 : 4} rows={5} />
+                <TableRowsSkeleton columns={5} rows={5} />
               ) : filteredFaculties.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={hasActions ? 5 : 4}
+                    colSpan={5}
                     className="py-12 text-center text-xs text-slate-500 dark:text-slate-400"
                   >
                     Không tìm thấy khoa nào phù hợp
@@ -170,47 +181,52 @@ export function FacultyInfoView({
                           {majorCount} ngành
                         </span>
                       </td>
-                      {hasActions && (
-                        <td className="px-4 py-3.5 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
-                            {(canManage || canManageMajors) && (
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => {
-                                  setEditingFaculty(faculty);
-                                  setIsFacultyModalOpen(true);
-                                }}
-                                className="h-7 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                                title={
-                                  canManage ? 'Chỉnh sửa khoa và ngành' : 'Xem và quản lý ngành'
-                                }
-                              >
-                                {canManage ? (
-                                  <Edit2 className="size-3.5" />
-                                ) : (
-                                  <Search className="size-3.5" />
-                                )}
-                                <span className="ml-1 text-[11px]">
-                                  {canManage ? 'Sửa' : 'Ngành'}
-                                </span>
-                              </Button>
-                            )}
-                            {canManage && (
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => setDeletingFaculty(faculty)}
-                                className="h-7 px-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
-                                title="Xóa khoa"
-                              >
-                                <Trash2 className="size-3.5" />
-                                <span className="ml-1 text-[11px]">Xóa</span>
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      )}
+                      <td className="px-4 py-3.5 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => setSelectedFaculty(faculty)}
+                            className="h-7 px-2 text-blue-800 hover:bg-blue-50"
+                          >
+                            <Eye className="size-3.5" />
+                            <span className="ml-1 text-[11px]">Chi tiết</span>
+                          </Button>
+                          {(canManage || canManageMajors) && (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => {
+                                setEditingFaculty(faculty);
+                                setIsFacultyModalOpen(true);
+                              }}
+                              className="h-7 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                              title={canManage ? 'Chỉnh sửa khoa và ngành' : 'Xem và quản lý ngành'}
+                            >
+                              {canManage ? (
+                                <Edit2 className="size-3.5" />
+                              ) : (
+                                <Search className="size-3.5" />
+                              )}
+                              <span className="ml-1 text-[11px]">
+                                {canManage ? 'Sửa' : 'Ngành'}
+                              </span>
+                            </Button>
+                          )}
+                          {canManage && (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => setDeletingFaculty(faculty)}
+                              className="h-7 px-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
+                              title="Xóa khoa"
+                            >
+                              <Trash2 className="size-3.5" />
+                              <span className="ml-1 text-[11px]">Xóa</span>
+                            </Button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })

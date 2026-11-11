@@ -115,7 +115,7 @@ export function ApplicationsTable({
         )}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
+            <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
               <tr>
                 <th scope="col" className="w-14 px-3 py-3.5 text-center">
                   STT

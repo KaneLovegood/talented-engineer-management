@@ -148,7 +148,7 @@ export function MajorStudentsTable({
           aria-busy={isFetching}
           className="w-full min-w-[900px] border-collapse text-left text-xs sm:text-sm"
         >
-          <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+          <thead className="table-header-brand border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
             <tr>
               <th className="w-12 px-4 py-3.5 text-center">STT</th>
               <th
@@ -294,7 +294,7 @@ export function MajorStudentsTable({
           totalItems={pagination.total}
           itemLabel="sinh viên"
           pageSize={pageSize}
-          pageSizeOptions={[10, 20, 50]}
+          pageSizeOptions={[5, 10]}
           onPageSizeChange={onPageSizeChange}
           onPageChange={onPageChange}
           className="border-t border-slate-100 px-4 py-3 dark:border-slate-800"

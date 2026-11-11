@@ -218,7 +218,7 @@ export function NotificationsListView() {
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1440px] px-3 pt-16 sm:px-4 lg:px-6">
         <div className="space-y-6">
           <PageHeader
             icon={Bell}
@@ -367,7 +367,7 @@ export function NotificationsListView() {
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-slate-200">
                 {filteredNotifications.map((notif) => (
                   <NotificationListItem
                     key={notif.id}
