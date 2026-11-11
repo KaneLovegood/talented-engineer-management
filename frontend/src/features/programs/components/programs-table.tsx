@@ -121,7 +121,7 @@ export function ProgramsTable({
           aria-busy={isFetching}
           className="w-full min-w-[960px] border-collapse text-left text-sm"
         >
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase">
             <tr>
               <th scope="col" className="w-12 px-4 py-3.5 text-center">
                 STT
@@ -430,14 +430,14 @@ export function ProgramsTable({
       </div>
 
       {/* Pagination Footer */}
-      {totalPages > 1 && (
+      {
         <Pagination
           page={page}
           totalPages={totalPages}
           onPageChange={onPageChange}
           variant="bordered"
         />
-      )}
+      }
     </div>
   );
 }

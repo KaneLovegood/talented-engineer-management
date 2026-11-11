@@ -196,7 +196,7 @@ export function StudentMyClassView() {
             </section>
 
             {/* Pagination */}
-            {pagination && pagination.totalPages > 1 ? (
+            {pagination && pagination.total > 0 ? (
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <p>
                   Trang {pagination.page} / {pagination.totalPages} • {pagination.total} thành viên

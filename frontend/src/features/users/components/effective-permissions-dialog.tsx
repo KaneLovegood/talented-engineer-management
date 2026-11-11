@@ -260,7 +260,7 @@ export function EffectivePermissionsDialog({
 
             <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
               <table className="w-full border-collapse text-left text-xs">
-                <thead>
+                <thead className="table-header-brand">
                   <tr className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-600 uppercase">
                     <th className="px-4 py-2.5">Tài nguyên / Quyền hạn</th>
                     <th className="px-3 py-2.5">Hành động</th>

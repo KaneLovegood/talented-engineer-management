@@ -128,7 +128,7 @@ export function MatrixEditor({
       {numericField && optionField && (
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="table-header-brand bg-slate-50 text-slate-600">
               <tr>
                 <th scope="col" className="p-3">
                   {optionField.label}
@@ -189,7 +189,7 @@ export function MatrixEditor({
       {secondaryField && cols.length > 0 && !(numericField && optionField) && (
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="table-header-brand bg-slate-50 text-slate-600">
               <tr>
                 <th className="sticky left-0 border-r border-b border-slate-200 bg-slate-50 p-2 font-semibold">
                   {primaryField.label} \ {secondaryField.label}

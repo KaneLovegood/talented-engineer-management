@@ -666,7 +666,7 @@ export function CriteriaAppraisalTableView({
         >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-700">
-              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+              <thead className="table-header-brand border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                 <tr>
                   <th scope="col" className="w-10 px-3 py-2.5 text-center">
                     #
@@ -996,7 +996,7 @@ export function CriteriaAppraisalTableView({
                     aria-label="Số bản ghi trên mỗi trang"
                     className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-8 cursor-pointer rounded-lg border px-2 text-xs font-medium shadow-2xs transition outline-none focus:ring-2"
                   >
-                    {[10, 20, 50].map((opt) => (
+                    {[5, 10].map((opt) => (
                       <option key={opt} value={opt}>
                         {opt} / trang
                       </option>

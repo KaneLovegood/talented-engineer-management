@@ -178,7 +178,7 @@ export function CycleApplicationsTable({
             trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
         <div className="max-h-[62vh] overflow-auto">
           <table className="w-full min-w-[880px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
+            <thead className="table-header-brand sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
               <tr>
                 <th scope="col" className="w-12 px-2.5 py-3 text-center">
                   STT
@@ -367,7 +367,7 @@ export function CycleApplicationsTable({
           totalItems={tabTotal}
           itemLabel="hồ sơ"
           pageSize={effectivePageSize}
-          pageSizeOptions={[10, 20, 50]}
+          pageSizeOptions={[5, 10]}
           onPageSizeChange={onPageSizeChange}
           onPageChange={onPageChange}
           className="border-t border-slate-100 bg-slate-50/50 px-4 py-3"

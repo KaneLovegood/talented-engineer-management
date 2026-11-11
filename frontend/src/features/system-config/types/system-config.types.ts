@@ -1,3 +1,6 @@
+import { DEFAULT_APPEARANCE_THEME } from '../lib/appearance-theme';
+import type { AppearanceTheme } from './appearance-theme.types';
+
 export interface SystemConfig {
   id?: string;
   // System Info & Academic Institution
@@ -46,6 +49,7 @@ export interface SystemConfig {
   // User Guides (Markdown)
   studentGuide: string;
   staffGuide: string;
+  appearance: AppearanceTheme;
 
   // SMTP Email Server Config
   smtpHost?: string;
@@ -149,6 +153,8 @@ Tài liệu hướng dẫn nghiệp vụ dành cho Cán bộ Quản trị, Trư�
 
 ## 5. Quản trị phân quyền
 - Truy cập **"Cấu hình vai trò"** để phân bổ quyền hạn chi tiết theo vai trò hoặc theo đơn vị Khoa/Bộ môn.`,
+
+  appearance: DEFAULT_APPEARANCE_THEME,
 
   smtpHost: '',
   smtpPort: 587,

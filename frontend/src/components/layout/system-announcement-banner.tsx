@@ -35,7 +35,7 @@ export function SystemAnnouncementBanner() {
   return (
     <aside
       aria-label="Thông báo hệ thống"
-      className="fixed inset-x-0 top-16 z-20 flex flex-col transition-[padding-left] duration-200 lg:pl-(--sidebar-width)"
+      className="relative z-20 flex flex-col transition-[padding-left] duration-200 lg:pl-(--sidebar-width)"
     >
       {/* Maintenance Mode Notice */}
       {showMaintenance && (

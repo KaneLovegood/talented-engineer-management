@@ -181,7 +181,7 @@ export function CriterionScoringSummary({
                       {/* Khung cuộn bảng tra 2 chiều (nếu dài/rộng quá thì cho scroll cả 2 chiều) */}
                       <div className="max-h-[360px] overflow-auto">
                         <table className="w-full border-collapse text-left text-xs">
-                          <thead>
+                          <thead className="table-header-brand">
                             <tr className="border-line bg-surface-2 text-fg-subtle border-b text-[11px] font-bold tracking-wider uppercase">
                               {/* Ô tiêu đề góc trên cùng bên trái */}
                               <th
@@ -246,7 +246,7 @@ export function CriterionScoringSummary({
               {group.method === 'TIERS' && (
                 <div className="overflow-hidden">
                   <table className="w-full border-collapse text-left text-xs">
-                    <thead>
+                    <thead className="table-header-brand">
                       <tr className="border-line bg-surface-2/40 text-fg-subtle border-b text-[11px] font-bold tracking-wider uppercase">
                         <th scope="col" className="px-4 py-2 font-semibold">
                           Mốc điều kiện xét duyệt ({getFieldLabel(group.fieldKey)})

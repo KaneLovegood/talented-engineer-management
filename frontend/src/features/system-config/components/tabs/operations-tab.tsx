@@ -3,6 +3,8 @@
 import { AlertTriangle, Bell, HardDrive, ShieldAlert } from 'lucide-react';
 import React from 'react';
 
+import { Switch } from '@/components/ui/switch';
+
 import type { SystemConfig } from '../../types/system-config.types';
 
 interface OperationsTabProps {
@@ -154,15 +156,12 @@ export function OperationsTab({ formState, onChange }: OperationsTabProps) {
             </div>
           </div>
 
-          <label className="relative ml-4 inline-flex shrink-0 cursor-pointer items-center">
-            <input
-              type="checkbox"
-              checked={Boolean(formState.maintenanceMode)}
-              onChange={(e) => onChange('maintenanceMode', e.target.checked)}
-              className="peer sr-only"
-            />
-            <div className="peer h-6 w-11 rounded-full bg-slate-200 peer-checked:bg-rose-500 peer-focus:outline-none after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-all after:content-[''] peer-checked:after:translate-x-full" />
-          </label>
+          <Switch
+            checked={Boolean(formState.maintenanceMode)}
+            onCheckedChange={(checked) => onChange('maintenanceMode', checked)}
+            aria-label="Bật hoặc tắt chế độ bảo trì"
+            className="ml-4"
+          />
         </div>
 
         {formState.maintenanceMode && (

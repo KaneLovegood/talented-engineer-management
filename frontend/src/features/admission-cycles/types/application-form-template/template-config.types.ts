@@ -1,6 +1,9 @@
+import type { StudyPlanTemplateConfig } from '@/features/achievements/types/study-plan-template.types';
+
 import type { CanvasDocumentBlock } from './canvas-block.types';
 
 export interface ApplicationFormTemplateConfig {
+  studyPlanTemplate?: StudyPlanTemplateConfig;
   blocks?: CanvasDocumentBlock[];
   header: {
     appendixText: string;

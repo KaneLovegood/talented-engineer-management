@@ -15,13 +15,13 @@ export interface TemplateScopeChoice {
 const TYPE_LABELS: Record<TemplateLibraryType, string> = {
   CRITERIA: 'Mẫu tiêu chí đánh giá',
   ADMISSION_FORM: 'Mẫu đơn xét tuyển',
-  STUDENT_DECLARATION: 'Mẫu khai báo của sinh viên',
+  STUDENT_DECLARATION: 'Mẫu kế hoạch học tập',
 };
 
 const TYPE_DESCRIPTIONS: Record<TemplateLibraryType, string> = {
   CRITERIA: 'Bộ tiêu chí, thang điểm và cấu hình đánh giá.',
   ADMISSION_FORM: 'Bố cục và nội dung đơn dùng trong hồ sơ xét tuyển.',
-  STUDENT_DECLARATION: 'Các trường thông tin và minh chứng sinh viên cần khai.',
+  STUDENT_DECLARATION: 'Bố cục và nội dung kế hoạch học tập sinh viên sẽ hoàn thiện.',
 };
 
 const TYPE_KEYS = Object.keys(TYPE_LABELS) as TemplateLibraryType[];

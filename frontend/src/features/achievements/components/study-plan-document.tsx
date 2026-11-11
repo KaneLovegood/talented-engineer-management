@@ -3,6 +3,10 @@
 import React from 'react';
 
 import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
+import {
+  DEFAULT_STUDY_PLAN_TEMPLATE,
+  type StudyPlanTemplateConfig,
+} from '@/features/achievements/types/study-plan-template.types';
 import { formatStudyPlanTimeRange } from '@/features/achievements/utils/study-plan-date';
 
 interface StudyPlanDocumentProps {
@@ -13,6 +17,32 @@ interface StudyPlanDocumentProps {
   defaultProgramName?: string;
   defaultAcademicYear?: string;
   defaultCohortCode?: string;
+  editable?: boolean;
+  onTemplateConfigChange?: (config: StudyPlanTemplateConfig) => void;
+}
+
+function TemplateText({
+  value,
+  editable,
+  onCommit,
+}: {
+  value: string;
+  editable: boolean;
+  onCommit: (value: string) => void;
+}) {
+  if (!editable) {
+    return <>{value}</>;
+  }
+  return (
+    <span
+      contentEditable
+      suppressContentEditableWarning
+      onBlur={(event) => onCommit(event.currentTarget.textContent ?? '')}
+      className="rounded-sm outline-none hover:bg-blue-50 focus:bg-blue-50 focus:ring-1 focus:ring-blue-400"
+    >
+      {value}
+    </span>
+  );
 }
 
 export function StudyPlanDocument({
@@ -23,12 +53,22 @@ export function StudyPlanDocument({
   defaultProgramName = '',
   defaultAcademicYear = '',
   defaultCohortCode = '',
+  editable = false,
+  onTemplateConfigChange,
 }: StudyPlanDocumentProps) {
   const programName = studyPlan?.programName || defaultProgramName || 'Chương trình KSTN';
   const academicYear = studyPlan?.academicYear || defaultAcademicYear || '';
   const cohortCode = studyPlan?.cohortCode || defaultCohortCode || '';
   const items = studyPlan?.items || [];
   const studyGoals = studyPlan?.studyGoals?.trim();
+  const template = studyPlan?.templateConfig ?? DEFAULT_STUDY_PLAN_TEMPLATE;
+  const templateText = (key: keyof StudyPlanTemplateConfig) => (
+    <TemplateText
+      value={template[key]}
+      editable={editable}
+      onCommit={(value) => onTemplateConfigChange?.({ ...template, [key]: value })}
+    />
+  );
 
   const dateObj = submittedAt ? new Date(submittedAt) : new Date();
   const day = String(dateObj.getDate()).padStart(2, '0');
@@ -58,18 +98,18 @@ export function StudyPlanDocument({
       {/* Tiêu đề văn bản */}
       <div className="mt-4 text-center">
         <h2 className="text-base font-bold tracking-tight text-slate-900 uppercase sm:text-lg">
-          BẢN KẾ HOẠCH HỌC TẬP
+          {templateText('documentTitle')}
         </h2>
-        <p className="mt-1 text-xs text-slate-500 italic">
-          (Đính kèm Đơn xin xét tuyển chương trình Kỹ sư Tài năng)
-        </p>
+        <p className="mt-1 text-xs text-slate-500 italic">{templateText('documentSubtitle')}</p>
       </div>
 
       {/* Thông tin chung dạng văn bản có đường chấm dotted */}
       <div className="mt-5 space-y-3 text-xs text-slate-800">
         {/* Chương trình */}
         <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 font-medium text-slate-600">Chương trình đào tạo:</span>
+          <span className="shrink-0 font-medium text-slate-600">
+            {templateText('programLabel')}
+          </span>
           <strong className="font-semibold text-slate-900">{programName}</strong>
           <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
         </div>
@@ -77,12 +117,16 @@ export function StudyPlanDocument({
         {/* Năm học & Niên khóa */}
         <div className="grid grid-cols-1 items-baseline gap-3 sm:grid-cols-12">
           <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">Năm học:</span>
+            <span className="shrink-0 font-medium text-slate-600">
+              {templateText('academicYearLabel')}
+            </span>
             <strong className="font-semibold text-slate-900">{academicYear || '—'}</strong>
             <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
           </div>
           <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">Khóa học / Niên khóa:</span>
+            <span className="shrink-0 font-medium text-slate-600">
+              {templateText('cohortLabel')}
+            </span>
             <strong className="font-semibold text-slate-900">{cohortCode || '—'}</strong>
             <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
           </div>
@@ -92,12 +136,16 @@ export function StudyPlanDocument({
         {(studentName || studentCode) && (
           <div className="grid grid-cols-1 items-baseline gap-3 sm:grid-cols-12">
             <div className="flex items-baseline gap-1.5 sm:col-span-7">
-              <span className="shrink-0 font-medium text-slate-600">Sinh viên lập kế hoạch:</span>
+              <span className="shrink-0 font-medium text-slate-600">
+                {templateText('studentNameLabel')}
+              </span>
               <strong className="font-semibold text-slate-900">{studentName || '—'}</strong>
               <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
             </div>
             <div className="flex items-baseline gap-1.5 sm:col-span-5">
-              <span className="shrink-0 font-medium text-slate-600">MSSV:</span>
+              <span className="shrink-0 font-medium text-slate-600">
+                {templateText('studentCodeLabel')}
+              </span>
               <strong className="font-mono font-semibold text-slate-900">
                 {studentCode || '—'}
               </strong>
@@ -109,9 +157,7 @@ export function StudyPlanDocument({
         {/* Mục tiêu học thuật chung */}
         <div className="pt-2">
           <div className="mb-1.5 flex items-baseline gap-1.5">
-            <span className="font-semibold text-slate-800">
-              1. Mục tiêu học thuật & định hướng phát triển (tùy chọn):
-            </span>
+            <span className="font-semibold text-slate-800">{templateText('goalsHeading')}</span>
           </div>
           <div className="min-h-[44px] rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed whitespace-pre-line text-slate-800">
             {studyGoals || '—'}
@@ -123,7 +169,7 @@ export function StudyPlanDocument({
       <div className="mt-5">
         <div className="mb-2">
           <span className="text-xs font-semibold text-slate-800">
-            2. Kế hoạch học tập chi tiết theo từng giai đoạn / học kỳ:
+            {templateText('planHeading')}
           </span>
         </div>
 
@@ -133,12 +179,14 @@ export function StudyPlanDocument({
               <tr className="bg-slate-100 text-center font-bold text-slate-800">
                 <th className="w-10 border border-slate-400 p-2 text-center">STT</th>
                 <th className="min-w-[170px] border border-slate-400 p-2 text-center whitespace-nowrap">
-                  Thời gian thực hiện
+                  {templateText('dateColumnLabel')}
                 </th>
                 <th className="border border-slate-400 p-2 text-center">
-                  Kế hoạch / Nội dung học tập
+                  {templateText('planColumnLabel')}
                 </th>
-                <th className="w-48 border border-slate-400 p-2 text-center">Kết quả dự kiến</th>
+                <th className="w-48 border border-slate-400 p-2 text-center">
+                  {templateText('outcomeColumnLabel')}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -181,18 +229,15 @@ export function StudyPlanDocument({
 
       {/* Cam kết & Chữ ký Người lập kế hoạch */}
       <div className="mt-6 border-t border-slate-300 pt-4">
-        <p className="text-xs text-slate-700 italic">
-          Tôi xin cam kết sẽ chủ động thực hiện đúng kế hoạch học tập đã đăng ký nếu được trúng
-          tuyển vào chương trình Kỹ sư Tài năng.
-        </p>
+        <p className="text-xs text-slate-700 italic">{templateText('commitment')}</p>
 
         <div className="mt-5 flex justify-end">
           <div className="w-64 text-center text-xs leading-normal">
             <p className="text-slate-600 italic">
               Ngày {day} tháng {month} năm {year}
             </p>
-            <p className="mt-1 font-bold text-slate-900 uppercase">Người lập kế hoạch</p>
-            <p className="text-[10px] text-slate-500 italic">(Ký và ghi rõ họ tên)</p>
+            <p className="mt-1 font-bold text-slate-900 uppercase">{templateText('signerLabel')}</p>
+            <p className="text-[10px] text-slate-500 italic">{templateText('signerHint')}</p>
             <div className="h-10" />
             <p className="font-semibold text-slate-900">{studentName || '—'}</p>
           </div>

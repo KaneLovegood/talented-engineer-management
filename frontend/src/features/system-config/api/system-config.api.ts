@@ -5,6 +5,8 @@ import {
   type UpdateSystemConfigInput,
 } from '@/features/system-config/types/system-config.types';
 
+import { normalizeAppearanceTheme } from '../lib/appearance-theme';
+
 const STORAGE_KEY = 'kstn_system_config_v1';
 
 function withoutSecrets(
@@ -21,6 +23,7 @@ export function normalizeSystemConfig(raw: Partial<SystemConfig>): SystemConfig 
   };
   return {
     ...merged,
+    appearance: normalizeAppearanceTheme(merged.appearance),
     robotsIndexing:
       merged.robotsIndexing === true ||
       (typeof merged.robotsIndexing === 'string' &&

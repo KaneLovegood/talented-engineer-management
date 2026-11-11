@@ -269,7 +269,7 @@ export function ScoringCriteriaReuseView({
         )}
 
         {/* Phân trang danh sách bộ tiêu chí */}
-        {sourcesPagination && sourcesPagination.totalPages > 1 ? (
+        {sourcesPagination && sourcesPagination.total > 0 ? (
           <div className="border-line text-fg-subtle flex items-center justify-between border-t pt-4 text-xs">
             <span>
               Trang {sourcesPagination.page} / {sourcesPagination.totalPages} (

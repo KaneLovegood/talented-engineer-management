@@ -209,7 +209,7 @@ export function CoordinatorDelegationTable({
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+            <thead className="table-header-brand border-b border-slate-200/80 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
               <tr>
                 <th scope="col" className="min-w-[220px] px-5 py-3.5 whitespace-nowrap">
                   <button

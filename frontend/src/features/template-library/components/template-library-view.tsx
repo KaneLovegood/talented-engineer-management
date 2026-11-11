@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, BookOpen, Copy, FileText, Plus, RotateCcw, Search } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,6 @@ import { notification, notifyApiError } from '@/lib/notification';
 import {
   archiveTemplate,
   copyTemplate,
-  createTemplate,
   listTemplates,
   restoreTemplate,
 } from '../api/template-library.api';
@@ -26,17 +25,18 @@ import type {
   TemplateLibraryType,
 } from '../types/template-library.types';
 import { TemplateDialog, type TemplateScopeChoice } from './template-dialog';
+import { TemplateTypePicker } from './template-type-picker';
 
 const TYPE_LABELS: Record<TemplateLibraryType, string> = {
   CRITERIA: 'Mẫu tiêu chí đánh giá',
   ADMISSION_FORM: 'Mẫu đơn xét tuyển',
-  STUDENT_DECLARATION: 'Mẫu khai báo của sinh viên',
+  STUDENT_DECLARATION: 'Mẫu kế hoạch học tập',
 };
 
 const TYPE_DESCRIPTIONS: Record<TemplateLibraryType, string> = {
   CRITERIA: 'Bộ tiêu chí, thang điểm và cấu hình đánh giá.',
   ADMISSION_FORM: 'Bố cục và nội dung đơn dùng trong hồ sơ xét tuyển.',
-  STUDENT_DECLARATION: 'Các trường thông tin và minh chứng sinh viên cần khai.',
+  STUDENT_DECLARATION: 'Bố cục và nội dung kế hoạch học tập sinh viên sẽ hoàn thiện.',
 };
 
 const TYPE_KEYS = Object.keys(TYPE_LABELS) as TemplateLibraryType[];
@@ -77,18 +77,9 @@ function toScope(value: string, scopes: ScopeChoice[]): CopyTemplateLibraryInput
   };
 }
 
-function defaultContent(type: TemplateLibraryType): string {
-  if (type === 'CRITERIA') {
-    return '{\n  "criteria": []\n}';
-  }
-  if (type === 'ADMISSION_FORM') {
-    return '{\n  "blocks": []\n}';
-  }
-  return '{\n  "fields": []\n}';
-}
-
 export function TemplateLibraryView() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isSystemAdmin, canRead, canCreate, canUpdate } = useRbac();
   const initialType = searchParams.get('type');
@@ -103,11 +94,7 @@ export function TemplateLibraryView() {
   const [copying, setCopying] = useState<TemplateLibraryItem | null>(null);
   const [archiving, setArchiving] = useState<TemplateLibraryItem | null>(null);
   const [restoring, setRestoring] = useState<TemplateLibraryItem | null>(null);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
   const [selectedType, setSelectedType] = useState<TemplateLibraryType>('CRITERIA');
-  const [contentText, setContentText] = useState(defaultContent('CRITERIA'));
-  const [selectedScope, setSelectedScope] = useState('');
   const [copyName, setCopyName] = useState('');
   const [copyScope, setCopyScope] = useState('');
 
@@ -180,18 +167,6 @@ export function TemplateLibraryView() {
     });
   }, [activeType, search, templatesQuery.data]);
 
-  const createMutation = useMutation({
-    mutationFn: createTemplate,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['template-library'] });
-      notification.success('Đã tạo mẫu trong thư viện.');
-      setShowCreate(false);
-      setName('');
-      setDescription('');
-    },
-    onError: (error) => notifyApiError(error, { fallback: 'Không thể tạo mẫu.' }),
-  });
-
   const copyMutation = useMutation({
     mutationFn: ({ id, input }: { id: string; input: CopyTemplateLibraryInput }) =>
       copyTemplate(id, input),
@@ -225,38 +200,11 @@ export function TemplateLibraryView() {
 
   const canManage = canCreate('CRITERIA') && canUpdate('CRITERIA');
   const scopes = scopesQuery.data ?? [];
-  const selectedCreateScope = toScope(selectedScope, scopes);
   const selectedCopyScope = toScope(copyScope, scopes);
 
   const openCreate = () => {
     setSelectedType('CRITERIA');
-    setContentText(defaultContent('CRITERIA'));
-    setSelectedScope(scopes[0] ? scopeValue(scopes[0]) : '');
     setShowCreate(true);
-  };
-
-  const submitCreate = () => {
-    if (!name.trim() || !selectedCreateScope) {
-      return;
-    }
-    let content: Record<string, unknown>;
-    try {
-      const parsed = JSON.parse(contentText) as unknown;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('object required');
-      }
-      content = parsed as Record<string, unknown>;
-    } catch {
-      notification.error('Nội dung mẫu phải là JSON dạng object hợp lệ.');
-      return;
-    }
-    createMutation.mutate({
-      ...selectedCreateScope,
-      name: name.trim(),
-      description: description.trim(),
-      templateType: selectedType,
-      content,
-    });
   };
 
   const submitCopy = () => {
@@ -270,201 +218,188 @@ export function TemplateLibraryView() {
   };
 
   return (
-    <main className="bg-drive-bg min-h-dvh pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-6 lg:px-8">
-        <div className="space-y-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-[28px] sm:p-6 lg:p-8">
-          <PageHeader
-            icon={BookOpen}
-            title="Thư viện mẫu"
-            subtitle="Lưu, sao chép và chia sẻ biểu mẫu theo phạm vi toàn trường, khoa hoặc ngành."
-            actions={
-              canManage ? (
-                <Button
-                  type="button"
-                  variant="drive-primary"
-                  shape="pill"
-                  size="pill"
-                  onClick={openCreate}
-                >
-                  <Plus className="size-4" /> Tạo mẫu
-                </Button>
-              ) : null
-            }
-          />
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        <PageHeader
+          icon={BookOpen}
+          title="Thư viện mẫu"
+          subtitle="Lưu, sao chép và chia sẻ biểu mẫu theo phạm vi toàn trường, khoa hoặc ngành."
+          actions={
+            canManage ? (
+              <Button
+                type="button"
+                variant="drive-primary"
+                shape="pill"
+                size="pill"
+                onClick={openCreate}
+              >
+                <Plus className="size-4" /> Tạo mẫu
+              </Button>
+            ) : null
+          }
+        />
 
-          <DriveSurface as="section" className="space-y-4 shadow-2xs">
-            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Loại mẫu">
-              {TABS.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeType === tab.key}
-                  onClick={() => setActiveType(tab.key)}
-                  className={`min-h-10 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                    activeType === tab.key
-                      ? 'bg-drive-blue-container text-drive-blue-on-container'
-                      : 'text-drive-text-muted hover:bg-drive-card'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+        <DriveSurface as="section" className="space-y-4 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Loại mẫu">
+            {TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={activeType === tab.key}
+                onClick={() => setActiveType(tab.key)}
+                className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeType === tab.key
+                    ? 'bg-drive-blue-container text-drive-blue-on-container'
+                    : 'text-drive-text-muted hover:bg-drive-card'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-            <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <label className="focus-within:border-drive-blue focus-within:ring-drive-blue/15 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-300/80 bg-white px-3 shadow-2xs focus-within:ring-2">
-                <Search aria-hidden="true" className="text-drive-text-subtle size-4 shrink-0" />
-                <span className="sr-only">Tìm mẫu</span>
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Tìm theo tên hoặc mô tả..."
-                  className="text-drive-text-main placeholder:text-drive-text-subtle min-w-0 flex-1 bg-transparent text-sm outline-none"
-                />
-              </label>
-              <label className="text-drive-text-muted flex items-center gap-2 text-xs font-medium">
-                <input
-                  type="checkbox"
-                  checked={includeArchived}
-                  onChange={(event) => setIncludeArchived(event.target.checked)}
-                  className="accent-drive-blue size-4"
-                />
-                Hiện mẫu đã ẩn
-              </label>
-            </div>
-          </DriveSurface>
+          <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <label className="focus-within:border-drive-blue focus-within:ring-drive-blue/15 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-300/80 bg-white px-3 shadow-2xs focus-within:ring-2">
+              <Search aria-hidden="true" className="text-drive-text-subtle size-4 shrink-0" />
+              <span className="sr-only">Tìm mẫu</span>
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Tìm theo tên hoặc mô tả..."
+                className="text-drive-text-main placeholder:text-drive-text-subtle min-w-0 flex-1 bg-transparent text-sm outline-none"
+              />
+            </label>
+            <label className="text-drive-text-muted flex items-center gap-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={includeArchived}
+                onChange={(event) => setIncludeArchived(event.target.checked)}
+                className="accent-drive-blue size-4"
+              />
+              Hiện mẫu đã ẩn
+            </label>
+          </div>
+        </DriveSurface>
 
-          {templatesQuery.isPending ? (
-            <p role="status" className="text-drive-text-muted py-10 text-center text-sm">
-              Đang tải thư viện mẫu…
+        {templatesQuery.isPending ? (
+          <p role="status" className="text-drive-text-muted py-10 text-center text-sm">
+            Đang tải thư viện mẫu…
+          </p>
+        ) : templatesQuery.isError ? (
+          <div
+            role="alert"
+            className="bg-drive-surface rounded-2xl border border-slate-200/80 p-5 text-sm shadow-2xs"
+          >
+            Không thể tải thư viện mẫu. Hãy thử tải lại trang.
+          </div>
+        ) : visibleTemplates.length === 0 ? (
+          <div className="bg-drive-surface rounded-2xl border border-slate-200/80 px-5 py-14 text-center shadow-2xs">
+            <FileText aria-hidden="true" className="text-drive-blue mx-auto size-9" />
+            <h2 className="mt-3 text-base font-semibold">Chưa có mẫu phù hợp</h2>
+            <p className="text-drive-text-muted mx-auto mt-1 max-w-md text-sm">
+              {activeType === 'ALL'
+                ? 'Tạo mẫu đầu tiên và chọn phạm vi để chia sẻ với đúng đơn vị.'
+                : TYPE_DESCRIPTIONS[activeType]}
             </p>
-          ) : templatesQuery.isError ? (
-            <div
-              role="alert"
-              className="bg-drive-surface rounded-2xl border border-slate-200/80 p-5 text-sm shadow-2xs"
-            >
-              Không thể tải thư viện mẫu. Hãy thử tải lại trang.
-            </div>
-          ) : visibleTemplates.length === 0 ? (
-            <div className="bg-drive-surface rounded-2xl border border-slate-200/80 px-5 py-14 text-center shadow-2xs">
-              <FileText aria-hidden="true" className="text-drive-blue mx-auto size-9" />
-              <h2 className="mt-3 text-base font-semibold">Chưa có mẫu phù hợp</h2>
-              <p className="text-drive-text-muted mx-auto mt-1 max-w-md text-sm">
-                {activeType === 'ALL'
-                  ? 'Tạo mẫu đầu tiên và chọn phạm vi để chia sẻ với đúng đơn vị.'
-                  : TYPE_DESCRIPTIONS[activeType]}
-              </p>
-              {canManage && (
-                <Button
-                  type="button"
-                  className="mt-4"
-                  variant="drive-primary"
-                  shape="pill"
-                  size="pill"
-                  onClick={openCreate}
-                >
-                  <Plus className="size-4" /> Tạo mẫu
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {visibleTemplates.map((template) => (
-                <article
-                  key={template.id}
-                  className="group bg-drive-surface hover:bg-drive-card-hover rounded-2xl border border-slate-200/70 p-4 shadow-2xs transition hover:border-slate-300/80 hover:shadow-xs sm:p-5"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <span className="text-drive-blue text-[11px] font-semibold">
-                        {TYPE_LABELS[template.templateType]}
-                      </span>
-                      <h2 className="mt-1 truncate text-sm font-semibold">{template.name}</h2>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                        template.isActive
-                          ? 'border border-emerald-200/90 bg-emerald-50 text-emerald-800'
-                          : 'bg-drive-card text-drive-text-muted border border-slate-200'
-                      }`}
-                    >
-                      {template.isActive ? 'Đang dùng' : 'Đã ẩn'}
+            {canManage && (
+              <Button
+                type="button"
+                className="mt-4"
+                variant="drive-primary"
+                shape="pill"
+                size="pill"
+                onClick={openCreate}
+              >
+                <Plus className="size-4" /> Tạo mẫu
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {visibleTemplates.map((template) => (
+              <article
+                key={template.id}
+                className="group bg-drive-surface hover:bg-drive-card-hover rounded-2xl border border-slate-200/70 p-4 shadow-2xs transition hover:border-slate-300/80 hover:shadow-xs sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-drive-blue text-[11px] font-semibold">
+                      {TYPE_LABELS[template.templateType]}
                     </span>
+                    <h2 className="mt-1 truncate text-sm font-semibold">{template.name}</h2>
                   </div>
-                  <p className="text-drive-text-muted mt-2 line-clamp-2 min-h-10 text-xs">
-                    {template.description || TYPE_DESCRIPTIONS[template.templateType]}
-                  </p>
-                  <div className="text-drive-text-subtle mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px]">
-                    <span>{scopeLabel(template)}</span>
-                    <span>{new Date(template.updatedAt).toLocaleDateString('vi-VN')}</span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {canManage && scopes.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="drive-outline"
-                        shape="pill"
-                        size="pill-sm"
-                        onClick={() => {
-                          setCopying(template);
-                          setCopyName(`${template.name} (bản sao)`);
-                          setCopyScope(scopes[0] ? scopeValue(scopes[0]) : '');
-                        }}
-                      >
-                        <Copy className="size-3.5" /> Sao chép
-                      </Button>
-                    )}
-                    {canManage && template.isActive && (
-                      <Button
-                        type="button"
-                        variant="drive-ghost"
-                        shape="pill"
-                        size="pill-sm"
-                        onClick={() => setArchiving(template)}
-                      >
-                        <Archive className="size-3.5" /> Ẩn mẫu
-                      </Button>
-                    )}
-                    {canManage && !template.isActive && (
-                      <Button
-                        type="button"
-                        variant="drive-outline"
-                        shape="pill"
-                        size="pill-sm"
-                        onClick={() => setRestoring(template)}
-                      >
-                        <RotateCcw className="size-3.5" /> Khôi phục
-                      </Button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      template.isActive
+                        ? 'border border-emerald-200/90 bg-emerald-50 text-emerald-800'
+                        : 'bg-drive-card text-drive-text-muted border border-slate-200'
+                    }`}
+                  >
+                    {template.isActive ? 'Đang dùng' : 'Đã ẩn'}
+                  </span>
+                </div>
+                <p className="text-drive-text-muted mt-2 line-clamp-2 min-h-10 text-xs">
+                  {template.description || TYPE_DESCRIPTIONS[template.templateType]}
+                </p>
+                <div className="text-drive-text-subtle mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px]">
+                  <span>{scopeLabel(template)}</span>
+                  <span>{new Date(template.updatedAt).toLocaleDateString('vi-VN')}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {canManage && scopes.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="drive-outline"
+                      shape="pill"
+                      size="pill-sm"
+                      onClick={() => {
+                        setCopying(template);
+                        setCopyName(`${template.name} (bản sao)`);
+                        setCopyScope('');
+                      }}
+                    >
+                      <Copy className="size-3.5" /> Sao chép
+                    </Button>
+                  )}
+                  {canManage && template.isActive && (
+                    <Button
+                      type="button"
+                      variant="drive-ghost"
+                      shape="pill"
+                      size="pill-sm"
+                      onClick={() => setArchiving(template)}
+                    >
+                      <Archive className="size-3.5" /> Ẩn mẫu
+                    </Button>
+                  )}
+                  {canManage && !template.isActive && (
+                    <Button
+                      type="button"
+                      variant="drive-outline"
+                      shape="pill"
+                      size="pill-sm"
+                      onClick={() => setRestoring(template)}
+                    >
+                      <RotateCcw className="size-3.5" /> Khôi phục
+                    </Button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
 
       {showCreate && (
-        <TemplateDialog
-          title="Tạo mẫu mới"
-          name={name}
-          description={description}
-          selectedType={selectedType}
-          contentText={contentText}
-          selectedScope={selectedScope}
-          scopes={scopes}
-          busy={createMutation.isPending}
-          onNameChange={setName}
-          onDescriptionChange={setDescription}
-          onTypeChange={(type) => {
-            setSelectedType(type);
-            setContentText(defaultContent(type));
-          }}
-          onContentChange={setContentText}
-          onScopeChange={setSelectedScope}
+        <TemplateTypePicker
+          selected={selectedType}
+          onSelect={setSelectedType}
           onClose={() => setShowCreate(false)}
-          onSubmit={submitCreate}
+          onContinue={() => {
+            setShowCreate(false);
+            router.push(`/dashboard/templates/new?type=${selectedType}`);
+          }}
         />
       )}
 

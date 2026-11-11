@@ -131,7 +131,7 @@ export function StudentDashboardTable({
           <div className="border-line bg-surface hidden overflow-hidden rounded-2xl border shadow-xs md:block">
             <div className="max-h-[360px] scrollbar-thin overflow-auto">
               <table className="w-full min-w-[640px] text-left text-xs">
-                <thead className="border-line bg-surface-2 text-fg-muted sticky top-0 z-10 border-b font-medium">
+                <thead className="table-header-brand border-line bg-surface-2 text-fg-muted sticky top-0 z-10 border-b font-medium">
                   <tr>
                     <th scope="col" className="p-4 sm:pl-6">
                       Tên đợt xét tuyển

@@ -23,7 +23,7 @@ export function BreadcrumbBack({
       <BackButton fallbackUrl={href} title={backLabel} className="size-10" />
       <nav
         aria-label="Breadcrumb"
-        className="hidden items-center gap-1.5 text-xs font-medium text-slate-500 sm:flex"
+        className="hidden items-center gap-2 text-sm font-medium text-slate-500 sm:flex"
       >
         <Link
           href={href}
@@ -31,7 +31,7 @@ export function BreadcrumbBack({
         >
           {parentLabel}
         </Link>
-        <ChevronRight aria-hidden="true" className="size-3 text-slate-400" />
+        <ChevronRight aria-hidden="true" className="size-3.5 text-slate-400" />
         <span aria-current="page" className="px-1 py-0.5 font-semibold text-slate-800">
           {currentLabel}
         </span>

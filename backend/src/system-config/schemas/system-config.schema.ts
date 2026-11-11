@@ -2,6 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import { DEFAULT_APPEARANCE_THEME } from '../appearance-theme.defaults';
+
 export const DEFAULT_STUDENT_GUIDE = `# Hướng dẫn dành cho Sinh viên tham gia Chương trình Kỹ sư Tài năng (KSTN)
 
 ## 1. Giới thiệu chương trình
@@ -174,6 +176,9 @@ export class SystemConfigEntity {
 
   @Prop({ default: DEFAULT_STAFF_GUIDE, type: String })
   staffGuide!: string;
+
+  @Prop({ default: DEFAULT_APPEARANCE_THEME, type: Object })
+  appearance!: Record<string, string | number>;
 
   @Prop({ default: '', trim: true, type: String })
   smtpHost!: string;

@@ -48,14 +48,14 @@ export function SeoConfigView() {
   if (isLoading || !config) {
     return (
       <main className="bg-bg text-fg min-h-dvh pb-16 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
-        <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           <PageHeader
             icon={Globe}
-            title="Quản lý SEO & Social Metadata"
+            title="Quản lý SEO"
             subtitle="Tối ưu hóa công cụ tìm kiếm (Google, Bing), phân phối XML Sitemap và tùy biến giao diện chia sẻ mạng xã hội"
           />
           <div className="mt-6">
-            <FormSkeleton label="Đang tải cấu hình SEO & Social Metadata..." />
+            <FormSkeleton label="Đang tải cấu hình SEO..." />
           </div>
         </div>
       </main>
@@ -113,11 +113,11 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
     <main
       className={`bg-bg text-fg min-h-dvh transition-[padding,padding-left] duration-200 lg:pl-(--sidebar-width) ${isDirty ? 'pb-28' : 'pb-16'}`}
     >
-      <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         <form id="seo-config-form" onSubmit={handleSave} className="space-y-6">
           <PageHeader
             icon={Globe}
-            title="Quản lý SEO & Social Metadata"
+            title="Quản lý SEO"
             subtitle="Tối ưu hóa công cụ tìm kiếm (Google, Bing), phân phối XML Sitemap và tùy biến giao diện chia sẻ mạng xã hội"
           />
 
