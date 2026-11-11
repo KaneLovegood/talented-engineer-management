@@ -45,10 +45,11 @@ export function SeoPreviewCard({ formState }: SeoPreviewCardProps) {
         faviconUrl={faviconUrl}
       />
 
-      {/* 2. Social Media Card Preview (Facebook / Zalo) */}
+      {/* 2. Social Media Card Preview (Zalo / Chat / Facebook) */}
       <SocialPreview
         key={socialImageUrl}
         displayDomain={displayDomain}
+        displayUrl={displayUrl}
         displayOgTitle={displayOgTitle}
         displayOgDesc={displayOgDesc}
         imageUrl={socialImageUrl}
@@ -124,11 +125,13 @@ function SearchPreview({
 
 function SocialPreview({
   displayDomain,
+  displayUrl,
   displayOgTitle,
   displayOgDesc,
   imageUrl,
 }: {
   displayDomain: string;
+  displayUrl: string;
   displayOgTitle: string;
   displayOgDesc: string;
   imageUrl: string;
@@ -141,7 +144,7 @@ function SocialPreview({
         <div className="flex items-center gap-2">
           <Share2 className="size-4 text-indigo-600" />
           <h3 className="text-xs font-bold tracking-wider text-slate-700 uppercase">
-            Social Card Preview (Facebook / Zalo)
+            Tin nhắn & Mạng xã hội (Zalo / Chat)
           </h3>
         </div>
         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
@@ -149,36 +152,43 @@ function SocialPreview({
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-        {/* Compact image banner */}
-        <div className="relative flex h-36 w-full items-center justify-center overflow-hidden bg-slate-100">
-          {!imgError ? (
-            <Image
-              src={imageUrl}
-              alt="OG Preview"
-              fill
-              unoptimized
-              className="object-contain p-3"
-              onError={() => setImgError(true)}
-            />
-          ) : (
-            <div className="flex flex-col items-center gap-1.5 text-slate-400">
-              <ImageIcon className="size-7" />
-              <span className="text-[10px] font-medium">Chưa có ảnh đại diện (1200x630)</span>
-            </div>
-          )}
+      {/* Chat Bubble Container (Zalo / Messenger style) */}
+      <div className="rounded-2xl border border-[#d2e4f8] bg-[#eef5fc] p-3.5 text-left shadow-2xs">
+        {/* Link URL */}
+        <p className="truncate text-xs font-normal text-[#1a66cc]">{displayUrl}</p>
+
+        {/* Compact Media Snippet Card */}
+        <div className="mt-2.5 flex items-center gap-3">
+          {/* Square Thumbnail */}
+          <div className="relative size-14 shrink-0 overflow-hidden rounded-xl border border-blue-100/80 bg-white shadow-2xs">
+            {!imgError ? (
+              <Image
+                src={imageUrl}
+                alt="OG Preview"
+                fill
+                unoptimized
+                className="object-contain p-1"
+                onError={() => setImgError(true)}
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-slate-400">
+                <ImageIcon className="size-5" />
+              </div>
+            )}
+          </div>
+
+          {/* Text Content */}
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h5 className="line-clamp-1 text-[13px] leading-snug font-bold text-slate-900">
+              {displayOgTitle}
+            </h5>
+            <p className="line-clamp-1 text-xs leading-snug text-slate-500">{displayOgDesc}</p>
+            <p className="truncate text-xs font-normal text-[#1a66cc]">{displayDomain}</p>
+          </div>
         </div>
 
-        {/* Card meta text */}
-        <div className="border-t border-slate-100 bg-[#f0f2f5] p-3 text-left">
-          <p className="truncate text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
-            {displayDomain}
-          </p>
-          <h5 className="mt-0.5 line-clamp-1 text-xs font-bold text-slate-900">{displayOgTitle}</h5>
-          <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
-            {displayOgDesc}
-          </p>
-        </div>
+        {/* Timestamp */}
+        <div className="mt-2 text-[10px] font-medium text-slate-400">12:22</div>
       </div>
     </div>
   );
