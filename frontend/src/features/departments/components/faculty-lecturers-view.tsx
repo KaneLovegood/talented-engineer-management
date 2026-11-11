@@ -340,14 +340,7 @@ export function FacultyLecturersView({
       )}
 
       {/* Lecturer Table */}
-      <div
-        className={`border-line bg-surface relative overflow-hidden rounded-xl border transition-opacity duration-200 ${
-          lecturersQuery.isFetching ? 'opacity-90' : 'opacity-100'
-        }`}
-      >
-        {lecturersQuery.isFetching && (
-          <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-        )}
+      <div className="border-line bg-surface relative overflow-hidden rounded-xl border">
         <div
           ref={tableScrollerRef}
           className="cursor-grab touch-pan-x overflow-x-auto active:cursor-grabbing"
@@ -402,7 +395,10 @@ export function FacultyLecturersView({
             }
           }}
         >
-          <table className="w-full min-w-[1080px] border-collapse text-left text-[13px]">
+          <table
+            aria-busy={lecturersQuery.isFetching}
+            className="w-full min-w-[1080px] border-collapse text-left text-[13px]"
+          >
             <thead className="border-line bg-surface-2 text-fg-muted border-b text-xs font-medium">
               <tr>
                 <th className="w-12 px-4 py-3.5 text-center">STT</th>
@@ -523,7 +519,7 @@ export function FacultyLecturersView({
                     <td className="px-4 py-3.5 text-center whitespace-nowrap">
                       {lec.status === 'ACTIVE' ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/30 dark:text-emerald-300">
-                          <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                          <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
                           Hoạt động
                         </span>
                       ) : (

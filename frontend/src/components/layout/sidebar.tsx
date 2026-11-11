@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BookOpen,
   Building2,
   CalendarDays,
   CalendarRange,
@@ -72,6 +73,11 @@ const staffNavigationGroups: NavigationGroup[] = [
         icon: ClipboardList,
         label: 'Tiêu chí đánh giá',
       },
+      {
+        href: '/dashboard/templates',
+        icon: BookOpen,
+        label: 'Thư viện mẫu',
+      },
     ],
   },
   {
@@ -82,7 +88,7 @@ const staffNavigationGroups: NavigationGroup[] = [
       {
         href: '/dashboard/departments/faculties',
         icon: Building2,
-        label: 'Nhân sự theo khoa',
+        label: 'Quản lý khoa',
       },
       {
         href: '/dashboard/departments/majors',
@@ -105,7 +111,7 @@ const staffNavigationGroups: NavigationGroup[] = [
     label: 'QUẢN TRỊ HỆ THỐNG',
     icon: ShieldCheck,
     items: [
-      { href: '/dashboard/users', icon: Users, label: 'Quản lý tài khoản' },
+      { href: '/dashboard/users', icon: Users, label: 'Tài khoản' },
       { href: '/dashboard/permissions', icon: Lock, label: 'Cấu hình vai trò' },
     ],
   },
@@ -246,7 +252,7 @@ export function DashboardSidebar({
           aria-label="Điều hướng chính"
           className="flex-1 scrollbar-thin space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3"
         >
-          {isStudent ? (
+          {isStudent && filteredGroups.length === 0 ? (
             <div className="space-y-1">
               {permittedStudentItems.map((item) => (
                 <StudentNavItem
@@ -259,6 +265,18 @@ export function DashboardSidebar({
             </div>
           ) : (
             <div className="space-y-2.5">
+              {isStudent ? (
+                <div className="space-y-1">
+                  {permittedStudentItems.map((item) => (
+                    <StudentNavItem
+                      key={item.href}
+                      item={item}
+                      pathname={pathname}
+                      isSidebarExpanded={isSidebarExpanded}
+                    />
+                  ))}
+                </div>
+              ) : null}
               {filteredGroups.map((group, index) => {
                 const GroupIcon = group.icon;
                 const isOpen = openGroups[group.id] ?? true;
@@ -281,8 +299,8 @@ export function DashboardSidebar({
                           <SimpleTooltip side="right" content={group.label} sideOffset={8}>
                             <Link
                               href={
-                                group.items[0]?.children?.[0]?.href ||
-                                group.items[0]?.href ||
+                                group.items[0]?.children?.[0]?.href ??
+                                group.items[0]?.href ??
                                 '/dashboard'
                               }
                               aria-label={group.label}
@@ -348,86 +366,97 @@ export function DashboardSidebar({
         </div>
       </aside>
 
-      {/* Mobile Drawer Backdrop & Slide-In Sheet (Staff / Non-student only) */}
-      {!isStudent && (
+      {/* Mobile Drawer Backdrop & Slide-In Sheet */}
+      <div
+        className={`fixed inset-0 z-50 transition-opacity duration-300 lg:hidden ${
+          isMobileOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
+        }`}
+        aria-hidden={!isMobileOpen}
+      >
+        {/* Backdrop */}
         <div
-          className={`fixed inset-0 z-50 transition-opacity duration-300 lg:hidden ${
-            isMobileOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
+          onClick={closeMobileSidebar}
+          className={`absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-300 ${
+            isMobileOpen ? 'opacity-100' : 'opacity-0'
           }`}
-          aria-hidden={!isMobileOpen}
-        >
-          {/* Backdrop */}
-          <div
-            onClick={closeMobileSidebar}
-            className={`absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-300 ${
-              isMobileOpen ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
+        />
 
-          {/* Drawer Panel */}
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu điều hướng hệ thống"
-            className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-[#F8FAFD] shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
-              isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-            }`}
-          >
-            {/* Drawer Header */}
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
-              <SidebarBrand
-                homeHref="/dashboard"
-                isSidebarExpanded={true}
-                onItemClick={closeMobileSidebar}
-              />
+        {/* Drawer Panel */}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng hệ thống"
+          className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-[#F8FAFD] shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
+            isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          {/* Drawer Header */}
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
+            <SidebarBrand
+              homeHref="/dashboard"
+              isSidebarExpanded={true}
+              onItemClick={closeMobileSidebar}
+            />
+            <button
+              type="button"
+              onClick={closeMobileSidebar}
+              aria-label="Đóng menu"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+
+          {/* Drawer Navigation List */}
+          <div className="flex-1 scrollbar-thin space-y-3 overflow-y-auto px-3 py-3">
+            {isStudent ? (
+              <div className="space-y-1">
+                {permittedStudentItems.map((item) => (
+                  <StudentNavItem
+                    key={item.href}
+                    item={item}
+                    pathname={pathname}
+                    isSidebarExpanded
+                    onClick={closeMobileSidebar}
+                  />
+                ))}
+              </div>
+            ) : null}
+            {filteredGroups.map((group, index) => (
+              <div key={group.id}>
+                {index > 0 && (
+                  <div className="my-2 border-t border-slate-200/70 dark:border-slate-800" />
+                )}
+                <StaffGroupSection
+                  group={group}
+                  isOpen={openGroups[group.id] ?? true}
+                  onToggle={() => toggleGroup(group.id)}
+                  pathname={pathname}
+                  onItemClick={closeMobileSidebar}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Drawer Footer */}
+          <div className="border-t border-slate-200/80 p-3 dark:border-slate-800">
+            {onLogout ? (
               <button
                 type="button"
-                onClick={closeMobileSidebar}
-                aria-label="Đóng menu"
-                className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                disabled={isLoggingOut}
+                onClick={() => {
+                  closeMobileSidebar();
+                  void onLogout();
+                }}
+                className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-4 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/40"
               >
-                <X className="size-5" />
+                <LogOut className="size-4.5" />
+                <span>Đăng xuất</span>
               </button>
-            </div>
-
-            {/* Drawer Navigation List */}
-            <div className="flex-1 scrollbar-thin space-y-3 overflow-y-auto px-3 py-3">
-              {filteredGroups.map((group, index) => (
-                <div key={group.id}>
-                  {index > 0 && (
-                    <div className="my-2 border-t border-slate-200/70 dark:border-slate-800" />
-                  )}
-                  <StaffGroupSection
-                    group={group}
-                    isOpen={openGroups[group.id] ?? true}
-                    onToggle={() => toggleGroup(group.id)}
-                    pathname={pathname}
-                    onItemClick={closeMobileSidebar}
-                  />
-                </div>
-              ))}
-            </div>
-
-            {/* Drawer Footer */}
-            <div className="border-t border-slate-200/80 p-3 dark:border-slate-800">
-              {onLogout ? (
-                <button
-                  type="button"
-                  disabled={isLoggingOut}
-                  onClick={() => {
-                    closeMobileSidebar();
-                    void onLogout();
-                  }}
-                  className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-4 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/40"
-                >
-                  <LogOut className="size-4.5" />
-                  <span>Đăng xuất</span>
-                </button>
-              ) : null}
-            </div>
+            ) : null}
           </div>
         </div>
-      )}
+      </div>
     </>
   );
 }

@@ -51,7 +51,7 @@ function getCycleStatusMeta(status: AdmissionCycleStatus, intakePaused?: boolean
       };
     case 'IN_PROGRESS':
       return {
-        className: 'bg-emerald-500 animate-pulse',
+        className: 'bg-emerald-500',
         label: 'Đang diễn ra',
       };
     case 'ENDED':
@@ -97,16 +97,12 @@ export function AdmissionCyclesTable({
   };
 
   return (
-    <div
-      className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
-        isFetching ? 'opacity-90' : 'opacity-100'
-      }`}
-    >
-      {isFetching && (
-        <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-      )}
+    <div className="relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+        <table
+          aria-busy={isFetching}
+          className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm"
+        >
           <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase">
             <tr>
               <th scope="col" className="w-12 px-4 py-3.5 text-center">

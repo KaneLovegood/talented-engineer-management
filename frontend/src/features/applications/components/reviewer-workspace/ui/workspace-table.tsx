@@ -53,13 +53,9 @@ export function WorkspaceTable({
   return (
     <section
       aria-label="Bảng hồ sơ"
-      className={`border-line-strong/40 relative overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-opacity duration-200 ${
-        isFetchingNextPage ? 'opacity-90' : 'opacity-100'
-      }`}
+      aria-busy={isPending || isFetchingNextPage}
+      className="border-line-strong/40 relative overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
     >
-      {(isPending || isFetchingNextPage) && (
-        <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] border-collapse text-left">
           <thead className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">

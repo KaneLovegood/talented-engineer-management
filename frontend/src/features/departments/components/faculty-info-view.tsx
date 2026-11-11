@@ -121,16 +121,12 @@ export function FacultyInfoView({
       </div>
 
       {/* Faculties Table */}
-      <div
-        className={`relative overflow-hidden rounded-lg border border-slate-200 bg-white transition-opacity duration-200 dark:border-slate-800 dark:bg-slate-900 ${
-          facultiesQuery.isFetching ? 'opacity-90' : 'opacity-100'
-        }`}
-      >
-        {facultiesQuery.isFetching && (
-          <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-        )}
+      <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] border-collapse text-left text-xs sm:text-sm">
+          <table
+            aria-busy={facultiesQuery.isFetching}
+            className="w-full min-w-[700px] border-collapse text-left text-xs sm:text-sm"
+          >
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <tr>
                 <th className="w-14 px-4 py-3.5 text-center">STT</th>

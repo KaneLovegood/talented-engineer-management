@@ -35,21 +35,10 @@ export function useRbac() {
   const { user } = useAuthSession();
 
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const permissions: string[] = user?.permissions ?? [];
-
-  const STUDENT_BASE_PERMISSIONS: readonly string[] = [
-    'ACHIEVEMENT_READ',
-    'ACHIEVEMENT_CREATE',
-    'ACHIEVEMENT_UPDATE',
-    'ACHIEVEMENT_DELETE',
-  ];
 
   const hasPermission = (permissionCode: string): boolean => {
     if (isSystemAdmin) {
-      return true;
-    }
-    if (isStudent && STUDENT_BASE_PERMISSIONS.includes(permissionCode)) {
       return true;
     }
     return permissions.includes(permissionCode);

@@ -584,16 +584,12 @@ export function UsersManagementView() {
           </section>
 
           {/* Table Card: Rounded 14px, fixed max-height (560px), sticky header */}
-          <div
-            className={`relative overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs transition-opacity duration-200 ${
-              usersQuery.isFetching ? 'opacity-90' : 'opacity-100'
-            }`}
-          >
-            {usersQuery.isFetching && (
-              <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-            )}
+          <div className="relative overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs">
             <div className="max-h-[560px] overflow-auto">
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <table
+                aria-busy={usersQuery.isFetching}
+                className="w-full min-w-[860px] text-left text-sm"
+              >
                 <thead className="sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
                   <tr>
                     <th className="px-6 py-3.5 whitespace-nowrap">
@@ -750,7 +746,7 @@ export function UsersManagementView() {
                           <td className="px-6 py-3.5 align-middle whitespace-nowrap">
                             {item.status === 'ACTIVE' ? (
                               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700">
-                                <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
                                 Hoạt động
                               </span>
                             ) : (

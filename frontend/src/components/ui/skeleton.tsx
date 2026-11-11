@@ -58,6 +58,7 @@ export function TableRowsSkeleton({
                 <Skeleton
                   className={cn(
                     'h-4',
+                    'animate-none',
                     isCenter && 'mx-auto w-12',
                     isRight && 'ml-auto size-7 rounded-lg',
                     !isCenter &&
@@ -129,7 +130,7 @@ export function TableSkeleton({
                     col.align === 'right' && 'text-right',
                   )}
                 >
-                  {col.header ?? <Skeleton className="h-3 w-16" />}
+                  {col.header ?? <Skeleton className="h-3 w-16 animate-none" />}
                 </th>
               ))}
             </tr>

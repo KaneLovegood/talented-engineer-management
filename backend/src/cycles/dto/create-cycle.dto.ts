@@ -8,6 +8,7 @@ import {
   IsEnum,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -72,6 +73,10 @@ export class CreateCycleDto {
   @IsOptional()
   @IsBoolean()
   allowPaperSubmission?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  applicationFormTemplate?: Record<string, unknown>;
 
   @IsDateString()
   applicationStartAt!: string;

@@ -4,6 +4,7 @@ import nodemailer from 'nodemailer';
 
 import type { SystemConfigDocument } from '../system-config/schemas/system-config.schema';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { buildIuhEmailLayout } from './lib/iuh-email-layout';
 
 export interface SendMailOptions {
   html: string;
@@ -142,11 +143,14 @@ export class MailerService {
 
   async sendMail(options: SendMailOptions): Promise<void> {
     const { from, transporter } = await this.resolveSmtp();
+    const emailLayout = buildIuhEmailLayout(options.html);
 
     try {
       await transporter.sendMail({
         from,
         ...options,
+        attachments: emailLayout.attachments,
+        html: emailLayout.html,
       });
     } catch (error) {
       this.logger.error(

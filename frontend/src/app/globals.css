@@ -490,6 +490,12 @@
   }
 }
 
+/* Keep data-table headers aligned to the IUH blue and prevent label wrapping. */
+table thead th {
+  color: var(--color-accent-strong);
+  white-space: nowrap;
+}
+
 .tnum {
   font-variant-numeric: tabular-nums;
 }

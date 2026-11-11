@@ -24,6 +24,7 @@ import { RolesModule } from './roles/roles.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { StorageModule } from './storage/storage.module';
 import { SystemConfigModule } from './system-config/system-config.module';
+import { TemplateLibraryModule } from './template-library/template-library.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -59,6 +60,7 @@ import { UsersModule } from './users/users.module';
     NotificationsModule,
     StorageModule,
     SystemConfigModule,
+    TemplateLibraryModule,
   ],
   controllers: [AppController],
   providers: [

@@ -163,6 +163,7 @@ export interface CreateAdmissionCycleInput {
   rosterEnrollmentIds?: string[];
   academicYear: string;
   allowPaperSubmission?: boolean;
+  applicationFormTemplate?: ApplicationFormTemplateConfig;
   applicationEndAt: string;
   applicationStartAt: string;
   description?: string;

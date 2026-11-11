@@ -492,11 +492,7 @@ export function SystemTemplatesLibraryView({
                       </td>
                       <td className="px-4 py-3.5">
                         <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700">
-                          <span
-                            className={`size-1.5 rounded-full ${badgeConfig.dotClassName} ${
-                              status === 'PUBLISHED' ? 'animate-pulse' : ''
-                            }`}
-                          />
+                          <span className={`size-1.5 rounded-full ${badgeConfig.dotClassName}`} />
                           {badgeConfig.label}
                         </span>
                       </td>

@@ -566,13 +566,9 @@ export function FinalResultsView({
 
         {/* Proposals List Table */}
         <div
-          className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
-            cyclesQuery.isFetching || programsQuery.isFetching ? 'opacity-90' : 'opacity-100'
-          }`}
+          aria-busy={cyclesQuery.isFetching || programsQuery.isFetching}
+          className="relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
         >
-          {(cyclesQuery.isFetching || programsQuery.isFetching) && (
-            <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-          )}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">

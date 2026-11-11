@@ -172,13 +172,8 @@ export function CycleApplicationsTable({
       {/* Applications Table View (Minimalist Design Matching Programs) */}
       <div
         aria-busy={isUpdating}
-        className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs transition-opacity duration-200 ${
-          isUpdating ? 'opacity-70' : 'opacity-100'
-        }`}
+        className="relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
       >
-        {isUpdating && (
-          <div className="bg-accent absolute top-0 right-0 left-0 z-20 h-0.5 animate-pulse" />
-        )}
         {/* Danh sách cuộn dọc trong khung cố định để không phải cuộn cả
             trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
         <div className="max-h-[62vh] overflow-auto">
