@@ -3,6 +3,10 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
 import type { AuthUser, RoleCode } from '../auth.types';
+import {
+  type PermissionRequirement,
+  REQUIRED_PERMISSIONS_KEY,
+} from '../decorators/permissions.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { REQUIRED_ROLES_KEY } from '../decorators/roles.decorator';
 
@@ -34,7 +38,25 @@ export class RolesGuard implements CanActivate {
     }
 
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
-    const isAllowed = user?.roleCodes.some((rc) => requiredRoles.includes(rc)) ?? false;
+    const hasRole = user?.roleCodes.some((rc) => requiredRoles.includes(rc)) ?? false;
+    const requiredPermissions = this.reflector.getAllAndOverride<PermissionRequirement[]>(
+      REQUIRED_PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    const effectivePermissions = new Set(user?.permissions ?? []);
+    const hasExplicitPermissionOverride = Boolean(
+      user &&
+      requiredPermissions?.length &&
+      requiredPermissions.every((requirement) => {
+        const candidates = requirement.anyOf?.length ? requirement.anyOf : [requirement.permission];
+        return candidates.some((permission) => effectivePermissions.has(permission));
+      }),
+    );
+
+    // @Roles defines the default role boundary. An account-specific permission
+    // grant can cross it only when the endpoint also declares that permission;
+    // PermissionsGuard then enforces the permission and its scope.
+    const isAllowed = hasRole || hasExplicitPermissionOverride;
 
     if (!isAllowed) {
       throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này.');

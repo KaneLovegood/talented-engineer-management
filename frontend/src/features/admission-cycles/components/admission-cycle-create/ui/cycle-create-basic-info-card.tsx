@@ -1,15 +1,19 @@
 'use client';
 
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 
 import {
   type AdmissionCycleType,
   type CycleCreationOption,
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import type { TemplateLibraryItem } from '@/features/template-library/types/template-library.types';
 
 interface CycleCreateBasicInfoCardProps {
   allowPaperSubmission: boolean;
+  applicationFormTemplateId: string;
+  admissionFormTemplates: TemplateLibraryItem[];
   description: string;
   isLoadingOptions: boolean;
   isQuotaBelowProgram: boolean;
@@ -17,6 +21,7 @@ interface CycleCreateBasicInfoCardProps {
   isRosterCycle: boolean;
   name: string;
   onAllowPaperSubmissionChange: (value: boolean) => void;
+  onApplicationFormTemplateChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
   onNameChange: (value: string) => void;
   onProgramChange: (programId: string) => void;
@@ -31,6 +36,8 @@ interface CycleCreateBasicInfoCardProps {
 
 export function CycleCreateBasicInfoCard({
   allowPaperSubmission,
+  applicationFormTemplateId,
+  admissionFormTemplates,
   description,
   isLoadingOptions,
   isQuotaBelowProgram,
@@ -38,6 +45,7 @@ export function CycleCreateBasicInfoCard({
   isRosterCycle,
   name,
   onAllowPaperSubmissionChange,
+  onApplicationFormTemplateChange,
   onDescriptionChange,
   onNameChange,
   onProgramChange,
@@ -176,6 +184,41 @@ export function CycleCreateBasicInfoCard({
                 className="focus:border-accent mt-1.5 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none"
               />
             </div>
+
+            {!isRosterCycle && (
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    className="block text-xs font-semibold text-slate-700"
+                    htmlFor="cycle-application-form-template"
+                  >
+                    MẪU ĐƠN XÉT TUYỂN
+                  </label>
+                  <Link
+                    href="/dashboard/templates?type=ADMISSION_FORM"
+                    className="text-drive-blue text-xs font-semibold hover:underline"
+                  >
+                    Mở thư viện mẫu
+                  </Link>
+                </div>
+                <select
+                  id="cycle-application-form-template"
+                  value={applicationFormTemplateId}
+                  onChange={(event) => onApplicationFormTemplateChange(event.target.value)}
+                  className="text-drive-text-main focus:border-drive-blue focus:ring-drive-blue/15 mt-1.5 h-10 w-full rounded-xl border border-slate-300/80 bg-white px-3 text-sm shadow-2xs transition outline-none focus:ring-2"
+                >
+                  <option value="">Dùng mẫu mặc định</option>
+                  {admissionFormTemplates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Đợt tuyển sinh lưu một bản chụp riêng; chỉnh sửa mẫu sau này không đổi đơn đã tạo.
+                </p>
+              </div>
+            )}
 
             {/* Paper submission */}
             <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">

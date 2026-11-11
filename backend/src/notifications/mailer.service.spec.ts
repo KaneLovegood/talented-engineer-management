@@ -78,6 +78,7 @@ describe('MailerService', () => {
         text: 'Test',
         to: 'student@iuh.edu.vn',
       });
+      expect(mockTransporter.sendMail.mock.calls[0][0].html).toContain('cid:iuh-footer');
 
       expect(nodemailer.createTransport).toHaveBeenCalledWith({
         auth: {
@@ -94,7 +95,8 @@ describe('MailerService', () => {
 
       expect(mockTransporter.sendMail).toHaveBeenCalledWith({
         from: '"Hội đồng Tuyển sinh KSTN" <kstn.dynamic@iuh.edu.vn>',
-        html: '<p>Test</p>',
+        attachments: expect.arrayContaining([expect.objectContaining({ cid: 'iuh-logo' })]),
+        html: expect.stringContaining('<p>Test</p>'),
         subject: 'Thông báo',
         text: 'Test',
         to: 'student@iuh.edu.vn',
@@ -178,7 +180,8 @@ describe('MailerService', () => {
 
       expect(mockTransporter.sendMail).toHaveBeenCalledWith({
         from: 'ENV Sender <env@iuh.edu.vn>',
-        html: '<p>Fallback</p>',
+        attachments: expect.arrayContaining([expect.objectContaining({ cid: 'iuh-logo' })]),
+        html: expect.stringContaining('<p>Fallback</p>'),
         subject: 'Fallback Subj',
         text: 'Fallback',
         to: 'student@iuh.edu.vn',

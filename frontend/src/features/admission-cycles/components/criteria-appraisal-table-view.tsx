@@ -660,8 +660,10 @@ export function CriteriaAppraisalTableView({
 
       {/* 3. APPRAISAL TABLE */}
       {activeCriterion && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-          {appraisalQuery.isFetching && <div className="bg-accent h-0.5 w-full animate-pulse" />}
+        <div
+          aria-busy={appraisalQuery.isFetching}
+          className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs"
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
@@ -742,13 +744,7 @@ export function CriteriaAppraisalTableView({
                 </tr>
               </thead>
 
-              <tbody
-                className={`divide-y divide-slate-100 ${
-                  appraisalQuery.isFetching && processedRows.length > 0
-                    ? 'opacity-70 transition-opacity'
-                    : ''
-                }`}
-              >
+              <tbody className="divide-y divide-slate-100">
                 {processedRows.length === 0 && appraisalQuery.isPending ? (
                   <TableRowsSkeleton
                     columns={6 + (displayFields.length > 0 ? displayFields.length : 1)}

@@ -794,12 +794,10 @@ export function ProgramClassDetailView() {
         </section>
 
         {/* Student Roster Table */}
-        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-          {studentsQuery.isFetching && (
-            <div className="bg-accent/10 h-0.5 w-full overflow-hidden">
-              <div className="bg-accent h-full w-1/3 animate-[pulse_1s_ease-in-out_infinite]" />
-            </div>
-          )}
+        <div
+          aria-busy={studentsQuery.isFetching}
+          className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
+        >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
               <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
