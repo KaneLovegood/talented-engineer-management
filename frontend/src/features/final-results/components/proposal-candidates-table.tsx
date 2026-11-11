@@ -31,7 +31,7 @@ export function ProposalCandidatesTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[900px] border-collapse text-left text-xs">
-        <thead className="border-b border-slate-200 bg-slate-100/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+        <thead className="table-header-brand border-b border-slate-200 bg-slate-100/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
           <tr>
             <th className="px-3 py-3 font-mono">MSSV</th>
             <th className="px-4 py-3">Họ và tên</th>

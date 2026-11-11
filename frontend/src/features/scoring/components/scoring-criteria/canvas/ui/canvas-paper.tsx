@@ -223,7 +223,7 @@ export function CanvasPaper({
   }, [measureDomBlocks]);
 
   return (
-    <main className="flex-1 overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 shadow-inner sm:p-6 print:overflow-visible print:border-0 print:bg-white print:p-0 print:shadow-none">
+    <main className="min-w-0 flex-1 overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 shadow-inner sm:p-6 print:overflow-visible print:border-0 print:bg-white print:p-0 print:shadow-none">
       {/* Top Control Bar for Canvas Paper */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
         {/* Đã xoá nhãn/badge phân trang theo góp ý thiết kế */}
@@ -258,14 +258,14 @@ export function CanvasPaper({
       </div>
 
       {/* Container chứa toàn bộ các trang A4 riêng biệt */}
-      <div ref={containerRef} className="mx-auto w-[210mm] max-w-full print:w-auto">
+      <div ref={containerRef} className="mx-auto w-full max-w-[210mm] print:w-auto">
         {pages.map((pageBlocks, pageIndex) => (
           <React.Fragment key={pageIndex}>
             {/* Tờ giấy A4 chuẩn Word */}
             <div
               ref={pageIndex === 0 ? paperRef : undefined}
               data-page-index={pageIndex}
-              className="relative mx-auto min-h-[297mm] w-[210mm] border border-slate-300 bg-white p-[18mm] text-slate-900 shadow-xl transition-shadow select-text print:mx-0 print:min-h-0 print:w-auto print:border-0 print:p-0 print:shadow-none"
+              className="relative mx-auto min-h-[297mm] w-full border border-slate-300 bg-white p-[18mm] text-slate-900 shadow-xl transition-shadow select-text print:mx-0 print:min-h-0 print:w-auto print:border-0 print:p-0 print:shadow-none"
               style={{
                 fontFamily: '"Times New Roman", Times, serif',
                 breakAfter: pageIndex < pages.length - 1 ? 'page' : 'auto',

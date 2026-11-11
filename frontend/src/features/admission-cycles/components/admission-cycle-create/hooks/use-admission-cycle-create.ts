@@ -21,6 +21,7 @@ import {
   isRosterCycleType,
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '@/features/admission-cycles/types/application-form-template.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { listTemplates } from '@/features/template-library/api/template-library.api';
 import { notification } from '@/lib/notification';
@@ -47,7 +48,16 @@ export function useAdmissionCycleCreate() {
       ),
     enabled: hasCreatePermission,
   });
+  const studyPlanTemplatesQuery = useQuery({
+    queryKey: ['template-library', 'study-plans'],
+    queryFn: () =>
+      listTemplates().then((items) =>
+        items.filter((item) => item.templateType === 'STUDENT_DECLARATION'),
+      ),
+    enabled: hasCreatePermission,
+  });
   const [applicationFormTemplateId, setApplicationFormTemplateId] = useState('');
+  const [studyPlanTemplateId, setStudyPlanTemplateId] = useState('');
 
   const sourceCycleId = searchParams.get('sourceCycleId') ?? '';
   const [rosterEnrollmentIds, setRosterEnrollmentIds] = useState<string[]>([]);
@@ -126,6 +136,18 @@ export function useAdmissionCycleCreate() {
   });
   const applicationFormTemplate = admissionFormTemplates.find(
     (template) => template.id === applicationFormTemplateId,
+  );
+  const studyPlanTemplates = (studyPlanTemplatesQuery.data ?? []).filter((template) => {
+    if (template.publicationScope === 'SCHOOL_WIDE') {
+      return true;
+    }
+    if (template.publicationScope === 'DEPARTMENT') {
+      return template.facultyCode === selectedProgram?.facultyCode;
+    }
+    return template.majorCode === selectedProgram?.majorCode;
+  });
+  const studyPlanTemplate = studyPlanTemplates.find(
+    (template) => template.id === studyPlanTemplateId,
   );
   const availableVersions = selectedProgram?.scoringRuleSetVersions ?? [];
   const isRosterCycle = isRosterCycleType(type);
@@ -301,10 +323,15 @@ export function useAdmissionCycleCreate() {
       ...(sourceCycleId ? { sourceCycleId, rosterEnrollmentIds } : {}),
       academicYear: academicYear.trim(),
       allowPaperSubmission,
-      ...(!isRosterCycle && applicationFormTemplate
+      ...(!isRosterCycle && (applicationFormTemplate || studyPlanTemplate)
         ? {
-            applicationFormTemplate:
-              applicationFormTemplate.content as unknown as CreateAdmissionCycleInput['applicationFormTemplate'],
+            applicationFormTemplate: {
+              ...DEFAULT_KSTN_TEMPLATE_CONFIG,
+              ...(applicationFormTemplate?.content ?? {}),
+              ...(studyPlanTemplate
+                ? { studyPlanTemplate: studyPlanTemplate.content.studyPlanTemplate }
+                : {}),
+            } as CreateAdmissionCycleInput['applicationFormTemplate'],
           }
         : {}),
       applicationEndAt: new Date(endDate).toISOString(),
@@ -362,6 +389,9 @@ export function useAdmissionCycleCreate() {
     quota,
     scoringCreateHref,
     scoringRuleSetVersionId,
+    studyPlanTemplates,
+    studyPlanTemplateId,
+    setStudyPlanTemplateId,
     selectedProgram,
     setAllowPaperSubmission,
     setApplicationFormTemplateId,

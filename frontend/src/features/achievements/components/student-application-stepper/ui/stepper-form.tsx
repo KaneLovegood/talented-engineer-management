@@ -464,6 +464,7 @@ export function StepperForm({
           defaultProgramName={cycle.programName || cycle.name}
           defaultAcademicYear={cycle.academicYear || ''}
           defaultCohortCode={studentProfile?.cohort || ''}
+          templateConfig={cycle.applicationFormTemplate?.studyPlanTemplate}
           studentName={applicationForm.fullName || studentProfile?.name || ''}
           studentCode={applicationForm.studentCode || studentProfile?.studentCode || ''}
           showValidationErrors={showFormErrors}

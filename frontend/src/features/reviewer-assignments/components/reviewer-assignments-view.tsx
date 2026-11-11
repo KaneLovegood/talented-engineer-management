@@ -348,7 +348,7 @@ function ReviewerAssignmentsContent() {
             >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[790px] border-collapse text-left">
-                  <thead className="border-line-strong bg-surface-2 text-fg-muted border-b text-[12px] font-bold tracking-[0.05em]">
+                  <thead className="table-header-brand border-line-strong bg-surface-2 text-fg-muted border-b text-[12px] font-bold tracking-[0.05em]">
                     <tr>
                       <th scope="col" className="w-12 px-4 py-4">
                         <span className="sr-only">Chọn</span>

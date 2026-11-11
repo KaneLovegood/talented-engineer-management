@@ -240,7 +240,7 @@ export function StudentApplicationsView() {
               {/* Desktop Table View */}
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[760px] border-collapse text-left">
-                  <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
+                  <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold tracking-[0.05em] text-slate-500 uppercase">
                     <tr>
                       <th scope="col" className="w-12 px-4 py-3 text-center sm:pl-6">
                         STT

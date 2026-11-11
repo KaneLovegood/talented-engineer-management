@@ -2,6 +2,94 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+@layer components {
+  .table-header-brand {
+    border-color: var(--theme-table-header) !important;
+    background-color: var(--theme-table-header) !important;
+    color: var(--theme-table-header-text) !important;
+  }
+
+  .table-header-brand th,
+  .table-header-brand button {
+    color: var(--theme-table-header-text) !important;
+  }
+
+  .table-header-brand th {
+    background-color: var(--theme-table-header) !important;
+    white-space: nowrap;
+  }
+
+  .table-header-brand svg {
+    color: color-mix(
+      in srgb,
+      var(--theme-table-header-text) 72%,
+      var(--theme-table-header)
+    ) !important;
+  }
+
+  .table-header-brand th:hover {
+    background-color: var(--color-accent-strong) !important;
+  }
+
+  [class*='text-slate-400'],
+  [class*='text-gray-400'] {
+    color: var(--color-fg-subtle) !important;
+  }
+
+  [class*='text-slate-500'],
+  [class*='text-slate-600'],
+  [class*='text-gray-500'],
+  [class*='text-gray-600'] {
+    color: var(--color-fg-muted) !important;
+  }
+
+  [class*='text-slate-700'],
+  [class*='text-slate-800'],
+  [class*='text-slate-900'],
+  [class*='text-gray-700'],
+  [class*='text-gray-800'],
+  [class*='text-gray-900'] {
+    color: var(--color-fg) !important;
+  }
+
+  [class*='bg-slate-50']:not([class*='hover:bg-']),
+  [class*='bg-slate-100']:not([class*='hover:bg-']) {
+    background-color: var(--color-surface-2) !important;
+  }
+
+  [class*='bg-slate-200']:not([class*='hover:bg-']) {
+    background-color: var(--color-surface-3) !important;
+  }
+
+  [class*='border-slate-100'],
+  [class*='border-slate-200'] {
+    border-color: color-mix(
+      in srgb,
+      var(--color-secondary-custom) 18%,
+      var(--color-surface)
+    ) !important;
+  }
+
+  [class*='border-slate-300'],
+  [class*='border-slate-400'] {
+    border-color: var(--color-line-strong) !important;
+  }
+
+  [class*='hover:bg-slate-50']:hover,
+  [class*='hover:bg-slate-100']:hover,
+  [class*='hover:bg-slate-200']:hover {
+    background-color: var(--theme-table-row-hover) !important;
+  }
+
+  [class*='bg-white'] {
+    background-color: var(--color-surface) !important;
+  }
+
+  .text-black {
+    color: var(--color-fg) !important;
+  }
+}
+
 .dashboard-page-shell main > header,
 .dashboard-page-shell main > aside,
 .dashboard-page-shell main > nav {
@@ -126,6 +214,56 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  /* Semantic palette scales follow the administrator-selected theme. */
+  --color-blue-50: var(--color-accent-soft);
+  --color-blue-100: color-mix(in srgb, var(--color-accent) 16%, white);
+  --color-blue-200: color-mix(in srgb, var(--color-accent) 30%, white);
+  --color-blue-300: color-mix(in srgb, var(--color-accent) 48%, white);
+  --color-blue-400: color-mix(in srgb, var(--color-accent) 66%, white);
+  --color-blue-500: color-mix(in srgb, var(--color-accent) 82%, black);
+  --color-blue-600: var(--color-accent);
+  --color-blue-700: var(--color-accent-strong);
+  --color-blue-800: color-mix(in srgb, var(--color-accent) 78%, black);
+  --color-blue-900: color-mix(in srgb, var(--color-accent) 62%, black);
+  --color-gray-50: var(--color-surface-2);
+  --color-gray-100: var(--color-surface-2);
+  --color-gray-200: var(--color-surface-3);
+  --color-gray-300: var(--color-line-strong);
+  --color-gray-400: var(--color-fg-subtle);
+  --color-gray-500: var(--color-fg-muted);
+  --color-gray-600: var(--color-fg-muted);
+  --color-gray-700: var(--color-fg);
+
+  --color-emerald-50: var(--theme-toast-success-bg);
+  --color-emerald-100: color-mix(in srgb, var(--theme-toast-success-bg) 72%, var(--color-ok));
+  --color-emerald-600: var(--color-ok);
+  --color-emerald-700: color-mix(in srgb, var(--color-ok) 82%, black);
+  --color-emerald-800: var(--theme-toast-success-text);
+  --color-emerald-900: color-mix(in srgb, var(--theme-toast-success-text) 78%, black);
+  --color-green-50: var(--theme-toast-success-bg);
+  --color-green-100: color-mix(in srgb, var(--theme-toast-success-bg) 72%, var(--color-ok));
+  --color-green-600: var(--color-ok);
+  --color-green-700: color-mix(in srgb, var(--color-ok) 82%, black);
+  --color-green-800: var(--theme-toast-success-text);
+  --color-green-900: color-mix(in srgb, var(--theme-toast-success-text) 78%, black);
+
+  --color-amber-50: var(--theme-toast-warning-bg);
+  --color-amber-100: color-mix(in srgb, var(--theme-toast-warning-bg) 72%, var(--color-warn));
+  --color-amber-600: var(--color-warn);
+  --color-amber-700: color-mix(in srgb, var(--color-warn) 82%, black);
+  --color-amber-800: var(--theme-toast-warning-text);
+  --color-amber-900: color-mix(in srgb, var(--theme-toast-warning-text) 78%, black);
+
+  --color-rose-50: var(--theme-toast-error-bg);
+  --color-rose-100: color-mix(in srgb, var(--theme-toast-error-bg) 72%, var(--color-danger));
+  --color-rose-600: var(--color-danger);
+  --color-rose-700: color-mix(in srgb, var(--color-danger) 82%, black);
+  --color-rose-800: var(--theme-toast-error-text);
+  --color-rose-900: color-mix(in srgb, var(--theme-toast-error-text) 78%, black);
+  --color-red-50: var(--theme-toast-error-bg);
+  --color-red-600: var(--color-danger);
+  --color-red-700: color-mix(in srgb, var(--color-danger) 82%, black);
+
   /* Sidebar */
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -160,23 +298,25 @@
   --shadow-accent: var(--shadow-accent);
 
   /* Typography */
-  --font-sans: var(--font-app), system-ui, sans-serif;
-  --font-heading: var(--font-app), system-ui, sans-serif;
+  --font-sans: var(--theme-font-family);
+  --font-heading: var(--theme-font-family);
   --font-mono:
     var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --theme-font-family: var(--font-app), sans-serif;
+  --theme-base-font-size: 16px;
 }
 
 :root {
   --drive-blue-on: #ffffff;
   --drive-blue-container-hover: #c2e7ff;
-  --font-hanken: var(--font-app);
-  --sidebar-width: 16rem;
+  --font-hanken: var(--theme-font-family);
+  --sidebar-width: 18rem;
   /* Canvas & Surfaces (Academic Excellence Theme) */
-  --color-bg: #f7f9fc;
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
   --color-surface-2: #f2f4f7;
   --color-surface-3: #e0e3e6;
-  --color-surface-tint: #395ca5;
+  --color-surface-tint: var(--color-accent);
 
   /* Lines & Borders */
   --color-line: #e2e8f0;
@@ -194,6 +334,8 @@
   --color-accent-soft: #d9e2ff;
   --color-accent-strong: #1a428a;
   --color-accent-line: #91b1ff;
+  --color-secondary-custom: #4d6265;
+  --color-secondary-custom-on: #ffffff;
 
   /* Semantic Statuses */
   --color-ok: #0b6b3e;
@@ -205,49 +347,68 @@
   --color-danger: #ba1a1a;
   --color-danger-on: #ffffff;
   --color-danger-soft: #ffdad6;
+  --color-info: #174a8b;
+  --color-info-soft: #eaf3ff;
+  --color-info-on: #ffffff;
 
-  --color-brand: #002b6b;
-  --color-brand-on: #ffffff;
+  --theme-table-header: #002b6b;
+  --theme-table-header-text: #ffffff;
+  --theme-table-row-hover: #f2f4f7;
+  --theme-toast-success-bg: #e2f4e9;
+  --theme-toast-success-text: #075b35;
+  --theme-toast-success-border: #a9d9ba;
+  --theme-toast-info-bg: #eaf3ff;
+  --theme-toast-info-text: #174a8b;
+  --theme-toast-info-border: #b8d2f3;
+  --theme-toast-warning-bg: #fff3e0;
+  --theme-toast-warning-text: #8b4a00;
+  --theme-toast-warning-border: #f0d09d;
+  --theme-toast-error-bg: #ffefed;
+  --theme-toast-error-text: #a3221a;
+  --theme-toast-error-border: #f0b7b2;
+
+  --color-brand: var(--color-accent);
+  --color-brand-on: var(--color-accent-on);
 
   /* Google Drive Material 3 Palette (Chủ đạo: Xanh - Trắng - Vàng) */
-  --color-drive-bg: rgb(248, 250, 253);
-  --color-drive-surface: rgb(255, 255, 255);
-  --color-drive-card: rgb(240, 244, 249);
-  --color-drive-card-hover: rgb(233, 238, 246);
-  --color-drive-border: rgb(224, 226, 236);
+  --color-drive-bg: var(--color-bg);
+  --color-drive-surface: var(--color-surface);
+  --color-drive-card: var(--color-surface-2);
+  --color-drive-card-hover: var(--theme-table-row-hover);
+  --color-drive-border: var(--color-line);
 
-  --color-drive-blue: rgb(11, 87, 208);
-  --color-drive-blue-hover: rgb(8, 66, 160);
-  --color-drive-blue-container: rgb(211, 227, 253);
-  --color-drive-blue-on-container: rgb(4, 30, 73);
+  --color-drive-blue: var(--color-accent);
+  --color-drive-blue-hover: var(--color-accent-strong);
+  --color-drive-blue-container: var(--color-accent-soft);
+  --color-drive-blue-on-container: var(--color-accent);
 
   --color-drive-yellow: rgb(253, 185, 36);
   --color-drive-yellow-hover: rgb(229, 164, 23);
   --color-drive-yellow-container: rgb(254, 247, 224);
   --color-drive-yellow-on-container: rgb(122, 65, 0);
 
-  --color-drive-text-main: rgb(31, 31, 31);
-  --color-drive-text-muted: rgb(68, 71, 70);
-  --color-drive-text-subtle: rgb(116, 119, 117);
+  --color-drive-text-main: var(--color-fg);
+  --color-drive-text-muted: var(--color-fg-muted);
+  --color-drive-text-subtle: var(--color-fg-subtle);
 
   /* Official IUH Brand Guidelines Colors (aligned with Drive M3) */
-  --color-iuh-dark-blue: rgb(11, 87, 208);
+  --color-iuh-dark-blue: var(--color-accent);
   --color-iuh-yellow: rgb(253, 185, 36);
   --color-iuh-white: rgb(255, 255, 255);
-  --color-iuh-sky-blue: rgb(211, 227, 253);
+  --color-iuh-sky-blue: var(--color-accent-soft);
   --color-iuh-green-sheen: rgb(19, 115, 51);
   --color-iuh-light-yellow: rgb(254, 247, 224);
 
   /* Charts & Series */
-  --color-series-1: #002b6b;
-  --color-series-2: #b25e00;
-  --color-series-3: #0b6b3e;
-  --color-series-4: #ba1a1a;
-  --color-series-5: #747782;
+  --color-series-1: var(--color-accent);
+  --color-series-2: var(--color-warn);
+  --color-series-3: var(--color-ok);
+  --color-series-4: var(--color-danger);
+  --color-series-5: var(--color-fg-subtle);
 
-  --color-tier-low: #ba1a1a;
-  --color-tier-mid: #005db4;
-  --color-tier-high: #0b6b3e;
+  --color-tier-low: var(--color-danger);
+  --color-tier-mid: var(--color-accent);
+  --color-tier-high: var(--color-ok);
 
   /* Corner Radii */
   --r-xs: 2px;
@@ -262,7 +423,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.05);
   --shadow-lg: 0 8px 30px rgba(26, 66, 138, 0.12);
-  --shadow-accent: 0 10px 25px rgba(0, 43, 107, 0.25);
+  --shadow-accent: 0 10px 25px color-mix(in srgb, var(--color-accent) 25%, transparent);
 
   /* Shadcn Bindings */
   --background: var(--color-bg);
@@ -273,8 +434,8 @@
   --popover-foreground: var(--color-fg);
   --primary: var(--color-accent);
   --primary-foreground: var(--color-accent-on);
-  --secondary: var(--color-surface-2);
-  --secondary-foreground: var(--color-fg);
+  --secondary: var(--color-secondary-custom);
+  --secondary-foreground: var(--color-secondary-custom-on);
   --muted: var(--color-surface-2);
   --muted-foreground: var(--color-fg-muted);
   --accent: var(--color-accent-soft);
@@ -310,7 +471,7 @@
   --color-surface: #16181d;
   --color-surface-2: #1e2127;
   --color-surface-3: #262a31;
-  --color-surface-tint: #91b1ff;
+  --color-surface-tint: var(--color-accent);
 
   --color-line: #2a2e36;
   --color-line-strong: #3a3f49;
@@ -336,52 +497,52 @@
   --color-danger-on: #2a0c0c;
   --color-danger-soft: #2c1516;
 
-  --color-brand: #91b1ff;
-  --color-brand-on: #001944;
+  --color-brand: var(--color-accent);
+  --color-brand-on: var(--color-accent-on);
 
   /* Google Drive Material 3 Palette (Dark Mode) */
-  --color-drive-bg: rgb(17, 19, 24);
-  --color-drive-surface: rgb(30, 31, 37);
-  --color-drive-card: rgb(40, 42, 48);
-  --color-drive-card-hover: rgb(51, 53, 59);
-  --color-drive-border: rgb(68, 71, 78);
+  --color-drive-bg: var(--color-bg);
+  --color-drive-surface: var(--color-surface);
+  --color-drive-card: var(--color-surface-2);
+  --color-drive-card-hover: var(--theme-table-row-hover);
+  --color-drive-border: var(--color-line);
 
-  --color-drive-blue: rgb(168, 199, 250);
-  --color-drive-blue-hover: rgb(211, 227, 253);
-  --color-drive-blue-container: rgb(8, 66, 160);
-  --color-drive-blue-on-container: rgb(211, 227, 253);
+  --color-drive-blue: var(--color-accent);
+  --color-drive-blue-hover: var(--color-accent-strong);
+  --color-drive-blue-container: var(--color-accent-soft);
+  --color-drive-blue-on-container: var(--color-accent);
 
   --color-drive-yellow: rgb(253, 185, 36);
   --color-drive-yellow-hover: rgb(229, 164, 23);
   --color-drive-yellow-container: rgb(73, 51, 0);
   --color-drive-yellow-on-container: rgb(254, 247, 224);
 
-  --color-drive-text-main: rgb(226, 226, 232);
-  --color-drive-text-muted: rgb(196, 199, 208);
-  --color-drive-text-subtle: rgb(142, 145, 154);
+  --color-drive-text-main: var(--color-fg);
+  --color-drive-text-muted: var(--color-fg-muted);
+  --color-drive-text-subtle: var(--color-fg-subtle);
 
   /* Official IUH Brand Guidelines Colors (Dark Mode) */
-  --color-iuh-dark-blue: rgb(168, 199, 250);
+  --color-iuh-dark-blue: var(--color-accent);
   --color-iuh-yellow: rgb(253, 185, 36);
   --color-iuh-white: rgb(255, 255, 255);
-  --color-iuh-sky-blue: rgb(8, 66, 160);
+  --color-iuh-sky-blue: var(--color-accent-soft);
   --color-iuh-green-sheen: rgb(70, 201, 122);
   --color-iuh-light-yellow: rgb(73, 51, 0);
 
-  --color-series-1: #91b1ff;
-  --color-series-2: #e0a648;
-  --color-series-3: #46c97a;
-  --color-series-4: #ef6d6d;
-  --color-series-5: #6b7280;
+  --color-series-1: var(--color-accent);
+  --color-series-2: var(--color-warn);
+  --color-series-3: var(--color-ok);
+  --color-series-4: var(--color-danger);
+  --color-series-5: var(--color-fg-subtle);
 
-  --color-tier-low: #c83737;
-  --color-tier-mid: #2d82d7;
-  --color-tier-high: #40ad6a;
+  --color-tier-low: var(--color-danger);
+  --color-tier-mid: var(--color-accent);
+  --color-tier-high: var(--color-ok);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.28);
   --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.38);
-  --shadow-accent: 0 10px 25px rgba(145, 177, 255, 0.15);
+  --shadow-accent: 0 10px 25px color-mix(in srgb, var(--color-accent) 15%, transparent);
 
   --background: var(--color-bg);
   --foreground: var(--color-fg);
@@ -391,8 +552,8 @@
   --popover-foreground: var(--color-fg);
   --primary: var(--color-accent);
   --primary-foreground: var(--color-accent-on);
-  --secondary: var(--color-surface-2);
-  --secondary-foreground: var(--color-fg);
+  --secondary: var(--color-secondary-custom);
+  --secondary-foreground: var(--color-secondary-custom-on);
   --muted: var(--color-surface-2);
   --muted-foreground: var(--color-fg-muted);
   --accent: var(--color-accent-soft);
@@ -465,7 +626,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-sans);
+    font-family: var(--theme-font-family);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -479,6 +640,7 @@
 
   html {
     @apply font-sans;
+    font-size: var(--theme-base-font-size);
   }
 
   h1,

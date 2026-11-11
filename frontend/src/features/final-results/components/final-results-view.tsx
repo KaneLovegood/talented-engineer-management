@@ -571,7 +571,7 @@ export function FinalResultsView({
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+              <thead className="table-header-brand border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                 <tr>
                   <th
                     onClick={() => handleProposalSort('name')}
@@ -924,7 +924,7 @@ export function FinalResultsView({
             {/* Table Content */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] border-collapse text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-100/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+                <thead className="table-header-brand border-b border-slate-200 bg-slate-100/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                   <tr>
                     <th
                       onClick={() => handleCandidateSort('studentCode')}

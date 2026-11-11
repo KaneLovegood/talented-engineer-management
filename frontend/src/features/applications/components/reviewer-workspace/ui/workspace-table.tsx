@@ -58,7 +58,7 @@ export function WorkspaceTable({
     >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] border-collapse text-left">
-          <thead className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
+          <thead className="table-header-brand bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
             <tr>
               <th className="w-12 px-4 py-3.5 text-center">STT</th>
               <th

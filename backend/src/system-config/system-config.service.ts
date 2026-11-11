@@ -15,6 +15,7 @@ import { type SystemConfigDocument, SystemConfigEntity } from './schemas/system-
 import { type UploadedAssetFile } from './system-config.types';
 
 const PUBLIC_CONFIG_FIELDS = [
+  'appearance',
   'systemName',
   'institutionName',
   'facultyName',

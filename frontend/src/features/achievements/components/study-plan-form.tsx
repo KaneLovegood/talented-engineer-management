@@ -6,6 +6,10 @@ import React, { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
 import type { StudyPlanData, StudyPlanItem } from '@/features/achievements/types/achievement.types';
+import {
+  DEFAULT_STUDY_PLAN_TEMPLATE,
+  type StudyPlanTemplateConfig,
+} from '@/features/achievements/types/study-plan-template.types';
 import { formatStudyPlanTimeRange } from '@/features/achievements/utils/study-plan-date';
 
 interface StudyPlanFormProps {
@@ -18,6 +22,7 @@ interface StudyPlanFormProps {
   studentName?: string;
   studentCode?: string;
   showValidationErrors?: boolean;
+  templateConfig?: StudyPlanTemplateConfig;
 }
 
 export function StudyPlanForm({
@@ -30,6 +35,7 @@ export function StudyPlanForm({
   studentName = '',
   studentCode = '',
   showValidationErrors = false,
+  templateConfig: cycleTemplateConfig,
 }: StudyPlanFormProps) {
   const instanceId = useId();
 
@@ -37,10 +43,12 @@ export function StudyPlanForm({
   const academicYear = data.academicYear || defaultAcademicYear || '';
   const cohortCode = data.cohortCode || defaultCohortCode || '';
   const items = data.items || [];
+  const templateConfig = data.templateConfig ?? cycleTemplateConfig ?? DEFAULT_STUDY_PLAN_TEMPLATE;
 
   const handleFieldChange = <K extends keyof StudyPlanData>(field: K, value: StudyPlanData[K]) => {
     onChange({
       ...data,
+      templateConfig,
       programName,
       academicYear,
       cohortCode,
@@ -72,6 +80,7 @@ export function StudyPlanForm({
     nextItems[index] = updated;
     onChange({
       ...data,
+      templateConfig,
       programName,
       academicYear,
       cohortCode,
@@ -93,6 +102,7 @@ export function StudyPlanForm({
     };
     onChange({
       ...data,
+      templateConfig,
       programName,
       academicYear,
       cohortCode,
@@ -104,6 +114,7 @@ export function StudyPlanForm({
     const nextItems = items.filter((_, idx) => idx !== index);
     onChange({
       ...data,
+      templateConfig,
       programName,
       academicYear,
       cohortCode,
@@ -147,18 +158,18 @@ export function StudyPlanForm({
         {/* Tiêu đề văn bản */}
         <div className="mt-5 text-center">
           <h2 className="text-base font-bold tracking-tight text-slate-900 uppercase sm:text-lg">
-            BẢN KẾ HOẠCH HỌC TẬP
+            {templateConfig.documentTitle}
           </h2>
-          <p className="mt-1 text-xs text-slate-500 italic">
-            (Đính kèm Đơn xin xét tuyển chương trình Kỹ sư Tài năng)
-          </p>
+          <p className="mt-1 text-xs text-slate-500 italic">{templateConfig.documentSubtitle}</p>
         </div>
 
         {/* Thông tin chung dạng văn bản có đường chấm dotted (như Bước 1) */}
         <div className="mt-6 space-y-3.5 text-xs text-slate-800">
           {/* Chương trình */}
           <div className="flex items-baseline gap-1.5">
-            <span className="shrink-0 font-medium text-slate-600">Chương trình đào tạo:</span>
+            <span className="shrink-0 font-medium text-slate-600">
+              {templateConfig.programLabel}
+            </span>
             <strong className="font-semibold text-slate-900">{programName}</strong>
             <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
           </div>
@@ -166,12 +177,16 @@ export function StudyPlanForm({
           {/* Năm học & Niên khóa */}
           <div className="grid grid-cols-1 items-baseline gap-3 sm:grid-cols-12">
             <div className="flex items-baseline gap-1.5 sm:col-span-6">
-              <span className="shrink-0 font-medium text-slate-600">Năm học:</span>
+              <span className="shrink-0 font-medium text-slate-600">
+                {templateConfig.academicYearLabel}
+              </span>
               <strong className="font-semibold text-slate-900">{academicYear || '—'}</strong>
               <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
             </div>
             <div className="flex items-baseline gap-1.5 sm:col-span-6">
-              <span className="shrink-0 font-medium text-slate-600">Khóa học / Niên khóa:</span>
+              <span className="shrink-0 font-medium text-slate-600">
+                {templateConfig.cohortLabel}
+              </span>
               <strong className="font-semibold text-slate-900">{cohortCode || '—'}</strong>
               <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
             </div>
@@ -181,12 +196,16 @@ export function StudyPlanForm({
           {(studentName || studentCode) && (
             <div className="grid grid-cols-1 items-baseline gap-3 sm:grid-cols-12">
               <div className="flex items-baseline gap-1.5 sm:col-span-7">
-                <span className="shrink-0 font-medium text-slate-600">Sinh viên lập kế hoạch:</span>
+                <span className="shrink-0 font-medium text-slate-600">
+                  {templateConfig.studentNameLabel}
+                </span>
                 <strong className="font-semibold text-slate-900">{studentName || '—'}</strong>
                 <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
               </div>
               <div className="flex items-baseline gap-1.5 sm:col-span-5">
-                <span className="shrink-0 font-medium text-slate-600">MSSV:</span>
+                <span className="shrink-0 font-medium text-slate-600">
+                  {templateConfig.studentCodeLabel}
+                </span>
                 <strong className="font-mono font-semibold text-slate-900">
                   {studentCode || '—'}
                 </strong>
@@ -198,9 +217,7 @@ export function StudyPlanForm({
           {/* Mục tiêu học thuật chung */}
           <div className="pt-2">
             <div className="mb-1.5 flex items-baseline gap-1.5">
-              <span className="font-semibold text-slate-800">
-                1. Mục tiêu học thuật & định hướng phát triển (tùy chọn):
-              </span>
+              <span className="font-semibold text-slate-800">{templateConfig.goalsHeading}</span>
             </div>
             {readOnly ? (
               <p className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed whitespace-pre-line text-slate-800">
@@ -222,7 +239,7 @@ export function StudyPlanForm({
         <div className="mt-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-800">
-              2. Kế hoạch học tập chi tiết theo từng giai đoạn / học kỳ:
+              {templateConfig.planHeading}
             </span>
           </div>
 
@@ -232,13 +249,15 @@ export function StudyPlanForm({
                 <tr className="bg-slate-100 text-center font-bold text-slate-800">
                   <th className="w-10 border border-slate-400 p-2 text-center">STT</th>
                   <th className="min-w-[170px] border border-slate-400 p-2 text-center whitespace-nowrap">
-                    Thời gian thực hiện
+                    {templateConfig.dateColumnLabel}
                   </th>
                   <th className="border border-slate-400 p-2 text-center">
-                    Kế hoạch / Nội dung học tập{' '}
+                    {templateConfig.planColumnLabel}{' '}
                     {!readOnly && <span className="text-rose-500">*</span>}
                   </th>
-                  <th className="w-48 border border-slate-400 p-2 text-center">Kết quả dự kiến</th>
+                  <th className="w-48 border border-slate-400 p-2 text-center">
+                    {templateConfig.outcomeColumnLabel}
+                  </th>
                   {!readOnly && (
                     <th className="w-10 border border-slate-400 p-2 text-center">Xóa</th>
                   )}
@@ -399,18 +418,17 @@ export function StudyPlanForm({
 
         {/* Cam kết & Chữ ký Người lập kế hoạch */}
         <div className="mt-8 border-t border-slate-300 pt-5">
-          <p className="text-xs text-slate-700 italic">
-            Tôi xin cam kết sẽ chủ động thực hiện đúng kế hoạch học tập đã đăng ký nếu được trúng
-            tuyển vào chương trình Kỹ sư Tài năng.
-          </p>
+          <p className="text-xs text-slate-700 italic">{templateConfig.commitment}</p>
 
           <div className="mt-6 flex justify-end">
             <div className="w-64 text-center text-xs leading-normal">
               <p className="text-slate-600 italic">
                 Ngày {day} tháng {month} năm {year}
               </p>
-              <p className="mt-1 font-bold text-slate-900 uppercase">Người lập kế hoạch</p>
-              <p className="text-[10px] text-slate-500 italic">(Ký và ghi rõ họ tên)</p>
+              <p className="mt-1 font-bold text-slate-900 uppercase">
+                {templateConfig.signerLabel}
+              </p>
+              <p className="text-[10px] text-slate-500 italic">{templateConfig.signerHint}</p>
               <div className="h-14" />
               <p className="font-semibold text-slate-900">{studentName || '—'}</p>
             </div>

@@ -1,0 +1,31 @@
+export interface AppearanceTheme {
+  fontFamily: string;
+  baseFontSize: number;
+  primary: string;
+  primaryForeground: string;
+  primaryHover: string;
+  primarySoft: string;
+  secondary: string;
+  secondaryForeground: string;
+  background: string;
+  surface: string;
+  surfaceMuted: string;
+  text: string;
+  textMuted: string;
+  border: string;
+  tableHeader: string;
+  tableHeaderText: string;
+  tableRowHover: string;
+  toastSuccessBackground: string;
+  toastSuccessText: string;
+  toastSuccessBorder: string;
+  toastInfoBackground: string;
+  toastInfoText: string;
+  toastInfoBorder: string;
+  toastWarningBackground: string;
+  toastWarningText: string;
+  toastWarningBorder: string;
+  toastErrorBackground: string;
+  toastErrorText: string;
+  toastErrorBorder: string;
+}

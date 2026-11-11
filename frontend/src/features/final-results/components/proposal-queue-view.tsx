@@ -150,7 +150,7 @@ export function ProposalQueueView({ data }: ProposalQueueViewProps) {
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+            <thead className="table-header-brand border-b border-slate-200 bg-slate-100/70 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
               <tr>
                 <th className="px-4 py-3">Đợt xét tuyển & Năm học</th>
                 <th className="px-4 py-3">Chương trình</th>

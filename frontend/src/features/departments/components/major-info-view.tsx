@@ -231,7 +231,7 @@ export function MajorInfoView({
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+            <thead className="table-header-brand border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <tr>
                 <th scope="col" className="w-14 px-4 py-3 text-center">
                   STT

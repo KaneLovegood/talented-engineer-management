@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   Lock,
   LogOut,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -24,7 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
@@ -93,7 +94,7 @@ const staffNavigationGroups: NavigationGroup[] = [
       {
         href: '/dashboard/departments/majors',
         icon: GraduationCap,
-        label: 'Nhân sự theo ngành',
+        label: 'Quản lý ngành',
       },
     ],
   },
@@ -103,6 +104,11 @@ const staffNavigationGroups: NavigationGroup[] = [
     icon: Settings,
     items: [
       { href: '/dashboard/system-config', icon: Info, label: 'Thông tin hệ thống' },
+      {
+        href: '/dashboard/system-config/appearance',
+        icon: Palette,
+        label: 'Tùy chỉnh giao diện',
+      },
       { href: '/dashboard/seo-config', icon: Globe, label: 'Quản lý SEO' },
     ],
   },
@@ -124,6 +130,7 @@ export function DashboardSidebar({
   roleCodes,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
+  const routeSearch = useSearchParams().toString();
   const { closeMobileSidebar, isCollapsed, isMobileOpen, toggleSidebar } = useSidebar();
 
   const [isHovered, setIsHovered] = useState(false);
@@ -214,9 +221,10 @@ export function DashboardSidebar({
       ...group,
       items: group.items
         .map((item) => {
+          const itemPath = item.href.split('?')[0];
           if (item.children && item.children.length > 0) {
             const filteredChildren = item.children.filter((child) =>
-              canAccessDashboardPath(roleCodes, child.href, permissions),
+              canAccessDashboardPath(roleCodes, child.href.split('?')[0], permissions),
             );
             if (filteredChildren.length === 0) {
               return null;
@@ -226,7 +234,7 @@ export function DashboardSidebar({
               children: filteredChildren,
             };
           }
-          return canAccessDashboardPath(roleCodes, item.href, permissions) ? item : null;
+          return canAccessDashboardPath(roleCodes, itemPath, permissions) ? item : null;
         })
         .filter((item): item is NavigationItem => item !== null),
     }))
@@ -238,8 +246,8 @@ export function DashboardSidebar({
       <aside
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-slate-200/80 bg-[#F8FAFD] transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between dark:border-slate-800 dark:bg-slate-900 ${
-          isSidebarExpanded ? 'w-64' : 'w-16'
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-slate-200/80 bg-white transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between dark:border-slate-800 dark:bg-slate-900 ${
+          isSidebarExpanded ? 'w-72' : 'w-16'
         } ${isCollapsed && isHovered ? 'shadow-xl' : ''}`}
       >
         {/* Top Branding Section */}
@@ -277,14 +285,16 @@ export function DashboardSidebar({
                   ))}
                 </div>
               ) : null}
-              {filteredGroups.map((group, index) => {
+              {filteredGroups.map((group) => {
                 const GroupIcon = group.icon;
                 const isOpen = openGroups[group.id] ?? true;
                 const hasActiveChild = group.items.some((item) => {
                   if (item.children && item.children.length > 0) {
-                    return item.children.some((child) => isActivePath(pathname, child.href));
+                    return item.children.some((child) =>
+                      isActivePath(pathname, child.href, routeSearch),
+                    );
                   }
-                  return isActivePath(pathname, item.href);
+                  return isActivePath(pathname, item.href, routeSearch);
                 });
 
                 return (
@@ -292,9 +302,6 @@ export function DashboardSidebar({
                     {!isSidebarExpanded ? (
                       /* Collapsed Rail Item */
                       <div>
-                        {index > 0 && (
-                          <div className="mx-auto my-1.5 w-7 border-t border-slate-200/70 dark:border-slate-800" />
-                        )}
                         <div className="flex justify-center py-1">
                           <SimpleTooltip side="right" content={group.label} sideOffset={8}>
                             <Link
@@ -317,14 +324,12 @@ export function DashboardSidebar({
                       </div>
                     ) : (
                       <div>
-                        {index > 0 && (
-                          <div className="my-2 border-t border-slate-200/70 dark:border-slate-800" />
-                        )}
                         <StaffGroupSection
                           group={group}
                           isOpen={isOpen}
                           onToggle={() => toggleGroup(group.id)}
                           pathname={pathname}
+                          search={routeSearch}
                         />
                       </div>
                     )}
@@ -386,7 +391,7 @@ export function DashboardSidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng hệ thống"
-          className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-[#F8FAFD] shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
+          className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-white shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
             isMobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -422,16 +427,14 @@ export function DashboardSidebar({
                 ))}
               </div>
             ) : null}
-            {filteredGroups.map((group, index) => (
+            {filteredGroups.map((group) => (
               <div key={group.id}>
-                {index > 0 && (
-                  <div className="my-2 border-t border-slate-200/70 dark:border-slate-800" />
-                )}
                 <StaffGroupSection
                   group={group}
                   isOpen={openGroups[group.id] ?? true}
                   onToggle={() => toggleGroup(group.id)}
                   pathname={pathname}
+                  search={routeSearch}
                   onItemClick={closeMobileSidebar}
                 />
               </div>

@@ -43,7 +43,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
     <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-[13px] font-medium tracking-[0.03em] text-slate-500 uppercase">
+          <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[13px] font-medium tracking-[0.03em] text-slate-500 uppercase">
             <tr>
               <th scope="col" className="w-12 px-4 py-3 text-center">
                 STT
@@ -260,14 +260,14 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
       </div>
 
       {/* Pagination Footer */}
-      {totalPages > 1 && (
+      {
         <Pagination
           page={page}
           totalPages={totalPages}
           onPageChange={(newPage) => setPage(newPage)}
           variant="bordered"
         />
-      )}
+      }
     </div>
   );
 }

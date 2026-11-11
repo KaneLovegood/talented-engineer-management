@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Building2, HardDrive, Info, RotateCcw, Save, Server } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
@@ -13,6 +13,7 @@ import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
 import { getAdminSystemConfig, updateSystemConfig } from '../api/system-config.api';
+import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { type SystemConfig } from '../types/system-config.types';
 import { GuideTab } from './tabs/guide-tab';
 import { IdentityTab } from './tabs/identity-tab';
@@ -41,7 +42,7 @@ export function SystemConfigView() {
   if (isLoading || !config) {
     return (
       <main className="bg-bg text-fg min-h-dvh pb-16 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
-        <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1440px] px-3 pt-16 sm:px-4 lg:px-6">
           <PageHeader
             icon={Info}
             title="Thông tin Hệ thống"
@@ -70,16 +71,24 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const [formState, setFormState] = useState<SystemConfig>(initialConfig);
   const [baseline, setBaseline] = useState<SystemConfig>(initialConfig);
   const [smtpPasswordDraft, setSmtpPasswordDraft] = useState('');
+  const persistedAppearanceRef = useRef(initialConfig.appearance);
 
   const isDirty =
     JSON.stringify(formState) !== JSON.stringify(baseline) || smtpPasswordDraft.trim().length > 0;
 
   useEffect(() => {
     if (!isDirty && initialConfig) {
+      persistedAppearanceRef.current = initialConfig.appearance;
       setBaseline(initialConfig);
       setFormState(initialConfig);
     }
   }, [initialConfig, isDirty]);
+
+  useEffect(() => {
+    applyAppearanceTheme(formState.appearance);
+  }, [formState.appearance]);
+
+  useEffect(() => () => applyAppearanceTheme(persistedAppearanceRef.current), []);
 
   const updateMutation = useMutation({
     mutationFn: (data: Partial<SystemConfig>) =>
@@ -88,10 +97,12 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
         ...(smtpPasswordDraft.trim() ? { smtpPassword: smtpPasswordDraft } : {}),
       }),
     onSuccess: (updated) => {
+      persistedAppearanceRef.current = updated.appearance;
       setSmtpPasswordDraft('');
       setFormState(updated);
       setBaseline(updated);
       queryClient.setQueryData(['system-config', 'admin'], updated);
+      queryClient.setQueryData(['system-config'], updated);
       void queryClient.invalidateQueries({ queryKey: ['system-config'], exact: true });
       toast.success('Đã lưu cấu hình hệ thống thành công');
     },
@@ -105,6 +116,16 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
       ...prev,
       [field]: value,
     }));
+    if (
+      field === 'maintenanceMode' ||
+      field === 'announcementEnabled' ||
+      field === 'announcementBanner'
+    ) {
+      queryClient.setQueryData<SystemConfig | undefined>(['system-config'], (current) => ({
+        ...(current ?? baseline),
+        [field]: value,
+      }));
+    }
   };
 
   const handleSave = (e?: React.FormEvent) => {
@@ -114,6 +135,7 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
 
   const handleReset = () => {
     setFormState(baseline);
+    queryClient.setQueryData(['system-config'], baseline);
     setSmtpPasswordDraft('');
     toast.info('Đã hoàn tác các thay đổi chưa lưu');
   };
@@ -122,7 +144,7 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
     <main
       className={`bg-bg text-fg min-h-dvh transition-[padding,padding-left] duration-200 lg:pl-(--sidebar-width) ${isDirty ? 'pb-28' : 'pb-16'}`}
     >
-      <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         <form id="system-config-form" onSubmit={handleSave} className="space-y-6">
           <PageHeader
             icon={Info}
@@ -141,7 +163,7 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
                   className={cn(
-                    'flex shrink-0 items-center gap-2 rounded-t-xl border-b-2 px-4 py-3 text-xs font-semibold transition-all outline-none',
+                    'flex shrink-0 items-center gap-2 rounded-t-xl border-b-2 px-3 py-2 text-xs font-semibold transition-all outline-none',
                     isActive
                       ? 'border-blue-600 bg-white text-blue-600 shadow-2xs'
                       : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800',

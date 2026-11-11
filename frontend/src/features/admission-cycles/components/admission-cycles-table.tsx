@@ -85,14 +85,12 @@ export function AdmissionCyclesTable({
 
   const renderSortIcon = (field: CycleSortField) => {
     if (sortField !== field) {
-      return (
-        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
-      );
+      return <ArrowUpDown className="ml-1 inline size-3 text-blue-200 group-hover:text-white" />;
     }
     return sortDirection === 'asc' ? (
-      <ChevronUp className="text-accent ml-1 inline size-3" />
+      <ChevronUp className="ml-1 inline size-3 text-white" />
     ) : (
-      <ChevronDown className="text-accent ml-1 inline size-3" />
+      <ChevronDown className="ml-1 inline size-3 text-white" />
     );
   };
 
@@ -103,7 +101,7 @@ export function AdmissionCyclesTable({
           aria-busy={isFetching}
           className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm"
         >
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          <thead className="table-header-brand border-b border-[#001F5B] bg-[#001F5B] text-xs font-semibold tracking-wider text-white uppercase">
             <tr>
               <th scope="col" className="w-12 px-4 py-3.5 text-center">
                 STT
@@ -111,11 +109,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('name')}
-                className="group min-w-[240px] cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
+                className="group min-w-[240px] cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider text-white uppercase transition-colors hover:text-blue-100"
                 >
                   <span>Tên đợt</span>
                   {renderSortIcon('name')}
@@ -124,11 +122,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('code')}
-                className="group min-w-[150px] cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
+                className="group min-w-[150px] cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
                 >
                   <span>Chương trình</span>
                   {renderSortIcon('code')}
@@ -137,11 +135,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('type')}
-                className="group min-w-[140px] cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
+                className="group min-w-[140px] cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
                 >
                   <span>Loại đợt</span>
                   {renderSortIcon('type')}
@@ -150,11 +148,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('cohort')}
-                className="group w-32 cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
+                className="group w-32 cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
                 >
                   <span>Khóa</span>
                   {renderSortIcon('cohort')}
@@ -163,11 +161,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('deadline')}
-                className="group w-44 cursor-pointer px-4 py-3.5 select-none hover:bg-slate-100/70"
+                className="group w-44 cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
                 >
                   <span>Hạn nhận hồ sơ</span>
                   {renderSortIcon('deadline')}
@@ -315,14 +313,14 @@ export function AdmissionCyclesTable({
       </div>
 
       {/* Pagination Footer */}
-      {totalPages > 1 && (
+      {
         <Pagination
           page={page}
           totalPages={totalPages}
           onPageChange={onPageChange}
           variant="bordered"
         />
-      )}
+      }
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { Be_Vietnam_Pro, Geist_Mono } from 'next/font/google';
 import { DynamicHeadManager } from '@/components/dynamic-head-manager';
 import { Toaster } from '@/components/ui/sonner';
 import { clientEnv } from '@/config/env';
+import { AppearanceThemeSync } from '@/features/system-config/components/appearance-theme-sync';
+import { appearanceThemeToCssVariables } from '@/features/system-config/lib/appearance-theme';
 import {
   getServerSystemConfig,
   toAbsoluteUrl,
@@ -120,19 +122,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const config = await getServerSystemConfig();
+
   return (
     <html
       lang="vi"
       className={`${appFont.variable} ${geistMono.variable} h-full antialiased`}
+      style={appearanceThemeToCssVariables(config.appearance)}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <DynamicHeadManager />
+        <AppearanceThemeSync />
         {children}
         <Toaster closeButton position="top-right" richColors visibleToasts={4} />
       </body>

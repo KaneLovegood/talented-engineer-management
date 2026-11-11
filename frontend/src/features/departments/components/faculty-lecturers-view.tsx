@@ -399,7 +399,7 @@ export function FacultyLecturersView({
             aria-busy={lecturersQuery.isFetching}
             className="w-full min-w-[1080px] border-collapse text-left text-[13px]"
           >
-            <thead className="border-line bg-surface-2 text-fg-muted border-b text-xs font-medium">
+            <thead className="table-header-brand border-line bg-surface-2 text-fg-muted border-b text-xs font-medium">
               <tr>
                 <th className="w-12 px-4 py-3.5 text-center">STT</th>
                 <th
@@ -584,7 +584,7 @@ export function FacultyLecturersView({
             totalItems={pagination.total}
             itemLabel="cán bộ, giảng viên"
             pageSize={pageSize}
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={[5, 10]}
             onPageSizeChange={(newSize) => {
               setPageSize(newSize);
               setPage(1);

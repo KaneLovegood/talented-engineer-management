@@ -30,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
+import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import {
   activateRuleSet,
@@ -111,6 +112,8 @@ export function SystemTemplatesLibraryView({
 }) {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedKind, setSelectedKind] = useState<
     'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION'
   >('ALL');
@@ -214,6 +217,14 @@ export function SystemTemplatesLibraryView({
       return sortDirection === 'asc' ? cmp : -cmp;
     });
   }, [filteredTemplates, sortField, sortDirection]);
+
+  const effectivePageSize = sortedTemplates.length > 5 ? pageSize : 5;
+  const totalPages = Math.max(1, Math.ceil(sortedTemplates.length / effectivePageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageTemplates = sortedTemplates.slice(
+    (currentPage - 1) * effectivePageSize,
+    currentPage * effectivePageSize,
+  );
 
   const activateMutation = useMutation({
     mutationFn: (id: string) => activateRuleSet(id),
@@ -359,7 +370,7 @@ export function SystemTemplatesLibraryView({
       <div className="mt-6 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[800px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <tr>
                 <th
                   scope="col"
@@ -410,7 +421,7 @@ export function SystemTemplatesLibraryView({
             </thead>
             <tbody className="divide-y divide-slate-100 font-normal">
               {isLoading ? (
-                <TableRowsSkeleton columns={7} rows={4} />
+                <TableRowsSkeleton columns={7} rows={effectivePageSize} />
               ) : filteredTemplates.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-10 text-center">
@@ -451,135 +462,151 @@ export function SystemTemplatesLibraryView({
                   </td>
                 </tr>
               ) : (
-                sortedTemplates.map((template) => {
-                  const status = getTemplateStatus(template);
-                  const badgeConfig = getStatusBadgeConfig(status);
-                  const kindConfig = TEMPLATE_KIND_LABELS[template.templateKind] ?? {
-                    label: 'Tiêu chuẩn',
-                    className: 'border-slate-200 bg-slate-100 text-slate-700',
-                  };
+                <>
+                  {pageTemplates.map((template) => {
+                    const status = getTemplateStatus(template);
+                    const badgeConfig = getStatusBadgeConfig(status);
+                    const kindConfig = TEMPLATE_KIND_LABELS[template.templateKind] ?? {
+                      label: 'Tiêu chuẩn',
+                      className: 'border-slate-200 bg-slate-100 text-slate-700',
+                    };
 
-                  return (
-                    <tr
-                      key={template.id}
-                      onClick={() => onManageSystemTemplate(template.id)}
-                      className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
-                    >
-                      <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-700">
-                        {template.templateCode ?? template.id.slice(0, 8)}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="font-semibold text-slate-900">{template.name}</div>
-                        {template.description && (
-                          <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">
-                            {template.description}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="text-xs font-medium whitespace-nowrap text-slate-700">
-                          {kindConfig.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
-                        <span className="font-semibold text-slate-800">
-                          {template.criterionCount ?? 0}
-                        </span>{' '}
-                        tiêu chí
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
-                        v{template.latestVersion?.versionNumber ?? 1}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700">
-                          <span className={`size-1.5 rounded-full ${badgeConfig.dotClassName}`} />
-                          {badgeConfig.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1.5">
-                          {canCreate && (
+                    return (
+                      <tr
+                        key={template.id}
+                        onClick={() => onManageSystemTemplate(template.id)}
+                        className="bg-surface cursor-pointer transition-colors hover:bg-slate-100/80"
+                      >
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-700">
+                          {template.templateCode ?? template.id.slice(0, 8)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-semibold text-slate-900">{template.name}</div>
+                          {template.description && (
+                            <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                              {template.description}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className="text-xs font-medium whitespace-nowrap text-slate-700">
+                            {kindConfig.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600">
+                          <span className="font-semibold text-slate-800">
+                            {template.criterionCount ?? 0}
+                          </span>{' '}
+                          tiêu chí
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600">
+                          v{template.latestVersion?.versionNumber ?? 1}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700">
+                            <span className={`size-1.5 rounded-full ${badgeConfig.dotClassName}`} />
+                            {badgeConfig.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {canCreate && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => onCreate(template.id)}
+                                className="bg-accent hover:bg-accent-strong h-8 gap-1 px-2.5 text-xs text-white"
+                              >
+                                <Copy className="size-3" />
+                                Dùng mẫu
+                              </Button>
+                            )}
                             <Button
                               type="button"
+                              variant="outline"
                               size="sm"
-                              onClick={() => onCreate(template.id)}
-                              className="bg-accent hover:bg-accent-strong h-8 gap-1 px-2.5 text-xs text-white"
+                              onClick={() => onManageSystemTemplate(template.id)}
+                              className="h-8 gap-1 px-2.5 text-xs"
                             >
-                              <Copy className="size-3" />
-                              Dùng mẫu
+                              <Eye className="size-3" />
+                              {canManageSystemTemplates ? 'Quản lý' : 'Xem'}
                             </Button>
-                          )}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onManageSystemTemplate(template.id)}
-                            className="h-8 gap-1 px-2.5 text-xs"
-                          >
-                            <Eye className="size-3" />
-                            {canManageSystemTemplates ? 'Quản lý' : 'Xem'}
-                          </Button>
-                          {canManageSystemTemplates && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                aria-label={`Tùy chọn mẫu ${template.name}`}
-                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                              >
-                                <MoreVertical className="size-4" aria-hidden="true" />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent side="bottom" align="end">
-                                <DropdownMenuLabel>Quản lý mẫu</DropdownMenuLabel>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    setPendingStatusChange({
-                                      template,
-                                      nextActive: !template.isActive,
-                                    })
-                                  }
+                            {canManageSystemTemplates && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  aria-label={`Tùy chọn mẫu ${template.name}`}
+                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                                 >
-                                  {template.isActive ? (
-                                    <>
-                                      <Power className="size-4 text-rose-600" aria-hidden="true" />
-                                      Dừng hoạt động mẫu
-                                    </>
-                                  ) : (
-                                    <>
-                                      <CheckCircle2
-                                        className="size-4 text-emerald-600"
-                                        aria-hidden="true"
-                                      />
-                                      Kích hoạt mẫu
-                                    </>
-                                  )}
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  destructive
-                                  onClick={() => setDeleteConfirm(template)}
-                                >
-                                  <Trash2 className="size-4" aria-hidden="true" />
-                                  Xóa mẫu hệ thống
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                                  <MoreVertical className="size-4" aria-hidden="true" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent side="bottom" align="end">
+                                  <DropdownMenuLabel>Quản lý mẫu</DropdownMenuLabel>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      setPendingStatusChange({
+                                        template,
+                                        nextActive: !template.isActive,
+                                      })
+                                    }
+                                  >
+                                    {template.isActive ? (
+                                      <>
+                                        <Power
+                                          className="size-4 text-rose-600"
+                                          aria-hidden="true"
+                                        />
+                                        Dừng hoạt động mẫu
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CheckCircle2
+                                          className="size-4 text-emerald-600"
+                                          aria-hidden="true"
+                                        />
+                                        Kích hoạt mẫu
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    destructive
+                                    onClick={() => setDeleteConfirm(template)}
+                                  >
+                                    <Trash2 className="size-4" aria-hidden="true" />
+                                    Xóa mẫu hệ thống
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {sortedTemplates.length > 0 &&
+                    Array.from({ length: effectivePageSize - pageTemplates.length }, (_, index) => (
+                      <tr key={`empty-row-${index}`} aria-hidden="true">
+                        <td colSpan={7} className="h-14 border-t border-slate-100" />
+                      </tr>
+                    ))}
+                </>
               )}
             </tbody>
           </table>
         </div>
 
-        {/* Table Bottom Summary */}
         {!isLoading && filteredTemplates.length > 0 && (
-          <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
-            Hiển thị{' '}
-            <span className="font-semibold text-slate-900">{filteredTemplates.length}</span> /{' '}
-            <span className="font-semibold text-slate-900">{rawTemplates.length}</span> mẫu hệ thống
-          </div>
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredTemplates.length}
+            pageSize={effectivePageSize}
+            pageSizeOptions={filteredTemplates.length > 5 ? [5, 10] : [5]}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="bộ tiêu chí"
+            variant="bordered"
+          />
         )}
       </div>
 

@@ -269,7 +269,7 @@ export function StudentClassMembersTable({
       <div className="border-line bg-surface hidden overflow-hidden rounded-2xl border shadow-xs md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-line bg-surface-2 text-fg-muted border-b font-medium">
+            <thead className="table-header-brand border-line bg-surface-2 text-fg-muted border-b font-medium">
               <tr>
                 <th scope="col" className="w-12 p-4 text-center sm:pl-6">
                   STT

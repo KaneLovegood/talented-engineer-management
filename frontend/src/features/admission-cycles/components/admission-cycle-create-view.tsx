@@ -93,6 +93,8 @@ export function AdmissionCycleCreateView() {
               allowPaperSubmission={form.allowPaperSubmission}
               admissionFormTemplates={form.admissionFormTemplates}
               applicationFormTemplateId={form.applicationFormTemplateId}
+              studyPlanTemplates={form.studyPlanTemplates}
+              studyPlanTemplateId={form.studyPlanTemplateId}
               description={form.description}
               isLoadingOptions={form.isLoadingOptions}
               isQuotaBelowProgram={form.isQuotaBelowProgram}
@@ -101,6 +103,7 @@ export function AdmissionCycleCreateView() {
               name={form.name}
               onAllowPaperSubmissionChange={form.setAllowPaperSubmission}
               onApplicationFormTemplateChange={form.setApplicationFormTemplateId}
+              onStudyPlanTemplateChange={form.setStudyPlanTemplateId}
               onDescriptionChange={form.setDescription}
               onNameChange={(value) => {
                 form.setName(value);
