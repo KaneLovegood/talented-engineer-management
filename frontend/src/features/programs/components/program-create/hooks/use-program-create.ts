@@ -475,6 +475,7 @@ export function useProgramCreate() {
     options,
     optionsQuery,
     resetToAutoCode,
+    selectedFaculty,
     selectedMajor,
     setCustomCode,
     setDescription,

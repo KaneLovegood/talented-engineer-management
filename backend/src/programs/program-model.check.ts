@@ -49,6 +49,7 @@ async function check() {
       {} as never,
       programs,
       classes,
+      enrollments,
     );
     const enrollmentRepository = new EnrollmentsRepository(
       enrollments,
@@ -112,11 +113,6 @@ async function check() {
     const audit = await audits.findOne({ action: 'UPDATE_PROGRAM_STATUS' }).lean();
     assert.deepEqual(audit?.beforeState, { status: 'DRAFT' });
     assert.deepEqual(audit?.afterState, { status: 'ACTIVE' });
-    await assert.rejects(
-      repository.updateProgramDetails('program', { entryCohortCode: 'K21', entryYear: 2025 }, user),
-      { status: 409 },
-    );
-
     await classes.create([
       { _id: 'a', programId: 'program', code: 'A', name: 'A', capacity: 1 },
       { _id: 'b', programId: 'program', code: 'B', name: 'B', capacity: 25 },
@@ -130,6 +126,10 @@ async function check() {
       entryCycleId: 'previous',
       admittedAt: new Date(),
     });
+    await assert.rejects(
+      repository.updateProgramDetails('program', { entryCohortCode: 'K21', entryYear: 2025 }, user),
+      { status: 409 },
+    );
     let reads = 0;
     let writes = 0;
     const loadClasses = enrollmentRepository.findAdmissionClass.bind(enrollmentRepository);

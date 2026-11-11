@@ -18,6 +18,7 @@ interface UseProgramDetailSaveArgs {
   };
   description: string;
   entryCohortNumber: string;
+  hasEnrolledStudents?: boolean;
   isActive: boolean | undefined;
   isDraft: boolean;
   isEditing: boolean;
@@ -56,6 +57,7 @@ export function useProgramDetailSave({
   createClassMutation,
   description,
   entryCohortNumber,
+  hasEnrolledStudents = false,
   isActive,
   isDraft,
   isEditing,
@@ -174,7 +176,9 @@ export function useProgramDetailSave({
       return;
     }
 
-    if (isDraft && (!targetCohort || !/^[1-9][0-9]*$/.test(targetCohort))) {
+    const canEditCoreFields = !hasEnrolledStudents;
+
+    if (canEditCoreFields && (!targetCohort || !/^[1-9][0-9]*$/.test(targetCohort))) {
       setFormError('Vui lòng nhập khóa áp dụng hợp lệ (số nguyên dương).');
       return;
     }
@@ -182,8 +186,12 @@ export function useProgramDetailSave({
     if (!skipSuggestionCheck) {
       const hasUnsynced = Boolean(
         (suggestions.suggestedName && suggestions.suggestedName !== trimmedName) ||
-        (suggestions.suggestedCode && suggestions.suggestedCode !== trimmedCode) ||
-        (isDraft && suggestions.suggestedCohort && suggestions.suggestedCohort !== targetCohort) ||
+        (canEditCoreFields &&
+          suggestions.suggestedCode &&
+          suggestions.suggestedCode !== trimmedCode) ||
+        (canEditCoreFields &&
+          suggestions.suggestedCohort &&
+          suggestions.suggestedCohort !== targetCohort) ||
         (suggestions.mismatchedClasses && suggestions.mismatchedClasses.length > 0),
       );
 
@@ -201,16 +209,16 @@ export function useProgramDetailSave({
     setIsSaving(true);
 
     try {
-      // 1. Update Program Info (including cohort if draft, and year)
+      // 1. Update Program Info (allowing core fields if no enrolled students)
       const updateInput: UpdateProgramInput = {
         description: description.trim(),
         name: trimmedName,
-        ...(!isActive ? { code: trimmedCode } : {}),
-        ...(isDraft && targetCohort ? { entryCohortCode: `K${targetCohort}` } : {}),
+        ...(canEditCoreFields ? { code: trimmedCode } : {}),
+        ...(canEditCoreFields && targetCohort ? { entryCohortCode: `K${targetCohort}` } : {}),
         ...(parsedYear !== null ? { talentedEngineerYear: parsedYear } : {}),
       };
 
-      if (isSystemAdmin && !isActive) {
+      if (isSystemAdmin && canEditCoreFields) {
         if (selectedFacultyCode) {
           updateInput.facultyCode = selectedFacultyCode;
         }

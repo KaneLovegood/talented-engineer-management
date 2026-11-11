@@ -7,6 +7,10 @@ import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
+  ProgramEnrollmentDocument,
+  ProgramEnrollmentEntity,
+} from '../enrollments/schemas/program-enrollment.schema';
+import {
   ProgramClassDocument,
   ProgramClassEntity,
 } from '../program-classes/schemas/program-class.schema';
@@ -66,10 +70,19 @@ export class ProgramsRepository {
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramClassEntity.name)
     private readonly programClassModel: Model<ProgramClassDocument>,
+    @InjectModel(ProgramEnrollmentEntity.name)
+    private readonly programEnrollmentModel?: Model<ProgramEnrollmentDocument>,
   ) {}
 
   findProgramById(id: string): Promise<ProgramDocument | null> {
     return this.programModel.findById(id).exec();
+  }
+
+  async countEnrolledStudents(programId: string): Promise<number> {
+    if (!this.programEnrollmentModel) {
+      return 0;
+    }
+    return this.programEnrollmentModel.countDocuments({ programId, classId: { $ne: null } }).exec();
   }
 
   async passwordMatches(userId: string, password: string): Promise<boolean> {
@@ -140,17 +153,25 @@ export class ProgramsRepository {
             throw new ConflictException('Khoa hoặc ngành đã thay đổi. Vui lòng tải lại.');
           }
         }
+        const enrolledStudentCount = this.programEnrollmentModel
+          ? await this.programEnrollmentModel
+              .countDocuments({ programId: id, classId: { $ne: null } })
+              .session(session)
+              .exec()
+          : 0;
+
         if (
-          (before.status === 'ACTIVE' &&
-            ['code', 'entryCohortCode', 'facultyCode', 'majorCode'].some(
-              (field) =>
-                input[field as keyof UpdateProgramDetailsInput] !== undefined &&
-                input[field as keyof UpdateProgramDetailsInput] !==
-                  before[field as keyof typeof before],
-            )) ||
-          (input.entryCohortCode !== undefined && before.status !== 'DRAFT')
+          enrolledStudentCount > 0 &&
+          ['code', 'entryCohortCode', 'facultyCode', 'majorCode'].some(
+            (field) =>
+              input[field as keyof UpdateProgramDetailsInput] !== undefined &&
+              input[field as keyof UpdateProgramDetailsInput] !==
+                before[field as keyof typeof before],
+          )
         ) {
-          throw new ConflictException('Chương trình đã thay đổi. Vui lòng tải lại.');
+          throw new ConflictException(
+            'Chương trình đã có sinh viên vào lớp. Không thể thay đổi các thông tin này.',
+          );
         }
         updated = await this.programModel
           .findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after', session })

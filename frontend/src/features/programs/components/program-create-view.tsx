@@ -6,11 +6,11 @@ import { useEffect } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
-import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { useProgramCreate } from '@/features/programs/components/program-create/hooks/use-program-create';
 import { ProgramCreateAttributeTiles } from '@/features/programs/components/program-create/ui/program-create-attribute-tiles';
 import { ProgramCreateClassesSection } from '@/features/programs/components/program-create/ui/program-create-classes-section';
+import { ProgramCreateConfirmModal } from '@/features/programs/components/program-create/ui/program-create-confirm-modal';
 import { ProgramCreateHeader } from '@/features/programs/components/program-create/ui/program-create-header';
 import { ProgramCreateHero } from '@/features/programs/components/program-create/ui/program-create-hero';
 import { ProgramCreateSuccessModal } from '@/features/programs/components/program-create/ui/program-create-success-modal';
@@ -175,52 +175,22 @@ export function ProgramCreateView() {
           />
 
           {/* Modal xác nhận trước khi tạo chương trình */}
-          <ConfirmationModal
+          <ProgramCreateConfirmModal
             isOpen={create.isConfirmCreateModalOpen}
             onClose={() => create.setIsConfirmCreateModalOpen(false)}
             onConfirm={create.handleExecuteCreateProgram}
             isLoading={create.isSubmitting}
-            variant="info"
-            title="Xác nhận tạo chương trình"
-            confirmText="Xác nhận tạo"
-            cancelText="Kiểm tra lại"
-            description={
-              <div className="space-y-3">
-                <p>
-                  Bạn có chắc chắn muốn khởi tạo chương trình{' '}
-                  <strong className="text-slate-900">{create.name || 'chương trình mới'}</strong>{' '}
-                  với mã <strong className="font-mono text-slate-900">{create.code}</strong> không?
-                </p>
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs text-slate-700">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <span className="text-slate-500">Khóa tuyển sinh:</span>{' '}
-                      <strong className="font-semibold text-slate-800">
-                        K{create.entryCohortNumber}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">Năm KSTN:</span>{' '}
-                      <strong className="font-semibold text-slate-800">
-                        Năm {create.talentedEngineerYear}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">Số lớp học:</span>{' '}
-                      <strong className="font-semibold text-slate-800">
-                        {create.effectiveClasses.length} lớp
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">Tổng chỉ tiêu:</span>{' '}
-                      <strong className="font-semibold text-slate-800">
-                        {create.totalCapacity} sinh viên
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            }
+            name={create.name}
+            code={create.code}
+            facultyName={create.selectedFaculty?.name}
+            facultyCode={create.effectiveFacultyCode}
+            majorName={create.selectedMajor?.name}
+            majorCode={create.majorCode}
+            entryCohortNumber={create.entryCohortNumber}
+            talentedEngineerYear={create.talentedEngineerYear}
+            effectiveClasses={create.effectiveClasses}
+            totalCapacity={create.totalCapacity}
+            description={create.description}
           />
 
           {/* Modal hiển thị thành công và hướng dẫn tạo đợt xét tuyển đầu tiên */}
