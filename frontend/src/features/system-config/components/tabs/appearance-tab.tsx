@@ -1,186 +1,37 @@
 'use client';
 
-import { Eye, Info, Laptop, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, Eye, Info, Laptop, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import { DEFAULT_APPEARANCE_THEME, loadGoogleFontFamily } from '../../lib/appearance-theme';
 import type { AppearanceTheme } from '../../types/appearance-theme.types';
+import {
+  COLOR_SECTIONS,
+  ColorFieldRow,
+  ResetButton,
+  TOAST_FIELDS,
+} from './appearance-color-fields';
 import { AppearancePreview, type PreviewMode, type ToastMode } from './appearance-preview';
+import { AppearanceQuickPalette } from './appearance-quick-palette';
 
-type ColorKey = Exclude<keyof AppearanceTheme, 'fontFamily' | 'baseFontSize'>;
-interface ColorField {
-  description: string;
-  key: ColorKey;
-  label: string;
-}
-
-const COLOR_SECTIONS: Array<{ description: string; fields: ColorField[]; title: string }> = [
-  {
-    description:
-      'Màu thương hiệu dùng cho điểm nhấn, trạng thái đang chọn và các thành phần nổi bật.',
-    title: 'Màu thương hiệu',
-    fields: [
-      { key: 'primary', label: 'Màu chính', description: 'Màu thương hiệu của hệ thống.' },
-      {
-        key: 'primaryHover',
-        label: 'Màu chính khi rê chuột',
-        description: 'Màu nhấn khi rê chuột.',
-      },
-      {
-        key: 'primarySoft',
-        label: 'Nền màu chính nhạt',
-        description: 'Nền tab và vùng được chọn.',
-      },
-    ],
-  },
-  {
-    description: 'Màu chữ và nền của nút chính, nút phụ trên toàn hệ thống.',
-    title: 'Màu nút',
-    fields: [
-      {
-        key: 'primaryForeground',
-        label: 'Chữ trên nút chính',
-        description: 'Màu chữ của nút chính.',
-      },
-      { key: 'secondary', label: 'Màu phụ', description: 'Màu của nút và hành động phụ.' },
-      {
-        key: 'secondaryForeground',
-        label: 'Chữ trên nút phụ',
-        description: 'Màu chữ của nút phụ.',
-      },
-    ],
-  },
-  {
-    description: 'Màu nền trang, bề mặt thẻ, chữ và đường viền các thành phần.',
-    title: 'Nền, chữ và đường viền',
-    fields: [
-      { key: 'background', label: 'Nền trang', description: 'Canvas chung của ứng dụng.' },
-      { key: 'surface', label: 'Nền thẻ', description: 'Thẻ, hộp thoại và bề mặt chính.' },
-      { key: 'surfaceMuted', label: 'Nền phụ', description: 'Nền vùng phụ và hàng dữ liệu.' },
-      { key: 'text', label: 'Chữ chính', description: 'Tiêu đề và nội dung chính.' },
-      { key: 'textMuted', label: 'Chữ phụ', description: 'Mô tả, nhãn và nội dung phụ.' },
-      { key: 'border', label: 'Đường viền', description: 'Đường phân cách và viền điều khiển.' },
-    ],
-  },
-  {
-    description: 'Màu tiêu đề bảng, chữ tiêu đề và nền hàng khi rê chuột.',
-    title: 'Bảng dữ liệu',
-    fields: [
-      {
-        key: 'tableHeader',
-        label: 'Nền header bảng',
-        description: 'Header bảng trên toàn hệ thống.',
-      },
-      {
-        key: 'tableHeaderText',
-        label: 'Chữ header bảng',
-        description: 'Chữ và biểu tượng header.',
-      },
-      {
-        key: 'tableRowHover',
-        label: 'Hàng khi rê chuột',
-        description: 'Nền hàng đang được trỏ tới.',
-      },
-    ],
-  },
-];
-
-const TOAST_FIELDS: Record<ToastMode, ColorField[]> = {
-  success: [
-    { key: 'toastSuccessBackground', label: 'Nền', description: 'Nền toast thành công.' },
-    { key: 'toastSuccessText', label: 'Chữ', description: 'Nội dung toast thành công.' },
-    { key: 'toastSuccessBorder', label: 'Viền', description: 'Viền toast thành công.' },
-  ],
-  info: [
-    { key: 'toastInfoBackground', label: 'Nền', description: 'Nền toast thông tin.' },
-    { key: 'toastInfoText', label: 'Chữ', description: 'Nội dung toast thông tin.' },
-    { key: 'toastInfoBorder', label: 'Viền', description: 'Viền toast thông tin.' },
-  ],
-  warning: [
-    { key: 'toastWarningBackground', label: 'Nền', description: 'Nền toast cảnh báo.' },
-    { key: 'toastWarningText', label: 'Chữ', description: 'Nội dung toast cảnh báo.' },
-    { key: 'toastWarningBorder', label: 'Viền', description: 'Viền toast cảnh báo.' },
-  ],
-  error: [
-    { key: 'toastErrorBackground', label: 'Nền', description: 'Nền toast lỗi.' },
-    { key: 'toastErrorText', label: 'Chữ', description: 'Nội dung toast lỗi.' },
-    { key: 'toastErrorBorder', label: 'Viền', description: 'Viền toast lỗi.' },
-  ],
-};
-function ResetButton({ onClick, label }: { onClick: () => void; label: string }) {
-  return (
-    <Button type="button" variant="outline" size="sm" onClick={onClick} className="gap-1.5">
-      <RotateCcw aria-hidden="true" className="size-3.5" />
-      {label}
-    </Button>
-  );
-}
-
-function ColorFieldRow({
-  field,
-  value,
-  onChange,
-}: {
-  field: ColorField;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const isValid = /^#[\da-f]{6}$/i.test(draft);
-
-  return (
-    <div className="flex min-w-0 items-center justify-between gap-3 py-2.5">
-      <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
-          {field.label}
-          <SimpleTooltip content={field.description}>
-            <button
-              type="button"
-              aria-label={`Giải thích ${field.label}`}
-              className="hover:text-accent text-slate-500"
-            >
-              <Info className="size-3.5" />
-            </button>
-          </SimpleTooltip>
-        </span>
-        <span className="mt-0.5 block text-xs text-slate-500">{field.description}</span>
-      </span>
-      <span className="flex shrink-0 items-center gap-2">
-        <input
-          aria-label={`Chọn màu ${field.label}`}
-          type="color"
-          value={isValid ? draft : value}
-          onChange={(event) => {
-            const next = event.target.value.toUpperCase();
-            setDraft(next);
-            onChange(next);
-          }}
-          className="size-9 cursor-pointer rounded-md border border-slate-200 bg-white p-1"
-        />
-        <input
-          aria-label={`Mã màu ${field.label}`}
-          value={draft}
-          onChange={(event) => {
-            const next = event.target.value.toUpperCase();
-            setDraft(next);
-            if (/^#[\da-f]{6}$/i.test(next)) {
-              onChange(next);
-            }
-          }}
-          onBlur={() => {
-            if (!isValid) {
-              setDraft(value);
-            }
-          }}
-          maxLength={7}
-          className="h-9 w-[5.75rem] rounded-md border border-slate-200 bg-white px-2 font-mono text-xs uppercase outline-none focus-visible:border-blue-700 focus-visible:ring-2 focus-visible:ring-blue-700/20"
-        />
-      </span>
-    </div>
-  );
+function getFontSizeLabel(size: number): string {
+  if (size <= 13) {
+    return 'Nhỏ';
+  }
+  if (size <= 15) {
+    return 'Vừa';
+  }
+  if (size === 16) {
+    return 'Chuẩn';
+  }
+  if (size <= 18) {
+    return 'Lớn';
+  }
+  return 'Cực lớn';
 }
 
 export function AppearanceTab({
@@ -196,6 +47,7 @@ export function AppearanceTab({
   const [fontStatus, setFontStatus] = useState('');
   const [isLoadingFont, setIsLoadingFont] = useState(false);
   const [isFullPreviewOpen, setIsFullPreviewOpen] = useState(false);
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const colorSections = [
     ...COLOR_SECTIONS,
     {
@@ -226,8 +78,9 @@ export function AppearanceTab({
       baseFontSize: DEFAULT_APPEARANCE_THEME.baseFontSize,
     });
 
-  const confirmFontFamily = async () => {
-    const next = fontFamilyInput.trim();
+  const confirmFontFamily = async (name?: string) => {
+    const next = (name ?? fontFamilyInput).trim();
+    setFontFamilyInput(next);
     setIsLoadingFont(true);
     setFontStatus('Đang kiểm tra font…');
     try {
@@ -261,7 +114,6 @@ export function AppearanceTab({
               <div className="flex gap-2">
                 <input
                   aria-label="Tên font chữ"
-                  list="appearance-font-options"
                   value={fontFamilyInput}
                   onChange={(event) => {
                     setFontFamilyInput(event.target.value);
@@ -273,15 +125,9 @@ export function AppearanceTab({
                       void confirmFontFamily();
                     }
                   }}
-                  placeholder="Nhập tên font hoặc chọn font có sẵn"
+                  placeholder="Nhập tên font Google, ví dụ Roboto"
                   className="h-10 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 font-normal outline-none focus-visible:border-blue-700 focus-visible:ring-2 focus-visible:ring-blue-700/20"
                 />
-                <datalist id="appearance-font-options">
-                  <option value="Be Vietnam Pro" />
-                  <option value="Arial" />
-                  <option value="Georgia" />
-                  <option value="system-ui" />
-                </datalist>
                 <Button
                   type="button"
                   variant="outline"
@@ -292,29 +138,95 @@ export function AppearanceTab({
                   {isLoadingFont ? 'Đang tải…' : 'Dùng font'}
                 </Button>
               </div>
+              <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Font gợi ý">
+                {['Be Vietnam Pro', 'Roboto', 'Inter', 'Open Sans', 'Arial', 'Georgia'].map(
+                  (name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      disabled={isLoadingFont}
+                      aria-pressed={theme.fontFamily === name}
+                      onClick={() => void confirmFontFamily(name)}
+                      style={{ fontFamily: `'${name}', sans-serif` }}
+                      className={`rounded-full border px-3 py-1 text-xs font-normal transition-colors ${
+                        theme.fontFamily === name
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  ),
+                )}
+              </div>
               <span role="status" className="block min-h-4 text-xs font-normal text-slate-500">
                 {fontStatus ||
                   'Font Google được tải khi xác nhận và tên font sẽ lưu cùng cấu hình hệ thống.'}
               </span>
             </label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-800">
-              Cỡ chữ cơ bản{' '}
-              <span className="font-mono text-xs text-slate-500">{theme.baseFontSize}px</span>
-              <input
-                aria-label="Cỡ chữ cơ bản"
-                type="range"
-                min="12"
-                max="20"
-                step="1"
-                value={theme.baseFontSize}
-                onChange={(event) => update('baseFontSize', Number(event.target.value))}
-                className="h-10 w-full accent-blue-800"
-              />
-              <span className="flex justify-between text-xs font-normal text-slate-500">
-                <span>12 px</span>
-                <span>20 px</span>
-              </span>
-            </label>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-sm font-medium text-slate-800">
+                <span>Cỡ chữ cơ bản</span>
+                <span className="bg-accent-soft text-accent inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                  {theme.baseFontSize}px · {getFontSizeLabel(theme.baseFontSize)}
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 sm:p-4">
+                <div className="px-2 sm:px-3">
+                  <Slider
+                    aria-label="Cỡ chữ cơ bản"
+                    thumbAriaLabel="Kéo để điều chỉnh cỡ chữ cơ bản"
+                    min={12}
+                    max={20}
+                    step={2}
+                    marks={[12, 14, 16, 18, 20]}
+                    value={theme.baseFontSize}
+                    onValueChange={(val) => {
+                      if (typeof val === 'number') {
+                        update('baseFontSize', val);
+                      }
+                    }}
+                  />
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-5 gap-1.5 border-t border-slate-200/60 pt-2.5">
+                  {[
+                    { size: 12, label: 'Nhỏ' },
+                    { size: 14, label: 'Vừa' },
+                    { size: 16, label: 'Chuẩn' },
+                    { size: 18, label: 'Lớn' },
+                    { size: 20, label: 'Cực lớn' },
+                  ].map(({ size, label }) => {
+                    const isActive = theme.baseFontSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => update('baseFontSize', size)}
+                        aria-pressed={isActive}
+                        className={`group flex cursor-pointer flex-col items-center justify-center rounded-lg px-1 py-1.5 text-center transition-all ${
+                          isActive
+                            ? 'bg-accent-soft text-accent ring-accent/30 font-semibold shadow-2xs ring-1'
+                            : 'text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-2xs'
+                        }`}
+                      >
+                        <span className="text-xs leading-tight font-medium">{label}</span>
+                        <span
+                          className={`font-mono text-[11px] leading-tight transition-colors ${
+                            isActive
+                              ? 'text-accent font-semibold'
+                              : 'text-slate-400 group-hover:text-slate-600'
+                          }`}
+                        >
+                          {size}px
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -322,15 +234,31 @@ export function AppearanceTab({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900">Màu sắc</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Tùy chỉnh màu thương hiệu, nội dung, bảng và thông báo.
-              </p>
             </div>
             <ResetButton label="Đặt lại tất cả" onClick={resetColors} />
           </div>
+          <AppearanceQuickPalette theme={theme} onChange={onChange} />
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-expanded={isAdvancedOpen}
+              aria-controls="appearance-advanced-colors"
+              onClick={() => setIsAdvancedOpen((open) => !open)}
+              className="gap-1.5"
+            >
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Điều chỉnh chuyên sâu
+              <ChevronDown
+                className={`size-4 transition-transform ${isAdvancedOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </Button>
+          </div>
         </section>
 
-        <div className="grid gap-4">
+        <div id="appearance-advanced-colors" className={isAdvancedOpen ? 'grid gap-4' : 'hidden'}>
           {colorSections.map((section) => (
             <section
               key={section.title}

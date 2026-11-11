@@ -1,14 +1,12 @@
-import { FileText, LayoutGrid, PauseCircle, PlayCircle } from 'lucide-react';
-
 // Quy ước mã khóa: entryYear = ENTRY_COHORT_YEAR_BASE + N với mã K<N>
 // (đồng bộ với parseEntryCohortCode ở backend).
 export const ENTRY_COHORT_YEAR_BASE = 2004;
 
 export const programTabs = [
-  { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
-  { icon: FileText, key: 'draft', label: 'Bản nháp' },
-  { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
-  { icon: PauseCircle, key: 'inactive', label: 'Tạm dừng' },
+  { dotColor: null, key: 'all' as const, label: 'Tất cả' },
+  { dotColor: 'bg-slate-400', key: 'draft' as const, label: 'Bản nháp' },
+  { dotColor: 'bg-emerald-500', key: 'active' as const, label: 'Đang hoạt động' },
+  { dotColor: 'bg-amber-500', key: 'inactive' as const, label: 'Tạm dừng' },
 ] as const;
 
 export type ProgramTabKey = (typeof programTabs)[number]['key'];
@@ -32,43 +30,48 @@ export const programTabStatuses: Record<
 
 export const ITEMS_PER_PAGE = 20;
 
-export function buildCohortOptions(programs: Array<{ entryCohortCode?: string }>): string[] {
-  const currentYear = new Date().getFullYear();
-  const set = new Set<string>();
-  for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-    const cohortNumber = y - ENTRY_COHORT_YEAR_BASE;
-    if (cohortNumber > 0) {
-      set.add(`K${cohortNumber}`);
-    }
-  }
-  for (const p of programs) {
-    if (p.entryCohortCode) {
-      set.add(p.entryCohortCode.trim().toUpperCase());
-    }
-  }
-  return Array.from(set).sort((a, b) => {
-    const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
-    const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
-    return numB - numA;
-  });
-}
-
-export function buildAcademicYearOptions(programs: Array<{ entryYear?: number }>): number[] {
-  const currentYear = new Date().getFullYear();
-  const set = new Set<number>();
-  for (let y = currentYear + 1; y >= currentYear - 5; y--) {
-    set.add(y);
-  }
-  for (const p of programs) {
-    if (p.entryYear && p.entryYear > 0) {
-      set.add(p.entryYear);
-    }
-  }
-  return Array.from(set).sort((a, b) => b - a);
-}
+export type ProgramSortField = 'code' | 'name' | 'major' | 'cohort' | 'status';
 
 export function formatCohortLabel(cohortCode: string): string {
   return cohortCode.startsWith('K') || cohortCode.startsWith('k')
     ? cohortCode.toUpperCase()
     : `K${cohortCode}`;
+}
+
+export function getProgramStatusMeta(status: 'DRAFT' | 'ACTIVE' | 'INACTIVE') {
+  switch (status) {
+    case 'ACTIVE':
+      return {
+        badgeClass: 'border-emerald-200/90 bg-emerald-50 text-emerald-800',
+        dotClass: 'bg-emerald-500',
+        label: 'Đang hoạt động',
+      };
+    case 'DRAFT':
+      return {
+        badgeClass: 'border-slate-200/90 bg-slate-100 text-slate-700',
+        dotClass: 'bg-slate-400',
+        label: 'Bản nháp',
+      };
+    case 'INACTIVE':
+    default:
+      return {
+        badgeClass: 'border-amber-200/90 bg-amber-50 text-amber-800',
+        dotClass: 'bg-amber-500',
+        label: 'Tạm dừng',
+      };
+  }
+}
+
+export function getSortTooltip(
+  field: ProgramSortField,
+  label: string,
+  currentField: ProgramSortField,
+  currentDirection: 'asc' | 'desc',
+): string {
+  if (currentField === field) {
+    return currentDirection === 'asc'
+      ? `Đang sắp xếp theo ${label} tăng dần. Nhấp để chuyển sang giảm dần.`
+      : `Đang sắp xếp theo ${label} giảm dần. Nhấp để chuyển sang tăng dần.`;
+  }
+  return `Sắp xếp theo ${label}`;
 }

@@ -98,14 +98,14 @@ export function ProgramDetailActions({
         <Button
           key="btn-edit-cancel"
           type="button"
-          variant="outline"
+          variant="drive-outline"
           shape="pill"
           disabled={isSaving}
           onClick={(e) => {
             e.preventDefault();
             onCancelEdit();
           }}
-          className="text-drive-text-main border-drive-text-subtle/50 h-9 rounded-full border bg-white px-3 text-xs font-medium shadow-none transition-colors hover:bg-black/5 sm:h-10 sm:px-5 sm:text-sm"
+          className="h-9 px-3 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
         >
           Hủy
         </Button>
@@ -329,7 +329,7 @@ export function ProgramDetailActions({
           className="h-9 px-3 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
           title="Chỉnh sửa các thông tin của chương trình"
         >
-          <Edit3 className="text-drive-blue mr-1.5 size-3.5 sm:mr-2 sm:size-4" />
+          <Edit3 className="mr-1.5 size-3.5 sm:mr-2 sm:size-4" />
           <span>Chỉnh sửa</span>
         </Button>
       )}

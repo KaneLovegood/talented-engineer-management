@@ -70,18 +70,22 @@
     ) !important;
   }
 
-  [class*='border-slate-300'],
-  [class*='border-slate-400'] {
+  [class*='border-slate-300']:not([class*='hover:border-']:hover),
+  [class*='border-slate-400']:not([class*='hover:border-']:hover) {
     border-color: var(--color-line-strong) !important;
   }
 
-  [class*='hover:bg-slate-50']:hover,
-  [class*='hover:bg-slate-100']:hover,
-  [class*='hover:bg-slate-200']:hover {
+  :not(button):not([role='button'])[class*='hover:bg-slate-50']:hover,
+  :not(button):not([role='button'])[class*='hover:bg-slate-100']:hover,
+  :not(button):not([role='button'])[class*='hover:bg-slate-200']:hover {
     background-color: var(--theme-table-row-hover) !important;
   }
 
-  [class*='bg-white'] {
+  [class*='hover:bg-accent-soft']:hover {
+    background-color: var(--color-accent-soft) !important;
+  }
+
+  [class*='bg-white']:not([class*='hover:bg-']:hover) {
     background-color: var(--color-surface) !important;
   }
 
@@ -353,7 +357,7 @@
 
   --theme-table-header: #002b6b;
   --theme-table-header-text: #ffffff;
-  --theme-table-row-hover: #f2f4f7;
+  --theme-table-row-hover: #e9eef6;
   --theme-toast-success-bg: #e2f4e9;
   --theme-toast-success-text: #075b35;
   --theme-toast-success-border: #a9d9ba;
@@ -504,6 +508,7 @@
   --color-drive-bg: var(--color-bg);
   --color-drive-surface: var(--color-surface);
   --color-drive-card: var(--color-surface-2);
+  --theme-table-row-hover: #262a32;
   --color-drive-card-hover: var(--theme-table-row-hover);
   --color-drive-border: var(--color-line);
 
