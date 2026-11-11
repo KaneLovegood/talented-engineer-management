@@ -15,7 +15,6 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
 import {
