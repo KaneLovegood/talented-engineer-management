@@ -49,6 +49,7 @@ export interface SimpleTooltipProps {
   children: React.ReactElement;
   side?: 'top' | 'bottom' | 'left' | 'right';
   align?: 'start' | 'center' | 'end';
+  sideOffset?: number;
   delay?: number;
 }
 
@@ -57,6 +58,7 @@ export function SimpleTooltip({
   children,
   side = 'top',
   align = 'center',
+  sideOffset = 6,
   delay = 150,
 }: SimpleTooltipProps) {
   if (!content) {
@@ -65,7 +67,7 @@ export function SimpleTooltip({
   return (
     <Tooltip>
       <TooltipTrigger delay={delay} render={children} />
-      <TooltipContent side={side} align={align}>
+      <TooltipContent side={side} align={align} sideOffset={sideOffset}>
         {content}
       </TooltipContent>
     </Tooltip>

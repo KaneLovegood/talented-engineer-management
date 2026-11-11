@@ -29,7 +29,7 @@ These are search starting points, not guaranteed one-to-one module boundaries. S
 - Backend modules are wired in `backend/src/app.module.ts`. Global guards are registered there: throttling, access token, CSRF, roles, and permissions. Check route metadata and guard behavior before changing access control.
 - `backend/src/main.ts` sets `/api`, Helmet, credentialed CORS from `FRONTEND_URL`, global validation (`whitelist` and `forbidNonWhitelisted`), and the domain exception filter. Keep client DTOs and backend validation contracts aligned.
 - Application, cycle, scoring, reviewer, and enrollment behavior has domain state transitions and permissions. Trace the existing service, persistence model, and tests before editing a transition or adding a parallel helper.
-- Frontend rules and design requirements may be scoped in `frontend/AGENTS.md` and `frontend/DESIGN.md`; read those before frontend work. Look for existing shared components, hooks, API clients, policy helpers, and types before introducing replacements.
+- Frontend rules, design requirements, and engineering lessons are scoped in `frontend/AGENTS.md`, `frontend/DESIGN.md`, and `docs/google-drive-material3-ui-guide.md`; read those before frontend work. Look for existing shared components, hooks, API clients, policy helpers, and types before introducing replacements.
 - Do not infer business rules from labels alone. Confirm them in current services, DTOs, tests, and scoped instructions. If sources disagree, report the conflict and identify the source of truth before changing behavior.
 
 ## Efficient task workflow
@@ -47,6 +47,8 @@ These are search starting points, not guaranteed one-to-one module boundaries. S
 - `inWarehouse` defaults to true for legacy records; `declarationCycleId`, `declarationCriterionCode` and `declarationInputSchema` preserve declaration context. Warehouse removal does not destroy submitted references. Frontend API contracts and revision handling: `docs/handoffs/2026-10-29-achievement-warehouse-frontend.md`.
 
 ## Verification entry points
+
+- Shared Drive UI: `frontend/src/components/ui/README.md` documents Button variants, surfaces, metadata tiles, breadcrumb, copy and view-mode controls; `frontend/src/stories/DriveComponents.stories.tsx` provides interactive examples. Color values live in `frontend/src/app/globals.css`.
 
 - CI commands and working directories: `.github/workflows/ci-cd.yaml`.
 - Backend tests: colocated `*.spec.ts`; run the backend workflow gates from `backend/`.

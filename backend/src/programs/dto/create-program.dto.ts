@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -15,6 +16,7 @@ import {
 } from 'class-validator';
 
 import { ENTRY_COHORT_CODE_PATTERN } from '../program-cohort';
+import { PROGRAM_STATUSES, type ProgramStatus } from '../schemas/program.schema';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -80,4 +82,9 @@ export class CreateProgramDto {
   @IsString()
   @MaxLength(500)
   adminReason?: string;
+
+  @Transform(uppercase)
+  @IsOptional()
+  @IsIn(PROGRAM_STATUSES)
+  status?: ProgramStatus;
 }

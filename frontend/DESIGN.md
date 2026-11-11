@@ -215,3 +215,7 @@ The shape language is defined as **Rounded**, reflecting a modern and approachab
 ### Progress Indicators
 
 - Donut charts for "Tiến độ xét duyệt" should use a multi-colored stroke (Blue, Orange, Cyan) with a centered percentage label.
+
+## Google Drive Material 3 (M3 Expressive) Guidelines
+
+For screens and workspaces designed under the Google Drive M3 aesthetic (containerized surfaces, 3-layer elevation, segmented view switchers, symmetrical folder cards, unified icon squircles, and responsive layouts across 390w-1920w), refer to the full implementation playbook in [`docs/google-drive-material3-ui-guide.md`](../docs/google-drive-material3-ui-guide.md).

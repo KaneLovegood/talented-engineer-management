@@ -5,7 +5,9 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
-const DropdownMenu = Menu.Root;
+function DropdownMenu({ modal = false, ...props }: React.ComponentProps<typeof Menu.Root>) {
+  return <Menu.Root modal={modal} {...props} />;
+}
 const DropdownMenuTrigger = Menu.Trigger;
 const DropdownMenuPortal = Menu.Portal;
 const DropdownMenuGroup = Menu.Group;

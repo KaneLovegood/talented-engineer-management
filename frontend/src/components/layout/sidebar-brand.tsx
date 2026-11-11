@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import React, { useState } from 'react';
 
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 
 interface SidebarBrandProps {
@@ -27,19 +28,25 @@ export function SidebarBrand({
 
   if (!isSidebarExpanded) {
     return (
-      <Link
-        href={homeHref}
-        onClick={onItemClick}
-        className="focus-visible:ring-accent/40 flex w-full items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-2"
-        title={config.systemName || 'IUH - KSTN Management'}
+      <SimpleTooltip
+        side="right"
+        content={config.systemName || 'IUH - KSTN Management'}
+        sideOffset={8}
       >
-        <img
-          src={faviconSrc}
-          onError={() => setFaviconError(true)}
-          alt={config.shortName || 'Logo'}
-          className="size-7 object-contain"
-        />
-      </Link>
+        <Link
+          href={homeHref}
+          onClick={onItemClick}
+          className="flex size-10 items-center justify-center rounded-full transition-colors outline-none hover:bg-slate-200/60 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:hover:bg-slate-800"
+          aria-label={config.systemName || 'IUH - KSTN Management'}
+        >
+          <img
+            src={faviconSrc}
+            onError={() => setFaviconError(true)}
+            alt={config.shortName || 'Logo'}
+            className="size-7 object-contain"
+          />
+        </Link>
+      </SimpleTooltip>
     );
   }
 
@@ -47,7 +54,7 @@ export function SidebarBrand({
     <Link
       href={homeHref}
       onClick={onItemClick}
-      className="focus-visible:ring-accent/40 flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
+      className="flex items-center gap-2 rounded-xl p-1 transition-colors outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40"
       title={config.systemName || 'IUH - KSTN Management'}
     >
       {compactOnMobile ? (

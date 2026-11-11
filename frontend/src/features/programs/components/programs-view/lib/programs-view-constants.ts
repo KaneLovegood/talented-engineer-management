@@ -8,7 +8,7 @@ export const programTabs = [
   { icon: LayoutGrid, key: 'all', label: 'Tất cả' },
   { icon: FileText, key: 'draft', label: 'Bản nháp' },
   { icon: PlayCircle, key: 'active', label: 'Đang hoạt động' },
-  { icon: PauseCircle, key: 'inactive', label: 'Ngừng hoạt động' },
+  { icon: PauseCircle, key: 'inactive', label: 'Tạm dừng' },
 ] as const;
 
 export type ProgramTabKey = (typeof programTabs)[number]['key'];
@@ -17,7 +17,7 @@ export const emptyStateTitles: Record<ProgramTabKey, string> = {
   all: 'Chưa có chương trình nào',
   active: 'Chưa có chương trình đang hoạt động nào',
   draft: 'Chưa có chương trình bản nháp nào',
-  inactive: 'Chưa có chương trình ngừng hoạt động nào',
+  inactive: 'Chưa có chương trình tạm dừng nào',
 };
 
 export const programTabStatuses: Record<
