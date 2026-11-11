@@ -15,6 +15,7 @@ import { resetUserPassword, updateUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
 import { ROLE_LABELS } from '../lib/profile-role-meta';
 import type { User, UserStatus } from '../types/users.types';
+import { UserPermissionOverridesDialog } from './user-permission-overrides-dialog';
 
 const ORDERED_ROLES: RoleCode[] = [
   'SYSTEM_ADMINISTRATOR',
@@ -62,6 +63,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
   const [showEnableConfirm, setShowEnableConfirm] = useState(false);
   const [showResetPasswordConfirm, setShowResetPasswordConfirm] = useState(false);
   const [isPasswordResetSuccess, setIsPasswordResetSuccess] = useState(false);
+  const [isPermissionEditorOpen, setIsPermissionEditorOpen] = useState(false);
 
   const updateMutation = useMutation({
     mutationFn: (input: Parameters<typeof updateUser>[1]) => {
@@ -393,6 +395,16 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                   <span>Xem quyền hiệu lực</span>
                 </Button>
               )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsPermissionEditorOpen(true)}
+                className="h-8 gap-1.5 text-xs text-blue-700 hover:bg-blue-50"
+              >
+                <Lock className="size-3.5" />
+                <span>Chỉnh quyền riêng</span>
+              </Button>
             </div>
             <div className="flex items-center gap-3">
               <Button type="button" variant="outline" onClick={onClose}>
@@ -477,6 +489,12 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
           cancelText="Hủy"
           variant="success"
         />
+        {isPermissionEditorOpen ? (
+          <UserPermissionOverridesDialog
+            user={user}
+            onClose={() => setIsPermissionEditorOpen(false)}
+          />
+        ) : null}
       </div>
     </div>
   );

@@ -91,6 +91,8 @@ export function AdmissionCycleCreateView() {
             {/* Left Column: Thông tin đợt (7 cols) */}
             <CycleCreateBasicInfoCard
               allowPaperSubmission={form.allowPaperSubmission}
+              admissionFormTemplates={form.admissionFormTemplates}
+              applicationFormTemplateId={form.applicationFormTemplateId}
               description={form.description}
               isLoadingOptions={form.isLoadingOptions}
               isQuotaBelowProgram={form.isQuotaBelowProgram}
@@ -98,6 +100,7 @@ export function AdmissionCycleCreateView() {
               isRosterCycle={form.isRosterCycle}
               name={form.name}
               onAllowPaperSubmissionChange={form.setAllowPaperSubmission}
+              onApplicationFormTemplateChange={form.setApplicationFormTemplateId}
               onDescriptionChange={form.setDescription}
               onNameChange={(value) => {
                 form.setName(value);

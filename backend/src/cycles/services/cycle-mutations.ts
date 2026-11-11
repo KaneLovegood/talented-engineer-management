@@ -101,7 +101,9 @@ export class CycleMutations {
               reviewStartAt: new Date(dto.reviewStartAt ?? dto.applicationStartAt),
               roundNumber: (latest?.roundNumber ?? 0) + 1,
               scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
-              applicationFormTemplate: DEFAULT_KSTN_TEMPLATE_CONFIG,
+              applicationFormTemplate: dto.applicationFormTemplate
+                ? structuredClone(dto.applicationFormTemplate)
+                : DEFAULT_KSTN_TEMPLATE_CONFIG,
               rosterLockKey: null,
               sourceCycleId: dto.sourceCycleId ?? null,
               rosterEnrollmentIds: dto.rosterEnrollmentIds ?? [],

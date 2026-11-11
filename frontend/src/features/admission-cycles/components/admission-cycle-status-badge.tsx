@@ -74,9 +74,7 @@ export function AdmissionCycleStatusBadge({
           : `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${colors[0]} ${className}`
       }
     >
-      <span
-        className={`size-1.5 rounded-full ${colors[1]} ${status === 'IN_PROGRESS' ? 'animate-pulse' : ''}`}
-      />
+      <span className={`size-1.5 rounded-full ${colors[1]}`} />
       {ADMISSION_CYCLE_STATUS_LABELS[status] ?? status}
     </span>
   );

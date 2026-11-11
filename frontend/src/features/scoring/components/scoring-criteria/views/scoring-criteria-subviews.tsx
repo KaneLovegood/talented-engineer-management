@@ -826,7 +826,7 @@ export function ScoringCriteriaManagerList({
                           <span
                             className={`size-1.5 shrink-0 rounded-full ${
                               status === 'PUBLISHED'
-                                ? 'animate-pulse bg-emerald-500'
+                                ? 'bg-emerald-500'
                                 : status === 'DRAFT'
                                   ? 'bg-amber-500'
                                   : 'bg-slate-400'

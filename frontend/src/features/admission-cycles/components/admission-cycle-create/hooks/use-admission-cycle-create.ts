@@ -22,6 +22,7 @@ import {
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { listTemplates } from '@/features/template-library/api/template-library.api';
 import { notification } from '@/lib/notification';
 import { toLocalDatetimeString } from '@/lib/utils';
 
@@ -38,6 +39,15 @@ export function useAdmissionCycleCreate() {
   const queryClient = useQueryClient();
   const { canCreate } = useRbac();
   const hasCreatePermission = canCreate('ADMISSION_CYCLE');
+  const admissionFormTemplatesQuery = useQuery({
+    queryKey: ['template-library', 'admission-forms'],
+    queryFn: () =>
+      listTemplates().then((items) =>
+        items.filter((item) => item.templateType === 'ADMISSION_FORM'),
+      ),
+    enabled: hasCreatePermission,
+  });
+  const [applicationFormTemplateId, setApplicationFormTemplateId] = useState('');
 
   const sourceCycleId = searchParams.get('sourceCycleId') ?? '';
   const [rosterEnrollmentIds, setRosterEnrollmentIds] = useState<string[]>([]);
@@ -105,6 +115,18 @@ export function useAdmissionCycleCreate() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const selectedProgram = options.find((opt) => opt.id === programId);
+  const admissionFormTemplates = (admissionFormTemplatesQuery.data ?? []).filter((template) => {
+    if (template.publicationScope === 'SCHOOL_WIDE') {
+      return true;
+    }
+    if (template.publicationScope === 'DEPARTMENT') {
+      return template.facultyCode === selectedProgram?.facultyCode;
+    }
+    return template.majorCode === selectedProgram?.majorCode;
+  });
+  const applicationFormTemplate = admissionFormTemplates.find(
+    (template) => template.id === applicationFormTemplateId,
+  );
   const availableVersions = selectedProgram?.scoringRuleSetVersions ?? [];
   const isRosterCycle = isRosterCycleType(type);
   const programQuota = selectedProgram?.targetStudentCount ?? null;
@@ -279,6 +301,12 @@ export function useAdmissionCycleCreate() {
       ...(sourceCycleId ? { sourceCycleId, rosterEnrollmentIds } : {}),
       academicYear: academicYear.trim(),
       allowPaperSubmission,
+      ...(!isRosterCycle && applicationFormTemplate
+        ? {
+            applicationFormTemplate:
+              applicationFormTemplate.content as unknown as CreateAdmissionCycleInput['applicationFormTemplate'],
+          }
+        : {}),
       applicationEndAt: new Date(endDate).toISOString(),
       applicationStartAt: new Date(startDate).toISOString(),
       description: description.trim() || undefined,
@@ -308,6 +336,8 @@ export function useAdmissionCycleCreate() {
     setRosterEnrollmentIds,
     academicYear,
     allowPaperSubmission,
+    admissionFormTemplates,
+    applicationFormTemplateId,
     availableVersions,
     createMutation,
     criteriaSearch,
@@ -334,6 +364,7 @@ export function useAdmissionCycleCreate() {
     scoringRuleSetVersionId,
     selectedProgram,
     setAllowPaperSubmission,
+    setApplicationFormTemplateId,
     setCriteriaSearch,
     setDescription,
     setEndDate,

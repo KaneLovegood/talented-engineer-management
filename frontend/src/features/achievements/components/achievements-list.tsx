@@ -114,10 +114,10 @@ export function AchievementsList(props: ListProps) {
   if (props.isLoading) {
     return (
       <div className="flex flex-col space-y-4">
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <div className="h-0.5 w-full overflow-hidden bg-blue-100">
-            <div className="h-full w-full animate-pulse bg-blue-600" />
-          </div>
+        <div
+          aria-busy={props.isLoading}
+          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+        >
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -226,12 +226,10 @@ export function AchievementsList(props: ListProps) {
   return (
     <div className="flex flex-col space-y-4">
       {/* Desktop Table View */}
-      <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
-        {props.isFetching && (
-          <div className="h-0.5 w-full overflow-hidden bg-blue-100">
-            <div className="h-full w-full animate-pulse bg-blue-600" />
-          </div>
-        )}
+      <div
+        aria-busy={props.isFetching}
+        className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:block"
+      >
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
@@ -279,12 +277,7 @@ export function AchievementsList(props: ListProps) {
       </div>
 
       {/* Mobile Card List View - Google style */}
-      <div className="space-y-3 md:hidden">
-        {props.isFetching && (
-          <div className="h-0.5 w-full overflow-hidden rounded-full bg-blue-100">
-            <div className="h-full w-full animate-pulse bg-blue-600" />
-          </div>
-        )}
+      <div aria-busy={props.isFetching} className="space-y-3 md:hidden">
         {props.achievements.map((achievement) => {
           const submissionDate = achievement.submittedAt || achievement.createdAt;
           const formattedSubmissionDate = submissionDate
