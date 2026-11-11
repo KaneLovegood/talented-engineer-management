@@ -315,15 +315,17 @@ export class ProgramsService {
       dto.facultyCode !== undefined && dto.facultyCode !== program.facultyCode;
     const isChangingMajor = dto.majorCode !== undefined && dto.majorCode !== program.majorCode;
 
+    const hasEnrolledStudents = Boolean(await this.programsRepository.countEnrolledStudents?.(id));
+
     if (
-      program.status === 'ACTIVE' &&
+      hasEnrolledStudents &&
       ((dto.code !== undefined && dto.code !== program.code) ||
         (dto.entryCohortCode !== undefined && dto.entryCohortCode !== program.entryCohortCode) ||
         isChangingFaculty ||
         isChangingMajor)
     ) {
       throw new BadRequestException(
-        'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đang hoạt động.',
+        'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đã có sinh viên vào lớp.',
       );
     }
 
@@ -363,11 +365,6 @@ export class ProgramsService {
     let newEntryYear: number | undefined;
 
     if (dto.entryCohortCode !== undefined && dto.entryCohortCode !== program.entryCohortCode) {
-      if (program.status !== 'DRAFT') {
-        throw new BadRequestException(
-          'Chỉ có thể thay đổi khóa khi chương trình ở trạng thái bản nháp (DRAFT).',
-        );
-      }
       try {
         const cohortIdentity = parseEntryCohortCode(dto.entryCohortCode);
         newEntryCohortCode = cohortIdentity.entryCohortCode;

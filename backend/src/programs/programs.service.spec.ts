@@ -413,8 +413,9 @@ describe('ProgramsService updateProgramDetails', () => {
     ['entry cohort', { entryCohortCode: 'K19' }, majorHead],
     ['faculty', { facultyCode: 'FME' }, systemAdmin],
     ['major', { majorCode: 'CS' }, systemAdmin],
-  ])('forbids changing %s when the Program is active', async (_field, dto, user) => {
+  ])('forbids changing %s when the Program has enrolled students', async (_field, dto, user) => {
     const repository = {
+      countEnrolledStudents: jest.fn().mockResolvedValue(1),
       findProgramById: jest.fn().mockResolvedValue({ ...program, status: 'ACTIVE' }),
     };
     const service = new ProgramsService(
@@ -424,7 +425,7 @@ describe('ProgramsService updateProgramDetails', () => {
     );
 
     await expect(service.updateProgramDetails(programId, dto, user)).rejects.toThrow(
-      'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đang hoạt động.',
+      'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đã có sinh viên vào lớp.',
     );
   });
 
@@ -491,8 +492,9 @@ describe('ProgramsService updateProgramDetails', () => {
     );
   });
 
-  it('forbids changing entryCohortCode when program is not DRAFT', async () => {
+  it('forbids changing entryCohortCode when program has enrolled students', async () => {
     const repository = {
+      countEnrolledStudents: jest.fn().mockResolvedValue(1),
       findProgramById: jest.fn().mockResolvedValue({
         ...program,
         status: 'PUBLISHED',
@@ -506,7 +508,9 @@ describe('ProgramsService updateProgramDetails', () => {
 
     await expect(
       service.updateProgramDetails(programId, { entryCohortCode: 'K20' }, majorHead),
-    ).rejects.toThrow('Chỉ có thể thay đổi khóa khi chương trình ở trạng thái bản nháp (DRAFT).');
+    ).rejects.toThrow(
+      'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đã có sinh viên vào lớp.',
+    );
   });
 
   it('forbids a Major Head outside the Program major', async () => {
