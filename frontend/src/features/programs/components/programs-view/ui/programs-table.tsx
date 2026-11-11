@@ -1,273 +1,126 @@
 'use client';
 
-import {
-  CalendarPlus,
-  Edit,
-  Eye,
-  LoaderCircle,
-  MoreVertical,
-  PauseCircle,
-  PlayCircle,
-  Trash2,
-} from 'lucide-react';
+import { GraduationCap, LoaderCircle, Plus, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
+import React from 'react';
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Pagination } from '@/components/ui/pagination';
-import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
-import { notification } from '@/lib/notification';
+import { Button } from '@/components/ui/button';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
-import { formatCohortLabel, ITEMS_PER_PAGE } from '../lib/programs-view-constants';
+import { emptyStateTitles, ITEMS_PER_PAGE } from '../lib/programs-view-constants';
+import { ProgramsGridMode } from './programs-grid-mode';
+import { ProgramsListMode } from './programs-list-mode';
 
 export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
   const {
-    canCreateCycle,
-    canDeleteProgram,
-    canEditProgram,
-    page,
+    canCollapse,
+    canCreateProgram,
+    handleCollapse,
+    handleLoadMore,
+    handleResetFilters,
+    hasMore,
+    isFetchingMore,
+    isFilterActive,
+    isLoading,
     programs,
-    router,
-    setPage,
-    statusMutation,
-    totalPages,
+    tab,
+    viewMode,
   } = vm;
 
-  return (
-    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-          <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[13px] font-medium tracking-[0.03em] text-slate-500 uppercase">
-            <tr>
-              <th scope="col" className="w-12 px-4 py-3 text-center">
-                STT
-              </th>
-              <th scope="col" className="w-36 px-4 py-3">
-                Mã
-              </th>
-              <th scope="col" className="min-w-[200px] px-4 py-3">
-                Tên chương trình
-              </th>
-              <th scope="col" className="min-w-[180px] px-4 py-3">
-                Ngành
-              </th>
-              <th scope="col" className="w-32 px-4 py-3">
-                Khóa
-              </th>
-              <th scope="col" className="w-32 px-4 py-3">
-                Trạng thái
-              </th>
-              <th scope="col" className="w-36 px-4 py-3 text-right">
-                Thao tác
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {programs.map((program, index) => {
-              const isActive = program.status === 'ACTIVE';
-              const cohortLabel = formatCohortLabel(program.entryCohortCode);
+  const emptyTitle = isFilterActive ? 'Không tìm thấy chương trình phù hợp' : emptyStateTitles[tab];
+  const emptySubtitle = isFilterActive
+    ? 'Thử thay đổi hoặc xóa bớt tiêu chí lọc để tìm kiếm lại.'
+    : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.';
 
-              return (
-                <tr key={program.id} className="bg-surface">
-                  {/* STT */}
-                  <td className="px-4 py-3.5 text-center text-xs text-slate-400">
-                    {(page - 1) * ITEMS_PER_PAGE + index + 1}
-                  </td>
-
-                  {/* Program Code (Clean Mono Text) */}
-                  <td className="px-4 py-3.5">
-                    <span className="font-mono text-xs font-semibold text-slate-900">
-                      {program.code}
-                    </span>
-                  </td>
-
-                  {/* Program Name */}
-                  <td className="px-4 py-3.5">
-                    <span className="font-semibold text-slate-900">{program.name}</span>
-                    {program.description && (
-                      <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
-                        {program.description}
-                      </p>
-                    )}
-                  </td>
-
-                  {/* Faculty & Major (Clean Hierarchy) */}
-                  <td className="px-4 py-3.5">
-                    <div className="font-medium text-slate-900">{program.majorName}</div>
-                    <div className="text-[11px] text-slate-500">{program.facultyName}</div>
-                  </td>
-
-                  {/* Cohort & Academic Year */}
-                  <td className="px-4 py-3.5">
-                    <span className="font-medium text-slate-900">{cohortLabel}</span>
-                    {program.entryYear && (
-                      <div className="text-[11px] text-slate-500">{program.entryYear}</div>
-                    )}
-                  </td>
-
-                  {/* Status (Minimal Dot Variant) */}
-                  <td className="px-4 py-3.5">
-                    <ProgramStatusBadge status={program.status} variant="dot" />
-                  </td>
-
-                  {/* Actions (Xem nhanh + menu 3 chấm) */}
-                  <td className="px-4 py-3.5 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Link
-                        href={`/dashboard/programs/${program.id}`}
-                        title="Xem chi tiết chương trình"
-                        aria-label={`Xem chi tiết chương trình ${program.name}`}
-                        className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                      >
-                        <Eye className="size-4" />
-                      </Link>
-                      {(canEditProgram(program) ||
-                        canCreateCycle(program) ||
-                        canDeleteProgram(program)) && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            type="button"
-                            onClick={(e) => e.stopPropagation()}
-                            title="Thao tác khác"
-                            aria-label={`Thao tác khác với chương trình ${program.name}`}
-                            className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[state=open]:bg-slate-100"
-                          >
-                            <MoreVertical className="size-4" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent side="bottom" align="end" className="w-56">
-                            <DropdownMenuItem
-                              onClick={() => router.push(`/dashboard/programs/${program.id}`)}
-                            >
-                              <Eye className="size-4 text-slate-500" aria-hidden="true" />
-                              <span>Xem chi tiết</span>
-                            </DropdownMenuItem>
-                            {canEditProgram(program) && (
-                              <DropdownMenuItem
-                                title="Chỉnh sửa các thông tin của chương trình"
-                                onClick={() =>
-                                  router.push(`/dashboard/programs/${program.id}?edit=1`)
-                                }
-                              >
-                                <Edit className="size-4 text-slate-500" aria-hidden="true" />
-                                <span>Chỉnh sửa chương trình</span>
-                              </DropdownMenuItem>
-                            )}
-                            {canEditProgram(program) && (
-                              <DropdownMenuItem
-                                disabled={statusMutation.isPending}
-                                title={
-                                  isActive
-                                    ? 'Tạm dừng chương trình — Ngừng tiếp nhận sinh viên và tạo đợt xét duyệt mới'
-                                    : 'Kích hoạt lại chương trình — Cho phép mở các đợt xét duyệt và tiếp nhận sinh viên mới'
-                                }
-                                onClick={() =>
-                                  statusMutation.mutate({
-                                    id: program.id,
-                                    status: isActive ? 'INACTIVE' : 'ACTIVE',
-                                  })
-                                }
-                              >
-                                {statusMutation.isPending ? (
-                                  <>
-                                    <LoaderCircle
-                                      className="size-4 animate-spin text-slate-400"
-                                      aria-hidden="true"
-                                    />
-                                    <span>Đang cập nhật...</span>
-                                  </>
-                                ) : isActive ? (
-                                  <>
-                                    <PauseCircle
-                                      className="size-4 text-amber-600"
-                                      aria-hidden="true"
-                                    />
-                                    <span>Tạm dừng chương trình</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <PlayCircle
-                                      className="size-4 text-emerald-600"
-                                      aria-hidden="true"
-                                    />
-                                    <span>Kích hoạt chương trình</span>
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-                            )}
-                            {canCreateCycle(program) && (
-                              <DropdownMenuItem
-                                disabled={!isActive}
-                                title={
-                                  isActive
-                                    ? 'Tạo đợt xét tuyển hoặc đánh giá mới cho chương trình này'
-                                    : 'Chỉ chương trình đang hoạt động mới được tạo đợt xét duyệt'
-                                }
-                                onClick={() =>
-                                  router.push(
-                                    `/dashboard/admission-cycles/new?programId=${program.id}`,
-                                  )
-                                }
-                              >
-                                <CalendarPlus className="text-primary size-4" aria-hidden="true" />
-                                <span>Thêm đợt xét duyệt</span>
-                              </DropdownMenuItem>
-                            )}
-                            {canDeleteProgram(program) && (
-                              <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  destructive
-                                  disabled={isActive}
-                                  title={
-                                    isActive
-                                      ? 'Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.'
-                                      : 'Xóa vĩnh viễn chương trình và toàn bộ dữ liệu liên quan'
-                                  }
-                                  onClick={() => {
-                                    if (isActive) {
-                                      notification.warning(
-                                        'Hãy ngừng hoạt động chương trình trước khi xóa.',
-                                      );
-                                      return;
-                                    }
-                                    router.push(`/dashboard/programs/${program.id}?delete=1`);
-                                  }}
-                                >
-                                  <Trash2
-                                    className="size-4 shrink-0 text-rose-600"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Xóa chương trình</span>
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+  const renderEmptyState = () => (
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
+      <div
+        aria-hidden="true"
+        className="bg-drive-blue-container/50 text-drive-blue grid size-14 place-items-center rounded-2xl shadow-2xs"
+      >
+        <GraduationCap className="size-7" />
       </div>
+      <h2 className="mt-4 text-base font-bold text-slate-900">{emptyTitle}</h2>
+      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 sm:text-sm">
+        {emptySubtitle}
+      </p>
+      {isFilterActive ? (
+        <Button
+          type="button"
+          variant="drive-outline"
+          shape="pill"
+          size="pill"
+          onClick={handleResetFilters}
+          className="mt-4"
+        >
+          <RotateCcw className="size-3.5" />
+          <span>Xóa bộ lọc</span>
+        </Button>
+      ) : canCreateProgram ? (
+        <div className="mt-4">
+          <Button
+            nativeButton={false}
+            render={<Link href="/dashboard/programs/new" />}
+            variant="drive-primary"
+            shape="pill"
+            size="pill"
+            className="shadow-2xs"
+          >
+            <Plus className="size-4" />
+            <span>Thêm chương trình ngay</span>
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
 
-      {/* Pagination Footer */}
-      {
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={(newPage) => setPage(newPage)}
-          variant="bordered"
-        />
-      }
+  if (isLoading && programs.length === 0) {
+    return (
+      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4">
+        <TableRowsSkeleton columns={5} rows={ITEMS_PER_PAGE} />
+      </div>
+    );
+  }
+
+  if (programs.length === 0) {
+    return renderEmptyState();
+  }
+
+  return (
+    <div className="space-y-4 pt-1">
+      {/* Chế độ lưới (Grid cards) */}
+      <ProgramsGridMode vm={vm} />
+
+      {/* Chế độ danh sách kiểu Google Drive */}
+      {viewMode === 'list' && <ProgramsListMode vm={vm} />}
+
+      {/* Nút Xem thêm / Ẩn bớt chuẩn Google Drive */}
+      {(hasMore || canCollapse) && (
+        <div className="flex items-center gap-4 pt-3 pb-2">
+          {hasMore && (
+            <button
+              type="button"
+              onClick={handleLoadMore}
+              disabled={isFetchingMore}
+              className="bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container/80 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 sm:text-sm"
+            >
+              {isFetchingMore && <LoaderCircle className="size-4 animate-spin" />}
+              <span>Xem thêm</span>
+            </button>
+          )}
+
+          {canCollapse && (
+            <button
+              type="button"
+              onClick={handleCollapse}
+              className="text-drive-blue hover:text-drive-blue-hover cursor-pointer text-xs font-semibold transition-colors hover:underline sm:text-sm"
+            >
+              Ẩn bớt
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

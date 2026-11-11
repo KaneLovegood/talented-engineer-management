@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -17,19 +16,26 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 import {
-  buildAcademicYearOptions,
-  buildCohortOptions,
+  ENTRY_COHORT_YEAR_BASE,
   ITEMS_PER_PAGE,
+  type ProgramSortField,
+  type ProgramTabKey,
   programTabStatuses,
 } from '../lib/programs-view-constants';
 
 export function useProgramsView() {
   const { user, isSystemAdmin, canCreate, canRead, canUpdate, canDelete } = useRbac();
   const isSystemAdministrator = isSystemAdmin;
-  const userDefaultFacultyCode = user?.facultyCodes?.[0] ?? 'FIT';
+  const roleCodes = user?.roleCodes ?? [];
+  const userFacultyCodes = user?.facultyCodes ?? [];
+  const userMajorCodes = user?.majorCodes ?? [];
+  const isAllScope =
+    isSystemAdministrator ||
+    roleCodes.some(
+      (role) => role === 'SCHOOL_LEADERSHIP' || role === 'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+    );
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const canEditProgram = (program: ProgramSummary) =>
@@ -60,9 +66,10 @@ export function useProgramsView() {
     },
   });
 
-  const [{ cohort, faculty, q: query, tab, year }, setFilters] = useQueryStates({
+  const [{ cohort, faculty, major, q: query, tab, year }, setFilters] = useQueryStates({
     cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
+    major: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
     tab: parseAsStringLiteral(['all', 'draft', 'active', 'inactive'] as const).withDefault('all'),
     year: parseAsString.withDefault('ALL'),
@@ -70,31 +77,69 @@ export function useProgramsView() {
 
   const activeStatusFilter = programTabStatuses[tab];
 
-  const effectiveFacultyFilter = isSystemAdministrator ? faculty : userDefaultFacultyCode;
+  const effectiveFacultyFilter = isAllScope
+    ? faculty
+    : userFacultyCodes.includes(faculty)
+      ? faculty
+      : (userFacultyCodes[0] ?? 'ALL');
 
   const creationOptionsQuery = useQuery({
     ...programCreationOptionsQueryOptions(),
-    enabled: canCreateProgram,
+    enabled: hasReadPermission,
   });
 
-  const [page, setPage] = useState(1);
+  const majorOptions = useMemo(() => {
+    const options = creationOptionsQuery.data?.majors ?? [];
+    return options.filter((option) => {
+      const matchesFaculty =
+        effectiveFacultyFilter === 'ALL' || option.facultyCode === effectiveFacultyFilter;
+      const matchesScope =
+        isAllScope || !userMajorCodes.length || userMajorCodes.includes(option.code);
+      return matchesFaculty && matchesScope;
+    });
+  }, [creationOptionsQuery.data?.majors, effectiveFacultyFilter, isAllScope, userMajorCodes]);
+
+  const effectiveMajorFilter =
+    major !== 'ALL' && majorOptions.some((option) => option.code === major)
+      ? major
+      : !isAllScope && userMajorCodes.length === 1
+        ? userMajorCodes[0]
+        : 'ALL';
+
+  const [limit, setLimit] = useState(ITEMS_PER_PAGE);
 
   const programsQuery = useQuery(
     paginatedProgramsQueryOptions({
       cohort: cohort !== 'ALL' ? cohort : undefined,
       facultyCode: effectiveFacultyFilter !== 'ALL' ? effectiveFacultyFilter : undefined,
-      limit: ITEMS_PER_PAGE,
-      page,
+      limit,
+      majorCode: effectiveMajorFilter !== 'ALL' ? effectiveMajorFilter : undefined,
+      page: 1,
       q: query.trim() || undefined,
       status: activeStatusFilter,
       year: year !== 'ALL' ? year : undefined,
     }),
   );
+
   const programs = useMemo<ProgramSummary[]>(
     () => programsQuery.data?.items ?? [],
     [programsQuery.data?.items],
   );
+  const totalCount = programsQuery.data?.pagination?.total ?? programs.length;
   const totalPages = programsQuery.data?.pagination?.totalPages ?? 1;
+  const hasMore =
+    (programsQuery.data?.pagination?.hasNextPage ?? false) || programs.length < totalCount;
+  const canCollapse = limit > ITEMS_PER_PAGE && programs.length > ITEMS_PER_PAGE;
+  const isFetchingMore = programsQuery.isFetching && !programsQuery.isPending;
+
+  const handleLoadMore = () => {
+    setLimit((prev) => prev + ITEMS_PER_PAGE);
+  };
+
+  const handleCollapse = () => {
+    setLimit(ITEMS_PER_PAGE);
+  };
+
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
   const isLoading = programsQuery.isPending;
 
@@ -113,43 +158,115 @@ export function useProgramsView() {
       }
     }
 
-    return Array.from(map.entries())
+    const options = Array.from(map.entries())
       .map(([code, name]) => ({ code, name }))
-      .toSorted((first, second) => first.name.localeCompare(second.name, 'vi'));
-  }, [creationOptionsQuery.data, programs]);
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    return isAllScope
+      ? options
+      : options.filter((option) => userFacultyCodes.includes(option.code));
+  }, [creationOptionsQuery.data?.faculties, isAllScope, programs, userFacultyCodes]);
 
-  const cohortOptions = useMemo(() => buildCohortOptions(programs), [programs]);
+  const cohortOptions = useMemo(() => {
+    const set = new Set<string>();
 
-  const academicYearOptions = useMemo(() => buildAcademicYearOptions(programs), [programs]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [cohort, effectiveFacultyFilter, query, year, tab]);
-
-  useEffect(() => {
-    if (page > totalPages && totalPages > 0) {
-      setPage(totalPages);
+    for (const p of programs) {
+      if (p.entryCohortCode) {
+        const val = p.entryCohortCode.trim().toUpperCase();
+        set.add(val.startsWith('K') ? val : `K${val}`);
+      }
     }
-  }, [page, totalPages]);
+
+    return Array.from(set).sort((a, b) => {
+      const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+      const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+      return numB - numA;
+    });
+  }, [programs]);
+
+  const academicYearOptions = useMemo(() => {
+    const set = new Set<string>();
+
+    for (const p of programs) {
+      if (p.entryYear) {
+        set.add(String(p.entryYear));
+      }
+    }
+
+    if (cohort !== 'ALL') {
+      const cohortNumber = parseInt(cohort.replace(/\D/g, ''), 10);
+      if (!Number.isNaN(cohortNumber)) {
+        const calculatedYear = ENTRY_COHORT_YEAR_BASE + cohortNumber;
+        set.add(String(calculatedYear));
+      }
+    }
+
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [programs, cohort]);
+
+  useEffect(() => {
+    setLimit(ITEMS_PER_PAGE);
+  }, [query, effectiveFacultyFilter, effectiveMajorFilter, cohort, year, tab]);
+
+  useEffect(() => {
+    if (major !== 'ALL' && !majorOptions.some((option) => option.code === major)) {
+      void setFilters({ major: 'ALL' });
+    }
+  }, [major, majorOptions, setFilters]);
 
   const isFilterActive =
     Boolean(query.trim()) ||
-    (isSystemAdministrator && faculty !== 'ALL') ||
+    (isAllScope && faculty !== 'ALL') ||
+    effectiveMajorFilter !== 'ALL' ||
     cohort !== 'ALL' ||
     year !== 'ALL';
 
   const handleResetFilters = () => {
-    setPage(1);
+    setLimit(ITEMS_PER_PAGE);
     void setFilters({
-      cohort: 'ALL',
-      faculty: 'ALL',
+      cohort: null,
+      faculty: null,
+      major: null,
       q: null,
-      year: 'ALL',
+      year: null,
     });
   };
 
+  const [sortField, setSortField] = useState<ProgramSortField>('code');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+
+  const handleSort = (field: ProgramSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedPrograms = useMemo(() => {
+    return [...programs].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'code') {
+        cmp = a.code.localeCompare(b.code, 'vi');
+      } else if (sortField === 'name') {
+        cmp = a.name.localeCompare(b.name, 'vi');
+      } else if (sortField === 'major') {
+        const mA = a.majorName ?? a.facultyName ?? '';
+        const mB = b.majorName ?? b.facultyName ?? '';
+        cmp = mA.localeCompare(mB, 'vi');
+      } else if (sortField === 'cohort') {
+        cmp = (a.entryCohortCode ?? '').localeCompare(b.entryCohortCode ?? '', 'vi');
+      } else if (sortField === 'status') {
+        cmp = a.status.localeCompare(b.status);
+      }
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [programs, sortField, sortDirection]);
+
   return {
     academicYearOptions,
+    canCollapse,
     canCreateCycle,
     canCreateProgram,
     canDeleteProgram,
@@ -157,25 +274,39 @@ export function useProgramsView() {
     cohort,
     cohortOptions,
     effectiveFacultyFilter,
+    effectiveMajorFilter,
     error,
     facultiesOptions,
     faculty,
+    handleCollapse,
+    handleLoadMore,
     handleResetFilters,
+    handleSort,
+    hasMore,
     hasReadPermission,
+    isAllScope,
+    isFetching: programsQuery.isFetching,
+    isFetchingMore,
     isFilterActive,
     isLoading,
-    isSystemAdministrator,
-    page,
-    programs,
+    limit,
+    major,
+    majorOptions,
+    page: 1,
+    programs: sortedPrograms,
     programsQuery,
     query,
-    router,
     setFilters,
-    setPage,
+    setPage: (_p: number) => {},
+    sortDirection,
+    sortField,
     statusMutation,
-    tab,
+    tab: tab as ProgramTabKey,
+    totalCount,
     totalPages,
+    viewMode,
     year,
+    setViewMode,
   };
 }
 

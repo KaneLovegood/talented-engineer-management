@@ -9,9 +9,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         'drive-primary': 'bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover shadow-2xs',
-        'drive-outline': 'border-slate-300/80 bg-white text-slate-700 shadow-2xs hover:bg-slate-50',
+        'drive-outline':
+          'border-slate-300/80 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-100/80 hover:text-slate-900',
         'drive-outline-accent':
-          'text-drive-blue dark:bg-drive-surface dark:hover:bg-drive-card border-slate-300/80 bg-white shadow-2xs hover:bg-blue-50/60',
+          'text-drive-blue hover:text-drive-blue-hover hover:bg-accent-soft hover:border-accent/40 dark:bg-drive-surface dark:hover:bg-drive-card active:bg-accent-soft/80 border-slate-300/80 bg-white shadow-2xs transition-all hover:shadow-xs',
         'drive-tonal':
           'bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container-hover shadow-2xs',
         'drive-ghost': 'hover:text-drive-blue text-slate-400 hover:bg-slate-100',
