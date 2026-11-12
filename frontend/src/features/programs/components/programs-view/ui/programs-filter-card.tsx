@@ -107,7 +107,7 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
                 }}
                 className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
                   isSelected
-                    ? 'bg-drive-blue-container text-drive-blue-on-container font-semibold shadow-2xs'
+                    ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
                 }`}
               >
@@ -128,7 +128,7 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
           <button
             type="button"
             onClick={handleResetFilters}
-            className="text-drive-blue hover:text-drive-blue-hover hover:bg-drive-blue-container/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+            className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
           >
             <RotateCcw className="size-3.5" />
             <span>Xóa bộ lọc</span>
@@ -150,7 +150,7 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
             onChange={(event) => void setFilters({ q: event.target.value || null })}
             placeholder="Tìm theo tên, mã, ngành hoặc khoa..."
             aria-label="Tìm kiếm chương trình"
-            className="focus:border-drive-blue focus:ring-drive-blue/20 h-8.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-9.5 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            className="focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-9.5 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
           />
         </div>
 

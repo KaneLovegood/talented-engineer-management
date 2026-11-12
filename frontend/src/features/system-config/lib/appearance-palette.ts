@@ -1,77 +1,207 @@
 import type { AppearanceTheme } from '../types/appearance-theme.types';
-import { contrastRatio, DEFAULT_APPEARANCE_THEME } from './appearance-theme';
+import { DEFAULT_APPEARANCE_THEME } from './appearance-theme';
+import { CHROME_PALETTES, type ChromeColorPreset } from './chrome-palettes-data';
+
+export { CHROME_PALETTES, type ChromeColorPreset };
 
 export type PaletteMode = 'light' | 'dark';
 
 export function detectPaletteMode(theme: AppearanceTheme): PaletteMode {
-  const bgLuminance = hexToHsl(theme.background || '#FFFFFF')[2];
-  return bgLuminance < 0.35 ? 'dark' : 'light';
+  const bg = theme.background || '#FFFFFF';
+  const [, , lightness] = hexToHsl(bg);
+  return lightness < 0.35 ? 'dark' : 'light';
 }
 
-export function detectActiveSeed(theme: AppearanceTheme, mode: PaletteMode): string | null {
-  const match = PALETTE_PRESETS.find((preset) => {
-    const candidate = buildThemeFromSeed(preset.seed, mode, theme);
-    return candidate.primary === theme.primary;
+/**
+ * Xác định preset đang kích hoạt dựa trên primary, primarySoft và bề mặt (surface/background).
+ * Đảm bảo phân biệt chính xác giữa các preset dùng chung primary ở Dark mode (ví dụ #A8C7FA).
+ */
+export function detectActivePresetId(theme: AppearanceTheme, mode: PaletteMode): string | null {
+  const norm = (c?: string) => (c ? c.trim().toUpperCase() : '');
+  const themePrimary = norm(theme.primary);
+  const themeSoft = norm(theme.primarySoft);
+  const themeSurface = norm(theme.surface);
+  const themeBg = norm(theme.background);
+
+  const matched = CHROME_PALETTES.find((p) => {
+    if (mode === 'dark') {
+      const conf = p.dark;
+      const primaryMatch = norm(conf.primary) === themePrimary;
+      const softMatch = norm(conf.primarySoft) === themeSoft;
+      const surfaceMatch = norm(conf.surface) === themeSurface || norm(conf.background) === themeBg;
+      return primaryMatch && (softMatch || surfaceMatch);
+    }
+    const conf = p.light;
+    return norm(conf.primary) === themePrimary && norm(conf.primarySoft) === themeSoft;
   });
-  return match ? match.seed : null;
+
+  return matched ? matched.id : null;
 }
 
-export interface PalettePreset {
-  label: string;
-  seed: string;
+/** Áp dụng một preset Google Chrome chuẩn cho giao diện */
+export function applyChromePreset(
+  presetId: string,
+  mode: PaletteMode,
+  base: AppearanceTheme = DEFAULT_APPEARANCE_THEME,
+): AppearanceTheme {
+  const preset = CHROME_PALETTES.find((p) => p.id === presetId) ?? CHROME_PALETTES[0];
+  if (mode === 'dark') {
+    const conf = preset.dark;
+    return {
+      ...base,
+      primary: conf.primary,
+      primaryForeground: '#041E49',
+      primaryHover: conf.primaryHover,
+      primarySoft: conf.primarySoft,
+      secondary: '#9AA0A6',
+      secondaryForeground: '#101418',
+      background: conf.background,
+      surface: conf.surface,
+      surfaceMuted: conf.surfaceMuted,
+      text: '#F1F3F4',
+      textMuted: '#9AA0A6',
+      border: conf.border,
+      tableHeader: conf.tableHeader ?? conf.surface,
+      tableHeaderText: conf.tableHeaderText ?? '#F1F3F4',
+      tableRowHover: conf.surfaceMuted,
+      toastSuccessBackground: '#12301F',
+      toastSuccessText: '#A9E6C1',
+      toastSuccessBorder: '#256B43',
+      toastInfoBackground: '#14283F',
+      toastInfoText: '#B3D3F7',
+      toastInfoBorder: '#2B5A91',
+      toastWarningBackground: '#3A2A10',
+      toastWarningText: '#F5D49A',
+      toastWarningBorder: '#8A6420',
+      toastErrorBackground: '#3E1815',
+      toastErrorText: '#F7B9B3',
+      toastErrorBorder: '#93332C',
+    };
+  }
+
+  const conf = preset.light;
+  return {
+    ...base,
+    primary: conf.primary,
+    primaryForeground: '#FFFFFF',
+    primaryHover: conf.primaryHover,
+    primarySoft: conf.primarySoft,
+    secondary: '#444746',
+    secondaryForeground: '#FFFFFF',
+    background: '#FFFFFF',
+    surface: '#FFFFFF',
+    surfaceMuted: conf.surfaceMuted,
+    text: '#1F1F1F',
+    textMuted: '#444746',
+    border: conf.border,
+    tableHeader: conf.tableHeader,
+    tableHeaderText: conf.tableHeaderText,
+    tableRowHover: conf.tableRowHover,
+    toastSuccessBackground: DEFAULT_APPEARANCE_THEME.toastSuccessBackground,
+    toastSuccessText: DEFAULT_APPEARANCE_THEME.toastSuccessText,
+    toastSuccessBorder: DEFAULT_APPEARANCE_THEME.toastSuccessBorder,
+    toastInfoBackground: DEFAULT_APPEARANCE_THEME.toastInfoBackground,
+    toastInfoText: DEFAULT_APPEARANCE_THEME.toastInfoText,
+    toastInfoBorder: DEFAULT_APPEARANCE_THEME.toastInfoBorder,
+    toastWarningBackground: DEFAULT_APPEARANCE_THEME.toastWarningBackground,
+    toastWarningText: DEFAULT_APPEARANCE_THEME.toastWarningText,
+    toastWarningBorder: DEFAULT_APPEARANCE_THEME.toastWarningBorder,
+    toastErrorBackground: DEFAULT_APPEARANCE_THEME.toastErrorBackground,
+    toastErrorText: DEFAULT_APPEARANCE_THEME.toastErrorText,
+    toastErrorBorder: DEFAULT_APPEARANCE_THEME.toastErrorBorder,
+  };
 }
 
-/** Bảng màu gợi ý, mô phỏng bộ chọn màu giao diện của Chrome. */
-export const PALETTE_PRESETS: PalettePreset[] = [
-  { label: 'Xanh dương', seed: '#0B57D0' },
-  { label: 'Xám', seed: '#5F6368' },
-  { label: 'Xanh navy', seed: '#1F4E8C' },
-  { label: 'Xanh xám', seed: '#44546F' },
-  { label: 'Xanh đá', seed: '#455A64' },
-  { label: 'Xanh ngọc', seed: '#00695C' },
-  { label: 'Xanh lá', seed: '#2E7D32' },
-  { label: 'Xanh rêu', seed: '#4F6B3A' },
-  { label: 'Vàng', seed: '#9A7D0A' },
-  { label: 'Cam', seed: '#B8560B' },
-  { label: 'Nâu', seed: '#6D4C41' },
-  { label: 'Hồng đỏ', seed: '#B0305A' },
-  { label: 'Đỏ', seed: '#B3261E' },
-  { label: 'Tím', seed: '#7B3F96' },
-  { label: 'Chàm', seed: '#4E3FA0' },
-  { label: 'Hồng', seed: '#A8326F' },
-];
+/** Tự sinh theme từ mã màu tùy chọn (pipette picker) theo phong cách Material You */
+export function buildThemeFromSeed(
+  seed: string,
+  mode: PaletteMode,
+  base: AppearanceTheme = DEFAULT_APPEARANCE_THEME,
+): AppearanceTheme {
+  const match = CHROME_PALETTES.find((p) => p.seed.toUpperCase() === seed.toUpperCase());
+  if (match) {
+    return applyChromePreset(match.id, mode, base);
+  }
 
-const DARK_TOASTS: Pick<
-  AppearanceTheme,
-  | 'toastSuccessBackground'
-  | 'toastSuccessText'
-  | 'toastSuccessBorder'
-  | 'toastInfoBackground'
-  | 'toastInfoText'
-  | 'toastInfoBorder'
-  | 'toastWarningBackground'
-  | 'toastWarningText'
-  | 'toastWarningBorder'
-  | 'toastErrorBackground'
-  | 'toastErrorText'
-  | 'toastErrorBorder'
-> = {
-  toastSuccessBackground: '#12301F',
-  toastSuccessText: '#A9E6C1',
-  toastSuccessBorder: '#256B43',
-  toastInfoBackground: '#14283F',
-  toastInfoText: '#B3D3F7',
-  toastInfoBorder: '#2B5A91',
-  toastWarningBackground: '#3A2A10',
-  toastWarningText: '#F5D49A',
-  toastWarningBorder: '#8A6420',
-  toastErrorBackground: '#3E1815',
-  toastErrorText: '#F7B9B3',
-  toastErrorBorder: '#93332C',
-};
+  const [h, s] = hexToHsl(seed);
+  if (mode === 'dark') {
+    const bg = hsl(h, 0.15, 0.08);
+    const surface = hsl(h, 0.15, 0.14);
+    const surfaceMuted = hsl(h, 0.2, 0.18);
+    return {
+      ...base,
+      primary: hsl(h, Math.max(s, 0.5), 0.75),
+      primaryForeground: '#041E49',
+      primaryHover: hsl(h, Math.max(s, 0.5), 0.82),
+      primarySoft: hsl(h, s * 0.5, 0.22),
+      secondary: '#9AA0A6',
+      secondaryForeground: '#101418',
+      background: bg,
+      surface,
+      surfaceMuted,
+      text: '#F1F3F4',
+      textMuted: '#9AA0A6',
+      border: hsl(h, 0.1, 0.24),
+      tableHeader: surface,
+      tableHeaderText: '#F1F3F4',
+      tableRowHover: surfaceMuted,
+      toastSuccessBackground: '#12301F',
+      toastSuccessText: '#A9E6C1',
+      toastSuccessBorder: '#256B43',
+      toastInfoBackground: '#14283F',
+      toastInfoText: '#B3D3F7',
+      toastInfoBorder: '#2B5A91',
+      toastWarningBackground: '#3A2A10',
+      toastWarningText: '#F5D49A',
+      toastWarningBorder: '#8A6420',
+      toastErrorBackground: '#3E1815',
+      toastErrorText: '#F7B9B3',
+      toastErrorBorder: '#93332C',
+    };
+  }
 
-function hexToHsl(hex: string): [number, number, number] {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  // Chế độ Sáng: Tonal Pastel Container rõ nét, không bị chìm hay biến thành nền tối
+  const tableHeader = hsl(h, Math.min(s, 0.65), 0.9);
+  const tableHeaderText = hsl(h, 0.8, 0.16);
+  const surfaceMuted = hsl(h, 0.15, 0.96);
+  const primarySoft = hsl(h, Math.min(s, 0.65), 0.9);
+  return {
+    ...base,
+    primary: hsl(h, Math.max(s, 0.6), 0.42),
+    primaryForeground: '#FFFFFF',
+    primaryHover: hsl(h, Math.max(s, 0.6), 0.35),
+    primarySoft,
+    secondary: '#444746',
+    secondaryForeground: '#FFFFFF',
+    background: '#FFFFFF',
+    surface: '#FFFFFF',
+    surfaceMuted,
+    text: '#1F1F1F',
+    textMuted: '#444746',
+    border: hsl(h, Math.min(s, 0.4), 0.82),
+    tableHeader,
+    tableHeaderText,
+    tableRowHover: hsl(h, Math.min(s, 0.4), 0.96),
+    toastSuccessBackground: DEFAULT_APPEARANCE_THEME.toastSuccessBackground,
+    toastSuccessText: DEFAULT_APPEARANCE_THEME.toastSuccessText,
+    toastSuccessBorder: DEFAULT_APPEARANCE_THEME.toastSuccessBorder,
+    toastInfoBackground: DEFAULT_APPEARANCE_THEME.toastInfoBackground,
+    toastInfoText: DEFAULT_APPEARANCE_THEME.toastInfoText,
+    toastInfoBorder: DEFAULT_APPEARANCE_THEME.toastInfoBorder,
+    toastWarningBackground: DEFAULT_APPEARANCE_THEME.toastWarningBackground,
+    toastWarningText: DEFAULT_APPEARANCE_THEME.toastWarningText,
+    toastWarningBorder: DEFAULT_APPEARANCE_THEME.toastWarningBorder,
+    toastErrorBackground: DEFAULT_APPEARANCE_THEME.toastErrorBackground,
+    toastErrorText: DEFAULT_APPEARANCE_THEME.toastErrorText,
+    toastErrorBorder: DEFAULT_APPEARANCE_THEME.toastErrorBorder,
+  };
+}
+
+export function hexToHsl(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const l = (max + min) / 2;
@@ -91,88 +221,14 @@ function hexToHsl(hex: string): [number, number, number] {
   return [(h * 60 + 360) % 360, s, l];
 }
 
-function hsl(h: number, s: number, l: number): string {
+export function hsl(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l);
-  const channel = (n: number) => {
+  const f = (n: number) => {
     const k = (n + h / 30) % 12;
-    const value = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-    return Math.round(value * 255)
+    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color)
       .toString(16)
       .padStart(2, '0');
   };
-  return `#${channel(0)}${channel(8)}${channel(4)}`.toUpperCase();
-}
-
-/** Tạo bộ màu hệ thống (giữ nguyên font) từ một màu gốc và chế độ sáng/tối. */
-export function buildThemeFromSeed(
-  seed: string,
-  mode: PaletteMode,
-  base: AppearanceTheme = DEFAULT_APPEARANCE_THEME,
-): AppearanceTheme {
-  const [h, rawS] = hexToHsl(seed);
-  const s = rawS;
-  const tint = Math.min(s, 0.3);
-
-  if (mode === 'dark') {
-    const surfaceMuted = hsl(h, tint * 0.6, 0.16);
-    const tableRowHover = hsl(h, tint * 0.7, 0.21);
-    return {
-      ...base,
-      ...DARK_TOASTS,
-      primary: hsl(h, Math.max(s, 0.35), 0.75),
-      primaryForeground: hsl(h, 0.5, 0.1),
-      primaryHover: hsl(h, Math.max(s, 0.35), 0.82),
-      primarySoft: hsl(h, s * 0.5, 0.24),
-      secondary: hsl(h, 0.2, 0.7),
-      secondaryForeground: hsl(h, 0.4, 0.1),
-      background: hsl(h, tint * 0.5, 0.08),
-      surface: hsl(h, tint * 0.5, 0.12),
-      surfaceMuted,
-      text: hsl(h, 0.1, 0.93),
-      textMuted: hsl(h, 0.1, 0.75),
-      border: hsl(h, tint * 0.4, 0.26),
-      tableHeader: hsl(h, s * 0.6, 0.26),
-      tableHeaderText: hsl(h, 0.1, 0.96),
-      tableRowHover,
-    };
-  }
-
-  let lightness = hexToHsl(seed)[2];
-  let primary = seed.toUpperCase();
-  while (contrastRatio('#FFFFFF', primary) < 4.5 && lightness > 0.1) {
-    lightness -= 0.02;
-    primary = hsl(h, s, lightness);
-  }
-  const surfaceMuted = hsl(h, tint, 0.95);
-  const tableRowHover = hsl(h, Math.min(tint * 1.3, 0.3), 0.91);
-  return {
-    ...base,
-    primary,
-    primaryForeground: '#FFFFFF',
-    primaryHover: hsl(h, s, Math.min(lightness + 0.08, 0.55)),
-    primarySoft: hsl(h, Math.min(s, 0.7), 0.91),
-    secondary: hsl(h, 0.18, 0.36),
-    secondaryForeground: '#FFFFFF',
-    background: '#FFFFFF',
-    surface: '#FFFFFF',
-    surfaceMuted,
-    text: hsl(h, 0.15, 0.1),
-    textMuted: hsl(h, 0.1, 0.3),
-    border: hsl(h, tint, 0.9),
-    tableHeader: primary,
-    tableHeaderText: '#FFFFFF',
-    tableRowHover,
-    toastSuccessBackground: DEFAULT_APPEARANCE_THEME.toastSuccessBackground,
-    toastSuccessText: DEFAULT_APPEARANCE_THEME.toastSuccessText,
-    toastSuccessBorder: DEFAULT_APPEARANCE_THEME.toastSuccessBorder,
-    toastInfoBackground: DEFAULT_APPEARANCE_THEME.toastInfoBackground,
-    toastInfoText: DEFAULT_APPEARANCE_THEME.toastInfoText,
-    toastInfoBorder: DEFAULT_APPEARANCE_THEME.toastInfoBorder,
-    toastWarningBackground: DEFAULT_APPEARANCE_THEME.toastWarningBackground,
-    toastWarningText: DEFAULT_APPEARANCE_THEME.toastWarningText,
-    toastWarningBorder: DEFAULT_APPEARANCE_THEME.toastWarningBorder,
-    toastErrorBackground: DEFAULT_APPEARANCE_THEME.toastErrorBackground,
-    toastErrorText: DEFAULT_APPEARANCE_THEME.toastErrorText,
-    toastErrorBorder: DEFAULT_APPEARANCE_THEME.toastErrorBorder,
-  };
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
 }

@@ -311,9 +311,9 @@ export function DashboardSidebar({
                                 '/dashboard'
                               }
                               aria-label={group.label}
-                              className={`flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 ${
+                              className={`focus-visible:ring-accent/40 flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
                                 hasActiveChild
-                                  ? 'bg-[#D3E3FD] font-semibold text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+                                  ? 'bg-accent-soft text-accent font-semibold'
                                   : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
                               }`}
                             >
@@ -352,7 +352,7 @@ export function DashboardSidebar({
                 type="button"
                 onClick={handleToggleSidebar}
                 aria-label="Mở rộng & Ghim menu"
-                className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                className="focus-visible:ring-accent/40 flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               >
                 <PanelLeftOpen className="size-4" />
               </button>
@@ -363,7 +363,7 @@ export function DashboardSidebar({
               onClick={handleToggleSidebar}
               aria-label="Thu gọn menu"
               title="Thu gọn menu"
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              className="focus-visible:ring-accent/40 flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               <PanelLeftClose className="size-4" />
             </button>
@@ -406,7 +406,7 @@ export function DashboardSidebar({
               type="button"
               onClick={closeMobileSidebar}
               aria-label="Đóng menu"
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              className="focus-visible:ring-accent/40 flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               <X className="size-5" />
             </button>

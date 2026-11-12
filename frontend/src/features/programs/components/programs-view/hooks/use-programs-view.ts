@@ -231,7 +231,7 @@ export function useProgramsView() {
     });
   };
 
-  const [sortField, setSortField] = useState<ProgramSortField>('code');
+  const [sortField, setSortField] = useState<ProgramSortField>('name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 

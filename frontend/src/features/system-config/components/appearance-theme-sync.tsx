@@ -13,6 +13,15 @@ export function AppearanceThemeSync() {
       applyAppearanceTheme(config.appearance);
     };
 
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        applyConfig(JSON.parse(stored) as Partial<SystemConfig>);
+      }
+    } catch {
+      // Ignore stale or unparseable initial cache
+    }
+
     const handleConfigUpdate = (event: Event) => {
       applyConfig((event as CustomEvent<Partial<SystemConfig>>).detail ?? {});
     };

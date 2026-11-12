@@ -101,7 +101,7 @@ export function AdmissionCyclesTable({
           aria-busy={isFetching}
           className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm"
         >
-          <thead className="table-header-brand border-b border-[#001F5B] bg-[#001F5B] text-xs font-semibold tracking-wider text-white uppercase">
+          <thead className="table-header-brand border-b text-xs font-semibold tracking-wider uppercase">
             <tr>
               <th scope="col" className="w-12 px-4 py-3.5 text-center">
                 STT
@@ -109,11 +109,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('name')}
-                className="group min-w-[240px] cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
+                className="group min-w-[240px] cursor-pointer px-4 py-3.5 select-none"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider text-white uppercase transition-colors hover:text-blue-100"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                 >
                   <span>Tên đợt</span>
                   {renderSortIcon('name')}
@@ -122,11 +122,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('code')}
-                className="group min-w-[150px] cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
+                className="group min-w-[150px] cursor-pointer px-4 py-3.5 select-none"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                 >
                   <span>Chương trình</span>
                   {renderSortIcon('code')}
@@ -135,11 +135,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('type')}
-                className="group min-w-[140px] cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
+                className="group min-w-[140px] cursor-pointer px-4 py-3.5 select-none"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                 >
                   <span>Loại đợt</span>
                   {renderSortIcon('type')}
@@ -148,11 +148,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('cohort')}
-                className="group w-32 cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
+                className="group w-32 cursor-pointer px-4 py-3.5 select-none"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                 >
                   <span>Khóa</span>
                   {renderSortIcon('cohort')}
@@ -161,11 +161,11 @@ export function AdmissionCyclesTable({
               <th
                 scope="col"
                 onClick={() => onSort('deadline')}
-                className="group w-44 cursor-pointer px-4 py-3.5 select-none hover:bg-[#123A78]"
+                className="group w-44 cursor-pointer px-4 py-3.5 select-none"
               >
                 <button
                   type="button"
-                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-blue-100"
+                  className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                 >
                   <span>Hạn nhận hồ sơ</span>
                   {renderSortIcon('deadline')}

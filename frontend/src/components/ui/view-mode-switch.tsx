@@ -45,7 +45,7 @@ export function ViewModeSwitch({
             onClick={() => onChange(mode)}
             className={
               value === mode
-                ? 'bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container hover:text-drive-blue-on-container'
+                ? 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent'
                 : 'text-slate-500 hover:text-slate-900'
             }
           >

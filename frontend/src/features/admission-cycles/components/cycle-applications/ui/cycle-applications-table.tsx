@@ -178,7 +178,7 @@ export function CycleApplicationsTable({
             trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
         <div className="max-h-[62vh] overflow-auto">
           <table className="w-full min-w-[880px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="table-header-brand sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
+            <thead className="table-header-brand sticky top-0 z-10 border-b text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase">
               <tr>
                 <th scope="col" className="w-12 px-2.5 py-3 text-center">
                   STT
@@ -187,7 +187,7 @@ export function CycleApplicationsTable({
                   <button
                     type="button"
                     onClick={() => onSort('student')}
-                    className="group inline-flex cursor-pointer items-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                    className="group inline-flex cursor-pointer items-center gap-1 font-semibold uppercase transition-colors"
                   >
                     <span>Sinh viên</span>
                     {renderTableSortIcon('student')}
@@ -200,7 +200,7 @@ export function CycleApplicationsTable({
                   <button
                     type="button"
                     onClick={() => onSort('submittedAt')}
-                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors"
                   >
                     <span>Thời điểm nộp</span>
                     {renderTableSortIcon('submittedAt')}
@@ -234,7 +234,7 @@ export function CycleApplicationsTable({
                             <button
                               type="button"
                               onClick={() => onSort(attrColumn)}
-                              className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-1 text-center font-semibold uppercase transition-colors hover:text-slate-900"
+                              className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-1 text-center font-semibold uppercase transition-colors"
                               title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
                             >
                               <span className="break-words">{label || 'Nội dung nộp'}</span>
@@ -264,7 +264,7 @@ export function CycleApplicationsTable({
                   <button
                     type="button"
                     onClick={() => onSort('score')}
-                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors"
                     title={
                       isCriterionMode && selectedCriterion
                         ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`
