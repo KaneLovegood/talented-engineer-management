@@ -4,31 +4,38 @@
 
 @layer components {
   .table-header-brand {
-    border-color: var(--theme-table-header) !important;
+    border-color: color-mix(in srgb, var(--theme-table-header-text) 18%, transparent) !important;
     background-color: var(--theme-table-header) !important;
     color: var(--theme-table-header-text) !important;
   }
 
   .table-header-brand th,
-  .table-header-brand button {
+  .table-header-brand [role='columnheader'],
+  .table-header-brand th *,
+  .table-header-brand [role='columnheader'] * {
     color: var(--theme-table-header-text) !important;
   }
 
-  .table-header-brand th {
+  .table-header-brand th,
+  .table-header-brand [role='columnheader'] {
     background-color: var(--theme-table-header) !important;
-    white-space: nowrap;
+  }
+
+  .table-header-brand button {
+    color: inherit !important;
+  }
+
+  .table-header-brand button:hover {
+    background-color: color-mix(
+      in srgb,
+      var(--theme-table-header-text) 14%,
+      transparent
+    ) !important;
+    color: inherit !important;
   }
 
   .table-header-brand svg {
-    color: color-mix(
-      in srgb,
-      var(--theme-table-header-text) 72%,
-      var(--theme-table-header)
-    ) !important;
-  }
-
-  .table-header-brand th:hover {
-    background-color: var(--color-accent-strong) !important;
+    color: inherit !important;
   }
 
   [class*='text-slate-400'],
@@ -332,13 +339,13 @@
   --color-fg-subtle: #747782;
   --color-overlay: rgba(0, 0, 0, 0.5);
 
-  /* Brand / Accent (IUH Primary Navy Blue) */
-  --color-accent: #002b6b;
+  /* Brand / Accent (Google Material 3 Blue) */
+  --color-accent: #0b57d0;
   --color-accent-on: #ffffff;
-  --color-accent-soft: #d9e2ff;
-  --color-accent-strong: #1a428a;
-  --color-accent-line: #91b1ff;
-  --color-secondary-custom: #4d6265;
+  --color-accent-soft: #d3e3fd;
+  --color-accent-strong: #0842a0;
+  --color-accent-line: #a8c7fa;
+  --color-secondary-custom: #444746;
   --color-secondary-custom-on: #ffffff;
 
   /* Semantic Statuses */
@@ -355,9 +362,9 @@
   --color-info-soft: #eaf3ff;
   --color-info-on: #ffffff;
 
-  --theme-table-header: #002b6b;
-  --theme-table-header-text: #ffffff;
-  --theme-table-row-hover: #e9eef6;
+  --theme-table-header: #d3e3fd;
+  --theme-table-header-text: #041e49;
+  --theme-table-row-hover: #f4f8fe;
   --theme-toast-success-bg: #e2f4e9;
   --theme-toast-success-text: #075b35;
   --theme-toast-success-border: #a9d9ba;
@@ -485,11 +492,15 @@
   --color-fg-subtle: #6b7280;
   --color-overlay: rgba(0, 0, 0, 0.6);
 
-  --color-accent: #91b1ff;
-  --color-accent-on: #001944;
-  --color-accent-soft: #0e2a50;
-  --color-accent-strong: #b0c6ff;
-  --color-accent-line: #1c448c;
+  --color-accent: #a8c7fa;
+  --color-accent-on: #041e49;
+  --color-accent-soft: #1a3b66;
+  --color-accent-strong: #d3e3fd;
+  --color-accent-line: #2b5278;
+
+  --theme-table-header: #1e242b;
+  --theme-table-header-text: #f1f3f4;
+  --theme-table-row-hover: #282e36;
 
   --color-ok: #46c97a;
   --color-ok-on: #06210f;
@@ -657,9 +668,9 @@
   }
 }
 
-/* Keep data-table headers aligned to the IUH blue and prevent label wrapping. */
+/* Data-table headers use subtle tonal theme text and prevent label wrapping. */
 table thead th {
-  color: var(--color-accent-strong);
+  color: var(--theme-table-header-text);
   white-space: nowrap;
 }
 

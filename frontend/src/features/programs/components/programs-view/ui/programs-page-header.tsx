@@ -25,7 +25,7 @@ export function ProgramsPageHeader({
       <div className="flex items-center gap-3">
         <div
           aria-hidden="true"
-          className="text-drive-blue flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 shadow-2xs"
+          className="text-accent bg-accent-soft/60 flex size-9 shrink-0 items-center justify-center rounded-xl shadow-2xs"
         >
           <GraduationCap className="size-5" />
         </div>
@@ -35,7 +35,7 @@ export function ProgramsPageHeader({
           </h1>
           <span
             title={`${totalPrograms} chương trình`}
-            className="bg-drive-blue-container text-drive-blue-on-container inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
+            className="bg-accent-soft text-accent inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
           >
             {totalPrograms}
           </span>

@@ -115,7 +115,7 @@ export function ApplicationsTable({
         )}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="table-header-brand border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
+            <thead className="table-header-brand border-b text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase">
               <tr>
                 <th scope="col" className="w-14 px-3 py-3.5 text-center">
                   STT
@@ -124,7 +124,7 @@ export function ApplicationsTable({
                   <button
                     type="button"
                     onClick={() => onTableSort('student')}
-                    className="group inline-flex cursor-pointer items-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                    className="group inline-flex cursor-pointer items-center gap-1 font-semibold uppercase transition-colors"
                   >
                     <span>Sinh viên</span>
                     {renderTableSortIcon('student')}
@@ -137,7 +137,7 @@ export function ApplicationsTable({
                   <button
                     type="button"
                     onClick={() => onTableSort('submittedAt')}
-                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors"
                   >
                     <span>Thời điểm nộp</span>
                     {renderTableSortIcon('submittedAt')}
@@ -176,7 +176,7 @@ export function ApplicationsTable({
                   <button
                     type="button"
                     onClick={() => onTableSort('score')}
-                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors hover:text-slate-900"
+                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors"
                     title={
                       isCriterionMode && selectedCriterion
                         ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`

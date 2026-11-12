@@ -209,13 +209,13 @@ export function CoordinatorDelegationTable({
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-            <thead className="table-header-brand border-b border-slate-200/80 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+            <thead className="table-header-brand border-b text-xs font-semibold tracking-wider uppercase">
               <tr>
                 <th scope="col" className="min-w-[220px] px-5 py-3.5 whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => onSort('code')}
-                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                   >
                     <span>Mã định danh</span>
                     {renderSortIcon('code')}
@@ -225,7 +225,7 @@ export function CoordinatorDelegationTable({
                   <button
                     type="button"
                     onClick={() => onSort('name')}
-                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                   >
                     <span>Người phụ trách</span>
                     {renderSortIcon('name')}
@@ -235,7 +235,7 @@ export function CoordinatorDelegationTable({
                   <button
                     type="button"
                     onClick={() => onSort('major')}
-                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                    className="group inline-flex items-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                   >
                     <span>Ngành</span>
                     {renderSortIcon('major')}
@@ -245,7 +245,7 @@ export function CoordinatorDelegationTable({
                   <button
                     type="button"
                     onClick={() => onSort('program')}
-                    className="group inline-flex items-center justify-center gap-1.5 font-semibold tracking-wider uppercase transition-colors hover:text-slate-900 dark:hover:text-slate-100"
+                    className="group inline-flex items-center justify-center gap-1.5 font-semibold tracking-wider uppercase transition-colors"
                   >
                     <span>Chương trình phụ trách</span>
                     {renderSortIcon('program')}

@@ -611,13 +611,13 @@ export function UsersManagementView() {
                 aria-busy={usersQuery.isFetching}
                 className="w-full min-w-[860px] text-left text-sm"
               >
-                <thead className="table-header-brand sticky top-0 z-10 border-b border-[#E4E8EF] bg-slate-50/95 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase backdrop-blur-xs">
+                <thead className="table-header-brand sticky top-0 z-10 border-b text-[11px] font-bold tracking-wider whitespace-nowrap uppercase backdrop-blur-xs">
                   <tr>
                     <th className="px-6 py-3.5 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => handleSort('code')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        className="group inline-flex items-center gap-1 font-bold transition-colors"
                       >
                         <span>Mã định danh</span>
                         {renderSortIcon('code')}
@@ -627,7 +627,7 @@ export function UsersManagementView() {
                       <button
                         type="button"
                         onClick={() => handleSort('name')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        className="group inline-flex items-center gap-1 font-bold transition-colors"
                       >
                         <span>Người dùng</span>
                         {renderSortIcon('name')}
@@ -637,7 +637,7 @@ export function UsersManagementView() {
                       <button
                         type="button"
                         onClick={() => handleSort('role')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        className="group inline-flex items-center gap-1 font-bold transition-colors"
                       >
                         <span>Vai trò</span>
                         {renderSortIcon('role')}
@@ -648,7 +648,7 @@ export function UsersManagementView() {
                       <button
                         type="button"
                         onClick={() => handleSort('status')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors hover:text-slate-800"
+                        className="group inline-flex items-center gap-1 font-bold transition-colors"
                       >
                         <span>Trạng thái</span>
                         {renderSortIcon('status')}

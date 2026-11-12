@@ -37,7 +37,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
       <div
         aria-hidden="true"
-        className="bg-drive-blue-container/50 text-drive-blue grid size-14 place-items-center rounded-2xl shadow-2xs"
+        className="bg-accent-soft/50 text-accent grid size-14 place-items-center rounded-2xl shadow-2xs"
       >
         <GraduationCap className="size-7" />
       </div>
@@ -103,7 +103,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
               type="button"
               onClick={handleLoadMore}
               disabled={isFetchingMore}
-              className="bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container/80 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 sm:text-sm"
+              className="bg-accent-soft text-accent hover:bg-accent-soft/80 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 sm:text-sm"
             >
               {isFetchingMore && <LoaderCircle className="size-4 animate-spin" />}
               <span>Xem thêm</span>
@@ -114,7 +114,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
             <button
               type="button"
               onClick={handleCollapse}
-              className="text-drive-blue hover:text-drive-blue-hover cursor-pointer text-xs font-semibold transition-colors hover:underline sm:text-sm"
+              className="text-accent hover:text-accent-strong cursor-pointer text-xs font-semibold transition-colors hover:underline sm:text-sm"
             >
               Ẩn bớt
             </button>
