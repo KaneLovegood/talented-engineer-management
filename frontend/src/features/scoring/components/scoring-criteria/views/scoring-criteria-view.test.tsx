@@ -32,7 +32,10 @@ vi.mock('@tanstack/react-query', () => ({
       return result;
     },
   }),
-  useQuery: (options: { queryKey: string[] }) => {
+  useQuery: (options: { queryKey: string[]; enabled?: boolean }) => {
+    if (options.enabled === false) {
+      return { data: undefined, error: null, isPending: false };
+    }
     const data =
       options.queryKey[0] === 'rule-sets'
         ? { items: [ruleSet] }
@@ -40,7 +43,9 @@ vi.mock('@tanstack/react-query', () => ({
           ? ruleSet
           : options.queryKey[0] === 'versions'
             ? [draftVersion]
-            : [criterion];
+            : options.queryKey[0] === 'criteria'
+              ? [criterion]
+              : undefined;
     return { data, error: null, isPending: false };
   },
   useQueryClient: () => ({
@@ -53,11 +58,12 @@ vi.mock('@tanstack/react-query', () => ({
 
 vi.mock('@/features/auth/hooks/use-rbac', () => ({
   useRbac: () => ({
+    user: { id: 'admin-1', institutionalCode: 'admin', roleCodes: ['SYSTEM_ADMINISTRATOR'] },
     canApprove: () => true,
-    canCreate: () => false,
+    canCreate: () => true,
     canDelete: () => false,
     canRead: () => true,
-    canUpdate: () => false,
+    canUpdate: () => true,
   }),
 }));
 
@@ -87,6 +93,10 @@ vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
     systemTemplatesManagement: () => ['system-templates-management'],
     versions: (id: string) => ['versions', id],
   },
+  reusableCriteriaQueryOptions: () => ({ queryKey: ['reusable-criteria'] }),
+  reusableCriterionQueryOptions: () => ({ queryKey: ['reusable-criterion'] }),
+  reusableSourcesQueryOptions: () => ({ queryKey: ['reusable-sources'] }),
+  reusableSourceVersionsQueryOptions: () => ({ queryKey: ['reusable-source-versions'] }),
   systemTemplatesManagementQueryOptions: () => ({ queryKey: ['system-templates-management'] }),
   versionsQueryOptions: () => ({ queryKey: ['versions'] }),
 }));
@@ -123,6 +133,21 @@ vi.mock('@/features/scoring/components/scoring-criteria/dialogs/copy-criteria-di
 }));
 vi.mock('@/features/scoring/components/scoring-criteria/dialogs/edit-rule-set-dialog', () => ({
   EditRuleSetDialog: () => null,
+}));
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/dialogs/scoring-rule-set-share-modal',
+  () => ({
+    ScoringRuleSetShareModal: () => null,
+  }),
+);
+vi.mock('@/features/scoring/components/scoring-criteria/dialogs/request-access-dialog', () => ({
+  RequestAccessDialog: () => null,
+}));
+vi.mock('@/features/scoring/components/scoring-criteria/comments/scoring-comments-sidebar', () => ({
+  ScoringCommentsSidebar: () => null,
+}));
+vi.mock('@/features/scoring/components/scoring-criteria/dialogs/english-benchmark-modal', () => ({
+  EnglishBenchmarkModal: () => null,
 }));
 vi.mock('@/features/scoring/components/scoring-criteria/setup/rule-set-setup', () => ({
   RuleSetSetup: () => null,

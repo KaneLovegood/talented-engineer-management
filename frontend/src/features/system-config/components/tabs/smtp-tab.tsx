@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, Eye, EyeOff, Loader2, Mail, Send, Server, XCircle } from 'lucide-react';
 import React, { useState } from 'react';
 
+import { Switch } from '@/components/ui/switch';
 import { notification as toast } from '@/lib/notification';
 
 import { testSmtpConnection } from '../../api/system-config.api';
@@ -168,16 +169,12 @@ export function SmtpTab({
             />
           </div>
 
-          <div className="flex items-center gap-2 pt-2 sm:col-span-3">
-            <label className="relative inline-flex cursor-pointer items-center">
-              <input
-                type="checkbox"
-                checked={Boolean(formState.smtpSecure)}
-                onChange={(e) => onChange('smtpSecure', e.target.checked)}
-                className="peer sr-only"
-              />
-              <div className="peer h-5 w-9 rounded-full bg-slate-200 peer-checked:bg-blue-600 peer-focus:outline-none after:absolute after:top-[2px] after:left-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition-all after:content-[''] peer-checked:after:translate-x-full" />
-            </label>
+          <div className="flex items-center gap-3 pt-2 sm:col-span-3">
+            <Switch
+              checked={Boolean(formState.smtpSecure)}
+              onCheckedChange={(checked) => onChange('smtpSecure', checked)}
+              aria-label="Sử dụng giao thức mã hóa bảo mật SSL/TLS"
+            />
             <span className="text-xs font-medium text-slate-700">
               Sử dụng giao thức mã hóa bảo mật SSL/TLS (Thường dùng cho cổng 465)
             </span>

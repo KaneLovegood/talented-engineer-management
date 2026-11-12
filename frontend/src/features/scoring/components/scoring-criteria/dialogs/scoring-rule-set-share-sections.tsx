@@ -79,7 +79,9 @@ export function ShareCollaboratorsList({
                   {owner.name} <span className="font-normal text-slate-500">(Chủ sở hữu)</span>
                 </div>
                 <div className="truncate text-xs text-slate-500">
-                  {owner.email || owner.institutionalCode}
+                  {owner.email && owner.institutionalCode
+                    ? `${owner.email} (${owner.institutionalCode})`
+                    : owner.email || owner.institutionalCode}
                 </div>
               </div>
             </div>
@@ -97,7 +99,9 @@ export function ShareCollaboratorsList({
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-slate-900">{c.name}</div>
                 <div className="truncate text-xs text-slate-500">
-                  {c.email || c.institutionalCode}
+                  {c.email && c.institutionalCode
+                    ? `${c.email} (${c.institutionalCode})`
+                    : c.email || c.institutionalCode}
                 </div>
               </div>
             </div>

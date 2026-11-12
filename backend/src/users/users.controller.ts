@@ -75,6 +75,7 @@ export class UsersController {
   }
 
   @Get('search-share')
+  @RequirePermission('USER_READ')
   searchShareUsers(@CurrentUser() user: AuthUser, @Query('q') query?: string) {
     return this.usersService.searchShareUsers(user, query);
   }

@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CriterionTemplateService } from './criterion-template.service';
 import { CriterionTemplateDto } from './dto/criterion-template.dto';
@@ -26,18 +27,21 @@ export class CriterionTemplateController {
 
   @Get()
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   list(@CurrentUser() user: AuthUser): Promise<CriterionTemplateResponse[]> {
     return this.templates.list(user);
   }
 
   @Get(':id')
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   get(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<CriterionTemplateResponse> {
     return this.templates.get(user, id);
   }
 
   @Post()
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CriterionTemplateDto,
@@ -47,6 +51,7 @@ export class CriterionTemplateController {
 
   @Put(':id')
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -58,6 +63,7 @@ export class CriterionTemplateController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<null> {
     return this.templates.remove(user, id);
   }

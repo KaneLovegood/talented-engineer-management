@@ -471,9 +471,7 @@ export class AuthService {
         if (roleDoc!.permissions!.length > 0) {
           roleDoc!.permissions!.forEach((p) => permissions.add(p.permissionCode));
         }
-        if (roleDoc?.isSystem && ROLE_BASE_PERMISSIONS[code]) {
-          (ROLE_BASE_PERMISSIONS[code] ?? []).forEach((p) => permissions.add(p));
-        } else if (!roleDoc!.permissionsConfigured && code !== 'SYSTEM_ADMINISTRATOR') {
+        if (!roleDoc?.permissionsConfigured && code !== 'SYSTEM_ADMINISTRATOR') {
           const perms = ROLE_BASE_PERMISSIONS[code] ?? [];
           perms.forEach((p) => permissions.add(p));
         }

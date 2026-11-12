@@ -63,12 +63,12 @@ export function useEvaluationManage({
   } | null>(null);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
 
-  const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
+  const { user, canCreate, canUpdate, canDelete, canRead } = useRbac();
   const hasReadPermission = canRead('CRITERIA');
   const canCreateCriteria = canCreate('CRITERIA');
   const canUpdateCriteria = canUpdate('CRITERIA');
   const canDeleteCriteria = canDelete('CRITERIA');
-  const canApproveCriteria = canApprove('CRITERIA');
+  const canApproveCriteria = canUpdateCriteria;
 
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions({ limit: 50 }, !isSystemTemplate));
   const ruleSetQuery = useQuery(

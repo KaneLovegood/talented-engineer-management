@@ -36,7 +36,7 @@ export function SidebarBrand({
         <Link
           href={homeHref}
           onClick={onItemClick}
-          className="flex size-10 items-center justify-center rounded-full transition-colors outline-none hover:bg-slate-200/60 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 dark:hover:bg-slate-800"
+          className="focus-visible:ring-accent/40 flex size-10 items-center justify-center rounded-full transition-colors outline-none hover:bg-slate-200/60 focus-visible:ring-2 dark:hover:bg-slate-800"
           aria-label={config.systemName || 'IUH - KSTN Management'}
         >
           <img
@@ -54,7 +54,7 @@ export function SidebarBrand({
     <Link
       href={homeHref}
       onClick={onItemClick}
-      className="flex items-center gap-2 rounded-xl p-1 transition-colors outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40"
+      className="focus-visible:ring-accent/40 flex items-center gap-2 rounded-xl p-1 transition-colors outline-none hover:opacity-90 focus-visible:ring-2"
       title={config.systemName || 'IUH - KSTN Management'}
     >
       {compactOnMobile ? (
