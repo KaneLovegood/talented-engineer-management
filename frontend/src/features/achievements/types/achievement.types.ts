@@ -294,6 +294,8 @@ export interface StudyPlanItem {
   description?: string;
   startDate?: string;
   endDate?: string;
+  customValues?: Record<string, string>;
+  [key: string]: unknown;
 }
 
 export interface StudyPlanData {

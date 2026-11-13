@@ -69,6 +69,13 @@ const STUDY_PLAN_LABELS: Record<keyof StudyPlanTemplateConfig, string> = {
   signerLabel: 'Chức danh người ký',
   studentCodeLabel: 'Nhãn mã số sinh viên',
   studentNameLabel: 'Nhãn tên sinh viên',
+  countryHeader: 'Quốc hiệu',
+  mottoHeader: 'Tiêu ngữ',
+  indexColumnLabel: 'Nhãn cột STT',
+  emptyTableHint: 'Thông báo bảng trống',
+  goalsPlaceholder: 'Gợi ý mục tiêu học tập',
+  locationDatePrefix: 'Tiền tố địa điểm / ngày ký',
+  columns: 'Cấu hình cột bảng',
 };
 
 function makeId() {
@@ -355,7 +362,8 @@ export function TemplateBuilderView() {
                 </Button>
               </div>
               <p className="text-sm text-slate-500">
-                Nhấn vào nội dung trên mẫu để chỉnh sửa trực tiếp.
+                Nhấn vào bất kỳ dòng chữ nào trên văn bản để chỉnh sửa trực tiếp, hoặc sử dụng nút
+                &ldquo;+ Thêm cột&rdquo; để tùy biến các cột của bảng kế hoạch.
               </p>
             </DriveSurface>
             <DriveSurface as="section" className="space-y-3 overflow-x-auto shadow-2xs">
