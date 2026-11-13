@@ -5,21 +5,21 @@ import type { AppearanceTheme } from '../types/appearance-theme.types';
 export const DEFAULT_APPEARANCE_THEME: AppearanceTheme = {
   fontFamily: 'Be Vietnam Pro',
   baseFontSize: 16,
-  primary: '#002B6B',
+  primary: '#0B57D0',
   primaryForeground: '#FFFFFF',
-  primaryHover: '#1A428A',
-  primarySoft: '#D9E2FF',
-  secondary: '#4D6265',
+  primaryHover: '#0842A0',
+  primarySoft: '#D3E3FD',
+  secondary: '#444746',
   secondaryForeground: '#FFFFFF',
   background: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceMuted: '#F2F4F7',
-  text: '#191C1E',
-  textMuted: '#434651',
-  border: '#E2E8F0',
-  tableHeader: '#002B6B',
-  tableHeaderText: '#FFFFFF',
-  tableRowHover: '#F2F4F7',
+  surfaceMuted: '#F0F4F9',
+  text: '#1F1F1F',
+  textMuted: '#444746',
+  border: '#D2E3FC',
+  tableHeader: '#D3E3FD',
+  tableHeaderText: '#041E49',
+  tableRowHover: '#F4F8FE',
   toastSuccessBackground: '#E2F4E9',
   toastSuccessText: '#075B35',
   toastSuccessBorder: '#A9D9BA',
@@ -71,6 +71,21 @@ export function normalizeAppearanceTheme(value?: Partial<AppearanceTheme> | null
   if (normalized.background.toUpperCase() === '#F7F9FC') {
     normalized.background = '#FFFFFF';
   }
+  if (
+    normalized.background.toUpperCase() === '#FFFFFF' &&
+    (normalized.tableHeader.toUpperCase() === '#002B6B' ||
+      normalized.tableHeader.toUpperCase() === '#0B57D0' ||
+      normalized.tableHeader.toUpperCase() === '#F0F4F9' ||
+      normalized.tableHeader.toUpperCase() === '#E8F0FE')
+  ) {
+    normalized.tableHeader = '#D3E3FD';
+    normalized.tableHeaderText = '#041E49';
+  }
+  if (normalized.primary.toUpperCase() === '#002B6B') {
+    normalized.primary = '#0B57D0';
+    normalized.primaryHover = '#0842A0';
+    normalized.primarySoft = '#D3E3FD';
+  }
   return normalized;
 }
 
@@ -78,16 +93,24 @@ export function appearanceThemeToCssVariables(
   theme?: Partial<AppearanceTheme> | null,
 ): CSSProperties {
   const normalized = normalizeAppearanceTheme(theme);
-  return Object.fromEntries(
-    Object.entries(CSS_VARIABLES).map(([key, cssVariable]) => [
-      cssVariable,
-      key === 'fontFamily'
-        ? fontFamilyCss(normalized.fontFamily)
-        : key === 'baseFontSize'
-          ? `${normalized.baseFontSize}px`
-          : normalized[key as keyof AppearanceTheme],
-    ]),
-  ) as CSSProperties;
+  const baseEntries = Object.entries(CSS_VARIABLES).map(([key, cssVariable]) => [
+    cssVariable,
+    key === 'fontFamily'
+      ? fontFamilyCss(normalized.fontFamily)
+      : key === 'baseFontSize'
+        ? `${normalized.baseFontSize}px`
+        : normalized[key as keyof AppearanceTheme],
+  ]);
+
+  const driveAliases = [
+    ['--color-drive-blue', normalized.primary],
+    ['--color-drive-blue-hover', normalized.primaryHover],
+    ['--color-drive-blue-container', normalized.primarySoft],
+    ['--color-drive-blue-on-container', normalized.primary],
+    ['--drive-blue-on', normalized.primaryForeground],
+  ];
+
+  return Object.fromEntries([...baseEntries, ...driveAliases]) as CSSProperties;
 }
 
 function fontFamilyCss(fontFamily: AppearanceTheme['fontFamily']) {

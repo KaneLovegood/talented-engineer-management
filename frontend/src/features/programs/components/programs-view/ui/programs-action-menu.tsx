@@ -27,22 +27,33 @@ import type { ProgramsViewModel } from '../hooks/use-programs-view';
 
 interface ProgramsActionMenuProps {
   isActive: boolean;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   program: ProgramSummary;
   vm: ProgramsViewModel;
 }
 
-export function ProgramsActionMenu({ isActive, program, vm }: ProgramsActionMenuProps) {
+export function ProgramsActionMenu({
+  isActive,
+  isOpen,
+  onOpenChange,
+  program,
+  vm,
+}: ProgramsActionMenuProps) {
   const router = useRouter();
   const { canCreateCycle, canDeleteProgram, canEditProgram, statusMutation } = vm;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
       <SimpleTooltip content="Thao tác khác">
         <DropdownMenuTrigger
           type="button"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (isOpen) {
+              (e.currentTarget as HTMLElement)?.blur();
+            }
           }}
           aria-label={`Tùy chọn cho chương trình ${program.name}`}
           className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-300/80 hover:text-slate-900 active:bg-slate-400/80 data-[popup-open]:bg-slate-300/80 data-[popup-open]:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white dark:active:bg-slate-600 dark:data-[popup-open]:bg-slate-700"

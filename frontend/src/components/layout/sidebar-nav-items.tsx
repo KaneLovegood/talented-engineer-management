@@ -66,7 +66,7 @@ export function StudentNavItem({
             aria-current={isActive ? 'page' : undefined}
             className={`focus-visible:ring-accent/40 flex h-8 w-12 cursor-pointer items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2 ${
               isActive
-                ? 'bg-accent-soft text-accent-strong dark:bg-accent/20 dark:text-accent-soft font-semibold'
+                ? 'bg-accent-soft text-accent font-semibold'
                 : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
             }`}
           >
@@ -84,14 +84,14 @@ export function StudentNavItem({
       aria-current={isActive ? 'page' : undefined}
       className={`group focus-visible:ring-accent/40 flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 ${
         isActive
-          ? 'bg-accent-soft text-accent-strong dark:bg-accent/20 dark:text-accent-soft font-semibold'
+          ? 'bg-accent-soft text-accent font-semibold'
           : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
       }`}
     >
       <Icon
         className={`size-5 shrink-0 transition-colors ${
           isActive
-            ? 'text-accent-strong dark:text-accent-soft'
+            ? 'text-accent'
             : 'text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-white'
         }`}
       />
@@ -130,7 +130,7 @@ export function StaffSubmenuItem({
         onClick={() => setIsOpen((prev) => !prev)}
         className={`group focus-visible:ring-accent/40 flex h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 ${
           isChildActive
-            ? 'text-accent dark:text-accent-soft font-semibold'
+            ? 'text-accent font-semibold'
             : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
         }`}
       >
@@ -139,7 +139,7 @@ export function StaffSubmenuItem({
             <ItemIcon
               className={`size-5 shrink-0 transition-colors ${
                 isChildActive
-                  ? 'text-accent dark:text-accent-soft'
+                  ? 'text-accent'
                   : 'text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-white'
               }`}
             />
@@ -166,7 +166,7 @@ export function StaffSubmenuItem({
                 aria-current={isActive ? 'page' : undefined}
                 className={`group focus-visible:ring-accent/40 flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-2 ${
                   isActive
-                    ? 'bg-accent-soft text-accent-strong dark:bg-accent/20 dark:text-accent-soft font-semibold'
+                    ? 'bg-accent-soft text-accent font-semibold'
                     : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
                 }`}
               >
@@ -174,7 +174,7 @@ export function StaffSubmenuItem({
                   <ChildIcon
                     className={`size-4 shrink-0 transition-colors ${
                       isActive
-                        ? 'text-accent-strong dark:text-accent-soft'
+                        ? 'text-accent'
                         : 'text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
                     }`}
                   />
@@ -210,10 +210,10 @@ export function StaffGroupSection({
       <button
         type="button"
         onClick={onToggle}
-        className="text-accent focus-visible:ring-accent/40 dark:text-accent-soft flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[13px] font-bold tracking-wider uppercase transition-colors outline-none hover:bg-slate-200/50 focus-visible:ring-2 dark:hover:bg-slate-800"
+        className="text-accent focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[13px] font-bold tracking-wider uppercase transition-colors outline-none hover:bg-slate-200/50 focus-visible:ring-2 dark:hover:bg-slate-800"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <GroupIcon className="text-accent dark:text-accent-soft size-4 shrink-0" />
+          <GroupIcon className="text-accent size-4 shrink-0" />
           <span className="whitespace-nowrap">{group.label}</span>
         </div>
         <ChevronDown
@@ -248,7 +248,7 @@ export function StaffGroupSection({
                 aria-current={isActive ? 'page' : undefined}
                 className={`group focus-visible:ring-accent/40 flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 ${
                   isActive
-                    ? 'bg-accent-soft text-accent-strong dark:bg-accent/20 dark:text-accent-soft font-semibold'
+                    ? 'bg-accent-soft text-accent font-semibold'
                     : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                 }`}
               >
@@ -256,7 +256,7 @@ export function StaffGroupSection({
                   <ItemIcon
                     className={`size-5 shrink-0 transition-colors ${
                       isActive
-                        ? 'text-accent-strong dark:text-accent-soft'
+                        ? 'text-accent'
                         : 'text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-white'
                     }`}
                   />

@@ -53,7 +53,7 @@ export function DriveFilterDropdown({
         className={cn(
           'inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium shadow-2xs transition-all outline-none select-none sm:text-sm',
           isFiltered
-            ? 'bg-drive-blue-container text-drive-blue-on-container border-drive-blue/40 font-semibold'
+            ? 'bg-accent-soft text-accent border-accent/40 font-semibold'
             : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700',
           className,
         )}
@@ -112,7 +112,7 @@ export function DriveFilterDropdown({
             {CategoryIcon && <CategoryIcon className="size-4.5 shrink-0 text-slate-400" />}
             <span className="truncate">{allLabel}</span>
           </div>
-          {!isFiltered && <Check className="text-drive-blue size-4 shrink-0" />}
+          {!isFiltered && <Check className="text-accent size-4 shrink-0" />}
         </DropdownMenuItem>
 
         {options.length > 0 && (
@@ -129,7 +129,7 @@ export function DriveFilterDropdown({
               className={cn(
                 'flex cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-normal transition-colors outline-none select-none sm:text-sm',
                 isSelected
-                  ? 'bg-drive-blue-container/40 text-drive-blue font-medium'
+                  ? 'bg-accent-soft/40 text-accent font-medium'
                   : 'text-slate-800 hover:bg-slate-100 dark:text-neutral-200 dark:hover:bg-neutral-800',
               )}
             >
@@ -141,7 +141,7 @@ export function DriveFilterDropdown({
                 )}
                 <span className="truncate">{opt.name}</span>
               </div>
-              {isSelected && <Check className="text-drive-blue size-4 shrink-0" />}
+              {isSelected && <Check className="text-accent size-4 shrink-0" />}
             </DropdownMenuItem>
           );
         })}

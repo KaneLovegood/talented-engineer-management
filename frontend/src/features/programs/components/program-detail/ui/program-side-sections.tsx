@@ -115,7 +115,7 @@ export function ProgramSideSections({
               <span>Danh sách lớp học</span>
               <span
                 title={`${classes.length} lớp học`}
-                className="bg-drive-blue-container text-drive-blue-on-container inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
+                className="bg-accent-soft text-accent inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
               >
                 {classes.length}
               </span>
@@ -167,7 +167,7 @@ export function ProgramSideSections({
                 <span>Các đợt xét duyệt</span>
                 <span
                   title={`${programCycles.length} đợt xét tuyển`}
-                  className="bg-drive-blue-container text-drive-blue-on-container inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
+                  className="bg-accent-soft text-accent inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
                 >
                   {programCycles.length}
                 </span>
@@ -251,23 +251,23 @@ export function ProgramSideSections({
                     }
                     router.push(`/dashboard/admission-cycles/${cycle.id}/applications`);
                   }}
-                  className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/70 bg-white p-4.5 shadow-2xs transition-all duration-200 hover:border-slate-300/80 hover:bg-slate-50/50 hover:shadow-xs"
+                  className="group bg-drive-card hover:bg-drive-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-4.5 shadow-2xs transition-all duration-200 hover:shadow-xs dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
                 >
                   {/* Header card đợt: Icon + Title + Subtitle + Menu 3 chấm chuẩn Google Drive */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs">
+                      <div className="text-accent flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs dark:bg-neutral-700/70">
                         <Calendar className="size-5" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p
-                          className="group-hover:text-drive-blue line-clamp-1 text-sm font-bold text-slate-900 transition-colors"
+                          className="group-hover:text-accent line-clamp-1 text-sm font-bold text-slate-900 transition-colors dark:text-neutral-100"
                           title={cycle.name}
                         >
                           {cycle.name}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          Năm học: {cycle.academicYear || 'Hiện tại'}
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">
+                          {cycle.academicYear || 'Hiện tại'}
                         </p>
                       </div>
                     </div>
@@ -323,7 +323,7 @@ export function ProgramSideSections({
                   <Link
                     href={`/dashboard/admission-cycles/${cycle.id}/applications`}
                     onClick={(e) => e.stopPropagation()}
-                    className="text-drive-blue mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors"
+                    className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors dark:border-neutral-700/70"
                   >
                     <span className="group-hover:underline">Xem hồ sơ xét tuyển</span>
                     <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

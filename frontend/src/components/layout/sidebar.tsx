@@ -313,7 +313,7 @@ export function DashboardSidebar({
                               aria-label={group.label}
                               className={`focus-visible:ring-accent/40 flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
                                 hasActiveChild
-                                  ? 'bg-accent-soft text-accent-strong dark:bg-accent/20 dark:text-accent-soft font-semibold'
+                                  ? 'bg-accent-soft text-accent font-semibold'
                                   : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
                               }`}
                             >

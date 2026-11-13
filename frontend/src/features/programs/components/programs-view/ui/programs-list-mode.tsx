@@ -23,6 +23,7 @@ import {
   getSortTooltip,
   type ProgramSortField,
 } from '../lib/programs-view-constants';
+import { ProgramsActionMenu } from './programs-action-menu';
 
 interface ProgramsListModeProps {
   vm: ProgramsViewModel;
@@ -30,6 +31,9 @@ interface ProgramsListModeProps {
 
 export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
   const router = useRouter();
+  const [hoveredRowId, setHoveredRowId] = React.useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+  const [suppressedRowId, setSuppressedRowId] = React.useState<string | null>(null);
   const {
     canCreateCycle,
     canDeleteProgram,
@@ -44,33 +48,29 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
   const renderSortIndicator = (field: ProgramSortField) => {
     if (sortField !== field) {
       return (
-        <ArrowUpDown className="size-3.5 text-slate-400 opacity-0 transition-opacity group-hover/sort:opacity-100" />
+        <ArrowUpDown className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-100" />
       );
     }
     return sortDirection === 'asc' ? (
-      <ArrowUp className="text-drive-blue size-4" />
+      <ArrowUp className="size-3.5 shrink-0 stroke-[2.5]" />
     ) : (
-      <ArrowDown className="text-drive-blue size-4" />
+      <ArrowDown className="size-3.5 shrink-0 stroke-[2.5]" />
     );
   };
 
   return (
     <div className="hidden sm:block" role="table" aria-label="Danh sách chương trình">
-      {/* Header dòng chuẩn Google Drive: Phân bổ tỷ lệ cột hợp lý, không bị khoảng trống lớn */}
+      {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng */}
       <div
         role="row"
-        className="grid grid-cols-[minmax(0,1fr)_260px_130px_160px] items-center gap-4 border-b border-slate-200/80 px-4 py-2 text-sm font-semibold text-slate-800 dark:border-neutral-700 dark:text-neutral-200"
+        className="table-header-brand grid grid-cols-[minmax(0,1fr)_260px_130px_190px] items-center gap-4 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:text-sm"
       >
         <div role="columnheader">
           <button
             type="button"
             onClick={() => handleSort('name')}
             title={getSortTooltip('name', 'tên chương trình', sortField, sortDirection)}
-            className={`group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold transition-colors select-none ${
-              sortField === 'name'
-                ? 'bg-drive-blue-container/40 text-drive-blue'
-                : 'text-slate-800 hover:bg-slate-200/70 hover:text-slate-900 dark:text-neutral-200 dark:hover:bg-neutral-800'
-            }`}
+            className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
           >
             <span>Tên chương trình</span>
             {renderSortIndicator('name')}
@@ -82,11 +82,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
             type="button"
             onClick={() => handleSort('major')}
             title={getSortTooltip('major', 'ngành đào tạo', sortField, sortDirection)}
-            className={`group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold transition-colors select-none ${
-              sortField === 'major'
-                ? 'bg-drive-blue-container/40 text-drive-blue'
-                : 'text-slate-800 hover:bg-slate-200/70 hover:text-slate-900 dark:text-neutral-200 dark:hover:bg-neutral-800'
-            }`}
+            className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
           >
             <span>Ngành & Khoa</span>
             {renderSortIndicator('major')}
@@ -98,11 +94,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
             type="button"
             onClick={() => handleSort('cohort')}
             title={getSortTooltip('cohort', 'khóa đào tạo', sortField, sortDirection)}
-            className={`group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold transition-colors select-none ${
-              sortField === 'cohort'
-                ? 'bg-drive-blue-container/40 text-drive-blue'
-                : 'text-slate-800 hover:bg-slate-200/70 hover:text-slate-900 dark:text-neutral-200 dark:hover:bg-neutral-800'
-            }`}
+            className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
           >
             <span>Khóa & Năm</span>
             {renderSortIndicator('cohort')}
@@ -110,25 +102,37 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
         </div>
 
         <div role="columnheader" className="flex items-center justify-end pr-1">
-          <span className="text-sm font-semibold text-slate-800 dark:text-neutral-200">
-            Thao tác
-          </span>
+          <span className="text-xs font-semibold opacity-90 sm:text-sm">Thao tác</span>
         </div>
       </div>
 
-      {/* Dòng dữ liệu liền mạch chuẩn Google Drive: click dòng để vào chi tiết, hover hiện cụm action icons */}
-      <div className="divide-y divide-slate-100 dark:divide-neutral-800">
+      {/* Danh sách hàng dữ liệu với vạch phân tách rõ ràng, hover phẳng chuẩn Google Drive */}
+      <div className="w-full">
         {programs.map((program) => {
           const isActive = program.status === 'ACTIVE';
           const cohortLabel = formatCohortLabel(program.entryCohortCode);
           const statusMeta = getProgramStatusMeta(program.status);
           const detailHref = `/dashboard/programs/${program.id}`;
+          const isMenuOpen = openMenuId === program.id;
+          const isRowHovered = hoveredRowId === program.id;
+          const isSuppressed = suppressedRowId === program.id;
+          const isActionsVisible = (isRowHovered || isMenuOpen) && !isSuppressed;
 
           return (
             <div
               key={program.id}
               role="row"
               tabIndex={0}
+              onMouseEnter={() => {
+                setHoveredRowId(program.id);
+                if (suppressedRowId === program.id) {
+                  setSuppressedRowId(null);
+                }
+              }}
+              onMouseLeave={() => {
+                setHoveredRowId((prev) => (prev === program.id ? null : prev));
+                setSuppressedRowId((prev) => (prev === program.id ? null : prev));
+              }}
               onClick={(event) => {
                 const target = event.target as HTMLElement;
                 if (
@@ -153,7 +157,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                   router.push(detailHref);
                 }
               }}
-              className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1fr)_260px_130px_160px] items-center gap-4 px-4 py-2.5 text-sm text-slate-700 transition-colors select-none hover:bg-slate-100/70 dark:text-neutral-300 dark:hover:bg-neutral-800/60"
+              className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1fr)_260px_130px_190px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
             >
               {/* Cột 1: Tên chương trình & mã (mã viết dạng chữ nhỏ ở dưới tên như ngành & khoa, tuân thủ font-size cấu hình giao diện) */}
               <div role="cell" className="min-w-0 pr-2">
@@ -168,21 +172,8 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <SimpleTooltip
-                      side="top"
-                      align="start"
-                      content={
-                        <div className="flex max-w-sm flex-col gap-0.5 text-left">
-                          <span className="font-semibold text-white">{program.name}</span>
-                          {program.description && (
-                            <span className="text-xs leading-relaxed text-slate-300">
-                              {program.description}
-                            </span>
-                          )}
-                        </div>
-                      }
-                    >
-                      <div className="group-hover:text-drive-blue truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
+                    <SimpleTooltip side="top" align="start" content={program.name}>
+                      <div className="group-hover:text-accent truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
                         {program.name}
                       </div>
                     </SimpleTooltip>
@@ -241,104 +232,129 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                 </SimpleTooltip>
               </div>
 
-              {/* Cột 4: Thao tác - Chỉ hiện khi hover dòng dữ liệu chuẩn Google Drive */}
+              {/* Cột 4: Thao tác - Nút 3 chấm luôn hiện, các nút thao tác nhanh hiện khi hover */}
               <div role="cell" className="flex items-center justify-end pr-1">
-                <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
-                  {/* Chỉnh sửa */}
-                  {canEditProgram(program) && (
-                    <SimpleTooltip content="Chỉnh sửa chương trình">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          router.push(`/dashboard/programs/${program.id}?edit=1`);
-                        }}
-                        aria-label="Chỉnh sửa chương trình"
-                        className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-                      >
-                        <Pencil className="size-4" />
-                      </button>
-                    </SimpleTooltip>
-                  )}
-
-                  {/* Tạm dừng / Kích hoạt */}
-                  {canEditProgram(program) && (
-                    <SimpleTooltip
-                      content={isActive ? 'Tạm dừng chương trình' : 'Kích hoạt chương trình'}
-                    >
-                      <button
-                        type="button"
-                        disabled={statusMutation.isPending}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          statusMutation.mutate({
-                            id: program.id,
-                            status: isActive ? 'INACTIVE' : 'ACTIVE',
-                          });
-                        }}
-                        aria-label={isActive ? 'Tạm dừng chương trình' : 'Kích hoạt chương trình'}
-                        className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-                      >
-                        {statusMutation.isPending ? (
-                          <LoaderCircle className="size-4 animate-spin text-slate-400" />
-                        ) : isActive ? (
-                          <PauseCircle className="size-4 text-amber-600 hover:text-amber-700" />
-                        ) : (
-                          <PlayCircle className="size-4 text-emerald-600 hover:text-emerald-700" />
-                        )}
-                      </button>
-                    </SimpleTooltip>
-                  )}
-
-                  {/* Thêm đợt xét duyệt */}
-                  {canCreateCycle(program) && isActive && (
-                    <SimpleTooltip content="Thêm đợt xét duyệt">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          router.push(`/dashboard/admission-cycles/new?programId=${program.id}`);
-                        }}
-                        aria-label="Thêm đợt xét duyệt"
-                        className="text-drive-blue flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:hover:bg-neutral-700 dark:hover:text-white"
-                      >
-                        <CalendarPlus className="size-4" />
-                      </button>
-                    </SimpleTooltip>
-                  )}
-
-                  {/* Xóa chương trình */}
-                  {canDeleteProgram(program) &&
-                    (isActive ? (
-                      <SimpleTooltip content="Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.">
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          aria-label="Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa."
-                          onClick={(event) => event.stopPropagation()}
-                          onKeyDown={(event) => event.stopPropagation()}
-                          className="inline-flex cursor-not-allowed items-center justify-center"
-                        >
-                          <span className="pointer-events-none flex size-8 items-center justify-center rounded-full text-slate-400 opacity-40 dark:text-neutral-500">
-                            <Trash2 className="size-4" />
-                          </span>
-                        </span>
-                      </SimpleTooltip>
-                    ) : (
-                      <SimpleTooltip content="Xóa chương trình">
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <div
+                    className={`flex items-center gap-0.5 transition-opacity duration-150 ${
+                      isActionsVisible
+                        ? 'pointer-events-auto opacity-100'
+                        : 'pointer-events-none opacity-0'
+                    }`}
+                  >
+                    {/* Chỉnh sửa */}
+                    {canEditProgram(program) && (
+                      <SimpleTooltip content="Chỉnh sửa chương trình">
                         <button
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation();
-                            router.push(`/dashboard/programs/${program.id}?delete=1`);
+                            router.push(`/dashboard/programs/${program.id}?edit=1`);
                           }}
-                          aria-label="Xóa chương trình"
-                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 active:bg-rose-200 dark:text-neutral-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                          aria-label="Chỉnh sửa chương trình"
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                         >
-                          <Trash2 className="size-4" />
+                          <Pencil className="size-4" />
                         </button>
                       </SimpleTooltip>
-                    ))}
+                    )}
+
+                    {/* Tạm dừng / Kích hoạt */}
+                    {canEditProgram(program) && (
+                      <SimpleTooltip
+                        content={isActive ? 'Tạm dừng chương trình' : 'Kích hoạt chương trình'}
+                      >
+                        <button
+                          type="button"
+                          disabled={statusMutation.isPending}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            statusMutation.mutate({
+                              id: program.id,
+                              status: isActive ? 'INACTIVE' : 'ACTIVE',
+                            });
+                          }}
+                          aria-label={isActive ? 'Tạm dừng chương trình' : 'Kích hoạt chương trình'}
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                        >
+                          {statusMutation.isPending ? (
+                            <LoaderCircle className="size-4 animate-spin text-slate-400" />
+                          ) : isActive ? (
+                            <PauseCircle className="size-4 text-amber-600 hover:text-amber-700" />
+                          ) : (
+                            <PlayCircle className="size-4 text-emerald-600 hover:text-emerald-700" />
+                          )}
+                        </button>
+                      </SimpleTooltip>
+                    )}
+
+                    {/* Thêm đợt xét duyệt */}
+                    {canCreateCycle(program) && isActive && (
+                      <SimpleTooltip content="Thêm đợt xét duyệt">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            router.push(`/dashboard/admission-cycles/new?programId=${program.id}`);
+                          }}
+                          aria-label="Thêm đợt xét duyệt"
+                          className="text-accent flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:hover:bg-neutral-700 dark:hover:text-white"
+                        >
+                          <CalendarPlus className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+                    )}
+
+                    {/* Xóa chương trình */}
+                    {canDeleteProgram(program) &&
+                      (isActive ? (
+                        <SimpleTooltip content="Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.">
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            aria-label="Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa."
+                            onClick={(event) => event.stopPropagation()}
+                            onKeyDown={(event) => event.stopPropagation()}
+                            className="inline-flex cursor-not-allowed items-center justify-center"
+                          >
+                            <span className="pointer-events-none flex size-8 items-center justify-center rounded-full text-slate-400 opacity-40 dark:text-neutral-500">
+                              <Trash2 className="size-4" />
+                            </span>
+                          </span>
+                        </SimpleTooltip>
+                      ) : (
+                        <SimpleTooltip content="Xóa chương trình">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              router.push(`/dashboard/programs/${program.id}?delete=1`);
+                            }}
+                            aria-label="Xóa chương trình"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 active:bg-rose-200 dark:text-neutral-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        </SimpleTooltip>
+                      ))}
+                  </div>
+
+                  {/* Nút menu 3 chấm: Luôn luôn hiển thị */}
+                  <ProgramsActionMenu
+                    isActive={isActive}
+                    isOpen={isMenuOpen}
+                    onOpenChange={(open) => {
+                      if (open) {
+                        setOpenMenuId(program.id);
+                        setSuppressedRowId(null);
+                      } else {
+                        setOpenMenuId(null);
+                        setSuppressedRowId(program.id);
+                      }
+                    }}
+                    program={program}
+                    vm={vm}
+                  />
                 </div>
               </div>
             </div>

@@ -122,12 +122,12 @@ export function ProgramClassesView({
               {/* Header thẻ: Icon + Tên lớp + Sĩ số + Menu 3 chấm chuẩn Google Drive */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs">
+                  <div className="text-accent flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs dark:bg-neutral-700/70">
                     <Users className="size-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="group-hover:text-drive-blue truncate font-mono text-sm font-bold text-slate-900 transition-colors">
+                      <span className="group-hover:text-accent truncate font-mono text-sm font-bold text-slate-900 transition-colors dark:text-neutral-100">
                         {cls.code}
                       </span>
                       {isStudent && (
@@ -283,7 +283,7 @@ export function ProgramClassesView({
                 <Link
                   href={`/dashboard/programs/${programId}/classes/${cls.id}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="text-drive-blue mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold"
+                  className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold dark:border-neutral-700/70"
                 >
                   <span className="group-hover:underline">Xem chi tiết lớp</span>
                   <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
