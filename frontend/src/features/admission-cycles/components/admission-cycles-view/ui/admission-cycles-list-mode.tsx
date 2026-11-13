@@ -1,0 +1,423 @@
+'use client';
+
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Edit,
+  ExternalLink,
+  Eye,
+  Pause,
+  Play,
+  Users,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import React from 'react';
+
+import { SimpleTooltip } from '@/components/ui/tooltip';
+import { REVIEW_CYCLE_TYPE_LABELS } from '@/features/admission-cycles/types/admission-cycle.types';
+import { formatDateTime } from '@/lib/utils';
+
+import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
+import {
+  type CycleSortField,
+  formatCohortLabel,
+  getCycleStatusMeta,
+  getSortTooltip,
+} from '../lib/admission-cycles-view-constants';
+import { AdmissionCyclesActionMenu } from './admission-cycles-action-menu';
+
+interface AdmissionCyclesListModeProps {
+  vm: AdmissionCyclesViewModel;
+}
+
+export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
+  const router = useRouter();
+  const [hoveredRowId, setHoveredRowId] = React.useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+  const [suppressedRowId, setSuppressedRowId] = React.useState<string | null>(null);
+
+  const {
+    canUpdatePermission,
+    cycles,
+    handleSort,
+    intakePausedMutation,
+    programMap,
+    setStatusTargetModal,
+    setTargetCycle,
+    sortDirection,
+    sortField,
+  } = vm;
+
+  const renderSortIndicator = (field: CycleSortField) => {
+    if (sortField !== field) {
+      return (
+        <ArrowUpDown className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-100" />
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <ArrowUp className="size-3.5 shrink-0 stroke-[2.5]" />
+    ) : (
+      <ArrowDown className="size-3.5 shrink-0 stroke-[2.5]" />
+    );
+  };
+
+  return (
+    <div
+      className="hidden overflow-x-auto sm:block"
+      role="table"
+      aria-label="Danh sách đợt xét tuyển"
+    >
+      <div className="min-w-[980px]">
+        {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng (table-header-brand) */}
+        <div
+          role="row"
+          className="table-header-brand grid grid-cols-[minmax(0,1.3fr)_180px_160px_130px_170px_190px] items-center gap-4 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:text-sm"
+        >
+          <div role="columnheader">
+            <button
+              type="button"
+              onClick={() => handleSort('name')}
+              title={getSortTooltip('name', 'tên đợt', sortField, sortDirection)}
+              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            >
+              <span>Tên đợt</span>
+              {renderSortIndicator('name')}
+            </button>
+          </div>
+
+          <div role="columnheader">
+            <button
+              type="button"
+              onClick={() => handleSort('code')}
+              title={getSortTooltip('code', 'mã chương trình', sortField, sortDirection)}
+              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            >
+              <span>Chương trình</span>
+              {renderSortIndicator('code')}
+            </button>
+          </div>
+
+          <div role="columnheader">
+            <button
+              type="button"
+              onClick={() => handleSort('type')}
+              title={getSortTooltip('type', 'loại đợt', sortField, sortDirection)}
+              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            >
+              <span>Loại đợt</span>
+              {renderSortIndicator('type')}
+            </button>
+          </div>
+
+          <div role="columnheader">
+            <button
+              type="button"
+              onClick={() => handleSort('cohort')}
+              title={getSortTooltip('cohort', 'khóa đào tạo', sortField, sortDirection)}
+              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            >
+              <span>Khóa & Năm</span>
+              {renderSortIndicator('cohort')}
+            </button>
+          </div>
+
+          <div role="columnheader">
+            <button
+              type="button"
+              onClick={() => handleSort('deadline')}
+              title={getSortTooltip('deadline', 'hạn nhận hồ sơ', sortField, sortDirection)}
+              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            >
+              <span>Hạn nhận hồ sơ</span>
+              {renderSortIndicator('deadline')}
+            </button>
+          </div>
+
+          <div role="columnheader" className="flex items-center justify-end pr-1">
+            <span className="text-xs font-semibold opacity-90 sm:text-sm">Thao tác</span>
+          </div>
+        </div>
+
+        {/* Danh sách hàng dữ liệu với hover phẳng chuẩn Google Drive */}
+        <div className="w-full">
+          {cycles.map((cycle) => {
+            const program = programMap.get(cycle.programId);
+            const isSupplementary = cycle.roundNumber > 1;
+            const cohortLabel = formatCohortLabel(program?.entryCohortCode);
+            const statusMeta = getCycleStatusMeta(cycle.status, cycle.intakePaused);
+            const detailHref = `/dashboard/admission-cycles/${cycle.id}/applications`;
+            const isMenuOpen = openMenuId === cycle.id;
+            const isRowHovered = hoveredRowId === cycle.id;
+            const isSuppressed = suppressedRowId === cycle.id;
+            const isActionsVisible = (isRowHovered || isMenuOpen) && !isSuppressed;
+
+            const isDraft = cycle.status === 'DRAFT';
+            const isInProgress = cycle.status === 'IN_PROGRESS';
+
+            return (
+              <div
+                key={cycle.id}
+                role="row"
+                tabIndex={0}
+                onMouseEnter={() => {
+                  setHoveredRowId(cycle.id);
+                  if (suppressedRowId === cycle.id) {
+                    setSuppressedRowId(null);
+                  }
+                }}
+                onMouseLeave={() => {
+                  setHoveredRowId((prev) => (prev === cycle.id ? null : prev));
+                  setSuppressedRowId((prev) => (prev === cycle.id ? null : prev));
+                }}
+                onClick={(event) => {
+                  const target = event.target as HTMLElement;
+                  if (
+                    target.closest(
+                      'button, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
+                    )
+                  ) {
+                    return;
+                  }
+                  router.push(detailHref);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    const target = event.target as HTMLElement;
+                    if (
+                      target.closest(
+                        'button, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
+                      )
+                    ) {
+                      return;
+                    }
+                    router.push(detailHref);
+                  }
+                }}
+                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1.3fr)_180px_160px_130px_170px_190px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+              >
+                {/* Cột 1: Tên đợt xét tuyển kèm chấm trạng thái */}
+                <div role="cell" className="min-w-0 pr-2">
+                  <div className="flex items-start gap-2.5">
+                    <div className="pt-1">
+                      <SimpleTooltip content={statusMeta.label}>
+                        <span
+                          className={`size-2 shrink-0 rounded-full ${statusMeta.dotClass} block`}
+                          aria-label={statusMeta.label}
+                        />
+                      </SimpleTooltip>
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <SimpleTooltip side="top" align="start" content={cycle.name}>
+                        <div className="group-hover:text-accent truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
+                          {cycle.name}
+                        </div>
+                      </SimpleTooltip>
+                      {cycle.quota ? (
+                        <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                          Chỉ tiêu: {cycle.quota} sinh viên
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cột 2: Chương trình & mã */}
+                <div role="cell" className="min-w-0">
+                  <div className="flex flex-col">
+                    {cycle.programId ? (
+                      <Link
+                        href={`/dashboard/programs/${cycle.programId}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="group-hover:text-accent inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-900 hover:underline dark:text-neutral-100"
+                        title="Xem chi tiết chương trình"
+                      >
+                        <span className="truncate">{program?.code ?? '—'}</span>
+                        <ExternalLink className="size-2.5 shrink-0 text-slate-400" />
+                      </Link>
+                    ) : (
+                      <span className="font-mono text-xs font-semibold text-slate-900 dark:text-neutral-100">
+                        {program?.code ?? '—'}
+                      </span>
+                    )}
+                    {program?.majorName && (
+                      <span
+                        className="truncate text-xs text-slate-500 dark:text-neutral-400"
+                        title={program.majorName}
+                      >
+                        {program.majorName}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Cột 3: Loại đợt & vòng */}
+                <div role="cell" className="min-w-0">
+                  <div className="truncate text-xs font-semibold text-slate-900 dark:text-neutral-100">
+                    {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
+                  </div>
+                  <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                    Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
+                  </div>
+                </div>
+
+                {/* Cột 4: Khóa & Năm */}
+                <div role="cell" className="min-w-0">
+                  <SimpleTooltip
+                    side="top"
+                    align="start"
+                    content={`Khóa ${cohortLabel} • Năm học: ${cycle.academicYear}`}
+                  >
+                    <div className="inline-block">
+                      <span className="text-xs font-bold text-slate-900 dark:text-neutral-100">
+                        {cohortLabel}
+                      </span>
+                      {cycle.academicYear && (
+                        <span className="ml-1.5 text-xs font-medium text-slate-500 dark:text-neutral-400">
+                          • {cycle.academicYear}
+                        </span>
+                      )}
+                    </div>
+                  </SimpleTooltip>
+                </div>
+
+                {/* Cột 5: Hạn nhận hồ sơ */}
+                <div role="cell" className="min-w-0">
+                  <div className="text-xs font-medium text-slate-700 dark:text-neutral-300">
+                    {formatDateTime(cycle.applicationEndAt)}
+                  </div>
+                </div>
+
+                {/* Cột 6: Thao tác - Nút 3 chấm luôn hiện, nút thao tác nhanh hiện khi hover */}
+                <div role="cell" className="flex items-center justify-end pr-1">
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <div
+                      className={`flex items-center gap-0.5 transition-opacity duration-150 ${
+                        isActionsVisible
+                          ? 'pointer-events-auto opacity-100'
+                          : 'pointer-events-none opacity-0'
+                      }`}
+                    >
+                      {/* Xem danh sách hồ sơ */}
+                      <SimpleTooltip content="Xem danh sách hồ sơ">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            router.push(`/dashboard/admission-cycles/${cycle.id}/applications`);
+                          }}
+                          aria-label="Xem danh sách hồ sơ"
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                        >
+                          <Users className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+
+                      {/* Xem chi tiết đợt */}
+                      <SimpleTooltip content="Xem chi tiết đợt">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            router.push(`/dashboard/admission-cycles/${cycle.id}`);
+                          }}
+                          aria-label="Xem chi tiết đợt"
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                        >
+                          <Eye className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+
+                      {/* Chỉnh sửa thông tin (nếu DRAFT) */}
+                      {canUpdatePermission && isDraft && (
+                        <SimpleTooltip content="Chỉnh sửa đợt">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              router.push(`/dashboard/admission-cycles/${cycle.id}/edit`);
+                            }}
+                            aria-label="Chỉnh sửa đợt"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                          >
+                            <Edit className="size-4" />
+                          </button>
+                        </SimpleTooltip>
+                      )}
+
+                      {/* Bắt đầu đợt (nếu DRAFT) */}
+                      {canUpdatePermission && isDraft && (
+                        <SimpleTooltip content="Bắt đầu đợt (Đang diễn ra)">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setTargetCycle(cycle);
+                              setStatusTargetModal('IN_PROGRESS');
+                            }}
+                            aria-label="Bắt đầu đợt"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400"
+                          >
+                            <Play className="size-4" />
+                          </button>
+                        </SimpleTooltip>
+                      )}
+
+                      {/* Tạm dừng / Tiếp tục nhận hồ sơ (nếu IN_PROGRESS) */}
+                      {canUpdatePermission && isInProgress && (
+                        <SimpleTooltip
+                          content={
+                            cycle.intakePaused ? 'Tiếp tục nhận hồ sơ' : 'Tạm dừng nhận hồ sơ'
+                          }
+                        >
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              intakePausedMutation.mutate({
+                                cycleId: cycle.id,
+                                paused: !cycle.intakePaused,
+                              });
+                            }}
+                            aria-label={
+                              cycle.intakePaused ? 'Tiếp tục nhận hồ sơ' : 'Tạm dừng nhận hồ sơ'
+                            }
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                          >
+                            {cycle.intakePaused ? (
+                              <Play className="size-4 text-blue-600 hover:text-blue-700" />
+                            ) : (
+                              <Pause className="size-4 text-amber-600 hover:text-amber-700" />
+                            )}
+                          </button>
+                        </SimpleTooltip>
+                      )}
+                    </div>
+
+                    {/* Menu 3 chấm luôn luôn hiển thị */}
+                    <AdmissionCyclesActionMenu
+                      cycle={cycle}
+                      isOpen={isMenuOpen}
+                      onOpenChange={(open) => {
+                        if (open) {
+                          setOpenMenuId(cycle.id);
+                          setSuppressedRowId(null);
+                        } else {
+                          setOpenMenuId(null);
+                          setSuppressedRowId(cycle.id);
+                        }
+                      }}
+                      vm={vm}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

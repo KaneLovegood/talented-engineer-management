@@ -246,6 +246,7 @@ export function DashboardSidebar({
       <aside
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
+        style={{ fontFamily: 'var(--theme-font-family)' }}
         className={`border-line bg-surface fixed top-0 bottom-0 left-0 z-40 hidden border-r transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between ${
           isSidebarExpanded ? 'w-72' : 'w-16'
         } ${isCollapsed && isHovered ? 'shadow-xl' : ''}`}
@@ -258,7 +259,9 @@ export function DashboardSidebar({
         {/* Scrollable Navigation Area */}
         <nav
           aria-label="Điều hướng chính"
-          className="no-scrollbar flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3"
+          className={`no-scrollbar flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto py-3 ${
+            isSidebarExpanded ? 'pr-3 pl-0' : 'px-2'
+          }`}
         >
           {isStudent && filteredGroups.length === 0 ? (
             <div className="space-y-1">
@@ -316,6 +319,7 @@ export function DashboardSidebar({
                                   ? 'bg-accent-soft text-accent font-semibold'
                                   : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
                               }`}
+                              style={hasActiveChild ? { color: 'var(--color-accent)' } : undefined}
                             >
                               <GroupIcon className="size-5 shrink-0" />
                             </Link>
@@ -391,6 +395,7 @@ export function DashboardSidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng hệ thống"
+          style={{ fontFamily: 'var(--theme-font-family)' }}
           className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-white shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
             isMobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
@@ -413,7 +418,7 @@ export function DashboardSidebar({
           </div>
 
           {/* Drawer Navigation List */}
-          <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-3 py-3">
+          <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto py-3 pr-3 pl-0">
             {isStudent ? (
               <div className="space-y-1">
                 {permittedStudentItems.map((item) => (
@@ -451,7 +456,11 @@ export function DashboardSidebar({
                   closeMobileSidebar();
                   void onLogout();
                 }}
-                className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-4 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/40"
+                style={{
+                  fontFamily: 'var(--theme-font-family)',
+                  fontSize: 'calc(var(--theme-base-font-size, 16px) * 0.875)',
+                }}
+                className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-4 font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/40"
               >
                 <LogOut className="size-4.5" />
                 <span>Đăng xuất</span>

@@ -1,7 +1,7 @@
 'use client';
 
 import { Info, RotateCcw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -129,10 +129,28 @@ export function ColorFieldRow({
 }) {
   const [draft, setDraft] = useState(value);
   const isValid = /^#[\da-f]{6}$/i.test(draft);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setDraft(value);
   }, [value]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerDebouncedChange = (next: string) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      onChange(next);
+    }, 300);
+  };
 
   return (
     <div className="flex min-w-0 items-center justify-between gap-3 py-2.5">
@@ -159,7 +177,7 @@ export function ColorFieldRow({
           onChange={(event) => {
             const next = event.target.value.toUpperCase();
             setDraft(next);
-            onChange(next);
+            triggerDebouncedChange(next);
           }}
           className="size-9 cursor-pointer rounded-md border border-slate-200 bg-white p-1"
         />
@@ -170,12 +188,17 @@ export function ColorFieldRow({
             const next = event.target.value.toUpperCase();
             setDraft(next);
             if (/^#[\da-f]{6}$/i.test(next)) {
-              onChange(next);
+              triggerDebouncedChange(next);
             }
           }}
           onBlur={() => {
             if (!isValid) {
               setDraft(value);
+            } else if (draft !== value) {
+              if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current);
+              }
+              onChange(draft);
             }
           }}
           maxLength={7}
