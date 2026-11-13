@@ -7,7 +7,10 @@ import { DynamicHeadManager } from '@/components/dynamic-head-manager';
 import { Toaster } from '@/components/ui/sonner';
 import { clientEnv } from '@/config/env';
 import { AppearanceThemeSync } from '@/features/system-config/components/appearance-theme-sync';
-import { appearanceThemeToCssVariables } from '@/features/system-config/lib/appearance-theme';
+import {
+  appearanceThemeToCssVariables,
+  isDarkAppearanceTheme,
+} from '@/features/system-config/lib/appearance-theme';
 import {
   getServerSystemConfig,
   toAbsoluteUrl,
@@ -128,12 +131,16 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const config = await getServerSystemConfig();
+  const isDark = isDarkAppearanceTheme(config.appearance);
 
   return (
     <html
       lang="vi"
-      className={`${appFont.variable} ${geistMono.variable} h-full antialiased`}
-      style={appearanceThemeToCssVariables(config.appearance)}
+      className={`${appFont.variable} ${geistMono.variable} ${isDark ? 'dark' : ''} h-full antialiased`}
+      style={{
+        ...(appearanceThemeToCssVariables(config.appearance) as React.CSSProperties),
+        colorScheme: isDark ? 'dark' : 'light',
+      }}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>

@@ -135,6 +135,24 @@
   display: none;
 }
 
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body,
+main,
+aside,
+header {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

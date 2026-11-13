@@ -1,7 +1,7 @@
 'use client';
 
-import { Check, Moon, Pipette, Sun } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Check, Pipette } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   applyChromePreset,
@@ -12,11 +12,6 @@ import {
   type PaletteMode,
 } from '../../lib/appearance-palette';
 import type { AppearanceTheme } from '../../types/appearance-theme.types';
-
-const MODES: Array<{ mode: PaletteMode; label: string; icon: typeof Sun }> = [
-  { mode: 'light', label: 'Sáng', icon: Sun },
-  { mode: 'dark', label: 'Tối', icon: Moon },
-];
 
 function Swatch({
   label,
@@ -94,31 +89,35 @@ export function AppearanceQuickPalette({
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(
     () => activePresetId ?? 'chrome-blue',
   );
-  const [customSeed, setCustomSeed] = useState('#0B57D0');
+  const [customSeed, setCustomSeed] = useState(() => theme.primary || '#0B57D0');
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (activePresetId) {
       setSelectedPresetId(activePresetId);
+    } else {
+      setSelectedPresetId(null);
+      if (theme.primary) {
+        setCustomSeed(theme.primary);
+      }
     }
-  }, [activePresetId]);
+  }, [activePresetId, theme.primary]);
 
   const currentSelectedId = activePresetId ?? selectedPresetId;
   const isCustomActive = currentSelectedId === null;
 
-  const handleModeChange = (nextMode: PaletteMode) => {
-    if (nextMode === currentMode) {
-      return;
-    }
-    if (isCustomActive) {
-      onChange(buildThemeFromSeed(customSeed, nextMode, theme));
-    } else {
-      const targetId = currentSelectedId ?? 'chrome-blue';
-      setSelectedPresetId(targetId);
-      onChange(applyChromePreset(targetId, nextMode, theme));
-    }
-  };
-
   const handlePresetClick = (presetId: string) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     setSelectedPresetId(presetId);
     onChange(applyChromePreset(presetId, currentMode, theme));
   };
@@ -126,54 +125,18 @@ export function AppearanceQuickPalette({
   const handleCustomColor = (seed: string) => {
     setSelectedPresetId(null);
     setCustomSeed(seed);
-    onChange(buildThemeFromSeed(seed, currentMode, theme));
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = setTimeout(() => {
+      onChange(buildThemeFromSeed(seed, currentMode, theme));
+    }, 300);
   };
 
   return (
-    <div className="mt-4 space-y-4">
-      <div
-        role="group"
-        aria-label="Chế độ sáng hoặc tối"
-        className={`flex rounded-full border p-1 ${
-          currentMode === 'dark' ? 'border-slate-700 bg-[#161B22]' : 'border-slate-200 bg-white'
-        }`}
-      >
-        {MODES.map(({ mode: value, label, icon: Icon }) => {
-          const isActive = currentMode === value;
-          const inactiveClass =
-            currentMode === 'dark'
-              ? 'text-slate-400 hover:text-white hover:bg-slate-800'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100';
-
-          return (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => handleModeChange(value)}
-              style={
-                isActive
-                  ? {
-                      background: value === 'dark' ? '#A8C7FA' : theme.primary,
-                      color: value === 'dark' ? '#041E49' : '#FFFFFF',
-                    }
-                  : undefined
-              }
-              className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-                isActive ? 'shadow-xs' : inactiveClass
-              }`}
-            >
-              {isActive ? (
-                <Check className="size-4 stroke-[2.5]" aria-hidden="true" />
-              ) : (
-                <Icon className="size-4" aria-hidden="true" />
-              )}
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
+    <div className="space-y-4">
       <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-8">
         {CHROME_PALETTES.map((preset) => {
           const swatch = preset[currentMode].swatch;
@@ -196,8 +159,8 @@ export function AppearanceQuickPalette({
           style={
             isCustomActive
               ? {
-                  boxShadow: `0 0 0 2px ${currentMode === 'dark' ? '#93B4E8' : theme.primary}`,
-                  backgroundColor: currentMode === 'dark' ? '#282E36' : `${theme.primary}18`,
+                  boxShadow: `0 0 0 2px ${currentMode === 'dark' ? '#93B4E8' : customSeed}`,
+                  backgroundColor: currentMode === 'dark' ? '#282E36' : `${customSeed}18`,
                 }
               : undefined
           }
@@ -212,11 +175,11 @@ export function AppearanceQuickPalette({
           <span
             className="flex size-full items-center justify-center rounded-full border border-black/10 shadow-2xs dark:border-white/15"
             style={{
-              background: !isCustomActive
-                ? currentMode === 'dark'
+              background: isCustomActive
+                ? customSeed
+                : currentMode === 'dark'
                   ? '#1A3B66'
-                  : theme.primary
-                : theme.primary,
+                  : theme.primary,
             }}
           >
             <Pipette
@@ -227,7 +190,7 @@ export function AppearanceQuickPalette({
           {isCustomActive && (
             <span
               style={{
-                background: currentMode === 'dark' ? '#A8C7FA' : theme.primary,
+                background: currentMode === 'dark' ? '#A8C7FA' : customSeed,
                 color: currentMode === 'dark' ? '#041E49' : '#FFFFFF',
               }}
               className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full shadow-xs"

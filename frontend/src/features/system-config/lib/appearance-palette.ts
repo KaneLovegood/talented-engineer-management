@@ -1,5 +1,5 @@
 import type { AppearanceTheme } from '../types/appearance-theme.types';
-import { DEFAULT_APPEARANCE_THEME } from './appearance-theme';
+import { DEFAULT_APPEARANCE_THEME, isDarkAppearanceTheme } from './appearance-theme';
 import { CHROME_PALETTES, type ChromeColorPreset } from './chrome-palettes-data';
 
 export { CHROME_PALETTES, type ChromeColorPreset };
@@ -7,9 +7,7 @@ export { CHROME_PALETTES, type ChromeColorPreset };
 export type PaletteMode = 'light' | 'dark';
 
 export function detectPaletteMode(theme: AppearanceTheme): PaletteMode {
-  const bg = theme.background || '#FFFFFF';
-  const [, , lightness] = hexToHsl(bg);
-  return lightness < 0.35 ? 'dark' : 'light';
+  return isDarkAppearanceTheme(theme) ? 'dark' : 'light';
 }
 
 /**
