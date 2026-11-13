@@ -173,6 +173,7 @@ export class ReviewerApplicationsController {
   }
 
   @Post('reconcile')
+  @Roles('SYSTEM_ADMINISTRATOR')
   @RequirePermission('PROGRAM_CYCLE_APPROVE')
   reconcileApplicationAttachedAchievements(
     @Body() dto?: { dryRun?: boolean; limit?: number },

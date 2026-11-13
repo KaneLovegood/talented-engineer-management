@@ -3,6 +3,7 @@
 import { Search } from 'lucide-react';
 import React from 'react';
 
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
 import { type SystemConfig } from '../types/system-config.types';
@@ -114,15 +115,11 @@ export function SeoMetaCard({ formState, onChange }: SeoMetaCardProps) {
               Bật để cho phép Google Index hệ thống (`index, follow`). Tắt sẽ đặt `noindex`.
             </p>
           </div>
-          <label className="relative inline-flex cursor-pointer items-center">
-            <input
-              type="checkbox"
-              checked={formState.robotsIndexing}
-              onChange={(e) => onChange('robotsIndexing', e.target.checked)}
-              className="peer sr-only"
-            />
-            <div className="peer h-5 w-9 rounded-full bg-slate-300 peer-checked:bg-blue-600 peer-focus:ring-2 peer-focus:ring-blue-600/20 after:absolute after:top-0.5 after:left-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"></div>
-          </label>
+          <Switch
+            checked={Boolean(formState.robotsIndexing)}
+            onCheckedChange={(checked) => onChange('robotsIndexing', checked)}
+            aria-label="Cho phép công cụ tìm kiếm lập chỉ mục"
+          />
         </div>
       </div>
     </div>

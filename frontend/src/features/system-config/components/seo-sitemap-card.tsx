@@ -4,6 +4,7 @@ import { Check, Copy, ExternalLink, Network } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
@@ -82,15 +83,11 @@ export function SeoSitemapCard({ formState, onChange }: SeoSitemapCardProps) {
               Khi bật, bot tìm kiếm có thể truy cập `/sitemap.xml` để index các trang tuyển sinh.
             </p>
           </div>
-          <label className="relative inline-flex cursor-pointer items-center">
-            <input
-              type="checkbox"
-              checked={Boolean(formState.sitemapEnabled)}
-              onChange={(e) => onChange('sitemapEnabled', e.target.checked)}
-              className="peer sr-only"
-            />
-            <div className="peer h-5 w-9 rounded-full bg-slate-300 peer-checked:bg-emerald-600 peer-focus:ring-2 peer-focus:ring-emerald-600/20 after:absolute after:top-0.5 after:left-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"></div>
-          </label>
+          <Switch
+            checked={Boolean(formState.sitemapEnabled)}
+            onCheckedChange={(checked) => onChange('sitemapEnabled', checked)}
+            aria-label="Kích hoạt sơ đồ trang web"
+          />
         </div>
 
         {/* Live Sitemap Link Bar */}

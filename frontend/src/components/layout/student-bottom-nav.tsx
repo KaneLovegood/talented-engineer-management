@@ -66,14 +66,14 @@ export function StudentBottomNav({ permissions, roleCodes }: StudentBottomNavPro
               aria-current={isActive ? 'page' : undefined}
               className={`flex h-full flex-1 flex-col items-center justify-center py-1 transition-colors duration-150 ${
                 isActive
-                  ? 'font-semibold text-[#041E49] dark:text-[#C2E7FF]'
+                  ? 'text-accent-strong dark:text-accent-soft font-semibold'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               <div
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
                   isActive
-                    ? 'bg-[#D3E3FD] text-[#041E49] dark:bg-[#004A77] dark:text-[#C2E7FF]'
+                    ? 'bg-accent-soft text-accent-strong dark:bg-accent/20 dark:text-accent-soft'
                     : 'bg-transparent'
                 }`}
               >

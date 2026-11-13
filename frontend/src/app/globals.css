@@ -59,12 +59,12 @@
     color: var(--color-fg) !important;
   }
 
-  [class*='bg-slate-50']:not([class*='hover:bg-']),
-  [class*='bg-slate-100']:not([class*='hover:bg-']) {
+  [class*='bg-slate-50']:not([class*='hover:bg-']):not([data-slot='switch']),
+  [class*='bg-slate-100']:not([class*='hover:bg-']):not([data-slot='switch']) {
     background-color: var(--color-surface-2) !important;
   }
 
-  [class*='bg-slate-200']:not([class*='hover:bg-']) {
+  [class*='bg-slate-200']:not([class*='hover:bg-']):not([data-slot='switch']) {
     background-color: var(--color-surface-3) !important;
   }
 
@@ -92,8 +92,36 @@
     background-color: var(--color-accent-soft) !important;
   }
 
-  [class*='bg-white']:not([class*='hover:bg-']:hover) {
+  [class~='bg-white']:not([class*='hover:bg-']:hover):not([data-slot='switch-thumb']) {
     background-color: var(--color-surface) !important;
+  }
+
+  /* Switch & Toggle Tokens - ensure crisp states and vibrant theme accent when active */
+  [data-slot='switch'] {
+    transition:
+      background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+
+  [data-slot='switch'][data-checked] {
+    background-color: var(--color-accent) !important;
+    border-color: var(--color-accent) !important;
+  }
+
+  [data-slot='switch'][data-unchecked] {
+    background-color: #cbd5e1 !important;
+    border-color: transparent !important;
+  }
+
+  :is(.dark *) [data-slot='switch'][data-unchecked] {
+    background-color: #334155 !important;
+  }
+
+  [data-slot='switch-thumb'] {
+    background-color: #ffffff !important;
+    box-shadow:
+      0 1px 3px 0 rgba(0, 0, 0, 0.1),
+      0 1px 2px -1px rgba(0, 0, 0, 0.1) !important;
   }
 
   .text-black {

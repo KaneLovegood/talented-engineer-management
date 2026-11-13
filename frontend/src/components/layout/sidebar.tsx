@@ -246,7 +246,7 @@ export function DashboardSidebar({
       <aside
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-slate-200/80 bg-white transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between dark:border-slate-800 dark:bg-slate-900 ${
+        className={`border-line bg-surface fixed top-0 bottom-0 left-0 z-40 hidden border-r transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between ${
           isSidebarExpanded ? 'w-72' : 'w-16'
         } ${isCollapsed && isHovered ? 'shadow-xl' : ''}`}
       >

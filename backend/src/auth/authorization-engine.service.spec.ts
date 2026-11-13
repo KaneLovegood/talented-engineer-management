@@ -601,7 +601,7 @@ describe('AuthorizationEngineService', () => {
       expect(perms).toContain('ROLE_UPDATE');
     });
 
-    it('always includes ROLE_BASE_PERMISSIONS for system role KSTN_PROGRAM_COORDINATOR even if DB permissions are stale', async () => {
+    it('respects DB configured permissions for system role KSTN_PROGRAM_COORDINATOR and does not force stale ROLE_BASE_PERMISSIONS', async () => {
       const user: AuthUser = {
         id: 'coord-user',
         name: 'Coordinator User',
@@ -631,9 +631,131 @@ describe('AuthorizationEngineService', () => {
       const perms = await service.resolveBasePermissions(user);
 
       expect(perms).toContain('PROGRAM_READ');
+      expect(perms).not.toContain('CRITERIA_CREATE');
+      expect(perms).not.toContain('CRITERIA_UPDATE');
+      expect(perms).not.toContain('CRITERIA_DELETE');
+    });
+
+    it('falls back to ROLE_BASE_PERMISSIONS for system roles when permissions are not configured', async () => {
+      const user: AuthUser = {
+        id: 'coord-user',
+        name: 'Coordinator User',
+        email: 'kstn-coordinator.demo@iuh.edu.vn',
+        institutionalCode: 'COORD01',
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+        facultyCodes: ['FIT'],
+        majorCodes: ['SE'],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            {
+              code: 'KSTN_PROGRAM_COORDINATOR',
+              isSystem: true,
+              permissionsConfigured: false,
+              permissionsMigratedAt: new Date(),
+              permissions: [],
+            },
+          ]),
+        }),
+      });
+
+      const perms = await service.resolveBasePermissions(user);
+
+      expect(perms).toContain('PROGRAM_READ');
       expect(perms).toContain('CRITERIA_CREATE');
       expect(perms).toContain('CRITERIA_UPDATE');
       expect(perms).toContain('CRITERIA_DELETE');
+    });
+
+    it('filters out disabled and expired secondary role assignments in resolveBasePermissions', async () => {
+      const user: AuthUser = {
+        id: 'user-with-assignments',
+        name: 'User With Assignments',
+        email: 'user@iuh.edu.vn',
+        institutionalCode: 'UWA01',
+        roleCodes: ['STUDENT'],
+        facultyCodes: [],
+        majorCodes: [],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleAssignmentModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      });
+
+      await service.resolveBasePermissions(user);
+
+      expect(mockRoleAssignmentModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-with-assignments',
+          status: 'ACTIVE',
+          validFrom: expect.objectContaining({ $lte: expect.any(Date) }),
+          $or: expect.arrayContaining([
+            { validTo: null },
+            { validTo: { $exists: false } },
+            { validTo: { $gte: expect.any(Date) } },
+          ]),
+        }),
+      );
+    });
+
+    it('returns empty scopes (fail-closed) when role requires FACULTY scope but user has no facultyCodes', async () => {
+      const user: AuthUser = {
+        id: 'faculty-admin',
+        name: 'Faculty Admin',
+        email: 'faculty@iuh.edu.vn',
+        institutionalCode: 'FA01',
+        roleCodes: ['FACULTY_ADMINISTRATOR'],
+        facultyCodes: [],
+        majorCodes: [],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest
+              .fn()
+              .mockResolvedValue([{ code: 'FACULTY_ADMINISTRATOR', scopeType: 'FACULTY' }]),
+          }),
+        }),
+      });
+
+      const scopes = await service.resolveUserScopes(user);
+      expect(scopes).toEqual([]);
+    });
+
+    it('returns empty scopes (fail-closed) when role requires MAJOR scope but user has no majorCodes', async () => {
+      const user: AuthUser = {
+        id: 'major-head',
+        name: 'Major Head',
+        email: 'major@iuh.edu.vn',
+        institutionalCode: 'MH01',
+        roleCodes: ['MAJOR_HEAD'],
+        facultyCodes: [],
+        majorCodes: [],
+        programIds: [],
+        createdAt: null,
+      };
+
+      mockRoleModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ code: 'MAJOR_HEAD', scopeType: 'MAJOR' }]),
+          }),
+        }),
+      });
+
+      const scopes = await service.resolveUserScopes(user);
+      expect(scopes).toEqual([]);
     });
   });
 });

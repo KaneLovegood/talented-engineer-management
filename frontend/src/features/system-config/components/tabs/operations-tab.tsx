@@ -94,15 +94,11 @@ export function OperationsTab({ formState, onChange }: OperationsTabProps) {
             </div>
           </div>
 
-          <label className="relative inline-flex cursor-pointer items-center">
-            <input
-              type="checkbox"
-              checked={Boolean(formState.announcementEnabled)}
-              onChange={(e) => onChange('announcementEnabled', e.target.checked)}
-              className="peer sr-only"
-            />
-            <div className="peer h-6 w-11 rounded-full bg-slate-200 peer-checked:bg-amber-500 peer-focus:outline-none after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-all after:content-[''] peer-checked:after:translate-x-full" />
-          </label>
+          <Switch
+            checked={Boolean(formState.announcementEnabled)}
+            onCheckedChange={(checked) => onChange('announcementEnabled', checked)}
+            aria-label="Thông báo toàn hệ thống"
+          />
         </div>
 
         <div className="space-y-4">

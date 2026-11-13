@@ -1,5 +1,6 @@
 import type { AuthUser } from '../auth/auth.types';
 import { REQUIRED_PERMISSIONS_KEY } from '../auth/decorators/permissions.decorator';
+import { REQUIRED_ROLES_KEY } from '../auth/decorators/roles.decorator';
 import { ReviewerApplicationsController } from './reviewer-applications.controller';
 import type { ReviewAchievementService } from './services/review-achievement.service';
 import type { ReviewConfirmService } from './services/review-confirm.service';
@@ -269,5 +270,11 @@ describe('ReviewerApplicationsController', () => {
     expect(permsFor(controller.undoTransition)).toEqual(
       expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
     );
+    expect(permsFor(controller.reconcileApplicationAttachedAchievements)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
+    );
+    expect(
+      Reflect.getMetadata(REQUIRED_ROLES_KEY, controller.reconcileApplicationAttachedAchievements),
+    ).toEqual(['SYSTEM_ADMINISTRATOR']);
   });
 });

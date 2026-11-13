@@ -42,18 +42,17 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/departments/faculties',
-    requiredPermission: 'FACULTY_READ',
+    requiredAnyPermissions: ['PROGRAM_READ', 'FACULTY_READ'],
     roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/departments/majors',
-    requiredPermission: 'USER_READ',
-    requiredAllPermissions: ['MAJOR_READ'],
+    requiredPermission: 'MAJOR_READ',
     roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/departments',
-    requiredAnyPermissions: ['FACULTY_READ', 'USER_READ'],
+    requiredAnyPermissions: ['PROGRAM_READ', 'USER_READ', 'FACULTY_READ'],
     roles: STAFF_ROLES,
   },
   {
@@ -157,10 +156,23 @@ function matchesPage(pathname: string, { exact = false, path }: PagePermission):
   return pathname === path || (!exact && pathname.startsWith(`${path}/`));
 }
 
+export const STUDENT_ALLOWED_PATHS: readonly string[] = [
+  '/dashboard',
+  '/dashboard/notifications',
+  '/dashboard/cycles',
+  '/dashboard/applications',
+  '/dashboard/achievements',
+  '/dashboard/achievements/declare',
+  '/dashboard/my-class',
+  '/dashboard/my-class/members',
+  '/dashboard/profile',
+  '/dashboard/settings',
+] as const;
+
 /**
  * Determine if a user with the given roleCodes and permissions can view/access a dashboard path.
- * Student-only pages remain role gated; pages with explicit permissions also
- * honor account-level grants and revocations from the resolved permission set.
+ * Sinh viên (STUDENT) has dedicated student routes and does not depend on the staff RBAC matrix.
+ * Staff routes require holding the designated roles and granular permissions.
  */
 export function canAccessDashboardPath(
   roleCodes: readonly RoleCode[] | readonly string[],
@@ -169,6 +181,16 @@ export function canAccessDashboardPath(
 ): boolean {
   if (!roleCodes || roleCodes.length === 0) {
     return false;
+  }
+
+  const isStudent = roleCodes.includes('STUDENT');
+
+  // Student specific logic: purely independent of staff RBAC matrix.
+  // Students only use dedicated student routes; admin URLs fail closed.
+  if (isStudent) {
+    return STUDENT_ALLOWED_PATHS.some((p) =>
+      p === '/dashboard' ? pathname === p : pathname === p || pathname.startsWith(`${p}/`),
+    );
   }
 
   const permission = PAGE_PERMISSIONS.find((candidate) => matchesPage(pathname, candidate));
@@ -181,33 +203,45 @@ export function canAccessDashboardPath(
     return true;
   }
 
-  const requiredPermissions = [
-    ...(permission.requiredPermission ? [permission.requiredPermission] : []),
-    ...(permission.requiredAllPermissions ?? []),
-  ];
-  const hasRequiredPermission = Array.isArray(userPermissions)
-    ? (permission.path === '/dashboard/final-results'
-        ? userPermissions.includes('PROGRAM_CYCLE_READ') ||
-          userPermissions.includes('PROGRAM_APPROVE')
-        : requiredPermissions.every((required) => userPermissions.includes(required))) &&
-      (!permission.requiredAnyPermissions?.length ||
-        permission.requiredAnyPermissions.some((required) => userPermissions.includes(required)))
-    : requiredPermissions.length === 0 && !permission.requiredAnyPermissions?.length;
+  // If a role restriction is specified, enforce it
+  if (permission.roles && permission.roles.length > 0) {
+    const hasAllowedRole = roleCodes.some((role) =>
+      (permission.roles as readonly string[]).includes(role),
+    );
+    if (!hasAllowedRole) {
+      return false;
+    }
+  }
 
-  if (!hasRequiredPermission) {
+  // If no permission gate is required, authenticated staff can access
+  if (
+    !permission.requiredPermission &&
+    !permission.requiredAnyPermissions?.length &&
+    !permission.requiredAllPermissions?.length
+  ) {
+    return true;
+  }
+
+  if (!Array.isArray(userPermissions)) {
     return false;
   }
 
-  const hasAllowedRole =
-    !permission.roles?.length ||
-    roleCodes.some((role) => (permission.roles as readonly string[]).includes(role));
-  const hasPermissionGate = [
-    permission.requiredPermission,
-    permission.requiredAllPermissions?.length,
-    permission.requiredAnyPermissions?.length,
-  ].some(Boolean);
-  // A direct account permission may grant a registered page to another base role.
-  return hasAllowedRole || hasPermissionGate;
+  if (permission.path === '/dashboard/final-results') {
+    return (
+      userPermissions.includes('PROGRAM_CYCLE_READ') || userPermissions.includes('PROGRAM_APPROVE')
+    );
+  }
+
+  const hasRequiredPermission =
+    !permission.requiredPermission || userPermissions.includes(permission.requiredPermission);
+  const hasAllPermissions =
+    !permission.requiredAllPermissions?.length ||
+    permission.requiredAllPermissions.every((p) => userPermissions.includes(p));
+  const hasAnyPermissions =
+    !permission.requiredAnyPermissions?.length ||
+    permission.requiredAnyPermissions.some((p) => userPermissions.includes(p));
+
+  return hasRequiredPermission && hasAllPermissions && hasAnyPermissions;
 }
 
 /**
@@ -223,20 +257,22 @@ export function canRoleAccessDashboardPath(
     return false;
   }
 
+  const isStudent = roleCodes.includes('STUDENT');
+
+  if (isStudent) {
+    return STUDENT_ALLOWED_PATHS.some((p) =>
+      p === '/dashboard' ? pathname === p : pathname === p || pathname.startsWith(`${p}/`),
+    );
+  }
+
   const permission = PAGE_PERMISSIONS.find((candidate) => matchesPage(pathname, candidate));
   if (!permission) {
     return false;
   }
 
-  const hasAllowedRole =
-    !permission.roles?.length ||
-    roleCodes.some((role) => (permission.roles as readonly string[]).includes(role));
-  const hasPermissionGate = [
-    permission.requiredPermission,
-    permission.requiredAllPermissions?.length,
-    permission.requiredAnyPermissions?.length,
-  ].some(Boolean);
-  // The proxy only knows the token's role. Let registered permission pages
-  // reach DashboardRouteBoundary, which checks the account's resolved grants.
-  return hasAllowedRole || hasPermissionGate;
+  if (permission.roles && permission.roles.length > 0) {
+    return roleCodes.some((role) => (permission.roles as readonly string[]).includes(role));
+  }
+
+  return true;
 }

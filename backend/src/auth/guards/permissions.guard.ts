@@ -97,9 +97,52 @@ export class PermissionsGuard implements CanActivate {
     const query = request.query || {};
     const body = request.body || {};
     const url = request.originalUrl || request.url || '';
+    const user = request.user;
+    const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
 
     const isUserEndpoint = url.includes('/users') || url.includes('/auth/users');
     const isProgramEndpoint = url.includes('/programs') && !url.includes('/roles');
+
+    const targetUserId = (params.userId || (isUserEndpoint ? params.id : undefined)) as
+      string | undefined;
+
+    let ownerId: string | undefined;
+    let studentId: string | undefined;
+
+    if (isSystemAdmin) {
+      ownerId = (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as
+        string | undefined;
+      studentId = (params.studentId || query.studentId || body.studentId) as string | undefined;
+    } else {
+      // For non-system-admin users:
+      // Authoritative source is route parameters (params).
+      // Prevent query/body injection from spoofing ownerId or studentId to bypass ownership checks.
+      ownerId = params.ownerId as string | undefined;
+      studentId = params.studentId as string | undefined;
+
+      const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+      if (isStudent) {
+        // If client sends an explicit target studentId in query/body that differs from user.id,
+        // preserve it so scope/ownership validation checks and rejects the cross-account access.
+        const clientStudentId = (query.studentId || body.studentId) as string | undefined;
+        if (clientStudentId && clientStudentId !== user?.id) {
+          studentId = clientStudentId;
+        } else if (!studentId && !targetUserId) {
+          studentId = user?.id;
+        }
+
+        // Only default ownerId to user.id if there is no conflicting target specified
+        if (!ownerId && !targetUserId && studentId === user?.id) {
+          ownerId = user?.id;
+        }
+      } else {
+        // Staff/coordinators: query/body cannot spoof ownerId
+        const clientStudentId = (query.studentId || body.studentId) as string | undefined;
+        if (clientStudentId) {
+          studentId = clientStudentId;
+        }
+      }
+    }
 
     return {
       facultyCode: (params.facultyCode || query.facultyCode || body.facultyCode) as
@@ -113,11 +156,9 @@ export class PermissionsGuard implements CanActivate {
         (isProgramEndpoint ? params.id : undefined) ||
         query.programId ||
         body.programId) as string | undefined,
-      ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as
-        string | undefined,
-      studentId: (params.studentId || query.studentId || body.studentId) as string | undefined,
-      targetUserId: (params.userId || (isUserEndpoint ? params.id : undefined)) as
-        string | undefined,
+      ownerId,
+      studentId,
+      targetUserId,
     };
   }
 }
