@@ -180,7 +180,7 @@ export class AuthorizationEngineService {
     }
 
     // 4. Resolve Hierarchical Scope
-    const userScopes = await this.resolveUserScopes(user, rolesCarrier.roles);
+    const userScopes = await this.resolveUserScopes(user, rolesCarrier.roles, permissionCode);
     const scopeAllowed = await this.resolveHierarchicalScope(userScopes, context, user);
     if (!scopeAllowed) {
       return {
@@ -214,7 +214,16 @@ export class AuthorizationEngineService {
    * Resolves base permissions (either from static defaults or assignment DB override)
    */
   async resolveBasePermissions(user: AuthUser, outRolesRef?: { roles?: any[] }): Promise<string[]> {
-    const assignments = await this.roleAssignmentModel.find({ userId: user.id }).lean().exec();
+    const now = new Date();
+    const assignments = await this.roleAssignmentModel
+      .find({
+        userId: user.id,
+        status: 'ACTIVE',
+        validFrom: { $lte: now },
+        $or: [{ validTo: null }, { validTo: { $exists: false } }, { validTo: { $gte: now } }],
+      })
+      .lean()
+      .exec();
 
     const userPermissions = new Set<string>();
     (user.directPermissions ?? []).forEach((permission) => userPermissions.add(permission));
@@ -247,9 +256,7 @@ export class AuthorizationEngineService {
             (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
               userPermissions.add(p),
             );
-          } else if (roleDoc?.isSystem && ROLE_BASE_PERMISSIONS[roleCode]) {
-            (ROLE_BASE_PERMISSIONS[roleCode] ?? []).forEach((p) => userPermissions.add(p));
-          } else if (!roleDoc!.permissionsConfigured) {
+          } else if (!roleDoc?.permissionsConfigured) {
             // Only fallback to static base roles config if the role has not been explicitly configured
             const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
             staticPerms.forEach((p) => userPermissions.add(p));
@@ -267,8 +274,6 @@ export class AuthorizationEngineService {
             (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
               userPermissions.add(p),
             );
-          } else if (roleDoc?.isSystem && ROLE_BASE_PERMISSIONS[roleCode]) {
-            (ROLE_BASE_PERMISSIONS[roleCode] ?? []).forEach((p) => userPermissions.add(p));
           } else {
             const doc = roleDoc ?? (await this.roleModel.findOne({ code: roleCode }).lean().exec());
             if (!doc?.permissionsConfigured) {
@@ -291,7 +296,11 @@ export class AuthorizationEngineService {
   /**
    * Resolves scopes assigned to the user based on roles' scopeType
    */
-  async resolveUserScopes(user: AuthUser, preloadedRoles?: any[]): Promise<UserScopeAssignment[]> {
+  async resolveUserScopes(
+    user: AuthUser,
+    preloadedRoles?: any[],
+    permissionCode?: string,
+  ): Promise<UserScopeAssignment[]> {
     const scopes: UserScopeAssignment[] = [];
 
     // Query roles for user to inspect their defined scopeTypes if not provided
@@ -304,13 +313,52 @@ export class AuthorizationEngineService {
         .exec();
     }
 
-    // Collect all scopeTypes for this user (with fallback per role)
+    // Permission-specific scope metadata is authoritative when it exists.
+    // Keep role scope as a compatibility fallback for direct account grants and legacy roles.
     const scopeTypes = new Set<string>();
-    for (const rc of user.roleCodes) {
-      const foundRole = roles.find((r) => r.code === rc);
-      const st = foundRole?.scopeType ?? ROLE_DEFAULT_SCOPES[rc];
-      if (st) {
-        scopeTypes.add(st);
+    const roleCodes = new Set<string>([
+      ...user.roleCodes,
+      ...roles.map((role) => role.code as string),
+    ]);
+    if (permissionCode) {
+      const legacyRoleCodes = roles
+        .filter((role) => !isRolePermissionsMigrated(role))
+        .map((role) => role.code as string);
+      const legacyPermissionRows = legacyRoleCodes.length
+        ? await this.rolePermissionModel
+            .find({ roleCode: { $in: legacyRoleCodes }, permissionCode })
+            .lean()
+            .exec()
+        : [];
+
+      for (const role of roles) {
+        const embedded = isRolePermissionsMigrated(role)
+          ? role.permissions?.find(
+              (permission: { permissionCode: string }) =>
+                permission.permissionCode === permissionCode,
+            )
+          : undefined;
+        const legacy = legacyPermissionRows.find((permission) => permission.roleCode === role.code);
+        const grantedScopes = embedded
+          ? embedded.scopes?.length
+            ? embedded.scopes
+            : [embedded.scope ?? role.scopeType]
+          : legacy
+            ? legacy.scopes?.length
+              ? legacy.scopes
+              : [legacy.scope ?? role.scopeType]
+            : [];
+        grantedScopes.forEach((scope) => scopeTypes.add(scope));
+      }
+    }
+
+    if (scopeTypes.size === 0) {
+      for (const rc of roleCodes) {
+        const foundRole = roles.find((r) => r.code === rc);
+        const st = foundRole?.scopeType ?? ROLE_DEFAULT_SCOPES[rc];
+        if (st) {
+          scopeTypes.add(st);
+        }
       }
     }
 
@@ -378,6 +426,17 @@ export class AuthorizationEngineService {
       return scopes;
     }
 
+    // Fail-closed: If the user's role requires a scoped context (FACULTY, MAJOR, PROGRAM, OWN),
+    // but no unit codes are assigned to the user, return an empty array instead of escalating to ALL.
+    if (
+      scopeTypes.has('FACULTY') ||
+      scopeTypes.has('MAJOR') ||
+      scopeTypes.has('PROGRAM') ||
+      scopeTypes.has('OWN')
+    ) {
+      return [];
+    }
+
     // Default fallback to ALL if no specific scopes configured
     scopes.push({ scopeType: 'ALL', scopeId: '*' });
     return scopes;
@@ -415,34 +474,54 @@ export class AuthorizationEngineService {
       return true;
     }
 
-    // Derive parent hierarchy for the context if missing
+    // Resolve the hierarchy from the target record. Client-supplied parent codes
+    // must never override the resource's canonical faculty/major relationship.
     let effectiveFacultyCode = context.facultyCode?.toUpperCase();
     let effectiveMajorCode = context.majorCode?.toUpperCase();
 
-    if (!effectiveMajorCode && context.programId) {
+    if (context.programId) {
       const program = await this.programModel.findById(context.programId).lean().exec();
-      if (program) {
-        effectiveMajorCode = program.majorCode?.toUpperCase();
-        effectiveFacultyCode = effectiveFacultyCode ?? program.facultyCode?.toUpperCase();
+      if (!program) {
+        return false;
       }
+      if (
+        (effectiveMajorCode && effectiveMajorCode !== program.majorCode?.toUpperCase()) ||
+        (effectiveFacultyCode && effectiveFacultyCode !== program.facultyCode?.toUpperCase())
+      ) {
+        return false;
+      }
+      effectiveMajorCode = program.majorCode?.toUpperCase();
+      effectiveFacultyCode = program.facultyCode?.toUpperCase();
     }
 
-    if (!effectiveMajorCode && context.programCode) {
+    if (context.programCode) {
       const program = await this.programModel
         .findOne({ code: context.programCode.toUpperCase() })
         .lean()
         .exec();
-      if (program) {
-        effectiveMajorCode = program.majorCode.toUpperCase();
-        effectiveFacultyCode = effectiveFacultyCode ?? program.facultyCode.toUpperCase();
+      if (!program) {
+        return false;
       }
+      if (
+        (effectiveMajorCode && effectiveMajorCode !== program.majorCode?.toUpperCase()) ||
+        (effectiveFacultyCode && effectiveFacultyCode !== program.facultyCode?.toUpperCase())
+      ) {
+        return false;
+      }
+      effectiveMajorCode = program.majorCode?.toUpperCase();
+      effectiveFacultyCode = program.facultyCode?.toUpperCase();
     }
 
-    if (!effectiveFacultyCode && effectiveMajorCode) {
+    if (effectiveMajorCode && !context.programId && !context.programCode) {
       const major = await this.majorModel.findOne({ code: effectiveMajorCode }).lean().exec();
-      if (major) {
-        effectiveFacultyCode = major.facultyCode.toUpperCase();
+      if (!major) {
+        return false;
       }
+      const actualFacultyCode = major.facultyCode?.toUpperCase();
+      if (effectiveFacultyCode && effectiveFacultyCode !== actualFacultyCode) {
+        return false;
+      }
+      effectiveFacultyCode = actualFacultyCode;
     }
 
     for (const scope of userScopes) {

@@ -210,10 +210,10 @@ export function StaffGroupSection({
       <button
         type="button"
         onClick={onToggle}
-        className="group focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase transition-colors outline-none hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        className="text-accent focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[13px] font-bold tracking-wider uppercase transition-colors outline-none hover:bg-slate-200/50 focus-visible:ring-2 dark:hover:bg-slate-800"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <GroupIcon className="size-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300" />
+          <GroupIcon className="text-accent size-4 shrink-0" />
           <span className="whitespace-nowrap">{group.label}</span>
         </div>
         <ChevronDown

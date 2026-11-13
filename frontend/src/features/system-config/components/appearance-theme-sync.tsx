@@ -9,8 +9,44 @@ const STORAGE_KEY = 'kstn_system_config_v1';
 
 export function AppearanceThemeSync() {
   useEffect(() => {
+    // 1. Immediately apply cached appearance from localStorage on mount
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored) as Partial<SystemConfig>;
+        if (parsed.appearance) {
+          applyAppearanceTheme(parsed.appearance);
+        }
+      }
+    } catch {
+      // Ignore cache reading errors
+    }
+
+    // 2. Fetch fresh public system config in the background to ensure student / any visitor gets latest theme
+    const controller = new AbortController();
+    fetch('/api/system-config', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: Partial<SystemConfig> | null) => {
+        if (data?.appearance) {
+          applyAppearanceTheme(data.appearance);
+          try {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            const current = stored ? (JSON.parse(stored) as Record<string, unknown>) : {};
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, ...data }));
+          } catch {
+            // Ignore storage write errors
+          }
+        }
+      })
+      .catch(() => {
+        // Ignore network failure, already using SSR/localStorage fallback
+      });
+
+    // 3. Listen to live updates from admin saving or other tabs
     const applyConfig = (config: Partial<SystemConfig>) => {
-      applyAppearanceTheme(config.appearance);
+      if (config.appearance) {
+        applyAppearanceTheme(config.appearance);
+      }
     };
 
     try {
@@ -40,6 +76,7 @@ export function AppearanceThemeSync() {
     window.addEventListener('kstn_system_config_updated', handleConfigUpdate);
     window.addEventListener('storage', handleStorageUpdate);
     return () => {
+      controller.abort();
       window.removeEventListener('kstn_system_config_updated', handleConfigUpdate);
       window.removeEventListener('storage', handleStorageUpdate);
     };

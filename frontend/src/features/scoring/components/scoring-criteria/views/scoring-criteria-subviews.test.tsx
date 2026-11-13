@@ -320,6 +320,7 @@ describe('ScoringCriteriaManagerList row actions', () => {
   });
 
   it('calls onManage when clicking on a table row', async () => {
+    ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'PUBLISHED', isActive: true };
     const handleManage = vi.fn();
     await act(async () => {
       root.render(

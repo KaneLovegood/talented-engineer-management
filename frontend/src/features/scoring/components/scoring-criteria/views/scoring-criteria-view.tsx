@@ -156,12 +156,11 @@ function EvaluationCriteriaManageView({
   }, [initialOpenShare]);
   const [isRequestAccessOpen, setIsRequestAccessOpen] = useState(false);
 
-  const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
+  const { user, canCreate, canUpdate, canDelete, canRead } = useRbac();
   const hasReadPermission = canRead('CRITERIA');
   const canCreateCriteria = canCreate('CRITERIA');
   const canUpdateCriteria = canUpdate('CRITERIA');
   const canDeleteCriteria = canDelete('CRITERIA');
-  const canApproveCriteria = canApprove('CRITERIA');
 
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions({ limit: 50 }, !isSystemTemplate));
   const ruleSetQuery = useQuery(
@@ -169,11 +168,17 @@ function EvaluationCriteriaManageView({
   );
   const systemTemplatesQuery = useQuery(systemTemplatesManagementQueryOptions(isSystemTemplate));
   const listedRuleSets = ruleSetsQuery.data?.items ?? [];
-  const ruleSets = isSystemTemplate
-    ? (systemTemplatesQuery.data ?? [])
-    : ruleSetQuery.data && !listedRuleSets.some((item) => item.id === ruleSetQuery.data.id)
-      ? [ruleSetQuery.data, ...listedRuleSets]
-      : listedRuleSets;
+  const systemTemplates = systemTemplatesQuery.data;
+  const singleRuleSet = ruleSetQuery.data;
+  const ruleSets = useMemo(() => {
+    if (isSystemTemplate) {
+      return systemTemplates ?? [];
+    }
+    if (singleRuleSet && !listedRuleSets.some((item) => item.id === singleRuleSet.id)) {
+      return [singleRuleSet, ...listedRuleSets];
+    }
+    return listedRuleSets;
+  }, [isSystemTemplate, systemTemplates, singleRuleSet, listedRuleSets]);
   const uniqueRuleSets = useMemo(() => {
     const seen = new Set<string>();
     return ruleSets.filter((item) => {
@@ -185,9 +190,11 @@ function EvaluationCriteriaManageView({
     });
   }, [ruleSets]);
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
-  const versions = versionsQuery.data ?? [];
+  const versionsData = versionsQuery.data;
+  const versions = useMemo(() => versionsData ?? [], [versionsData]);
   const criteriaQuery = useQuery(criteriaQueryOptions(selectedVersionId));
-  const criteria = criteriaQuery.data ?? [];
+  const criteriaData = criteriaQuery.data;
+  const criteria = useMemo(() => criteriaData ?? [], [criteriaData]);
 
   const loadedRuleSets = isSystemTemplate
     ? systemTemplatesQuery.data
@@ -242,9 +249,9 @@ function EvaluationCriteriaManageView({
   const isOwner = Boolean(
     !isSystemTemplate &&
     sharingInfo &&
-    (sharingInfo.owner.id === user?.id ||
+    (sharingInfo.owner?.id === user?.id ||
       (Boolean(user?.institutionalCode) &&
-        sharingInfo.owner.institutionalCode === user?.institutionalCode) ||
+        sharingInfo.owner?.institutionalCode === user?.institutionalCode) ||
       user?.roleCodes.includes('SYSTEM_ADMINISTRATOR')),
   );
   const userCode = user?.institutionalCode?.trim();
@@ -258,7 +265,7 @@ function EvaluationCriteriaManageView({
     (user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
       (sharingInfo &&
         (sharingInfo.canAnyoneEdit ||
-          (Boolean(userCode) && sharingInfo.editorCodes.includes(userCode)) ||
+          (Boolean(userCode) && sharingInfo.editorCodes?.includes(userCode)) ||
           coordRole === 3))),
   );
   const canEditRuleSet =
@@ -268,7 +275,7 @@ function EvaluationCriteriaManageView({
     (!isSystemTemplate &&
       sharingInfo &&
       (sharingInfo.canAnyoneComment ||
-        (Boolean(userCode) && sharingInfo.commenterCodes.includes(userCode)) ||
+        (Boolean(userCode) && sharingInfo.commenterCodes?.includes(userCode)) ||
         (coordRole !== undefined && coordRole >= 2))),
   );
   const canShareRuleSet =
@@ -1304,7 +1311,7 @@ export function ScoringCriteriaView() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
+  const { user, canCreate, canUpdate, canDelete, canRead } = useRbac();
 
   const actionParam = searchParams.get('action') ?? searchParams.get('mode');
   const templateKindParam = searchParams.get('templateKind') ?? searchParams.get('type');
@@ -1481,8 +1488,8 @@ export function ScoringCriteriaView() {
   const canCreateCriteria = canCreate('CRITERIA');
   const canUpdateCriteria = canUpdate('CRITERIA');
   const canDeleteCriteria = canDelete('CRITERIA');
-  const canApproveCriteria = canApprove('CRITERIA');
-  const canManageSystemTemplates = canCreateCriteria && canApproveCriteria;
+  const canDeactivateCriteria = canUpdateCriteria;
+  const canManageSystemTemplates = canCreateCriteria;
 
   if (!hasReadPermission) {
     return <AccessDeniedView />;
@@ -1634,7 +1641,7 @@ export function ScoringCriteriaView() {
       topNav={mainTabNav}
       statusTab={statusTab}
       canCreate={canCreateCriteria}
-      canDeactivate={canApproveCriteria}
+      canDeactivate={canDeactivateCriteria}
       canDelete={canDeleteCriteria}
       canManage={canUpdateCriteria}
       onCreate={(systemTemplateId) => setRoute({ mode: 'create', systemTemplateId })}
