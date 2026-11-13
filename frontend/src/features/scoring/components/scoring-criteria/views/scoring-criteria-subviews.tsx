@@ -987,13 +987,6 @@ export function ScoringCriteriaManagerList({
                       </tr>
                     );
                   })}
-                  {pagination &&
-                    pagination.total > 0 &&
-                    Array.from({ length: visiblePageSize - sortedRuleSets.length }, (_, index) => (
-                      <tr key={`empty-row-${index}`} aria-hidden="true">
-                        <td colSpan={7} className="h-14 border-t border-slate-100" />
-                      </tr>
-                    ))}
                 </>
               )}
             </tbody>

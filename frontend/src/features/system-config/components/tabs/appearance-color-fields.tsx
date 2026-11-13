@@ -1,7 +1,7 @@
 'use client';
 
 import { Info, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -129,6 +129,10 @@ export function ColorFieldRow({
 }) {
   const [draft, setDraft] = useState(value);
   const isValid = /^#[\da-f]{6}$/i.test(draft);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
 
   return (
     <div className="flex min-w-0 items-center justify-between gap-3 py-2.5">
