@@ -320,7 +320,7 @@ export function AppearanceTab({
               <div className="divide-y divide-slate-100">
                 {section.fields.map((field) => (
                   <ColorFieldRow
-                    key={`${field.key}:${theme[field.key]}`}
+                    key={field.key}
                     field={field}
                     value={theme[field.key]}
                     onChange={(value) => update(field.key, value)}

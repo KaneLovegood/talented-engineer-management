@@ -583,12 +583,6 @@ export function SystemTemplatesLibraryView({
                       </tr>
                     );
                   })}
-                  {sortedTemplates.length > 0 &&
-                    Array.from({ length: effectivePageSize - pageTemplates.length }, (_, index) => (
-                      <tr key={`empty-row-${index}`} aria-hidden="true">
-                        <td colSpan={7} className="h-14 border-t border-slate-100" />
-                      </tr>
-                    ))}
                 </>
               )}
             </tbody>
