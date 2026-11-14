@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { getSystemConfig } from '../api/system-config.api';
+import { getSystemConfig, normalizeSystemConfig } from '../api/system-config.api';
 import { DEFAULT_SYSTEM_CONFIG, type SystemConfig } from '../types/system-config.types';
 
 const STORAGE_KEY = 'kstn_system_config_v1';
@@ -20,7 +20,7 @@ export function useSystemConfig() {
         try {
           const stored = localStorage.getItem(STORAGE_KEY);
           if (stored) {
-            return JSON.parse(stored) as SystemConfig;
+            return normalizeSystemConfig(JSON.parse(stored) as Partial<SystemConfig>);
           }
         } catch {
           // ignore

@@ -1,5 +1,9 @@
 import type { AppearanceTheme } from '../types/appearance-theme.types';
-import { DEFAULT_APPEARANCE_THEME, isDarkAppearanceTheme } from './appearance-theme';
+import {
+  componentColors,
+  DEFAULT_APPEARANCE_THEME,
+  isDarkAppearanceTheme,
+} from './appearance-theme';
 import { CHROME_PALETTES, type ChromeColorPreset } from './chrome-palettes-data';
 
 export { CHROME_PALETTES, type ChromeColorPreset };
@@ -15,22 +19,15 @@ export function detectPaletteMode(theme: AppearanceTheme): PaletteMode {
  * Đảm bảo phân biệt chính xác giữa các preset dùng chung primary ở Dark mode (ví dụ #A8C7FA).
  */
 export function detectActivePresetId(theme: AppearanceTheme, mode: PaletteMode): string | null {
-  const norm = (c?: string) => (c ? c.trim().toUpperCase() : '');
-  const themePrimary = norm(theme.primary);
-  const themeSoft = norm(theme.primarySoft);
-  const themeSurface = norm(theme.surface);
-  const themeBg = norm(theme.background);
-
-  const matched = CHROME_PALETTES.find((p) => {
-    if (mode === 'dark') {
-      const conf = p.dark;
-      const primaryMatch = norm(conf.primary) === themePrimary;
-      const softMatch = norm(conf.primarySoft) === themeSoft;
-      const surfaceMatch = norm(conf.surface) === themeSurface || norm(conf.background) === themeBg;
-      return primaryMatch && (softMatch || surfaceMatch);
-    }
-    const conf = p.light;
-    return norm(conf.primary) === themePrimary && norm(conf.primarySoft) === themeSoft;
+  const matched = CHROME_PALETTES.find((preset) => {
+    const expected = applyChromePreset(preset.id, mode, theme);
+    return Object.keys(expected).every(
+      (key) =>
+        key === 'fontFamily' ||
+        key === 'baseFontSize' ||
+        String(theme[key as keyof AppearanceTheme]).toUpperCase() ===
+          String(expected[key as keyof AppearanceTheme]).toUpperCase(),
+    );
   });
 
   return matched ? matched.id : null;
@@ -45,7 +42,7 @@ export function applyChromePreset(
   const preset = CHROME_PALETTES.find((p) => p.id === presetId) ?? CHROME_PALETTES[0];
   if (mode === 'dark') {
     const conf = preset.dark;
-    return {
+    return completePalette({
       ...base,
       primary: conf.primary,
       primaryForeground: '#041E49',
@@ -74,11 +71,11 @@ export function applyChromePreset(
       toastErrorBackground: '#3E1815',
       toastErrorText: '#F7B9B3',
       toastErrorBorder: '#93332C',
-    };
+    });
   }
 
   const conf = preset.light;
-  return {
+  return completePalette({
     ...base,
     primary: conf.primary,
     primaryForeground: '#FFFFFF',
@@ -107,7 +104,7 @@ export function applyChromePreset(
     toastErrorBackground: DEFAULT_APPEARANCE_THEME.toastErrorBackground,
     toastErrorText: DEFAULT_APPEARANCE_THEME.toastErrorText,
     toastErrorBorder: DEFAULT_APPEARANCE_THEME.toastErrorBorder,
-  };
+  });
 }
 
 /** Tự sinh theme từ mã màu tùy chọn (pipette picker) theo phong cách Material You */
@@ -126,7 +123,7 @@ export function buildThemeFromSeed(
     const bg = hsl(h, 0.15, 0.08);
     const surface = hsl(h, 0.15, 0.14);
     const surfaceMuted = hsl(h, 0.2, 0.18);
-    return {
+    return completePalette({
       ...base,
       primary: hsl(h, Math.max(s, 0.5), 0.75),
       primaryForeground: '#041E49',
@@ -155,7 +152,7 @@ export function buildThemeFromSeed(
       toastErrorBackground: '#3E1815',
       toastErrorText: '#F7B9B3',
       toastErrorBorder: '#93332C',
-    };
+    });
   }
 
   // Chế độ Sáng: Tonal Pastel Container rõ nét, không bị chìm hay biến thành nền tối
@@ -163,7 +160,7 @@ export function buildThemeFromSeed(
   const tableHeaderText = hsl(h, 0.8, 0.16);
   const surfaceMuted = hsl(h, 0.15, 0.96);
   const primarySoft = hsl(h, Math.min(s, 0.65), 0.9);
-  return {
+  return completePalette({
     ...base,
     primary: hsl(h, Math.max(s, 0.6), 0.42),
     primaryForeground: '#FFFFFF',
@@ -192,7 +189,7 @@ export function buildThemeFromSeed(
     toastErrorBackground: DEFAULT_APPEARANCE_THEME.toastErrorBackground,
     toastErrorText: DEFAULT_APPEARANCE_THEME.toastErrorText,
     toastErrorBorder: DEFAULT_APPEARANCE_THEME.toastErrorBorder,
-  };
+  });
 }
 
 export function hexToHsl(hex: string): [number, number, number] {
@@ -229,4 +226,8 @@ export function hsl(h: number, s: number, l: number): string {
       .padStart(2, '0');
   };
   return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+}
+
+function completePalette(theme: AppearanceTheme): AppearanceTheme {
+  return { ...theme, ...componentColors(theme) };
 }

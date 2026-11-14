@@ -54,7 +54,7 @@ export function useProgramCreate() {
   const [isDescriptionCustomized, setIsDescriptionCustomized] = useState(false);
   const [hasQuickFilledDescription, setHasQuickFilledDescription] = useState(false);
   const [majorCode, setMajorCode] = useState('');
-  const [entryCohortNumber, setEntryCohortNumber] = useState('21');
+  const [entryCohortNumber, setEntryCohortNumber] = useState('');
   const [talentedEngineerYear, setTalentedEngineerYear] = useState('1');
   const [isConfirmSaveModalOpen, setIsConfirmSaveModalOpen] = useState(false);
   const [isConfirmCreateModalOpen, setIsConfirmCreateModalOpen] = useState(false);

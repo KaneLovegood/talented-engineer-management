@@ -69,6 +69,13 @@ export class AuthUserEntity {
   @Prop({ type: String, trim: true })
   avatarStorageKey?: string;
 
+  /**
+   * Personal appearance theme (colors, font family, base font size).
+   * `null`/missing means the account follows the system default theme.
+   */
+  @Prop({ type: Object, default: null })
+  appearance?: Record<string, string | number> | null;
+
   createdAt!: Date;
 }
 

@@ -126,6 +126,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     requiredPermission: 'PROGRAM_READ',
     roles: STAFF_ROLES,
   },
+  { path: '/dashboard/system-config/appearance', exact: true },
   {
     path: '/dashboard/system-config',
     requiredPermission: 'SYSTEM_CONFIG_READ',
@@ -167,6 +168,7 @@ export const STUDENT_ALLOWED_PATHS: readonly string[] = [
   '/dashboard/my-class/members',
   '/dashboard/profile',
   '/dashboard/settings',
+  '/dashboard/system-config/appearance',
 ] as const;
 
 /**

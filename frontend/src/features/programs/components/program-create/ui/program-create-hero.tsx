@@ -71,12 +71,12 @@ export function ProgramCreateHero({
             }}
             placeholder="Nhập tên chương trình KSTN..."
             aria-label="Tên chương trình"
-            className={`focus:border-drive-blue focus:ring-drive-blue/15 h-11 w-full rounded-xl border px-3.5 py-2 text-base font-bold tracking-tight text-slate-900 shadow-2xs transition-all placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-2 sm:h-12 sm:px-4 sm:py-2.5 sm:text-xl lg:text-2xl ${
+            className={`focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-xl font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-2xl lg:text-3xl dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
               highlightedField === 'name'
-                ? 'border-amber-500 bg-amber-50/50 ring-4 ring-amber-400/80'
+                ? '-mx-2 rounded-t-lg border-amber-400 bg-amber-50/50 px-2'
                 : suggestions.suggestedName && suggestions.suggestedName !== name
-                  ? 'border-amber-300/80 bg-amber-50/40 pr-12'
-                  : 'border-slate-200/90 bg-slate-50/50'
+                  ? 'pr-10 sm:pr-12'
+                  : ''
             }`}
           />
           {suggestions.suggestedName && suggestions.suggestedName !== name && (

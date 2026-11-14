@@ -48,6 +48,7 @@ export function PageHeader({
           <div className="min-w-0 flex-1 space-y-1 sm:space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <h1
+                data-appearance-heading
                 className={cn(
                   'text-accent text-lg leading-tight font-bold tracking-tight sm:text-xl',
                   titleClassName,

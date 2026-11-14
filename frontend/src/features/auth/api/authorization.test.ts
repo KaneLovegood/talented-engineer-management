@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { canAccessDashboardPath, canRoleAccessDashboardPath } from '@/features/auth/authorization';
 
 describe('dashboard page authorization', () => {
+  it('allows every role to customize its own appearance without system permissions', () => {
+    for (const role of ['STUDENT', 'MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR']) {
+      expect(canAccessDashboardPath([role], '/dashboard/system-config/appearance', [])).toBe(true);
+      expect(canRoleAccessDashboardPath([role], '/dashboard/system-config/appearance')).toBe(true);
+    }
+    expect(canAccessDashboardPath(['STUDENT'], '/dashboard/system-config', [])).toBe(false);
+    expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/system-config')).toBe(false);
+    expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/system-config', [])).toBe(false);
+  });
   it('allows access based on userPermissions and restricts achievements to student only', () => {
     expect(
       canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', ['ACHIEVEMENT_READ']),
@@ -125,7 +134,7 @@ describe('dashboard page authorization', () => {
     ).toBe(true);
   });
 
-  it('routes the academic-management pages by their new program and account permissions', () => {
+  it('routes academic-management pages using their current granular permissions', () => {
     expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', ['USER_READ'])).toBe(
       true,
     );
@@ -139,10 +148,10 @@ describe('dashboard page authorization', () => {
     ).toBe(true);
     expect(
       canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments/majors', ['USER_READ']),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments/majors', ['MAJOR_READ']),
-    ).toBe(false);
+    ).toBe(true);
     expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', [])).toBe(false);
   });
 

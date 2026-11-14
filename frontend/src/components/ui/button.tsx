@@ -8,24 +8,26 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        'drive-primary': 'bg-accent text-accent-on hover:bg-accent-strong shadow-2xs',
+        'drive-primary':
+          'text-accent-on border-(--theme-button-border) bg-(--theme-button-bg) shadow-2xs hover:bg-(--theme-button-hover)',
         'drive-outline':
           'border-slate-300/80 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-100/80 hover:text-slate-900',
         'drive-outline-accent':
           'text-accent hover:text-accent-strong hover:bg-accent-soft hover:border-accent/40 dark:bg-drive-surface dark:hover:bg-drive-card active:bg-accent-soft/80 border-slate-300/80 bg-white shadow-2xs transition-all hover:shadow-xs',
         'drive-tonal': 'bg-accent-soft text-accent hover:bg-accent-soft/80 shadow-2xs',
         'drive-ghost': 'hover:text-accent text-slate-400 hover:bg-slate-100',
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        navy: 'bg-accent text-accent-on hover:bg-accent-strong',
+        default:
+          'bg-primary text-primary-foreground border-(--theme-button-border) hover:bg-(--theme-button-hover)',
+        navy: 'text-accent-on border-(--theme-button-border) bg-(--theme-button-bg) hover:bg-(--theme-button-hover)',
         outline:
           'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
         secondary:
-          'bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',
+          'bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground border-(--theme-secondary-border) hover:bg-[color-mix(in_oklch,var(--theme-secondary-hover),var(--theme-secondary-hover)_0%)]',
         ghost:
           'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
         destructive:
           'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
-        link: 'text-primary underline-offset-4 hover:underline',
+        link: 'text-(--theme-link) underline-offset-4 hover:underline',
       },
       size: {
         'pill-sm': 'h-9 gap-1.5 px-4 text-xs font-semibold',

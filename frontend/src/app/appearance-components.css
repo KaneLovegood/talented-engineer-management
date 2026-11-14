@@ -1,0 +1,49 @@
+/* Component-level overrides: manual button edits never recolor navigation or headings. */
+:root {
+  --theme-button-bg: var(--color-accent);
+  --theme-button-hover: var(--color-accent-strong);
+  --theme-button-border: var(--color-accent);
+  --theme-secondary-hover: var(--color-secondary-custom);
+  --theme-secondary-border: var(--color-secondary-custom);
+  --theme-sidebar-bg: var(--color-surface);
+  --theme-sidebar-text: var(--color-fg-muted);
+  --theme-sidebar-heading: var(--color-accent);
+  --theme-sidebar-active-bg: var(--color-accent-soft);
+  --theme-sidebar-active-text: var(--color-accent);
+  --theme-sidebar-hover: var(--color-surface-2);
+  --theme-heading: var(--color-accent);
+  --theme-link: var(--color-accent);
+}
+[data-appearance-sidebar] {
+  --color-accent: var(--theme-sidebar-active-text);
+  --color-accent-soft: var(--theme-sidebar-active-bg);
+  --color-surface: var(--theme-sidebar-bg);
+  --color-fg: var(--theme-sidebar-text);
+  --color-fg-muted: var(--theme-sidebar-text);
+  --color-fg-subtle: var(--theme-sidebar-text);
+  background-color: var(--theme-sidebar-bg) !important;
+}
+:is([data-appearance-sidebar] nav, nav[data-appearance-sidebar]) :is(a, button):hover {
+  background-color: var(--theme-sidebar-hover) !important;
+}
+[data-appearance-sidebar] [data-sidebar-heading] {
+  color: var(--theme-sidebar-heading) !important;
+}
+[data-appearance-heading] {
+  color: var(--theme-heading);
+}
+:is(button, a, [role='button'])[class~='bg-accent'] {
+  background-color: var(--theme-button-bg) !important;
+  border-color: var(--theme-button-border);
+}
+:is(button, a, [role='button'])[class~='bg-accent']:hover {
+  background-color: var(--theme-button-hover) !important;
+}
+a[class~='text-accent']:not([data-appearance-sidebar] a):not([data-slot='button']) {
+  color: var(--theme-link);
+}
+
+[data-appearance-sidebar] a[aria-current='page'],
+[data-appearance-sidebar] a[aria-current='page'] svg {
+  color: var(--theme-sidebar-active-text) !important;
+}

@@ -70,7 +70,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
             type="button"
             onClick={() => handleSort('name')}
             title={getSortTooltip('name', 'tên chương trình', sortField, sortDirection)}
-            className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
           >
             <span>Tên chương trình</span>
             {renderSortIndicator('name')}
@@ -82,7 +82,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
             type="button"
             onClick={() => handleSort('major')}
             title={getSortTooltip('major', 'ngành đào tạo', sortField, sortDirection)}
-            className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
           >
             <span>Ngành & Khoa</span>
             {renderSortIndicator('major')}
@@ -94,15 +94,15 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
             type="button"
             onClick={() => handleSort('cohort')}
             title={getSortTooltip('cohort', 'khóa đào tạo', sortField, sortDirection)}
-            className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+            className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
           >
-            <span>Khóa & Năm</span>
+            <span>Khóa</span>
             {renderSortIndicator('cohort')}
           </button>
         </div>
 
         <div role="columnheader" className="flex items-center justify-end pr-1">
-          <span className="text-xs font-semibold opacity-90 sm:text-sm">Thao tác</span>
+          <span className="sr-only">Thao tác</span>
         </div>
       </div>
 
@@ -179,7 +179,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                     </SimpleTooltip>
 
                     <SimpleTooltip content={`Mã chương trình: ${program.code}`}>
-                      <div className="truncate font-mono text-xs text-slate-500 dark:text-neutral-400">
+                      <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
                         {program.code}
                       </div>
                     </SimpleTooltip>
@@ -202,7 +202,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                   }
                 >
                   <div className="inline-block max-w-full">
-                    <div className="truncate text-xs font-semibold text-slate-900 dark:text-neutral-100">
+                    <div className="truncate text-xs font-semibold text-slate-900 sm:text-sm dark:text-neutral-100">
                       {program.majorName}
                     </div>
                     <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
@@ -212,20 +212,20 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                 </SimpleTooltip>
               </div>
 
-              {/* Cột 3: Khóa & Năm (kèm tooltip chuẩn Google Drive, tuân thủ font-size cấu hình giao diện) */}
+              {/* Cột 3: Khóa (hiện 1 dòng: Khóa - Năm; kèm tooltip chuẩn Google Drive) */}
               <div role="cell" className="min-w-0">
                 <SimpleTooltip
                   side="top"
                   align="start"
                   content={`Khóa ${cohortLabel}${program.entryYear ? ` • Năm tuyển sinh: ${program.entryYear}` : ''}`}
                 >
-                  <div className="inline-block">
-                    <span className="text-xs font-bold text-slate-900 dark:text-neutral-100">
+                  <div className="inline-flex items-center whitespace-nowrap">
+                    <span className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-neutral-100">
                       {cohortLabel}
                     </span>
                     {program.entryYear && (
-                      <span className="ml-1.5 text-xs font-medium text-slate-500 dark:text-neutral-400">
-                        • {program.entryYear}
+                      <span className="ml-1.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                        - {program.entryYear}
                       </span>
                     )}
                   </div>

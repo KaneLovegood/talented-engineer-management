@@ -3,6 +3,19 @@ import type { CSSProperties } from 'react';
 import type { AppearanceTheme } from '../types/appearance-theme.types';
 
 export const DEFAULT_APPEARANCE_THEME: AppearanceTheme = {
+  buttonBackground: '#0B57D0',
+  buttonHover: '#0842A0',
+  buttonBorder: '#0B57D0',
+  secondaryHover: '#444746',
+  secondaryBorder: '#444746',
+  sidebarBackground: '#FFFFFF',
+  sidebarText: '#444746',
+  sidebarHeading: '#0B57D0',
+  sidebarActiveBackground: '#D3E3FD',
+  sidebarActiveText: '#0B57D0',
+  sidebarHover: '#F0F4F9',
+  headingColor: '#0B57D0',
+  linkColor: '#0B57D0',
   fontFamily: 'Be Vietnam Pro',
   baseFontSize: 16,
   primary: '#0B57D0',
@@ -34,7 +47,51 @@ export const DEFAULT_APPEARANCE_THEME: AppearanceTheme = {
   toastErrorBorder: '#F0B7B2',
 };
 
+/** Materialize component colors once; subsequent edits never derive other components. */
+export function componentColors(
+  theme: Pick<
+    AppearanceTheme,
+    | 'primary'
+    | 'primaryHover'
+    | 'primarySoft'
+    | 'secondary'
+    | 'surface'
+    | 'textMuted'
+    | 'surfaceMuted'
+  >,
+) {
+  return {
+    buttonBackground: theme.primary,
+    buttonHover: theme.primaryHover,
+    buttonBorder: theme.primary,
+    secondaryHover: theme.secondary,
+    secondaryBorder: theme.secondary,
+    sidebarBackground: theme.surface,
+    sidebarText: theme.textMuted,
+    sidebarHeading: theme.primary,
+    sidebarActiveBackground: theme.primarySoft,
+    sidebarActiveText: theme.primary,
+    sidebarHover: theme.surfaceMuted,
+    headingColor: theme.primary,
+    linkColor: theme.primary,
+  };
+}
+
 const CSS_VARIABLES: Record<keyof AppearanceTheme, string> = {
+  buttonBackground: '--theme-button-bg',
+  buttonHover: '--theme-button-hover',
+  buttonBorder: '--theme-button-border',
+  secondaryHover: '--theme-secondary-hover',
+  secondaryBorder: '--theme-secondary-border',
+  sidebarBackground: '--theme-sidebar-bg',
+  sidebarText: '--theme-sidebar-text',
+  sidebarHeading: '--theme-sidebar-heading',
+  sidebarActiveBackground: '--theme-sidebar-active-bg',
+  sidebarActiveText: '--theme-sidebar-active-text',
+  sidebarHover: '--theme-sidebar-hover',
+  headingColor: '--theme-heading',
+  linkColor: '--theme-link',
+
   fontFamily: '--theme-font-family',
   baseFontSize: '--theme-base-font-size',
   primary: '--color-accent',
@@ -68,24 +125,20 @@ const CSS_VARIABLES: Record<keyof AppearanceTheme, string> = {
 
 export function normalizeAppearanceTheme(value?: Partial<AppearanceTheme> | null): AppearanceTheme {
   const normalized = { ...DEFAULT_APPEARANCE_THEME, ...(value ?? {}) };
-  if (normalized.background.toUpperCase() === '#F7F9FC') {
-    normalized.background = '#FFFFFF';
-  }
-  if (
-    normalized.background.toUpperCase() === '#FFFFFF' &&
-    (normalized.tableHeader.toUpperCase() === '#002B6B' ||
-      normalized.tableHeader.toUpperCase() === '#0B57D0' ||
-      normalized.tableHeader.toUpperCase() === '#F0F4F9' ||
-      normalized.tableHeader.toUpperCase() === '#E8F0FE')
-  ) {
-    normalized.tableHeader = '#D3E3FD';
-    normalized.tableHeaderText = '#041E49';
-  }
-  if (normalized.primary.toUpperCase() === '#002B6B') {
-    normalized.primary = '#0B57D0';
-    normalized.primaryHover = '#0842A0';
-    normalized.primarySoft = '#D3E3FD';
-  }
+  const migrated = { ...componentColors(normalized), ...value };
+  normalized.buttonBackground = migrated.buttonBackground;
+  normalized.buttonHover = migrated.buttonHover;
+  normalized.buttonBorder = migrated.buttonBorder;
+  normalized.secondaryHover = migrated.secondaryHover;
+  normalized.secondaryBorder = migrated.secondaryBorder;
+  normalized.sidebarBackground = migrated.sidebarBackground;
+  normalized.sidebarText = migrated.sidebarText;
+  normalized.sidebarHeading = migrated.sidebarHeading;
+  normalized.sidebarActiveBackground = migrated.sidebarActiveBackground;
+  normalized.sidebarActiveText = migrated.sidebarActiveText;
+  normalized.sidebarHover = migrated.sidebarHover;
+  normalized.headingColor = migrated.headingColor;
+  normalized.linkColor = migrated.linkColor;
   return normalized;
 }
 
@@ -126,17 +179,97 @@ function fontFamilyCss(fontFamily: AppearanceTheme['fontFamily']) {
   return `'${fontFamily.replaceAll("'", '')}', sans-serif`;
 }
 
+const FONT_FAMILY_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u;
+
+export interface GoogleFontSearchResult {
+  family: string;
+  href: string;
+}
+
+export function toTitleCaseFontName(fontFamily: string): string {
+  return fontFamily
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\b\p{L}/gu, (char) => char.toUpperCase());
+}
+
+async function tryFetchGoogleFontCss(
+  candidate: string,
+  withWeights: boolean,
+  signal?: AbortSignal,
+): Promise<GoogleFontSearchResult | null> {
+  const familyParam = withWeights ? `${candidate}:wght@400;500;600;700` : candidate;
+  const params = new URLSearchParams({ family: familyParam, display: 'swap' });
+  const href = `https://fonts.googleapis.com/css2?${params.toString()}`;
+
+  try {
+    const response = await fetch(href, { signal });
+    if (!response.ok) {
+      return null;
+    }
+    const css = await response.text();
+    if (!css.includes('@font-face')) {
+      return null;
+    }
+    const canonicalFamily = css.match(/font-family:\s*['"]([^'"]+)['"]/i)?.[1] ?? candidate;
+    return { family: canonicalFamily, href };
+  } catch (error) {
+    if (signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+      throw error;
+    }
+    return null;
+  }
+}
+
+export async function searchGoogleFontFamily(
+  query: string,
+  signal?: AbortSignal,
+): Promise<GoogleFontSearchResult | null> {
+  const normalized = query.trim().replace(/\s+/g, ' ');
+  if (!normalized || normalized.length > 80 || !FONT_FAMILY_PATTERN.test(normalized)) {
+    return null;
+  }
+
+  const candidates = Array.from(new Set([normalized, toTitleCaseFontName(normalized)]));
+
+  for (const candidate of candidates) {
+    const withWeights = await tryFetchGoogleFontCss(candidate, true, signal);
+    if (withWeights) {
+      return withWeights;
+    }
+    const basic = await tryFetchGoogleFontCss(candidate, false, signal);
+    if (basic) {
+      return basic;
+    }
+  }
+
+  return null;
+}
+
+export const SYSTEM_FONTS = new Set([
+  'be vietnam pro',
+  'arial',
+  'georgia',
+  'times new roman',
+  'tahoma',
+  'verdana',
+  'courier new',
+  'trebuchet ms',
+  'impact',
+  'comic sans ms',
+  'system-ui',
+]);
+
+export function isSystemFont(fontFamily: string): boolean {
+  return SYSTEM_FONTS.has(fontFamily.trim().toLowerCase());
+}
+
 export async function loadGoogleFontFamily(fontFamily: string): Promise<void> {
   const normalized = fontFamily.trim();
-  if (
-    !normalized ||
-    normalized.length > 80 ||
-    !/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(normalized)
-  ) {
+  if (!normalized || normalized.length > 80 || !FONT_FAMILY_PATTERN.test(normalized)) {
     throw new Error('Tên font không hợp lệ.');
   }
-  const systemFonts = new Set(['Be Vietnam Pro', 'Arial', 'Georgia', 'system-ui']);
-  if (systemFonts.has(normalized)) {
+  if (isSystemFont(normalized)) {
     return;
   }
 
@@ -147,34 +280,24 @@ export async function loadGoogleFontFamily(fontFamily: string): Promise<void> {
     return;
   }
 
-  // Ưu tiên tải các trọng số thông dụng (400, 500, 600, 700)
-  const paramsWithWeights = new URLSearchParams({
-    family: `${normalized}:wght@400;500;600;700`,
-    display: 'swap',
-  });
-  let href = `https://fonts.googleapis.com/css2?${paramsWithWeights.toString()}`;
-  let response: Response | null = await fetch(href).catch(() => null);
-  let css = response?.ok ? await response.text() : '';
-
-  // Fallback nếu font không có danh sách trọng số trên
-  if (!response?.ok || !css.includes('@font-face')) {
-    const paramsBasic = new URLSearchParams({ family: normalized, display: 'swap' });
-    href = `https://fonts.googleapis.com/css2?${paramsBasic.toString()}`;
-    response = await fetch(href).catch(() => null);
-    css = response?.ok ? await response.text() : '';
-  }
-
-  if (!response?.ok || !css.includes('@font-face')) {
+  const found = await searchGoogleFontFamily(normalized);
+  if (!found) {
     throw new Error('Không tìm thấy font này trên Google Fonts.');
   }
 
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  link.dataset.googleFont = normalized;
-  document.head.append(link);
+  const existingCanonical = document.querySelector<HTMLLinkElement>(
+    `link[data-google-font="${CSS.escape(found.family)}"]`,
+  );
+  if (!existingCanonical) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = found.href;
+    link.dataset.googleFont = found.family;
+    document.head.append(link);
+  }
+
   try {
-    await document.fonts.load(`16px "${normalized}"`);
+    await document.fonts.load(`16px "${found.family}"`);
   } catch {
     // Không chặn nếu trình duyệt load font bất đồng bộ
   }
@@ -201,7 +324,7 @@ export function applyAppearanceTheme(theme?: Partial<AppearanceTheme> | null) {
   document.documentElement.classList.toggle('dark', isDark);
   document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
 
-  if (!['Be Vietnam Pro', 'Arial', 'Georgia', 'system-ui'].includes(normalized.fontFamily)) {
+  if (!isSystemFont(normalized.fontFamily)) {
     void loadGoogleFontFamily(normalized.fontFamily).catch(() => undefined);
   }
 }

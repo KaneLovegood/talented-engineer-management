@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 
+import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
 import {
   admissionCycleErrorMessage,
   deleteAdmissionCycle,
@@ -171,7 +172,7 @@ export function useAdmissionCyclesView() {
 
   const [sortField, setSortField] = useState<CycleSortField>('deadline');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [viewMode, setViewMode] = usePersistentViewMode('kstn_view_mode_admission_cycles', 'list');
 
   const handleSort = (field: CycleSortField) => {
     if (sortField === field) {

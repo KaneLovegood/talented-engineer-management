@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Building2, HardDrive, Info, RotateCcw, Save, Server } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
@@ -13,7 +13,6 @@ import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
 import { getAdminSystemConfig, updateSystemConfig } from '../api/system-config.api';
-import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { type SystemConfig } from '../types/system-config.types';
 import { GuideTab } from './tabs/guide-tab';
 import { IdentityTab } from './tabs/identity-tab';
@@ -71,33 +70,24 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const [formState, setFormState] = useState<SystemConfig>(initialConfig);
   const [baseline, setBaseline] = useState<SystemConfig>(initialConfig);
   const [smtpPasswordDraft, setSmtpPasswordDraft] = useState('');
-  const persistedAppearanceRef = useRef(initialConfig.appearance);
 
   const isDirty =
     JSON.stringify(formState) !== JSON.stringify(baseline) || smtpPasswordDraft.trim().length > 0;
 
   useEffect(() => {
     if (!isDirty && initialConfig) {
-      persistedAppearanceRef.current = initialConfig.appearance;
       setBaseline(initialConfig);
       setFormState(initialConfig);
     }
   }, [initialConfig, isDirty]);
 
-  useEffect(() => {
-    applyAppearanceTheme(formState.appearance);
-  }, [formState.appearance]);
-
-  useEffect(() => () => applyAppearanceTheme(persistedAppearanceRef.current), []);
-
   const updateMutation = useMutation({
-    mutationFn: (data: Partial<SystemConfig>) =>
+    mutationFn: ({ appearance: _appearance, ...data }: Partial<SystemConfig>) =>
       updateSystemConfig({
         ...data,
         ...(smtpPasswordDraft.trim() ? { smtpPassword: smtpPasswordDraft } : {}),
       }),
     onSuccess: (updated) => {
-      persistedAppearanceRef.current = updated.appearance;
       setSmtpPasswordDraft('');
       setFormState(updated);
       setBaseline(updated);

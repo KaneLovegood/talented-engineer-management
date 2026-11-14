@@ -55,12 +55,13 @@ const studentNavigationItems: NavigationItem[] = [
   { href: '/dashboard/applications', icon: FileUser, label: 'Hồ sơ xét tuyển' },
   { href: '/dashboard/achievements', icon: FileBadge, label: 'Quản lý thành tích cá nhân' },
   { href: '/dashboard/my-class', icon: UsersRound, label: 'Lớp của tôi' },
+  { href: '/dashboard/system-config/appearance', icon: Palette, label: 'Tùy chỉnh giao diện' },
 ];
 
 const staffNavigationGroups: NavigationGroup[] = [
   {
     id: 'programs',
-    label: 'CHƯƠNG TRÌNH & ĐÀO TẠO',
+    label: 'CHƯƠNG TRÌNH',
     icon: GraduationCap,
     items: [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
@@ -238,12 +239,13 @@ export function DashboardSidebar({
         })
         .filter((item): item is NavigationItem => item !== null),
     }))
-    .filter((group) => group.items.length > 0);
+    .filter((group) => !isStudent && group.items.length > 0);
 
   return (
     <>
       {/* Desktop Sidebar - Google Drive Material 3 Expressive Style */}
       <aside
+        data-appearance-sidebar
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         style={{ fontFamily: 'var(--theme-font-family)' }}
@@ -392,6 +394,7 @@ export function DashboardSidebar({
 
         {/* Drawer Panel */}
         <div
+          data-appearance-sidebar
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng hệ thống"

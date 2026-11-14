@@ -1,7 +1,7 @@
 'use client';
 
-import { ChevronDown, Moon, RotateCcw, SlidersHorizontal, Sun } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronDown, Moon, RotateCcw, Save, SlidersHorizontal, Sun } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
@@ -17,13 +17,30 @@ import { DEFAULT_APPEARANCE_THEME, loadGoogleFontFamily } from '../../lib/appear
 import type { AppearanceTheme } from '../../types/appearance-theme.types';
 import {
   COLOR_SECTIONS,
-  ColorFieldRow,
+  type ColorKey,
+  type ColorSectionConfig,
+  type ColorSectionId,
   ResetButton,
   TOAST_FIELDS,
 } from './appearance-color-fields';
 import { AppearanceFontSection } from './appearance-font-section';
-import type { ToastMode } from './appearance-preview';
+import { InteractiveColorPreview, type ToastMode } from './appearance-preview';
 import { AppearanceQuickPalette } from './appearance-quick-palette';
+
+const TOAST_MODE_OPTIONS: ReadonlyArray<{ label: string; value: ToastMode }> = [
+  { value: 'success', label: 'Thành công' },
+  { value: 'info', label: 'Thông tin' },
+  { value: 'warning', label: 'Cảnh báo' },
+  { value: 'error', label: 'Lỗi' },
+];
+
+const ALL_TOAST_KEYS: ColorKey[] = Object.values(TOAST_FIELDS)
+  .flat()
+  .map((field) => field.key);
+
+function getSectionKeys(section: ColorSectionConfig): ColorKey[] {
+  return section.id === 'toast' ? ALL_TOAST_KEYS : section.fields.map((field) => field.key);
+}
 
 const FONT_SIZES = [
   { size: 12, label: 'Nhỏ' },
@@ -42,7 +59,7 @@ export function AppearanceTab({
   onChange,
 }: {
   theme: AppearanceTheme;
-  onChange: (theme: AppearanceTheme) => void;
+  onChange: (theme: AppearanceTheme, replaceColors?: boolean) => void;
 }) {
   const [toastMode, setToastMode] = useState<ToastMode>('success');
   const [fontFamilyInput, setFontFamilyInput] = useState(theme.fontFamily);
@@ -51,21 +68,45 @@ export function AppearanceTab({
   const [isLoadingFont, setIsLoadingFont] = useState(false);
   const [isPaletteExpanded, setIsPaletteExpanded] = useState(true);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [draftTheme, setDraftTheme] = useState(theme);
+  const [prevTheme, setPrevTheme] = useState(theme);
+  const [savedSectionId, setSavedSectionId] = useState<ColorSectionId | null>(null);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   if (theme.fontFamily !== prevThemeFont) {
     setPrevThemeFont(theme.fontFamily);
     setFontFamilyInput(theme.fontFamily);
   }
 
+  if (theme !== prevTheme) {
+    const nextDraft = { ...draftTheme };
+    (Object.keys(theme) as Array<keyof AppearanceTheme>).forEach((key) => {
+      if (theme[key] !== prevTheme[key]) {
+        (nextDraft as Record<keyof AppearanceTheme, unknown>)[key] = theme[key];
+      }
+    });
+    setPrevTheme(theme);
+    setDraftTheme(nextDraft);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) {
+        clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
+
   const currentMode: PaletteMode = detectPaletteMode(theme);
   const activePresetId = detectActivePresetId(theme, currentMode);
   const isCustomActive = activePresetId === null;
 
-  const colorSections = [
+  const colorSections: ColorSectionConfig[] = [
     ...COLOR_SECTIONS,
     {
-      title: 'Toast',
-      description: 'Màu thông báo theo loại được chọn.',
+      id: 'toast',
+      title: 'Thông báo (Toast)',
+      description: 'Nhấp vào màu ở các mũi tên chỉ nền, chữ hoặc viền để mở bộ chọn màu.',
       fields: TOAST_FIELDS[toastMode],
     },
   ];
@@ -78,22 +119,25 @@ export function AppearanceTab({
     if (mode === currentMode) {
       return;
     }
-    if (isCustomActive) {
-      onChange(buildThemeFromSeed(theme.primary, mode, theme));
-    } else {
-      onChange(applyChromePreset(activePresetId ?? 'chrome-blue', mode, theme));
-    }
+    const next = isCustomActive
+      ? buildThemeFromSeed(theme.primary, mode, theme)
+      : applyChromePreset(activePresetId ?? 'chrome-blue', mode, theme);
+    setDraftTheme(next);
+    onChange(next, true);
   };
 
-  const resetColors = () =>
-    onChange({
+  const resetColors = () => {
+    const next = {
       ...theme,
       ...Object.fromEntries(
         (Object.keys(DEFAULT_APPEARANCE_THEME) as Array<keyof AppearanceTheme>)
           .filter((k) => k !== 'fontFamily' && k !== 'baseFontSize')
           .map((k) => [k, DEFAULT_APPEARANCE_THEME[k]]),
       ),
-    });
+    };
+    setDraftTheme(next);
+    onChange(next, true);
+  };
 
   const resetTypography = () =>
     onChange({
@@ -131,35 +175,35 @@ export function AppearanceTab({
           <div className="space-y-1">
             <h2 className="text-fg text-base font-semibold">Chế độ giao diện</h2>
             <p className="text-fg-muted text-sm">
-              Tùy chỉnh tông màu Sáng hoặc Tối cho toàn bộ hệ thống
+              Phối lại màu cho tất cả thành phần trong giao diện cá nhân
             </p>
           </div>
-          <div className="border-line bg-surface-2 inline-flex items-center gap-1 rounded-full border p-1">
+          <div className="border-line bg-surface-2 inline-flex items-center gap-1 self-start rounded-full border p-1">
             <button
               type="button"
               onClick={() => handleModeSwitch('light')}
               aria-pressed={currentMode === 'light'}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
+              className={`inline-flex min-w-[84px] cursor-pointer items-center justify-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                 currentMode === 'light'
                   ? 'bg-surface text-accent shadow-xs'
                   : 'text-fg-muted hover:text-fg'
               }`}
             >
-              <Sun className="size-4" />
-              Sáng
+              <Sun className="size-4 shrink-0" />
+              <span>Sáng</span>
             </button>
             <button
               type="button"
               onClick={() => handleModeSwitch('dark')}
               aria-pressed={currentMode === 'dark'}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
+              className={`inline-flex min-w-[84px] cursor-pointer items-center justify-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                 currentMode === 'dark'
                   ? 'bg-surface text-accent shadow-xs'
                   : 'text-fg-muted hover:text-fg'
               }`}
             >
-              <Moon className="size-4" />
-              Tối
+              <Moon className="size-4 shrink-0" />
+              <span>Tối</span>
             </button>
           </div>
         </div>
@@ -182,9 +226,10 @@ export function AppearanceTab({
               <Button
                 type="button"
                 variant="outline"
+                shape="pill"
                 size="sm"
                 onClick={resetColors}
-                className="rounded-full text-xs font-medium"
+                className="rounded-full px-3.5 text-xs font-medium"
               >
                 <RotateCcw className="size-3.5" />
                 Đặt lại về mặc định
@@ -192,9 +237,10 @@ export function AppearanceTab({
               <Button
                 type="button"
                 variant="ghost"
+                shape="pill"
                 size="sm"
                 onClick={() => setIsPaletteExpanded((v) => !v)}
-                className="rounded-full text-xs"
+                className="rounded-full px-3.5 text-xs"
                 aria-expanded={isPaletteExpanded}
               >
                 {isPaletteExpanded ? 'Thu gọn' : 'Tùy chỉnh màu'}
@@ -207,78 +253,148 @@ export function AppearanceTab({
 
           {isPaletteExpanded && (
             <div className="border-line/60 bg-surface-2/40 mt-3 rounded-xl border p-4 sm:p-5">
-              <AppearanceQuickPalette theme={theme} onChange={onChange} />
+              <AppearanceQuickPalette
+                theme={theme}
+                onChange={(next) => {
+                  setDraftTheme(next);
+                  onChange(next, true);
+                }}
+              />
 
-              <div className="border-line/60 mt-4 border-t pt-3">
+              <div className="border-line/60 mt-4 flex border-t pt-3">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
+                  shape="pill"
                   size="sm"
                   aria-expanded={isAdvancedOpen}
                   aria-controls="appearance-advanced-colors"
                   onClick={() => setIsAdvancedOpen((open) => !open)}
-                  className="text-fg-muted hover:text-fg gap-1.5 rounded-lg text-xs"
+                  className="border-accent/40 text-accent hover:bg-accent-soft/50 hover:text-accent w-fit max-w-full gap-1.5 self-start rounded-full px-3.5 text-xs font-semibold"
                 >
-                  <SlidersHorizontal className="size-3.5" />
-                  Điều chỉnh chuyên sâu từng mã màu
+                  <SlidersHorizontal className="size-3.5 shrink-0" />
+                  <span className="sm:hidden">Tùy chỉnh chuyên sâu</span>
+                  <span className="hidden sm:inline">Điều chỉnh chuyên sâu theo thành phần</span>
                   <ChevronDown
-                    className={`size-3.5 transition-transform ${isAdvancedOpen ? 'rotate-180' : ''}`}
+                    className={`size-3.5 shrink-0 transition-transform ${isAdvancedOpen ? 'rotate-180' : ''}`}
                   />
                 </Button>
 
                 {isAdvancedOpen && (
                   <div id="appearance-advanced-colors" className="mt-4 grid gap-4">
-                    {colorSections.map((section) => (
-                      <section
-                        key={section.title}
-                        className="border-line bg-surface rounded-xl border p-4 shadow-2xs"
-                      >
-                        <div className="border-line flex items-center justify-between gap-2 border-b pb-3">
-                          {section.title === 'Toast' ? (
-                            <div className="flex min-w-0 items-center gap-3">
-                              <h3 className="text-fg text-sm font-semibold">Thông báo</h3>
-                              <select
-                                aria-label="Loại thông báo"
-                                value={toastMode}
-                                onChange={(e) => setToastMode(e.target.value as ToastMode)}
-                                className="border-line bg-surface h-8 rounded-md border px-2 text-xs outline-none"
-                              >
-                                <option value="success">Thành công</option>
-                                <option value="info">Thông tin</option>
-                                <option value="warning">Cảnh báo</option>
-                                <option value="error">Lỗi</option>
-                              </select>
+                    {colorSections.map((section) => {
+                      const sectionKeys = getSectionKeys(section);
+                      const hasChanges = sectionKeys.some(
+                        (key) => draftTheme[key].toUpperCase() !== theme[key].toUpperCase(),
+                      );
+                      const isSaved = savedSectionId === section.id && !hasChanges;
+                      let saveVariant: 'drive-primary' | 'drive-tonal' | 'outline' = 'outline';
+                      if (hasChanges) {
+                        saveVariant = 'drive-primary';
+                      } else if (isSaved) {
+                        saveVariant = 'drive-tonal';
+                      }
+
+                      const handleSaveSection = () => {
+                        const patch = Object.fromEntries(
+                          sectionKeys.map((key) => [key, draftTheme[key]]),
+                        ) as Partial<AppearanceTheme>;
+                        onChange({ ...theme, ...patch });
+                        setSavedSectionId(section.id);
+                        if (savedTimerRef.current) {
+                          clearTimeout(savedTimerRef.current);
+                        }
+                        savedTimerRef.current = setTimeout(() => setSavedSectionId(null), 1500);
+                      };
+
+                      const handleResetSection = () => {
+                        const defaultPatch = Object.fromEntries(
+                          sectionKeys.map((key) => [key, DEFAULT_APPEARANCE_THEME[key]]),
+                        ) as Partial<AppearanceTheme>;
+                        setDraftTheme((prev) => ({ ...prev, ...defaultPatch }));
+                        onChange({ ...theme, ...defaultPatch });
+                        if (savedSectionId === section.id) {
+                          setSavedSectionId(null);
+                        }
+                      };
+
+                      return (
+                        <section
+                          key={section.id}
+                          className="border-line bg-surface rounded-xl border p-4 shadow-2xs sm:p-5"
+                        >
+                          <div className="border-line flex flex-wrap items-start justify-between gap-3 border-b pb-3">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <h3 className="text-fg text-sm font-semibold">{section.title}</h3>
+                                {section.id === 'toast' && (
+                                  <div
+                                    role="group"
+                                    aria-label="Loại thông báo"
+                                    className="border-line bg-surface-2 inline-flex flex-wrap items-center gap-0.5 rounded-full border p-0.5"
+                                  >
+                                    {TOAST_MODE_OPTIONS.map((option) => {
+                                      const active = toastMode === option.value;
+                                      return (
+                                        <button
+                                          key={option.value}
+                                          type="button"
+                                          aria-pressed={active}
+                                          onClick={() => setToastMode(option.value)}
+                                          className={`cursor-pointer rounded-full px-2.5 py-1 text-xs transition-all ${
+                                            active
+                                              ? 'bg-surface text-accent font-semibold shadow-2xs'
+                                              : 'text-fg-muted hover:text-fg'
+                                          }`}
+                                        >
+                                          {option.label}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                              <p className="text-fg-muted text-xs">{section.description}</p>
                             </div>
-                          ) : (
-                            <h3 className="text-fg text-sm font-semibold">{section.title}</h3>
-                          )}
-                          <ResetButton
-                            label="Đặt lại"
-                            onClick={() =>
-                              onChange({
-                                ...theme,
-                                ...Object.fromEntries(
-                                  section.fields.map(({ key }) => [
-                                    key,
-                                    DEFAULT_APPEARANCE_THEME[key],
-                                  ]),
-                                ),
-                              })
+
+                            <div className="flex shrink-0 items-center gap-2">
+                              <ResetButton label="Đặt lại" onClick={handleResetSection} />
+                              <Button
+                                type="button"
+                                variant={saveVariant}
+                                shape="pill"
+                                size="sm"
+                                disabled={!hasChanges && !isSaved}
+                                onClick={handleSaveSection}
+                                className="gap-1.5 rounded-full px-3.5"
+                              >
+                                {isSaved ? (
+                                  <>
+                                    <Check aria-hidden="true" className="size-3.5" />
+                                    Đã lưu
+                                  </>
+                                ) : (
+                                  <>
+                                    <Save aria-hidden="true" className="size-3.5" />
+                                    Lưu
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+
+                          <InteractiveColorPreview
+                            sectionId={section.id}
+                            theme={draftTheme}
+                            toastMode={toastMode}
+                            fields={section.fields}
+                            onChangeColor={(key, val) =>
+                              setDraftTheme((prev) => ({ ...prev, [key]: val }))
                             }
                           />
-                        </div>
-                        <div className="divide-line/60 divide-y">
-                          {section.fields.map((field) => (
-                            <ColorFieldRow
-                              key={field.key}
-                              field={field}
-                              value={theme[field.key]}
-                              onChange={(val) => update(field.key, val)}
-                            />
-                          ))}
-                        </div>
-                      </section>
-                    ))}
+                        </section>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -286,7 +402,7 @@ export function AppearanceTab({
           )}
         </div>
 
-        {/* ROW 3: Font chữ hệ thống (Standard Fonts & Custom Google Font) */}
+        {/* ROW 3: Font chữ (Standard Fonts & Custom Google Font) */}
         <AppearanceFontSection
           theme={theme}
           fontFamilyInput={fontFamilyInput}
@@ -338,7 +454,7 @@ export function AppearanceTab({
                     type="button"
                     onClick={() => update('baseFontSize', size)}
                     aria-pressed={isActive}
-                    className={`flex cursor-pointer flex-col items-center justify-center rounded-lg p-1.5 transition-all ${
+                    className={`flex cursor-pointer flex-col items-center justify-center rounded-full px-2 py-1.5 transition-all ${
                       isActive
                         ? 'bg-accent-soft text-accent ring-accent/30 font-semibold ring-1'
                         : 'text-fg-muted hover:bg-surface hover:text-fg'

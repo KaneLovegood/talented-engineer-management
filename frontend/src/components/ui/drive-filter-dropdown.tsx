@@ -34,7 +34,7 @@ export function DriveFilterDropdown({
   allLabel = 'Tất cả',
   className,
   displayValue,
-  icon: CategoryIcon,
+  icon: _CategoryIcon,
   label,
   onSelect,
   options,
@@ -43,7 +43,6 @@ export function DriveFilterDropdown({
   const isFiltered = value !== 'ALL';
   const selectedOption = options.find((opt) => opt.code === value);
   const triggerText = isFiltered ? (selectedOption?.name ?? displayValue ?? value) : label;
-  const TriggerIcon = (isFiltered ? selectedOption?.icon : undefined) ?? CategoryIcon;
 
   return (
     <DropdownMenu>
@@ -58,16 +57,6 @@ export function DriveFilterDropdown({
           className,
         )}
       >
-        {TriggerIcon && (
-          <TriggerIcon
-            className={cn(
-              'size-3.5 shrink-0',
-              isFiltered && selectedOption?.iconClassName
-                ? selectedOption.iconClassName
-                : 'opacity-70',
-            )}
-          />
-        )}
         <span className="max-w-[150px] truncate sm:max-w-[180px]">{triggerText}</span>
         {isFiltered ? (
           <span
@@ -108,10 +97,7 @@ export function DriveFilterDropdown({
               : 'text-slate-800 hover:bg-slate-100 dark:text-neutral-200 dark:hover:bg-neutral-800',
           )}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            {CategoryIcon && <CategoryIcon className="size-4.5 shrink-0 text-slate-400" />}
-            <span className="truncate">{allLabel}</span>
-          </div>
+          <span className="min-w-0 truncate">{allLabel}</span>
           {!isFiltered && <Check className="text-accent size-4 shrink-0" />}
         </DropdownMenuItem>
 
@@ -121,7 +107,6 @@ export function DriveFilterDropdown({
 
         {options.map((opt) => {
           const isSelected = value === opt.code;
-          const ItemIcon = opt.icon ?? CategoryIcon;
           return (
             <DropdownMenuItem
               key={opt.code}
@@ -133,14 +118,7 @@ export function DriveFilterDropdown({
                   : 'text-slate-800 hover:bg-slate-100 dark:text-neutral-200 dark:hover:bg-neutral-800',
               )}
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                {ItemIcon && (
-                  <ItemIcon
-                    className={cn('size-4.5 shrink-0', opt.iconClassName ?? 'text-slate-500')}
-                  />
-                )}
-                <span className="truncate">{opt.name}</span>
-              </div>
+              <span className="min-w-0 truncate">{opt.name}</span>
               {isSelected && <Check className="text-accent size-4 shrink-0" />}
             </DropdownMenuItem>
           );

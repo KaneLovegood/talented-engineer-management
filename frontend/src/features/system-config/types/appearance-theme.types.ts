@@ -1,4 +1,18 @@
 export interface AppearanceTheme {
+  buttonBackground: string;
+  buttonHover: string;
+  buttonBorder: string;
+  secondaryHover: string;
+  secondaryBorder: string;
+  sidebarBackground: string;
+  sidebarText: string;
+  sidebarHeading: string;
+  sidebarActiveBackground: string;
+  sidebarActiveText: string;
+  sidebarHover: string;
+  headingColor: string;
+  linkColor: string;
+
   fontFamily: string;
   baseFontSize: number;
   primary: string;
