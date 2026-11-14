@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './appearance-components.css';
 
 @layer components {
   .table-header-brand {
@@ -70,11 +71,7 @@
 
   [class*='border-slate-100'],
   [class*='border-slate-200'] {
-    border-color: color-mix(
-      in srgb,
-      var(--color-secondary-custom) 18%,
-      var(--color-surface)
-    ) !important;
+    border-color: var(--color-line) !important;
   }
 
   [class*='border-slate-300']:not([class*='hover:border-']:hover),
@@ -489,7 +486,7 @@ header {
   --card-foreground: var(--color-fg);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-fg);
-  --primary: var(--color-accent);
+  --primary: var(--theme-button-bg, var(--color-accent));
   --primary-foreground: var(--color-accent-on);
   --secondary: var(--color-secondary-custom);
   --secondary-foreground: var(--color-secondary-custom-on);
@@ -612,7 +609,7 @@ header {
   --card-foreground: var(--color-fg);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-fg);
-  --primary: var(--color-accent);
+  --primary: var(--theme-button-bg, var(--color-accent));
   --primary-foreground: var(--color-accent-on);
   --secondary: var(--color-secondary-custom);
   --secondary-foreground: var(--color-secondary-custom-on);

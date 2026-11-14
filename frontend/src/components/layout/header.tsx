@@ -1,12 +1,13 @@
 'use client';
 
-import { ChevronDown, CircleHelp, LogOut, Menu, User } from 'lucide-react';
+import { ChevronDown, CircleHelp, LogOut, Menu, Palette, User } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { AboutGuideModal } from '@/components/layout/about-guide-modal';
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
+import { ThemeModeToggle } from '@/components/layout/theme-mode-toggle';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
 
@@ -78,6 +79,8 @@ export function DashboardHeader({
           <CircleHelp aria-hidden="true" className="text-fg-subtle size-[18px]" />
         </button>
 
+        <ThemeModeToggle />
+
         {/* User Name & Avatar Dropdown */}
         <div className="relative ml-2" ref={dropdownRef}>
           <button
@@ -120,6 +123,14 @@ export function DashboardHeader({
                 >
                   <User className="text-fg-subtle size-4" />
                   <span>Trang cá nhân</span>
+                </Link>
+                <Link
+                  href="/dashboard/system-config/appearance"
+                  onClick={() => setIsDropdownOpen(false)}
+                  className="text-fg-muted hover:bg-surface-2 hover:text-accent focus-visible:ring-accent flex w-full items-center gap-2.5 px-4 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Palette className="text-fg-subtle size-4" />
+                  <span>Tùy chỉnh giao diện</span>
                 </Link>
                 {onLogout ? (
                   <button

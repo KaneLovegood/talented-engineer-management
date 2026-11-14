@@ -1,13 +1,98 @@
 'use client';
 
 import { LayoutGrid, List } from 'lucide-react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+export type ViewMode = 'list' | 'grid';
+
+export const DRIVE_VIEW_MODE_STORAGE_KEY = 'kstn_drive_view_mode';
+
+const viewModeListeners = new Set<() => void>();
+
+function notifyViewModeListeners() {
+  for (const listener of viewModeListeners) {
+    listener();
+  }
+}
+
+function subscribeViewMode(callback: () => void) {
+  viewModeListeners.add(callback);
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key === DRIVE_VIEW_MODE_STORAGE_KEY || e.key?.startsWith('kstn_view_mode')) {
+      callback();
+    }
+  };
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    viewModeListeners.delete(callback);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
+export function getStoredViewMode(
+  key: string = DRIVE_VIEW_MODE_STORAGE_KEY,
+  defaultMode: ViewMode = 'list',
+): ViewMode {
+  if (typeof window === 'undefined') {
+    return defaultMode;
+  }
+  try {
+    const val =
+      window.localStorage.getItem(key) ?? window.localStorage.getItem(DRIVE_VIEW_MODE_STORAGE_KEY);
+    if (val === 'list' || val === 'grid') {
+      return val;
+    }
+  } catch {
+    // Bỏ qua lỗi đọc localStorage
+  }
+  return defaultMode;
+}
+
+export function setStoredViewMode(key: string, mode: ViewMode): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(key, mode);
+    window.localStorage.setItem(DRIVE_VIEW_MODE_STORAGE_KEY, mode);
+    notifyViewModeListeners();
+  } catch {
+    // Bỏ qua lỗi ghi localStorage
+  }
+}
+
+/**
+ * Hook duy trì chế độ xem (danh sách / lưới) bền vững qua các tab, trang và phiên làm việc
+ */
+export function usePersistentViewMode(
+  storageKey: string = DRIVE_VIEW_MODE_STORAGE_KEY,
+  defaultMode: ViewMode = 'list',
+): [ViewMode, (mode: ViewMode) => void] {
+  const getSnapshot = useCallback(
+    () => getStoredViewMode(storageKey, defaultMode),
+    [storageKey, defaultMode],
+  );
+
+  const getServerSnapshot = useCallback(() => defaultMode, [defaultMode]);
+
+  const viewMode = useSyncExternalStore(subscribeViewMode, getSnapshot, getServerSnapshot);
+
+  const setViewMode = useCallback(
+    (mode: ViewMode) => {
+      setStoredViewMode(storageKey, mode);
+    },
+    [storageKey],
+  );
+
+  return [viewMode, setViewMode];
+}
+
 interface ViewModeSwitchProps {
-  value: 'grid' | 'list';
-  onChange: (value: 'grid' | 'list') => void;
+  value: ViewMode;
+  onChange: (value: ViewMode) => void;
   label: string;
   compact?: boolean;
   className?: string;

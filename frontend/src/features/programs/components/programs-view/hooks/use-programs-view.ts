@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 
+import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { updateProgramStatus } from '@/features/programs/api/programs.api';
 import {
@@ -233,7 +234,7 @@ export function useProgramsView() {
 
   const [sortField, setSortField] = useState<ProgramSortField>('name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [viewMode, setViewMode] = usePersistentViewMode('kstn_view_mode_programs', 'list');
 
   const handleSort = (field: ProgramSortField) => {
     if (sortField === field) {

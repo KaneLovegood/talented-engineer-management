@@ -6,6 +6,10 @@ import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { StorageModule } from '../storage/storage.module';
+import {
+  SystemConfigEntity,
+  SystemConfigSchema,
+} from '../system-config/schemas/system-config.schema';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthorizationEngineService } from './authorization-engine.service';
@@ -30,12 +34,15 @@ import { StudentRegistrationController } from './student-registration.controller
 import { StudentRegistrationService } from './student-registration.service';
 import { StudentRegistrationStore } from './student-registration.store';
 import { TokenBlacklistService } from './token-blacklist.service';
+import { UserAppearanceController } from './user-appearance.controller';
+import { UserAppearanceService } from './user-appearance.service';
 
 @Module({
   imports: [
     StorageModule,
     JwtModule.register({}),
     MongooseModule.forFeature([
+      { name: SystemConfigEntity.name, schema: SystemConfigSchema },
       { name: AuthSessionEntity.name, schema: AuthSessionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: StudentEntity.name, schema: StudentSchema },
@@ -48,7 +55,12 @@ import { TokenBlacklistService } from './token-blacklist.service';
       { name: FacultyEntity.name, schema: FacultySchema },
     ]),
   ],
-  controllers: [AuthController, StudentRegistrationController, ForgotPasswordController],
+  controllers: [
+    AuthController,
+    StudentRegistrationController,
+    ForgotPasswordController,
+    UserAppearanceController,
+  ],
   providers: [
     AccessTokenGuard,
     AuthService,
@@ -60,6 +72,7 @@ import { TokenBlacklistService } from './token-blacklist.service';
     StudentRegistrationService,
     StudentRegistrationStore,
     TokenBlacklistService,
+    UserAppearanceService,
     UsersRepository,
   ],
   exports: [

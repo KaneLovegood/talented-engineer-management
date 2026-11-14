@@ -69,18 +69,18 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
       role="table"
       aria-label="Danh sách đợt xét tuyển"
     >
-      <div className="min-w-[980px]">
+      <div className="min-w-[900px]">
         {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng (table-header-brand) */}
         <div
           role="row"
-          className="table-header-brand grid grid-cols-[minmax(0,1.3fr)_180px_160px_130px_170px_190px] items-center gap-4 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:text-sm"
+          className="table-header-brand grid grid-cols-[minmax(0,1fr)_180px_140px_160px_168px] items-center gap-3 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:text-sm"
         >
           <div role="columnheader">
             <button
               type="button"
               onClick={() => handleSort('name')}
               title={getSortTooltip('name', 'tên đợt', sortField, sortDirection)}
-              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+              className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
             >
               <span>Tên đợt</span>
               {renderSortIndicator('name')}
@@ -92,7 +92,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
               type="button"
               onClick={() => handleSort('code')}
               title={getSortTooltip('code', 'mã chương trình', sortField, sortDirection)}
-              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+              className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
             >
               <span>Chương trình</span>
               {renderSortIndicator('code')}
@@ -104,7 +104,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
               type="button"
               onClick={() => handleSort('type')}
               title={getSortTooltip('type', 'loại đợt', sortField, sortDirection)}
-              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+              className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
             >
               <span>Loại đợt</span>
               {renderSortIndicator('type')}
@@ -114,21 +114,9 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
           <div role="columnheader">
             <button
               type="button"
-              onClick={() => handleSort('cohort')}
-              title={getSortTooltip('cohort', 'khóa đào tạo', sortField, sortDirection)}
-              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
-            >
-              <span>Khóa & Năm</span>
-              {renderSortIndicator('cohort')}
-            </button>
-          </div>
-
-          <div role="columnheader">
-            <button
-              type="button"
               onClick={() => handleSort('deadline')}
               title={getSortTooltip('deadline', 'hạn nhận hồ sơ', sortField, sortDirection)}
-              className="group/sort -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors select-none sm:text-sm"
+              className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
             >
               <span>Hạn nhận hồ sơ</span>
               {renderSortIndicator('deadline')}
@@ -136,7 +124,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
           </div>
 
           <div role="columnheader" className="flex items-center justify-end pr-1">
-            <span className="text-xs font-semibold opacity-90 sm:text-sm">Thao tác</span>
+            <span className="sr-only">Thao tác</span>
           </div>
         </div>
 
@@ -155,6 +143,12 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
 
             const isDraft = cycle.status === 'DRAFT';
             const isInProgress = cycle.status === 'IN_PROGRESS';
+            const formattedDeadline = formatDateTime(cycle.applicationEndAt);
+            const deadlineParts = formattedDeadline.includes(' ')
+              ? formattedDeadline.split(' ')
+              : ['', formattedDeadline];
+            const deadlineTime = deadlineParts[0];
+            const deadlineDate = deadlineParts[1];
 
             return (
               <div
@@ -195,12 +189,12 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                     router.push(detailHref);
                   }
                 }}
-                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1.3fr)_180px_160px_130px_170px_190px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1fr)_180px_140px_160px_168px] items-center gap-3 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
               >
                 {/* Cột 1: Tên đợt xét tuyển kèm chấm trạng thái */}
                 <div role="cell" className="min-w-0 pr-2">
-                  <div className="flex items-start gap-2.5">
-                    <div className="pt-1">
+                  <div className="flex items-start gap-2">
+                    <div className="pt-1.5">
                       <SimpleTooltip content={statusMeta.label}>
                         <span
                           className={`size-2 shrink-0 rounded-full ${statusMeta.dotClass} block`}
@@ -215,79 +209,93 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                           {cycle.name}
                         </div>
                       </SimpleTooltip>
-                      {cycle.quota ? (
-                        <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
-                          Chỉ tiêu: {cycle.quota} sinh viên
-                        </div>
-                      ) : null}
+                      <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                        {cycle.quota ? `Chỉ tiêu: ${cycle.quota} sinh viên` : 'Chưa đặt chỉ tiêu'}
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Cột 2: Chương trình & mã */}
                 <div role="cell" className="min-w-0">
-                  <div className="flex flex-col">
-                    {cycle.programId ? (
-                      <Link
-                        href={`/dashboard/programs/${cycle.programId}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="group-hover:text-accent inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-900 hover:underline dark:text-neutral-100"
-                        title="Xem chi tiết chương trình"
-                      >
-                        <span className="truncate">{program?.code ?? '—'}</span>
-                        <ExternalLink className="size-2.5 shrink-0 text-slate-400" />
-                      </Link>
-                    ) : (
-                      <span className="font-mono text-xs font-semibold text-slate-900 dark:text-neutral-100">
-                        {program?.code ?? '—'}
-                      </span>
-                    )}
-                    {program?.majorName && (
-                      <span
-                        className="truncate text-xs text-slate-500 dark:text-neutral-400"
-                        title={program.majorName}
-                      >
-                        {program.majorName}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Cột 3: Loại đợt & vòng */}
-                <div role="cell" className="min-w-0">
-                  <div className="truncate text-xs font-semibold text-slate-900 dark:text-neutral-100">
-                    {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
-                  </div>
-                  <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
-                    Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
-                  </div>
-                </div>
-
-                {/* Cột 4: Khóa & Năm */}
-                <div role="cell" className="min-w-0">
                   <SimpleTooltip
                     side="top"
                     align="start"
-                    content={`Khóa ${cohortLabel} • Năm học: ${cycle.academicYear}`}
+                    content={
+                      <div className="flex flex-col gap-0.5 text-left">
+                        <span className="font-semibold text-white">{program?.code ?? '—'}</span>
+                        {program?.majorName && (
+                          <span className="text-xs text-slate-300">{program.majorName}</span>
+                        )}
+                        {cohortLabel && (
+                          <span className="text-xs text-slate-300">
+                            Khóa {cohortLabel}
+                            {cycle.academicYear ? ` • ${cycle.academicYear}` : ''}
+                          </span>
+                        )}
+                      </div>
+                    }
                   >
-                    <div className="inline-block">
-                      <span className="text-xs font-bold text-slate-900 dark:text-neutral-100">
-                        {cohortLabel}
-                      </span>
-                      {cycle.academicYear && (
-                        <span className="ml-1.5 text-xs font-medium text-slate-500 dark:text-neutral-400">
-                          • {cycle.academicYear}
-                        </span>
+                    <div className="inline-block max-w-full">
+                      {cycle.programId ? (
+                        <Link
+                          href={`/dashboard/programs/${cycle.programId}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="group-hover:text-accent inline-flex max-w-full items-center gap-1 text-xs font-semibold text-slate-900 hover:underline sm:text-sm dark:text-neutral-100"
+                        >
+                          <span className="truncate">{program?.code ?? '—'}</span>
+                          <ExternalLink className="size-2.5 shrink-0 text-slate-400" />
+                        </Link>
+                      ) : (
+                        <div className="truncate text-xs font-semibold text-slate-900 sm:text-sm dark:text-neutral-100">
+                          {program?.code ?? '—'}
+                        </div>
+                      )}
+                      {program?.majorName && (
+                        <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                          {program.majorName}
+                        </div>
                       )}
                     </div>
                   </SimpleTooltip>
                 </div>
 
-                {/* Cột 5: Hạn nhận hồ sơ */}
+                {/* Cột 3: Loại đợt & vòng */}
                 <div role="cell" className="min-w-0">
-                  <div className="text-xs font-medium text-slate-700 dark:text-neutral-300">
-                    {formatDateTime(cycle.applicationEndAt)}
-                  </div>
+                  <SimpleTooltip
+                    side="top"
+                    align="start"
+                    content={`${REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type} • Đợt ${cycle.roundNumber}${isSupplementary ? ' (Bổ sung)' : ''}`}
+                  >
+                    <div className="inline-block max-w-full">
+                      <div className="truncate text-xs font-semibold text-slate-900 sm:text-sm dark:text-neutral-100">
+                        {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
+                      </div>
+                      <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                        Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
+                      </div>
+                    </div>
+                  </SimpleTooltip>
+                </div>
+
+                {/* Cột 4: Hạn nhận hồ sơ */}
+                <div role="cell" className="min-w-0">
+                  <SimpleTooltip
+                    side="top"
+                    align="start"
+                    content={`Hạn nhận hồ sơ: ${formattedDeadline}`}
+                  >
+                    <div className="inline-block max-w-full">
+                      <div className="truncate text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
+                        {deadlineDate || formattedDeadline}
+                      </div>
+                      {deadlineDate && (
+                        <div className="truncate text-xs text-slate-500 tabular-nums dark:text-neutral-400">
+                          {deadlineTime}
+                        </div>
+                      )}
+                    </div>
+                  </SimpleTooltip>
                 </div>
 
                 {/* Cột 6: Thao tác - Nút 3 chấm luôn hiện, nút thao tác nhanh hiện khi hover */}

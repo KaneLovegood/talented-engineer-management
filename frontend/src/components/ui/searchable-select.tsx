@@ -23,6 +23,8 @@ export interface SearchableSelectProps {
   id?: string;
   clearable?: boolean;
   align?: 'left' | 'right';
+  variant?: 'default' | 'plain';
+  formatSelectedLabel?: (option: SearchableSelectOption) => React.ReactNode;
 }
 
 function removeVietnameseTones(str: string): string {
@@ -49,6 +51,8 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
       id,
       clearable = false,
       align = 'left',
+      variant = 'default',
+      formatSelectedLabel,
     },
     ref,
   ) => {
@@ -106,13 +110,21 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
       setIsOpen(false);
     };
 
+    const isPlain = variant === 'plain';
+
     let stateClassName =
       'border-line text-fg focus:border-accent focus:ring-accent/25 hover:border-slate-400/80 focus:ring-1';
     if (disabled) {
-      stateClassName = 'border-line bg-surface-2 text-fg-subtle cursor-not-allowed';
+      stateClassName = isPlain
+        ? 'text-slate-400 dark:text-slate-600 cursor-not-allowed'
+        : 'border-line bg-surface-2 text-fg-subtle cursor-not-allowed';
     } else if (error) {
+      stateClassName = isPlain
+        ? 'text-danger'
+        : 'border-danger text-fg hover:border-danger focus:border-danger focus:ring-danger/25 focus:ring-1';
+    } else if (isPlain) {
       stateClassName =
-        'border-danger text-fg hover:border-danger focus:border-danger focus:ring-danger/25 focus:ring-1';
+        'text-slate-900 dark:text-slate-100 hover:text-drive-blue focus-visible:ring-2 focus-visible:ring-drive-blue/20 rounded-md';
     }
 
     return (
@@ -134,21 +146,43 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
           type="button"
           disabled={disabled}
           onClick={() => setIsOpen((prev) => !prev)}
-          className={`bg-surface flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-sm transition-colors focus:outline-none ${stateClassName}`}
+          className={
+            isPlain
+              ? `group inline-flex max-w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-0 py-0.5 text-left transition-colors focus:outline-none ${stateClassName}`
+              : `bg-surface flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-sm transition-colors focus:outline-none ${stateClassName}`
+          }
         >
           <span className="truncate">
             {selectedOption ? (
-              <span className="flex items-center gap-1.5">
-                <span>{selectedOption.label}</span>
-                {selectedOption.sublabel ? (
-                  <span className="text-fg-subtle text-xs">({selectedOption.sublabel})</span>
-                ) : null}
-              </span>
+              isPlain ? (
+                formatSelectedLabel ? (
+                  <span className="text-base font-bold sm:text-lg">
+                    {formatSelectedLabel(selectedOption)}
+                  </span>
+                ) : (
+                  <span className="text-base font-bold sm:text-lg">{selectedOption.label}</span>
+                )
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <span>{selectedOption.label}</span>
+                  {selectedOption.sublabel ? (
+                    <span className="text-fg-subtle text-xs">({selectedOption.sublabel})</span>
+                  ) : null}
+                </span>
+              )
             ) : (
-              <span className="text-fg-subtle">{placeholder}</span>
+              <span
+                className={
+                  isPlain
+                    ? 'text-base font-medium text-slate-400 sm:text-lg dark:text-slate-500'
+                    : 'text-fg-subtle'
+                }
+              >
+                {placeholder}
+              </span>
             )}
           </span>
-          <div className="ml-2 flex shrink-0 items-center gap-1">
+          <div className={`${isPlain ? '' : 'ml-2'} flex shrink-0 items-center gap-1`}>
             {clearable && value && !disabled ? (
               <span
                 role="button"
@@ -170,8 +204,12 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
               </span>
             ) : null}
             <ChevronDown
-              className={`text-fg-subtle size-4 shrink-0 transition-transform ${
-                isOpen ? 'text-accent rotate-180' : ''
+              className={`size-4 shrink-0 transition-transform ${
+                isOpen
+                  ? 'text-drive-blue rotate-180'
+                  : isPlain
+                    ? 'text-slate-400 transition-colors group-hover:text-slate-600 dark:text-slate-500'
+                    : 'text-fg-subtle'
               }`}
             />
           </div>

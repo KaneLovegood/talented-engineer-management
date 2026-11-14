@@ -1,15 +1,9 @@
 'use client';
 
-import { BookOpen, Building2, Calendar, GraduationCap, RotateCcw, Search } from 'lucide-react';
+import { RotateCcw, Search } from 'lucide-react';
 import { useMemo } from 'react';
 
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
-import {
-  getCohortIconConfig,
-  getFacultyIconConfig,
-  getMajorIconConfig,
-  getYearIconConfig,
-} from '../lib/drive-filter-icons';
 import { programTabs } from '../lib/programs-view-constants';
 import { DriveFilterDropdown, type DriveFilterOption } from './drive-filter-dropdown';
 
@@ -33,58 +27,22 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
   } = vm;
 
   const facultyFilterOptions = useMemo<DriveFilterOption[]>(
-    () =>
-      facultiesOptions.map((f) => {
-        const config = getFacultyIconConfig(f.name);
-        return {
-          code: f.code,
-          icon: config.icon,
-          iconClassName: config.color,
-          name: f.name,
-        };
-      }),
+    () => facultiesOptions.map((f) => ({ code: f.code, name: f.name })),
     [facultiesOptions],
   );
 
   const majorFilterOptions = useMemo<DriveFilterOption[]>(
-    () =>
-      majorOptions.map((m) => {
-        const config = getMajorIconConfig(m.name);
-        return {
-          code: m.code,
-          icon: config.icon,
-          iconClassName: config.color,
-          name: m.name,
-        };
-      }),
+    () => majorOptions.map((m) => ({ code: m.code, name: m.name })),
     [majorOptions],
   );
 
   const cohortFilterOptions = useMemo<DriveFilterOption[]>(
-    () =>
-      cohortOptions.map((c) => {
-        const config = getCohortIconConfig(c);
-        return {
-          code: c,
-          icon: config.icon,
-          iconClassName: config.color,
-          name: c,
-        };
-      }),
+    () => cohortOptions.map((c) => ({ code: c, name: c })),
     [cohortOptions],
   );
 
   const yearFilterOptions = useMemo<DriveFilterOption[]>(
-    () =>
-      academicYearOptions.map((y) => {
-        const config = getYearIconConfig(y);
-        return {
-          code: y,
-          icon: config.icon,
-          iconClassName: config.color,
-          name: y,
-        };
-      }),
+    () => academicYearOptions.map((y) => ({ code: y, name: y })),
     [academicYearOptions],
   );
 
@@ -161,7 +119,6 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
             <DriveFilterDropdown
               label="Khoa"
               allLabel="Tất cả khoa"
-              icon={Building2}
               value={effectiveFacultyFilter}
               options={facultyFilterOptions}
               onSelect={(val) =>
@@ -172,8 +129,7 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
               }
             />
           ) : (
-            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-300/80 bg-white px-3 text-xs font-medium text-slate-700 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
-              <Building2 className="size-3.5 opacity-60" />
+            <div className="inline-flex h-8.5 items-center rounded-lg border border-slate-300/80 bg-white px-3 text-xs font-medium text-slate-700 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
               <span className="max-w-[160px] truncate">
                 {facultiesOptions.find((f) => f.code === effectiveFacultyFilter)?.name ??
                   effectiveFacultyFilter}
@@ -186,14 +142,12 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
             <DriveFilterDropdown
               label="Ngành"
               allLabel="Tất cả ngành"
-              icon={BookOpen}
               value={effectiveMajorFilter}
               options={majorFilterOptions}
               onSelect={(val) => void setFilters({ major: val })}
             />
           ) : (
-            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-300/80 bg-white px-3 text-xs font-medium text-slate-700 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
-              <BookOpen className="size-3.5 opacity-60" />
+            <div className="inline-flex h-8.5 items-center rounded-lg border border-slate-300/80 bg-white px-3 text-xs font-medium text-slate-700 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
               <span className="max-w-[160px] truncate">
                 {majorOptions[0]?.name ?? 'Tất cả ngành'}
               </span>
@@ -204,7 +158,6 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
           <DriveFilterDropdown
             label="Khóa"
             allLabel="Tất cả khóa"
-            icon={GraduationCap}
             value={cohort}
             options={cohortFilterOptions}
             onSelect={(val) => void setFilters({ cohort: val })}
@@ -214,7 +167,6 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
           <DriveFilterDropdown
             label="Năm học"
             allLabel="Tất cả năm học"
-            icon={Calendar}
             value={year}
             options={yearFilterOptions}
             onSelect={(val) => void setFilters({ year: val })}

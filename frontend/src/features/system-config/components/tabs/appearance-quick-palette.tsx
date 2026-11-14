@@ -43,7 +43,7 @@ function Swatch({
             }
           : undefined
       }
-      className={`relative flex aspect-square cursor-pointer items-center justify-center rounded-2xl p-2.5 transition-all outline-none ${
+      className={`relative flex aspect-square cursor-pointer items-center justify-center rounded-full p-2.5 transition-all outline-none ${
         selected
           ? ''
           : mode === 'dark'
@@ -68,7 +68,7 @@ function Swatch({
             background: mode === 'dark' ? '#A8C7FA' : primaryColor,
             color: mode === 'dark' ? '#041E49' : '#FFFFFF',
           }}
-          className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full shadow-xs"
+          className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full shadow-xs"
         >
           <Check className="size-2.5 stroke-[3]" aria-hidden="true" />
         </span>
@@ -164,7 +164,7 @@ export function AppearanceQuickPalette({
                 }
               : undefined
           }
-          className={`relative flex aspect-square cursor-pointer items-center justify-center rounded-2xl p-2.5 transition-all outline-none ${
+          className={`relative flex aspect-square cursor-pointer items-center justify-center rounded-full p-2.5 transition-all outline-none ${
             isCustomActive
               ? ''
               : currentMode === 'dark'
@@ -193,7 +193,7 @@ export function AppearanceQuickPalette({
                 background: currentMode === 'dark' ? '#A8C7FA' : customSeed,
                 color: currentMode === 'dark' ? '#041E49' : '#FFFFFF',
               }}
-              className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full shadow-xs"
+              className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full shadow-xs"
             >
               <Check className="size-2.5 stroke-[3]" aria-hidden="true" />
             </span>

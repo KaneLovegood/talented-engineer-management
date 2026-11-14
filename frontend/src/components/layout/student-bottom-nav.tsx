@@ -51,6 +51,7 @@ export function StudentBottomNav({ permissions, roleCodes }: StudentBottomNavPro
 
   return (
     <nav
+      data-appearance-sidebar
       aria-label="Thanh điều hướng sinh viên"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#F8FAFD]/95 shadow-lg backdrop-blur-md select-none lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
     >

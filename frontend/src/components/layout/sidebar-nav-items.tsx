@@ -230,7 +230,7 @@ export function StaffGroupSection({
       <button
         type="button"
         onClick={onToggle}
-        className="group flex w-full cursor-pointer items-center justify-between rounded-r-full py-2.5 pr-4 pl-6 text-left transition-colors outline-none hover:bg-slate-100/60 dark:hover:bg-slate-800/60"
+        className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-r-full py-2.5 pr-4 pl-6 text-left transition-colors outline-none hover:bg-slate-100/60 dark:hover:bg-slate-800/60"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <GroupIcon
@@ -238,10 +238,11 @@ export function StaffGroupSection({
             style={{ color: 'var(--color-accent)' }}
           />
           <span
-            className="font-bold tracking-wide uppercase"
+            data-sidebar-heading
+            className="truncate font-bold tracking-wide whitespace-nowrap uppercase"
             style={{
               fontFamily: 'var(--theme-font-family)',
-              fontSize: 'calc(var(--theme-base-font-size, 16px) * 0.9375)',
+              fontSize: 'calc(var(--theme-base-font-size, 16px) * 0.8125)',
               color: 'var(--color-accent)',
             }}
           >

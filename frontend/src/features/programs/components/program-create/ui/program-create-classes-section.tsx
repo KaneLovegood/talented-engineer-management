@@ -1,7 +1,6 @@
 'use client';
 
 import { Copy, Edit2, Lightbulb, MoreVertical, RefreshCw, Trash2, Users, X } from 'lucide-react';
-import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -17,7 +16,7 @@ import {
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
+import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
 
 import type { EffectiveClassItem } from '../hooks/use-program-create';
 
@@ -54,7 +53,10 @@ export function ProgramCreateClassesSection({
   tempClassCapacity,
   tempClassCode,
 }: ProgramCreateClassesSectionProps) {
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = usePersistentViewMode(
+    'kstn_view_mode_program_create_classes',
+    'grid',
+  );
 
   const handleCopyCode = async (e: React.MouseEvent, code: string) => {
     e.preventDefault();
@@ -149,19 +151,21 @@ export function ProgramCreateClassesSection({
               return (
                 <div
                   key={index}
-                  className={`group relative flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-2xs transition-all hover:border-slate-300/90 hover:shadow-xs ${
-                    hasMismatch ? 'border-amber-300/90 bg-amber-50/20' : 'border-slate-200/80'
+                  className={`group flex flex-col justify-between rounded-2xl p-4.5 shadow-2xs transition-all duration-200 hover:shadow-xs ${
+                    hasMismatch
+                      ? 'bg-amber-50/90'
+                      : 'bg-drive-card hover:bg-drive-card-hover dark:bg-neutral-800/60 dark:hover:bg-neutral-800'
                   }`}
                 >
                   <div>
-                    {/* Header: Icon + Code + Sĩ số + 3-dots menu */}
+                    {/* Header: Icon + Code + Sĩ số + 3-dots menu chuẩn Google Workspace */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-1 items-start gap-3">
-                        <div className="text-drive-blue flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 shadow-2xs">
+                        <div className="text-accent flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs dark:bg-neutral-700/70">
                           <Users className="size-5" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <span className="group-hover:text-drive-blue block truncate font-mono text-sm font-bold text-slate-900 transition-colors">
+                          <span className="group-hover:text-accent block truncate font-mono text-sm font-bold text-slate-900 transition-colors dark:text-neutral-100">
                             {cls.code || (
                               <span className="font-sans text-xs font-normal text-slate-400 italic">
                                 Lớp {index + 1}
@@ -169,25 +173,24 @@ export function ProgramCreateClassesSection({
                             )}
                           </span>
                           <p className="mt-0.5 text-xs text-slate-500">
-                            Sĩ số tối đa:{' '}
-                            <strong className="text-slate-800">{cls.capacity} SV</strong>
+                            Sĩ số tối đa: {cls.capacity} SV
                           </p>
                         </div>
                       </div>
 
-                      {/* 3-dots Menu phong cách Google Drive */}
+                      {/* 3-dots Menu phong cách Google Drive M3 */}
                       <div className="-mt-1 -mr-1 shrink-0">
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             type="button"
-                            className="flex size-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-300/80 hover:text-slate-900 active:bg-slate-400/80 data-[popup-open]:bg-slate-300/80 data-[popup-open]:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white dark:active:bg-slate-600 dark:data-[popup-open]:bg-slate-700"
                             title="Tùy chọn lớp học"
                           >
                             <MoreVertical className="size-4" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             align="end"
-                            className="w-48 rounded-xl p-1 shadow-lg"
+                            className="min-w-[190px] rounded-xl p-1 shadow-lg"
                           >
                             <DropdownMenuItem
                               onClick={(e) => handleCopyCode(e, cls.code)}
@@ -216,52 +219,92 @@ export function ProgramCreateClassesSection({
                         </DropdownMenu>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Mismatch suggestion banner */}
-                    {hasMismatch && (
-                      <div className="mt-3 flex items-center justify-between gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 p-2 text-xs text-amber-800">
-                        <div className="flex min-w-0 items-center gap-1">
-                          <Lightbulb className="size-3 shrink-0 text-amber-600" />
+                  {/* Footer thẻ: Đồng bộ chuẩn Google Workspace với nút chỉnh sửa & xóa */}
+                  <div className="mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 dark:border-neutral-700/70">
+                    {hasMismatch ? (
+                      <div className="group/clsBulb relative flex items-center">
+                        <button
+                          type="button"
+                          className="flex size-7 items-center justify-center rounded-full text-amber-600 hover:bg-amber-100"
+                          title="Xem gợi ý mã lớp"
+                        >
+                          <Lightbulb className="size-3.5" />
+                        </button>
+                        <div className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 flex min-w-[220px] items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 opacity-0 shadow-lg group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
                           <span className="truncate">
                             Gợi ý: <strong>{suggestedClassCodes[index]}</strong>
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTempClassCode(suggestedClassCodes[index]);
+                              handleOpenEditClass(index);
+                            }}
+                            className="bg-drive-blue-container text-drive-blue-on-container rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                          >
+                            Áp dụng
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTempClassCode(suggestedClassCodes[index]);
-                            handleOpenEditClass(index);
-                          }}
-                          className="shrink-0 rounded-full border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
-                        >
-                          Chỉnh
-                        </button>
                       </div>
-                    )}
-                  </div>
+                    ) : null}
 
-                  <div className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
-                    Lớp thứ {index + 1}
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditClass(index)}
+                        title="Chỉnh sửa thông tin lớp"
+                        className="flex size-7 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-black/10 hover:text-slate-900 active:bg-black/15 dark:hover:bg-white/15 dark:hover:text-white"
+                      >
+                        <Edit2 className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={effectiveClasses.length <= 1}
+                        onClick={() => handleRemoveClass(index)}
+                        title={
+                          effectiveClasses.length <= 1
+                            ? 'Chương trình cần ít nhất 1 lớp'
+                            : 'Xóa lớp'
+                        }
+                        className={`flex size-7 items-center justify-center rounded-full ${
+                          effectiveClasses.length <= 1
+                            ? 'cursor-not-allowed text-slate-300 dark:text-neutral-600'
+                            : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                        }`}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* List View on Desktop */}
+          {/* List View on Desktop: Kiểu Google Drive không viền hộp */}
           <div
-            className={`hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs ${
-              viewMode === 'list' ? 'sm:block' : ''
-            }`}
+            className={`hidden ${viewMode === 'list' ? 'sm:block' : ''}`}
+            role="table"
+            aria-label="Danh sách lớp học"
           >
-            <div className="grid grid-cols-12 items-center gap-3 border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-600 uppercase">
-              <div className="col-span-1 text-center">STT</div>
-              <div className="col-span-5">Mã lớp học</div>
-              <div className="col-span-3">Sĩ số tối đa</div>
-              <div className="col-span-3 text-right">Tùy chọn</div>
+            <div
+              role="row"
+              className="grid grid-cols-12 border-b border-slate-200 px-3 py-3 text-xs font-semibold tracking-wider text-slate-600 uppercase"
+            >
+              <span role="columnheader" className="col-span-5">
+                Mã lớp
+              </span>
+              <span role="columnheader" className="col-span-4">
+                Sĩ số tối đa
+              </span>
+              <span role="columnheader" className="sr-only col-span-3">
+                Thao tác
+              </span>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div>
               {effectiveClasses.map((cls, index) => {
                 const hasMismatch = Boolean(
                   suggestedClassCodes[index] && cls.code !== suggestedClassCodes[index],
@@ -269,40 +312,49 @@ export function ProgramCreateClassesSection({
                 return (
                   <div
                     key={index}
-                    className="grid grid-cols-12 items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-slate-50/80"
+                    role="row"
+                    className="hover:bg-accent-soft/60 grid h-12 grid-cols-12 items-center border-b border-slate-200/80 px-3 text-sm text-slate-700 transition-colors"
                   >
-                    <div className="col-span-1 text-center font-mono font-semibold text-slate-400">
-                      {index + 1}
-                    </div>
-                    <div className="col-span-5 flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-slate-900">{cls.code}</span>
+                    <div role="cell" className="col-span-5 flex min-w-0 items-center gap-3">
+                      <Users className="text-accent size-4.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate font-mono font-medium text-slate-900">
+                        {cls.code || `Lớp ${index + 1}`}
+                      </span>
                       {hasMismatch && (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                           Chưa chuẩn
                         </span>
                       )}
                     </div>
-                    <div className="col-span-3 font-medium text-slate-700">{cls.capacity} SV</div>
-                    <div className="col-span-3 flex items-center justify-end gap-1">
-                      <SimpleTooltip content="Chỉnh sửa mã & sĩ số" side="top">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditClass(index)}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                        >
-                          <Edit2 className="size-3.5" />
-                        </button>
-                      </SimpleTooltip>
-                      <SimpleTooltip content="Xóa lớp học" side="top">
-                        <button
-                          type="button"
-                          disabled={effectiveClasses.length <= 1}
-                          onClick={() => handleRemoveClass(index)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </SimpleTooltip>
+                    <div role="cell" className="col-span-4 font-medium text-slate-900">
+                      {cls.capacity} SV
+                    </div>
+                    <div role="cell" className="col-span-3 flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditClass(index)}
+                        title="Chỉnh sửa mã & sĩ số"
+                        className="flex size-7 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-black/10 hover:text-slate-900 active:bg-black/15 dark:hover:bg-white/15 dark:hover:text-white"
+                      >
+                        <Edit2 className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={effectiveClasses.length <= 1}
+                        onClick={() => handleRemoveClass(index)}
+                        title={
+                          effectiveClasses.length <= 1
+                            ? 'Chương trình cần ít nhất 1 lớp'
+                            : 'Xóa lớp'
+                        }
+                        className={`flex size-7 items-center justify-center rounded-full ${
+                          effectiveClasses.length <= 1
+                            ? 'cursor-not-allowed text-slate-300 dark:text-neutral-600'
+                            : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                        }`}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
                     </div>
                   </div>
                 );

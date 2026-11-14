@@ -1,17 +1,16 @@
 'use client';
 
-import { Lock, RefreshCw } from 'lucide-react';
+import { ChevronDown, ChevronUp, Lock, RefreshCw } from 'lucide-react';
+import { useMemo } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
 import { DriveSurface } from '@/components/ui/drive-surface';
-import { Input } from '@/components/ui/input';
-import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { SearchableSelect } from '@/components/ui/searchable-select';
-import { Select } from '@/components/ui/select';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { SuggestionBulb } from '@/features/programs/components/program-detail/ui/suggestion-bulb';
 import type { MajorOption } from '@/features/programs/types/programs.types';
+import { useNumberInputWheel } from '@/lib/number-input-wheel';
 
 interface ProgramCreateAttributeTilesProps {
   availableMajors: MajorOption[];
@@ -68,7 +67,28 @@ export function ProgramCreateAttributeTiles({
     majorSelectPlaceholder = 'Không có ngành thuộc khoa này';
   }
 
+  const cohortInputRef = useNumberInputWheel<HTMLDivElement>();
   const selectedFacultyObj = facultyOptions.find((f) => f.value === selectedFacultyCode);
+
+  const majorOptions = useMemo(
+    () =>
+      availableMajors.map((m) => ({
+        label: m.name,
+        sublabel: m.code,
+        value: m.code,
+      })),
+    [availableMajors],
+  );
+
+  const stepCohort = (delta: number) => {
+    const current = Number(entryCohortNumber);
+    const next =
+      entryCohortNumber.trim() !== '' && Number.isFinite(current)
+        ? Math.max(1, current + delta)
+        : 1;
+    onEntryCohortChange(String(next));
+    onClearError();
+  };
 
   return (
     <DriveSurface className="p-5 sm:p-7 dark:border-slate-800 dark:bg-slate-900/60">
@@ -106,7 +126,7 @@ export function ProgramCreateAttributeTiles({
             </>
           ) : (
             <>
-              <div className="mt-2">
+              <div className="mt-1">
                 <SearchableSelect
                   options={facultyOptions}
                   value={selectedFacultyCode}
@@ -116,11 +136,13 @@ export function ProgramCreateAttributeTiles({
                   }}
                   placeholder="Chọn khoa / viện"
                   searchPlaceholder="Tìm kiếm khoa / viện..."
+                  variant="plain"
+                  formatSelectedLabel={(opt) => opt.label.replace(/^Khoa\s+/i, '')}
                   required
                 />
               </div>
               {selectedFacultyCode && (
-                <p className="mt-1 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+                <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
                   {selectedFacultyCode}
                 </p>
               )}
@@ -135,29 +157,23 @@ export function ProgramCreateAttributeTiles({
             <span className="text-rose-500">*</span>
           </div>
 
-          <div className="mt-2">
-            <Select
-              required
+          <div className="mt-1">
+            <SearchableSelect
+              options={majorOptions}
               value={majorCode}
-              onChange={(e) => {
-                onMajorChange(e.target.value);
+              onChange={(val) => {
+                onMajorChange(val);
                 onClearError();
               }}
               disabled={!selectedFacultyCode || availableMajors.length === 0}
-              className="focus:border-drive-blue h-10 w-full rounded-xl border-slate-300 text-sm font-medium focus:border-2 focus:ring-0 dark:border-slate-700 dark:bg-slate-900/50"
-            >
-              <option value="" disabled>
-                {majorSelectPlaceholder}
-              </option>
-              {availableMajors.map((m) => (
-                <option key={m.code} value={m.code}>
-                  {m.name} ({m.code})
-                </option>
-              ))}
-            </Select>
+              placeholder={majorSelectPlaceholder}
+              searchPlaceholder="Tìm kiếm ngành..."
+              variant="plain"
+              required
+            />
           </div>
           {majorCode && (
-            <p className="mt-1 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+            <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
               {majorCode}
             </p>
           )}
@@ -170,21 +186,13 @@ export function ProgramCreateAttributeTiles({
             <span className="text-rose-500">*</span>
           </div>
 
-          <div className="relative mt-2">
-            <InputGroup
-              id="program-cohort-input"
-              className={`focus-within:border-drive-blue h-10 rounded-xl border-slate-300 transition-all duration-300 focus-within:border-2 dark:border-slate-700 ${
-                highlightedField === 'cohort'
-                  ? 'border-amber-500 bg-amber-50/40 ring-4 ring-amber-400/80'
-                  : suggestions.suggestedCohort && suggestions.suggestedCohort !== entryCohortNumber
-                    ? 'border-amber-300 bg-amber-50/30'
-                    : ''
-              }`}
-            >
-              <InputAddon className="text-drive-blue rounded-l-xl text-sm font-semibold">
-                K
-              </InputAddon>
-              <InputGroupInput
+          <div className="relative mt-1">
+            <div ref={cohortInputRef} className="group inline-flex items-center">
+              <span className="mr-1.5 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                K:
+              </span>
+              <input
+                id="program-cohort-input"
                 type="number"
                 min="1"
                 required
@@ -193,15 +201,38 @@ export function ProgramCreateAttributeTiles({
                   onEntryCohortChange(e.target.value);
                   onClearError();
                 }}
-                placeholder="21"
+                placeholder=""
                 aria-label="Khóa tuyển sinh"
-                className={`h-10 text-sm font-semibold ${
-                  suggestions.suggestedCohort && suggestions.suggestedCohort !== entryCohortNumber
-                    ? 'pr-8'
-                    : ''
+                className={`focus:border-drive-blue dark:focus:border-drive-blue w-12 [appearance:textfield] border-0 border-b border-slate-300 bg-transparent pb-0.5 text-center font-bold text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-lg dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+                  highlightedField === 'cohort'
+                    ? 'border-amber-400 bg-amber-50/50'
+                    : suggestions.suggestedCohort &&
+                        suggestions.suggestedCohort !== entryCohortNumber
+                      ? 'pr-5'
+                      : ''
                 }`}
               />
-            </InputGroup>
+              <div className="ml-1 flex flex-col opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => stepCohort(1)}
+                  aria-label="Tăng khóa tuyển sinh"
+                  className="flex h-3.5 w-4 cursor-pointer items-center justify-center rounded-xs text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                >
+                  <ChevronUp className="size-3" />
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => stepCohort(-1)}
+                  aria-label="Giảm khóa tuyển sinh"
+                  className="flex h-3.5 w-4 cursor-pointer items-center justify-center rounded-xs text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                >
+                  <ChevronDown className="size-3" />
+                </button>
+              </div>
+            </div>
             {suggestions.suggestedCohort && suggestions.suggestedCohort !== entryCohortNumber && (
               <div className="absolute top-1/2 right-1.5 z-20 -translate-y-1/2">
                 <SuggestionBulb
@@ -231,31 +262,31 @@ export function ProgramCreateAttributeTiles({
           <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
             <span>Mã chương trình</span>
             <span className="text-rose-500">*</span>
-            <span className="ml-auto font-mono text-[11px] text-slate-400">
-              {isCodeCustomized ? 'Tùy chỉnh' : 'Tự động sinh'}
-            </span>
+            {isCodeCustomized && (
+              <span className="font-mono text-[11px] text-amber-600 dark:text-amber-400">
+                (Tùy chỉnh)
+              </span>
+            )}
           </div>
 
-          <div className="relative mt-2">
-            <Input
-              id="program-code-input"
-              required
-              value={code}
-              onChange={(e) => {
-                onCodeChange(e.target.value.toUpperCase().replace(/\s+/g, '_'));
-                onClearError();
-              }}
-              placeholder="Tự sinh khi đủ thông tin"
-              aria-label="Mã chương trình"
-              className={`focus:border-drive-blue h-10 rounded-xl border-slate-300 font-mono text-sm font-semibold tracking-wider transition-all duration-300 focus:border-2 focus:ring-0 dark:border-slate-700 dark:bg-slate-900/50 ${
-                highlightedField === 'code'
-                  ? 'border-amber-500 bg-amber-50/40 ring-4 ring-amber-400/80'
-                  : suggestions.suggestedCode && suggestions.suggestedCode !== code
-                    ? 'border-amber-300 bg-amber-50/30'
-                    : ''
-              } pr-20`}
-            />
-            <div className="absolute top-1/2 right-1.5 z-20 flex -translate-y-1/2 items-center gap-1">
+          <div className="relative mt-1">
+            <div className="flex items-center gap-2">
+              <input
+                id="program-code-input"
+                type="text"
+                required
+                value={code}
+                onChange={(e) => {
+                  onCodeChange(e.target.value.toUpperCase().replace(/\s+/g, '_'));
+                  onClearError();
+                }}
+                placeholder="Tự sinh khi đủ thông tin"
+                aria-label="Mã chương trình"
+                className={`focus:border-drive-blue dark:focus:border-drive-blue border-0 border-b border-slate-300 bg-transparent pb-0.5 font-mono text-base font-bold tracking-wider text-slate-900 transition-colors placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-lg dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
+                  highlightedField === 'code' ? 'border-amber-400 bg-amber-50/50' : ''
+                } ${code ? 'w-auto max-w-[280px] min-w-[160px]' : 'w-full max-w-[260px]'}`}
+              />
+              {code && <CopyButton value={code} label="Sao chép mã chương trình" />}
               {isCodeCustomized && (
                 <SimpleTooltip content="Đặt lại mã tự động sinh (Khoa_Ngành_K)" side="top">
                   <button
@@ -267,7 +298,6 @@ export function ProgramCreateAttributeTiles({
                   </button>
                 </SimpleTooltip>
               )}
-              {code && <CopyButton value={code} label="Sao chép mã chương trình" />}
               {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
                 <SuggestionBulb
                   title="Xem gợi ý mã chương trình"
@@ -349,11 +379,11 @@ export function ProgramCreateAttributeTiles({
             rows={3}
             value={description}
             onChange={(e) => onDescriptionChange(e.target.value)}
-            placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
-            className={`focus:border-drive-blue min-h-[90px] w-full rounded-xl border p-3 text-sm leading-relaxed text-slate-900 transition-colors focus:border-2 focus:ring-0 focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 ${
+            placeholder="Chưa có mô tả cho chương trình này (nhấn để nhập hoặc bấm 'Điền nhanh')..."
+            className={`min-h-[60px] w-full resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 placeholder:italic focus:ring-0 focus:outline-none dark:text-slate-300 dark:placeholder:text-slate-500 ${
               suggestions.isDescriptionMismatched
-                ? 'border-amber-300 bg-white dark:bg-slate-900'
-                : 'border-slate-300/80'
+                ? 'rounded bg-amber-50/40 p-1.5 ring-2 ring-amber-300'
+                : ''
             }`}
           />
         </div>

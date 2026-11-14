@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -25,7 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
+import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import { ProgramClassesView } from '@/features/programs/components/program-detail/ui/program-classes-view';
 import { ScrollDownHint } from '@/features/programs/components/program-detail/ui/scroll-down-hint';
 import type { ProgramClass } from '@/features/programs/types/programs.types';
@@ -65,8 +64,14 @@ export function ProgramSideSections({
   programId,
 }: ProgramSideSectionsProps) {
   const router = useRouter();
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [cycleViewMode, setCycleViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = usePersistentViewMode(
+    'kstn_view_mode_program_detail_classes',
+    'grid',
+  );
+  const [cycleViewMode, setCycleViewMode] = usePersistentViewMode(
+    'kstn_view_mode_program_detail_cycles',
+    'grid',
+  );
 
   const handleCopyCycleLink = async (e: React.MouseEvent, cycleId: string) => {
     e.preventDefault();

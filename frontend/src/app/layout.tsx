@@ -145,7 +145,7 @@ export default async function RootLayout({
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <DynamicHeadManager />
-        <AppearanceThemeSync />
+        <AppearanceThemeSync defaultTheme={config.appearance} />
         {children}
         <Toaster closeButton position="top-right" richColors visibleToasts={4} />
       </body>
