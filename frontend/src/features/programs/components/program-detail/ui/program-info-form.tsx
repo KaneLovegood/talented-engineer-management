@@ -131,7 +131,7 @@ export function ProgramInfoForm(props: ProgramInfoFormProps) {
   return (
     <div className="flex flex-1 flex-col gap-6">
       {/* 1. Header Hero: Chỉnh sửa tên chương trình inline tại vị trí tiêu đề */}
-      <div className="flex flex-col gap-4 border-b border-slate-200/70 pb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
           <div className="relative w-full">
             <input

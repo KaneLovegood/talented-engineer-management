@@ -9,19 +9,17 @@ import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
 interface ProgramsPageHeaderProps {
   canCreateProgram: boolean;
   onViewModeChange: (mode: 'list' | 'grid') => void;
-  totalPrograms: number;
   viewMode: 'list' | 'grid';
 }
 
 export function ProgramsPageHeader({
   canCreateProgram,
   onViewModeChange,
-  totalPrograms,
   viewMode,
 }: ProgramsPageHeaderProps) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      {/* Title + Count */}
+      {/* Title */}
       <div className="flex items-center gap-3">
         <div
           aria-hidden="true"
@@ -29,17 +27,9 @@ export function ProgramsPageHeader({
         >
           <GraduationCap className="size-5" />
         </div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Chương trình KSTN
-          </h1>
-          <span
-            title={`${totalPrograms} chương trình`}
-            className="bg-accent-soft text-accent inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
-          >
-            {totalPrograms}
-          </span>
-        </div>
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          Chương trình KSTN
+        </h1>
       </div>
 
       {/* Right Actions: + Thêm chương trình + [ List | Grid ] Switch */}

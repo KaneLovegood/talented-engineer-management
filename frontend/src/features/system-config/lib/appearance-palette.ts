@@ -56,8 +56,8 @@ export function applyChromePreset(
       text: '#F1F3F4',
       textMuted: '#9AA0A6',
       border: conf.border,
-      tableHeader: conf.tableHeader ?? conf.surface,
-      tableHeaderText: conf.tableHeaderText ?? '#F1F3F4',
+      tableHeader: conf.tableHeader ?? conf.primarySoft,
+      tableHeaderText: conf.tableHeaderText ?? '#D3E3FD',
       tableRowHover: conf.surfaceMuted,
       toastSuccessBackground: '#12301F',
       toastSuccessText: '#A9E6C1',
@@ -123,12 +123,13 @@ export function buildThemeFromSeed(
     const bg = hsl(h, 0.15, 0.08);
     const surface = hsl(h, 0.15, 0.14);
     const surfaceMuted = hsl(h, 0.2, 0.18);
+    const primarySoft = hsl(h, s * 0.5, 0.22);
     return completePalette({
       ...base,
       primary: hsl(h, Math.max(s, 0.5), 0.75),
       primaryForeground: '#041E49',
       primaryHover: hsl(h, Math.max(s, 0.5), 0.82),
-      primarySoft: hsl(h, s * 0.5, 0.22),
+      primarySoft,
       secondary: '#9AA0A6',
       secondaryForeground: '#101418',
       background: bg,
@@ -136,9 +137,9 @@ export function buildThemeFromSeed(
       surfaceMuted,
       text: '#F1F3F4',
       textMuted: '#9AA0A6',
-      border: hsl(h, 0.1, 0.24),
-      tableHeader: surface,
-      tableHeaderText: '#F1F3F4',
+      border: hsl(h, 0.16, 0.34),
+      tableHeader: primarySoft,
+      tableHeaderText: hsl(h, 0.6, 0.92),
       tableRowHover: surfaceMuted,
       toastSuccessBackground: '#12301F',
       toastSuccessText: '#A9E6C1',
@@ -173,7 +174,7 @@ export function buildThemeFromSeed(
     surfaceMuted,
     text: '#1F1F1F',
     textMuted: '#444746',
-    border: hsl(h, Math.min(s, 0.4), 0.82),
+    border: hsl(h, Math.min(s, 0.38), 0.74),
     tableHeader,
     tableHeaderText,
     tableRowHover: hsl(h, Math.min(s, 0.4), 0.96),

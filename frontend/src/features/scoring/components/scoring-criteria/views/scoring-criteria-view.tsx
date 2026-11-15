@@ -1457,15 +1457,17 @@ export function ScoringCriteriaView() {
             role="tab"
             aria-selected={isSelected}
             onClick={() => handleMainTabChange(mainTab.key)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
               isSelected
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
             }`}
           >
             {mainTab.dotColor && (
               <span
-                className={`size-1.5 rounded-full ${isSelected ? 'bg-white' : mainTab.dotColor}`}
+                className={`size-2 shrink-0 rounded-full ${
+                  isSelected ? 'ring-2 ring-white/60' : ''
+                } ${mainTab.dotColor}`}
               />
             )}
             <span>{mainTab.label}</span>

@@ -139,19 +139,77 @@ export function normalizeAppearanceTheme(value?: Partial<AppearanceTheme> | null
   normalized.sidebarHover = migrated.sidebarHover;
   normalized.headingColor = migrated.headingColor;
   normalized.linkColor = migrated.linkColor;
+  if (isDarkBackground(normalized.background)) {
+    if (
+      !value?.tableHeader ||
+      normalized.tableHeader.toUpperCase() === normalized.surface.toUpperCase()
+    ) {
+      normalized.tableHeader = normalized.primarySoft;
+      if (!value?.tableHeaderText || normalized.tableHeaderText.toUpperCase() === '#F1F3F4') {
+        normalized.tableHeaderText = '#D3E3FD';
+      }
+    }
+  }
   return normalized;
+}
+
+function parseHexChannels(hex: string): [number, number, number] | null {
+  const clean = hex.replace('#', '');
+  if (!/^[\da-f]{6}$/i.test(clean)) {
+    return null;
+  }
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const a = parseHexChannels(hexA);
+  const b = parseHexChannels(hexB);
+  if (!a || !b) {
+    return hexA;
+  }
+  const weightA = 1 - weightB;
+  const toHex = (value: number) =>
+    Math.round(Math.min(255, Math.max(0, value)))
+      .toString(16)
+      .padStart(2, '0')
+      .toUpperCase();
+  return `#${toHex(a[0] * weightA + b[0] * weightB)}${toHex(a[1] * weightA + b[1] * weightB)}${toHex(a[2] * weightA + b[2] * weightB)}`;
+}
+
+function ensureVisibleLineColor(border: string, surface: string, text: string): string {
+  if (contrastRatio(border, surface) >= 1.45) {
+    return border;
+  }
+  for (let step = 1; step <= 5; step += 1) {
+    const candidate = mixHex(border, text, step * 0.1);
+    if (contrastRatio(candidate, surface) >= 1.5) {
+      return candidate;
+    }
+  }
+  return mixHex(border, text, 0.5);
 }
 
 export function appearanceThemeToCssVariables(
   theme?: Partial<AppearanceTheme> | null,
 ): CSSProperties {
   const normalized = normalizeAppearanceTheme(theme);
+  const visibleLine = ensureVisibleLineColor(
+    normalized.border,
+    normalized.surface,
+    normalized.text,
+  );
   const baseEntries = Object.entries(CSS_VARIABLES).map(([key, cssVariable]) => {
     let value: string;
     if (key === 'fontFamily') {
       value = fontFamilyCss(normalized.fontFamily);
     } else if (key === 'baseFontSize') {
       value = `${normalized.baseFontSize}px`;
+    } else if (key === 'border') {
+      value = visibleLine;
     } else {
       value = String(normalized[key as keyof AppearanceTheme]);
     }
@@ -159,6 +217,7 @@ export function appearanceThemeToCssVariables(
   });
 
   const driveAliases = [
+    ['--color-line-strong', mixHex(visibleLine, normalized.text, 0.22)],
     ['--color-drive-blue', normalized.primary],
     ['--color-drive-blue-hover', normalized.primaryHover],
     ['--color-drive-blue-container', normalized.primarySoft],
@@ -303,14 +362,18 @@ export async function loadGoogleFontFamily(fontFamily: string): Promise<void> {
   }
 }
 
-export function isDarkAppearanceTheme(theme?: Partial<AppearanceTheme> | null): boolean {
-  const bg = normalizeAppearanceTheme(theme).background || '#FFFFFF';
+function isDarkBackground(background?: string | null): boolean {
+  const bg = background || '#FFFFFF';
   const clean = bg.replace('#', '');
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
   const l = (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
   return l < 0.35;
+}
+
+export function isDarkAppearanceTheme(theme?: Partial<AppearanceTheme> | null): boolean {
+  return isDarkBackground(normalizeAppearanceTheme(theme).background);
 }
 
 export function applyAppearanceTheme(theme?: Partial<AppearanceTheme> | null) {

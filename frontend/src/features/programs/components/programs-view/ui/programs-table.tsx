@@ -77,18 +77,18 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
 
   if (isLoading && programs.length === 0) {
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-4">
         <TableRowsSkeleton columns={5} rows={ITEMS_PER_PAGE} />
       </div>
     );
   }
 
   if (programs.length === 0) {
-    return renderEmptyState();
+    return <div className="min-h-0 flex-1 overflow-y-auto pt-1">{renderEmptyState()}</div>;
   }
 
   return (
-    <div className="space-y-4 pt-1">
+    <div className="flex min-h-0 flex-1 flex-col pt-1">
       {/* Chế độ lưới (Grid cards) */}
       <ProgramsGridMode vm={vm} />
 
@@ -97,7 +97,7 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
 
       {/* Nút Xem thêm / Ẩn bớt chuẩn Google Drive */}
       {(hasMore || canCollapse) && (
-        <div className="flex items-center gap-4 pt-3 pb-2">
+        <div className="flex shrink-0 items-center gap-4 pt-3 pb-1">
           {hasMore && (
             <button
               type="button"

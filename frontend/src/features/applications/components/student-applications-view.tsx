@@ -254,8 +254,8 @@ export function StudentApplicationsView() {
                       <th scope="col" className="w-40 px-4 py-3 text-center">
                         Trạng thái
                       </th>
-                      <th scope="col" className="w-14 px-3 py-3 text-right sm:pr-6">
-                        <span className="sr-only">Thao tác</span>
+                      <th scope="col" className="px-4 py-3 text-right whitespace-nowrap sm:pr-6">
+                        Thao tác
                       </th>
                     </tr>
                   </thead>

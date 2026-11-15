@@ -124,7 +124,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
           </div>
 
           <div role="columnheader" className="flex items-center justify-end pr-1">
-            <span className="sr-only">Thao tác</span>
+            <span>Thao tác</span>
           </div>
         </div>
 

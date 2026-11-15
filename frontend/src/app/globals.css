@@ -5,7 +5,11 @@
 
 @layer components {
   .table-header-brand {
-    border-color: color-mix(in srgb, var(--theme-table-header-text) 18%, transparent) !important;
+    border-color: color-mix(
+      in srgb,
+      var(--theme-table-header-text) 28%,
+      var(--color-line)
+    ) !important;
     background-color: var(--theme-table-header) !important;
     color: var(--theme-table-header-text) !important;
   }
@@ -70,7 +74,14 @@
   }
 
   [class*='border-slate-100'],
-  [class*='border-slate-200'] {
+  [class*='border-slate-200'],
+  [class*='border-gray-100'],
+  [class*='border-gray-200'],
+  [class*='border-neutral-800'],
+  [class*='divide-slate-100'] > :not(:last-child),
+  [class*='divide-slate-200'] > :not(:last-child),
+  [class*='divide-gray-100'] > :not(:last-child),
+  [class*='divide-gray-200'] > :not(:last-child) {
     border-color: var(--color-line) !important;
   }
 
@@ -373,7 +384,7 @@ header {
   --color-surface-tint: var(--color-accent);
 
   /* Lines & Borders */
-  --color-line: #e2e8f0;
+  --color-line: #cbd5e1;
   --color-line-strong: #94a3b8;
 
   /* Typography / Foregrounds */
@@ -527,8 +538,8 @@ header {
   --color-surface-3: #262a31;
   --color-surface-tint: var(--color-accent);
 
-  --color-line: #2a2e36;
-  --color-line-strong: #3a3f49;
+  --color-line: #415063;
+  --color-line-strong: #58697f;
 
   --color-fg: #f4f5f7;
   --color-fg-muted: #a2a9b4;
