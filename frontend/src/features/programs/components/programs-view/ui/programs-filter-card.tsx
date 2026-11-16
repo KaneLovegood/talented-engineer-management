@@ -1,13 +1,19 @@
 'use client';
 
 import { RotateCcw, Search } from 'lucide-react';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
 import { programTabs } from '../lib/programs-view-constants';
 import { DriveFilterDropdown, type DriveFilterOption } from './drive-filter-dropdown';
 
-export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
+export function ProgramsFilterCard({
+  vm,
+  actions,
+}: {
+  vm: ProgramsViewModel;
+  actions?: ReactNode;
+}) {
   const {
     academicYearOptions,
     cohort,
@@ -47,8 +53,8 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
   );
 
   return (
-    <div className="flex flex-col gap-3 pt-1">
-      {/* Hàng 1: Status Filter Chips chuẩn Google Drive */}
+    <div className="flex flex-col gap-3">
+      {/* Hàng 1: Status Filter Chips & Actions cùng hàng chuẩn Google Drive */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5" role="tablist">
           {programTabs.map((programTab) => {
@@ -80,18 +86,20 @@ export function ProgramsFilterCard({ vm }: { vm: ProgramsViewModel }) {
               </button>
             );
           })}
+
+          {isFilterActive && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+            >
+              <RotateCcw className="size-3.5" />
+              <span>Xóa bộ lọc</span>
+            </button>
+          )}
         </div>
 
-        {isFilterActive && (
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-          >
-            <RotateCcw className="size-3.5" />
-            <span>Xóa bộ lọc</span>
-          </button>
-        )}
+        {actions}
       </div>
 
       {/* Hàng 2: Bộ lọc tìm kiếm & các dropdown bộ lọc chuẩn Google Drive */}

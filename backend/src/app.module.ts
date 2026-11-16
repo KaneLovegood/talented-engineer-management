@@ -25,6 +25,7 @@ import { ScoringModule } from './scoring/scoring.module';
 import { StorageModule } from './storage/storage.module';
 import { SystemConfigModule } from './system-config/system-config.module';
 import { TemplateLibraryModule } from './template-library/template-library.module';
+import { UserWorkspaceModule } from './user-workspace/user-workspace.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -58,6 +59,7 @@ import { UsersModule } from './users/users.module';
     ProgramsModule,
     ProgramClassesModule,
     NotificationsModule,
+    UserWorkspaceModule,
     StorageModule,
     SystemConfigModule,
     TemplateLibraryModule,

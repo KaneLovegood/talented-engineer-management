@@ -1,0 +1,80 @@
+'use client';
+
+import { useEffect } from 'react';
+
+import { CompanionDrawer } from '@/features/companion-panel/components/companion-drawer';
+import { CompanionRail } from '@/features/companion-panel/components/companion-rail';
+import { CompanionRevealButton } from '@/features/companion-panel/components/companion-reveal-button';
+import { getCompanionWidth } from '@/features/companion-panel/lib/companion-width';
+import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
+import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
+
+// Panel components (lazy or imported)
+import { CalendarPanel } from './panels/calendar-panel';
+import { ContactsPanel } from './panels/contacts-panel';
+import { NotesPanel } from './panels/notes-panel';
+import { TasksPanel } from './panels/tasks-panel';
+
+const TOOL_TITLES: Record<CompanionTool, string> = {
+  calendar: 'Lịch',
+  notes: 'Ghi chú',
+  tasks: 'Nhiệm vụ',
+  contacts: 'Liên lạc',
+};
+
+export function CompanionPanel() {
+  const activeTool = useCompanionPanelStore((state) => state.activeTool);
+  const isRailHidden = useCompanionPanelStore((state) => state.isRailHidden);
+  const openTool = useCompanionPanelStore((state) => state.openTool);
+  const closeDrawer = useCompanionPanelStore((state) => state.closeDrawer);
+  const toggleRail = useCompanionPanelStore((state) => state.toggleRail);
+
+  // Sync --companion-width CSS variable
+  useEffect(() => {
+    const width = getCompanionWidth({ isRailHidden, activeTool });
+    document.documentElement.style.setProperty('--companion-width', width);
+
+    return () => {
+      document.documentElement.style.setProperty('--companion-width', '0px');
+    };
+  }, [isRailHidden, activeTool]);
+
+  // Global keyboard shortcuts (Alt+A to toggle rail, Esc to close drawer)
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.altKey && (e.code === 'KeyA' || e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        toggleRail();
+      } else if (e.key === 'Escape' && activeTool) {
+        e.preventDefault();
+        closeDrawer();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleRail, closeDrawer, activeTool]);
+
+  return (
+    <div className="hidden lg:block">
+      {isRailHidden ? (
+        <CompanionRevealButton onReveal={toggleRail} />
+      ) : (
+        <CompanionRail
+          activeTool={activeTool}
+          onSelect={openTool}
+          onHide={toggleRail}
+        />
+      )}
+
+      {activeTool && !isRailHidden && (
+        <CompanionDrawer title={TOOL_TITLES[activeTool]} onClose={closeDrawer}>
+          {activeTool === 'calendar' && <CalendarPanel />}
+          {activeTool === 'notes' && <NotesPanel />}
+          {activeTool === 'tasks' && <TasksPanel />}
+          {activeTool === 'contacts' && <ContactsPanel />}
+        </CompanionDrawer>
+      )}
+    </div>
+  );
+}

@@ -259,7 +259,7 @@ export function SystemTemplateListTable({
             <table className="w-full min-w-[780px] border-collapse text-left text-sm">
               <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 first:rounded-tl-2xl">
+                  <th scope="col" className="px-4 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort('name')}
@@ -299,10 +299,7 @@ export function SystemTemplateListTable({
                       {renderTemplateSortIndicator('count', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th
-                    scope="col"
-                    className="w-[140px] px-4 py-2.5 text-right font-semibold last:rounded-tr-2xl"
-                  >
+                  <th scope="col" className="w-[140px] px-4 py-2.5 text-right font-semibold">
                     Thao tác
                   </th>
                 </tr>
