@@ -53,13 +53,17 @@ export function TasksPanel() {
   };
 
   const isOverdue = (dueDate: string | null) => {
-    if (!dueDate) return false;
+    if (!dueDate) {
+      return false;
+    }
     const now = new Date();
     return new Date(dueDate).getTime() < now.getTime();
   };
 
   const formatDueDate = (dueDate: string | null) => {
-    if (!dueDate) return null;
+    if (!dueDate) {
+      return null;
+    }
     const d = new Date(dueDate);
     return new Intl.DateTimeFormat('vi-VN', {
       day: '2-digit',
@@ -92,8 +96,12 @@ export function TasksPanel() {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleCreate();
-                  if (e.key === 'Escape') setIsAdding(false);
+                  if (e.key === 'Enter') {
+                    void handleCreate();
+                  }
+                  if (e.key === 'Escape') {
+                    setIsAdding(false);
+                  }
                 }}
                 placeholder="Nhập tên nhiệm vụ..."
                 className="text-fg placeholder:text-fg-subtle w-full bg-transparent text-sm outline-none"

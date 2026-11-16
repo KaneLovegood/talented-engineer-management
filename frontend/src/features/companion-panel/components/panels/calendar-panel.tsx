@@ -28,7 +28,9 @@ export function CalendarPanel() {
 
   // Close mini calendar popover on outside click or Escape
   useEffect(() => {
-    if (!isPickerOpen) return;
+    if (!isPickerOpen) {
+      return;
+    }
 
     function handleMouseDown(e: MouseEvent) {
       if (pickerWrapperRef.current && !pickerWrapperRef.current.contains(e.target as Node)) {
