@@ -6,10 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { AuthUser, RoleCode } from '@/features/auth/types/auth.types';
 import type { MajorOption, ProgramSummary } from '@/features/programs/types/programs.types';
-import {
-  SegmentedGroup,
-  SegmentedRow,
-} from '@/features/users/components/profile/segmented-list';
+import { SegmentedGroup, SegmentedRow } from '@/features/users/components/profile/segmented-list';
 import { getMajorDisplayName } from '@/features/users/lib/major-display';
 import { ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
 

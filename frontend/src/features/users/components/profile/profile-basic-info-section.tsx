@@ -4,10 +4,7 @@ import { CalendarDays, Camera, IdCard, Mail, Shield, User } from 'lucide-react';
 
 import { CopyButton } from '@/components/ui/copy-button';
 import type { AuthUser, RoleCode } from '@/features/auth/types/auth.types';
-import {
-  SegmentedGroup,
-  SegmentedRow,
-} from '@/features/users/components/profile/segmented-list';
+import { SegmentedGroup, SegmentedRow } from '@/features/users/components/profile/segmented-list';
 import { ProfileAvatar } from '@/features/users/components/profile-avatar';
 import { ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
 

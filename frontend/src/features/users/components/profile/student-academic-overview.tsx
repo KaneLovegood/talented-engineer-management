@@ -5,10 +5,7 @@ import { BookOpen, ChevronRight, GraduationCap, Layers, Sparkles, UsersRound } f
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { MyClassInfo, StudentProfile } from '@/features/programs/types/programs.types';
-import {
-  SegmentedGroup,
-  SegmentedRow,
-} from '@/features/users/components/profile/segmented-list';
+import { SegmentedGroup, SegmentedRow } from '@/features/users/components/profile/segmented-list';
 
 interface StudentAcademicOverviewProps {
   isError?: boolean;
@@ -74,14 +71,22 @@ export function StudentAcademicOverview({
             icon={<Sparkles className="size-5" />}
             label="Chương trình KSTN"
             value={program?.name || 'Chưa tham gia chương trình'}
-            sublabel={program?.code ? `Mã chương trình: ${program.code}` : 'Đang chờ xét tuyển hoặc xếp lớp'}
+            sublabel={
+              program?.code ? `Mã chương trình: ${program.code}` : 'Đang chờ xét tuyển hoặc xếp lớp'
+            }
           />
 
           <SegmentedRow
             icon={<UsersRound className="size-5" />}
             label="Lớp sinh hoạt KSTN"
             value={kstnClass?.name || 'Chưa được xếp lớp'}
-            sublabel={kstnClass?.code ? `Mã lớp: ${kstnClass.code}` : program ? 'Chờ phân lớp từ Khoa' : undefined}
+            sublabel={
+              kstnClass?.code
+                ? `Mã lớp: ${kstnClass.code}`
+                : program
+                  ? 'Chờ phân lớp từ Khoa'
+                  : undefined
+            }
             href={kstnClass ? '/dashboard/my-class' : undefined}
             right={
               kstnClass ? (
@@ -103,7 +108,13 @@ export function StudentAcademicOverview({
           />
 
           <SegmentedRow
-            icon={specialization ? <BookOpen className="size-5" /> : <GraduationCap className="size-5" />}
+            icon={
+              specialization ? (
+                <BookOpen className="size-5" />
+              ) : (
+                <GraduationCap className="size-5" />
+              )
+            }
             label="Chuyên ngành / Lớp học phần"
             value={specialization || studentProfile?.className || 'Chưa cập nhật'}
           />

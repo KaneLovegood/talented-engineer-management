@@ -47,7 +47,9 @@
     border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
     background-color: var(--theme-sheet-bg, var(--color-bg)) !important;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    transition: left 200ms ease-in-out, right 200ms ease-in-out;
+    transition:
+      left 200ms ease-in-out,
+      right 200ms ease-in-out;
     padding-left: 0 !important;
     padding-right: 0 !important;
     padding-top: 1.25rem !important;

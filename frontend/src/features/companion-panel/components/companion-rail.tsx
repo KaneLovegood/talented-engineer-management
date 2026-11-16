@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  CalendarDays,
-  CheckCircle2,
-  ChevronRight,
-  Lightbulb,
-  UserRound,
-} from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronRight, Lightbulb, UserRound } from 'lucide-react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
@@ -55,7 +49,7 @@ export function CompanionRail({ activeTool, onSelect, onHide }: CompanionRailPro
   return (
     <nav
       aria-label="Tiện ích"
-      className="fixed top-16 right-0 bottom-3 z-30 flex w-14 select-none flex-col items-center justify-between py-1 bg-transparent"
+      className="fixed top-16 right-0 bottom-3 z-30 flex w-14 flex-col items-center justify-between bg-transparent py-1 select-none"
     >
       {/* Top Tool Icons */}
       <div className="flex flex-col items-center gap-2">
@@ -70,7 +64,7 @@ export function CompanionRail({ activeTool, onSelect, onHide }: CompanionRailPro
                 onClick={() => onSelect(tool.id)}
                 aria-label={tool.label}
                 aria-pressed={isActive}
-                className={`flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-surface-tint/40 ${
+                className={`focus-visible:ring-surface-tint/40 flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
                   isActive
                     ? 'bg-[#d3e3fd] text-[#041e49] shadow-2xs dark:bg-blue-950 dark:text-blue-200'
                     : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
@@ -89,7 +83,7 @@ export function CompanionRail({ activeTool, onSelect, onHide }: CompanionRailPro
           type="button"
           onClick={onHide}
           aria-label="Ẩn bảng điều khiển bên"
-          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-200/60 focus-visible:ring-2 focus-visible:ring-surface-tint/40 outline-none dark:text-slate-400 dark:hover:bg-slate-800/60"
+          className="focus-visible:ring-surface-tint/40 flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800/60"
         >
           <ChevronRight className="size-4" />
         </button>

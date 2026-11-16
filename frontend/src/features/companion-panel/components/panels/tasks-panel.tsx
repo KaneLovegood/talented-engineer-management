@@ -72,14 +72,14 @@ export function TasksPanel() {
       {/* Scrollable list */}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {/* Add Task Button / Form */}
-        <div className="rounded-2xl border border-line bg-surface p-3 shadow-2xs">
+        <div className="border-line bg-surface rounded-2xl border p-3 shadow-2xs">
           {!isAdding ? (
             <button
               type="button"
               onClick={() => setIsAdding(true)}
-              className="flex w-full cursor-pointer items-center gap-2.5 text-left text-sm font-medium text-primary hover:text-primary/80"
+              className="text-primary hover:text-primary/80 flex w-full cursor-pointer items-center gap-2.5 text-left text-sm font-medium"
             >
-              <div className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <div className="bg-primary/10 text-primary flex size-6 items-center justify-center rounded-full">
                 <Plus className="size-4" />
               </div>
               <span>Thêm nhiệm vụ</span>
@@ -96,17 +96,17 @@ export function TasksPanel() {
                   if (e.key === 'Escape') setIsAdding(false);
                 }}
                 placeholder="Nhập tên nhiệm vụ..."
-                className="w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
+                className="text-fg placeholder:text-fg-subtle w-full bg-transparent text-sm outline-none"
               />
 
-              <div className="flex items-center justify-between border-t border-line/50 pt-2.5">
+              <div className="border-line/50 flex items-center justify-between border-t pt-2.5">
                 <div className="flex items-center gap-1.5">
-                  <CalendarIcon className="size-3.5 text-fg-subtle" />
+                  <CalendarIcon className="text-fg-subtle size-3.5" />
                   <input
                     type="date"
                     value={newDueDate}
                     onChange={(e) => setNewDueDate(e.target.value)}
-                    className="cursor-pointer bg-transparent text-xs text-fg-subtle outline-none"
+                    className="text-fg-subtle cursor-pointer bg-transparent text-xs outline-none"
                   />
                 </div>
 
@@ -114,14 +114,14 @@ export function TasksPanel() {
                   <button
                     type="button"
                     onClick={() => setIsAdding(false)}
-                    className="px-2.5 py-1 text-xs font-medium text-fg-subtle hover:text-fg"
+                    className="text-fg-subtle hover:text-fg px-2.5 py-1 text-xs font-medium"
                   >
                     Hủy
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleCreate()}
-                    className="rounded-full bg-primary px-3.5 py-1 text-xs font-semibold text-white shadow-xs hover:bg-primary/90"
+                    className="bg-primary hover:bg-primary/90 rounded-full px-3.5 py-1 text-xs font-semibold text-white shadow-xs"
                   >
                     Lưu
                   </button>
@@ -135,7 +135,7 @@ export function TasksPanel() {
         {isLoading && (
           <div className="space-y-2.5">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-xl bg-surface-2" />
+              <div key={i} className="bg-surface-2 h-12 animate-pulse rounded-xl" />
             ))}
           </div>
         )}
@@ -143,11 +143,13 @@ export function TasksPanel() {
         {/* Empty state */}
         {!isLoading && tasks.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-subtle">
+            <div className="bg-surface-2 text-fg-subtle flex size-12 items-center justify-center rounded-full">
               <CheckCircle2 className="size-6 text-[#1a73e8]" />
             </div>
-            <p className="mt-3 text-sm font-medium text-fg">Chưa có nhiệm vụ nào</p>
-            <p className="mt-1 text-xs text-fg-subtle">Tạo việc cần làm để theo dõi tiến độ công việc của bạn</p>
+            <p className="text-fg mt-3 text-sm font-medium">Chưa có nhiệm vụ nào</p>
+            <p className="text-fg-subtle mt-1 text-xs">
+              Tạo việc cần làm để theo dõi tiến độ công việc của bạn
+            </p>
           </div>
         )}
 
@@ -158,11 +160,11 @@ export function TasksPanel() {
 
         {/* Completed Tasks Accordion */}
         {completedTasks.length > 0 && (
-          <div className="border-t border-line/60 pt-3">
+          <div className="border-line/60 border-t pt-3">
             <button
               type="button"
               onClick={() => setIsCompletedOpen((prev) => !prev)}
-              className="flex w-full cursor-pointer items-center justify-between py-1 text-xs font-semibold text-fg-subtle hover:text-fg"
+              className="text-fg-subtle hover:text-fg flex w-full cursor-pointer items-center justify-between py-1 text-xs font-semibold"
             >
               <span>Đã hoàn thành ({completedTasks.length})</span>
               {isCompletedOpen ? (
@@ -173,7 +175,7 @@ export function TasksPanel() {
             </button>
 
             {isCompletedOpen && (
-              <div className="mt-2 space-y-1.5 animate-in fade-in">
+              <div className="animate-in fade-in mt-2 space-y-1.5">
                 {completedTasks.map((task) => renderTaskRow(task, true))}
               </div>
             )}
@@ -189,7 +191,7 @@ export function TasksPanel() {
     return (
       <div
         key={task.id}
-        className="group flex items-start gap-3 rounded-xl border border-transparent p-2 transition-colors hover:border-line/60 hover:bg-surface-2"
+        className="group hover:border-line/60 hover:bg-surface-2 flex items-start gap-3 rounded-xl border border-transparent p-2 transition-colors"
       >
         {/* Custom Round Checkbox */}
         <button
@@ -199,7 +201,7 @@ export function TasksPanel() {
           className={`mt-0.5 flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${
             isDone
               ? 'border-primary bg-primary text-white'
-              : 'border-slate-400/80 hover:border-primary dark:border-slate-500'
+              : 'hover:border-primary border-slate-400/80 dark:border-slate-500'
           }`}
         >
           {isDone && <Check className="size-3 stroke-[3]" />}
@@ -218,7 +220,11 @@ export function TasksPanel() {
           {task.dueDate && (
             <span
               className={`mt-0.5 inline-block text-[11px] ${
-                isDone ? 'text-fg-subtle/70' : overdue ? 'font-medium text-danger' : 'text-fg-subtle'
+                isDone
+                  ? 'text-fg-subtle/70'
+                  : overdue
+                    ? 'text-danger font-medium'
+                    : 'text-fg-subtle'
               }`}
             >
               Hạn: {formatDueDate(task.dueDate)}
@@ -232,7 +238,7 @@ export function TasksPanel() {
           <button
             type="button"
             onClick={() => void deleteTask(task.id)}
-            className="text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100 hover:text-danger"
+            className="text-fg-subtle hover:text-danger opacity-0 transition-opacity group-hover:opacity-100"
           >
             <Trash2 className="size-3.5" />
           </button>

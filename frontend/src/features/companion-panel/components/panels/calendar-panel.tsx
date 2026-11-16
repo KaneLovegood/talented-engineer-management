@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  MapPin,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, MapPin, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -31,10 +24,7 @@ export function CalendarPanel() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const pickerWrapperRef = useRef<HTMLDivElement>(null);
 
-  const { milestones, timed, createEvent, deleteEvent } = useCompanionCalendar(
-    currentDate,
-    true,
-  );
+  const { milestones, timed, createEvent, deleteEvent } = useCompanionCalendar(currentDate, true);
 
   // Close mini calendar popover on outside click or Escape
   useEffect(() => {
@@ -62,8 +52,7 @@ export function CalendarPanel() {
     };
   }, [isPickerOpen]);
 
-  const isToday =
-    currentDate.toDateString() === new Date().toDateString();
+  const isToday = currentDate.toDateString() === new Date().toDateString();
 
   // Scroll to current hour or 8 AM on mount/date change
   useEffect(() => {
@@ -136,7 +125,7 @@ export function CalendarPanel() {
       {/* Date Header Controls & Mini Calendar Popover */}
       <div
         ref={pickerWrapperRef}
-        className="relative flex shrink-0 items-center justify-between border-b border-line/60 px-3 py-2.5"
+        className="border-line/60 relative flex shrink-0 items-center justify-between border-b px-3 py-2.5"
       >
         <button
           type="button"
@@ -162,7 +151,7 @@ export function CalendarPanel() {
           <button
             type="button"
             onClick={handleToday}
-            className="cursor-pointer rounded-full border border-line px-2.5 py-1 text-xs font-medium text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
+            className="border-line text-fg-subtle hover:bg-surface-2 hover:text-fg cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
           >
             Hôm nay
           </button>
@@ -171,7 +160,7 @@ export function CalendarPanel() {
             <button
               type="button"
               onClick={handlePrevDay}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+              className="text-fg-subtle hover:bg-surface-2 hover:text-fg flex size-7 cursor-pointer items-center justify-center rounded-full"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -181,7 +170,7 @@ export function CalendarPanel() {
             <button
               type="button"
               onClick={handleNextDay}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+              className="text-fg-subtle hover:bg-surface-2 hover:text-fg flex size-7 cursor-pointer items-center justify-center rounded-full"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -191,7 +180,7 @@ export function CalendarPanel() {
             <button
               type="button"
               onClick={() => setIsAddingEvent((prev) => !prev)}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary/20"
+              className="bg-primary/10 text-primary hover:bg-primary/20 flex size-7 cursor-pointer items-center justify-center rounded-full"
             >
               <Plus className="size-4" />
             </button>
@@ -211,7 +200,7 @@ export function CalendarPanel() {
 
       {/* Add Event Form Modal/Drawer section */}
       {isAddingEvent && (
-        <div className="border-b border-line bg-surface-2/60 p-3 animate-in fade-in">
+        <div className="border-line bg-surface-2/60 animate-in fade-in border-b p-3">
           <div className="space-y-2.5">
             <input
               type="text"
@@ -219,25 +208,25 @@ export function CalendarPanel() {
               placeholder="Tên sự kiện..."
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg outline-none"
+              className="border-line bg-surface text-fg w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
             />
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] font-semibold text-fg-subtle">Bắt đầu</label>
+                <label className="text-fg-subtle text-[10px] font-semibold">Bắt đầu</label>
                 <input
                   type="time"
                   value={newStartTime}
                   onChange={(e) => setNewStartTime(e.target.value)}
-                  className="w-full rounded-md border border-line bg-surface px-2 py-1 text-xs text-fg outline-none"
+                  className="border-line bg-surface text-fg w-full rounded-md border px-2 py-1 text-xs outline-none"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-semibold text-fg-subtle">Kết thúc</label>
+                <label className="text-fg-subtle text-[10px] font-semibold">Kết thúc</label>
                 <input
                   type="time"
                   value={newEndTime}
                   onChange={(e) => setNewEndTime(e.target.value)}
-                  className="w-full rounded-md border border-line bg-surface px-2 py-1 text-xs text-fg outline-none"
+                  className="border-line bg-surface text-fg w-full rounded-md border px-2 py-1 text-xs outline-none"
                 />
               </div>
             </div>
@@ -246,20 +235,20 @@ export function CalendarPanel() {
               placeholder="Địa điểm (phòng học, link họp...)"
               value={newLocation}
               onChange={(e) => setNewLocation(e.target.value)}
-              className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg outline-none"
+              className="border-line bg-surface text-fg w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
             />
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setIsAddingEvent(false)}
-                className="px-2.5 py-1 text-xs text-fg-subtle hover:text-fg"
+                className="text-fg-subtle hover:text-fg px-2.5 py-1 text-xs"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={handleCreateEvent}
-                className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white shadow-xs"
+                className="bg-primary rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs"
               >
                 Lưu
               </button>
@@ -270,8 +259,8 @@ export function CalendarPanel() {
 
       {/* Top Banner: Cycle Milestones */}
       {milestones.length > 0 && (
-        <div className="border-b border-line/60 bg-blue-50/50 p-2.5 dark:bg-blue-950/20">
-          <p className="mb-1.5 text-[10px] font-bold tracking-wider text-primary uppercase">
+        <div className="border-line/60 border-b bg-blue-50/50 p-2.5 dark:bg-blue-950/20">
+          <p className="text-primary mb-1.5 text-[10px] font-bold tracking-wider uppercase">
             Mốc đợt xét tuyển KSTN
           </p>
           <div className="space-y-1.5">
@@ -284,9 +273,9 @@ export function CalendarPanel() {
               return (
                 <div
                   key={m.id}
-                  className="flex items-center gap-2 rounded-xl border border-blue-200/80 bg-surface px-2.5 py-1.5 text-xs text-fg shadow-2xs dark:border-blue-800/60"
+                  className="bg-surface text-fg flex items-center gap-2 rounded-xl border border-blue-200/80 px-2.5 py-1.5 text-xs shadow-2xs dark:border-blue-800/60"
                 >
-                  <span className="shrink-0 font-bold text-primary">{timeStr}</span>
+                  <span className="text-primary shrink-0 font-bold">{timeStr}</span>
                   <span className="truncate font-medium">{m.title}</span>
                 </div>
               );
@@ -302,7 +291,7 @@ export function CalendarPanel() {
           {hours.map((hour) => (
             <div
               key={hour}
-              className="flex h-12 border-b border-line/30 text-[10px] text-fg-subtle"
+              className="border-line/30 text-fg-subtle flex h-12 border-b text-[10px]"
             >
               <span className="w-12 shrink-0 pt-0.5 pr-2 text-right">
                 {hour === 0
@@ -325,8 +314,8 @@ export function CalendarPanel() {
               }}
               className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
             >
-              <div className="size-2 rounded-full bg-danger" />
-              <div className="h-[2px] flex-1 bg-danger" />
+              <div className="bg-danger size-2 rounded-full" />
+              <div className="bg-danger h-[2px] flex-1" />
             </div>
           )}
 
@@ -352,13 +341,13 @@ export function CalendarPanel() {
                 <div
                   key={event.id}
                   style={{ top: `${top}px`, height: `${height}px` }}
-                  className="group absolute inset-x-1 z-10 flex flex-col justify-between overflow-hidden rounded-lg border border-primary/40 bg-[#d3e3fd]/90 p-1.5 text-xs text-[#041e49] shadow-2xs dark:border-blue-700/60 dark:bg-blue-950/80 dark:text-blue-100"
+                  className="group border-primary/40 absolute inset-x-1 z-10 flex flex-col justify-between overflow-hidden rounded-lg border bg-[#d3e3fd]/90 p-1.5 text-xs text-[#041e49] shadow-2xs dark:border-blue-700/60 dark:bg-blue-950/80 dark:text-blue-100"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{event.title}</p>
-                    <p className="text-[10px] text-fg-subtle">{timeRange}</p>
+                    <p className="text-fg-subtle text-[10px]">{timeRange}</p>
                     {event.location && (
-                      <p className="mt-0.5 flex items-center gap-1 text-[10px] text-fg-subtle">
+                      <p className="text-fg-subtle mt-0.5 flex items-center gap-1 text-[10px]">
                         <MapPin className="size-2.5" />
                         <span className="truncate">{event.location}</span>
                       </p>
@@ -368,7 +357,7 @@ export function CalendarPanel() {
                   <button
                     type="button"
                     onClick={() => void deleteEvent(event.id)}
-                    className="absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100 hover:text-danger"
+                    className="hover:text-danger absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100"
                   >
                     <Trash2 className="size-3" />
                   </button>

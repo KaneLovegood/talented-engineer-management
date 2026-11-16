@@ -161,7 +161,10 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {/* Mật khẩu hiện tại */}
           <div>
-            <label htmlFor={currentPasswordId} className="text-fg mb-1.5 block text-xs font-semibold">
+            <label
+              htmlFor={currentPasswordId}
+              className="text-fg mb-1.5 block text-xs font-semibold"
+            >
               Mật khẩu hiện tại <span className="text-danger">*</span>
             </label>
             <div className="relative">
@@ -217,7 +220,10 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
 
           {/* Xác nhận mật khẩu mới */}
           <div>
-            <label htmlFor={confirmPasswordId} className="text-fg mb-1.5 block text-xs font-semibold">
+            <label
+              htmlFor={confirmPasswordId}
+              className="text-fg mb-1.5 block text-xs font-semibold"
+            >
               Xác nhận mật khẩu mới <span className="text-danger">*</span>
             </label>
             <div className="relative">
@@ -249,7 +255,9 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
               <Check
                 className={`size-3.5 ${isMinLength ? 'text-emerald-600 dark:text-emerald-400' : 'text-fg-subtle'}`}
               />
-              <span className={isMinLength ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''}>
+              <span
+                className={isMinLength ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''}
+              >
                 Tối thiểu 8 ký tự
               </span>
             </div>
@@ -260,7 +268,9 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
                 />
                 <span
                   className={
-                    isDifferentFromCurrent ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''
+                    isDifferentFromCurrent
+                      ? 'font-medium text-emerald-700 dark:text-emerald-300'
+                      : ''
                   }
                 >
                   Khác mật khẩu hiện tại
@@ -272,7 +282,9 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
                 <Check
                   className={`size-3.5 ${isMatching ? 'text-emerald-600 dark:text-emerald-400' : 'text-fg-subtle'}`}
                 />
-                <span className={isMatching ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''}>
+                <span
+                  className={isMatching ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''}
+                >
                   Mật khẩu xác nhận trùng khớp
                 </span>
               </div>

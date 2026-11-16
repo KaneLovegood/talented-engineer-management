@@ -59,9 +59,7 @@ function DashboardShellContent({
         roleCodes={user.roleCodes}
       />
       <CompanionPanel />
-      {isStudent && (
-        <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />
-      )}
+      {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
       <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
         {children}
       </DashboardRouteBoundary>

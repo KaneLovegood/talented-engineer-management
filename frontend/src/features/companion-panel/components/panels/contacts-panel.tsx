@@ -1,21 +1,14 @@
 'use client';
 
-import {
-  Building2,
-  Check,
-  Copy,
-  Mail,
-  Phone,
-  Plus,
-  Search,
-  Trash2,
-  UserRound,
-} from 'lucide-react';
+import { Building2, Check, Copy, Mail, Phone, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useCompanionContacts } from '@/features/companion-panel/hooks/use-companion-contacts';
-import type { PersonalContact, SystemContact } from '@/features/companion-panel/types/companion.types';
+import type {
+  PersonalContact,
+  SystemContact,
+} from '@/features/companion-panel/types/companion.types';
 import { notification } from '@/lib/notification';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -76,21 +69,21 @@ export function ContactsPanel() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Search Bar & Add Button */}
-      <div className="space-y-2.5 border-b border-line/60 p-3">
-        <div className="flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
-          <Search className="size-3.5 text-fg-subtle" />
+      <div className="border-line/60 space-y-2.5 border-b p-3">
+        <div className="border-line bg-surface-2/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-primary/20 flex items-center gap-2 rounded-full border px-3 py-1.5 focus-within:ring-2">
+          <Search className="text-fg-subtle size-3.5" />
           <input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Tìm theo tên hoặc email..."
-            className="w-full bg-transparent text-xs text-fg outline-none placeholder:text-fg-subtle"
+            className="text-fg placeholder:text-fg-subtle w-full bg-transparent text-xs outline-none"
           />
           {searchInput && (
             <button
               type="button"
               onClick={() => setSearchInput('')}
-              className="text-xs text-fg-subtle hover:text-fg"
+              className="text-fg-subtle hover:text-fg text-xs"
             >
               ×
             </button>
@@ -100,7 +93,7 @@ export function ContactsPanel() {
         <button
           type="button"
           onClick={() => setIsAdding((prev) => !prev)}
-          className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-line bg-surface py-1 text-xs font-semibold text-primary shadow-2xs hover:bg-surface-2"
+          className="border-line bg-surface text-primary hover:bg-surface-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border py-1 text-xs font-semibold shadow-2xs"
         >
           <Plus className="size-3.5" />
           <span>Thêm liên hệ cá nhân</span>
@@ -109,7 +102,7 @@ export function ContactsPanel() {
 
       {/* Add Form */}
       {isAdding && (
-        <div className="border-b border-line bg-surface-2/70 p-3 animate-in fade-in">
+        <div className="border-line bg-surface-2/70 animate-in fade-in border-b p-3">
           <div className="space-y-2">
             <input
               type="text"
@@ -117,14 +110,14 @@ export function ContactsPanel() {
               placeholder="Họ và tên *"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg outline-none"
+              className="border-line bg-surface text-fg w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
             />
             <input
               type="email"
               placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg outline-none"
+              className="border-line bg-surface text-fg w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -132,14 +125,14 @@ export function ContactsPanel() {
                 placeholder="Số điện thoại"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg outline-none"
+                className="border-line bg-surface text-fg w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
               />
               <input
                 type="text"
                 placeholder="Chức vụ"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg outline-none"
+                className="border-line bg-surface text-fg w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
               />
             </div>
             <input
@@ -147,20 +140,20 @@ export function ContactsPanel() {
               placeholder="Khoa / Phòng ban"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
-              className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg outline-none"
+              className="border-line bg-surface text-fg w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
             />
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setIsAdding(false)}
-                className="px-2.5 py-1 text-xs text-fg-subtle hover:text-fg"
+                className="text-fg-subtle hover:text-fg px-2.5 py-1 text-xs"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={handleCreateContact}
-                className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white shadow-xs"
+                className="bg-primary rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs"
               >
                 Lưu
               </button>
@@ -175,7 +168,7 @@ export function ContactsPanel() {
         {isLoading && (
           <div className="space-y-2">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-14 animate-pulse rounded-2xl bg-surface-2" />
+              <div key={i} className="bg-surface-2 h-14 animate-pulse rounded-2xl" />
             ))}
           </div>
         )}
@@ -183,18 +176,18 @@ export function ContactsPanel() {
         {/* Empty state */}
         {!isLoading && system.length === 0 && personal.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-subtle">
+            <div className="bg-surface-2 text-fg-subtle flex size-12 items-center justify-center rounded-full">
               <UserRound className="size-6 text-[#1a73e8]" />
             </div>
-            <p className="mt-3 text-sm font-medium text-fg">Không tìm thấy liên hệ nào</p>
-            <p className="mt-1 text-xs text-fg-subtle">Thử tìm kiếm với từ khóa khác</p>
+            <p className="text-fg mt-3 text-sm font-medium">Không tìm thấy liên hệ nào</p>
+            <p className="text-fg-subtle mt-1 text-xs">Thử tìm kiếm với từ khóa khác</p>
           </div>
         )}
 
         {/* System Contacts Section */}
         {system.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-bold tracking-wider text-primary uppercase">
+            <p className="text-primary text-[10px] font-bold tracking-wider uppercase">
               Ban điều hành KSTN ({system.length})
             </p>
             <div className="space-y-1.5">
@@ -206,7 +199,7 @@ export function ContactsPanel() {
         {/* Personal Contacts Section */}
         {personal.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-bold tracking-wider text-fg-subtle uppercase">
+            <p className="text-fg-subtle text-[10px] font-bold tracking-wider uppercase">
               Liên hệ của tôi ({personal.length})
             </p>
             <div className="space-y-1.5">
@@ -225,16 +218,16 @@ export function ContactsPanel() {
     return (
       <div
         key={contact.id}
-        className="group flex items-center justify-between rounded-2xl border border-line/60 bg-surface p-2.5 shadow-2xs transition-all hover:bg-surface-2"
+        className="group border-line/60 bg-surface hover:bg-surface-2 flex items-center justify-between rounded-2xl border p-2.5 shadow-2xs transition-all"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+          <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold">
             {initial}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-fg">{contact.name}</p>
-            <p className="truncate text-[10px] text-primary">{roleLabel}</p>
-            <p className="truncate text-[10px] text-fg-subtle">{contact.email}</p>
+            <p className="text-fg truncate text-xs font-semibold">{contact.name}</p>
+            <p className="text-primary truncate text-[10px]">{roleLabel}</p>
+            <p className="text-fg-subtle truncate text-[10px]">{contact.email}</p>
           </div>
         </div>
 
@@ -243,7 +236,7 @@ export function ContactsPanel() {
           <SimpleTooltip side="left" content="Gửi email">
             <a
               href={`mailto:${contact.email}`}
-              className="flex size-7 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-3 hover:text-fg"
+              className="text-fg-subtle hover:bg-surface-3 hover:text-fg flex size-7 items-center justify-center rounded-full"
             >
               <Mail className="size-3.5" />
             </a>
@@ -259,25 +252,23 @@ export function ContactsPanel() {
     return (
       <div
         key={contact.id}
-        className="group flex items-center justify-between rounded-2xl border border-line/60 bg-surface p-2.5 shadow-2xs transition-all hover:bg-surface-2"
+        className="group border-line/60 bg-surface hover:bg-surface-2 flex items-center justify-between rounded-2xl border p-2.5 shadow-2xs transition-all"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-bold text-fg-subtle">
+          <div className="bg-surface-3 text-fg-subtle flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold">
             {initial}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-fg">{contact.name}</p>
-            {contact.role && (
-              <p className="truncate text-[10px] text-fg-subtle">{contact.role}</p>
-            )}
+            <p className="text-fg truncate text-xs font-semibold">{contact.name}</p>
+            {contact.role && <p className="text-fg-subtle truncate text-[10px]">{contact.role}</p>}
             {contact.department && (
-              <p className="truncate text-[10px] text-fg-subtle">{contact.department}</p>
+              <p className="text-fg-subtle truncate text-[10px]">{contact.department}</p>
             )}
             {contact.email && (
-              <p className="truncate text-[10px] text-fg-subtle">{contact.email}</p>
+              <p className="text-fg-subtle truncate text-[10px]">{contact.email}</p>
             )}
             {contact.phone && (
-              <p className="truncate text-[10px] text-fg-subtle">{contact.phone}</p>
+              <p className="text-fg-subtle truncate text-[10px]">{contact.phone}</p>
             )}
           </div>
         </div>
@@ -289,7 +280,7 @@ export function ContactsPanel() {
             <SimpleTooltip side="left" content="Gửi email">
               <a
                 href={`mailto:${contact.email}`}
-                className="flex size-7 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-3 hover:text-fg"
+                className="text-fg-subtle hover:bg-surface-3 hover:text-fg flex size-7 items-center justify-center rounded-full"
               >
                 <Mail className="size-3.5" />
               </a>
@@ -299,7 +290,7 @@ export function ContactsPanel() {
             <button
               type="button"
               onClick={() => void deleteContact(contact.id)}
-              className="flex size-7 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-3 hover:text-danger"
+              className="text-fg-subtle hover:bg-surface-3 hover:text-danger flex size-7 items-center justify-center rounded-full"
             >
               <Trash2 className="size-3.5" />
             </button>
@@ -330,7 +321,9 @@ function CopyButton({ value, tooltip }: { value: string; tooltip: string }) {
         type="button"
         onClick={handleCopy}
         className={`flex size-7 items-center justify-center rounded-full transition-colors ${
-          copied ? 'bg-emerald-50 text-emerald-600' : 'text-fg-subtle hover:bg-surface-3 hover:text-fg'
+          copied
+            ? 'bg-emerald-50 text-emerald-600'
+            : 'text-fg-subtle hover:bg-surface-3 hover:text-fg'
         }`}
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
