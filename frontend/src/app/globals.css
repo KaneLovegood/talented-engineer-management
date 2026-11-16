@@ -375,7 +375,7 @@ header {
   --drive-blue-on: #ffffff;
   --drive-blue-container-hover: #c2e7ff;
   --font-hanken: var(--theme-font-family);
-  --sidebar-width: 18rem;
+  --sidebar-width: 15rem;
   /* Canvas & Surfaces (Academic Excellence Theme) */
   --color-bg: #ffffff;
   --color-surface: #ffffff;

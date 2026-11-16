@@ -5,6 +5,7 @@ import { ArrowRight, Bell, Check, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { getAdmissionCycle } from '@/features/admission-cycles/api/admission-cycles.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
@@ -209,19 +210,22 @@ export function NotificationBell() {
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-label="Thông báo"
-        className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 relative grid size-9 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
-      >
-        <Bell className="text-fg-subtle size-[18px]" />
-        {unreadCount > 0 && (
-          <span className="bg-danger absolute -top-1 -right-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-0.5 text-[10px] font-bold text-white">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-      </button>
+      <SimpleTooltip side="bottom" content="Thông báo" sideOffset={6}>
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-label="Thông báo"
+          aria-expanded={isOpen}
+          className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 relative grid size-9 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+        >
+          <Bell className="text-fg-subtle size-[18px]" />
+          {unreadCount > 0 && (
+            <span className="bg-danger absolute -top-1 -right-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-0.5 text-[10px] font-bold text-white">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </button>
+      </SimpleTooltip>
 
       {isOpen && (
         <div className="animate-in fade-in slide-in-from-top-2 border-line bg-surface fixed inset-x-3 top-16 z-50 mx-auto mt-2 max-w-sm rounded-xl border shadow-lg ring-1 ring-black/5 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:left-auto sm:mx-0 sm:w-80 sm:max-w-[calc(100vw-1rem)]">

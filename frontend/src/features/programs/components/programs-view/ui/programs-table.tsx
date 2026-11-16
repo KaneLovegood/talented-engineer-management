@@ -77,8 +77,12 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
 
   if (isLoading && programs.length === 0) {
     return (
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-4">
-        <TableRowsSkeleton columns={5} rows={ITEMS_PER_PAGE} />
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+        <table className="w-full border-collapse">
+          <tbody>
+            <TableRowsSkeleton columns={5} rows={ITEMS_PER_PAGE} />
+          </tbody>
+        </table>
       </div>
     );
   }
