@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, Check, Copy, Mail, Phone, Plus, Search, Trash2, UserRound } from 'lucide-react';
+import { Check, Copy, Mail, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -48,7 +48,9 @@ export function ContactsPanel() {
   );
 
   const handleCreateContact = async () => {
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      return;
+    }
 
     await createContact({
       name: name.trim(),

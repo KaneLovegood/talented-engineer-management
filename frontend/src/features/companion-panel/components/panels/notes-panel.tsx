@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Lightbulb, Palette, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
+import { Lightbulb, Palette, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -71,7 +71,9 @@ export function NotesPanel() {
   };
 
   const handleSaveEdit = async (id: string) => {
-    if (editingId !== id) return;
+    if (editingId !== id) {
+      return;
+    }
     setEditingId(null);
     if (!editContent.trim()) {
       return;
@@ -257,7 +259,9 @@ export function NotesPanel() {
               tabIndex={0}
               onClick={() => handleStartEdit(note.id, note.title, note.content)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleStartEdit(note.id, note.title, note.content);
+                if (e.key === 'Enter') {
+                  handleStartEdit(note.id, note.title, note.content);
+                }
               }}
               className="cursor-pointer space-y-1"
             >

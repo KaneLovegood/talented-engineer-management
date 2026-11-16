@@ -20,6 +20,8 @@ export function getAvatarBgClass(name: string): string {
 }
 
 export function getAvatarInitial(name?: string | null): string {
-  if (!name) return 'U';
+  if (!name) {
+    return 'U';
+  }
   return name.trim().charAt(0).toUpperCase() || 'U';
 }
