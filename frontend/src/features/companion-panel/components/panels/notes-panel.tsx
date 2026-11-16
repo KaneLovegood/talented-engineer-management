@@ -78,9 +78,12 @@ export function NotesPanel() {
     if (!editContent.trim()) {
       return;
     }
-    await updateNote(id, {
-      title: editTitle.trim(),
-      content: editContent.trim(),
+    await updateNote({
+      id,
+      input: {
+        title: editTitle.trim(),
+        content: editContent.trim(),
+      },
     });
   };
 
