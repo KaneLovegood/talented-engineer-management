@@ -8,10 +8,7 @@ import {
   deleteEvent,
   fetchCalendar,
 } from '@/features/companion-panel/api/companion.api';
-import {
-  getDayRange,
-  splitDayItems,
-} from '@/features/companion-panel/lib/calendar-day';
+import { getDayRange, splitDayItems } from '@/features/companion-panel/lib/calendar-day';
 import type {
   CalendarItem,
   CreateEventInput,

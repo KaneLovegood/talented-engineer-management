@@ -17,8 +17,24 @@ export function splitDayItems(
   milestones: CalendarItem[];
   timed: CalendarItem[];
 } {
-  const startOfDay = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0, 0).getTime();
-  const endOfDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 0, 0, 0, 0).getTime();
+  const startOfDay = new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    0,
+    0,
+    0,
+    0,
+  ).getTime();
+  const endOfDay = new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate() + 1,
+    0,
+    0,
+    0,
+    0,
+  ).getTime();
 
   const milestones: CalendarItem[] = [];
   const timed: CalendarItem[] = [];
@@ -49,7 +65,15 @@ export function splitDayItems(
  */
 export function getEventDayOffsetMinutes(timeStr: string, day: Date): number {
   const time = new Date(timeStr);
-  const startOfDay = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0, 0).getTime();
+  const startOfDay = new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    0,
+    0,
+    0,
+    0,
+  ).getTime();
   const diffMinutes = Math.floor((time.getTime() - startOfDay) / (60 * 1000));
   return Math.max(0, Math.min(1440, diffMinutes));
 }

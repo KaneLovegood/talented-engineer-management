@@ -24,7 +24,7 @@ export function SidebarBrand({
   const [faviconError, setFaviconError] = useState(false);
 
   const logoSrc = !logoError && config.logoUrl ? config.logoUrl : '/login/logo.webp';
-  const compactLogoSrc = !faviconError ? '/iuh.svg' : (config.faviconUrl || '/favicon.ico');
+  const compactLogoSrc = !faviconError ? '/iuh.svg' : config.faviconUrl || '/favicon.ico';
 
   if (!isSidebarExpanded) {
     return (

@@ -66,7 +66,7 @@ export function StudentNavItem({
             aria-current={isActive ? 'page' : undefined}
             className={`focus-visible:ring-accent/40 flex h-8 w-11 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
               isActive
-                ? 'bg-accent-soft text-accent font-semibold ring-accent/30 ring-1'
+                ? 'bg-accent-soft text-accent ring-accent/30 font-semibold ring-1'
                 : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white'
             }`}
             style={isActive ? { color: 'var(--color-accent)' } : undefined}
@@ -133,7 +133,7 @@ export function StaffNavItem({
             aria-current={isActive ? 'page' : undefined}
             className={`focus-visible:ring-accent/40 flex h-8 w-11 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
               isActive
-                ? 'bg-accent-soft text-accent font-semibold ring-accent/30 ring-1'
+                ? 'bg-accent-soft text-accent ring-accent/30 font-semibold ring-1'
                 : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white'
             }`}
             style={isActive ? { color: 'var(--color-accent)' } : undefined}
@@ -230,7 +230,7 @@ export function StaffSubmenuItem({
             aria-current={isChildActive ? 'page' : undefined}
             className={`focus-visible:ring-accent/40 flex h-8 w-11 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
               isChildActive
-                ? 'bg-accent-soft text-accent font-semibold ring-accent/30 ring-1'
+                ? 'bg-accent-soft text-accent ring-accent/30 font-semibold ring-1'
                 : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white'
             }`}
             style={isChildActive ? { color: 'var(--color-accent)' } : undefined}
@@ -360,16 +360,16 @@ export function StaffGroupSection({
       <button
         type="button"
         onClick={onToggle}
-        className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-full px-3 py-1.5 text-left transition-colors outline-none hover:bg-slate-200/50 focus-visible:ring-2 focus-visible:ring-accent/40 dark:hover:bg-neutral-800/60"
+        className="group focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between gap-2 rounded-full px-3 py-1.5 text-left transition-colors outline-none hover:bg-slate-200/50 focus-visible:ring-2 dark:hover:bg-neutral-800/60"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <GroupIcon
-            className="size-4 shrink-0 text-accent transition-colors"
+            className="text-accent size-4 shrink-0 transition-colors"
             style={{ color: 'var(--color-accent)' }}
           />
           <span
             data-sidebar-heading
-            className="truncate text-xs font-bold tracking-wider uppercase text-accent"
+            className="text-accent truncate text-xs font-bold tracking-wider uppercase"
             style={{
               fontFamily: 'var(--theme-font-family)',
               color: 'var(--color-accent)',
@@ -379,7 +379,7 @@ export function StaffGroupSection({
           </span>
         </div>
         <ChevronDown
-          className={`size-3.5 shrink-0 text-accent opacity-80 transition-transform duration-200 ${
+          className={`text-accent size-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
             isOpen ? 'rotate-180' : ''
           }`}
           style={{ color: 'var(--color-accent)' }}

@@ -40,12 +40,7 @@ interface PrivacySwitchControlProps {
   onCheckedChange: (checked: boolean) => void;
 }
 
-function PrivacySwitchControl({
-  checked,
-  id,
-  label,
-  onCheckedChange,
-}: PrivacySwitchControlProps) {
+function PrivacySwitchControl({ checked, id, label, onCheckedChange }: PrivacySwitchControlProps) {
   return (
     <div className="flex items-center justify-between gap-2.5 sm:justify-end">
       <label
@@ -134,9 +129,15 @@ export function StudentContactInfoForm({ initialProfile }: StudentContactInfoFor
           )}
         >
           <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
-            <GraduationCap className="text-fg-muted mt-1 size-5 shrink-0 sm:mt-0" aria-hidden="true" />
+            <GraduationCap
+              className="text-fg-muted mt-1 size-5 shrink-0 sm:mt-0"
+              aria-hidden="true"
+            />
             <div className="min-w-0 flex-1 space-y-1.5">
-              <label htmlFor="student-class-name" className="text-fg-muted block text-xs font-medium">
+              <label
+                htmlFor="student-class-name"
+                className="text-fg-muted block text-xs font-medium"
+              >
                 Lớp học phần
               </label>
               <Input

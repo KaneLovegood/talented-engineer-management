@@ -16,10 +16,7 @@ interface MiniCalendarPopoverProps {
 }
 
 /** Google Drive-style mini month calendar popover for picking a day in the companion calendar. */
-export function MiniCalendarPopover({
-  selectedDate,
-  onSelectDate,
-}: MiniCalendarPopoverProps) {
+export function MiniCalendarPopover({ selectedDate, onSelectDate }: MiniCalendarPopoverProps) {
   const [viewMonth, setViewMonth] = useState(
     () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
   );
@@ -47,17 +44,17 @@ export function MiniCalendarPopover({
     <div
       role="dialog"
       aria-label="Chọn ngày"
-      className="absolute top-full left-3 z-40 mt-1.5 w-[264px] rounded-2xl border border-line/70 bg-surface p-3.5 shadow-xl animate-in fade-in zoom-in-95 duration-150 dark:border-neutral-700/80 dark:bg-neutral-900"
+      className="border-line/70 bg-surface animate-in fade-in zoom-in-95 absolute top-full left-3 z-40 mt-1.5 w-[264px] rounded-2xl border p-3.5 shadow-xl duration-150 dark:border-neutral-700/80 dark:bg-neutral-900"
     >
       {/* Month & Year Header */}
       <div className="mb-2.5 flex items-center justify-between px-1">
-        <span className="text-sm font-medium text-fg capitalize">{monthLabel}</span>
+        <span className="text-fg text-sm font-medium capitalize">{monthLabel}</span>
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={handlePrevMonth}
             aria-label="Tháng trước"
-            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors"
           >
             <ChevronLeft className="size-4" />
           </button>
@@ -65,7 +62,7 @@ export function MiniCalendarPopover({
             type="button"
             onClick={handleNextMonth}
             aria-label="Tháng sau"
-            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors"
           >
             <ChevronRight className="size-4" />
           </button>
@@ -75,10 +72,7 @@ export function MiniCalendarPopover({
       {/* Weekday Labels */}
       <div className="mb-1 grid grid-cols-7 gap-0.5 text-center">
         {WEEKDAY_LABELS.map((label) => (
-          <span
-            key={label}
-            className="py-1 text-[11px] font-medium text-fg-subtle select-none"
-          >
+          <span key={label} className="text-fg-subtle py-1 text-[11px] font-medium select-none">
             {label}
           </span>
         ))}
@@ -103,7 +97,7 @@ export function MiniCalendarPopover({
                 isSelected
                   ? 'bg-[#c2e7ff] font-semibold text-[#041e49] dark:bg-blue-900/80 dark:text-blue-100'
                   : isToday
-                    ? 'ring-1 ring-primary font-semibold text-primary hover:bg-surface-2'
+                    ? 'ring-primary text-primary hover:bg-surface-2 font-semibold ring-1'
                     : day.inCurrentMonth
                       ? 'text-fg hover:bg-surface-2'
                       : 'text-fg-subtle/45 hover:bg-surface-2'

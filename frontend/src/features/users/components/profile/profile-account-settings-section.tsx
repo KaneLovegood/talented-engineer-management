@@ -2,10 +2,7 @@
 
 import { ChevronRight, KeyRound, Palette } from 'lucide-react';
 
-import {
-  SegmentedGroup,
-  SegmentedRow,
-} from '@/features/users/components/profile/segmented-list';
+import { SegmentedGroup, SegmentedRow } from '@/features/users/components/profile/segmented-list';
 
 interface ProfileAccountSettingsSectionProps {
   onOpenChangePassword: () => void;

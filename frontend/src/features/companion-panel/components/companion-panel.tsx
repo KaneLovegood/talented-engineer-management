@@ -60,11 +60,7 @@ export function CompanionPanel() {
       {isRailHidden ? (
         <CompanionRevealButton onReveal={toggleRail} />
       ) : (
-        <CompanionRail
-          activeTool={activeTool}
-          onSelect={openTool}
-          onHide={toggleRail}
-        />
+        <CompanionRail activeTool={activeTool} onSelect={openTool} onHide={toggleRail} />
       )}
 
       {activeTool && !isRailHidden && (

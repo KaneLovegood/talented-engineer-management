@@ -68,7 +68,10 @@ function SegmentedRowInner({ icon, label, right, sublabel, value }: SegmentedRow
   return (
     <div className="flex min-h-[68px] w-full items-center gap-4 px-5 py-3.5 sm:px-6">
       {icon && (
-        <div className="text-fg-muted flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+        <div
+          className="text-fg-muted flex size-5 shrink-0 items-center justify-center"
+          aria-hidden="true"
+        >
           {icon}
         </div>
       )}
