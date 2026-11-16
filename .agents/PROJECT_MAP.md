@@ -34,11 +34,11 @@ These are search starting points, not guaranteed one-to-one module boundaries. S
 
 ## Efficient task workflow
 
-1. Read applicable `AGENTS.md` files and this map; read `.github/workflows/ci-cd.yaml` before reasoning about code changes.
+1. Read applicable `AGENTS.md` files and this map before reasoning about code changes.
 2. Search for the task's domain terms, route/API, types, and UI labels with `rg`. Trace only the relevant UI → API → service → persistence path.
 3. Find existing helpers, components, endpoints, types, call sites, and tests before creating or duplicating functionality.
 4. Read only the directly relevant files and their contracts. Update this map only for stable project-wide discoveries that improve navigation.
-5. Run the exact affected CI commands in the workflow's declared working directory. Preserve pre-existing worktree changes and do not commit unless asked.
+5. Preserve pre-existing worktree changes and do not commit unless asked. Do not run tests, checks (lint/typecheck/format), or builds after coding unless explicitly requested by the user (CI/CD triggers automatically on commit/push).
 
 ## Achievement warehouse and criterion declarations
 

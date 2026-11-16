@@ -106,11 +106,9 @@ export function ProgramDetailView() {
 
   if (data.programQuery.isLoading) {
     return (
-      <main className="bg-drive-bg min-h-dvh pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <div className="rounded-[28px] border border-slate-200/60 bg-white p-8 shadow-xs">
-            <FormSkeleton label="Đang tải thông tin chương trình..." />
-          </div>
+      <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
+          <FormSkeleton label="Đang tải thông tin chương trình..." />
         </div>
       </main>
     );
@@ -118,26 +116,24 @@ export function ProgramDetailView() {
 
   if (!data.program) {
     return (
-      <main className="bg-drive-bg min-h-dvh pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <div className="rounded-[28px] border border-slate-200/60 bg-white p-10 text-center shadow-xs">
-            <AlertCircle className="mx-auto size-10 text-rose-500" />
-            <h2 className="text-drive-text-main mt-3 text-lg font-bold">
-              Không tìm thấy chương trình
-            </h2>
-            <p className="text-drive-text-muted mt-1 text-xs">
-              Chương trình không tồn tại hoặc bạn không có quyền truy cập.
-            </p>
-            <div className="mt-5">
-              <Link href="/dashboard/programs">
-                <Button
-                  variant="outline"
-                  className="text-drive-text-main hover:bg-drive-card rounded-full border-slate-300 px-5 text-sm font-medium"
-                >
-                  <ArrowLeft className="mr-1.5 size-4" /> Quay lại danh sách chương trình
-                </Button>
-              </Link>
-            </div>
+      <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-10 text-center sm:px-6 lg:px-8">
+          <AlertCircle className="mx-auto size-10 text-rose-500" />
+          <h2 className="text-drive-text-main mt-3 text-lg font-bold">
+            Không tìm thấy chương trình
+          </h2>
+          <p className="text-drive-text-muted mt-1 text-xs">
+            Chương trình không tồn tại hoặc bạn không có quyền truy cập.
+          </p>
+          <div className="mt-5">
+            <Link href="/dashboard/programs">
+              <Button
+                variant="outline"
+                className="text-drive-text-main hover:bg-drive-card rounded-full border-slate-300 px-5 text-sm font-medium"
+              >
+                <ArrowLeft className="mr-1.5 size-4" /> Quay lại danh sách chương trình
+              </Button>
+            </Link>
           </div>
         </div>
       </main>
@@ -181,137 +177,135 @@ export function ProgramDetailView() {
   };
 
   return (
-    <main className="bg-drive-bg min-h-dvh pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-[28px] sm:p-6 lg:p-8">
-          {/* Page Header Google Drive M3 */}
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 sm:gap-3 sm:pb-5">
-            <ProgramDetailHeader isEditing={form.isEditing} />
-            <ProgramDetailActions
-              activeAdmissionCycle={data.activeAdmissionCycle}
-              canCreateCycle={data.canCreateCycle}
-              canDeleteProgram={data.canDeleteProgram}
-              canEditProgram={data.canEditProgram}
-              deletePending={mutations.deleteProgramMutation.isPending}
-              hasAnyAction={data.hasAnyAction}
-              isAcademicAffairs={data.isAcademicAffairs}
-              isActive={data.isActive ?? false}
-              isEditing={form.isEditing}
-              isFaculty={data.isFaculty}
-              isSaving={form.isSaving}
-              isSchoolLeadership={data.isSchoolLeadership}
-              isStudent={data.isStudent}
-              onCancelEdit={form.handleCancelEdit}
-              onDeleteProgram={() => {
-                mutations.setDeletePassword('');
-                mutations.setDeleteAdminReason('');
-                mutations.setDeleteError(null);
-                mutations.setIsDeleteModalOpen(true);
-              }}
-              onForwardModal={() => mutations.setIsForwardModalOpen(true)}
-              onRectorModal={() => mutations.setIsRectorModalOpen(true)}
-              onRejectModal={() => mutations.setIsRejectModalOpen(true)}
-              onReturnResultModal={() => mutations.setIsReturnResultModalOpen(true)}
-              onSaveEdit={handleSaveEditClick}
-              onStartEdit={form.handleStartEdit}
-              onSubmitProposalModal={() => mutations.setIsSubmitProposalModalOpen(true)}
-              program={program}
-              proposalDetail={data.proposalDetail}
-              proposalStatus={data.proposalStatus}
-              statusPending={mutations.statusMutation.isPending}
-              submitProposalPending={mutations.submitProposalMutation.isPending}
-              onToggleStatus={() =>
-                mutations.statusMutation.mutate(data.isActive ? 'INACTIVE' : 'ACTIVE')
-              }
-            />
-          </div>
-
-          <ProgramDetailBanners
-            formError={form.formError}
+    <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        {/* Page Header Google Drive M3 */}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 sm:gap-3 sm:pb-5">
+          <ProgramDetailHeader isEditing={form.isEditing} />
+          <ProgramDetailActions
+            activeAdmissionCycle={data.activeAdmissionCycle}
+            canCreateCycle={data.canCreateCycle}
+            canDeleteProgram={data.canDeleteProgram}
+            canEditProgram={data.canEditProgram}
+            deletePending={mutations.deleteProgramMutation.isPending}
+            hasAnyAction={data.hasAnyAction}
+            isAcademicAffairs={data.isAcademicAffairs}
+            isActive={data.isActive ?? false}
             isEditing={form.isEditing}
+            isFaculty={data.isFaculty}
+            isSaving={form.isSaving}
+            isSchoolLeadership={data.isSchoolLeadership}
+            isStudent={data.isStudent}
+            onCancelEdit={form.handleCancelEdit}
+            onDeleteProgram={() => {
+              mutations.setDeletePassword('');
+              mutations.setDeleteAdminReason('');
+              mutations.setDeleteError(null);
+              mutations.setIsDeleteModalOpen(true);
+            }}
+            onForwardModal={() => mutations.setIsForwardModalOpen(true)}
+            onRectorModal={() => mutations.setIsRectorModalOpen(true)}
+            onRejectModal={() => mutations.setIsRejectModalOpen(true)}
+            onReturnResultModal={() => mutations.setIsReturnResultModalOpen(true)}
+            onSaveEdit={handleSaveEditClick}
+            onStartEdit={form.handleStartEdit}
+            onSubmitProposalModal={() => mutations.setIsSubmitProposalModalOpen(true)}
+            program={program}
             proposalDetail={data.proposalDetail}
             proposalStatus={data.proposalStatus}
+            statusPending={mutations.statusMutation.isPending}
+            submitProposalPending={mutations.submitProposalMutation.isPending}
+            onToggleStatus={() =>
+              mutations.statusMutation.mutate(data.isActive ? 'INACTIVE' : 'ACTIVE')
+            }
+          />
+        </div>
+
+        <ProgramDetailBanners
+          formError={form.formError}
+          isEditing={form.isEditing}
+          proposalDetail={data.proposalDetail}
+          proposalStatus={data.proposalStatus}
+        />
+
+        {/* Vertical Stacked Form / View */}
+        <form
+          id="program-edit-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (form.isEditing) {
+              void save.handleSaveProgram(e);
+            }
+          }}
+          className="mt-6 flex flex-col gap-8"
+        >
+          {/* Section 1: Thông tin chương trình (Full-width) */}
+          <ProgramInfoForm
+            activeAdmissionCycle={data.activeAdmissionCycle}
+            autoGeneratedCode={form.autoGeneratedCode}
+            availableMajors={form.availableMajors}
+            canEditProgram={data.canEditProgram}
+            code={form.code}
+            description={form.description}
+            entryCohortNumber={form.entryCohortNumber}
+            facultyOptions={form.facultyOptions}
+            hasEnrolledStudents={data.hasEnrolledStudents}
+            isActive={data.isActive ?? false}
+            isDraft={isDraft}
+            isEditing={form.isEditing}
+            isSystemAdmin={data.isSystemAdmin}
+            name={form.name}
+            onCodeChange={form.setCode}
+            onDescriptionChange={form.setDescription}
+            onEntryCohortChange={form.setEntryCohortNumber}
+            onFacultyChange={form.handleFacultyChange}
+            onFormErrorClear={() => form.setFormError(null)}
+            onMajorChange={(value) => {
+              form.setSelectedMajorCode(value);
+              form.setFormError(null);
+            }}
+            onNameChange={form.setName}
+            onResetToAutoCode={form.resetToAutoCode}
+            onStatusChange={(status) => mutations.statusMutation.mutate(status)}
+            onTalentedEngineerYearChange={form.setTalentedEngineerYear}
+            optionsError={data.optionsQuery.error}
+            program={program}
+            proposalDetail={data.proposalDetail}
+            proposalStatus={data.proposalStatus}
+            selectedFacultyCode={form.selectedFacultyCode}
+            selectedMajorCode={form.selectedMajorCode}
+            statusPending={mutations.statusMutation.isPending}
+            suggestions={form.suggestions}
+            talentedEngineerYear={form.talentedEngineerYear}
           />
 
-          {/* Vertical Stacked Form / View */}
-          <form
-            id="program-edit-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (form.isEditing) {
-                void save.handleSaveProgram(e);
-              }
-            }}
-            className="mt-6 flex flex-col gap-8"
-          >
-            {/* Section 1: Thông tin chương trình (Full-width) */}
-            <ProgramInfoForm
-              activeAdmissionCycle={data.activeAdmissionCycle}
-              autoGeneratedCode={form.autoGeneratedCode}
-              availableMajors={form.availableMajors}
-              canEditProgram={data.canEditProgram}
-              code={form.code}
-              description={form.description}
-              entryCohortNumber={form.entryCohortNumber}
-              facultyOptions={form.facultyOptions}
-              hasEnrolledStudents={data.hasEnrolledStudents}
-              isActive={data.isActive ?? false}
-              isDraft={isDraft}
-              isEditing={form.isEditing}
-              isSystemAdmin={data.isSystemAdmin}
-              name={form.name}
-              onCodeChange={form.setCode}
-              onDescriptionChange={form.setDescription}
-              onEntryCohortChange={form.setEntryCohortNumber}
-              onFacultyChange={form.handleFacultyChange}
-              onFormErrorClear={() => form.setFormError(null)}
-              onMajorChange={(value) => {
-                form.setSelectedMajorCode(value);
-                form.setFormError(null);
-              }}
-              onNameChange={form.setName}
-              onResetToAutoCode={form.resetToAutoCode}
-              onStatusChange={(status) => mutations.statusMutation.mutate(status)}
-              onTalentedEngineerYearChange={form.setTalentedEngineerYear}
-              optionsError={data.optionsQuery.error}
-              program={program}
-              proposalDetail={data.proposalDetail}
-              proposalStatus={data.proposalStatus}
-              selectedFacultyCode={form.selectedFacultyCode}
-              selectedMajorCode={form.selectedMajorCode}
-              statusPending={mutations.statusMutation.isPending}
-              suggestions={form.suggestions}
-              talentedEngineerYear={form.talentedEngineerYear}
-            />
-
-            {/* Section 2 & 3: Danh sách lớp học & Đợt xét duyệt (Full-width) */}
-            <ProgramSideSections
-              canCreateCycle={data.canCreateCycle}
-              canManageClasses={data.canManageClasses}
-              classes={data.classes}
-              classesLoading={data.classesQuery.isLoading}
-              cyclesLoading={data.cyclesQuery.isLoading}
-              isEditing={form.isEditing}
-              isStudent={data.isStudent}
-              mismatchedClasses={form.suggestions.mismatchedClasses ?? []}
-              onApplyClassSuggestion={(classId, suggestedCode) =>
-                mutations.updateClassMutation.mutate({
-                  classId,
-                  data: {
-                    adminReason: data.isSystemAdmin ? 'Đồng bộ mã lớp theo khóa' : undefined,
-                    code: suggestedCode,
-                    name: suggestedCode,
-                  },
-                })
-              }
-              onDeleteClass={(cls) => mutations.setClassToDelete(cls)}
-              onEditClass={(cls) => save.openEditClassModal(cls)}
-              onOpenAddClass={save.handleOpenAddClassModal}
-              programCycles={data.activeProgramCycles}
-              programId={programId}
-            />
-          </form>
-        </div>
+          {/* Section 2 & 3: Danh sách lớp học & Đợt xét duyệt (Full-width) */}
+          <ProgramSideSections
+            canCreateCycle={data.canCreateCycle}
+            canManageClasses={data.canManageClasses}
+            classes={data.classes}
+            classesLoading={data.classesQuery.isLoading}
+            cyclesLoading={data.cyclesQuery.isLoading}
+            isEditing={form.isEditing}
+            isStudent={data.isStudent}
+            mismatchedClasses={form.suggestions.mismatchedClasses ?? []}
+            onApplyClassSuggestion={(classId, suggestedCode) =>
+              mutations.updateClassMutation.mutate({
+                classId,
+                data: {
+                  adminReason: data.isSystemAdmin ? 'Đồng bộ mã lớp theo khóa' : undefined,
+                  code: suggestedCode,
+                  name: suggestedCode,
+                },
+              })
+            }
+            onDeleteClass={(cls) => mutations.setClassToDelete(cls)}
+            onEditClass={(cls) => save.openEditClassModal(cls)}
+            onOpenAddClass={save.handleOpenAddClassModal}
+            programCycles={data.activeProgramCycles}
+            programId={programId}
+          />
+        </form>
 
         {/* Edit / Customize Class Modal */}
         <ClassEditModal

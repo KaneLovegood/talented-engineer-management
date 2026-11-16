@@ -54,7 +54,7 @@ interface CycleApplicationsTableProps {
   cycleId: string;
 }
 
-// Bảng danh sách hồ sơ + phân trang, tách từ admission-cycle-applications-view.tsx
+// Bảng danh sách hồ sơ chuẩn Google Drive + phân trang cố định chân khung
 export function CycleApplicationsTable({
   appListTab,
   bulkConfirmTargets,
@@ -101,32 +101,52 @@ export function CycleApplicationsTable({
 }: CycleApplicationsTableProps) {
   const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
   const isUpdating = isPageLoading || reviewerAppsIsFetching || isCriteriaLoading;
+  const isInitialLoading =
+    visibleApps.length === 0 &&
+    (reviewerAppsIsPending || isPageLoading || (isCriterionMode && isCriteriaLoading));
+
   const renderTableSortIcon = (column: CycleTableSortColumn) => {
-    // Cột thuộc tính so theo mã trường đang sort, cột cố định so theo chiều.
-    if (column.startsWith('attr:')) {
-      if (sortDimension !== 'criterionAttr' || sortAttrKey !== column.slice('attr:'.length)) {
-        return (
-          <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
-        );
-      }
-    } else if (tableColumnOf(sortDimension) !== column) {
+    const isActive = column.startsWith('attr:')
+      ? sortDimension === 'criterionAttr' && sortAttrKey === column.slice('attr:'.length)
+      : tableColumnOf(sortDimension) === column;
+
+    if (!isActive) {
       return (
-        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
+        <ArrowUpDown className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-100" />
       );
     }
     return sortDirection === 'asc' ? (
-      <ArrowUp className="text-accent ml-1 inline size-3 font-bold" />
+      <ArrowUp className="size-3.5 shrink-0 stroke-[2.5]" />
     ) : (
-      <ArrowDown className="text-accent ml-1 inline size-3 font-bold" />
+      <ArrowDown className="size-3.5 shrink-0 stroke-[2.5]" />
     );
   };
 
   const totalPages = Math.max(1, Math.ceil(tabTotal / effectivePageSize));
+  const skeletonColumns =
+    (appListTab !== 'PENDING' ? 7 : 6) +
+    (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 0);
+
+  const emptyTitle =
+    tabTotal === 0
+      ? appListTab === 'PENDING'
+        ? isCycleEnded
+          ? 'Chưa có hồ sơ nào không đạt'
+          : 'Chưa có hồ sơ nào chờ duyệt'
+        : isCycleEnded
+          ? 'Chưa có hồ sơ nào đạt'
+          : 'Chưa có hồ sơ nào đã duyệt'
+      : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại';
+
+  const emptySubtitle =
+    tabTotal === 0
+      ? 'Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ hiển thị tại đây.'
+      : 'Thử thay đổi từ khóa hoặc xóa bớt bộ lọc để tìm kiếm lại.';
 
   return (
-    <div className="space-y-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
       {isCycleEnded && appListTab === 'UNSUBMITTED' && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-blue-200/70 bg-blue-50/60 px-4 py-3 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
+        <div className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-blue-200/70 bg-blue-50/60 px-4 py-3 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
           <Info className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
           <span>
             Đợt xét duyệt đã kết thúc. Những sinh viên chưa nộp hồ sơ sẽ không được đưa vào danh
@@ -138,13 +158,13 @@ export function CycleApplicationsTable({
       {isCriterionMode && isCriteriaError && (
         <div
           role="alert"
-          className="border-danger/20 bg-danger-soft text-danger flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-sm"
+          className="border-danger/20 bg-danger-soft text-danger flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 text-sm"
         >
           <span>Không thể tải minh chứng và kết quả duyệt tiêu chí.</span>
           <button
             type="button"
             onClick={onRetryCriteria}
-            className="focus-visible:ring-ring cursor-pointer rounded-lg px-3 py-2 font-semibold underline focus-visible:ring-2"
+            className="focus-visible:ring-ring cursor-pointer rounded-full px-3 py-1.5 font-semibold underline focus-visible:ring-2"
           >
             Thử lại
           </button>
@@ -153,15 +173,15 @@ export function CycleApplicationsTable({
 
       {/* Nút xác nhận nhanh toàn bộ hồ sơ đạt trong danh sách đang hiển thị */}
       {canApprove && bulkConfirmTargets.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5">
-          <p className="text-xs text-emerald-900">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/40">
+          <p className="text-xs text-emerald-900 dark:text-emerald-200">
             Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ Đạt và chờ xếp lớp trong danh sách
             đang hiển thị. Cho vào lớp tất cả cùng lúc.
           </p>
           <button
             type="button"
             onClick={onBulkConfirmOpen}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
           >
             <UserPlus className="size-3.5" />
             {confirmActionLabel}
@@ -169,157 +189,161 @@ export function CycleApplicationsTable({
         </div>
       )}
 
-      {/* Applications Table View (Minimalist Design Matching Programs) */}
-      <div
-        aria-busy={isUpdating}
-        className="relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
-      >
-        {/* Danh sách cuộn dọc trong khung cố định để không phải cuộn cả
-            trang; thanh tổng + nút tải thêm nằm ngoài nên luôn thấy được. */}
-        <div className="max-h-[62vh] overflow-auto">
-          <table className="w-full min-w-[880px] border-collapse text-left text-xs sm:text-sm">
-            <thead className="table-header-brand sticky top-0 z-10 border-b text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase">
-              <tr>
-                <th scope="col" className="w-12 px-2.5 py-3 text-center">
-                  STT
-                </th>
-                <th scope="col" className="max-w-[240px] min-w-[170px] px-3 py-3 text-left">
-                  <button
-                    type="button"
-                    onClick={() => onSort('student')}
-                    className="group inline-flex cursor-pointer items-center gap-1 font-semibold uppercase transition-colors"
-                  >
-                    <span>Sinh viên</span>
-                    {renderTableSortIcon('student')}
-                  </button>
-                </th>
-                <th scope="col" className="w-28 px-3 py-3 text-center">
-                  Hình thức nộp
-                </th>
-                <th scope="col" className="w-36 px-3 py-3 text-center">
-                  <button
-                    type="button"
-                    onClick={() => onSort('submittedAt')}
-                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors"
-                  >
-                    <span>Thời điểm nộp</span>
-                    {renderTableSortIcon('submittedAt')}
-                  </button>
-                </th>
-                {isCriterionMode && (
-                  <th scope="col" className="w-28 px-3 py-3 text-center">
-                    Minh chứng
+      {isInitialLoading ? (
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
+          <table className="w-full border-collapse">
+            <tbody>
+              <TableRowsSkeleton columns={skeletonColumns} rows={effectivePageSize} />
+            </tbody>
+          </table>
+        </div>
+      ) : visibleApps.length === 0 ? (
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-950">
+          <div className="flex flex-col items-center justify-center p-8 text-center sm:p-12">
+            <div
+              aria-hidden="true"
+              className="bg-accent-soft/50 text-accent grid size-14 place-items-center rounded-2xl shadow-2xs"
+            >
+              <FileText className="size-7" />
+            </div>
+            <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-neutral-100">
+              {emptyTitle}
+            </h3>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm dark:text-neutral-400">
+              {emptySubtitle}
+            </p>
+          </div>
+
+          {totalPages > 1 && (
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              totalItems={tabTotal}
+              itemLabel="hồ sơ"
+              pageSize={effectivePageSize}
+              pageSizeOptions={[5, 10]}
+              onPageSizeChange={onPageSizeChange}
+              onPageChange={onPageChange}
+              className="border-t border-slate-200/80 bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-950"
+            />
+          )}
+        </div>
+      ) : (
+        <div
+          aria-busy={isUpdating}
+          className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-950"
+        >
+          <div className="max-h-[65vh] w-full overflow-x-auto overflow-y-auto overscroll-contain">
+            <table className="w-full min-w-[880px] border-collapse text-left text-xs sm:text-sm">
+              <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
+                <tr>
+                  <th scope="col" className="w-12 px-3 py-2.5 text-center">
+                    STT
                   </th>
-                )}
-                {/* Khi lọc theo tiêu chí: hiện các trường đã nộp của tiêu
-                      chí đó ngay trong danh sách (mỗi inputSchema 1 cột;
-                      tiêu chí không có schema thì 1 cột Nội dung nộp). */}
-                {isCriterionMode &&
-                  (criterionDisplayFields.length > 0 ? (
-                    criterionDisplayFields.map((field: any) => {
-                      const label = String(field?.label || field?.code || field?.key || '')
-                        .replace(/\s*\(\s*\*\s*\)\s*/g, '')
-                        .replace(/\s*\*\s*/g, '')
-                        .trim();
-                      const attrKey = String(field?.code || field?.key || '');
-                      const attrColumn = `attr:${attrKey}` as const;
-                      return (
-                        <th
-                          key={field?.code || field?.key}
-                          scope="col"
-                          className="max-w-[220px] min-w-[140px] px-3 py-3 text-center leading-tight break-words whitespace-normal"
-                          title={selectedCriterion?.name}
-                        >
-                          {attrKey ? (
-                            <button
-                              type="button"
-                              onClick={() => onSort(attrColumn)}
-                              className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-1 text-center font-semibold uppercase transition-colors"
-                              title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
-                            >
-                              <span className="break-words">{label || 'Nội dung nộp'}</span>
-                              <span className="inline-flex shrink-0 items-center">
-                                {renderTableSortIcon(attrColumn)}
+                  <th scope="col" className="max-w-[260px] min-w-[200px] px-3 py-2.5 text-left">
+                    <button
+                      type="button"
+                      onClick={() => onSort('student')}
+                      className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                    >
+                      <span>Sinh viên</span>
+                      {renderTableSortIcon('student')}
+                    </button>
+                  </th>
+                  <th scope="col" className="w-32 px-3 py-2.5 text-center whitespace-nowrap">
+                    Hình thức nộp
+                  </th>
+                  <th scope="col" className="w-40 px-3 py-2.5 text-center whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => onSort('submittedAt')}
+                      className="group/sort inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                    >
+                      <span>Thời điểm nộp</span>
+                      {renderTableSortIcon('submittedAt')}
+                    </button>
+                  </th>
+                  {isCriterionMode && (
+                    <th scope="col" className="w-28 px-3 py-2.5 text-center whitespace-nowrap">
+                      Minh chứng
+                    </th>
+                  )}
+                  {isCriterionMode &&
+                    (criterionDisplayFields.length > 0 ? (
+                      criterionDisplayFields.map((field: any) => {
+                        const label = String(field?.label || field?.code || field?.key || '')
+                          .replace(/\s*\(\s*\*\s*\)\s*/g, '')
+                          .replace(/\s*\*\s*/g, '')
+                          .trim();
+                        const attrKey = String(field?.code || field?.key || '');
+                        const attrColumn = `attr:${attrKey}` as const;
+                        return (
+                          <th
+                            key={field?.code || field?.key}
+                            scope="col"
+                            className="max-w-[220px] min-w-[140px] px-3 py-2.5 text-center leading-tight break-words whitespace-normal"
+                            title={selectedCriterion?.name}
+                          >
+                            {attrKey ? (
+                              <button
+                                type="button"
+                                onClick={() => onSort(attrColumn)}
+                                className="group/sort inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-center text-xs font-semibold transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                                title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
+                              >
+                                <span className="break-words">{label || 'Nội dung nộp'}</span>
+                                <span className="inline-flex shrink-0 items-center gap-0.5">
+                                  {field.required && <span className="text-rose-500">*</span>}
+                                  {renderTableSortIcon(attrColumn)}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="break-words">
+                                {label || 'Nội dung nộp'}
                                 {field.required && <span className="ml-0.5 text-rose-500">*</span>}
                               </span>
-                            </button>
-                          ) : (
-                            <span className="break-words">
-                              {label || 'Nội dung nộp'}
-                              {field.required && <span className="ml-0.5 text-rose-500">*</span>}
-                            </span>
-                          )}
-                        </th>
-                      );
-                    })
-                  ) : (
-                    <th
-                      scope="col"
-                      className="max-w-[220px] min-w-[140px] px-3 py-3 text-center leading-tight break-words whitespace-normal"
+                            )}
+                          </th>
+                        );
+                      })
+                    ) : (
+                      <th
+                        scope="col"
+                        className="max-w-[220px] min-w-[140px] px-3 py-2.5 text-center leading-tight break-words whitespace-normal"
+                      >
+                        Nội dung nộp
+                      </th>
+                    ))}
+                  <th scope="col" className="w-32 px-3 py-2.5 text-center whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => onSort('score')}
+                      className="group/sort inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                      title={
+                        isCriterionMode && selectedCriterion
+                          ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`
+                          : 'Điểm tổng hệ thống'
+                      }
                     >
-                      Nội dung nộp
-                    </th>
-                  ))}
-                <th scope="col" className="w-28 px-3 py-3 text-center">
-                  <button
-                    type="button"
-                    onClick={() => onSort('score')}
-                    className="group inline-flex cursor-pointer items-center justify-center gap-1 font-semibold uppercase transition-colors"
-                    title={
-                      isCriterionMode && selectedCriterion
-                        ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`
-                        : 'Điểm tổng hệ thống'
-                    }
-                  >
-                    <span>Tổng điểm</span>
-                    {renderTableSortIcon('score')}
-                  </button>
-                </th>
-                {appListTab !== 'PENDING' && (
-                  <th scope="col" className="w-32 px-3 py-3 text-center">
-                    Trạng thái
+                      <span>Tổng điểm</span>
+                      {renderTableSortIcon('score')}
+                    </button>
                   </th>
-                )}
-                <th scope="col" className="w-28 min-w-[110px] px-3 py-3 text-center">
-                  Thao tác
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {visibleApps.length === 0 &&
-              (reviewerAppsIsPending || isPageLoading || (isCriterionMode && isCriteriaLoading)) ? (
-                <TableRowsSkeleton
-                  columns={
-                    (appListTab !== 'PENDING' ? 7 : 6) +
-                    (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 0)
-                  }
-                  rows={effectivePageSize}
-                />
-              ) : visibleApps.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={
-                      (appListTab !== 'PENDING' ? 7 : 6) +
-                      (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 0)
-                    }
-                    className="p-12 text-center text-slate-400"
+                  {appListTab !== 'PENDING' && (
+                    <th scope="col" className="w-36 px-3 py-2.5 text-center whitespace-nowrap">
+                      Trạng thái
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    className="w-32 min-w-[120px] px-4 py-2.5 text-right whitespace-nowrap"
                   >
-                    <FileText className="mx-auto size-10 text-slate-400" />
-                    <p className="mt-3 text-sm font-semibold text-slate-800">
-                      {tabTotal === 0
-                        ? appListTab === 'PENDING'
-                          ? 'Chưa có hồ sơ nào chờ duyệt'
-                          : 'Chưa có hồ sơ nào đã duyệt'
-                        : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ
-                      hiển thị tại đây.
-                    </p>
-                  </td>
+                    Thao tác
+                  </th>
                 </tr>
-              ) : (
-                visibleApps.map((app: any, index: number) => (
+              </thead>
+              <tbody>
+                {visibleApps.map((app: any, index: number) => (
                   <CycleApplicationRow
                     key={app.id}
                     app={app}
@@ -354,25 +378,24 @@ export function CycleApplicationsTable({
                     isCycleEnded={isCycleEnded}
                     selectedCriterion={selectedCriterion}
                   />
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-        {/* Table Bottom: số lượng + phân trang số */}
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          totalItems={tabTotal}
-          itemLabel="hồ sơ"
-          pageSize={effectivePageSize}
-          pageSizeOptions={[5, 10]}
-          onPageSizeChange={onPageSizeChange}
-          onPageChange={onPageChange}
-          className="border-t border-slate-100 bg-slate-50/50 px-4 py-3"
-        />
-      </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={tabTotal}
+            itemLabel="hồ sơ"
+            pageSize={effectivePageSize}
+            pageSizeOptions={[5, 10]}
+            onPageSizeChange={onPageSizeChange}
+            onPageChange={onPageChange}
+            className="border-t border-slate-200/80 bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-950"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -39,13 +39,13 @@ export const SPECIALIZED_SECTIONS: ColorSectionConfig[] = [
   },
   {
     id: 'sidebar',
-    title: 'Thanh điều hướng',
-    description: 'Màu riêng cho sidebar và menu điều hướng. Không phụ thuộc màu nút.',
+    title: 'Thanh điều hướng & Header',
+    description: 'Màu riêng cho sidebar, thanh header và menu điều hướng. Không phụ thuộc màu nút.',
     fields: [
       {
         key: 'sidebarBackground',
-        label: 'Nền sidebar',
-        description: 'Nền thanh bên và menu trên điện thoại.',
+        label: 'Nền sidebar & header',
+        description: 'Nền thanh bên, thanh header và menu trên điện thoại.',
       },
       {
         key: 'sidebarHeading',

@@ -261,7 +261,7 @@ export function AppearanceTab({
                 }}
               />
 
-              <div className="border-line/60 mt-4 flex border-t pt-3">
+              <div className="border-line/60 mt-4 flex flex-col border-t pt-3">
                 <Button
                   type="button"
                   variant="outline"

@@ -5,14 +5,104 @@
   --theme-button-border: var(--color-accent);
   --theme-secondary-hover: var(--color-secondary-custom);
   --theme-secondary-border: var(--color-secondary-custom);
-  --theme-sidebar-bg: var(--color-surface);
+  --theme-sidebar-bg: #eaf0fa;
   --theme-sidebar-text: var(--color-fg-muted);
   --theme-sidebar-heading: var(--color-accent);
-  --theme-sidebar-active-bg: var(--color-accent-soft);
+  --theme-sidebar-active-bg: #d3e3fd;
   --theme-sidebar-active-text: var(--color-accent);
-  --theme-sidebar-hover: var(--color-surface-2);
+  --theme-sidebar-hover: #d8e4f7;
+  --theme-sheet-bg: var(--color-bg);
   --theme-heading: var(--color-accent);
   --theme-link: var(--color-accent);
+}
+.dashboard-page-shell {
+  background-color: var(--theme-sidebar-bg);
+  min-height: 100dvh;
+}
+
+@media (min-width: 1024px) {
+  html,
+  body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .dashboard-page-shell {
+    height: 100dvh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .dashboard-page-shell main {
+    position: fixed;
+    top: 4rem;
+    left: var(--sidebar-width);
+    right: 0.875rem;
+    bottom: 0.875rem;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    border-radius: 24px;
+    border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
+    background-color: var(--theme-sheet-bg, var(--color-bg)) !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: left 200ms ease-in-out;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 1.25rem !important;
+    padding-bottom: 1.5rem !important;
+  }
+
+  .dashboard-page-shell main:not(.overflow-hidden) {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .dashboard-page-shell main::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .dashboard-page-shell main::-webkit-scrollbar-track {
+    background: var(--scrollbar-track-main);
+    border-radius: 9999px;
+    margin-top: 14px;
+    margin-bottom: 14px;
+  }
+
+  .dashboard-page-shell main::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 1.5px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 0.15s ease-in-out;
+  }
+
+  .dashboard-page-shell main::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  .dashboard-page-shell main::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+  }
+
+  @supports (-moz-appearance: none) {
+    .dashboard-page-shell main {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track-main);
+    }
+  }
+
+  .dashboard-page-shell main > div[class*='pt-'] {
+    padding-top: 0 !important;
+  }
+
+  .dashboard-page-shell main .sticky.top-16 {
+    top: 0 !important;
+  }
+}
+
+[data-appearance-sheet-frame] {
+  display: none !important;
 }
 [data-appearance-sidebar] {
   --color-accent: var(--theme-sidebar-active-text);
@@ -23,11 +113,44 @@
   --color-fg-subtle: var(--theme-sidebar-text);
   background-color: var(--theme-sidebar-bg) !important;
 }
-:is([data-appearance-sidebar] nav, nav[data-appearance-sidebar]) :is(a, button):hover {
+[data-appearance-header] {
+  background-color: var(--theme-sidebar-bg) !important;
+}
+[data-appearance-header] [data-header-utility] > button,
+[data-appearance-header] [data-header-utility] > div > button {
+  border-radius: 9999px;
+}
+[data-appearance-header] [data-header-icon-btn]:hover,
+[data-appearance-header] [data-header-utility] > button:hover,
+[data-appearance-header] [data-header-utility] > div > button:hover,
+[data-appearance-header] > div > button:hover {
+  background-color: var(--theme-sidebar-hover) !important;
+}
+[data-appearance-header]
+  [data-header-icon-btn]
+  :is([class*='text-fg-subtle'], [class*='text-fg-muted']),
+[data-appearance-header]
+  [data-header-utility]
+  > button
+  :is([class*='text-fg-subtle'], [class*='text-fg-muted']),
+[data-appearance-header]
+  [data-header-utility]
+  > div
+  > button
+  :is([class*='text-fg-subtle'], [class*='text-fg-muted']),
+[data-appearance-header] > div > button :is([class*='text-fg-subtle'], [class*='text-fg-muted']) {
+  color: var(--theme-sidebar-text) !important;
+}
+[data-appearance-header] [data-sidebar-heading] {
+  color: var(--theme-sidebar-heading) !important;
+}
+:is([data-appearance-sidebar] nav, nav[data-appearance-sidebar])
+  :is(a:not([aria-current='page']), button):hover,
+[data-appearance-sidebar] > div > button:not(.text-rose-600):hover {
   background-color: var(--theme-sidebar-hover) !important;
 }
 [data-appearance-sidebar] [data-sidebar-heading] {
-  color: var(--theme-sidebar-heading) !important;
+  color: color-mix(in srgb, var(--theme-sidebar-text) 72%, var(--theme-sidebar-heading)) !important;
 }
 [data-appearance-heading] {
   color: var(--theme-heading);

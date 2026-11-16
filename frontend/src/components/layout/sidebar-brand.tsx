@@ -43,7 +43,7 @@ export function SidebarBrand({
             src={faviconSrc}
             onError={() => setFaviconError(true)}
             alt={config.shortName || 'Logo'}
-            className="size-7 object-contain"
+            className="size-8 object-contain"
           />
         </Link>
       </SimpleTooltip>
@@ -63,13 +63,13 @@ export function SidebarBrand({
             src={faviconSrc}
             onError={() => setFaviconError(true)}
             alt={config.shortName || 'Logo'}
-            className="size-8 shrink-0 object-contain sm:hidden"
+            className="size-8.5 shrink-0 object-contain sm:hidden"
           />
           <img
             src={logoSrc}
             onError={() => setLogoError(true)}
             alt={config.systemName || 'Logo IUH'}
-            className="hidden h-9 w-auto max-w-[170px] shrink-0 object-contain sm:block"
+            className="hidden h-10 w-auto max-w-[200px] shrink-0 object-contain sm:block"
           />
         </>
       ) : (
@@ -77,7 +77,7 @@ export function SidebarBrand({
           src={logoSrc}
           onError={() => setLogoError(true)}
           alt={config.systemName || 'Logo IUH'}
-          className="h-8 w-auto max-w-[155px] object-contain sm:h-9 sm:max-w-[170px]"
+          className="h-10 w-auto max-w-[195px] object-contain sm:h-11 sm:max-w-[215px]"
         />
       )}
     </Link>

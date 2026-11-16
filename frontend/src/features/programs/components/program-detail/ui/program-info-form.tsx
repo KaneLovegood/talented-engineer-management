@@ -131,7 +131,7 @@ export function ProgramInfoForm(props: ProgramInfoFormProps) {
   return (
     <div className="flex flex-1 flex-col gap-6">
       {/* 1. Header Hero: Chỉnh sửa tên chương trình inline tại vị trí tiêu đề */}
-      <div className="flex flex-col gap-4 border-b border-slate-200/70 pb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
           <div className="relative w-full">
             <input
@@ -144,7 +144,7 @@ export function ProgramInfoForm(props: ProgramInfoFormProps) {
               }}
               placeholder="Nhập tên chương trình..."
               aria-label="Tên chương trình"
-              className={`focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-xl font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-2xl lg:text-3xl dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
+              className={`focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
                 suggestions.suggestedName && suggestions.suggestedName !== name
                   ? 'pr-10 sm:pr-12'
                   : ''

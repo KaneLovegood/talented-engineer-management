@@ -142,7 +142,10 @@ export function useCycleApplicationsFilters() {
   };
 
   const isFilterActive =
-    Boolean(searchQuery.trim()) || methodFilter !== 'ALL' || sortDimension !== null;
+    Boolean(searchQuery.trim()) ||
+    methodFilter !== 'ALL' ||
+    sortDimension !== null ||
+    criterionFilterCode !== 'ALL';
 
   const activeFilterCount = sortDimension ? 1 : 0;
 

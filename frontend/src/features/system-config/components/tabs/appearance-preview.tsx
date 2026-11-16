@@ -456,7 +456,7 @@ export function InteractiveColorPreview({
       <div className="relative z-20 order-2 xl:order-1">
         {renderCalloutStack(leftFields, 'left')}
       </div>
-      <div className="relative z-0 order-1 sm:col-span-2 xl:order-2 xl:col-span-1">
+      <div className="relative z-0 order-1 min-w-0 sm:col-span-2 xl:order-2 xl:col-span-1">
         {renderIllustration()}
       </div>
       <div className="relative z-20 order-3">{renderCalloutStack(rightFields, 'right')}</div>

@@ -51,7 +51,10 @@ export function DashboardHeader({
   }, []);
 
   return (
-    <header className="border-line bg-bg fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-3.5 shadow-sm transition-[padding-left] duration-200 sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)_+_1.5rem)]">
+    <header
+      data-appearance-header
+      className="border-line bg-bg fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-3.5 shadow-2xs transition-[padding-left] duration-200 sm:px-6 lg:border-b-0 lg:pr-4 lg:pl-[calc(var(--sidebar-width)_+_0.5rem)] lg:shadow-none"
+    >
       {/* Mobile Menu Toggle & Branding */}
       <div className="flex items-center gap-2.5 lg:hidden">
         {!isStudent && (
@@ -59,46 +62,56 @@ export function DashboardHeader({
             type="button"
             onClick={toggleMobileSidebar}
             aria-label="Mở menu điều hướng"
-            className="text-fg-muted hover:bg-surface-3 hover:text-accent focus-visible:ring-surface-tint/40 grid size-9 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+            className="text-fg-muted hover:bg-surface-3 hover:text-accent focus-visible:ring-surface-tint/40 grid size-9 cursor-pointer place-items-center rounded-full transition-colors outline-none focus-visible:ring-2"
           >
             <Menu className="size-5" />
           </button>
         )}
         <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} />
       </div>
-      {/* Right Controls */}
-      <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-1 text-sm">
-        <NotificationBell />
-        <button
-          type="button"
-          onClick={() => setIsGuideOpen(true)}
-          aria-label="Hướng dẫn sử dụng hệ thống"
-          title="Hướng dẫn sử dụng hệ thống"
-          className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 grid size-9 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
-        >
-          <CircleHelp aria-hidden="true" className="text-fg-subtle size-[18px]" />
-        </button>
 
-        <ThemeModeToggle />
+      {/* Right Controls */}
+      <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-2 text-sm">
+        <div
+          data-header-utility
+          className="border-line/50 bg-surface/55 flex items-center gap-0.5 rounded-full border p-0.5 backdrop-blur-xs"
+        >
+          <NotificationBell />
+          <button
+            type="button"
+            data-header-icon-btn
+            onClick={() => setIsGuideOpen(true)}
+            aria-label="Hướng dẫn sử dụng hệ thống"
+            title="Hướng dẫn sử dụng hệ thống"
+            className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-2"
+          >
+            <CircleHelp aria-hidden="true" className="text-fg-subtle size-[18px]" />
+          </button>
+
+          <ThemeModeToggle />
+        </div>
 
         {/* User Name & Avatar Dropdown */}
-        <div className="relative ml-2" ref={dropdownRef}>
+        <div className="relative" ref={dropdownRef}>
           <button
             type="button"
             onClick={() => setIsDropdownOpen((prev) => !prev)}
             aria-expanded={isDropdownOpen}
             aria-haspopup="true"
             aria-label={`Tài khoản ${userName}`}
-            className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 flex items-center gap-2 rounded-lg py-1 pr-1.5 pl-2 transition-colors outline-none focus-visible:ring-2"
+            className="border-line/70 bg-surface/85 hover:bg-surface focus-visible:ring-surface-tint/40 flex items-center gap-2.5 rounded-full border py-1 pr-2.5 pl-3.5 shadow-2xs transition-all outline-none focus-visible:ring-2"
           >
-            <span className="text-accent hidden max-w-[160px] truncate text-xs font-semibold sm:inline-block">
+            <span
+              data-sidebar-heading
+              className="text-accent hidden max-w-[160px] truncate text-xs font-semibold sm:inline-block"
+            >
               {userName}
             </span>
             <img
               src={avatarSrc}
               onError={() => setImageError(true)}
               alt={userName}
-              className="border-line/50 size-8 shrink-0 rounded-full border object-cover"
+              className="border-line/50 size-7.5 shrink-0 rounded-full border object-cover"
             />
             <ChevronDown
               aria-hidden="true"
