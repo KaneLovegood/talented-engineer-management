@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CompanionTask } from '@/features/companion-panel/types/companion.types';
+
 import { sortTasks } from './task-order';
 
 describe('sortTasks', () => {

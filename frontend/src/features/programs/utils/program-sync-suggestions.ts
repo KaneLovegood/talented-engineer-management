@@ -188,7 +188,7 @@ export function deriveProgramSuggestions(params: {
 
   // 4. Suggest Description if description cohort or content differs from target
   let isDescriptionMismatched = false;
-  if (description && description.trim() && targetCohort) {
+  if (description?.trim() && targetCohort) {
     const cohortInDesc = extractCohortFromName(description);
     if (cohortInDesc && cohortInDesc !== targetCohort) {
       isDescriptionMismatched = true;

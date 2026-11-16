@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CalendarItem } from '@/features/companion-panel/types/companion.types';
+
 import {
   getDayRange,
   getEventDayOffsetMinutes,
