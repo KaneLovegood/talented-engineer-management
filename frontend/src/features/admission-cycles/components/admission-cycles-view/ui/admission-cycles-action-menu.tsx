@@ -10,7 +10,6 @@ import {
   PlusCircle,
   StopCircle,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React from 'react';
@@ -233,16 +232,6 @@ export function AdmissionCyclesActionMenu({
         >
           <Eye className="size-4 text-slate-500" aria-hidden="true" />
           <span>Xem chi tiết đợt</span>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem
-          onClick={(e) => {
-            e.stopPropagation();
-            router.push(`/dashboard/admission-cycles/${cycle.id}/applications`);
-          }}
-        >
-          <Users className="size-4 text-slate-500" aria-hidden="true" />
-          <span>Xem danh sách hồ sơ</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

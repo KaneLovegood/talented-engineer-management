@@ -6,11 +6,9 @@ import {
   Copy,
   ExternalLink,
   Eye,
-  FileText,
   Info,
   MoreVertical,
   Plus,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -100,7 +98,7 @@ export function ProgramSideSections({
     e.stopPropagation();
     try {
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      const url = `${origin}/dashboard/admission-cycles/${cycleId}/applications`;
+      const url = `${origin}/dashboard/admission-cycles/${cycleId}`;
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
       } else {
@@ -142,20 +140,11 @@ export function ProgramSideSections({
         <DropdownMenuItem
           onClick={(e) => {
             e.stopPropagation();
-            router.push(`/dashboard/admission-cycles/${cycle.id}/applications`);
-          }}
-        >
-          <FileText className="size-4 text-slate-500" />
-          <span>Xem hồ sơ xét tuyển</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={(e) => {
-            e.stopPropagation();
             router.push(`/dashboard/admission-cycles/${cycle.id}`);
           }}
         >
           <ExternalLink className="size-4 text-slate-500" />
-          <span>Chi tiết đợt xét tuyển</span>
+          <span>Xem chi tiết đợt xét tuyển</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={(e) => handleCopyCycleLink(e, cycle.id)}>
@@ -310,7 +299,7 @@ export function ProgramSideSections({
                   key={cycle.id}
                   onClick={(e) => {
                     if (!isInteractiveTarget(e.target)) {
-                      router.push(`/dashboard/admission-cycles/${cycle.id}/applications`);
+                      router.push(`/dashboard/admission-cycles/${cycle.id}`);
                     }
                   }}
                   className="group bg-drive-card hover:bg-drive-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-4.5 shadow-2xs transition-all duration-200 hover:shadow-xs dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
@@ -340,11 +329,11 @@ export function ProgramSideSections({
 
                   {/* Hành động dưới đáy */}
                   <Link
-                    href={`/dashboard/admission-cycles/${cycle.id}/applications`}
+                    href={`/dashboard/admission-cycles/${cycle.id}`}
                     onClick={(e) => e.stopPropagation()}
                     className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors dark:border-neutral-700/70"
                   >
-                    <span className="group-hover:underline">Xem hồ sơ xét tuyển</span>
+                    <span className="group-hover:underline">Xem chi tiết đợt</span>
                     <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </Link>
                 </div>
@@ -387,7 +376,7 @@ export function ProgramSideSections({
                     const [deadlineTime, deadlineDate] = formattedDeadline.includes(' ')
                       ? formattedDeadline.split(' ')
                       : ['', formattedDeadline];
-                    const applicationsHref = `/dashboard/admission-cycles/${cycle.id}/applications`;
+                    const cycleDetailHref = `/dashboard/admission-cycles/${cycle.id}`;
 
                     return (
                       <div
@@ -396,12 +385,12 @@ export function ProgramSideSections({
                         tabIndex={0}
                         onClick={(e) => {
                           if (!isInteractiveTarget(e.target)) {
-                            router.push(applicationsHref);
+                            router.push(cycleDetailHref);
                           }
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && !isInteractiveTarget(e.target)) {
-                            router.push(applicationsHref);
+                            router.push(cycleDetailHref);
                           }
                         }}
                         className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1fr)_160px_150px_140px] items-center gap-3 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
@@ -452,30 +441,19 @@ export function ProgramSideSections({
 
                         <div role="cell" className="flex items-center justify-end gap-0.5 pr-1">
                           <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
-                            {(
-                              [
-                                ['Xem danh sách hồ sơ', applicationsHref, Users],
-                                [
-                                  'Xem chi tiết đợt',
-                                  `/dashboard/admission-cycles/${cycle.id}`,
-                                  Eye,
-                                ],
-                              ] as const
-                            ).map(([label, href, Icon]) => (
-                              <SimpleTooltip key={label} content={label}>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    router.push(href);
-                                  }}
-                                  aria-label={label}
-                                  className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-                                >
-                                  <Icon className="size-4" />
-                                </button>
-                              </SimpleTooltip>
-                            ))}
+                            <SimpleTooltip content="Xem chi tiết đợt">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  router.push(cycleDetailHref);
+                                }}
+                                aria-label="Xem chi tiết đợt"
+                                className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                              >
+                                <Eye className="size-4" />
+                              </button>
+                            </SimpleTooltip>
                           </div>
                           {renderCycleMenu(cycle)}
                         </div>

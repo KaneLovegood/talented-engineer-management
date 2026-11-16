@@ -71,7 +71,7 @@ export function ProgramCreateHero({
             }}
             placeholder="Nhập tên chương trình KSTN..."
             aria-label="Tên chương trình"
-            className={`focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-xl font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-2xl lg:text-3xl dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
+            className={`focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
               highlightedField === 'name'
                 ? '-mx-2 rounded-t-lg border-amber-400 bg-amber-50/50 px-2'
                 : suggestions.suggestedName && suggestions.suggestedName !== name

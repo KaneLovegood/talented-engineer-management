@@ -8,12 +8,12 @@ export const DEFAULT_APPEARANCE_THEME: AppearanceTheme = {
   buttonBorder: '#0B57D0',
   secondaryHover: '#444746',
   secondaryBorder: '#444746',
-  sidebarBackground: '#FFFFFF',
+  sidebarBackground: '#EAF0FA',
   sidebarText: '#444746',
   sidebarHeading: '#0B57D0',
   sidebarActiveBackground: '#D3E3FD',
   sidebarActiveText: '#0B57D0',
-  sidebarHover: '#F0F4F9',
+  sidebarHover: '#D8E4F7',
   headingColor: '#0B57D0',
   linkColor: '#0B57D0',
   fontFamily: 'Be Vietnam Pro',
@@ -58,20 +58,29 @@ export function componentColors(
     | 'surface'
     | 'textMuted'
     | 'surfaceMuted'
-  >,
+  > & { background?: string },
 ) {
+  const isDark = isDarkBackground(theme.background ?? theme.surface);
+  const sidebarBackground = isDark
+    ? mixHex(theme.background ?? theme.surface, '#080C12', 0.28)
+    : mixHex(theme.surfaceMuted, theme.primarySoft, 0.22);
+  const sidebarHover = mixHex(sidebarBackground, theme.primary, isDark ? 0.1 : 0.08);
+  const sidebarActiveBackground = isDark
+    ? mixHex(theme.primarySoft, theme.primary, 0.14)
+    : theme.primarySoft;
+
   return {
     buttonBackground: theme.primary,
     buttonHover: theme.primaryHover,
     buttonBorder: theme.primary,
     secondaryHover: theme.secondary,
     secondaryBorder: theme.secondary,
-    sidebarBackground: theme.surface,
+    sidebarBackground,
     sidebarText: theme.textMuted,
     sidebarHeading: theme.primary,
-    sidebarActiveBackground: theme.primarySoft,
+    sidebarActiveBackground,
     sidebarActiveText: theme.primary,
-    sidebarHover: theme.surfaceMuted,
+    sidebarHover,
     headingColor: theme.primary,
     linkColor: theme.primary,
   };
@@ -125,18 +134,54 @@ const CSS_VARIABLES: Record<keyof AppearanceTheme, string> = {
 
 export function normalizeAppearanceTheme(value?: Partial<AppearanceTheme> | null): AppearanceTheme {
   const normalized = { ...DEFAULT_APPEARANCE_THEME, ...(value ?? {}) };
-  const migrated = { ...componentColors(normalized), ...value };
+  const derived = componentColors(normalized);
+  const migrated = { ...derived, ...value };
   normalized.buttonBackground = migrated.buttonBackground;
   normalized.buttonHover = migrated.buttonHover;
   normalized.buttonBorder = migrated.buttonBorder;
   normalized.secondaryHover = migrated.secondaryHover;
   normalized.secondaryBorder = migrated.secondaryBorder;
-  normalized.sidebarBackground = migrated.sidebarBackground;
+  const isDark = isDarkBackground(normalized.background);
+  const prevSidebarBg = mixHex(normalized.surfaceMuted, normalized.primarySoft, 0.35);
+  const prevSidebarHover = mixHex(prevSidebarBg, normalized.primary, isDark ? 0.12 : 0.1);
+  const prevSidebarActiveBg = mixHex(
+    normalized.primarySoft,
+    normalized.primary,
+    isDark ? 0.22 : 0.12,
+  );
+  const currentSidebarBgUpper = value?.sidebarBackground?.toUpperCase();
+  const hasLegacySidebarBg =
+    !currentSidebarBgUpper ||
+    currentSidebarBgUpper === normalized.surface.toUpperCase() ||
+    currentSidebarBgUpper === '#E6EEFA' ||
+    currentSidebarBgUpper === '#233347' ||
+    currentSidebarBgUpper === prevSidebarBg.toUpperCase();
+  normalized.sidebarBackground = hasLegacySidebarBg
+    ? derived.sidebarBackground
+    : migrated.sidebarBackground;
   normalized.sidebarText = migrated.sidebarText;
   normalized.sidebarHeading = migrated.sidebarHeading;
-  normalized.sidebarActiveBackground = migrated.sidebarActiveBackground;
+  const currentActiveBgUpper = value?.sidebarActiveBackground?.toUpperCase();
+  normalized.sidebarActiveBackground =
+    hasLegacySidebarBg &&
+    (!currentActiveBgUpper ||
+      currentActiveBgUpper === normalized.primarySoft.toUpperCase() ||
+      currentActiveBgUpper === prevSidebarActiveBg.toUpperCase() ||
+      currentActiveBgUpper === '#BBD2F8' ||
+      currentActiveBgUpper === '#395A87')
+      ? derived.sidebarActiveBackground
+      : migrated.sidebarActiveBackground;
   normalized.sidebarActiveText = migrated.sidebarActiveText;
-  normalized.sidebarHover = migrated.sidebarHover;
+  const currentHoverUpper = value?.sidebarHover?.toUpperCase();
+  normalized.sidebarHover =
+    hasLegacySidebarBg &&
+    (!currentHoverUpper ||
+      currentHoverUpper === normalized.surfaceMuted.toUpperCase() ||
+      currentHoverUpper === prevSidebarHover.toUpperCase() ||
+      currentHoverUpper === '#D0DFF6' ||
+      currentHoverUpper === '#33455C')
+      ? derived.sidebarHover
+      : migrated.sidebarHover;
   normalized.headingColor = migrated.headingColor;
   normalized.linkColor = migrated.linkColor;
   if (isDarkBackground(normalized.background)) {
@@ -217,6 +262,12 @@ export function appearanceThemeToCssVariables(
   });
 
   const driveAliases = [
+    [
+      '--theme-sheet-bg',
+      isDarkBackground(normalized.background)
+        ? mixHex(normalized.background, normalized.surface, 0.65)
+        : normalized.background,
+    ],
     ['--color-line-strong', mixHex(visibleLine, normalized.text, 0.22)],
     ['--color-drive-blue', normalized.primary],
     ['--color-drive-blue-hover', normalized.primaryHover],

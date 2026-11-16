@@ -527,6 +527,13 @@ header {
   --sidebar-accent-foreground: var(--color-accent);
   --sidebar-border: var(--color-line);
   --sidebar-ring: var(--color-surface-tint);
+
+  /* Scrollbar Tokens (Google Drive M3 neutral slate palette) */
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+  --scrollbar-thumb-active: #64748b;
+  --scrollbar-track: transparent;
+  --scrollbar-track-main: color-mix(in srgb, var(--color-surface-2) 65%, transparent);
 }
 
 .dark {
@@ -642,13 +649,25 @@ header {
   --sidebar-accent-foreground: var(--color-accent);
   --sidebar-border: var(--color-line);
   --sidebar-ring: var(--color-surface-tint);
+
+  /* Scrollbar Tokens (Dark mode) */
+  --scrollbar-thumb: #475569;
+  --scrollbar-thumb-hover: #64748b;
+  --scrollbar-thumb-active: #94a3b8;
+  --scrollbar-track: transparent;
+  --scrollbar-track-main: rgba(255, 255, 255, 0.05);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-line) transparent;
+  }
+
+  @supports (-moz-appearance: none) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
   }
 
   button:not(:disabled),
@@ -673,8 +692,8 @@ header {
   }
 
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   ::-webkit-scrollbar-track,
@@ -683,15 +702,19 @@ header {
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--color-line);
-    background-clip: content-box;
-    border: 2px solid transparent;
-    border-radius: var(--r-pill);
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 0.15s ease-in-out;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-line-strong);
-    background-clip: content-box;
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
   }
 
   body {
@@ -737,13 +760,20 @@ table thead th {
   min-width: 56px;
 }
 
-.no-scrollbar::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
   display: none;
 }
 
-.no-scrollbar {
+.no-scrollbar,
+.scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
 }
 
 .pt-safe {

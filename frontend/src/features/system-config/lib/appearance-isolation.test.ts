@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyChromePreset } from './appearance-palette';
+import { applyChromePreset, CHROME_PALETTES, detectActivePresetId } from './appearance-palette';
 import {
   appearanceThemeToCssVariables,
   contrastRatio,
@@ -31,7 +31,25 @@ describe('component appearance isolation', () => {
     const theme = normalizeAppearanceTheme({ primary: '#123456', surface: '#AABBCC' });
     expect(theme).toHaveProperty('buttonBackground', '#123456');
     expect(theme).toHaveProperty('sidebarHeading', '#123456');
-    expect(theme).toHaveProperty('sidebarBackground', '#AABBCC');
+    expect(theme.sidebarBackground).not.toBe('#AABBCC');
+
+    const customTheme = normalizeAppearanceTheme({
+      primary: '#123456',
+      surface: '#AABBCC',
+      sidebarBackground: '#112233',
+    });
+    expect(customTheme).toHaveProperty('sidebarBackground', '#112233');
+  });
+
+  it('derives sidebarBackground distinct from background and surface across all light and dark presets', () => {
+    for (const preset of CHROME_PALETTES) {
+      for (const mode of ['light', 'dark'] as const) {
+        const theme = applyChromePreset(preset.id, mode);
+        expect(theme.sidebarBackground.toUpperCase()).not.toBe(theme.background.toUpperCase());
+        expect(theme.sidebarBackground.toUpperCase()).not.toBe(theme.surface.toUpperCase());
+        expect(detectActivePresetId(normalizeAppearanceTheme(theme), mode)).toBe(preset.id);
+      }
+    }
   });
 
   it('replaces customized component colors when choosing a preset while retaining typography', () => {

@@ -45,43 +45,50 @@ const variantConfig: Record<
   }
 > = {
   info: {
-    iconBadgeClass: 'bg-accent-soft text-accent',
+    iconBadgeClass:
+      'bg-accent-soft/70 text-accent border border-blue-200/60 dark:border-blue-900/50',
     defaultIcon: <Info aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Xác nhận',
   },
   edit: {
-    iconBadgeClass: 'bg-accent-soft text-accent',
+    iconBadgeClass:
+      'bg-accent-soft/70 text-accent border border-blue-200/60 dark:border-blue-900/50',
     defaultIcon: <Pencil aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Tạo phiên bản mới',
   },
   danger: {
-    iconBadgeClass: 'bg-danger-soft text-danger border border-danger/20',
-    defaultIcon: <AlertTriangle aria-hidden="true" className="size-5.5 stroke-[2]" />,
-    confirmButtonClass: 'bg-danger text-white hover:bg-danger/90',
+    iconBadgeClass:
+      'border border-rose-200/80 bg-rose-50 text-rose-600 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-400',
+    defaultIcon: <AlertTriangle aria-hidden="true" className="size-5 stroke-[2]" />,
+    confirmButtonClass: 'bg-rose-600 text-white hover:bg-rose-700',
     defaultConfirmText: 'Xóa vĩnh viễn',
   },
   destructive: {
-    iconBadgeClass: 'bg-danger-soft text-danger border border-danger/20',
-    defaultIcon: <AlertOctagon aria-hidden="true" className="size-5.5 stroke-[2]" />,
-    confirmButtonClass: 'bg-danger text-white hover:bg-danger/90',
+    iconBadgeClass:
+      'border border-rose-200/80 bg-rose-50 text-rose-600 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-400',
+    defaultIcon: <AlertOctagon aria-hidden="true" className="size-5 stroke-[2]" />,
+    confirmButtonClass: 'bg-rose-600 text-white hover:bg-rose-700',
     defaultConfirmText: 'Xóa vĩnh viễn',
   },
   warning: {
-    iconBadgeClass: 'bg-warn-soft text-warn border border-warn/20',
-    defaultIcon: <AlertTriangle aria-hidden="true" className="size-5.5 stroke-[2]" />,
+    iconBadgeClass:
+      'border border-amber-200/80 bg-amber-50 text-amber-600 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400',
+    defaultIcon: <AlertTriangle aria-hidden="true" className="size-5 stroke-[2]" />,
     confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Tiếp tục',
   },
   success: {
-    iconBadgeClass: 'bg-ok-soft text-ok border border-ok/20',
+    iconBadgeClass:
+      'border border-emerald-200/80 bg-emerald-50 text-emerald-600 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400',
     defaultIcon: <CheckCircle2 aria-hidden="true" className="size-5 stroke-[2]" />,
-    confirmButtonClass: 'bg-ok text-white hover:bg-ok/90',
+    confirmButtonClass: 'bg-emerald-600 text-white hover:bg-emerald-700',
     defaultConfirmText: 'Đồng ý',
   },
   archive: {
-    iconBadgeClass: 'bg-surface-2 text-fg border border-line',
+    iconBadgeClass:
+      'border border-slate-200/80 bg-slate-100 text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200',
     defaultIcon: <Archive aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Lưu trữ',
@@ -129,8 +136,8 @@ export function ConfirmationModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, isLoading, onClose]);
@@ -147,31 +154,35 @@ export function ConfirmationModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="animate-in fade-in bg-fg/45 fixed inset-0 z-50 grid place-items-center p-4 backdrop-blur-xs duration-150"
+      className="animate-in fade-in fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4 backdrop-blur-xs duration-150"
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section
-        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 border-line bg-surface rounded-[26px] border p-6 text-left shadow-2xl duration-150 sm:p-7`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 rounded-[28px] border border-slate-200/90 bg-white p-6 text-left shadow-2xl duration-150 sm:p-7 dark:border-neutral-800 dark:bg-neutral-900`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* 1. Header ở trên: Icon bo góc + Tiêu đề */}
+        {/* 1. Header chuẩn Google Drive M3: Squircle icon + Tiêu đề */}
         <div className="flex items-center gap-3.5">
           <span
-            className={`grid size-12 shrink-0 place-items-center rounded-2xl ${config.iconBadgeClass}`}
+            className={`grid size-10 shrink-0 place-items-center rounded-xl shadow-2xs ${config.iconBadgeClass}`}
           >
             {renderedIcon}
           </span>
-          <h2 className="text-fg text-lg font-bold sm:text-[19px]">{title}</h2>
+          <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-neutral-100">
+            {title}
+          </h2>
         </div>
 
-        {/* 2. Giữa là text để đọc (nội dung trải dài rõ ràng) */}
+        {/* 2. Nội dung mô tả & container chi tiết */}
         <div className="mt-4 space-y-3">
           {description ? (
-            <div className="text-fg-muted text-[14px] leading-relaxed">{description}</div>
+            <div className="text-sm leading-relaxed text-slate-600 dark:text-neutral-300">
+              {description}
+            </div>
           ) : null}
 
           {note ? (
-            <div className="border-line bg-surface-2 text-fg-muted rounded-xl border p-3 text-xs">
+            <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-3.5 text-xs text-slate-600 dark:border-neutral-800 dark:bg-neutral-950/50 dark:text-neutral-300">
               {note}
             </div>
           ) : null}
@@ -179,15 +190,16 @@ export function ConfirmationModal({
           {children ? <div>{children}</div> : null}
         </div>
 
-        {/* 3. Cuối cùng là nút bấm */}
+        {/* 3. Chân hộp thoại: Nút pill Google Drive M3 */}
         <div className="mt-6 flex flex-col-reverse items-stretch justify-end gap-2.5 sm:flex-row sm:items-center sm:gap-3">
           {showCancel ? (
             <Button
               type="button"
               variant="outline"
+              shape="pill"
               disabled={isLoading}
               onClick={onClose}
-              className="shadow-3xs text-fg-muted border-line hover:bg-surface-2 hover:text-fg h-11 w-full rounded-2xl px-5 text-sm font-bold transition-colors sm:w-auto"
+              className="h-10 w-full rounded-full border border-slate-300/80 bg-white px-5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-100/80 hover:text-slate-900 sm:w-auto dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
             >
               {cancelText}
             </Button>
@@ -195,9 +207,10 @@ export function ConfirmationModal({
           {onConfirm ? (
             <Button
               type="button"
+              shape="pill"
               disabled={isLoading || confirmDisabled}
               onClick={() => void onConfirm()}
-              className={`shadow-3xs h-11 w-full rounded-2xl px-6 text-sm font-bold transition-all sm:w-auto ${config.confirmButtonClass}`}
+              className={`h-10 w-full rounded-full px-6 text-sm font-semibold shadow-xs transition-all sm:w-auto ${config.confirmButtonClass}`}
             >
               {isLoading ? (
                 <>

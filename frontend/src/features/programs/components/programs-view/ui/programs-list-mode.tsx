@@ -68,7 +68,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
         {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng */}
         <div
           role="row"
-          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_260px_130px_190px] items-center gap-4 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:text-sm"
+          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_120px] items-center gap-4 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
         >
           <div role="columnheader">
             <button
@@ -106,7 +106,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
             </button>
           </div>
 
-          <div role="columnheader" className="flex items-center justify-end pr-1">
+          <div role="columnheader" className="flex items-center justify-end">
             <span>Thao tác</span>
           </div>
         </div>
@@ -162,7 +162,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                     router.push(detailHref);
                   }
                 }}
-                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1fr)_260px_130px_190px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_120px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
               >
                 {/* Cột 1: Tên chương trình & mã (mã viết dạng chữ nhỏ ở dưới tên như ngành & khoa, tuân thủ font-size cấu hình giao diện) */}
                 <div role="cell" className="min-w-0 pr-2">
@@ -238,7 +238,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                 </div>
 
                 {/* Cột 4: Thao tác - Nút 3 chấm luôn hiện, các nút thao tác nhanh hiện khi hover */}
-                <div role="cell" className="flex items-center justify-end pr-1">
+                <div role="cell" className="flex items-center justify-end">
                   <div className="flex shrink-0 items-center gap-0.5">
                     <div
                       className={`flex items-center gap-0.5 transition-opacity duration-150 ${

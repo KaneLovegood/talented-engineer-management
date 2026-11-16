@@ -83,7 +83,7 @@ export function StudentNavItem({
       href={item.href}
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
-      className={`group focus-visible:ring-accent/40 flex min-h-10 w-full cursor-pointer items-center gap-3.5 rounded-r-full py-2 pr-4 pl-6 font-medium transition-all outline-none focus-visible:ring-2 ${
+      className={`group focus-visible:ring-accent/40 flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-full px-3 py-1.5 font-medium transition-all outline-none focus-visible:ring-2 ${
         isActive
           ? 'bg-accent-soft text-accent font-semibold'
           : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -95,7 +95,7 @@ export function StudentNavItem({
       }}
     >
       <Icon
-        className={`size-5 shrink-0 transition-colors ${
+        className={`size-4.5 shrink-0 transition-colors ${
           isActive
             ? 'text-accent'
             : 'text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200'
@@ -135,7 +135,7 @@ export function StaffSubmenuItem({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`group focus-visible:ring-accent/40 flex min-h-10 w-full cursor-pointer items-center justify-between rounded-r-full py-2 pr-4 pl-6 font-medium transition-all outline-none focus-visible:ring-2 ${
+        className={`group focus-visible:ring-accent/40 flex min-h-9 w-full cursor-pointer items-center justify-between rounded-full px-3 py-1.5 font-medium transition-all outline-none focus-visible:ring-2 ${
           isChildActive
             ? 'bg-accent-soft text-accent font-semibold'
             : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -146,10 +146,10 @@ export function StaffSubmenuItem({
           ...(isChildActive ? { color: 'var(--color-accent)' } : {}),
         }}
       >
-        <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           {ItemIcon ? (
             <ItemIcon
-              className={`size-5 shrink-0 transition-colors ${
+              className={`size-4.5 shrink-0 transition-colors ${
                 isChildActive
                   ? 'text-accent'
                   : 'text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200'
@@ -160,7 +160,7 @@ export function StaffSubmenuItem({
           <span className="truncate">{item.label}</span>
         </div>
         <ChevronDown
-          className={`size-4 shrink-0 transition-transform duration-200 ${
+          className={`size-3.5 shrink-0 transition-transform duration-200 ${
             isOpen ? 'rotate-180 text-slate-600 dark:text-slate-300' : 'text-slate-400'
           }`}
           style={isChildActive ? { color: 'var(--color-accent)' } : undefined}
@@ -178,7 +178,7 @@ export function StaffSubmenuItem({
                 href={child.href}
                 onClick={onItemClick}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group focus-visible:ring-accent/40 flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-r-full py-1.5 pr-4 pl-10 font-medium transition-all outline-none focus-visible:ring-2 ${
+                className={`group focus-visible:ring-accent/40 flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-full py-1 pr-3 pl-8 font-medium transition-all outline-none focus-visible:ring-2 ${
                   isActive
                     ? 'bg-accent-soft text-accent font-semibold'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -191,7 +191,7 @@ export function StaffSubmenuItem({
               >
                 {ChildIcon ? (
                   <ChildIcon
-                    className={`size-4 shrink-0 transition-colors ${
+                    className={`size-3.5 shrink-0 transition-colors ${
                       isActive
                         ? 'text-accent'
                         : 'text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
@@ -224,41 +224,34 @@ export function StaffGroupSection({
   search?: string;
   onItemClick?: () => void;
 }) {
-  const GroupIcon = group.icon;
   return (
-    <div className="space-y-1">
+    <div className="space-y-0.5">
       <button
         type="button"
         onClick={onToggle}
-        className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-r-full py-2.5 pr-4 pl-6 text-left transition-colors outline-none hover:bg-slate-100/60 dark:hover:bg-slate-800/60"
+        className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-full px-3 py-1 text-left transition-colors outline-none hover:bg-slate-100/60 dark:hover:bg-slate-800/60"
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <GroupIcon
-            className="size-4 shrink-0 transition-colors"
-            style={{ color: 'var(--color-accent)' }}
-          />
-          <span
-            data-sidebar-heading
-            className="truncate font-bold tracking-wide whitespace-nowrap uppercase"
-            style={{
-              fontFamily: 'var(--theme-font-family)',
-              fontSize: 'calc(var(--theme-base-font-size, 16px) * 0.8125)',
-              color: 'var(--color-accent)',
-            }}
-          >
-            {group.label}
-          </span>
-        </div>
+        <span
+          data-sidebar-heading
+          className="truncate text-[11px] font-bold tracking-wider whitespace-nowrap uppercase"
+          style={{
+            fontFamily: 'var(--theme-font-family)',
+            color: 'var(--theme-sidebar-heading)',
+          }}
+        >
+          {group.label}
+        </span>
         <ChevronDown
-          className={`size-4 shrink-0 transition-transform duration-200 ${
+          data-sidebar-heading
+          className={`size-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
             isOpen ? 'rotate-180' : ''
           }`}
-          style={{ color: 'var(--color-accent)' }}
+          style={{ color: 'var(--theme-sidebar-heading)' }}
         />
       </button>
 
       {isOpen && (
-        <div className="space-y-1 pt-0.5">
+        <div className="space-y-0.5 pt-0.5">
           {group.items.map((item) => {
             if (item.children && item.children.length > 0) {
               return (
@@ -280,7 +273,7 @@ export function StaffGroupSection({
                 href={item.href}
                 onClick={onItemClick}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group focus-visible:ring-accent/40 flex min-h-10 w-full cursor-pointer items-center gap-3.5 rounded-r-full py-2 pr-4 pl-6 font-medium transition-all outline-none focus-visible:ring-2 ${
+                className={`group focus-visible:ring-accent/40 flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-full px-3 py-1.5 font-medium transition-all outline-none focus-visible:ring-2 ${
                   isActive
                     ? 'bg-accent-soft text-accent font-semibold'
                     : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -293,7 +286,7 @@ export function StaffGroupSection({
               >
                 {ItemIcon ? (
                   <ItemIcon
-                    className={`size-5 shrink-0 transition-colors ${
+                    className={`size-4.5 shrink-0 transition-colors ${
                       isActive
                         ? 'text-accent'
                         : 'text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200'

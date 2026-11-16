@@ -106,7 +106,7 @@ export function ProgramDetailView() {
 
   if (data.programQuery.isLoading) {
     return (
-      <main className="min-h-dvh bg-white pt-18 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+      <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
           <FormSkeleton label="Đang tải thông tin chương trình..." />
         </div>
@@ -116,7 +116,7 @@ export function ProgramDetailView() {
 
   if (!data.program) {
     return (
-      <main className="min-h-dvh bg-white pt-18 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+      <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
         <div className="mx-auto w-full max-w-[1440px] px-4 py-10 text-center sm:px-6 lg:px-8">
           <AlertCircle className="mx-auto size-10 text-rose-500" />
           <h2 className="text-drive-text-main mt-3 text-lg font-bold">
@@ -177,7 +177,7 @@ export function ProgramDetailView() {
   };
 
   return (
-    <main className="min-h-dvh bg-white pt-18 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+    <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Page Header Google Drive M3 */}
         <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 sm:gap-3 sm:pb-5">

@@ -30,7 +30,7 @@ export function AdmissionCyclesTable({ vm }: AdmissionCyclesTableProps) {
 
   if (isLoading && cycles.length === 0) {
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
         <TableRowsSkeleton columns={5} rows={ITEMS_PER_PAGE} />
       </div>
     );
@@ -39,14 +39,16 @@ export function AdmissionCyclesTable({ vm }: AdmissionCyclesTableProps) {
   if (cycles.length === 0) {
     return (
       <>
-        <AdmissionCyclesEmptyState vm={vm} />
+        <div className="min-h-0 flex-1 overflow-y-auto pt-1">
+          <AdmissionCyclesEmptyState vm={vm} />
+        </div>
         <AdmissionCyclesDialogs vm={vm} />
       </>
     );
   }
 
   return (
-    <div className="space-y-4 pt-1">
+    <div className="flex min-h-0 flex-1 flex-col pt-1">
       {/* Chế độ lưới (Grid cards) */}
       <AdmissionCyclesGridMode vm={vm} />
 
@@ -55,7 +57,7 @@ export function AdmissionCyclesTable({ vm }: AdmissionCyclesTableProps) {
 
       {/* Nút Xem thêm / Ẩn bớt chuẩn Google Drive */}
       {(hasMore || canCollapse) && (
-        <div className="flex items-center gap-4 pt-3 pb-2">
+        <div className="flex shrink-0 items-center gap-4 pt-3 pb-1">
           {hasMore && (
             <button
               type="button"

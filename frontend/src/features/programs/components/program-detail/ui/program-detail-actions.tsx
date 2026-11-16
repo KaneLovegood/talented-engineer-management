@@ -1,40 +1,28 @@
 'use client';
 
 import {
-  CalendarPlus,
   CheckCircle,
   Clock,
   Edit3,
   FileCheck,
   LoaderCircle,
-  MoreHorizontal,
-  PauseCircle,
-  PlayCircle,
   Send,
   ShieldAlert,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import type { MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { notification } from '@/lib/notification';
 
 interface ProgramDetailActionsProps {
   activeAdmissionCycle: any;
-  canCreateCycle: boolean;
+  canCreateCycle?: boolean;
   canDeleteProgram: boolean;
   canEditProgram: boolean;
   deletePending: boolean;
-  hasAnyAction: boolean;
+  hasAnyAction?: boolean;
   isAcademicAffairs: boolean;
   isActive: boolean;
   isEditing: boolean;
@@ -51,22 +39,20 @@ interface ProgramDetailActionsProps {
   onSaveEdit: (e: MouseEvent) => void;
   onStartEdit: () => void;
   onSubmitProposalModal: () => void;
-  program: any;
+  program?: any;
   proposalDetail: any;
   proposalStatus: string;
-  statusPending: boolean;
+  statusPending?: boolean;
   submitProposalPending: boolean;
-  onToggleStatus: () => void;
+  onToggleStatus?: () => void;
 }
 
 // Cụm nút hành động chuẩn giao diện Google Drive M3 (Xanh - Trắng - Vàng)
 export function ProgramDetailActions({
   activeAdmissionCycle,
-  canCreateCycle,
   canDeleteProgram,
   canEditProgram,
   deletePending,
-  hasAnyAction,
   isAcademicAffairs,
   isActive,
   isEditing,
@@ -83,15 +69,10 @@ export function ProgramDetailActions({
   onSaveEdit,
   onStartEdit,
   onSubmitProposalModal,
-  program,
   proposalDetail,
   proposalStatus,
-  statusPending,
   submitProposalPending,
-  onToggleStatus,
 }: ProgramDetailActionsProps) {
-  const router = useRouter();
-
   if (isEditing) {
     return (
       <div key="edit-mode-actions" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -334,101 +315,33 @@ export function ProgramDetailActions({
         </Button>
       )}
 
-      {/* Menu thao tác */}
-      {hasAnyAction && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            type="button"
-            className="flex h-9 items-center gap-1 rounded-full border border-slate-300/80 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none sm:h-10 sm:gap-1.5 sm:px-4 sm:text-sm"
-            title="Danh sách thao tác"
-            aria-label="Danh sách thao tác"
-          >
-            <MoreHorizontal className="size-4 text-slate-500" />
-            <span className="hidden min-[380px]:inline">Thao tác</span>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="bottom"
-            align="end"
-            className="w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-md"
-          >
-            {canEditProgram && (
-              <DropdownMenuItem
-                disabled={statusPending}
-                title={
-                  isActive
-                    ? 'Tạm dừng chương trình — Ngừng tiếp nhận sinh viên và tạo đợt xét duyệt mới'
-                    : 'Kích hoạt lại chương trình — Cho phép mở các đợt xét duyệt và tiếp nhận sinh viên mới'
-                }
-                onClick={(e) => {
-                  e.preventDefault();
-                  onToggleStatus();
-                }}
-                className="text-drive-text-main rounded-xl px-3 py-2 text-sm"
-              >
-                {statusPending ? (
-                  <>
-                    <LoaderCircle className="size-4 animate-spin text-slate-400" />
-                    <span>Đang cập nhật...</span>
-                  </>
-                ) : isActive ? (
-                  <>
-                    <PauseCircle className="text-drive-yellow-on-container size-4" />
-                    <span>Tạm dừng chương trình</span>
-                  </>
-                ) : (
-                  <>
-                    <PlayCircle className="size-4 text-emerald-700" />
-                    <span>Kích hoạt chương trình</span>
-                  </>
-                )}
-              </DropdownMenuItem>
-            )}
-            {canCreateCycle && (
-              <DropdownMenuItem
-                disabled={!isActive}
-                title={
-                  isActive
-                    ? 'Tạo đợt xét tuyển hoặc đánh giá mới cho chương trình này'
-                    : 'Chỉ chương trình đang hoạt động mới được tạo đợt xét duyệt'
-                }
-                onClick={(e) => {
-                  e.preventDefault();
-                  router.push(`/dashboard/admission-cycles/new?programId=${program.id}`);
-                }}
-                className="text-drive-blue rounded-xl px-3 py-2 text-sm"
-              >
-                <CalendarPlus className="text-drive-blue size-4" />
-                <span>Thêm đợt xét duyệt</span>
-              </DropdownMenuItem>
-            )}
-            {canDeleteProgram && (
-              <>
-                <DropdownMenuSeparator className="my-1 border-slate-100" />
-                <DropdownMenuItem
-                  destructive
-                  disabled={isActive || deletePending}
-                  title={
-                    isActive
-                      ? 'Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.'
-                      : 'Xóa vĩnh viễn chương trình và toàn bộ dữ liệu liên quan'
-                  }
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (isActive) {
-                      notification.warning('Hãy ngừng hoạt động chương trình trước khi xóa.');
-                      return;
-                    }
-                    onDeleteProgram();
-                  }}
-                  className="rounded-xl px-3 py-2 text-sm text-rose-600"
-                >
-                  <Trash2 className="size-4 shrink-0 text-rose-600" />
-                  <span>Xóa chương trình</span>
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+      {/* Nút Xóa chương trình chuẩn Google M3 */}
+      {canDeleteProgram && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          shape="pill"
+          disabled={deletePending}
+          onClick={(e) => {
+            e.preventDefault();
+            if (isActive) {
+              notification.warning('Hãy ngừng hoạt động chương trình trước khi xóa.');
+              return;
+            }
+            onDeleteProgram();
+          }}
+          className="h-9 border-rose-300/80 bg-rose-50/60 px-3 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:h-10 sm:px-4 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+          title={
+            isActive
+              ? 'Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.'
+              : 'Xóa chương trình'
+          }
+          aria-label="Xóa chương trình"
+        >
+          <Trash2 className="mr-1.5 size-3.5 text-rose-600 sm:mr-2 sm:size-4 dark:text-rose-400" />
+          <span>Xóa</span>
+        </Button>
       )}
     </div>
   );

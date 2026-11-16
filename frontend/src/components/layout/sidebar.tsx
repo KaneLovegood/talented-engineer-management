@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
@@ -61,7 +61,7 @@ const studentNavigationItems: NavigationItem[] = [
 const staffNavigationGroups: NavigationGroup[] = [
   {
     id: 'programs',
-    label: 'CHƯƠNG TRÌNH',
+    label: 'QUẢN LÝ CHƯƠNG TRÌNH',
     icon: GraduationCap,
     items: [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
@@ -134,64 +134,12 @@ export function DashboardSidebar({
   const routeSearch = useSearchParams().toString();
   const { closeMobileSidebar, isCollapsed, isMobileOpen, toggleSidebar } = useSidebar();
 
-  const [isHovered, setIsHovered] = useState(false);
-  const [prevPathname, setPrevPathname] = useState(pathname);
-  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const justCollapsedRef = useRef(false);
-
-  // Reset hover state when pathname changes (official React pattern: adjusting state during render)
-  if (prevPathname !== pathname) {
-    setPrevPathname(pathname);
-    setIsHovered(false);
-  }
-
   // Automatically reset mobile sidebar when navigating to a new page
   useEffect(() => {
     closeMobileSidebar();
   }, [pathname, closeMobileSidebar]);
 
-  useEffect(() => {
-    return () => {
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  const handleMouseEnter = () => {
-    if (!isCollapsed || justCollapsedRef.current) {
-      return;
-    }
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-    }
-    hoverTimeoutRef.current = setTimeout(() => {
-      setIsHovered(true);
-    }, 100);
-  };
-
-  const handleMouseLeave = () => {
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-    }
-    justCollapsedRef.current = false;
-    hoverTimeoutRef.current = setTimeout(() => {
-      setIsHovered(false);
-    }, 150);
-  };
-
-  const handleToggleSidebar = () => {
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-    }
-    if (!isCollapsed) {
-      justCollapsedRef.current = true;
-    }
-    setIsHovered(false);
-    toggleSidebar();
-  };
-
-  const isSidebarExpanded = !isCollapsed || isHovered;
+  const isSidebarExpanded = !isCollapsed;
 
   // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
@@ -246,27 +194,54 @@ export function DashboardSidebar({
       {/* Desktop Sidebar - Google Drive Material 3 Expressive Style */}
       <aside
         data-appearance-sidebar
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
         style={{ fontFamily: 'var(--theme-font-family)' }}
-        className={`border-line bg-surface fixed top-0 bottom-0 left-0 z-40 hidden border-r transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between ${
+        className={`bg-surface fixed top-0 bottom-0 left-0 z-40 hidden transition-[width] duration-200 ease-in-out select-none lg:flex lg:flex-col ${
           isSidebarExpanded ? 'w-72' : 'w-16'
-        } ${isCollapsed && isHovered ? 'shadow-xl' : ''}`}
+        }`}
       >
-        {/* Top Branding Section */}
-        <div className="flex h-16 shrink-0 items-center border-b border-slate-200/80 px-3.5 dark:border-slate-800">
-          <SidebarBrand homeHref={homeHref} isSidebarExpanded={isSidebarExpanded} />
+        {/* Top Branding & Collapse Toggle */}
+        <div
+          className={`flex h-16 shrink-0 items-center ${
+            isSidebarExpanded ? 'justify-between pr-3.5 pl-4' : 'justify-center px-2'
+          }`}
+        >
+          {isSidebarExpanded ? (
+            <>
+              <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} />
+              <SimpleTooltip side="right" content="Thu gọn menu" sideOffset={8}>
+                <button
+                  type="button"
+                  onClick={toggleSidebar}
+                  aria-label="Thu gọn menu"
+                  className="focus-visible:ring-accent/40 flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  <PanelLeftClose className="size-4" />
+                </button>
+              </SimpleTooltip>
+            </>
+          ) : (
+            <SimpleTooltip side="right" content="Mở rộng menu" sideOffset={8}>
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-label="Mở rộng menu"
+                className="focus-visible:ring-accent/40 flex size-8.5 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                <PanelLeftOpen className="size-4" />
+              </button>
+            </SimpleTooltip>
+          )}
         </div>
 
         {/* Scrollable Navigation Area */}
         <nav
           aria-label="Điều hướng chính"
-          className={`no-scrollbar flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto py-3 ${
-            isSidebarExpanded ? 'pr-3 pl-0' : 'px-2'
+          className={`no-scrollbar flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto pt-1.5 ${
+            isSidebarExpanded ? 'px-3 pb-3' : 'px-1.5 pb-2'
           }`}
         >
           {isStudent && filteredGroups.length === 0 ? (
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {permittedStudentItems.map((item) => (
                 <StudentNavItem
                   key={item.href}
@@ -277,9 +252,9 @@ export function DashboardSidebar({
               ))}
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-1.5">
               {isStudent ? (
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {permittedStudentItems.map((item) => (
                     <StudentNavItem
                       key={item.href}
@@ -290,7 +265,7 @@ export function DashboardSidebar({
                   ))}
                 </div>
               ) : null}
-              {filteredGroups.map((group) => {
+              {filteredGroups.map((group, idx) => {
                 const GroupIcon = group.icon;
                 const isOpen = openGroups[group.id] ?? true;
                 const hasActiveChild = group.items.some((item) => {
@@ -303,7 +278,14 @@ export function DashboardSidebar({
                 });
 
                 return (
-                  <div key={group.id} className="w-full">
+                  <div
+                    key={group.id}
+                    className={`w-full ${
+                      isSidebarExpanded && idx > 0
+                        ? 'mt-1.5 border-t border-slate-200/45 pt-1.5 dark:border-slate-800/60'
+                        : ''
+                    }`}
+                  >
                     {!isSidebarExpanded ? (
                       /* Collapsed Rail Item */
                       <div>
@@ -316,6 +298,7 @@ export function DashboardSidebar({
                                 '/dashboard'
                               }
                               aria-label={group.label}
+                              aria-current={hasActiveChild ? 'page' : undefined}
                               className={`focus-visible:ring-accent/40 flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
                                 hasActiveChild
                                   ? 'bg-accent-soft text-accent font-semibold'
@@ -345,36 +328,6 @@ export function DashboardSidebar({
             </div>
           )}
         </nav>
-
-        {/* Bottom Sidebar Footer with Material 3 Collapse Toggle */}
-        <div
-          className={`flex h-12 shrink-0 items-center border-t border-slate-200/80 px-3 dark:border-slate-800 ${
-            !isSidebarExpanded ? 'justify-center' : 'justify-end'
-          }`}
-        >
-          {!isSidebarExpanded ? (
-            <SimpleTooltip side="right" content="Mở rộng menu" sideOffset={8}>
-              <button
-                type="button"
-                onClick={handleToggleSidebar}
-                aria-label="Mở rộng & Ghim menu"
-                className="focus-visible:ring-accent/40 flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-              >
-                <PanelLeftOpen className="size-4" />
-              </button>
-            </SimpleTooltip>
-          ) : (
-            <button
-              type="button"
-              onClick={handleToggleSidebar}
-              aria-label="Thu gọn menu"
-              title="Thu gọn menu"
-              className="focus-visible:ring-accent/40 flex size-9 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-            >
-              <PanelLeftClose className="size-4" />
-            </button>
-          )}
-        </div>
       </aside>
 
       {/* Mobile Drawer Backdrop & Slide-In Sheet */}
@@ -404,7 +357,7 @@ export function DashboardSidebar({
           }`}
         >
           {/* Drawer Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
             <SidebarBrand
               homeHref="/dashboard"
               isSidebarExpanded={true}
@@ -421,7 +374,7 @@ export function DashboardSidebar({
           </div>
 
           {/* Drawer Navigation List */}
-          <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto py-3 pr-3 pl-0">
+          <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
             {isStudent ? (
               <div className="space-y-1">
                 {permittedStudentItems.map((item) => (
@@ -435,8 +388,13 @@ export function DashboardSidebar({
                 ))}
               </div>
             ) : null}
-            {filteredGroups.map((group) => (
-              <div key={group.id}>
+            {filteredGroups.map((group, idx) => (
+              <div
+                key={group.id}
+                className={
+                  idx > 0 ? 'mt-2 border-t border-slate-200/45 pt-2.5 dark:border-slate-800/60' : ''
+                }
+              >
                 <StaffGroupSection
                   group={group}
                   isOpen={openGroups[group.id] ?? true}

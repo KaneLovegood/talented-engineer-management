@@ -6,7 +6,7 @@ export const COMPONENT_COLOR_SOURCES = {
   buttonBorder: 'primary',
   secondaryHover: 'secondary',
   secondaryBorder: 'secondary',
-  sidebarBackground: 'surface',
+  sidebarBackground: 'surfaceMuted',
   sidebarText: 'textMuted',
   sidebarHeading: 'primary',
   sidebarActiveBackground: 'primarySoft',

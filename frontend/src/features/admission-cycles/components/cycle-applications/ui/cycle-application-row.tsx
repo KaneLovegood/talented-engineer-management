@@ -1,27 +1,8 @@
 'use client';
 
-import {
-  CheckCircle2,
-  Eye,
-  FileCheck,
-  FileText,
-  GraduationCap,
-  LoaderCircle,
-  Mail,
-  MoreVertical,
-  PenTool,
-  RotateCcw,
-  UserPlus,
-} from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   statusClassNames,
@@ -32,6 +13,7 @@ import {
   getCriterionSubmissionFor,
   resolveCriterionAttributeText,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { CycleApplicationRowMenu } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row-menu';
 import { CycleCriterionEvidence } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-evidence';
 import { CycleCriterionReview } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-review';
 import { criterionReviewStatusLabel } from '@/features/admission-cycles/lib/review-status-vocabulary';
@@ -66,7 +48,25 @@ interface CycleApplicationRowProps {
   showStatusColumn?: boolean;
 }
 
-// Một dòng hồ sơ trong bảng danh sách (không đổi UI).
+function getApplicationDotClass(status: string): string {
+  switch (status) {
+    case 'APPROVED':
+    case 'CLASS_ASSIGNED':
+    case 'COMPLETED':
+    case 'CONTINUED':
+      return 'bg-emerald-500';
+    case 'PENDING':
+    case 'NEEDS_SUPPLEMENT':
+      return 'bg-amber-500';
+    case 'REJECTED':
+      return 'bg-rose-500';
+    case 'DRAFT':
+    default:
+      return 'bg-slate-400';
+  }
+}
+
+// Một dòng hồ sơ trong bảng danh sách phong cách Google Drive.
 export function CycleApplicationRow({
   app,
   canApprove = false,
@@ -96,6 +96,7 @@ export function CycleApplicationRow({
   showStatusColumn = true,
 }: CycleApplicationRowProps) {
   const router = useRouter();
+  const detailHref = `/dashboard/admission-cycles/${cycleId}/applications/${app.id}`;
 
   const isPaper = app.submissionMethod === 'PAPER';
   const isPaperReceived = Boolean(app.paperReceivedAt);
@@ -130,17 +131,64 @@ export function CycleApplicationRow({
       : app.outcomeStatus && statusDisplayNames[app.outcomeStatus]
         ? app.outcomeStatus
         : app.status;
+  const statusLabel = statusDisplayNames[displayStatus] || displayStatus;
+  const dotClass = getApplicationDotClass(displayStatus);
+
+  const formattedSubmittedAt = formatDateTime(app.submittedAt);
+  const submittedParts = formattedSubmittedAt.includes(' ')
+    ? formattedSubmittedAt.split(' ')
+    : ['', formattedSubmittedAt];
+  const submittedTime = submittedParts[0];
+  const submittedDate = submittedParts[1];
+
+  const handleRowActivate = (target: HTMLElement) => {
+    if (
+      target.closest(
+        'button, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
+      )
+    ) {
+      return;
+    }
+    router.push(detailHref);
+  };
 
   return (
-    <tr className="bg-surface">
+    <tr
+      tabIndex={0}
+      onClick={(e) => handleRowActivate(e.target as HTMLElement)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          handleRowActivate(e.target as HTMLElement);
+        }
+      }}
+      className="group cursor-pointer border-b border-slate-200 bg-white text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+    >
       {/* STT */}
-      <td className="px-2.5 py-3 text-center font-mono text-xs text-slate-400">{index + 1}</td>
+      <td className="px-3 py-3 text-center font-mono text-xs text-slate-400 tabular-nums">
+        {index + 1}
+      </td>
 
-      {/* Sinh viên */}
-      <td className="px-3 py-3 text-left">
-        <div className="font-semibold text-slate-900">{app.studentName || 'Sinh viên'}</div>
-        <div className="font-mono text-xs text-slate-500">
-          {app.studentCode && app.studentCode !== '—' ? `MSSV: ${app.studentCode}` : app.studentId}
+      {/* Sinh viên kèm chấm trạng thái */}
+      <td className="max-w-[260px] px-3 py-3 text-left">
+        <div className="flex items-start gap-2">
+          <div className="pt-1.5">
+            <SimpleTooltip content={statusLabel}>
+              <span
+                className={`block size-2 shrink-0 rounded-full ${dotClass}`}
+                aria-label={statusLabel}
+              />
+            </SimpleTooltip>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="group-hover:text-accent truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
+              {app.studentName || 'Sinh viên'}
+            </div>
+            <div className="truncate font-mono text-xs text-slate-500 dark:text-neutral-400">
+              {app.studentCode && app.studentCode !== '—'
+                ? `MSSV: ${app.studentCode}`
+                : app.studentId}
+            </div>
+          </div>
         </div>
       </td>
 
@@ -151,7 +199,7 @@ export function CycleApplicationRow({
             <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
               Nộp giấy
             </span>
-            <span className="text-[10px] text-slate-500">
+            <span className="text-[10px] text-slate-500 dark:text-neutral-400">
               {isPaperReceived ? '(Đã nhận)' : '(Chờ nộp)'}
             </span>
           </div>
@@ -163,13 +211,22 @@ export function CycleApplicationRow({
       </td>
 
       {/* Thời điểm nộp */}
-      <td className="px-3 py-3 text-center text-xs whitespace-nowrap text-slate-600">
-        {formatDateTime(app.submittedAt)}
+      <td className="px-3 py-3 text-center whitespace-nowrap">
+        <div className="inline-block max-w-full">
+          <div className="truncate text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
+            {submittedDate || formattedSubmittedAt}
+          </div>
+          {submittedDate && (
+            <div className="truncate text-xs text-slate-500 tabular-nums dark:text-neutral-400">
+              {submittedTime}
+            </div>
+          )}
+        </div>
       </td>
 
       {/* Các trường đã nộp của tiêu chí đang lọc */}
       {isCriterionMode && (
-        <td className="px-3 py-3 text-center">
+        <td className="px-3 py-3 text-center" onClick={(e) => e.stopPropagation()}>
           <CycleCriterionEvidence key={selectedCriterion?.code} submission={criterionSubmission} />
         </td>
       )}
@@ -180,7 +237,6 @@ export function CycleApplicationRow({
             const raw = criterionSubmission?.attributes?.[fCode] ?? null;
             let text = resolveCriterionAttributeText(raw);
             if (text === '—' && criterionSubmission?.attributes) {
-              // Fallback không phân biệt hoa/thường cho mã field.
               const lower = String(fCode).trim().toLowerCase();
               for (const [k, v] of Object.entries(criterionSubmission.attributes)) {
                 if (k && k.toLowerCase() === lower) {
@@ -197,7 +253,6 @@ export function CycleApplicationRow({
               const num = criterionSubmission.numericValue;
               text = Number.isInteger(num) ? String(num) : Number(num).toFixed(2);
             }
-            // Ưu tiên hiển thị label của option (vd: loại chứng chỉ).
             const matchedOption = (field?.options ?? []).find(
               (opt: any) =>
                 String(opt?.value ?? '').toLowerCase() === String(raw ?? '').toLowerCase(),
@@ -208,7 +263,7 @@ export function CycleApplicationRow({
             return (
               <td
                 key={fCode}
-                className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs font-medium text-slate-800"
+                className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs font-medium text-slate-800 dark:text-neutral-200"
                 title={text}
               >
                 <span className="block truncate">{text}</span>
@@ -216,7 +271,7 @@ export function CycleApplicationRow({
             );
           })
         ) : (
-          <td className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs text-slate-700">
+          <td className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs text-slate-700 dark:text-neutral-300">
             <span
               className="block truncate font-medium"
               title={criterionSubmission?.title || 'Đã nộp'}
@@ -242,11 +297,11 @@ export function CycleApplicationRow({
       <td className="px-3 py-3 text-center whitespace-nowrap">
         {scoreValue !== null ? (
           <div className="inline-flex flex-col items-center gap-0.5">
-            <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
+            <span className="bg-accent-soft text-accent rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm">
               {scoreValue}
             </span>
             {isCriterionMode && (criterionSubmission as any)?.isAutoScored === false && (
-              <span className="py-0.2 rounded border border-amber-200/70 bg-amber-50 px-1 text-[9px] font-semibold text-amber-700">
+              <span className="py-0.2 rounded-full border border-amber-200/70 bg-amber-50 px-1.5 text-[9px] font-semibold text-amber-700">
                 Tự chấm
               </span>
             )}
@@ -256,7 +311,7 @@ export function CycleApplicationRow({
         )}
       </td>
 
-      {/* Trạng thái: chỉ hiển thị khi không phải tab Chờ duyệt */}
+      {/* Trạng thái: chỉ hiển thị khi không phải tab Chưa duyệt */}
       {showStatusColumn && (
         <td className="px-3 py-3 text-center whitespace-nowrap">
           {isCriterionMode ? (
@@ -292,7 +347,7 @@ export function CycleApplicationRow({
                 {statusDisplayNames[displayStatus] || displayStatus}
               </span>
               {app.requiresCriteriaResubmission && (
-                <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                <span className="rounded-full border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
                   Cần nộp lại tiêu chí
                 </span>
               )}
@@ -301,9 +356,9 @@ export function CycleApplicationRow({
         </td>
       )}
 
-      {/* Thao tác: menu 3 chấm */}
-      <td className="px-3 py-3 text-center whitespace-nowrap">
-        <div className="flex items-center justify-center gap-1">
+      {/* Thao tác: Eye hiện khi hover, nút 3 chấm luôn hiện */}
+      <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-0.5">
           {isCriterionMode && (
             <CycleCriterionReview
               key={selectedCriterion?.code}
@@ -325,125 +380,41 @@ export function CycleApplicationRow({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                router.push(`/dashboard/admission-cycles/${cycleId}/applications/${app.id}`);
+                router.push(detailHref);
               }}
               title="Xem chi tiết hồ sơ"
               aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
-              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+              className="pointer-events-none flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
             >
               <Eye className="size-4" />
             </button>
           </SimpleTooltip>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-              title="Thao tác khác"
-              aria-label={`Thao tác khác với hồ sơ ${app.studentName || ''}`}
-              className="hover:text-accent data-[popup-open]:text-accent data-[state=open]:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 data-[popup-open]:bg-slate-100 data-[state=open]:bg-slate-100"
-            >
-              <MoreVertical className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" className="w-56">
-              {onOpenRemindModal && !isCycleEnded && isUnsubmitted && (
-                <>
-                  <DropdownMenuItem onClick={() => onOpenRemindModal(app)}>
-                    <Mail className="size-3.5 text-blue-600" />
-                    <span>Gửi email nhắc nộp</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
-              {canApprove &&
-                isReadyForClass &&
-                (app.status === 'PENDING' || app.status === 'SUBMITTED') &&
-                onQuickFinish && (
-                  <>
-                    <DropdownMenuItem disabled={isFinishing} onClick={() => onQuickFinish(app.id)}>
-                      {isFinishing ? (
-                        <LoaderCircle className="size-3.5 animate-spin text-emerald-600" />
-                      ) : (
-                        <CheckCircle2 className="size-3.5 text-emerald-600" />
-                      )}
-                      <span>{isFinishing ? 'Đang duyệt...' : 'Hoàn tất duyệt (Xong)'}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-              {canApprove && app.status === 'APPROVED' && !isClassAssigned && onQuickReopen && (
-                <>
-                  <DropdownMenuItem disabled={isReopening} onClick={() => onQuickReopen(app.id)}>
-                    {isReopening ? (
-                      <LoaderCircle className="size-3.5 animate-spin text-slate-600" />
-                    ) : (
-                      <RotateCcw className="size-3.5 text-slate-600" />
-                    )}
-                    <span>{isReopening ? 'Đang mở lại...' : 'Mở lại để chấm điểm lại'}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
-              <DropdownMenuItem
-                onClick={() => {
-                  router.push(`/dashboard/admission-cycles/${cycleId}/applications/${app.id}`);
-                }}
-              >
-                <Eye className="text-accent size-3.5" />
-                <span>Xem chi tiết hồ sơ</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={loadingDocId === app.id}
-                onClick={() => void onOpenLetter(app)}
-              >
-                <FileText className="text-accent size-3.5" />
-                <span>Xem đơn xét tuyển</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={loadingDocId === app.id}
-                onClick={() => void onOpenPlan(app)}
-              >
-                <GraduationCap className="size-3.5 text-emerald-600" />
-                <span>Xem kế hoạch học tập</span>
-              </DropdownMenuItem>
-
-              {canConfirmApp(app) && !isClassAssigned && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => onConfirmOutcome(app)}>
-                    <UserPlus className="size-3.5 text-emerald-600" />
-                    <span>{confirmActionLabel}</span>
-                  </DropdownMenuItem>
-                </>
-              )}
-
-              {isPaper && !isPaperReceived && hasUpdatePermission && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => onReceiptConfirm(app)}>
-                    <FileCheck className="size-3.5 text-amber-600" />
-                    <span>Xác nhận tiếp nhận đơn giấy</span>
-                  </DropdownMenuItem>
-                </>
-              )}
-
-              {app.requiresCriteriaResubmission && hasUpdatePermission && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => {
-                      onOpenPaperDialog(
-                        app.studentCode && app.studentCode !== '—' ? app.studentCode : '',
-                      );
-                    }}
-                  >
-                    <PenTool className="size-3.5 text-orange-600" />
-                    <span>Cập nhật đơn giấy</span>
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <CycleApplicationRowMenu
+            app={app}
+            canApprove={canApprove}
+            canConfirmApp={canConfirmApp}
+            confirmActionLabel={confirmActionLabel}
+            detailHref={detailHref}
+            hasUpdatePermission={hasUpdatePermission}
+            isClassAssigned={isClassAssigned}
+            isCycleEnded={isCycleEnded}
+            isFinishing={isFinishing}
+            isPaper={isPaper}
+            isPaperReceived={isPaperReceived}
+            isReadyForClass={isReadyForClass}
+            isReopening={isReopening}
+            isUnsubmitted={isUnsubmitted}
+            loadingDocId={loadingDocId}
+            onConfirmOutcome={onConfirmOutcome}
+            onOpenLetter={onOpenLetter}
+            onOpenPaperDialog={onOpenPaperDialog}
+            onOpenPlan={onOpenPlan}
+            onOpenRemindModal={onOpenRemindModal}
+            onQuickFinish={onQuickFinish}
+            onQuickReopen={onQuickReopen}
+            onReceiptConfirm={onReceiptConfirm}
+          />
         </div>
       </td>
     </tr>
