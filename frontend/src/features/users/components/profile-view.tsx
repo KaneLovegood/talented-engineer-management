@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { KeyRound, Mail, Shield, ShieldCheck, User } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -9,44 +8,75 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import {
+  myClassQueryOptions,
   myProfileQueryOptions,
   programCreationOptionsQueryOptions,
   programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
 import { ChangePasswordDialog } from '@/features/users/components/change-password-dialog';
-import { ProfileAvatar } from '@/features/users/components/profile-avatar';
+import { ProfileAccountSettingsSection } from '@/features/users/components/profile/profile-account-settings-section';
+import { ProfileBasicInfoSection } from '@/features/users/components/profile/profile-basic-info-section';
+import { SegmentedGroup } from '@/features/users/components/profile/segmented-list';
+import { StudentAcademicOverview } from '@/features/users/components/profile/student-academic-overview';
 import { StaffProfileSections } from '@/features/users/components/staff-profile-sections';
 import { StudentContactInfoForm } from '@/features/users/components/student-contact-info-form';
-import { ROLE_COLORS, ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
+import { ROLE_COLORS } from '@/features/users/lib/profile-role-meta';
 import { cn } from '@/lib/utils';
+
+function ProfileLoadingSkeleton() {
+  return (
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[760px] space-y-8 px-4 pt-20 sm:px-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-52 rounded-lg" />
+          <Skeleton className="h-4 w-80 rounded-lg opacity-70" />
+        </div>
+
+        <div className="space-y-3">
+          <Skeleton className="h-5 w-36 rounded-md" />
+          <div className="flex flex-col gap-[2px]">
+            <Skeleton className="h-[72px] rounded-t-[20px] rounded-b-[4px]" />
+            <Skeleton className="h-[68px] rounded-[4px]" />
+            <Skeleton className="h-[68px] rounded-[4px]" />
+            <Skeleton className="h-[68px] rounded-[4px]" />
+            <Skeleton className="h-[68px] rounded-t-[4px] rounded-b-[20px]" />
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <Skeleton className="h-5 w-44 rounded-md" />
+          <div className="flex flex-col gap-[2px]">
+            <Skeleton className="h-[68px] rounded-t-[20px] rounded-b-[4px]" />
+            <Skeleton className="h-[68px] rounded-t-[4px] rounded-b-[20px]" />
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
 
 export function ProfileView() {
   const { user } = useRbac();
   const roleCode = user?.roleCodes?.[0] ?? ('STUDENT' as RoleCode);
   const isStudent = roleCode === 'STUDENT';
 
-  // Student specific queries (dedicated student endpoints only, no admin APIs)
   const profileQuery = useQuery(myProfileQueryOptions(isStudent));
+  const myClassQuery = useQuery(myClassQueryOptions(isStudent));
 
-  // For coordinators or staff with program assignments: fetch programs to show program names
   const staffProgramsQuery = useQuery({
     ...programsQueryOptions(),
     enabled: !isStudent && (user?.programIds?.length ?? 0) > 0,
   });
 
-  // Query options metadata for faculty/major full names
   const creationOptionsQuery = useQuery({
     ...programCreationOptionsQueryOptions(),
     enabled: !isStudent,
   });
 
   const studentProfile = profileQuery.data;
-
-  // Assigned programs for staff role (coordinator etc.)
   const allStaffPrograms = staffProgramsQuery.data ?? [];
   const assignedPrograms = allStaffPrograms.filter((p) => (user?.programIds ?? []).includes(p.id));
 
-  // Metadata mappings for faculties & majors
   const creationOptions = creationOptionsQuery.data;
   const facultyMap = new Map((creationOptions?.faculties ?? []).map((f) => [f.code, f.name]));
   const majorMap = new Map((creationOptions?.majors ?? []).map((m) => [m.code, m]));
@@ -82,158 +112,120 @@ export function ProfileView() {
   }, [user, studentProfile]);
 
   if (!user) {
-    return (
-      <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-          {/* User Profile Overview Skeleton Card */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4">
-                <Skeleton className="size-16 rounded-full" />
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="h-6 w-44" />
-                    <Skeleton className="h-5 w-24 rounded-full" />
-                  </div>
-                  <Skeleton className="h-4 w-56 opacity-70" />
-                </div>
-              </div>
-              <Skeleton className="h-9 w-32 rounded-lg" />
-            </div>
-          </div>
-          {/* Details Skeleton Grid */}
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <Skeleton className="h-5 w-40" />
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-4 w-3/4" />
-              </div>
-            </div>
-            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <Skeleton className="h-5 w-40" />
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-4 w-3/4" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-    );
+    return <ProfileLoadingSkeleton />;
   }
 
   const roleStyle = ROLE_COLORS[roleCode] ?? {
-    bg: 'bg-slate-100',
-    border: 'border-slate-200',
-    text: 'text-slate-800',
+    bg: 'bg-surface-2',
+    border: 'border-line',
+    text: 'text-fg',
   };
 
   return (
-    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* User Profile Overview Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-              <div className="flex min-w-0 items-center gap-4">
-                <ProfileAvatar user={user} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="min-w-0 text-lg font-bold text-slate-900 sm:text-xl">
-                      {user.name}
-                    </h2>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleStyle.bg} ${roleStyle.border} ${roleStyle.text}`}
-                    >
-                      <Shield className="size-3" />
-                      {ROLE_LABELS[roleCode] ?? roleCode}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex min-w-0 flex-col gap-1 text-xs text-slate-600 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-                <span className="flex min-w-0 items-center gap-1.5 font-mono font-medium text-slate-700">
-                  <User className="size-3.5 shrink-0 text-slate-400" />
-                  <span className="truncate">{user.institutionalCode}</span>
-                </span>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <Mail className="size-3.5 shrink-0 text-slate-400" />
-                  <span className="break-all">{user.email}</span>
-                </span>
-              </div>
-            </div>
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[760px] space-y-8 px-4 pt-20 sm:px-6">
+        {/* Google Account Style Page Heading */}
+        <header className="space-y-1.5 px-1">
+          <h1
+            data-appearance-heading
+            className="text-fg text-2xl font-semibold tracking-tight sm:text-[28px]"
+          >
+            Thông tin cá nhân
+          </h1>
+          <p className="text-fg-muted text-sm">
+            {isStudent
+              ? 'Thông tin tài khoản, học vụ KSTN và tùy chọn hiển thị với bạn cùng lớp'
+              : 'Thông tin tài khoản, phạm vi công tác và cài đặt bảo mật trên hệ thống KSTN'}
+          </p>
+        </header>
 
-            <div className="flex shrink-0 items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsChangePasswordOpen(true)}
-                className="h-10 w-full justify-center gap-2 border-slate-200 text-xs font-semibold text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50 sm:w-auto"
-              >
-                <KeyRound className="size-3.5 text-slate-500" />
-                Đổi mật khẩu
-              </Button>
-            </div>
-          </div>
-        </div>
+        {/* 1. Basic Info (Google Account Primary Segmented Card) */}
+        <ProfileBasicInfoSection user={user} roleCode={roleCode} roleStyle={roleStyle} />
 
-        {/* Details Grid */}
+        {/* 2. Role-specific sections */}
         {isStudent ? (
-          /* ===== STUDENT LAYOUT ===== */
-          <div className="space-y-6">
-            {/* Editable: contact & privacy */}
-            <div
+          <div className="space-y-8">
+            <StudentAcademicOverview
+              studentProfile={studentProfile}
+              myClassInfo={myClassQuery.data}
+              isLoading={profileQuery.isLoading || myClassQuery.isLoading}
+              isError={profileQuery.isError && myClassQuery.isError}
+              onRetry={() => {
+                void profileQuery.refetch();
+                void myClassQuery.refetch();
+              }}
+            />
+
+            <SegmentedGroup
               id="contact-info"
-              className={cn(
-                'scroll-mt-28 space-y-5 rounded-2xl border bg-white p-4 shadow-xs transition-all duration-700 sm:p-6',
-                isHighlighted
-                  ? 'border-accent ring-accent/20 scale-[1.005] shadow-lg ring-4'
-                  : 'border-slate-200/90',
-              )}
-            >
-              <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                    <ShieldCheck className="text-accent size-5" />
-                    Thông tin cá nhân &amp; liên hệ
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
-                  </p>
-                </div>
-                {isHighlighted && (
-                  <span className="inline-flex animate-pulse items-center gap-1.5 self-start rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 sm:self-auto">
+              ariaLabel="Thông tin liên hệ và quyền riêng tư"
+              title="Thông tin liên hệ"
+              subtitle="Cập nhật thông tin liên lạc và chọn mục muốn hiển thị với bạn cùng lớp KSTN"
+              action={
+                isHighlighted ? (
+                  <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
                     <span className="size-1.5 rounded-full bg-amber-500" />
                     Vui lòng hoàn tất thông tin
                   </span>
-                )}
-              </div>
-
-              <StudentContactInfoForm
-                key={
-                  studentProfile
-                    ? `${studentProfile.id}-${studentProfile.phone}-${studentProfile.className}-${studentProfile.publishedFields?.join(',')}`
-                    : 'empty'
-                }
-                initialProfile={studentProfile}
-              />
-            </div>
+                ) : undefined
+              }
+              className={cn(
+                'scroll-mt-24 rounded-3xl transition-all duration-500',
+                isHighlighted && 'ring-accent/25 p-2 ring-4',
+              )}
+            >
+              {profileQuery.isError ? (
+                <div
+                  role="alert"
+                  className="border-danger/30 bg-danger-soft text-danger flex flex-wrap items-center justify-between gap-3 rounded-[20px] border p-4 text-xs font-medium"
+                >
+                  <span>Không thể tải dữ liệu hồ sơ sinh viên. Vui lòng thử lại.</span>
+                  <Button
+                    type="button"
+                    variant="drive-outline"
+                    shape="pill"
+                    size="pill-sm"
+                    onClick={() => void profileQuery.refetch()}
+                  >
+                    Thử lại
+                  </Button>
+                </div>
+              ) : profileQuery.isLoading ? (
+                <>
+                  <Skeleton className="h-[78px] rounded-t-[20px] rounded-b-[4px]" />
+                  <Skeleton className="h-[78px] rounded-[4px]" />
+                  <Skeleton className="h-[78px] rounded-[4px]" />
+                  <Skeleton className="h-[78px] rounded-t-[4px] rounded-b-[20px]" />
+                </>
+              ) : (
+                <StudentContactInfoForm
+                  key={
+                    studentProfile
+                      ? `${studentProfile.id}-${studentProfile.phone}-${studentProfile.className}-${studentProfile.dateOfBirth}-${studentProfile.placeOfBirth}-${studentProfile.publishedFields?.join(',')}`
+                      : 'empty'
+                  }
+                  initialProfile={studentProfile}
+                />
+              )}
+            </SegmentedGroup>
           </div>
         ) : (
-          /* ===== STAFF / OTHER ROLES LAYOUT ===== */
           <StaffProfileSections
             assignedPrograms={assignedPrograms}
+            creationOptionsLoading={creationOptionsQuery.isLoading}
             facultyMap={facultyMap}
             majorMap={majorMap}
+            majorsList={creationOptions?.majors}
+            programsLoading={staffProgramsQuery.isLoading}
+            programsError={staffProgramsQuery.isError}
+            onRetryPrograms={() => void staffProgramsQuery.refetch()}
             roleCode={roleCode}
-            roleStyle={roleStyle}
             user={user}
           />
         )}
+
+        {/* 3. Account Security & Appearance */}
+        <ProfileAccountSettingsSection onOpenChangePassword={() => setIsChangePasswordOpen(true)} />
       </div>
 
       <ChangePasswordDialog

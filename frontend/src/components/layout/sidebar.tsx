@@ -16,26 +16,21 @@ import {
   Lock,
   LogOut,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   ShieldCheck,
   Users,
   UsersRound,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
-import { SimpleTooltip } from '@/components/ui/tooltip';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
 import {
-  isActivePath,
   type NavigationGroup,
   type NavigationItem,
   StaffGroupSection,
@@ -53,7 +48,7 @@ const studentNavigationItems: NavigationItem[] = [
   { href: '/dashboard', icon: House, label: 'Cổng sinh viên' },
   { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển' },
   { href: '/dashboard/applications', icon: FileUser, label: 'Hồ sơ xét tuyển' },
-  { href: '/dashboard/achievements', icon: FileBadge, label: 'Quản lý thành tích cá nhân' },
+  { href: '/dashboard/achievements', icon: FileBadge, label: 'Thành tích cá nhân' },
   { href: '/dashboard/my-class', icon: UsersRound, label: 'Lớp của tôi' },
   { href: '/dashboard/system-config/appearance', icon: Palette, label: 'Tùy chỉnh giao diện' },
 ];
@@ -61,10 +56,10 @@ const studentNavigationItems: NavigationItem[] = [
 const staffNavigationGroups: NavigationGroup[] = [
   {
     id: 'programs',
-    label: 'QUẢN LÝ CHƯƠNG TRÌNH',
+    label: 'CHƯƠNG TRÌNH',
     icon: GraduationCap,
     items: [
-      { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
+      { href: '/dashboard/programs', icon: LayoutGrid, label: 'Danh sách chương trình' },
       {
         href: '/dashboard/admission-cycles',
         icon: CalendarDays,
@@ -132,7 +127,7 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
   const pathname = usePathname();
   const routeSearch = useSearchParams().toString();
-  const { closeMobileSidebar, isCollapsed, isMobileOpen, toggleSidebar } = useSidebar();
+  const { closeMobileSidebar, isCollapsed, isMobileOpen } = useSidebar();
 
   // Automatically reset mobile sidebar when navigating to a new page
   useEffect(() => {
@@ -141,12 +136,10 @@ export function DashboardSidebar({
 
   const isSidebarExpanded = !isCollapsed;
 
-  // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     programs: true,
     departments: true,
     configuration: true,
-    applications: true,
     management: true,
   });
 
@@ -195,53 +188,19 @@ export function DashboardSidebar({
       <aside
         data-appearance-sidebar
         style={{ fontFamily: 'var(--theme-font-family)' }}
-        className={`bg-surface fixed top-0 bottom-0 left-0 z-40 hidden transition-[width] duration-200 ease-in-out select-none lg:flex lg:flex-col ${
-          isSidebarExpanded ? 'w-72' : 'w-16'
+        className={`bg-surface fixed top-16 bottom-0 left-0 z-30 hidden transition-[width] duration-200 ease-in-out select-none lg:flex lg:flex-col ${
+          isSidebarExpanded ? 'w-60' : 'w-16'
         }`}
       >
-        {/* Top Branding & Collapse Toggle */}
-        <div
-          className={`flex h-16 shrink-0 items-center ${
-            isSidebarExpanded ? 'justify-between pr-3.5 pl-4' : 'justify-center px-2'
-          }`}
-        >
-          {isSidebarExpanded ? (
-            <>
-              <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} />
-              <SimpleTooltip side="right" content="Thu gọn menu" sideOffset={8}>
-                <button
-                  type="button"
-                  onClick={toggleSidebar}
-                  aria-label="Thu gọn menu"
-                  className="focus-visible:ring-accent/40 flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-                >
-                  <PanelLeftClose className="size-4" />
-                </button>
-              </SimpleTooltip>
-            </>
-          ) : (
-            <SimpleTooltip side="right" content="Mở rộng menu" sideOffset={8}>
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                aria-label="Mở rộng menu"
-                className="focus-visible:ring-accent/40 flex size-8.5 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors outline-none hover:bg-slate-200/60 hover:text-slate-900 focus-visible:ring-2 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-              >
-                <PanelLeftOpen className="size-4" />
-              </button>
-            </SimpleTooltip>
-          )}
-        </div>
-
         {/* Scrollable Navigation Area */}
         <nav
           aria-label="Điều hướng chính"
-          className={`no-scrollbar flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto pt-1.5 ${
-            isSidebarExpanded ? 'px-3 pb-3' : 'px-1.5 pb-2'
+          className={`no-scrollbar flex-1 space-y-1 overflow-x-hidden overflow-y-auto pt-2 ${
+            isSidebarExpanded ? 'px-3 pb-4' : 'px-2 pb-3'
           }`}
         >
           {isStudent && filteredGroups.length === 0 ? (
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {permittedStudentItems.map((item) => (
                 <StudentNavItem
                   key={item.href}
@@ -252,9 +211,9 @@ export function DashboardSidebar({
               ))}
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               {isStudent ? (
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {permittedStudentItems.map((item) => (
                     <StudentNavItem
                       key={item.href}
@@ -265,66 +224,18 @@ export function DashboardSidebar({
                   ))}
                 </div>
               ) : null}
-              {filteredGroups.map((group, idx) => {
-                const GroupIcon = group.icon;
-                const isOpen = openGroups[group.id] ?? true;
-                const hasActiveChild = group.items.some((item) => {
-                  if (item.children && item.children.length > 0) {
-                    return item.children.some((child) =>
-                      isActivePath(pathname, child.href, routeSearch),
-                    );
-                  }
-                  return isActivePath(pathname, item.href, routeSearch);
-                });
-
-                return (
-                  <div
-                    key={group.id}
-                    className={`w-full ${
-                      isSidebarExpanded && idx > 0
-                        ? 'mt-1.5 border-t border-slate-200/45 pt-1.5 dark:border-slate-800/60'
-                        : ''
-                    }`}
-                  >
-                    {!isSidebarExpanded ? (
-                      /* Collapsed Rail Item */
-                      <div>
-                        <div className="flex justify-center py-1">
-                          <SimpleTooltip side="right" content={group.label} sideOffset={8}>
-                            <Link
-                              href={
-                                group.items[0]?.children?.[0]?.href ??
-                                group.items[0]?.href ??
-                                '/dashboard'
-                              }
-                              aria-label={group.label}
-                              aria-current={hasActiveChild ? 'page' : undefined}
-                              className={`focus-visible:ring-accent/40 flex h-8 w-12 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
-                                hasActiveChild
-                                  ? 'bg-accent-soft text-accent font-semibold'
-                                  : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
-                              }`}
-                              style={hasActiveChild ? { color: 'var(--color-accent)' } : undefined}
-                            >
-                              <GroupIcon className="size-5 shrink-0" />
-                            </Link>
-                          </SimpleTooltip>
-                        </div>
-                      </div>
-                    ) : (
-                      <div>
-                        <StaffGroupSection
-                          group={group}
-                          isOpen={isOpen}
-                          onToggle={() => toggleGroup(group.id)}
-                          pathname={pathname}
-                          search={routeSearch}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {filteredGroups.map((group, idx) => (
+                <div key={group.id} className={`w-full ${idx > 0 ? 'pt-2.5' : ''}`}>
+                  <StaffGroupSection
+                    group={group}
+                    isOpen={openGroups[group.id] ?? true}
+                    onToggle={() => toggleGroup(group.id)}
+                    isSidebarExpanded={isSidebarExpanded}
+                    pathname={pathname}
+                    search={routeSearch}
+                  />
+                </div>
+              ))}
             </div>
           )}
         </nav>
@@ -361,6 +272,7 @@ export function DashboardSidebar({
             <SidebarBrand
               homeHref="/dashboard"
               isSidebarExpanded={true}
+              compactOnMobile={false}
               onItemClick={closeMobileSidebar}
             />
             <button
@@ -374,7 +286,7 @@ export function DashboardSidebar({
           </div>
 
           {/* Drawer Navigation List */}
-          <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
+          <div className="no-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-3">
             {isStudent ? (
               <div className="space-y-1">
                 {permittedStudentItems.map((item) => (
@@ -389,16 +301,12 @@ export function DashboardSidebar({
               </div>
             ) : null}
             {filteredGroups.map((group, idx) => (
-              <div
-                key={group.id}
-                className={
-                  idx > 0 ? 'mt-2 border-t border-slate-200/45 pt-2.5 dark:border-slate-800/60' : ''
-                }
-              >
+              <div key={group.id} className={`w-full ${idx > 0 ? 'pt-2.5' : ''}`}>
                 <StaffGroupSection
                   group={group}
                   isOpen={openGroups[group.id] ?? true}
                   onToggle={() => toggleGroup(group.id)}
+                  isSidebarExpanded={true}
                   pathname={pathname}
                   search={routeSearch}
                   onItemClick={closeMobileSidebar}

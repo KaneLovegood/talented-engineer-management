@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, CircleHelp, LogOut, Menu, Palette, User } from 'lucide-react';
+import { CircleHelp, LogOut, Menu, Palette, User } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -8,8 +8,10 @@ import { AboutGuideModal } from '@/components/layout/about-guide-modal';
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
 import { ThemeModeToggle } from '@/components/layout/theme-mode-toggle';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
+import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 
 interface DashboardHeaderProps {
   avatarUrl?: string | null;
@@ -26,13 +28,15 @@ export function DashboardHeader({
   roleCodes,
   userName,
 }: DashboardHeaderProps) {
-  const { toggleMobileSidebar } = useSidebar();
+  const { isCollapsed, toggleMobileSidebar, toggleSidebar } = useSidebar();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const avatarSrc = imageError || !avatarUrl ? '/default-avatar.svg' : avatarUrl;
+  const hasAvatarImage = Boolean(avatarUrl) && !imageError;
+  const initialLetter = getAvatarInitial(userName);
+  const avatarBgClass = getAvatarBgClass(userName);
   const isStudent = roleCodes?.includes('STUDENT') ?? false;
   const homeHref = isStudent ? '/dashboard' : '/dashboard/programs';
 
@@ -53,21 +57,38 @@ export function DashboardHeader({
   return (
     <header
       data-appearance-header
-      className="border-line bg-bg fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-3.5 shadow-2xs transition-[padding-left] duration-200 sm:px-6 lg:border-b-0 lg:pr-4 lg:pl-[calc(var(--sidebar-width)_+_0.5rem)] lg:shadow-none"
+      className="border-line bg-bg fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b px-3 shadow-2xs sm:px-4 lg:border-b-0 lg:pr-4 lg:pl-3 lg:shadow-none"
     >
-      {/* Mobile Menu Toggle & Branding */}
-      <div className="flex items-center gap-2.5 lg:hidden">
+      {/* Google-style Menu Toggle & Branding */}
+      <div className="flex items-center gap-2">
         {!isStudent && (
           <button
             type="button"
             onClick={toggleMobileSidebar}
             aria-label="Mở menu điều hướng"
-            className="text-fg-muted hover:bg-surface-3 hover:text-accent focus-visible:ring-surface-tint/40 grid size-9 cursor-pointer place-items-center rounded-full transition-colors outline-none focus-visible:ring-2"
+            className="text-fg-muted hover:bg-surface-3 hover:text-accent focus-visible:ring-surface-tint/40 grid size-10 cursor-pointer place-items-center rounded-full transition-colors outline-none focus-visible:ring-2 lg:hidden"
           >
             <Menu className="size-5" />
           </button>
         )}
-        <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} />
+        <SimpleTooltip
+          side="bottom"
+          content={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+          sideOffset={6}
+        >
+          <button
+            type="button"
+            data-header-icon-btn
+            onClick={toggleSidebar}
+            aria-label={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+            className="text-fg-muted hover:bg-surface-3 hover:text-accent focus-visible:ring-surface-tint/40 hidden size-10 cursor-pointer place-items-center rounded-full transition-colors outline-none focus-visible:ring-2 lg:grid"
+          >
+            <Menu className="size-5" />
+          </button>
+        </SimpleTooltip>
+        <div className="hidden sm:block">
+          <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} compactOnMobile={false} />
+        </div>
       </div>
 
       {/* Right Controls */}
@@ -91,35 +112,34 @@ export function DashboardHeader({
           <ThemeModeToggle />
         </div>
 
-        {/* User Name & Avatar Dropdown */}
+        {/* Avatar Dropdown */}
         <div className="relative" ref={dropdownRef}>
-          <button
-            type="button"
-            onClick={() => setIsDropdownOpen((prev) => !prev)}
-            aria-expanded={isDropdownOpen}
-            aria-haspopup="true"
-            aria-label={`Tài khoản ${userName}`}
-            className="border-line/70 bg-surface/85 hover:bg-surface focus-visible:ring-surface-tint/40 flex items-center gap-2.5 rounded-full border py-1 pr-2.5 pl-3.5 shadow-2xs transition-all outline-none focus-visible:ring-2"
-          >
-            <span
-              data-sidebar-heading
-              className="text-accent hidden max-w-[160px] truncate text-xs font-semibold sm:inline-block"
+          <SimpleTooltip side="bottom" content={userName} sideOffset={6}>
+            <button
+              type="button"
+              onClick={() => setIsDropdownOpen((prev) => !prev)}
+              aria-expanded={isDropdownOpen}
+              aria-haspopup="true"
+              aria-label={`Tài khoản ${userName}`}
+              className="hover:ring-surface-tint/35 focus-visible:ring-surface-tint/50 flex size-9 cursor-pointer items-center justify-center rounded-full ring-2 ring-transparent transition-all outline-none focus-visible:ring-2"
             >
-              {userName}
-            </span>
-            <img
-              src={avatarSrc}
-              onError={() => setImageError(true)}
-              alt={userName}
-              className="border-line/50 size-7.5 shrink-0 rounded-full border object-cover"
-            />
-            <ChevronDown
-              aria-hidden="true"
-              className={`text-fg-subtle size-3.5 transition-transform duration-200 ${
-                isDropdownOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
+              {hasAvatarImage ? (
+                <img
+                  src={avatarUrl!}
+                  onError={() => setImageError(true)}
+                  alt={userName}
+                  className="size-full rounded-full object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`flex size-full items-center justify-center rounded-full text-sm font-semibold text-white select-none ${avatarBgClass}`}
+                >
+                  {initialLetter}
+                </span>
+              )}
+            </button>
+          </SimpleTooltip>
 
           {isDropdownOpen && (
             <div className="animate-in fade-in slide-in-from-top-2 border-line bg-surface absolute right-0 z-50 mt-2 w-56 rounded-xl border py-2 shadow-lg ring-1 ring-black/5 duration-150">

@@ -1,0 +1,93 @@
+import type { RoleCode } from '@/features/auth/types/auth.types';
+
+export const NOTE_COLORS = ['default', 'yellow', 'green', 'blue', 'purple', 'rose'] as const;
+export type NoteColor = (typeof NOTE_COLORS)[number];
+
+export type CompanionTool = 'calendar' | 'notes' | 'tasks' | 'contacts';
+
+export interface CompanionNote {
+  id: string;
+  title: string;
+  content: string;
+  color: NoteColor;
+  isPinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanionTask {
+  id: string;
+  title: string;
+  dueDate: string | null;
+  isCompleted: boolean;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export type CalendarItemSource = 'PERSONAL' | 'CYCLE';
+
+export interface CalendarItem {
+  id: string;
+  source: CalendarItemSource;
+  title: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  cycleId: string | null;
+}
+
+export interface SystemContact {
+  id: string;
+  name: string;
+  email: string;
+  role: RoleCode;
+}
+
+export interface PersonalContact {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  role: string | null;
+  department: string | null;
+}
+
+export interface CompanionContacts {
+  system: SystemContact[];
+  personal: PersonalContact[];
+}
+
+export interface CreateNoteInput {
+  title?: string;
+  content: string;
+  color?: NoteColor;
+  isPinned?: boolean;
+}
+
+export type UpdateNoteInput = Partial<CreateNoteInput>;
+
+export interface CreateTaskInput {
+  title: string;
+  dueDate?: string | null;
+}
+
+export interface UpdateTaskInput {
+  title?: string;
+  dueDate?: string | null;
+  isCompleted?: boolean;
+}
+
+export interface CreateEventInput {
+  title: string;
+  startTime: string;
+  endTime: string;
+  location?: string | null;
+}
+
+export interface CreateContactInput {
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  role?: string | null;
+  department?: string | null;
+}

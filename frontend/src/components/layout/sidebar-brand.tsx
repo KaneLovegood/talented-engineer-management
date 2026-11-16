@@ -14,7 +14,7 @@ interface SidebarBrandProps {
 }
 
 export function SidebarBrand({
-  compactOnMobile = false,
+  compactOnMobile = true,
   homeHref,
   isSidebarExpanded = true,
   onItemClick,
@@ -24,7 +24,7 @@ export function SidebarBrand({
   const [faviconError, setFaviconError] = useState(false);
 
   const logoSrc = !logoError && config.logoUrl ? config.logoUrl : '/login/logo.webp';
-  const faviconSrc = !faviconError && config.faviconUrl ? config.faviconUrl : '/favicon.ico';
+  const compactLogoSrc = !faviconError ? '/iuh.svg' : config.faviconUrl || '/favicon.ico';
 
   if (!isSidebarExpanded) {
     return (
@@ -40,10 +40,10 @@ export function SidebarBrand({
           aria-label={config.systemName || 'IUH - KSTN Management'}
         >
           <img
-            src={faviconSrc}
+            src={compactLogoSrc}
             onError={() => setFaviconError(true)}
             alt={config.shortName || 'Logo'}
-            className="size-8 object-contain"
+            className="h-8 w-auto object-contain"
           />
         </Link>
       </SimpleTooltip>
@@ -60,16 +60,16 @@ export function SidebarBrand({
       {compactOnMobile ? (
         <>
           <img
-            src={faviconSrc}
+            src={compactLogoSrc}
             onError={() => setFaviconError(true)}
             alt={config.shortName || 'Logo'}
-            className="size-8.5 shrink-0 object-contain sm:hidden"
+            className="h-9 w-auto max-w-[42px] shrink-0 object-contain sm:hidden"
           />
           <img
             src={logoSrc}
             onError={() => setLogoError(true)}
             alt={config.systemName || 'Logo IUH'}
-            className="hidden h-10 w-auto max-w-[200px] shrink-0 object-contain sm:block"
+            className="hidden h-10 w-auto max-w-[175px] shrink-0 object-contain sm:block"
           />
         </>
       ) : (
@@ -77,7 +77,7 @@ export function SidebarBrand({
           src={logoSrc}
           onError={() => setLogoError(true)}
           alt={config.systemName || 'Logo IUH'}
-          className="h-10 w-auto max-w-[195px] object-contain sm:h-11 sm:max-w-[215px]"
+          className="h-10 w-auto max-w-[160px] object-contain sm:h-10.5 sm:max-w-[165px]"
         />
       )}
     </Link>

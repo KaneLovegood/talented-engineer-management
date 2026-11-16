@@ -68,7 +68,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
         {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng */}
         <div
           role="row"
-          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_120px] items-center gap-4 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
+          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_120px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
         >
           <div role="columnheader">
             <button

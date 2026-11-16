@@ -1,52 +1,82 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { DashboardHeader } from '@/components/layout/header';
 import { DashboardSidebar } from '@/components/layout/sidebar';
-import { SidebarProvider } from '@/components/layout/sidebar-context';
+import { SidebarProvider, useSidebar } from '@/components/layout/sidebar-context';
 import { StudentBottomNav } from '@/components/layout/student-bottom-nav';
 import { SystemAnnouncementBanner } from '@/components/layout/system-announcement-banner';
 import { DashboardRouteBoundary } from '@/features/auth/components/dashboard-route-boundary';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
+import type { RoleCode } from '@/features/auth/types/auth.types';
+import { CompanionPanel } from '@/features/companion-panel/components/companion-panel';
 
 interface DashboardPageShellProps {
   children: ReactNode;
 }
 
+function DashboardShellContent({
+  children,
+  isLoggingOut,
+  logout,
+  user,
+}: {
+  children: ReactNode;
+  isLoggingOut?: boolean;
+  logout?: () => Promise<void>;
+  user: {
+    avatarUrl?: string | null;
+    name: string;
+    permissions?: readonly string[];
+    roleCodes: readonly RoleCode[];
+  };
+}) {
+  const { isCollapsed } = useSidebar();
+  const isStudent = user.roleCodes.includes('STUDENT');
+
+  return (
+    <div
+      className="dashboard-page-shell"
+      style={
+        {
+          '--sidebar-width': isCollapsed ? '4rem' : '15rem',
+        } as CSSProperties
+      }
+    >
+      <DashboardHeader
+        roleCodes={user.roleCodes}
+        userName={user.name}
+        avatarUrl={user.avatarUrl}
+        isLoggingOut={isLoggingOut}
+        onLogout={logout}
+      />
+      <SystemAnnouncementBanner />
+      <DashboardSidebar
+        isLoggingOut={isLoggingOut}
+        onLogout={logout}
+        permissions={user.permissions}
+        roleCodes={user.roleCodes}
+      />
+      <CompanionPanel />
+      {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
+      <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
+        {children}
+      </DashboardRouteBoundary>
+    </div>
+  );
+}
+
 export function DashboardPageShell({ children }: DashboardPageShellProps) {
   return (
     <DashboardSession>
-      {({ user, isLoggingOut, logout }) => {
-        const isStudent = user.roleCodes.includes('STUDENT');
-
-        return (
-          <SidebarProvider>
-            <div className="dashboard-page-shell">
-              <DashboardHeader
-                roleCodes={user.roleCodes}
-                userName={user.name}
-                avatarUrl={user.avatarUrl}
-                isLoggingOut={isLoggingOut}
-                onLogout={logout}
-              />
-              <SystemAnnouncementBanner />
-              <DashboardSidebar
-                isLoggingOut={isLoggingOut}
-                onLogout={logout}
-                permissions={user.permissions}
-                roleCodes={user.roleCodes}
-              />
-              {isStudent && (
-                <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />
-              )}
-              <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
-                {children}
-              </DashboardRouteBoundary>
-            </div>
-          </SidebarProvider>
-        );
-      }}
+      {({ user, isLoggingOut, logout }) => (
+        <SidebarProvider>
+          <DashboardShellContent user={user} isLoggingOut={isLoggingOut} logout={logout}>
+            {children}
+          </DashboardShellContent>
+        </SidebarProvider>
+      )}
     </DashboardSession>
   );
 }

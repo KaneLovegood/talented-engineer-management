@@ -1,5 +1,6 @@
 /* Component-level overrides: manual button edits never recolor navigation or headings. */
 :root {
+  --sidebar-width: 15rem;
   --theme-button-bg: var(--color-accent);
   --theme-button-hover: var(--color-accent-strong);
   --theme-button-border: var(--color-accent);
@@ -36,8 +37,8 @@
   .dashboard-page-shell main {
     position: fixed;
     top: 4rem;
-    left: var(--sidebar-width);
-    right: 0.875rem;
+    left: var(--sidebar-width, 15rem);
+    right: calc(var(--companion-width, 3.5rem) + 0.875rem);
     bottom: 0.875rem;
     height: auto !important;
     max-height: none !important;
@@ -46,7 +47,9 @@
     border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
     background-color: var(--theme-sheet-bg, var(--color-bg)) !important;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    transition: left 200ms ease-in-out;
+    transition:
+      left 200ms ease-in-out,
+      right 200ms ease-in-out;
     padding-left: 0 !important;
     padding-right: 0 !important;
     padding-top: 1.25rem !important;
@@ -64,9 +67,6 @@
 
   .dashboard-page-shell main::-webkit-scrollbar-track {
     background: var(--scrollbar-track-main);
-    border-radius: 9999px;
-    margin-top: 14px;
-    margin-bottom: 14px;
   }
 
   .dashboard-page-shell main::-webkit-scrollbar-thumb {
@@ -150,7 +150,7 @@
   background-color: var(--theme-sidebar-hover) !important;
 }
 [data-appearance-sidebar] [data-sidebar-heading] {
-  color: color-mix(in srgb, var(--theme-sidebar-text) 72%, var(--theme-sidebar-heading)) !important;
+  color: var(--theme-sidebar-heading) !important;
 }
 [data-appearance-heading] {
   color: var(--theme-heading);

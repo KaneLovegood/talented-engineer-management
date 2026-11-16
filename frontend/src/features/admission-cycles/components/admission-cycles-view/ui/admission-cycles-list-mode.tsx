@@ -73,7 +73,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
           {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng (table-header-brand) */}
           <div
             role="row"
-            className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_140px_160px_130px] items-center gap-3 rounded-t-2xl border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
+            className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_140px_160px_130px] items-center gap-3 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
           >
             <div role="columnheader">
               <button

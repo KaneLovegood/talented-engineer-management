@@ -4,6 +4,8 @@ import { AlertCircle, Check, Eye, EyeOff, KeyRound, Loader2, Lock, X } from 'luc
 import React, { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { IconTile } from '@/components/ui/drive-surface';
+import { Input } from '@/components/ui/input';
 import { changePassword } from '@/features/auth/api/auth.api';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
@@ -29,7 +31,6 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Handle ESC key press
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isLoading) {
@@ -43,11 +44,11 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
     };
   }, [isLoading, onClose]);
 
-  // Lock body scroll when dialog is open
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, []);
 
@@ -118,18 +119,18 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="change-password-title"
     >
-      <div className="animate-in zoom-in-95 relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl transition-all duration-200 sm:p-7">
+      <div className="animate-in zoom-in-95 border-line bg-surface relative w-full max-w-md rounded-2xl border p-6 shadow-xl transition-all duration-200 sm:rounded-3xl sm:p-7">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+        <div className="border-line/70 flex items-start justify-between border-b pb-4">
           <div className="flex items-center gap-3">
-            <div className="bg-accent-soft text-accent ring-accent/20 flex size-10 items-center justify-center rounded-xl ring-1">
+            <IconTile className="size-10 rounded-xl">
               <KeyRound className="size-5" />
-            </div>
+            </IconTile>
             <div>
-              <h2 id="change-password-title" className="text-base font-bold text-slate-900">
+              <h2 id="change-password-title" className="text-fg text-base font-bold">
                 Đổi mật khẩu
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-fg-muted text-xs">
                 Cập nhật mật khẩu để bảo vệ tài khoản của bạn.
               </p>
             </div>
@@ -138,7 +139,7 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg rounded-full p-1.5 transition disabled:opacity-50"
             aria-label="Đóng"
           >
             <X className="size-5" />
@@ -147,8 +148,11 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
 
         {/* Error message */}
         {errorMessage && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
+          <div
+            role="alert"
+            className="border-danger/30 bg-danger-soft text-danger mt-4 flex items-start gap-2.5 rounded-xl border p-3 text-xs"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span className="leading-relaxed">{errorMessage}</span>
           </div>
         )}
@@ -159,12 +163,12 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
           <div>
             <label
               htmlFor={currentPasswordId}
-              className="mb-1.5 block text-xs font-semibold text-slate-700"
+              className="text-fg mb-1.5 block text-xs font-semibold"
             >
-              Mật khẩu hiện tại <span className="text-red-500">*</span>
+              Mật khẩu hiện tại <span className="text-danger">*</span>
             </label>
             <div className="relative">
-              <input
+              <Input
                 id={currentPasswordId}
                 type={showCurrentPassword ? 'text' : 'password'}
                 value={currentPassword}
@@ -172,13 +176,13 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
                 placeholder="Nhập mật khẩu hiện tại"
                 autoComplete="current-password"
                 disabled={isLoading}
-                className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-10 pl-3 text-sm text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                className="rounded-xl pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowCurrentPassword((prev) => !prev)}
                 disabled={isLoading}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                className="text-fg-subtle hover:text-fg absolute top-1/2 right-3 -translate-y-1/2 focus:outline-none"
                 aria-label={showCurrentPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
                 {showCurrentPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -188,14 +192,11 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
 
           {/* Mật khẩu mới */}
           <div>
-            <label
-              htmlFor={newPasswordId}
-              className="mb-1.5 block text-xs font-semibold text-slate-700"
-            >
-              Mật khẩu mới <span className="text-red-500">*</span>
+            <label htmlFor={newPasswordId} className="text-fg mb-1.5 block text-xs font-semibold">
+              Mật khẩu mới <span className="text-danger">*</span>
             </label>
             <div className="relative">
-              <input
+              <Input
                 id={newPasswordId}
                 type={showNewPassword ? 'text' : 'password'}
                 value={newPassword}
@@ -203,13 +204,13 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
                 placeholder="Tối thiểu 8 ký tự"
                 autoComplete="new-password"
                 disabled={isLoading}
-                className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-10 pl-3 text-sm text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                className="rounded-xl pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowNewPassword((prev) => !prev)}
                 disabled={isLoading}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                className="text-fg-subtle hover:text-fg absolute top-1/2 right-3 -translate-y-1/2 focus:outline-none"
                 aria-label={showNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
                 {showNewPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -221,12 +222,12 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
           <div>
             <label
               htmlFor={confirmPasswordId}
-              className="mb-1.5 block text-xs font-semibold text-slate-700"
+              className="text-fg mb-1.5 block text-xs font-semibold"
             >
-              Xác nhận mật khẩu mới <span className="text-red-500">*</span>
+              Xác nhận mật khẩu mới <span className="text-danger">*</span>
             </label>
             <div className="relative">
-              <input
+              <Input
                 id={confirmPasswordId}
                 type={showConfirmPassword ? 'text' : 'password'}
                 value={confirmPassword}
@@ -234,13 +235,13 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
                 placeholder="Nhập lại mật khẩu mới"
                 autoComplete="new-password"
                 disabled={isLoading}
-                className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-10 pl-3 text-sm text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                className="rounded-xl pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword((prev) => !prev)}
                 disabled={isLoading}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                className="text-fg-subtle hover:text-fg absolute top-1/2 right-3 -translate-y-1/2 focus:outline-none"
                 aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
                 {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -249,21 +250,29 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
           </div>
 
           {/* Requirement hints */}
-          <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-600">
+          <div className="border-line/60 bg-surface-2 text-fg-muted space-y-1 rounded-xl border p-3 text-xs">
             <div className="flex items-center gap-1.5">
               <Check
-                className={`size-3.5 ${isMinLength ? 'text-emerald-600' : 'text-slate-400'}`}
+                className={`size-3.5 ${isMinLength ? 'text-emerald-600 dark:text-emerald-400' : 'text-fg-subtle'}`}
               />
-              <span className={isMinLength ? 'font-medium text-emerald-700' : ''}>
+              <span
+                className={isMinLength ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''}
+              >
                 Tối thiểu 8 ký tự
               </span>
             </div>
             {currentPassword.length > 0 && newPassword.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <Check
-                  className={`size-3.5 ${isDifferentFromCurrent ? 'text-emerald-600' : 'text-slate-400'}`}
+                  className={`size-3.5 ${isDifferentFromCurrent ? 'text-emerald-600 dark:text-emerald-400' : 'text-fg-subtle'}`}
                 />
-                <span className={isDifferentFromCurrent ? 'font-medium text-emerald-700' : ''}>
+                <span
+                  className={
+                    isDifferentFromCurrent
+                      ? 'font-medium text-emerald-700 dark:text-emerald-300'
+                      : ''
+                  }
+                >
                   Khác mật khẩu hiện tại
                 </span>
               </div>
@@ -271,9 +280,11 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
             {confirmPassword.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <Check
-                  className={`size-3.5 ${isMatching ? 'text-emerald-600' : 'text-slate-400'}`}
+                  className={`size-3.5 ${isMatching ? 'text-emerald-600 dark:text-emerald-400' : 'text-fg-subtle'}`}
                 />
-                <span className={isMatching ? 'font-medium text-emerald-700' : ''}>
+                <span
+                  className={isMatching ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''}
+                >
                   Mật khẩu xác nhận trùng khớp
                 </span>
               </div>
@@ -281,20 +292,23 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-3">
+          <div className="border-line/70 flex items-center justify-end gap-2.5 border-t pt-4">
             <Button
               type="button"
-              variant="outline"
+              variant="drive-outline"
+              shape="pill"
+              size="pill-sm"
               onClick={onClose}
               disabled={isLoading}
-              className="text-xs"
             >
               Hủy
             </Button>
             <Button
               type="submit"
+              variant="drive-primary"
+              shape="pill"
+              size="pill-sm"
               disabled={isLoading || !currentPassword || !newPassword || !confirmPassword}
-              className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white"
             >
               {isLoading ? (
                 <>

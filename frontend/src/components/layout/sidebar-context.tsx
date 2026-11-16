@@ -30,8 +30,8 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   const toggleMobileSidebar = useCallback(() => setIsMobileOpen((prev) => !prev), []);
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--sidebar-width', isCollapsed ? '4rem' : '18rem');
-  }, [isCollapsed]);
+    document.documentElement.style.setProperty('--sidebar-width', isCollapsed ? '4rem' : '15rem');
+  });
 
   // Prevent background scroll when mobile sidebar is open
   useEffect(() => {

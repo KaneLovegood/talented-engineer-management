@@ -21,6 +21,7 @@ KSTN (Kỹ sư Tài năng) manages the university's talented-engineer program: s
 | Review and scoring                    | `frontend/src/features/scoring/`, `frontend/src/features/reviewer-assignments/` | `backend/src/scoring/`                                                              |
 | Identity and access                   | `frontend/src/features/auth/`, `frontend/src/features/roles/`                   | `backend/src/auth/`, `backend/src/roles/`, `backend/src/users/`                     |
 | Notifications and system settings     | `frontend/src/features/notifications/`, `frontend/src/features/system-config/`  | `backend/src/notifications/`, `backend/src/system-config/`                          |
+| Companion panel: calendar, notes, tasks, contacts | `frontend/src/features/companion-panel/`                                       | `backend/src/user-workspace/`                                                       |
 
 These are search starting points, not guaranteed one-to-one module boundaries. Search routes, API clients, DTOs, and call sites before changing a flow.
 
@@ -47,6 +48,8 @@ These are search starting points, not guaranteed one-to-one module boundaries. S
 - `inWarehouse` defaults to true for legacy records; `declarationCycleId`, `declarationCriterionCode` and `declarationInputSchema` preserve declaration context. Warehouse removal does not destroy submitted references. Frontend API contracts and revision handling: `docs/handoffs/2026-10-29-achievement-warehouse-frontend.md`.
 
 ## Verification entry points
+
+- Personal workspace: `/api/user-workspace` is available to every authenticated role; each personal resource is scoped to the current user. Calendar merges cycle milestones and personal events; contacts merges an allowlisted staff directory and personal contacts. Source contracts and frontend handoff: `docs/handoffs/2026-11-16-companion-panel-backend.md`. Quotas use internal bounded slots plus per-user unique indexes in the four workspace collections.
 
 - Shared Drive UI: `frontend/src/components/ui/README.md` documents Button variants, surfaces, metadata tiles, breadcrumb, copy and view-mode controls; `frontend/src/stories/DriveComponents.stories.tsx` provides interactive examples. Color values live in `frontend/src/app/globals.css`.
 
