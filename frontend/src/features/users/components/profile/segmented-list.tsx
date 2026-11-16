@@ -50,19 +50,10 @@ interface SegmentedRowBaseProps {
   value?: ReactNode;
 }
 
-type SegmentedRowProps =
-  | (SegmentedRowBaseProps & {
-      href: string;
-      onClick?: never;
-    })
-  | (SegmentedRowBaseProps & {
-      href?: never;
-      onClick: () => void;
-    })
-  | (SegmentedRowBaseProps & {
-      href?: never;
-      onClick?: never;
-    });
+interface SegmentedRowProps extends SegmentedRowBaseProps {
+  href?: string;
+  onClick?: () => void;
+}
 
 function SegmentedRowInner({ icon, label, right, sublabel, value }: SegmentedRowBaseProps) {
   return (
