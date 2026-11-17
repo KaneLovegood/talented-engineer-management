@@ -260,8 +260,8 @@ export function DashboardSidebar({
         {/* Drawer Panel */}
         <div
           data-appearance-sidebar
-          role="dialog"
-          aria-modal="true"
+          role={isMobileOpen ? 'dialog' : undefined}
+          aria-modal={isMobileOpen ? true : undefined}
           aria-label="Menu điều hướng hệ thống"
           style={{ fontFamily: 'var(--theme-font-family)' }}
           className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-white shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
