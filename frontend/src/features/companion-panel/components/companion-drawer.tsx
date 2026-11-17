@@ -71,6 +71,7 @@ export function CompanionDrawer({ title, onClose, children }: CompanionDrawerPro
         role={isMobile ? 'dialog' : undefined}
         aria-modal={isMobile ? true : undefined}
         aria-label={title}
+        data-appearance-companion
         className="border-line/70 bg-surface fixed inset-x-3 top-3 bottom-3 z-50 flex flex-col overflow-hidden rounded-[24px] border shadow-2xs outline-none lg:top-16 lg:right-14 lg:bottom-[0.875rem] lg:left-auto lg:z-30 lg:w-[22.5rem]"
       >
         {/* Drawer Header */}
