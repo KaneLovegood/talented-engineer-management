@@ -12,6 +12,7 @@ import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { CsrfGuard } from './auth/guards/csrf.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
+import { ChatModule } from './chat/chat.module';
 import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { CyclesModule } from './cycles/cycles.module';
@@ -60,6 +61,7 @@ import { UsersModule } from './users/users.module';
     ProgramClassesModule,
     NotificationsModule,
     UserWorkspaceModule,
+    ChatModule,
     StorageModule,
     SystemConfigModule,
     TemplateLibraryModule,

@@ -10,6 +10,7 @@ import { useSidebar } from '@/components/layout/sidebar-context';
 import { ThemeModeToggle } from '@/components/layout/theme-mode-toggle';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { RoleCode } from '@/features/auth/types/auth.types';
+import { ChatLauncher } from '@/features/chat/components/chat-launcher';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 
@@ -95,9 +96,10 @@ export function DashboardHeader({
       <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-2 text-sm">
         <div
           data-header-utility
-          className="border-line/50 bg-surface/55 flex items-center gap-0.5 rounded-full border p-0.5 backdrop-blur-xs"
+          className="border-line/50 bg-surface flex items-center gap-0.5 rounded-full border p-0.5"
         >
           <NotificationBell />
+          <ChatLauncher />
           <button
             type="button"
             data-header-icon-btn

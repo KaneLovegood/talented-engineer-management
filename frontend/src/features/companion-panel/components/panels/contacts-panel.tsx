@@ -1,15 +1,18 @@
 'use client';
 
-import { Check, Copy, Mail, Plus, Search, Trash2, UserRound } from 'lucide-react';
+import { Check, Copy, Mail, MessageCircle, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { openChat } from '@/features/chat/chat.store';
+import { useChatContacts } from '@/features/chat/use-chat';
 import { useCompanionContacts } from '@/features/companion-panel/hooks/use-companion-contacts';
 import type {
   PersonalContact,
   SystemContact,
 } from '@/features/companion-panel/types/companion.types';
 import { notification } from '@/lib/notification';
+import { useAuthSessionStore } from '@/stores/auth.store';
 
 const ROLE_LABELS: Record<string, string> = {
   KSTN_PROGRAM_COORDINATOR: 'Điều phối viên KSTN',
@@ -23,6 +26,9 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export function ContactsPanel() {
+  const user = useAuthSessionStore((state) => state.user);
+  const chatContacts = useChatContacts();
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
 
@@ -42,10 +48,21 @@ export function ContactsPanel() {
     return () => clearTimeout(handler);
   }, [searchInput]);
 
-  const { system, personal, isLoading, createContact, deleteContact } = useCompanionContacts(
-    debouncedQuery,
-    true,
-  );
+  const {
+    system: staffContacts,
+    personal,
+    isLoading,
+    error,
+    createContact,
+    deleteContact,
+  } = useCompanionContacts(debouncedQuery, true);
+  const system = isStudent
+    ? (chatContacts.data ?? []).filter((contact) =>
+        `${contact.name} ${contact.email}`
+          .toLocaleLowerCase('vi')
+          .includes(debouncedQuery.toLocaleLowerCase('vi')),
+      )
+    : staffContacts;
 
   const handleCreateContact = async () => {
     if (!name.trim()) {
@@ -166,6 +183,11 @@ export function ContactsPanel() {
 
       {/* Contact Lists */}
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
+        {(error || chatContacts.isError) && (
+          <p role="alert" className="text-danger text-sm">
+            Không tải được danh bạ. Vui lòng mở lại để thử lại.
+          </p>
+        )}
         {/* Loading Skeletons */}
         {isLoading && (
           <div className="space-y-2">
@@ -190,7 +212,7 @@ export function ContactsPanel() {
         {system.length > 0 && (
           <div className="space-y-2">
             <p className="text-primary text-[10px] font-bold tracking-wider uppercase">
-              Ban điều hành KSTN ({system.length})
+              {isStudent ? 'Giảng viên phụ trách' : 'Ban điều hành KSTN'} ({system.length})
             </p>
             <div className="space-y-1.5">
               {system.map((contact) => renderSystemContact(contact))}
@@ -213,7 +235,9 @@ export function ContactsPanel() {
     </div>
   );
 
-  function renderSystemContact(contact: SystemContact) {
+  function renderSystemContact(
+    contact: Pick<SystemContact, 'id' | 'name' | 'email'> & { role: string },
+  ) {
     const roleLabel = ROLE_LABELS[contact.role] ?? contact.role;
     const initial = contact.name.trim().charAt(0).toUpperCase();
 
@@ -234,6 +258,23 @@ export function ContactsPanel() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {chatContacts.data?.find((peer) => peer.id === contact.id) && (
+            <SimpleTooltip side="left" content="Nhắn tin">
+              <button
+                type="button"
+                aria-label={`Nhắn tin cho ${contact.name}`}
+                onClick={() => {
+                  const peer = chatContacts.data.find((item) => item.id === contact.id);
+                  if (peer) {
+                    openChat(peer);
+                  }
+                }}
+                className="text-accent hover:bg-surface-3 focus-visible:ring-accent flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2"
+              >
+                <MessageCircle className="size-4" />
+              </button>
+            </SimpleTooltip>
+          )}
           <CopyButton value={contact.email} tooltip="Sao chép email" />
           <SimpleTooltip side="left" content="Gửi email">
             <a

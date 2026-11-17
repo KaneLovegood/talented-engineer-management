@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 
+import { ChatPanel } from '@/features/chat/components/chat-panel';
+import { useChatRealtime } from '@/features/chat/use-chat';
 import { CompanionDrawer } from '@/features/companion-panel/components/companion-drawer';
 import { CompanionRail } from '@/features/companion-panel/components/companion-rail';
 import { CompanionRevealButton } from '@/features/companion-panel/components/companion-reveal-button';
@@ -20,9 +22,11 @@ const TOOL_TITLES: Record<CompanionTool, string> = {
   notes: 'Ghi chú',
   tasks: 'Nhiệm vụ',
   contacts: 'Liên lạc',
+  messages: 'Tin nhắn',
 };
 
 export function CompanionPanel() {
+  useChatRealtime();
   const activeTool = useCompanionPanelStore((state) => state.activeTool);
   const isRailHidden = useCompanionPanelStore((state) => state.isRailHidden);
   const openTool = useCompanionPanelStore((state) => state.openTool);
@@ -56,12 +60,14 @@ export function CompanionPanel() {
   }, [toggleRail, closeDrawer, activeTool]);
 
   return (
-    <div className="hidden lg:block">
-      {isRailHidden ? (
-        <CompanionRevealButton onReveal={toggleRail} />
-      ) : (
-        <CompanionRail activeTool={activeTool} onSelect={openTool} onHide={toggleRail} />
-      )}
+    <>
+      <div className="hidden lg:block">
+        {isRailHidden ? (
+          <CompanionRevealButton onReveal={toggleRail} />
+        ) : (
+          <CompanionRail activeTool={activeTool} onSelect={openTool} onHide={toggleRail} />
+        )}
+      </div>
 
       {activeTool && !isRailHidden && (
         <CompanionDrawer title={TOOL_TITLES[activeTool]} onClose={closeDrawer}>
@@ -69,8 +75,9 @@ export function CompanionPanel() {
           {activeTool === 'notes' && <NotesPanel />}
           {activeTool === 'tasks' && <TasksPanel />}
           {activeTool === 'contacts' && <ContactsPanel />}
+          {activeTool === 'messages' && <ChatPanel />}
         </CompanionDrawer>
       )}
-    </div>
+    </>
   );
 }
