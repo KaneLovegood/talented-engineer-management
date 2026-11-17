@@ -3,7 +3,7 @@ import type { RoleCode } from '@/features/auth/types/auth.types';
 export const NOTE_COLORS = ['default', 'yellow', 'green', 'blue', 'purple', 'rose'] as const;
 export type NoteColor = (typeof NOTE_COLORS)[number];
 
-export type CompanionTool = 'calendar' | 'notes' | 'tasks' | 'contacts';
+export type CompanionTool = 'calendar' | 'notes' | 'tasks' | 'contacts' | 'messages';
 
 export interface CompanionNote {
   id: string;
