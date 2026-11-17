@@ -1,6 +1,13 @@
 'use client';
 
-import { CalendarDays, CheckCircle2, ChevronRight, Lightbulb, UserRound } from 'lucide-react';
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Lightbulb,
+  MessageCircle,
+  UserRound,
+} from 'lucide-react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
@@ -13,6 +20,7 @@ interface CompanionToolItem {
 }
 
 export const COMPANION_TOOLS: CompanionToolItem[] = [
+  { id: 'messages', label: 'Tin nhắn', icon: MessageCircle, iconColor: 'text-accent' },
   {
     id: 'calendar',
     label: 'Lịch',
