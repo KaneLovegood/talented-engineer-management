@@ -171,6 +171,10 @@ export class CycleQueries {
       }
     }
 
+    if (query.intakePaused !== undefined) {
+      filter.intakePaused = query.intakePaused ? true : { $ne: true };
+    }
+
     if (query.q?.trim()) {
       const escaped = query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const searchRegex = new RegExp(escaped, 'i');

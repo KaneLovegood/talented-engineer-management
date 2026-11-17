@@ -125,14 +125,14 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
             </span>
           )}
           {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
-            <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-indigo-200/90 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-800">
-              <Clock className="size-3.5 text-indigo-600" />
+            <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-indigo-200/90 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-800 dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-200">
+              <Clock className="size-3.5 text-indigo-600 dark:text-indigo-300" />
               Đã trình BGH
             </span>
           )}
           {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
-            <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-purple-200/90 bg-purple-50 px-3.5 text-xs font-semibold text-purple-800">
-              <Clock className="size-3.5 text-purple-600" />
+            <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-purple-200/90 bg-purple-50 px-3.5 text-xs font-semibold text-purple-800 dark:border-purple-800/70 dark:bg-purple-950/50 dark:text-purple-200">
+              <Clock className="size-3.5 text-purple-600 dark:text-purple-300" />
               Chờ PĐT trả kết quả
             </span>
           )}

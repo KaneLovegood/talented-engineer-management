@@ -125,7 +125,7 @@ export function ProgramClassHeaderActions({
                     size="sm"
                     variant="outline"
                     onClick={onOpenRejectModal}
-                    className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100"
+                    className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
                     title="Yêu cầu điều chỉnh lại danh sách"
                   >
                     <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
@@ -180,7 +180,7 @@ export function ProgramClassHeaderActions({
                     size="sm"
                     variant="outline"
                     onClick={onOpenRejectModal}
-                    className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100"
+                    className="h-8 border-rose-300 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 shadow-xs hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
                     title="Yêu cầu điều chỉnh lại danh sách"
                   >
                     <ShieldAlert className="mr-1.5 size-4 text-rose-600" />
@@ -226,7 +226,7 @@ export function ProgramClassHeaderActions({
                   disabled={
                     isSubmitProposalPending || (proposalDetail?.candidates?.length ?? 0) === 0
                   }
-                  className="bg-accent hover:bg-accent-strong h-8 px-3 text-xs font-semibold text-white shadow-xs"
+                  className="bg-accent hover:bg-accent-strong text-accent-on h-8 px-3 text-xs font-semibold shadow-xs"
                   title={
                     (proposalDetail?.candidates?.length ?? 0) === 0
                       ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
@@ -302,9 +302,9 @@ export function ProgramClassHeaderActions({
           size="sm"
           onClick={() => void onOpenExportPdf()}
           disabled={isPreparingExport || studentsCount === 0}
-          className="h-8 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+          className="border-line-strong bg-drive-surface text-fg hover:bg-surface-2 dark:hover:bg-surface-3 h-8 px-3 text-xs font-semibold shadow-xs"
         >
-          <FileDown className="mr-1.5 size-3.5 text-slate-600" />
+          <FileDown className="text-fg-muted mr-1.5 size-3.5" />
           {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất danh sách lớp'}
         </Button>
       )}
@@ -314,7 +314,7 @@ export function ProgramClassHeaderActions({
         <DropdownMenu>
           <DropdownMenuTrigger
             type="button"
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus:outline-none"
+            className="border-line-strong bg-drive-surface text-fg hover:bg-surface-2 dark:hover:bg-surface-3 flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-xs transition-colors focus:outline-none"
           >
             <MoreHorizontal className="size-3.5 text-slate-500" />
             <span>Thao tác</span>

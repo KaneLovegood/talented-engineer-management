@@ -107,15 +107,16 @@ export function useProgramsView() {
         ? userMajorCodes[0]
         : 'ALL';
 
-  const [limit, setLimit] = useState(ITEMS_PER_PAGE);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(ITEMS_PER_PAGE);
 
   const programsQuery = useQuery(
     paginatedProgramsQueryOptions({
       cohort: cohort !== 'ALL' ? cohort : undefined,
       facultyCode: effectiveFacultyFilter !== 'ALL' ? effectiveFacultyFilter : undefined,
-      limit,
+      limit: pageSize,
       majorCode: effectiveMajorFilter !== 'ALL' ? effectiveMajorFilter : undefined,
-      page: 1,
+      page,
       q: query.trim() || undefined,
       status: activeStatusFilter,
       year: year !== 'ALL' ? year : undefined,
@@ -128,17 +129,11 @@ export function useProgramsView() {
   );
   const totalCount = programsQuery.data?.pagination?.total ?? programs.length;
   const totalPages = programsQuery.data?.pagination?.totalPages ?? 1;
-  const hasMore =
-    (programsQuery.data?.pagination?.hasNextPage ?? false) || programs.length < totalCount;
-  const canCollapse = limit > ITEMS_PER_PAGE && programs.length > ITEMS_PER_PAGE;
-  const isFetchingMore = programsQuery.isFetching && !programsQuery.isPending;
+  const visiblePageSize = totalCount <= 5 ? 5 : pageSize;
 
-  const handleLoadMore = () => {
-    setLimit((prev) => prev + ITEMS_PER_PAGE);
-  };
-
-  const handleCollapse = () => {
-    setLimit(ITEMS_PER_PAGE);
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
   };
 
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
@@ -205,8 +200,25 @@ export function useProgramsView() {
   }, [programs, cohort]);
 
   useEffect(() => {
-    setLimit(ITEMS_PER_PAGE);
+    setPage(1);
   }, [query, effectiveFacultyFilter, effectiveMajorFilter, cohort, year, tab]);
+
+  useEffect(() => {
+    if (
+      programsQuery.isSuccess &&
+      !programsQuery.isFetching &&
+      !programsQuery.isPlaceholderData &&
+      page > Math.max(1, totalPages)
+    ) {
+      setPage(Math.max(1, totalPages));
+    }
+  }, [
+    page,
+    totalPages,
+    programsQuery.isSuccess,
+    programsQuery.isFetching,
+    programsQuery.isPlaceholderData,
+  ]);
 
   useEffect(() => {
     if (major !== 'ALL' && !majorOptions.some((option) => option.code === major)) {
@@ -222,7 +234,7 @@ export function useProgramsView() {
     year !== 'ALL';
 
   const handleResetFilters = () => {
-    setLimit(ITEMS_PER_PAGE);
+    setPage(1);
     void setFilters({
       cohort: null,
       faculty: null,
@@ -267,7 +279,6 @@ export function useProgramsView() {
 
   return {
     academicYearOptions,
-    canCollapse,
     canCreateCycle,
     canCreateProgram,
     canDeleteProgram,
@@ -279,26 +290,22 @@ export function useProgramsView() {
     error,
     facultiesOptions,
     faculty,
-    handleCollapse,
-    handleLoadMore,
+    handlePageSizeChange,
     handleResetFilters,
     handleSort,
-    hasMore,
     hasReadPermission,
     isAllScope,
     isFetching: programsQuery.isFetching,
-    isFetchingMore,
     isFilterActive,
     isLoading,
-    limit,
     major,
     majorOptions,
-    page: 1,
+    page,
     programs: sortedPrograms,
     programsQuery,
     query,
     setFilters,
-    setPage: (_p: number) => {},
+    setPage,
     sortDirection,
     sortField,
     statusMutation,
@@ -306,6 +313,7 @@ export function useProgramsView() {
     totalCount,
     totalPages,
     viewMode,
+    visiblePageSize,
     year,
     setViewMode,
   };

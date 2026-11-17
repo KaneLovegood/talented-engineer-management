@@ -74,9 +74,9 @@ export function ScrollDownHint({ targetId = 'program-side-sections' }: ScrollDow
         onClick={handleScrollDown}
         title={isVisible ? 'Cuộn xuống để xem thêm' : undefined}
         aria-label="Cuộn xuống để xem thêm"
-        className={`group inline-flex h-11 items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 pr-5 pl-2 shadow-md backdrop-blur-xs transition-all duration-200 ${
+        className={`group border-line bg-surface/95 inline-flex h-11 items-center gap-2.5 rounded-full border pr-5 pl-2 shadow-md backdrop-blur-xs transition-all duration-200 ${
           isVisible
-            ? 'hover:bg-drive-bg pointer-events-auto cursor-pointer hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg active:translate-y-0 active:scale-95'
+            ? 'hover:bg-surface-2 hover:border-line-strong pointer-events-auto cursor-pointer hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-95'
             : 'pointer-events-none cursor-default'
         }`}
       >

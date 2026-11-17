@@ -42,3 +42,29 @@ export function IconTile({ className, ...props }: HTMLAttributes<HTMLDivElement>
     />
   );
 }
+
+/**
+ * Rounded main sheet whose inner scroll container is clipped by a concentric
+ * rounded wrapper on desktop so the scrollbar curves into the top/bottom corners
+ * like Google Drive. Falls back to standard document scroll below `lg`.
+ */
+export function DriveSheetMain({
+  children,
+  className,
+  scrollClassName,
+  ...props
+}: HTMLAttributes<HTMLElement> & { scrollClassName?: string }) {
+  return (
+    <main
+      className={cn(
+        'bg-bg text-fg drive-sheet-host min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)',
+        className,
+      )}
+      {...props}
+    >
+      <div className="drive-sheet-clip">
+        <div className={cn('drive-sheet-scroll', scrollClassName)}>{children}</div>
+      </div>
+    </main>
+  );
+}

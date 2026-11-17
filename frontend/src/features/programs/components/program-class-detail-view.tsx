@@ -656,7 +656,7 @@ export function ProgramClassDetailView() {
 
         {/* Thông báo lý do điều chỉnh hoặc quyết định phê duyệt */}
         {proposalDetail && proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/90 p-3.5 text-xs text-blue-900 shadow-2xs">
+          <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/90 p-3.5 text-xs text-blue-900 shadow-2xs dark:text-blue-200">
             <Clock className="mt-0.5 size-4 shrink-0 text-blue-600" />
             <div>
               <strong className="font-semibold">
@@ -714,7 +714,7 @@ export function ProgramClassDetailView() {
               variant="outline"
               size="sm"
               onClick={() => setIsUnassignModalOpen(true)}
-              className="h-8 shrink-0 border-amber-300 bg-white font-semibold text-amber-800 hover:bg-amber-100"
+              className="bg-surface h-8 shrink-0 border-amber-300 font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/60"
             >
               <UserMinus className="mr-1.5 size-3.5 text-amber-600" />
               Loại khỏi lớp ({unapprovedStudents.length})
@@ -1108,7 +1108,7 @@ export function ProgramClassDetailView() {
                 <Button
                   type="button"
                   onClick={() => setSelectedStudentForView(null)}
-                  className="bg-accent hover:bg-accent-strong text-white"
+                  className="bg-accent hover:bg-accent-strong text-accent-on"
                 >
                   Đóng
                 </Button>
@@ -1217,7 +1217,7 @@ export function ProgramClassDetailView() {
                   <Button
                     type="submit"
                     disabled={updateStudentMutation.isPending}
-                    className="bg-accent hover:bg-accent-strong text-white"
+                    className="bg-accent hover:bg-accent-strong text-accent-on"
                   >
                     {updateStudentMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </Button>
@@ -1307,7 +1307,7 @@ export function ProgramClassDetailView() {
                   <Button
                     type="submit"
                     disabled={moveEnrollmentMutation.isPending || !targetMoveClassId}
-                    className="bg-accent hover:bg-accent-strong text-white"
+                    className="bg-accent hover:bg-accent-strong text-accent-on"
                   >
                     {moveEnrollmentMutation.isPending ? 'Đang chuyển...' : 'Xác nhận chuyển lớp'}
                   </Button>

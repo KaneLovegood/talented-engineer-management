@@ -411,7 +411,7 @@ export function ProgramEditAttributeTiles({
       </div>
 
       {/* Đường phân cách */}
-      <div className="my-6 border-t border-slate-200/80 dark:border-slate-800" />
+      <div className="my-6 border-t border-slate-200/70" />
 
       {/* Mô tả */}
       <div>

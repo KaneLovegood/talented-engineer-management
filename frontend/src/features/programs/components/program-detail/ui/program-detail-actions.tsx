@@ -139,7 +139,7 @@ export function ProgramDetailActions({
                         size="sm"
                         variant="outline"
                         onClick={onRejectModal}
-                        className="h-10 rounded-full border-rose-300 bg-rose-50/60 px-5 text-sm font-medium text-rose-700 shadow-2xs hover:bg-rose-100"
+                        className="h-10 rounded-full border-rose-300 bg-rose-50/60 px-5 text-sm font-medium text-rose-700 shadow-2xs hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
                         title="Yêu cầu điều chỉnh lại danh sách"
                       >
                         <ShieldAlert className="mr-2 size-4" />
@@ -164,10 +164,10 @@ export function ProgramDetailActions({
                       type="button"
                       size="sm"
                       disabled
-                      className="h-10 cursor-not-allowed rounded-full border border-purple-300 bg-purple-50 px-5 text-sm font-medium text-purple-900 shadow-2xs"
+                      className="h-10 cursor-not-allowed rounded-full border border-purple-300 bg-purple-50 px-5 text-sm font-medium text-purple-900 shadow-2xs dark:border-purple-800/70 dark:bg-purple-950/50 dark:text-purple-200"
                       title="Ban Giám hiệu đã có ý kiến, đang chờ Phòng Đào tạo trả kết quả cho đơn vị"
                     >
-                      <Clock className="mr-2 size-4 text-purple-700" />
+                      <Clock className="mr-2 size-4 text-purple-700 dark:text-purple-300" />
                       Chờ PĐT trả kết quả
                     </Button>
                   )}
@@ -196,7 +196,7 @@ export function ProgramDetailActions({
                         size="sm"
                         variant="outline"
                         onClick={onRejectModal}
-                        className="h-10 rounded-full border-rose-300 bg-rose-50/60 px-5 text-sm font-medium text-rose-700 shadow-2xs hover:bg-rose-100"
+                        className="h-10 rounded-full border-rose-300 bg-rose-50/60 px-5 text-sm font-medium text-rose-700 shadow-2xs hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
                         title="Yêu cầu điều chỉnh lại danh sách"
                       >
                         <ShieldAlert className="mr-2 size-4" />
@@ -239,10 +239,10 @@ export function ProgramDetailActions({
                       type="button"
                       size="sm"
                       disabled
-                      className="h-10 cursor-not-allowed rounded-full border border-purple-300 bg-purple-50 px-5 text-sm font-medium text-purple-900 shadow-2xs"
+                      className="h-10 cursor-not-allowed rounded-full border border-purple-300 bg-purple-50 px-5 text-sm font-medium text-purple-900 shadow-2xs dark:border-purple-800/70 dark:bg-purple-950/50 dark:text-purple-200"
                       title="Ban Giám hiệu đã có ý kiến, đang chờ Phòng Đào tạo trả kết quả"
                     >
-                      <Clock className="mr-2 size-4 text-purple-700" />
+                      <Clock className="mr-2 size-4 text-purple-700 dark:text-purple-300" />
                       Chờ PĐT trả kết quả
                     </Button>
                   ) : proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED' ? (
@@ -282,10 +282,10 @@ export function ProgramDetailActions({
                       type="button"
                       size="sm"
                       disabled
-                      className="h-10 cursor-not-allowed rounded-full border border-slate-300 bg-slate-100 px-5 text-sm font-medium text-slate-500 shadow-2xs"
+                      className="border-line-strong bg-surface-2 text-fg-muted h-10 cursor-not-allowed rounded-full border px-5 text-sm font-medium shadow-2xs"
                       title="Danh sách đã được gửi lên Phòng Đào tạo (Đang đợi duyệt)"
                     >
-                      <Clock className="mr-2 size-4 text-slate-500" />
+                      <Clock className="text-fg-muted mr-2 size-4" />
                       Đang đợi duyệt
                     </Button>
                   )}

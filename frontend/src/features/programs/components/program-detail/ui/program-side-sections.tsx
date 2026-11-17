@@ -257,14 +257,12 @@ export function ProgramSideSections({
           )}
 
           {!cyclesLoading && programCycles.length === 0 && (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
-              <div className="text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 shadow-2xs">
+            <div className="border-line-strong/80 bg-drive-surface/70 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12">
+              <div className="bg-drive-blue-container text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl shadow-2xs">
                 <Calendar className="size-7" />
               </div>
-              <p className="text-base font-bold text-slate-900">
-                Chưa có đợt xét duyệt nào đang diễn ra
-              </p>
-              <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
+              <p className="text-fg text-base font-bold">Chưa có đợt xét duyệt nào đang diễn ra</p>
+              <p className="text-fg-muted mt-1 max-w-md text-xs leading-relaxed sm:text-sm">
                 Tạo đợt xét tuyển mới để bắt đầu tiếp nhận hồ sơ xét tuyển sinh viên vào chương
                 trình.
               </p>

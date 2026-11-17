@@ -110,7 +110,7 @@ export function ViewModeSwitch({
       role="group"
       aria-label={label}
       className={cn(
-        'bg-drive-surface inline-flex items-center rounded-full border border-slate-300/80 p-0.5 shadow-2xs',
+        'bg-drive-surface border-line-strong inline-flex items-center rounded-full border p-0.5 shadow-2xs',
         className,
       )}
     >
@@ -131,7 +131,7 @@ export function ViewModeSwitch({
             className={
               value === mode
                 ? 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent'
-                : 'text-slate-500 hover:text-slate-900'
+                : 'text-fg-muted hover:bg-surface-2 hover:text-fg dark:hover:bg-surface-3'
             }
           >
             <Icon className={compact ? 'size-3.5' : 'size-4'} />

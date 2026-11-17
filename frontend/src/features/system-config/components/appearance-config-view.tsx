@@ -89,6 +89,8 @@ function AppearanceConfigForm({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
   const resetPending = useRef(false);
+  const inFlightCount = useRef(0);
+  const lastSaveFailed = useRef(false);
   const isCurrentAccount = () => {
     const session = useAuthSessionStore.getState();
     return session.status === 'authenticated' && session.user?.id === userId;
@@ -102,13 +104,31 @@ function AppearanceConfigForm({
       if (!isCurrentAccount()) {
         throw new Error('Phiên đăng nhập đã thay đổi.');
       }
-      return save ? patchMyAppearance(save.patch) : resetMyAppearance();
+      inFlightCount.current += 1;
+      try {
+        const updated = save ? await patchMyAppearance(save.patch) : await resetMyAppearance();
+        // Sync cache and localStorage inside mutationFn so navigating away never drops a completed save.
+        if (isCurrentAccount()) {
+          queryClient.setQueryData(['user-appearance', userId], updated);
+          if (
+            save === null ||
+            (Object.keys(pendingPatch.current).length === 0 &&
+              JSON.stringify(save.snapshot) === JSON.stringify(latestTheme.current))
+          ) {
+            publishUserAppearance(userId, updated.appearance);
+          }
+        }
+        return updated;
+      } finally {
+        inFlightCount.current = Math.max(0, inFlightCount.current - 1);
+      }
     },
     onSuccess: (updated, saved) => {
       // Persist successful saves even if the user navigated away, but never apply them to another account.
       if (!isCurrentAccount()) {
         return;
       }
+      lastSaveFailed.current = false;
       queryClient.setQueryData(['user-appearance', userId], updated);
       if (saved === null) {
         resetPending.current = false;
@@ -134,6 +154,7 @@ function AppearanceConfigForm({
       }
     },
     onError: (error, failed) => {
+      lastSaveFailed.current = true;
       if (failed && !resetPending.current) {
         pendingPatch.current = {
           ...retainWantedPatch(failed.patch, latestTheme.current),
@@ -157,6 +178,7 @@ function AppearanceConfigForm({
     }
     const patch = pendingPatch.current;
     pendingPatch.current = {};
+    lastSaveFailed.current = false;
     mutation.mutate({ snapshot: latestTheme.current, patch });
   };
 
@@ -164,18 +186,29 @@ function AppearanceConfigForm({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      const hasPendingSave = timer.current !== undefined;
+      const hasPendingSave =
+        timer.current !== undefined || Object.keys(pendingPatch.current).length > 0;
       clearTimeout(timer.current);
+      timer.current = undefined;
       if (isCurrentAccount()) {
-        if (hasPendingSave) {
+        if (hasPendingSave && !lastSaveFailed.current) {
+          publishUserAppearance(userId, latestTheme.current);
+          queryClient.setQueryData(['user-appearance', userId], {
+            appearance: latestTheme.current,
+          });
           flushSave();
+        } else if (inFlightCount.current > 0 && !resetPending.current) {
+          publishUserAppearance(userId, latestTheme.current);
+          queryClient.setQueryData(['user-appearance', userId], {
+            appearance: latestTheme.current,
+          });
+        } else if (lastSaveFailed.current) {
+          const saved = queryClient.getQueryData<{ appearance: AppearanceTheme | null }>([
+            'user-appearance',
+            userId,
+          ]);
+          publishUserAppearance(userId, saved?.appearance ?? null);
         }
-        // Discard an unsaved preview when leaving the editor.
-        const saved = queryClient.getQueryData<{ appearance: AppearanceTheme | null }>([
-          'user-appearance',
-          userId,
-        ]);
-        publishUserAppearance(userId, saved?.appearance ?? null);
       }
     };
     // The form is keyed by account; the cleanup must use that account's initial scope.
@@ -186,6 +219,13 @@ function AppearanceConfigForm({
     const handlePersonalUpdate = (event: Event) => {
       const detail = (event as CustomEvent<UserAppearanceUpdate>).detail;
       if (detail?.userId === userId && detail?.appearance) {
+        if (detail.appearance !== latestTheme.current) {
+          clearTimeout(timer.current);
+          timer.current = undefined;
+          pendingPatch.current = {};
+          lastSaveFailed.current = false;
+          setStatus('idle');
+        }
         latestTheme.current = detail.appearance;
         setTheme(detail.appearance);
       }
@@ -200,6 +240,7 @@ function AppearanceConfigForm({
       ...appearancePatch(latestTheme.current, next, replaceColors),
     };
     latestTheme.current = next;
+    lastSaveFailed.current = false;
     setTheme(next);
     previewUserAppearance(userId, next);
     setStatus('saving');

@@ -60,17 +60,15 @@ export function AdmissionCyclesEmptyState({ vm }: AdmissionCyclesEmptyStateProps
   };
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
+    <div className="border-line-strong/80 bg-drive-surface/70 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12">
       <div
         aria-hidden="true"
         className="bg-accent-soft/50 text-accent grid size-14 place-items-center rounded-2xl shadow-2xs"
       >
         <CalendarDays className="size-7" />
       </div>
-      <h2 className="mt-4 text-base font-bold text-slate-900 dark:text-neutral-100">
-        {emptyTitle}
-      </h2>
-      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 sm:text-sm dark:text-neutral-400">
+      <h2 className="text-fg mt-4 text-base font-bold">{emptyTitle}</h2>
+      <p className="text-fg-muted mt-1 max-w-sm text-xs leading-relaxed sm:text-sm">
         {emptySubtitle}
       </p>
       {renderActionButton()}

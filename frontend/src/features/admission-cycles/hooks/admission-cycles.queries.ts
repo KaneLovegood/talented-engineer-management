@@ -34,6 +34,7 @@ export const admissionCycleQueryKeys = {
       'list',
       {
         cohort: params.cohort ?? null,
+        intakePaused: params.intakePaused ?? null,
         programId: params.programId ?? null,
         status: params.status ?? null,
         type: params.type ?? null,
@@ -45,6 +46,7 @@ export const admissionCycleQueryKeys = {
       'paginated-list',
       {
         cohort: params.cohort ?? null,
+        intakePaused: params.intakePaused ?? null,
         limit: params.limit ?? 20,
         page: params.page ?? 1,
         programId: params.programId ?? null,

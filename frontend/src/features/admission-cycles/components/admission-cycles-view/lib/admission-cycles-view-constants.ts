@@ -18,7 +18,7 @@ export const emptyStateTitles: Record<CycleTabKey, string> = {
   paused: 'Chưa có đợt xét tuyển tạm dừng nào',
 };
 
-export const ITEMS_PER_PAGE = 20;
+export const ITEMS_PER_PAGE = 10;
 
 export type CycleSortField = 'code' | 'name' | 'type' | 'cohort' | 'deadline' | 'status';
 

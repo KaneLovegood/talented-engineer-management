@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 
 import { CYCLE_STATUSES, type CycleStatus } from '../cycle-status';
 
@@ -39,6 +39,11 @@ export class ListCyclesQueryDto {
   @IsOptional()
   @IsEnum(CYCLE_STATUSES)
   status?: CycleStatus;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  intakePaused?: boolean;
 
   @IsOptional()
   @IsEnum(CYCLE_TYPE_FILTERS)

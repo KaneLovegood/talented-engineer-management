@@ -14,6 +14,7 @@ export interface ScoringFilterDropdownConfig {
 }
 
 interface ScoringCriteriaFilterBarProps {
+  actions?: React.ReactNode;
   filters: ScoringFilterDropdownConfig[];
   isFilterActive: boolean;
   onResetFilters: () => void;
@@ -25,6 +26,7 @@ interface ScoringCriteriaFilterBarProps {
 }
 
 export function ScoringCriteriaFilterBar({
+  actions,
   filters,
   isFilterActive,
   onResetFilters,
@@ -35,21 +37,25 @@ export function ScoringCriteriaFilterBar({
   topNav,
 }: ScoringCriteriaFilterBarProps) {
   return (
-    <section aria-label="Bộ lọc bộ tiêu chí" className="flex flex-col gap-3 pt-1">
-      {/* Hàng 1: Status tabs chuẩn Google Drive + Nút Xóa bộ lọc */}
+    <section aria-label="Bộ lọc bộ tiêu chí" className="flex flex-col gap-3">
+      {/* Hàng 1: Status tabs chuẩn Google Drive + Nút Xóa bộ lọc & Actions cùng hàng */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        {topNav}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {topNav}
 
-        {isFilterActive && (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-          >
-            <RotateCcw className="size-3.5" />
-            <span>Xóa bộ lọc</span>
-          </button>
-        )}
+          {isFilterActive && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+            >
+              <RotateCcw className="size-3.5" />
+              <span>Xóa bộ lọc</span>
+            </button>
+          )}
+        </div>
+
+        {actions}
       </div>
 
       {/* Hàng 2: Thanh tìm kiếm pill + Các chip DriveFilterDropdown */}

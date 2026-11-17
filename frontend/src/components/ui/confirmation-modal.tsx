@@ -48,14 +48,14 @@ const variantConfig: Record<
     iconBadgeClass:
       'bg-accent-soft/70 text-accent border border-blue-200/60 dark:border-blue-900/50',
     defaultIcon: <Info aria-hidden="true" className="size-5" />,
-    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
+    confirmButtonClass: 'bg-accent text-accent-on hover:bg-accent-strong',
     defaultConfirmText: 'Xác nhận',
   },
   edit: {
     iconBadgeClass:
       'bg-accent-soft/70 text-accent border border-blue-200/60 dark:border-blue-900/50',
     defaultIcon: <Pencil aria-hidden="true" className="size-5" />,
-    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
+    confirmButtonClass: 'bg-accent text-accent-on hover:bg-accent-strong',
     defaultConfirmText: 'Tạo phiên bản mới',
   },
   danger: {
@@ -76,7 +76,7 @@ const variantConfig: Record<
     iconBadgeClass:
       'border border-amber-200/80 bg-amber-50 text-amber-600 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400',
     defaultIcon: <AlertTriangle aria-hidden="true" className="size-5 stroke-[2]" />,
-    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
+    confirmButtonClass: 'bg-accent text-accent-on hover:bg-accent-strong',
     defaultConfirmText: 'Tiếp tục',
   },
   success: {
@@ -90,7 +90,7 @@ const variantConfig: Record<
     iconBadgeClass:
       'border border-slate-200/80 bg-slate-100 text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200',
     defaultIcon: <Archive aria-hidden="true" className="size-5" />,
-    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
+    confirmButtonClass: 'bg-accent text-accent-on hover:bg-accent-strong',
     defaultConfirmText: 'Lưu trữ',
   },
 };

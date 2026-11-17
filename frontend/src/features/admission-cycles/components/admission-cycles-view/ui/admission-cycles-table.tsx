@@ -1,8 +1,8 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
 import React from 'react';
 
+import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
@@ -18,14 +18,16 @@ interface AdmissionCyclesTableProps {
 
 export function AdmissionCyclesTable({ vm }: AdmissionCyclesTableProps) {
   const {
-    canCollapse,
     cycles,
-    handleCollapse,
-    handleLoadMore,
-    hasMore,
-    isFetchingMore,
+    handlePageSizeChange,
+    isFetching,
     isLoading,
+    page,
+    setPage,
+    totalCount,
+    totalPages,
     viewMode,
+    visiblePageSize,
   } = vm;
 
   if (isLoading && cycles.length === 0) {
@@ -52,37 +54,27 @@ export function AdmissionCyclesTable({ vm }: AdmissionCyclesTableProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col pt-1">
+    <div className="flex min-h-0 flex-1 flex-col pt-1" aria-busy={isFetching}>
       {/* Chế độ lưới (Grid cards) */}
       <AdmissionCyclesGridMode vm={vm} />
 
       {/* Chế độ danh sách chuẩn Google Drive */}
       {viewMode === 'list' && <AdmissionCyclesListMode vm={vm} />}
 
-      {/* Nút Xem thêm / Ẩn bớt chuẩn Google Drive */}
-      {(hasMore || canCollapse) && (
-        <div className="flex shrink-0 items-center gap-4 pt-3 pb-1">
-          {hasMore && (
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              disabled={isFetchingMore}
-              className="bg-accent-soft text-accent hover:bg-accent-soft/80 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 sm:text-sm"
-            >
-              {isFetchingMore && <LoaderCircle className="size-4 animate-spin" />}
-              <span>Xem thêm</span>
-            </button>
-          )}
-
-          {canCollapse && (
-            <button
-              type="button"
-              onClick={handleCollapse}
-              className="text-accent hover:text-accent-strong cursor-pointer text-xs font-semibold transition-colors hover:underline sm:text-sm"
-            >
-              Ẩn bớt
-            </button>
-          )}
+      {totalCount > 0 && (
+        <div className="mt-2 shrink-0 pt-1">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalCount}
+            onPageChange={setPage}
+            pageSize={visiblePageSize}
+            pageSizeOptions={totalCount > 5 ? [5, 10] : [5]}
+            onPageSizeChange={handlePageSizeChange}
+            disabled={isFetching}
+            itemLabel="đợt xét duyệt"
+            variant="default"
+          />
         </div>
       )}
 

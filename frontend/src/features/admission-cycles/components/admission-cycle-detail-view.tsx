@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { useAdmissionCycleDetail } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
 import { CycleDetailHeader } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-header';
@@ -29,17 +30,17 @@ export function AdmissionCycleDetailView({
 
   if (vm.cycleQuery.isLoading) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+      <DriveSheetMain>
         <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
           <DetailSkeleton label="Đang tải thông tin đợt xét duyệt..." />
         </div>
-      </main>
+      </DriveSheetMain>
     );
   }
 
   if (!vm.cycle) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+      <DriveSheetMain>
         <div className="mx-auto w-full max-w-[1440px] px-4 py-10 text-center sm:px-6 lg:px-8">
           <AlertCircle className="mx-auto size-10 text-rose-500" />
           <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-neutral-100">
@@ -61,12 +62,12 @@ export function AdmissionCycleDetailView({
             </Button>
           </div>
         </div>
-      </main>
+      </DriveSheetMain>
     );
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
+    <DriveSheetMain>
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <CycleDetailHeader vm={vm} />
 
@@ -102,6 +103,6 @@ export function AdmissionCycleDetailView({
 
         <CycleDetailModals vm={vm} />
       </div>
-    </main>
+    </DriveSheetMain>
   );
 }
