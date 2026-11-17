@@ -61,7 +61,7 @@ export function CompanionPanel() {
 
   return (
     <>
-      <div className="hidden lg:block">
+      <div className="hidden lg:block" data-appearance-companion>
         {isRailHidden ? (
           <CompanionRevealButton onReveal={toggleRail} />
         ) : (

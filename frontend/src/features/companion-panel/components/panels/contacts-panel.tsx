@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { openChat } from '@/features/chat/chat.store';
-import { useChatContacts } from '@/features/chat/use-chat';
+import { useChatContacts, useConversations } from '@/features/chat/use-chat';
 import { useCompanionContacts } from '@/features/companion-panel/hooks/use-companion-contacts';
 import type {
   PersonalContact,
   SystemContact,
 } from '@/features/companion-panel/types/companion.types';
+import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 import { notification } from '@/lib/notification';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
@@ -28,9 +29,13 @@ const ROLE_LABELS: Record<string, string> = {
 export function ContactsPanel() {
   const user = useAuthSessionStore((state) => state.user);
   const chatContacts = useChatContacts();
+  const conversations = useConversations();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+  const [activeTab, setActiveTab] = useState<'contacts' | 'messages'>('contacts');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
+
+  const unreadTotal = (conversations.data ?? []).reduce((sum, c) => sum + c.unreadCount, 0);
 
   // Add contact form state
   const [isAdding, setIsAdding] = useState(false);
@@ -64,6 +69,14 @@ export function ContactsPanel() {
       )
     : staffContacts;
 
+  const filteredConversations = (conversations.data ?? []).filter((c) =>
+    debouncedQuery
+      ? `${c.peer.name} ${c.peer.email} ${c.lastMessage.content}`
+          .toLowerCase()
+          .includes(debouncedQuery.toLowerCase())
+      : true,
+  );
+
   const handleCreateContact = async () => {
     if (!name.trim()) {
       return;
@@ -87,6 +100,43 @@ export function ContactsPanel() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
+      {/* Segmented Tab Switch */}
+      <div className="border-line/60 border-b p-3 pb-2">
+        <div
+          className="bg-surface-2 flex rounded-full p-1"
+          role="group"
+          aria-label="Chuyển chế độ danh bạ và tin nhắn"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('contacts')}
+            className={`flex-1 rounded-full py-1 text-xs font-semibold transition-all ${
+              activeTab === 'contacts'
+                ? 'bg-surface text-primary shadow-xs'
+                : 'text-fg-subtle hover:text-fg'
+            }`}
+          >
+            Danh bạ
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('messages')}
+            className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-full py-1 text-xs font-semibold transition-all ${
+              activeTab === 'messages'
+                ? 'bg-surface text-primary shadow-xs'
+                : 'text-fg-subtle hover:text-fg'
+            }`}
+          >
+            <span>Tin nhắn</span>
+            {unreadTotal > 0 && (
+              <span className="py-0.2 rounded-full bg-[#0084ff] px-1.5 text-[10px] font-bold text-white shadow-2xs">
+                {unreadTotal > 99 ? '99+' : unreadTotal}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
       {/* Search Bar & Add Button */}
       <div className="border-line/60 space-y-2.5 border-b p-3">
         <div className="border-line bg-surface-2/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-primary/20 flex items-center gap-2 rounded-full border px-3 py-1.5 focus-within:ring-2">
@@ -95,7 +145,9 @@ export function ContactsPanel() {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Tìm theo tên hoặc email..."
+            placeholder={
+              activeTab === 'contacts' ? 'Tìm theo tên hoặc email...' : 'Tìm cuộc trò chuyện...'
+            }
             className="text-fg placeholder:text-fg-subtle w-full bg-transparent text-xs outline-none"
           />
           {searchInput && (
@@ -109,18 +161,20 @@ export function ContactsPanel() {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAdding((prev) => !prev)}
-          className="border-line bg-surface text-primary hover:bg-surface-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border py-1 text-xs font-semibold shadow-2xs"
-        >
-          <Plus className="size-3.5" />
-          <span>Thêm liên hệ cá nhân</span>
-        </button>
+        {activeTab === 'contacts' && (
+          <button
+            type="button"
+            onClick={() => setIsAdding((prev) => !prev)}
+            className="border-line bg-surface text-primary hover:bg-surface-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border py-1 text-xs font-semibold shadow-2xs"
+          >
+            <Plus className="size-3.5" />
+            <span>Thêm liên hệ cá nhân</span>
+          </button>
+        )}
       </div>
 
       {/* Add Form */}
-      {isAdding && (
+      {activeTab === 'contacts' && isAdding && (
         <div className="border-line bg-surface-2/70 animate-in fade-in border-b p-3">
           <div className="space-y-2">
             <input
@@ -181,57 +235,114 @@ export function ContactsPanel() {
         </div>
       )}
 
-      {/* Contact Lists */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-3">
-        {(error || chatContacts.isError) && (
-          <p role="alert" className="text-danger text-sm">
-            Không tải được danh bạ. Vui lòng mở lại để thử lại.
-          </p>
-        )}
-        {/* Loading Skeletons */}
-        {isLoading && (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-surface-2 h-14 animate-pulse rounded-2xl" />
-            ))}
-          </div>
-        )}
-
-        {/* Empty state */}
-        {!isLoading && system.length === 0 && personal.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="bg-surface-2 text-fg-subtle flex size-12 items-center justify-center rounded-full">
-              <UserRound className="size-6 text-[#1a73e8]" />
+      {/* Messages Tab Content */}
+      {activeTab === 'messages' ? (
+        <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
+          {conversations.isLoading && (
+            <p className="text-fg-muted p-4 text-center text-xs">Đang tải tin nhắn...</p>
+          )}
+          {filteredConversations.length === 0 && !conversations.isLoading && (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="bg-surface-2 text-fg-subtle flex size-12 items-center justify-center rounded-full">
+                <MessageCircle className="size-6 text-[#1a73e8]" />
+              </div>
+              <p className="text-fg mt-3 text-sm font-medium">Chưa có cuộc trò chuyện nào</p>
+              <p className="text-fg-subtle mt-1 text-xs">
+                Chọn người trong danh bạ để bắt đầu nhắn tin
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('contacts')}
+                className="text-primary mt-3 cursor-pointer text-xs font-semibold hover:underline"
+              >
+                Mở danh bạ
+              </button>
             </div>
-            <p className="text-fg mt-3 text-sm font-medium">Không tìm thấy liên hệ nào</p>
-            <p className="text-fg-subtle mt-1 text-xs">Thử tìm kiếm với từ khóa khác</p>
-          </div>
-        )}
-
-        {/* System Contacts Section */}
-        {system.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-primary text-[10px] font-bold tracking-wider uppercase">
-              {isStudent ? 'Giảng viên phụ trách' : 'Ban điều hành KSTN'} ({system.length})
+          )}
+          {filteredConversations.map((item) => (
+            <button
+              key={item.peer.id}
+              type="button"
+              onClick={() => openChat(item.peer)}
+              className="group border-line/60 bg-surface hover:bg-surface-2 flex w-full cursor-pointer items-center justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition-all"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarBgClass(
+                    item.peer.name,
+                  )}`}
+                >
+                  {getAvatarInitial(item.peer.name)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-fg truncate text-xs font-semibold">{item.peer.name}</p>
+                  <p className="text-fg-subtle truncate text-[11px]">
+                    {item.lastMessage.senderId === user?.id ? 'Bạn: ' : ''}
+                    {item.lastMessage.content}
+                  </p>
+                </div>
+              </div>
+              {item.unreadCount > 0 && (
+                <span className="shrink-0 rounded-full bg-[#0084ff] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {item.unreadCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex-1 space-y-4 overflow-y-auto p-3">
+          {/* Contact Lists */}
+          {Boolean(error || chatContacts.isError) && (
+            <p role="alert" className="text-danger text-sm">
+              Không tải được danh bạ. Vui lòng mở lại để thử lại.
             </p>
-            <div className="space-y-1.5">
-              {system.map((contact) => renderSystemContact(contact))}
+          )}
+          {/* Loading Skeletons */}
+          {isLoading && (
+            <div className="space-y-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-surface-2 h-14 animate-pulse rounded-2xl" />
+              ))}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Personal Contacts Section */}
-        {personal.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-fg-subtle text-[10px] font-bold tracking-wider uppercase">
-              Liên hệ của tôi ({personal.length})
-            </p>
-            <div className="space-y-1.5">
-              {personal.map((contact) => renderPersonalContact(contact))}
+          {/* Empty state */}
+          {!isLoading && system.length === 0 && personal.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="bg-surface-2 text-fg-subtle flex size-12 items-center justify-center rounded-full">
+                <UserRound className="size-6 text-[#1a73e8]" />
+              </div>
+              <p className="text-fg mt-3 text-sm font-medium">Không tìm thấy liên hệ nào</p>
+              <p className="text-fg-subtle mt-1 text-xs">Thử tìm kiếm với từ khóa khác</p>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+
+          {/* System Contacts Section */}
+          {system.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-primary text-[10px] font-bold tracking-wider uppercase">
+                {isStudent ? 'Giảng viên phụ trách' : 'Ban điều hành KSTN'} ({system.length})
+              </p>
+              <div className="space-y-1.5">
+                {system.map((contact) => renderSystemContact(contact))}
+              </div>
+            </div>
+          )}
+
+          {/* Personal Contacts Section */}
+          {personal.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-fg-subtle text-[10px] font-bold tracking-wider uppercase">
+                Liên hệ của tôi ({personal.length})
+              </p>
+              <div className="space-y-1.5">
+                {personal.map((contact) => renderPersonalContact(contact))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 
