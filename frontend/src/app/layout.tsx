@@ -6,9 +6,10 @@ import { Be_Vietnam_Pro, Geist_Mono } from 'next/font/google';
 import { DynamicHeadManager } from '@/components/dynamic-head-manager';
 import { Toaster } from '@/components/ui/sonner';
 import { clientEnv } from '@/config/env';
-import { AppearanceThemeSync } from '@/features/system-config/components/appearance-theme-sync';
+import { AppearanceThemeRouteSync } from '@/features/system-config/components/appearance-theme-route-sync';
 import {
   appearanceThemeToCssVariables,
+  DEFAULT_APPEARANCE_THEME,
   isDarkAppearanceTheme,
 } from '@/features/system-config/lib/appearance-theme';
 import {
@@ -130,22 +131,21 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const config = await getServerSystemConfig();
-  const isDark = isDarkAppearanceTheme(config.appearance);
+  const isDark = isDarkAppearanceTheme(DEFAULT_APPEARANCE_THEME);
 
   return (
     <html
       lang="vi"
       className={`${appFont.variable} ${geistMono.variable} ${isDark ? 'dark' : ''} h-full antialiased`}
       style={{
-        ...(appearanceThemeToCssVariables(config.appearance) as React.CSSProperties),
+        ...(appearanceThemeToCssVariables(DEFAULT_APPEARANCE_THEME) as React.CSSProperties),
         colorScheme: isDark ? 'dark' : 'light',
       }}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <DynamicHeadManager />
-        <AppearanceThemeSync defaultTheme={config.appearance} />
+        <AppearanceThemeRouteSync defaultTheme={DEFAULT_APPEARANCE_THEME} />
         {children}
         <Toaster closeButton position="top-right" richColors visibleToasts={4} />
       </body>

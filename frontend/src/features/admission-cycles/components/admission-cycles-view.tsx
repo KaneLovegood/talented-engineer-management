@@ -34,17 +34,18 @@ export function AdmissionCyclesView() {
   return (
     <main className="bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 pb-4 transition-[padding-left] duration-200 sm:pt-20 sm:pb-6 lg:pb-6 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="shrink-0 space-y-4">
-          {/* Header liền mạch chuẩn Google Drive */}
-          <AdmissionCyclesPageHeader
-            canCreateCycle={vm.canCreatePermission}
-            onViewModeChange={vm.setViewMode}
-            totalCycles={vm.totalCount}
-            viewMode={vm.viewMode}
+        <div className="shrink-0">
+          {/* Thanh bộ lọc & nút thao tác cùng hàng để tổng thể trang gọn và nhích lên trên */}
+          <AdmissionCyclesFilterCard
+            vm={vm}
+            actions={
+              <AdmissionCyclesPageHeader
+                canCreateCycle={vm.canCreatePermission}
+                onViewModeChange={vm.setViewMode}
+                viewMode={vm.viewMode}
+              />
+            }
           />
-
-          {/* Thanh bộ lọc liền mạch trực tiếp trên canvas */}
-          <AdmissionCyclesFilterCard vm={vm} />
         </div>
 
         {/* Thông báo lỗi nếu có */}

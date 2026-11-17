@@ -370,13 +370,10 @@ export function ProgramClassesView({
                 ? Math.min(100, Math.round((cls.memberCount / currentLimit) * 100))
                 : 0;
               const isFull = Boolean(currentLimit && cls.memberCount >= currentLimit);
-              let dotClass = 'bg-blue-500';
               let statusLabel = 'Chưa có sinh viên';
               if (isFull) {
-                dotClass = 'bg-rose-500';
                 statusLabel = 'Đã đủ sĩ số';
               } else if (cls.memberCount > 0) {
-                dotClass = 'bg-emerald-500';
                 statusLabel = 'Đang có sinh viên';
               }
               const clsMismatch = mismatchedClasses?.find((m) => m.id === cls.id);
@@ -392,29 +389,19 @@ export function ProgramClassesView({
                   }`}
                 >
                   <div role="cell" className="col-span-5 min-w-0 pr-2 sm:col-span-4">
-                    <div className="flex items-start gap-2.5">
-                      <div className="pt-1.5">
-                        <SimpleTooltip content={statusLabel}>
-                          <span
-                            className={`block size-2 shrink-0 rounded-full ${dotClass}`}
-                            aria-label={statusLabel}
-                          />
-                        </SimpleTooltip>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="group-hover:text-accent truncate font-mono text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
-                            {cls.code}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="group-hover:text-accent truncate font-mono text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
+                          {cls.code}
+                        </span>
+                        {clsMismatch && (
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                            Chưa chuẩn
                           </span>
-                          {clsMismatch && (
-                            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                              Chưa chuẩn
-                            </span>
-                          )}
-                        </div>
-                        <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
-                          {statusLabel}
-                        </div>
+                        )}
+                      </div>
+                      <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                        {statusLabel}
                       </div>
                     </div>
                   </div>

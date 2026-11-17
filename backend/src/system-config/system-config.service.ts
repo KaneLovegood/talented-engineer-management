@@ -10,6 +10,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { assertFileMagicBytes } from '../common/utils/file-signature.util';
 import { MinioStorageService } from '../storage/minio-storage.service';
+import { DEFAULT_APPEARANCE_THEME } from './appearance-theme.defaults';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { type SystemConfigDocument, SystemConfigEntity } from './schemas/system-config.schema';
 import { type UploadedAssetFile } from './system-config.types';
@@ -86,7 +87,7 @@ export class SystemConfigService {
     return Object.fromEntries(
       PUBLIC_CONFIG_FIELDS.filter((field) => plain[field] !== undefined).map((field) => [
         field,
-        plain[field],
+        field === 'appearance' ? DEFAULT_APPEARANCE_THEME : plain[field],
       ]),
     );
   }
@@ -431,6 +432,7 @@ export class SystemConfigService {
 
     return {
       ...safeConfig,
+      ...(safeConfig.appearance !== undefined ? { appearance: DEFAULT_APPEARANCE_THEME } : {}),
       smtpPasswordConfigured: typeof smtpPassword === 'string' && smtpPassword.length > 0,
     };
   }

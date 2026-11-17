@@ -21,14 +21,13 @@ import {
   USER_APPEARANCE_EVENT,
   type UserAppearanceUpdate,
 } from '../api/user-appearance.api';
-import { useSystemConfig } from '../hooks/use-system-config';
 import { appearancePatch, retainWantedPatch } from '../lib/appearance-patch';
+import { DEFAULT_APPEARANCE_THEME } from '../lib/appearance-theme';
 import type { AppearanceTheme } from '../types/appearance-theme.types';
 import { AppearanceTab } from './tabs/appearance-tab';
 
 export function AppearanceConfigView() {
   const userId = useAuthSessionStore((state) => state.user?.id);
-  const { config } = useSystemConfig();
   const query = useQuery({
     queryKey: ['user-appearance', userId],
     queryFn: ({ signal }) => getMyAppearance(signal),
@@ -64,8 +63,8 @@ export function AppearanceConfigView() {
           <AppearanceConfigForm
             key={userId}
             userId={userId}
-            initialTheme={query.data.appearance ?? config.appearance}
-            defaultTheme={config.appearance}
+            initialTheme={query.data.appearance ?? DEFAULT_APPEARANCE_THEME}
+            defaultTheme={DEFAULT_APPEARANCE_THEME}
           />
         )}
       </div>
