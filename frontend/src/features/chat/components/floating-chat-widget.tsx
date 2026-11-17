@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ChevronUp,
   FileText,
   Image as ImageIcon,
   Mic,
@@ -21,23 +22,22 @@ import type { ChatPeer } from '../types';
 import { useChatContacts, useChatThread, useConversations } from '../use-chat';
 
 export function FloatingChatWidget() {
-  const { isOpen, isMinimized, peer, closeChat, minimizeChat, maximizeChat, setPeer } =
-    useChatStore();
+  const { isOpen, isMinimized, peer, closeChat, toggleMinimize, setPeer } = useChatStore();
   const { data: conversations = [] } = useConversations();
   const unreadTotal = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
-  // If not open at all, or if minimized, show the floating FAB (Image 2)
-  if (!isOpen || isMinimized) {
-    if (!isOpen && unreadTotal === 0) {
+  // If not open at all, show the floating FAB if unread messages exist
+  if (!isOpen) {
+    if (unreadTotal === 0) {
       return null;
     }
 
     return (
       <div className="fixed right-18 bottom-5 z-40 hidden sm:block">
-        <SimpleTooltip content="Soạn tin nhắn mới" side="left">
+        <SimpleTooltip content="Mở tin nhắn" side="left">
           <button
             type="button"
-            onClick={maximizeChat}
+            onClick={toggleMinimize}
             aria-label={unreadTotal > 0 ? `Mở tin nhắn (${unreadTotal} chưa đọc)` : 'Mở tin nhắn'}
             className="group relative flex size-12 cursor-pointer items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-800 shadow-xl transition-all hover:scale-105 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
@@ -57,10 +57,26 @@ export function FloatingChatWidget() {
     <div
       role="region"
       aria-label="Cửa sổ trò chuyện"
-      className="animate-in slide-in-from-bottom-4 fixed inset-x-2 bottom-2 z-40 flex h-[490px] max-h-[85vh] flex-col overflow-hidden rounded-t-2xl border border-slate-200/90 bg-white shadow-2xl duration-200 sm:inset-x-auto sm:right-18 sm:bottom-0 sm:w-[360px] dark:border-slate-800 dark:bg-slate-900"
+      className={`fixed z-40 flex flex-col overflow-hidden border border-slate-200/90 bg-white shadow-2xl transition-[height] duration-200 dark:border-slate-800 dark:bg-slate-900 ${
+        isMinimized
+          ? 'right-18 bottom-0 h-12 w-[280px] cursor-pointer rounded-t-xl border-b-0 hover:bg-slate-50 sm:w-[320px] dark:hover:bg-slate-800/80'
+          : 'fixed inset-x-2 bottom-2 h-[490px] max-h-[85vh] rounded-t-2xl sm:inset-x-auto sm:right-18 sm:bottom-0 sm:w-[360px]'
+      }`}
     >
-      {/* Messenger-style Header */}
-      <div className="border-line/60 flex h-12 shrink-0 items-center justify-between border-b bg-white px-3.5 dark:bg-slate-900">
+      {/* Messenger-style Header - click to toggle minimize/maximize */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={toggleMinimize}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleMinimize();
+          }
+        }}
+        aria-label={isMinimized ? 'Mở rộng cửa sổ tin nhắn' : 'Thu nhỏ cửa sổ tin nhắn'}
+        className="border-line/60 flex h-12 shrink-0 cursor-pointer items-center justify-between border-b bg-white px-3.5 select-none dark:bg-slate-900"
+      >
         <div className="flex min-w-0 items-center gap-2">
           {peer ? (
             <>
@@ -82,15 +98,15 @@ export function FloatingChatWidget() {
           )}
         </div>
 
-        <div className="flex items-center gap-1">
-          <SimpleTooltip content="Thu nhỏ" side="bottom">
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <SimpleTooltip content={isMinimized ? 'Mở rộng' : 'Thu nhỏ'} side="bottom">
             <button
               type="button"
-              onClick={minimizeChat}
-              aria-label="Thu nhỏ cửa sổ tin nhắn"
+              onClick={toggleMinimize}
+              aria-label={isMinimized ? 'Mở rộng cửa sổ tin nhắn' : 'Thu nhỏ cửa sổ tin nhắn'}
               className="grid size-7 cursor-pointer place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
-              <Minus className="size-4" />
+              {isMinimized ? <ChevronUp className="size-4" /> : <Minus className="size-4" />}
             </button>
           </SimpleTooltip>
           <SimpleTooltip content="Đóng" side="bottom">
@@ -106,14 +122,16 @@ export function FloatingChatWidget() {
         </div>
       </div>
 
-      {/* Recipient row (Đến: [Tên X] as in Image 1) */}
-      <RecipientSelector peer={peer} onSelectPeer={setPeer} onClearPeer={() => setPeer(null)} />
-
-      {/* Main Body: Message Thread or Peer Picker */}
-      {peer ? (
-        <MessengerChatThread peer={peer} />
-      ) : (
-        <PeerPicker onSelect={(selected) => setPeer(selected)} />
+      {/* Recipient row & Body only visible when not minimized */}
+      {!isMinimized && (
+        <>
+          <RecipientSelector peer={peer} onSelectPeer={setPeer} onClearPeer={() => setPeer(null)} />
+          {peer ? (
+            <MessengerChatThread peer={peer} />
+          ) : (
+            <PeerPicker onSelect={(selected) => setPeer(selected)} />
+          )}
+        </>
       )}
     </div>
   );
