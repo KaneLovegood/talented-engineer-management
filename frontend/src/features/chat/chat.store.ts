@@ -13,6 +13,7 @@ export interface ChatStoreState {
   closeChat: () => void;
   minimizeChat: () => void;
   maximizeChat: () => void;
+  toggleMinimize: () => void;
   toggleChat: (peer?: ChatPeer | null) => void;
   setPeer: (peer: ChatPeer | null) => void;
 }
@@ -31,6 +32,7 @@ export const useChatStore = create<ChatStoreState>()((set) => ({
   closeChat: () => set({ isOpen: false, isMinimized: false }),
   minimizeChat: () => set({ isMinimized: true }),
   maximizeChat: () => set({ isOpen: true, isMinimized: false }),
+  toggleMinimize: () => set((state) => ({ isMinimized: !state.isMinimized })),
   toggleChat: (peer = null) =>
     set((state) => {
       if (!state.isOpen) {
@@ -57,4 +59,8 @@ export function toggleChat(peer: ChatPeer | null = null): void {
 
 export function closeChat(): void {
   useChatStore.getState().closeChat();
+}
+
+export function toggleMinimize(): void {
+  useChatStore.getState().toggleMinimize();
 }
