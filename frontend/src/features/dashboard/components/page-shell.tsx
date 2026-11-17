@@ -10,6 +10,7 @@ import { SystemAnnouncementBanner } from '@/components/layout/system-announcemen
 import { DashboardRouteBoundary } from '@/features/auth/components/dashboard-route-boundary';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import type { RoleCode } from '@/features/auth/types/auth.types';
+import { FloatingChatWidget } from '@/features/chat/components/floating-chat-widget';
 import { CompanionPanel } from '@/features/companion-panel/components/companion-panel';
 
 interface DashboardPageShellProps {
@@ -59,6 +60,7 @@ function DashboardShellContent({
         roleCodes={user.roleCodes}
       />
       <CompanionPanel />
+      <FloatingChatWidget />
       {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
       <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
         {children}

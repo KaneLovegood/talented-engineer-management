@@ -243,6 +243,7 @@ export function DashboardSidebar({
 
       {/* Mobile Drawer Backdrop & Slide-In Sheet */}
       <div
+        data-appearance-sidebar
         className={`fixed inset-0 z-50 transition-opacity duration-300 lg:hidden ${
           isMobileOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
         }`}
