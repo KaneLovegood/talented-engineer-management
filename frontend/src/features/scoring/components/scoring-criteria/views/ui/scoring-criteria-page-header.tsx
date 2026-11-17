@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ClipboardList, Layers, Plus } from 'lucide-react';
+import { ChevronDown, Layers, Plus } from 'lucide-react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -107,31 +107,15 @@ export function ScoringCriteriaPageHeader({
   };
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      {/* Tiêu đề trang chuẩn Google Drive */}
-      <div className="flex items-center gap-3">
-        <div
-          aria-hidden="true"
-          className="text-accent bg-accent-soft/60 flex size-9 shrink-0 items-center justify-center rounded-xl shadow-2xs"
-        >
-          <ClipboardList className="size-5" />
-        </div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-neutral-100">
-          Tiêu chí đánh giá
-        </h1>
-      </div>
+    <div className="flex items-center gap-2.5">
+      {renderPrimaryAction()}
 
-      {/* Hành động bên phải: Nút tạo mới pill + [ List | Grid ] Switch */}
-      <div className="flex items-center gap-2.5">
-        {renderPrimaryAction()}
-
-        <ViewModeSwitch
-          label="Chế độ hiển thị bộ tiêu chí"
-          value={viewMode}
-          onChange={onViewModeChange}
-          className="hidden sm:flex"
-        />
-      </div>
+      <ViewModeSwitch
+        label="Chế độ hiển thị bộ tiêu chí"
+        value={viewMode}
+        onChange={onViewModeChange}
+        className="hidden sm:flex"
+      />
     </div>
   );
 }

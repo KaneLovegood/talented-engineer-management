@@ -153,16 +153,8 @@ export function ScoringCriteriaManagerList({
       className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-white pt-18 pb-4 text-slate-900 sm:pt-20 sm:pb-6 lg:pb-6 dark:bg-neutral-950 dark:text-neutral-100"
       containerClassName="flex min-h-0 flex-1 flex-col gap-4 space-y-0 pt-0"
     >
-      <div className="shrink-0 space-y-4">
-        <ScoringCriteriaPageHeader
-          canCreate={canCreate}
-          canManageSystemTemplates={canManageSystemTemplates}
-          onCreate={() => onCreate()}
-          onCreateSystemTemplate={onCreateSystemTemplate}
-          onViewModeChange={vm.setViewMode}
-          viewMode={vm.viewMode}
-        />
-
+      <div className="shrink-0">
+        {/* Thanh bộ lọc & nút thao tác cùng hàng để tổng thể trang gọn và nhích lên trên */}
         <ScoringCriteriaFilterBar
           topNav={topNav}
           isFilterActive={vm.isFilterActive}
@@ -173,6 +165,16 @@ export function ScoringCriteriaManagerList({
             vm.setPage(1);
           }}
           filters={filterDropdowns}
+          actions={
+            <ScoringCriteriaPageHeader
+              canCreate={canCreate}
+              canManageSystemTemplates={canManageSystemTemplates}
+              onCreate={() => onCreate()}
+              onCreateSystemTemplate={onCreateSystemTemplate}
+              onViewModeChange={vm.setViewMode}
+              viewMode={vm.viewMode}
+            />
+          }
         />
       </div>
 

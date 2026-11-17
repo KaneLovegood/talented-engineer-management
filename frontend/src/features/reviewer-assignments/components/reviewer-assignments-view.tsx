@@ -226,8 +226,8 @@ function ReviewerAssignmentsContent() {
                     onClick={() => setStatusFilter('ALL')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                       statusFilter === 'ALL'
-                        ? 'bg-accent text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-accent text-accent-on shadow-xs'
+                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
                     }`}
                   >
                     <span>Tất cả</span>
@@ -238,13 +238,13 @@ function ReviewerAssignmentsContent() {
                     onClick={() => setStatusFilter('Chờ phân công')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                       statusFilter === 'Chờ phân công'
-                        ? 'bg-accent text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-accent text-accent-on shadow-xs'
+                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
                     }`}
                   >
                     <span
                       className={`size-1.5 rounded-full ${
-                        statusFilter === 'Chờ phân công' ? 'bg-white' : 'bg-amber-500'
+                        statusFilter === 'Chờ phân công' ? 'bg-accent-on' : 'bg-amber-500'
                       }`}
                     />
                     <span>Chờ phân công</span>
@@ -255,13 +255,13 @@ function ReviewerAssignmentsContent() {
                     onClick={() => setStatusFilter('Đang đánh giá')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                       statusFilter === 'Đang đánh giá'
-                        ? 'bg-accent text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-accent text-accent-on shadow-xs'
+                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
                     }`}
                   >
                     <span
                       className={`size-1.5 rounded-full ${
-                        statusFilter === 'Đang đánh giá' ? 'bg-white' : 'bg-blue-500'
+                        statusFilter === 'Đang đánh giá' ? 'bg-accent-on' : 'bg-blue-500'
                       }`}
                     />
                     <span>Đang đánh giá</span>

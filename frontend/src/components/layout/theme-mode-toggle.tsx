@@ -1,7 +1,8 @@
 'use client';
 
+import { QueryClientContext } from '@tanstack/react-query';
 import { Moon, Sun } from 'lucide-react';
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useRef, useSyncExternalStore } from 'react';
 
 import {
   publishUserAppearance,
@@ -18,8 +19,11 @@ import {
 import {
   applyAppearanceTheme,
   DEFAULT_APPEARANCE_THEME,
+  normalizeAppearanceTheme,
 } from '@/features/system-config/lib/appearance-theme';
 import type { AppearanceTheme } from '@/features/system-config/types/appearance-theme.types';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
@@ -62,7 +66,10 @@ function getServerThemeSnapshot(): PaletteMode {
   return 'light';
 }
 
-function getCurrentTheme(userId?: string): AppearanceTheme {
+function getCurrentTheme(
+  userId?: string,
+  cachedAppearance?: AppearanceTheme | null,
+): AppearanceTheme {
   if (typeof window === 'undefined') {
     return DEFAULT_APPEARANCE_THEME;
   }
@@ -72,6 +79,9 @@ function getCurrentTheme(userId?: string): AppearanceTheme {
       return personal;
     }
   }
+  if (cachedAppearance) {
+    return normalizeAppearanceTheme(cachedAppearance);
+  }
   return DEFAULT_APPEARANCE_THEME;
 }
 
@@ -80,6 +90,8 @@ interface ThemeModeToggleProps {
 }
 
 export function ThemeModeToggle({ className }: ThemeModeToggleProps) {
+  const queryClient = useContext(QueryClientContext);
+  const toggleSequenceRef = useRef(0);
   const currentMode = useSyncExternalStore(
     subscribeThemeMode,
     getThemeSnapshot,
@@ -90,8 +102,15 @@ export function ThemeModeToggle({ className }: ThemeModeToggleProps) {
 
   const handleToggle = useCallback(() => {
     const targetMode: PaletteMode = currentMode === 'dark' ? 'light' : 'dark';
+    const cachedQuery =
+      userId && queryClient
+        ? queryClient.getQueryData<{ appearance: AppearanceTheme | null }>([
+            'user-appearance',
+            userId,
+          ])
+        : undefined;
 
-    const baseTheme = getCurrentTheme(userId);
+    const baseTheme = getCurrentTheme(userId, cachedQuery?.appearance);
     const activePresetId = detectActivePresetId(baseTheme, currentMode);
     const isCustom = activePresetId === null;
 
@@ -104,10 +123,35 @@ export function ThemeModeToggle({ className }: ThemeModeToggleProps) {
 
     // Lưu trữ cấu hình cho tài khoản
     if (userId) {
+      const requestSeq = ++toggleSequenceRef.current;
+      if (queryClient) {
+        void queryClient.cancelQueries({ queryKey: ['user-appearance', userId] });
+        queryClient.setQueryData(['user-appearance', userId], { appearance: nextTheme });
+      }
       publishUserAppearance(userId, nextTheme);
-      void updateMyAppearance(nextTheme).catch(() => {
-        // Bỏ qua lỗi mạng nền
-      });
+      void updateMyAppearance(nextTheme)
+        .then((saved) => {
+          const session = useAuthSessionStore.getState();
+          if (
+            requestSeq !== toggleSequenceRef.current ||
+            session.status !== 'authenticated' ||
+            session.user?.id !== userId
+          ) {
+            return;
+          }
+          const normalized = saved.appearance ? normalizeAppearanceTheme(saved.appearance) : null;
+          if (queryClient) {
+            queryClient.setQueryData(['user-appearance', userId], { appearance: normalized });
+          }
+          if (normalized) {
+            publishUserAppearance(userId, normalized);
+          }
+        })
+        .catch((error) => {
+          if (requestSeq === toggleSequenceRef.current) {
+            toast.error(getApiErrorMessage(error));
+          }
+        });
     } else {
       try {
         const cached = localStorage.getItem('kstn_system_config_v1');
@@ -120,7 +164,7 @@ export function ThemeModeToggle({ className }: ThemeModeToggleProps) {
         // Bỏ qua lỗi ghi localStorage
       }
     }
-  }, [currentMode, userId]);
+  }, [currentMode, queryClient, userId]);
 
   return (
     <button

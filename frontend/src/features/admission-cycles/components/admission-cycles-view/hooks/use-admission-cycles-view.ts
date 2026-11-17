@@ -63,7 +63,8 @@ export function useAdmissionCyclesView() {
       type: parseAsString.withDefault('ALL'),
     });
 
-  const [limit, setLimit] = useState(ITEMS_PER_PAGE);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(ITEMS_PER_PAGE);
 
   const programsQuery = useQuery({
     ...programsQueryOptions(),
@@ -87,8 +88,9 @@ export function useAdmissionCyclesView() {
     paginatedAdmissionCyclesQueryOptions(
       {
         cohort: cohort === 'ALL' ? undefined : cohort,
-        limit,
-        page: 1,
+        intakePaused: tab === 'paused' ? true : tab === 'in_progress' ? false : undefined,
+        limit: pageSize,
+        page,
         programId: programId === 'ALL' ? undefined : programId,
         q: searchQuery.trim() || undefined,
         status: queryStatus,
@@ -102,29 +104,15 @@ export function useAdmissionCyclesView() {
   const programMap = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
 
   const rawCycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
-  const cycles = useMemo(() => {
-    if (tab === 'paused') {
-      return rawCycles.filter((c) => Boolean(c.intakePaused));
-    }
-    if (tab === 'in_progress') {
-      return rawCycles.filter((c) => !c.intakePaused);
-    }
-    return rawCycles;
-  }, [rawCycles, tab]);
+  const cycles = rawCycles;
 
   const totalCount = cyclesQuery.data?.pagination?.total ?? cycles.length;
   const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
-  const hasMore =
-    (cyclesQuery.data?.pagination?.hasNextPage ?? false) || cycles.length < totalCount;
-  const canCollapse = limit > ITEMS_PER_PAGE && cycles.length > ITEMS_PER_PAGE;
-  const isFetchingMore = cyclesQuery.isFetching && !cyclesQuery.isPending;
+  const visiblePageSize = totalCount <= 5 ? 5 : pageSize;
 
-  const handleLoadMore = () => {
-    setLimit((prev) => prev + ITEMS_PER_PAGE);
-  };
-
-  const handleCollapse = () => {
-    setLimit(ITEMS_PER_PAGE);
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
   };
 
   const cohortOptions = useMemo(() => {
@@ -149,8 +137,25 @@ export function useAdmissionCyclesView() {
   }, [programs, rawCycles]);
 
   useEffect(() => {
-    setLimit(ITEMS_PER_PAGE);
+    setPage(1);
   }, [searchQuery, cohort, programId, tab, selectedType]);
+
+  useEffect(() => {
+    if (
+      cyclesQuery.isSuccess &&
+      !cyclesQuery.isFetching &&
+      !cyclesQuery.isPlaceholderData &&
+      page > Math.max(1, totalPages)
+    ) {
+      setPage(Math.max(1, totalPages));
+    }
+  }, [
+    page,
+    totalPages,
+    cyclesQuery.isSuccess,
+    cyclesQuery.isFetching,
+    cyclesQuery.isPlaceholderData,
+  ]);
 
   const isFilterActive =
     Boolean(searchQuery.trim()) ||
@@ -160,7 +165,7 @@ export function useAdmissionCyclesView() {
     tab !== 'all';
 
   const handleResetFilters = () => {
-    setLimit(ITEMS_PER_PAGE);
+    setPage(1);
     void setFilters({
       cohort: null,
       programId: null,
@@ -296,7 +301,6 @@ export function useAdmissionCyclesView() {
   const isLoading = cyclesQuery.isPending || programsQuery.isPending;
 
   return {
-    canCollapse,
     canCreatePermission: hasCreatePermission,
     canDeletePermission: hasDeletePermission,
     canUpdatePermission: hasUpdatePermission,
@@ -308,22 +312,19 @@ export function useAdmissionCyclesView() {
     deleteMutation,
     endSummaryQuery,
     error,
-    handleCollapse,
-    handleLoadMore,
+    handlePageSizeChange,
     handleResetFilters,
     handleSort,
     hasDeletePermission,
-    hasMore,
     hasReadPermission,
     intakePausedMutation,
     isBusy,
     isDeleteModalOpen,
     isFetching: cyclesQuery.isFetching,
-    isFetchingMore,
     isFilterActive,
     isLoading,
     isSystemAdmin,
-    limit,
+    page,
     programId,
     programMap,
     programs,
@@ -333,6 +334,7 @@ export function useAdmissionCyclesView() {
     setDeleteAdminReason,
     setFilters,
     setIsDeleteModalOpen,
+    setPage,
     setStatusTargetModal,
     setTargetCycle,
     setViewMode,
@@ -345,6 +347,7 @@ export function useAdmissionCyclesView() {
     totalCount,
     totalPages,
     viewMode,
+    visiblePageSize,
   };
 }
 

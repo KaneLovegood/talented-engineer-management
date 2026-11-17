@@ -119,14 +119,14 @@ export function ClassEditModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-[28px] bg-white p-6 shadow-2xl"
+        className="animate-in zoom-in-95 border-line bg-surface w-full max-w-md space-y-4 rounded-[28px] border p-6 shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h3 className="text-base font-bold text-slate-900">Chỉnh sửa lớp KSTN</h3>
+        <div className="border-line flex items-center justify-between border-b pb-3">
+          <h3 className="text-fg text-base font-bold">Chỉnh sửa lớp KSTN</h3>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100"
+            className="text-fg-muted hover:bg-surface-2 dark:hover:bg-surface-3 grid size-8 place-items-center rounded-full transition-colors"
           >
             <X className="size-4" />
           </button>
@@ -134,7 +134,7 @@ export function ClassEditModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 uppercase">
+            <label className="text-fg-muted block text-xs font-semibold uppercase">
               Mã lớp <span className="text-rose-600">*</span>
             </label>
             <input
@@ -143,7 +143,7 @@ export function ClassEditModal({
               value={editClassCode}
               onChange={(e) => setEditClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
               placeholder="VD: DHKTPM21AKSTN"
-              className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 uppercase focus:border-2 focus:border-[#0B57D0] focus:outline-none"
+              className="border-line-strong bg-surface text-fg focus:border-drive-blue mt-1 h-11 w-full rounded-xl border px-3.5 font-mono text-sm uppercase focus:border-2 focus:outline-none"
             />
             {suggested && suggested !== trimmedCode && (
               <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
@@ -151,25 +151,25 @@ export function ClassEditModal({
                   <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
                   <span>
                     Gợi ý theo khóa {targetCohort}:{' '}
-                    <strong className="font-mono font-semibold text-slate-900">{suggested}</strong>
+                    <strong className="text-fg font-mono font-semibold">{suggested}</strong>
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setEditClassCode(suggested)}
-                  className="shrink-0 rounded-full bg-[#D3E3FD] px-2.5 py-0.5 text-[11px] font-semibold text-[#041E49] hover:bg-[#C2E7FF]"
+                  className="bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container-hover shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors"
                 >
                   Áp dụng
                 </button>
               </div>
             )}
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="text-fg-subtle mt-1 text-[11px]">
               Mã lớp là định danh duy nhất của lớp học.
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 uppercase">
+            <label className="text-fg-muted block text-xs font-semibold uppercase">
               Sĩ số tối đa <span className="text-rose-600">*</span>
             </label>
             <input
@@ -181,13 +181,13 @@ export function ClassEditModal({
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
               placeholder="Ví dụ: 20"
-              className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm font-medium text-slate-900 focus:border-2 focus:border-[#0B57D0] focus:outline-none"
+              className="border-line-strong bg-surface text-fg focus:border-drive-blue mt-1 h-11 w-full rounded-xl border px-3.5 text-sm font-medium focus:border-2 focus:outline-none"
             />
           </div>
 
           {isSystemAdmin && (
             <div>
-              <label className="block text-xs font-semibold text-slate-600 uppercase">
+              <label className="text-fg-muted block text-xs font-semibold uppercase">
                 Lý do thực hiện (Admin bắt buộc) <span className="text-rose-600">*</span>
               </label>
               <input
@@ -196,7 +196,7 @@ export function ClassEditModal({
                 value={adminReason}
                 onChange={(e) => setAdminReason(e.target.value)}
                 placeholder="Nhập lý do sửa lớp..."
-                className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-xs text-slate-900 focus:border-2 focus:border-[#0B57D0] focus:outline-none"
+                className="border-line-strong bg-surface text-fg focus:border-drive-blue mt-1 h-11 w-full rounded-xl border px-3.5 text-xs focus:border-2 focus:outline-none"
               />
             </div>
           )}
@@ -207,14 +207,14 @@ export function ClassEditModal({
               variant="outline"
               onClick={onClose}
               disabled={updateClassMutation.isPending}
-              className="h-10 rounded-full border-slate-300 px-5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="border-line-strong bg-drive-surface text-fg hover:bg-surface-2 dark:hover:bg-surface-3 h-10 rounded-full px-5 text-sm font-medium"
             >
               Hủy
             </Button>
             <Button
               type="submit"
               disabled={updateClassMutation.isPending}
-              className="h-10 rounded-full bg-[#0B57D0] px-6 text-sm font-semibold text-white shadow-xs hover:bg-[#0842A0]"
+              className="bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover h-10 rounded-full px-6 text-sm font-semibold shadow-xs"
             >
               {updateClassMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>

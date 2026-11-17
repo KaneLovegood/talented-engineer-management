@@ -212,19 +212,19 @@ export function ProgramClassesView({
 
   if (classes.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
-        <div className="text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 shadow-2xs">
+      <div className="border-line-strong/80 bg-drive-surface/70 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12">
+        <div className="bg-drive-blue-container text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl shadow-2xs">
           <Users className="size-7" />
         </div>
-        <p className="text-base font-bold text-slate-900">Chưa có lớp nào trong chương trình</p>
-        <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
+        <p className="text-fg text-base font-bold">Chưa có lớp nào trong chương trình</p>
+        <p className="text-fg-muted mt-1 max-w-md text-xs leading-relaxed sm:text-sm">
           Tạo các lớp học KSTN để phân bổ sinh viên trúng tuyển và quản lý sĩ số theo từng khóa.
         </p>
         {canManageClasses && (
           <button
             type="button"
             onClick={onOpenAddClass}
-            className="bg-drive-blue hover:bg-drive-blue-hover mt-4 flex h-9 items-center gap-1.5 rounded-full px-4.5 text-xs font-semibold text-white shadow-xs transition-colors"
+            className="bg-drive-blue hover:bg-drive-blue-hover text-drive-blue-on mt-4 flex h-9 items-center gap-1.5 rounded-full px-4.5 text-xs font-semibold shadow-xs transition-colors"
           >
             <Plus className="size-4" /> Tạo lớp học mới
           </button>
@@ -286,7 +286,7 @@ export function ProgramClassesView({
                       >
                         <Lightbulb className="size-3.5" />
                       </button>
-                      <div className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 flex min-w-[220px] items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 opacity-0 shadow-lg group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
+                      <div className="border-line bg-surface text-fg pointer-events-none absolute bottom-full left-0 z-30 mb-2 flex min-w-[220px] items-center justify-between gap-2 rounded-2xl border p-2.5 text-xs opacity-0 shadow-lg group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
                         <span className="truncate">
                           Gợi ý: <strong>{clsMismatch.suggestedCode}</strong>
                         </span>

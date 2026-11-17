@@ -264,15 +264,15 @@ export function NotificationsListView() {
                 className={cn(
                   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
                   filterTab === 'ALL'
-                    ? 'bg-accent text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100',
+                    ? 'bg-accent text-accent-on shadow-xs'
+                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
                 )}
               >
                 <span>Tất cả</span>
                 <span
                   className={cn(
                     'py-0.2 rounded-full px-1.5 text-[10px] font-bold',
-                    filterTab === 'ALL' ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700',
+                    filterTab === 'ALL' ? 'bg-accent-on/15 text-accent-on' : 'bg-surface-3 text-fg',
                   )}
                 >
                   {notifications.length}
@@ -285,8 +285,8 @@ export function NotificationsListView() {
                 className={cn(
                   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
                   filterTab === 'UNREAD'
-                    ? 'bg-accent text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100',
+                    ? 'bg-accent text-accent-on shadow-xs'
+                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
                 )}
               >
                 <span>Chưa đọc</span>
@@ -295,7 +295,7 @@ export function NotificationsListView() {
                     className={cn(
                       'py-0.2 rounded-full px-1.5 text-[10px] font-bold',
                       filterTab === 'UNREAD'
-                        ? 'bg-white/25 text-white'
+                        ? 'bg-accent-on/15 text-accent-on'
                         : 'bg-rose-100 text-rose-700',
                     )}
                   >
@@ -310,15 +310,17 @@ export function NotificationsListView() {
                 className={cn(
                   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
                   filterTab === 'READ'
-                    ? 'bg-accent text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100',
+                    ? 'bg-accent text-accent-on shadow-xs'
+                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
                 )}
               >
                 <span>Đã đọc</span>
                 <span
                   className={cn(
                     'py-0.2 rounded-full px-1.5 text-[10px] font-bold',
-                    filterTab === 'READ' ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700',
+                    filterTab === 'READ'
+                      ? 'bg-accent-on/15 text-accent-on'
+                      : 'bg-surface-3 text-fg',
                   )}
                 >
                   {readCount}

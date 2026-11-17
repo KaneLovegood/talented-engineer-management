@@ -127,12 +127,12 @@ export function ProgramCreateClassesSection({
       </div>
 
       {effectiveClasses.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-white/70 p-8 text-center sm:p-12">
-          <div className="text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl bg-blue-50 shadow-2xs">
+        <div className="border-line-strong/80 bg-drive-surface/70 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12">
+          <div className="bg-drive-blue-container text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl shadow-2xs">
             <Users className="size-7" />
           </div>
-          <p className="text-base font-bold text-slate-900">Chưa có lớp nào</p>
-          <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
+          <p className="text-fg text-base font-bold">Chưa có lớp nào</p>
+          <p className="text-fg-muted mt-1 max-w-md text-xs leading-relaxed sm:text-sm">
             Nhấn nút &ldquo;Thêm lớp&rdquo; ở góc trên để tạo lớp học KSTN mới cho chương trình.
           </p>
         </div>
@@ -232,7 +232,7 @@ export function ProgramCreateClassesSection({
                         >
                           <Lightbulb className="size-3.5" />
                         </button>
-                        <div className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 flex min-w-[220px] items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 opacity-0 shadow-lg group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
+                        <div className="border-line bg-surface text-fg pointer-events-none absolute bottom-full left-0 z-30 mb-2 flex min-w-[220px] items-center justify-between gap-2 rounded-2xl border p-2.5 text-xs opacity-0 shadow-lg group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
                           <span className="truncate">
                             Gợi ý: <strong>{suggestedClassCodes[index]}</strong>
                           </span>
@@ -427,7 +427,7 @@ export function ProgramCreateClassesSection({
                       <button
                         type="button"
                         onClick={() => setTempClassCode(suggestedClassCodes[editingClassIndex])}
-                        className="shrink-0 rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                        className="bg-surface shrink-0 rounded-full border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/60"
                       >
                         Áp dụng
                       </button>

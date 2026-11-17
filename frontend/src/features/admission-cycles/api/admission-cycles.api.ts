@@ -64,6 +64,7 @@ export async function listAdmissionCycles(
     await apiClient.get<AdmissionCycle[]>('/program-cycles', {
       params: {
         cohort: params.cohort,
+        intakePaused: params.intakePaused,
         programId: params.programId,
         status: params.status,
         type: params.type,
@@ -79,6 +80,7 @@ export async function listPaginatedAdmissionCycles(
     await apiClient.get<PaginatedAdmissionCyclesResponse>('/program-cycles', {
       params: {
         cohort: params.cohort,
+        intakePaused: params.intakePaused,
         limit: params.limit ?? 20,
         page: params.page ?? 1,
         programId: params.programId,

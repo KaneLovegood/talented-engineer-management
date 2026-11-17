@@ -11,11 +11,12 @@ const buttonVariants = cva(
         'drive-primary':
           'text-accent-on border-(--theme-button-border) bg-(--theme-button-bg) shadow-2xs hover:bg-(--theme-button-hover)',
         'drive-outline':
-          'border-slate-300/80 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-100/80 hover:text-slate-900',
+          'border-line-strong bg-drive-surface text-fg hover:bg-surface-2 hover:text-fg dark:hover:bg-surface-3 shadow-2xs transition-colors',
         'drive-outline-accent':
           'text-accent hover:text-accent-strong hover:bg-accent-soft hover:border-accent/40 dark:bg-drive-surface dark:hover:bg-drive-card active:bg-accent-soft/80 border-slate-300/80 bg-white shadow-2xs transition-all hover:shadow-xs',
         'drive-tonal': 'bg-accent-soft text-accent hover:bg-accent-soft/80 shadow-2xs',
-        'drive-ghost': 'hover:text-accent text-slate-400 hover:bg-slate-100',
+        'drive-ghost':
+          'text-fg-subtle hover:bg-surface-2 hover:text-accent dark:hover:bg-surface-3',
         default:
           'bg-primary text-primary-foreground border-(--theme-button-border) hover:bg-(--theme-button-hover)',
         navy: 'text-accent-on border-(--theme-button-border) bg-(--theme-button-bg) hover:bg-(--theme-button-hover)',

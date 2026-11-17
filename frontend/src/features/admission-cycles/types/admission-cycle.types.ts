@@ -150,6 +150,7 @@ export interface PaginatedAdmissionCyclesResponse {
 
 export interface ListAdmissionCyclesParams {
   cohort?: string;
+  intakePaused?: boolean;
   limit?: number;
   page?: number;
   programId?: string;
