@@ -49,6 +49,8 @@ These are search starting points, not guaranteed one-to-one module boundaries. S
 
 ## Verification entry points
 
+- Chat: `backend/src/chat/` owns participant-only history, idempotent sends, enrollment/coordinator scope and SSE; `frontend/src/features/chat/` integrates the header and companion drawer. Contract and local integration checks: `docs/handoffs/2026-11-17-realtime-chat.md`.
+
 - Personal workspace: `/api/user-workspace` is available to every authenticated role; each personal resource is scoped to the current user. Calendar merges cycle milestones and personal events; contacts merges an allowlisted staff directory and personal contacts. Source contracts and frontend handoff: `docs/handoffs/2026-11-16-companion-panel-backend.md`. Quotas use internal bounded slots plus per-user unique indexes in the four workspace collections.
 
 - Shared Drive UI: `frontend/src/components/ui/README.md` documents Button variants, surfaces, metadata tiles, breadcrumb, copy and view-mode controls; `frontend/src/stories/DriveComponents.stories.tsx` provides interactive examples. Color values live in `frontend/src/app/globals.css`.

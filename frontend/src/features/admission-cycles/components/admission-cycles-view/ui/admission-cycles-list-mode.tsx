@@ -63,73 +63,80 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
   };
 
   return (
-    <div
-      className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl sm:flex"
-      role="table"
-      aria-label="Danh sách đợt xét tuyển"
-    >
+    <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl sm:flex">
       <div className="min-h-0 w-full flex-1 overflow-x-auto overflow-y-auto overscroll-contain">
-        <div className="min-w-[900px]">
-          {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng (table-header-brand) */}
-          <div
-            role="row"
-            className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_140px_160px_130px] items-center gap-3 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
-          >
-            <div role="columnheader">
-              <button
-                type="button"
-                onClick={() => handleSort('name')}
-                title={getSortTooltip('name', 'tên đợt', sortField, sortDirection)}
-                className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
-              >
-                <span>Tên đợt</span>
-                {renderSortIndicator('name')}
-              </button>
-            </div>
+        <table
+          aria-label="Danh sách đợt xét tuyển"
+          className="w-full min-w-[900px] table-fixed border-collapse text-left"
+        >
+          <colgroup>
+            <col style={{ width: '38%' }} />
+            <col style={{ width: '24%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '10%' }} />
+          </colgroup>
+          <thead className="sticky top-0 z-10">
+            {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng (table-header-brand) */}
+            <tr
+              role="row"
+              className="table-header-brand border-b text-xs font-semibold select-none sm:px-5 sm:text-sm [&>th]:px-4 [&>th]:py-3"
+            >
+              <th role="columnheader">
+                <button
+                  type="button"
+                  onClick={() => handleSort('name')}
+                  title={getSortTooltip('name', 'tên đợt', sortField, sortDirection)}
+                  className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                >
+                  <span>Tên đợt</span>
+                  {renderSortIndicator('name')}
+                </button>
+              </th>
 
-            <div role="columnheader">
-              <button
-                type="button"
-                onClick={() => handleSort('code')}
-                title={getSortTooltip('code', 'mã chương trình', sortField, sortDirection)}
-                className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
-              >
-                <span>Chương trình</span>
-                {renderSortIndicator('code')}
-              </button>
-            </div>
+              <th role="columnheader">
+                <button
+                  type="button"
+                  onClick={() => handleSort('code')}
+                  title={getSortTooltip('code', 'mã chương trình', sortField, sortDirection)}
+                  className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                >
+                  <span>Chương trình</span>
+                  {renderSortIndicator('code')}
+                </button>
+              </th>
 
-            <div role="columnheader">
-              <button
-                type="button"
-                onClick={() => handleSort('type')}
-                title={getSortTooltip('type', 'loại đợt', sortField, sortDirection)}
-                className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
-              >
-                <span>Loại đợt</span>
-                {renderSortIndicator('type')}
-              </button>
-            </div>
+              <th role="columnheader">
+                <button
+                  type="button"
+                  onClick={() => handleSort('type')}
+                  title={getSortTooltip('type', 'loại đợt', sortField, sortDirection)}
+                  className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                >
+                  <span>Loại đợt</span>
+                  {renderSortIndicator('type')}
+                </button>
+              </th>
 
-            <div role="columnheader">
-              <button
-                type="button"
-                onClick={() => handleSort('deadline')}
-                title={getSortTooltip('deadline', 'hạn nhận hồ sơ', sortField, sortDirection)}
-                className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
-              >
-                <span>Hạn nhận hồ sơ</span>
-                {renderSortIndicator('deadline')}
-              </button>
-            </div>
+              <th role="columnheader">
+                <button
+                  type="button"
+                  onClick={() => handleSort('deadline')}
+                  title={getSortTooltip('deadline', 'hạn nhận hồ sơ', sortField, sortDirection)}
+                  className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                >
+                  <span>Hạn nhận hồ sơ</span>
+                  {renderSortIndicator('deadline')}
+                </button>
+              </th>
 
-            <div role="columnheader" className="flex items-center justify-end pr-1">
-              <span>Thao tác</span>
-            </div>
-          </div>
-
+              <th role="columnheader" className="text-right">
+                <span>Thao tác</span>
+              </th>
+            </tr>
+          </thead>
           {/* Danh sách hàng dữ liệu với hover phẳng chuẩn Google Drive */}
-          <div className="w-full">
+          <tbody>
             {cycles.map((cycle) => {
               const program = programMap.get(cycle.programId);
               const isSupplementary = cycle.roundNumber > 1;
@@ -151,7 +158,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
               const deadlineDate = deadlineParts[1];
 
               return (
-                <div
+                <tr
                   key={cycle.id}
                   role="row"
                   tabIndex={0}
@@ -189,10 +196,10 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                       router.push(detailHref);
                     }
                   }}
-                  className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_140px_160px_130px] items-center gap-3 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                  className="group cursor-pointer border-b border-slate-200 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70 [&>td]:px-4 [&>td]:py-3 [&>td]:align-middle"
                 >
                   {/* Cột 1: Tên đợt xét tuyển kèm chấm trạng thái */}
-                  <div role="cell" className="min-w-0 pr-2">
+                  <td role="cell" className="min-w-0 pr-2">
                     <div className="flex items-start gap-2">
                       <div className="pt-1.5">
                         <SimpleTooltip content={statusMeta.label}>
@@ -214,10 +221,10 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </td>
 
                   {/* Cột 2: Chương trình & mã */}
-                  <div role="cell" className="min-w-0">
+                  <td role="cell" className="min-w-0">
                     <SimpleTooltip
                       side="top"
                       align="start"
@@ -258,10 +265,10 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                         )}
                       </div>
                     </SimpleTooltip>
-                  </div>
+                  </td>
 
                   {/* Cột 3: Loại đợt & vòng */}
-                  <div role="cell" className="min-w-0">
+                  <td role="cell" className="min-w-0">
                     <SimpleTooltip
                       side="top"
                       align="start"
@@ -276,10 +283,10 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                         </div>
                       </div>
                     </SimpleTooltip>
-                  </div>
+                  </td>
 
                   {/* Cột 4: Hạn nhận hồ sơ */}
-                  <div role="cell" className="min-w-0">
+                  <td role="cell" className="min-w-0">
                     <SimpleTooltip
                       side="top"
                       align="start"
@@ -296,10 +303,10 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                         )}
                       </div>
                     </SimpleTooltip>
-                  </div>
+                  </td>
 
                   {/* Cột 6: Thao tác - Nút 3 chấm luôn hiện, nút thao tác nhanh hiện khi hover */}
-                  <div role="cell" className="flex items-center justify-end pr-1">
+                  <td role="cell" className="flex items-center justify-end pr-1">
                     <div className="flex shrink-0 items-center gap-0.5">
                       <div
                         className={`flex items-center gap-0.5 transition-opacity duration-150 ${
@@ -405,12 +412,12 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                         vm={vm}
                       />
                     </div>
-                  </div>
-                </div>
+                  </td>
+                </tr>
               );
             })}
-          </div>
-        </div>
+          </tbody>
+        </table>
       </div>
     </div>
   );
