@@ -101,14 +101,7 @@
   }
 }
 
-/* Chrome elements transition smoothly when modals / popups open or close */
-[data-appearance-header],
-[data-appearance-sidebar],
-[data-appearance-companion] {
-  transition: opacity 150ms ease-in-out;
-}
-
-/* Elevate main stacking context above header (z-40) and sidebar (z-30) when any modal / popup / overlay is open */
+/* Elevate main stacking context above header (z-40) and sidebar (z-30) when any modal / popup / overlay is open inside main */
 .dashboard-page-shell main:has([role='dialog']),
 .dashboard-page-shell main:has([aria-modal='true']),
 .dashboard-page-shell main:has(.fixed.inset-0:not([aria-hidden='true'])) {
@@ -123,35 +116,6 @@
     position: fixed;
     z-index: 60;
   }
-}
-
-/* Hide header, sidebar / navbar, and companion rail when any modal / popup / dialog is open (in-tree or via portal) */
-body:has([role='dialog']:not([data-appearance-companion])) [data-appearance-header],
-body:has([aria-modal='true']:not([data-appearance-companion])) [data-appearance-header],
-body:has(
-    .fixed.inset-0:not([aria-hidden='true']):not([data-appearance-header]):not(
-        [data-appearance-sidebar]
-      ):not([data-appearance-companion])
-  )
-  [data-appearance-header],
-body:has([role='dialog']:not([data-appearance-companion])) [data-appearance-sidebar],
-body:has([aria-modal='true']:not([data-appearance-companion])) [data-appearance-sidebar],
-body:has(
-    .fixed.inset-0:not([aria-hidden='true']):not([data-appearance-header]):not(
-        [data-appearance-sidebar]
-      ):not([data-appearance-companion])
-  )
-  [data-appearance-sidebar],
-body:has([role='dialog']:not([data-appearance-companion])) [data-appearance-companion],
-body:has([aria-modal='true']:not([data-appearance-companion])) [data-appearance-companion],
-body:has(
-    .fixed.inset-0:not([aria-hidden='true']):not([data-appearance-header]):not(
-        [data-appearance-sidebar]
-      ):not([data-appearance-companion])
-  )
-  [data-appearance-companion] {
-  opacity: 0 !important;
-  pointer-events: none !important;
 }
 
 [data-appearance-sheet-frame] {
