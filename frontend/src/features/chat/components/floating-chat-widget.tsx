@@ -22,23 +22,38 @@ import type { ChatPeer } from '../types';
 import { useChatContacts, useChatThread, useConversations } from '../use-chat';
 
 export function FloatingChatWidget() {
-  const { isOpen, isMinimized, peer, closeChat, toggleMinimize, setPeer } = useChatStore();
+  const { isOpen, isMinimized, peer, closeChat, minimizeChat, openChat, setPeer } = useChatStore();
   const { data: conversations = [] } = useConversations();
   const unreadTotal = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
-  // If not open at all, show the floating FAB if unread messages exist
-  if (!isOpen) {
-    if (unreadTotal === 0) {
-      return null;
-    }
+  // Target conversation to open: prioritize the one with unread messages, then current peer, then most recent
+  const latestUnreadConversation = conversations.find((c) => c.unreadCount > 0);
+  const targetPeer = latestUnreadConversation?.peer ?? peer ?? conversations[0]?.peer ?? null;
 
+  const handleOpenChat = () => {
+    openChat(targetPeer);
+  };
+
+  // If not open at all, show the floating FAB (with unread badge if any)
+  if (!isOpen) {
     return (
       <div className="fixed right-18 bottom-5 z-40 hidden sm:block">
-        <SimpleTooltip content="Mở tin nhắn" side="left">
+        <SimpleTooltip
+          content={
+            latestUnreadConversation
+              ? `Tin nhắn từ ${latestUnreadConversation.peer.name}`
+              : 'Mở tin nhắn'
+          }
+          side="left"
+        >
           <button
             type="button"
-            onClick={toggleMinimize}
-            aria-label={unreadTotal > 0 ? `Mở tin nhắn (${unreadTotal} chưa đọc)` : 'Mở tin nhắn'}
+            onClick={handleOpenChat}
+            aria-label={
+              unreadTotal > 0
+                ? `Mở tin nhắn ${latestUnreadConversation ? `từ ${latestUnreadConversation.peer.name}` : ''} (${unreadTotal} chưa đọc)`
+                : 'Mở tin nhắn'
+            }
             className="group relative flex size-12 cursor-pointer items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-800 shadow-xl transition-all hover:scale-105 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
             <SquarePen className="size-5 transition-transform group-hover:scale-110" />
@@ -52,6 +67,14 @@ export function FloatingChatWidget() {
       </div>
     );
   }
+
+  const handleHeaderClick = () => {
+    if (isMinimized) {
+      openChat(targetPeer);
+    } else {
+      minimizeChat();
+    }
+  };
 
   return (
     <div
@@ -67,11 +90,11 @@ export function FloatingChatWidget() {
       <div
         role="button"
         tabIndex={0}
-        onClick={toggleMinimize}
+        onClick={handleHeaderClick}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            toggleMinimize();
+            handleHeaderClick();
           }
         }}
         aria-label={isMinimized ? 'Mở rộng cửa sổ tin nhắn' : 'Thu nhỏ cửa sổ tin nhắn'}
@@ -81,11 +104,14 @@ export function FloatingChatWidget() {
           {peer ? (
             <>
               <div
-                className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarBgClass(
+                className={`relative flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarBgClass(
                   peer.name,
                 )}`}
               >
                 {getAvatarInitial(peer.name)}
+                {unreadTotal > 0 && isMinimized && (
+                  <span className="bg-danger absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-white dark:ring-slate-900" />
+                )}
               </div>
               <div className="min-w-0">
                 <h3 className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -102,7 +128,7 @@ export function FloatingChatWidget() {
           <SimpleTooltip content={isMinimized ? 'Mở rộng' : 'Thu nhỏ'} side="bottom">
             <button
               type="button"
-              onClick={toggleMinimize}
+              onClick={handleHeaderClick}
               aria-label={isMinimized ? 'Mở rộng cửa sổ tin nhắn' : 'Thu nhỏ cửa sổ tin nhắn'}
               className="grid size-7 cursor-pointer place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
