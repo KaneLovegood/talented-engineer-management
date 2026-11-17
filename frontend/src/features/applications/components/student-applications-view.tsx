@@ -201,7 +201,7 @@ export function StudentApplicationsView() {
               render={<Link href="/dashboard/cycles" />}
               title="Nộp hồ sơ xét tuyển mới"
               aria-label="Nộp hồ sơ xét tuyển mới"
-              className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold text-white shadow-xs transition-all active:scale-95 sm:h-9 sm:rounded-lg sm:px-3.5 sm:active:scale-[0.98]"
+              className="bg-accent hover:bg-accent-strong text-accent-on flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold shadow-xs transition-all active:scale-95 sm:h-9 sm:rounded-lg sm:px-3.5 sm:active:scale-[0.98]"
             >
               <Plus className="size-3.5 sm:hidden" />
               <FileCheck2 className="hidden size-4 sm:inline" />
@@ -212,9 +212,9 @@ export function StudentApplicationsView() {
         />
 
         {/* Applications List Table & Mobile Cards */}
-        <section className="md:border-line-strong/40 md:overflow-hidden md:rounded-2xl md:border md:bg-white md:shadow-xs">
+        <section className="md:border-line-strong/40 md:bg-surface md:overflow-hidden md:rounded-2xl md:border md:shadow-xs">
           {applications.length === 0 && !isPendingApps ? (
-            <div className="border-line-strong/40 rounded-2xl border bg-white px-4 py-12 text-center align-middle shadow-xs">
+            <div className="border-line-strong/40 bg-surface rounded-2xl border px-4 py-12 text-center align-middle shadow-xs">
               <div className="mx-auto max-w-md">
                 <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
                   <FileText className="size-7" />
@@ -228,7 +228,7 @@ export function StudentApplicationsView() {
                 </p>
                 <div className="mt-5">
                   <Link href="/dashboard/cycles">
-                    <Button className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white shadow-xs">
+                    <Button className="bg-accent hover:bg-accent-strong text-accent-on h-9 px-4 text-xs font-semibold shadow-xs">
                       <FileCheck2 className="mr-1.5 size-3.5" /> Xem các đợt xét tuyển đang mở
                     </Button>
                   </Link>

@@ -41,7 +41,7 @@ export function BackButton({
       title={title}
       aria-label={title}
       className={cn(
-        'size-9 shrink-0 cursor-pointer place-items-center rounded-full border-0 p-0 text-slate-600 shadow-none transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200',
+        'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3 dark:hover:bg-surface-3 size-9 shrink-0 cursor-pointer place-items-center rounded-full border-0 p-0 shadow-none transition-colors',
         className,
       )}
     >

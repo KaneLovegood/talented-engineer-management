@@ -92,7 +92,7 @@ export function ProgramInfoTiles({
       </div>
 
       {/* 2. Khối thông tin chi tiết chương trình */}
-      <DriveSurface className="p-5 sm:p-7 dark:border-slate-800 dark:bg-slate-900/60">
+      <DriveSurface className="p-5 shadow-2xs sm:p-7">
         <div className="grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-12">
           {/* Khoa */}
           <div>
@@ -141,7 +141,7 @@ export function ProgramInfoTiles({
         </div>
 
         {/* Đường phân cách */}
-        <div className="my-6 border-t border-slate-200/80 dark:border-slate-800" />
+        <div className="my-6 border-t border-slate-200/70" />
 
         {/* Mô tả */}
         <div>

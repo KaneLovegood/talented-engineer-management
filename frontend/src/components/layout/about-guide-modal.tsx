@@ -104,17 +104,17 @@ export function AboutGuideModal({ isOpen, onClose, roleCodes }: AboutGuideModalP
         </div>
 
         {/* Modal Footer */}
-        <div className="border-line flex shrink-0 items-center justify-between border-t bg-slate-50/50 px-5 py-3">
-          <p className="text-[11px] text-slate-400">
+        <div className="border-line bg-surface-2/60 flex shrink-0 items-center justify-between border-t px-5 py-3">
+          <p className="text-fg-subtle text-[11px]">
             Cần trợ giúp thêm? Liên hệ:{' '}
-            <a href={`mailto:${config.contactEmail}`} className="text-blue-600 hover:underline">
+            <a href={`mailto:${config.contactEmail}`} className="text-accent hover:underline">
               {config.contactEmail}
             </a>
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-slate-200 px-3.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-300"
+            className="bg-surface-3 text-fg hover:bg-line/60 rounded-lg px-3.5 py-1 text-xs font-semibold transition-colors"
           >
             Đóng
           </button>

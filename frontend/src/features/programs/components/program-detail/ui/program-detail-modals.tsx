@@ -257,7 +257,7 @@ export function ProgramDetailModals({
             <button
               type="button"
               onClick={onApplyAllSuggestions}
-              className="text-drive-blue hover:bg-drive-blue-container/30 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-medium shadow-none transition-colors"
+              className="text-drive-blue hover:bg-drive-blue-container/30 border-line-strong bg-surface inline-flex w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium shadow-none transition-colors"
             >
               <Lightbulb className="size-3.5 text-amber-500" />
               Đồng bộ tất cả & Lưu ngay

@@ -43,8 +43,8 @@ export function ProgramStatusSelector({
     dotColor = 'bg-emerald-500';
   } else if (isDraft) {
     label = 'Bản nháp';
-    badgeColor = 'border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/70';
-    dotColor = 'bg-slate-400';
+    badgeColor = 'border-line-strong bg-surface-2 text-fg hover:bg-surface-3';
+    dotColor = 'bg-fg-subtle';
   }
 
   // Nếu không có quyền thay đổi trạng thái hoặc không có hàm callback
@@ -92,9 +92,9 @@ export function ProgramStatusSelector({
       <DropdownMenuContent
         side="bottom"
         align="start"
-        className="min-w-[210px] rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-lg"
+        className="border-line bg-surface min-w-[210px] rounded-2xl border p-1.5 shadow-lg"
       >
-        <DropdownMenuLabel className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+        <DropdownMenuLabel className="text-fg-subtle text-[10px] font-semibold tracking-wider uppercase">
           Chuyển trạng thái
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -108,14 +108,14 @@ export function ProgramStatusSelector({
           }}
           className={cn(
             'flex cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-medium',
-            isActive && 'bg-emerald-50/70 font-semibold text-emerald-900',
+            isActive && 'bg-emerald-50/70 font-semibold text-emerald-900 dark:text-emerald-200',
           )}
         >
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-emerald-500" />
             <div className="flex flex-col">
-              <span className="font-semibold text-slate-900">Hoạt động</span>
-              <span className="text-[11px] text-slate-500">Mở xét tuyển & nhận sinh viên</span>
+              <span className="text-fg font-semibold">Hoạt động</span>
+              <span className="text-fg-muted text-[11px]">Mở xét tuyển & nhận sinh viên</span>
             </div>
           </div>
           {isActive && <Check className="size-4 shrink-0 text-emerald-600" />}
@@ -130,14 +130,14 @@ export function ProgramStatusSelector({
           }}
           className={cn(
             'flex cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-medium',
-            isInactive && 'bg-amber-50/70 font-semibold text-amber-900',
+            isInactive && 'bg-amber-50/70 font-semibold text-amber-900 dark:text-amber-200',
           )}
         >
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-amber-500" />
             <div className="flex flex-col">
-              <span className="font-semibold text-slate-900">Tạm dừng</span>
-              <span className="text-[11px] text-slate-500">Tạm ngừng mở đợt & tiếp nhận</span>
+              <span className="text-fg font-semibold">Tạm dừng</span>
+              <span className="text-fg-muted text-[11px]">Tạm ngừng mở đợt & tiếp nhận</span>
             </div>
           </div>
           {isInactive && <Check className="size-4 shrink-0 text-amber-600" />}

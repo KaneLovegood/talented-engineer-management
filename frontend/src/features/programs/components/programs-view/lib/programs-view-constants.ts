@@ -28,7 +28,7 @@ export const programTabStatuses: Record<
   inactive: 'INACTIVE',
 };
 
-export const ITEMS_PER_PAGE = 20;
+export const ITEMS_PER_PAGE = 10;
 
 export type ProgramSortField = 'code' | 'name' | 'major' | 'cohort' | 'status';
 

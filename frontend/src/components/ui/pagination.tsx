@@ -203,7 +203,7 @@ export function Pagination({
                     className={cn(
                       'h-8 min-w-8 rounded-lg px-2 text-xs font-medium',
                       isActive
-                        ? 'bg-accent hover:bg-accent-strong border-transparent text-white'
+                        ? 'bg-accent hover:bg-accent-strong text-accent-on border-transparent'
                         : 'border-line text-fg hover:bg-surface-2',
                     )}
                   >
