@@ -1,7 +1,7 @@
 'use client';
 
 import { BookOpen, GraduationCap, Layers, RotateCcw, Search } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React, { type ReactNode, useMemo } from 'react';
 
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import {
@@ -19,9 +19,10 @@ import { cycleTabs } from '../lib/admission-cycles-view-constants';
 
 interface AdmissionCyclesFilterCardProps {
   vm: AdmissionCyclesViewModel;
+  actions?: ReactNode;
 }
 
-export function AdmissionCyclesFilterCard({ vm }: AdmissionCyclesFilterCardProps) {
+export function AdmissionCyclesFilterCard({ vm, actions }: AdmissionCyclesFilterCardProps) {
   const {
     cohort,
     cohortOptions,
@@ -78,50 +79,54 @@ export function AdmissionCyclesFilterCard({ vm }: AdmissionCyclesFilterCardProps
   );
 
   return (
-    <div className="flex flex-col gap-3 pt-1">
-      {/* Hàng 1: Status Filter Chips chuẩn Google Drive */}
+    <div className="flex flex-col gap-3">
+      {/* Hàng 1: Status Filter Chips & Actions cùng hàng chuẩn Google Drive */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-          {cycleTabs.map((statusTab) => {
-            const isSelected = tab === statusTab.key;
-            return (
-              <button
-                key={statusTab.key}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => {
-                  void setFilters({ tab: statusTab.key });
-                }}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
-                  isSelected
-                    ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
-                }`}
-              >
-                {statusTab.dotColor && (
-                  <span
-                    className={`size-2 shrink-0 rounded-full ${
-                      isSelected ? 'ring-2 ring-white/60' : ''
-                    } ${statusTab.dotColor}`}
-                  />
-                )}
-                <span>{statusTab.label}</span>
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist">
+            {cycleTabs.map((statusTab) => {
+              const isSelected = tab === statusTab.key;
+              return (
+                <button
+                  key={statusTab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    void setFilters({ tab: statusTab.key });
+                  }}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                    isSelected
+                      ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
+                  }`}
+                >
+                  {statusTab.dotColor && (
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${
+                        isSelected ? 'ring-2 ring-white/60' : ''
+                      } ${statusTab.dotColor}`}
+                    />
+                  )}
+                  <span>{statusTab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {isFilterActive && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+            >
+              <RotateCcw className="size-3.5" />
+              <span>Xóa bộ lọc</span>
+            </button>
+          )}
         </div>
 
-        {isFilterActive && (
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-          >
-            <RotateCcw className="size-3.5" />
-            <span>Xóa bộ lọc</span>
-          </button>
-        )}
+        {actions}
       </div>
 
       {/* Hàng 2: Bộ lọc tìm kiếm & các dropdown bộ lọc chuẩn Google Drive */}

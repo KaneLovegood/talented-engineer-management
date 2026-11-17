@@ -28,7 +28,7 @@ export class UserAppearanceService {
     private readonly authUserModel: Model<AuthUserDocument>,
     @Optional()
     @InjectModel(SystemConfigEntity.name)
-    private readonly configModel?: Model<SystemConfigEntity>,
+    _configModel?: Model<SystemConfigEntity>,
   ) {}
 
   async getAppearance(userId: string): Promise<UserAppearanceResponse> {
@@ -81,10 +81,7 @@ export class UserAppearanceService {
     ) {
       throw new BadRequestException('Invalid appearance patch.');
     }
-    const config = await this.configModel?.findOne().select('appearance').lean().exec();
-    const fallback = isValidAppearanceTheme(config?.appearance)
-      ? config.appearance
-      : DEFAULT_APPEARANCE_THEME;
+    const fallback = DEFAULT_APPEARANCE_THEME;
     const normalizedPatch = Object.fromEntries(
       Object.entries(patch).map(([key, value]) => [
         key,

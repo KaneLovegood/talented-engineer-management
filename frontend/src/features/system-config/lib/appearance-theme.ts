@@ -443,6 +443,19 @@ export function applyAppearanceTheme(theme?: Partial<AppearanceTheme> | null) {
   }
 }
 
+/** Clear custom appearance overrides from document root (e.g. on auth routes). */
+export function resetAppearanceThemeToDefault() {
+  const variables = appearanceThemeToCssVariables(DEFAULT_APPEARANCE_THEME) as Record<
+    string,
+    string
+  >;
+  for (const name of Object.keys(variables)) {
+    document.documentElement.style.removeProperty(name);
+  }
+  document.documentElement.classList.remove('dark');
+  document.documentElement.style.colorScheme = 'light';
+}
+
 export function contrastRatio(foreground: string, background: string) {
   const luminance = (hex: string) => {
     const channels = hex

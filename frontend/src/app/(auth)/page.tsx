@@ -57,7 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function LoginPage() {
   return (
-    <main className="bg-bg relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:px-6">
+    <main className="login-theme bg-bg relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:px-6">
       <Image
         src="/login/1784728029839_7024192204240244586_7024192204240244586_4b9dcec72d8343b90f2fdbbe9b650d38.webp"
         alt=""

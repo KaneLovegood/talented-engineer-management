@@ -3,7 +3,6 @@
 import { Moon, Sun } from 'lucide-react';
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { normalizeSystemConfig } from '@/features/system-config/api/system-config.api';
 import {
   publishUserAppearance,
   readCachedUserAppearance,
@@ -72,14 +71,6 @@ function getCurrentTheme(userId?: string): AppearanceTheme {
     if (personal) {
       return personal;
     }
-  }
-  try {
-    const cached = localStorage.getItem('kstn_system_config_v1');
-    if (cached) {
-      return normalizeSystemConfig(JSON.parse(cached)).appearance;
-    }
-  } catch {
-    // Bỏ qua lỗi đọc localStorage
   }
   return DEFAULT_APPEARANCE_THEME;
 }
