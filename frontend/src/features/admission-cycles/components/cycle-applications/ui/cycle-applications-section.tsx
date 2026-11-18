@@ -237,16 +237,15 @@ export function CycleApplicationsSection({
           appListTab={filters.appListTab}
           pendingCount={list.pendingCount}
           decidedCount={list.decidedCount}
-          unsubmittedCount={
-            filters.criterionFilterCode !== 'ALL' ||
-            filters.searchQuery.trim() ||
-            filters.methodFilter !== 'ALL'
-              ? 0
-              : endSummaryQuery.data?.unsubmittedCount
-          }
+          unsubmittedCount={endSummaryQuery.data?.unsubmittedCount}
           onOpenRemindAll={isCycleEnded ? undefined : () => handleOpenRemindModal()}
           onActiveCycleTabChange={setActiveCycleTab}
-          onAppListTabChange={filters.setAppListTab}
+          onAppListTabChange={(tab) => {
+            filters.setAppListTab(tab);
+            if (tab === 'UNSUBMITTED' && filters.criterionFilterCode !== 'ALL') {
+              filters.setCriterionFilterCode('ALL');
+            }
+          }}
           searchQuery={filters.searchQuery}
           onSearchChange={filters.setSearchQuery}
           methodFilter={filters.methodFilter}

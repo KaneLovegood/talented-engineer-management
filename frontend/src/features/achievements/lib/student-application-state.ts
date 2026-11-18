@@ -141,8 +141,15 @@ export function deriveStudentApplicationState(input: {
   const needsCriteriaResubmission = application?.requiresCriteriaResubmission === true;
   const mode = resolveMode({ application, hasSubmittedSuccessfully, needsCriteriaResubmission });
 
-  const cycleClosed =
-    cycle.status !== 'IN_PROGRESS' || now >= new Date(cycle.applicationEndAt).getTime();
+  const cycleStatusInProgress = cycle.status === 'IN_PROGRESS';
+  const deadlinePassed = now >= new Date(cycle.applicationEndAt).getTime();
+  // Hồ sơ được yêu cầu bổ sung (NEEDS_SUPPLEMENT / nộp lại tiêu chí) vẫn sửa
+  // và nộp bổ sung sau hạn đăng ký ban đầu miễn là đợt còn IN_PROGRESS.
+  const inSupplementAfterDeadline =
+    cycleStatusInProgress &&
+    deadlinePassed &&
+    (mode === 'SUPPLEMENT' || mode === 'CRITERIA_RESUBMISSION');
+  const cycleClosed = !cycleStatusInProgress || (deadlinePassed && !inSupplementAfterDeadline);
   const cyclePaused = cycle.status === 'IN_PROGRESS' && cycle.intakePaused === true;
   // Quyền sửa/nộp dùng capability backend khi có; client cũ thiếu revision thì
   // rơi về suy luận mode. Bỏ nhánh dựa riêng mode khiến trạng thái sau xếp

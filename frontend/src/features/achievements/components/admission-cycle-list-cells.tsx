@@ -7,6 +7,7 @@ import type { StudentApplication } from '@/features/achievements/types/achieveme
 export interface AdmissionCycleStatusCellProps {
   app: StudentApplication | null;
   compact?: boolean;
+  cycleType?: string;
   hasDraft: boolean;
   isExpired: boolean;
   isIntakePaused: boolean;
@@ -18,6 +19,7 @@ export interface AdmissionCycleStatusCellProps {
 export function AdmissionCycleStatusCell({
   app,
   compact = false,
+  cycleType,
   hasDraft,
   isExpired,
   isIntakePaused,
@@ -75,12 +77,20 @@ export function AdmissionCycleStatusCell({
   }
 
   if (isRejected) {
+    const rejectedLabel =
+      viewState.canEdit || viewState.canReapply
+        ? 'Cần chỉnh sửa'
+        : cycleType === 'PROMOTION'
+          ? 'Chưa lên lớp'
+          : cycleType === 'COMPLETION'
+            ? 'Chưa hoàn thành'
+            : 'Không đạt';
     return (
       <span
         className={`inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 font-semibold text-rose-700 ${badgeTextSize}`}
       >
         <span className="size-1.5 rounded-full bg-rose-500" />
-        {viewState.canReapply ? 'Cần chỉnh sửa' : 'Bị từ chối'}
+        {rejectedLabel}
       </span>
     );
   }

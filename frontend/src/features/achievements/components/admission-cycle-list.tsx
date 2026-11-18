@@ -207,15 +207,18 @@ export function AdmissionCycleList({
                             {cycle.name}
                           </span>
                           {cycle.intakePaused && <IntakePausedBadge />}
-                          {cycle.type === 'PROMOTION' && !isSubmitted && !hasDraft && (
-                            <span
-                              title="Đợt xét lên lớp bắt buộc cho sinh viên chương trình. Bạn cần hoàn thành gấp!"
-                              className="inline-flex cursor-help items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600 shadow-2xs"
-                            >
-                              <AlertCircle className="size-3 text-red-600" />
-                              Cần hoàn thành gấp
-                            </span>
-                          )}
+                          {cycle.type === 'PROMOTION' &&
+                            !isSubmitted &&
+                            !hasDraft &&
+                            !isExpired && (
+                              <span
+                                title="Đợt xét lên lớp bắt buộc cho sinh viên chương trình. Bạn cần hoàn thành gấp!"
+                                className="inline-flex cursor-help items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600 shadow-2xs"
+                              >
+                                <AlertCircle className="size-3 text-red-600" />
+                                Cần hoàn thành gấp
+                              </span>
+                            )}
                         </div>
                         {cycle.programName ? (
                           <p className="line-clamp-1 text-[11px] text-slate-500">
@@ -240,6 +243,7 @@ export function AdmissionCycleList({
                       <div className="flex flex-col items-center gap-1">
                         <AdmissionCycleStatusCell
                           app={app}
+                          cycleType={cycle.type}
                           hasDraft={hasDraft}
                           isExpired={isExpired}
                           isIntakePaused={isIntakePaused}
@@ -347,7 +351,13 @@ export function AdmissionCycleList({
                   ) : isRejected ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
                       <span className="size-1.5 rounded-full bg-rose-500" />
-                      {viewState.canReapply ? 'Cần chỉnh sửa' : 'Bị từ chối'}
+                      {viewState.canEdit || viewState.canReapply
+                        ? 'Cần chỉnh sửa'
+                        : cycle.type === 'PROMOTION'
+                          ? 'Chưa lên lớp'
+                          : cycle.type === 'COMPLETION'
+                            ? 'Chưa hoàn thành'
+                            : 'Không đạt'}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
@@ -358,7 +368,7 @@ export function AdmissionCycleList({
 
                   {cycle.intakePaused && <IntakePausedBadge />}
 
-                  {cycle.type === 'PROMOTION' && !isSubmitted && !hasDraft && (
+                  {cycle.type === 'PROMOTION' && !isSubmitted && !hasDraft && !isExpired && (
                     <span
                       title="Đợt xét lên lớp bắt buộc cho sinh viên chương trình. Bạn cần hoàn thành gấp!"
                       className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600 shadow-2xs"

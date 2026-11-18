@@ -104,6 +104,7 @@ function createService(options?: {
   ruleSetTemplateKind?: string | null;
   versionStatus?: string;
   notificationsService?: {
+    notifyCycleClosedOutcomes?: jest.Mock;
     notifyCycleOpened?: jest.Mock;
   };
 }) {
@@ -208,6 +209,7 @@ function createService(options?: {
       ),
     deleteMany: jest.fn().mockResolvedValue({}),
     insertMany: jest.fn().mockResolvedValue([]),
+    findById: jest.fn().mockReturnValue(query(options?.currentApplication ?? null)),
     findOne: jest.fn().mockReturnValue(query(options?.currentApplication ?? null)),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     find: jest.fn().mockImplementation((filter) =>
@@ -292,6 +294,11 @@ function createService(options?: {
     loadCycleForStudent: jest.fn().mockResolvedValue(cycle),
     removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined),
   };
+  const progressionHistoryModel = {
+    countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)),
+    create: jest.fn().mockResolvedValue([]),
+    findOne: jest.fn().mockReturnValue(query(null)),
+  };
   const service = new ProgramCyclesService(
     {
       collection: jest.fn().mockReturnValue({
@@ -304,7 +311,7 @@ function createService(options?: {
     cycleModel as never,
     applicationModel as never,
     applicationAchievementModel as never,
-    {} as never,
+    { countDocuments: jest.fn().mockResolvedValue(0) } as never,
     {} as never,
     {} as never,
     programModel as never,
@@ -317,6 +324,7 @@ function createService(options?: {
     {
       aggregate: jest.fn().mockResolvedValue(options?.creationCriterionCounts ?? []),
       countDocuments: jest.fn().mockReturnValue(query(1)),
+      find: jest.fn().mockReturnValue(query([])),
     } as never,
     authUserModel as never,
     auditModel as never,
@@ -324,10 +332,7 @@ function createService(options?: {
     achievementsService as never,
     {} as never,
     enrollmentModel as never,
-    {
-      countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)),
-      create: jest.fn().mockResolvedValue([]),
-    } as never,
+    progressionHistoryModel as never,
     options?.notificationsService as never,
   );
   return Object.assign(service, {
@@ -341,6 +346,7 @@ function createService(options?: {
       enrollmentModel,
       auditModel,
       notificationsService: options?.notificationsService,
+      progressionHistoryModel,
     },
   });
 }
@@ -530,6 +536,37 @@ describe('ProgramCyclesService', () => {
     expect(service.testModels.auditModel.create).not.toHaveBeenCalled();
   });
 
+  it('allows re-recording paper submission onto a rejected roster application in PROMOTION cycles', async () => {
+    const service = createService({
+      currentApplication: {
+        _id: 'roster-rejected',
+        attemptNumber: 1,
+        status: 'REJECTED',
+        submittedAt: new Date('2026-09-05T00:00:00.000Z'),
+      },
+      cycleType: 'PROMOTION',
+    });
+
+    await service.recordPaperApplication(manager, cycleId, {
+      applicationForm: { fullName: 'Student' },
+      selections: [],
+      studentCode: 'sv001',
+    } as never);
+
+    expect(service.testModels.applicationModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'roster-rejected', status: 'REJECTED' },
+      {
+        $set: expect.objectContaining({
+          decisionReason: null,
+          status: 'PENDING',
+          submissionMethod: 'PAPER',
+        }),
+        $inc: { resubmitCount: 1, submissionRevision: 1 },
+      },
+      expect.objectContaining({ session: expect.anything() }),
+    );
+  });
+
   it('allows review to begin while applications are still being received', async () => {
     const result = await createService().createCycle(manager, {
       academicYear: '2026-2027',
@@ -702,14 +739,42 @@ describe('ProgramCyclesService', () => {
 
   it('ends an admission cycle without replaying enrollment effects', async () => {
     const enrollmentsService = { applyAdmissionOutcomes: jest.fn() };
-    const service = createService({ cycleStatus: 'IN_PROGRESS', enrollmentsService });
+    const apps = [
+      {
+        _id: 'app-draft',
+        result: 'PENDING',
+        status: 'DRAFT',
+        studentId: 'student-1',
+      },
+      {
+        _id: 'app-pending',
+        result: 'PENDING',
+        status: 'PENDING',
+        studentId: 'student-2',
+      },
+    ];
+    const service = createService({
+      applications: apps,
+      cycleStatus: 'IN_PROGRESS',
+      enrollmentsService,
+    });
     const result = await service.updateStatus(manager, cycleId, 'ENDED');
     expect(result).toMatchObject({ status: 'ENDED', endReason: 'MANUAL' });
     expect(enrollmentsService.applyAdmissionOutcomes).not.toHaveBeenCalled();
     expect(service.testModels.applicationModel.updateMany).toHaveBeenCalledWith(
+      { evaluationCycleId: cycleId, status: 'DRAFT' },
+      {
+        $set: {
+          decisionReason: 'Không nộp hồ sơ trong thời hạn của đợt xét duyệt',
+          status: 'REJECTED',
+        },
+      },
+      { session: expect.anything() },
+    );
+    expect(service.testModels.applicationModel.updateMany).toHaveBeenCalledWith(
       {
         evaluationCycleId: cycleId,
-        status: { $in: ['DRAFT', 'PENDING', 'NEEDS_SUPPLEMENT'] },
+        status: { $in: ['PENDING', 'NEEDS_SUPPLEMENT'] },
       },
       {
         $set: {
@@ -971,6 +1036,116 @@ describe('ProgramCyclesService', () => {
     });
     await service.updateStatus(manager, cycleId, 'ENDED');
     expect(enrollmentsService.applyRosterOutcome).not.toHaveBeenCalled();
+  });
+
+  it('retains unsubmitted DRAFT and failed students in class with RETAINED history when closing PROMOTION', async () => {
+    const apps: Array<{
+      _id: string;
+      decisionReason?: string | null;
+      enrollmentId: string;
+      result: string;
+      status: string;
+      studentId: string;
+    }> = [
+      {
+        _id: 'app-draft',
+        enrollmentId: 'enrollment-1',
+        result: 'PENDING',
+        status: 'DRAFT',
+        studentId: 'student-1',
+      },
+      {
+        _id: 'app-rejected',
+        decisionReason: 'Chưa đạt GPA',
+        enrollmentId: 'enrollment-2',
+        result: 'NOT_PROMOTED',
+        status: 'REJECTED',
+        studentId: 'student-2',
+      },
+    ];
+    const notifyCycleClosedOutcomes = jest.fn().mockResolvedValue(undefined);
+    const service = createService({
+      activeEnrollments: [
+        {
+          _id: 'enrollment-1',
+          classId: 'class-1',
+          currentKstnYear: 1,
+          programId,
+          status: 'ACTIVE',
+          studentId: 'student-1',
+        } as any,
+        {
+          _id: 'enrollment-2',
+          classId: 'class-1',
+          currentKstnYear: 1,
+          programId,
+          status: 'ACTIVE',
+          studentId: 'student-2',
+        } as any,
+      ],
+      applications: apps,
+      cycleStatus: 'IN_PROGRESS',
+      cycleType: 'PROMOTION',
+      notificationsService: { notifyCycleClosedOutcomes },
+    });
+
+    await service.updateStatus(manager, cycleId, 'ENDED');
+
+    expect(apps[0]).toMatchObject({
+      decisionReason: 'Không nộp hồ sơ trong thời hạn của đợt xét duyệt',
+      status: 'REJECTED',
+    });
+    expect(service.testModels.enrollmentModel.updateOne).not.toHaveBeenCalled();
+    expect(service.testModels.progressionHistoryModel.create).toHaveBeenCalledTimes(2);
+    expect(service.testModels.progressionHistoryModel.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          decision: 'RETAINED',
+          enrollmentId: 'enrollment-1',
+          evaluationCycleId: cycleId,
+          fromKstnYear: 1,
+          toKstnYear: 1,
+        }),
+      ],
+      expect.objectContaining({ session: expect.anything() }),
+    );
+    expect(notifyCycleClosedOutcomes).toHaveBeenCalledWith(cycleId, [
+      expect.objectContaining({
+        applicationId: 'app-draft',
+        reason: 'Không nộp hồ sơ trong thời hạn của đợt xét duyệt',
+        studentId: 'student-1',
+      }),
+    ]);
+  });
+
+  it('includes enrollments with null currentKstnYear when creating a mandatory promotion roster', async () => {
+    const service = createService({
+      activeEnrollments: [
+        { _id: 'enrollment-null-year', currentKstnYear: null, studentId: 'student-1' } as any,
+      ],
+      applicationCount: 0,
+      cycleStatus: 'DRAFT',
+      cycleType: 'PROMOTION',
+    });
+    service.testModels.cycle.applicationEndAt = new Date('2999-01-01T00:00:00.000Z');
+
+    await service.updateStatus(manager, cycleId, 'IN_PROGRESS');
+
+    expect(service.testModels.enrollmentModel.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        $or: expect.arrayContaining([
+          { currentKstnYear: { $lte: 1 } },
+          { currentKstnYear: null },
+          { currentKstnYear: { $exists: false } },
+        ]),
+        programId,
+        status: 'ACTIVE',
+      }),
+    );
+    expect(service.testModels.applicationModel.insertMany).toHaveBeenCalledWith(
+      [expect.objectContaining({ enrollmentId: 'enrollment-null-year', status: 'DRAFT' })],
+      expect.anything(),
+    );
   });
 
   it('updates configuration while a cycle is a draft', async () => {

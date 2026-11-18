@@ -216,7 +216,7 @@ export function AdmissionCyclesDialogs({ vm }: AdmissionCyclesDialogsProps) {
               <p className="leading-relaxed text-slate-600 dark:text-neutral-300">
                 {endSummaryQuery.isLoading || endSummaryQuery.isFetching
                   ? 'Đang tổng hợp số liệu hồ sơ của đợt...'
-                  : cycleCloseDescription(endSummaryQuery.data)}
+                  : cycleCloseDescription(endSummaryQuery.data, targetCycle.type)}
               </p>
             </div>
           }

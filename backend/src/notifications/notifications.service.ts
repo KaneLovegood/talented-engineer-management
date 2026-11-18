@@ -473,6 +473,11 @@ export class NotificationsService implements OnModuleInit {
 
     const cycle = await this.cycleModel.findById(app.evaluationCycleId).lean().exec();
     const programName = cycle ? await this.getProgramName(cycle.programId) : undefined;
+    const template = NotificationTemplates.applicationRejected(
+      cycle?.name || '',
+      reason,
+      cycle?.type,
+    );
 
     try {
       await this.createNotification({
@@ -484,9 +489,9 @@ export class NotificationsService implements OnModuleInit {
           programName,
           reason,
         },
-        message: NotificationTemplates.applicationRejected(cycle?.name || '', reason).message,
+        message: template.message,
         recipientUserId: studentUser._id.toString(),
-        title: NotificationTemplates.applicationRejected(cycle?.name || '', reason).title,
+        title: template.title,
         type: 'APPLICATION_REJECTED',
       });
     } catch (error) {
@@ -495,6 +500,69 @@ export class NotificationsService implements OnModuleInit {
         error instanceof Error ? error.stack : String(error),
       );
     }
+  }
+
+  async notifyCycleClosedOutcomes(
+    cycleId: string,
+    rejectedApplications: Array<{
+      applicationId: string;
+      reason?: string | null;
+      studentId: string;
+    }>,
+  ): Promise<void> {
+    if (!rejectedApplications.length) {
+      return;
+    }
+    const cycle = await this.cycleModel.findById(cycleId).lean().exec();
+    if (!cycle) {
+      return;
+    }
+    const programName = await this.getProgramName(cycle.programId);
+    const rawStudentIds = Array.from(
+      new Set(rejectedApplications.map((item) => item.studentId).filter(Boolean)),
+    );
+    const users = rawStudentIds.length
+      ? await this.authUserModel
+          .find({
+            $or: [{ _id: { $in: rawStudentIds } }, { institutionalCode: { $in: rawStudentIds } }],
+          })
+          .select({ _id: 1, institutionalCode: 1 })
+          .lean()
+          .exec()
+      : [];
+    const userIdMap = new Map<string, string>();
+    for (const u of users) {
+      const idStr = String(u._id);
+      userIdMap.set(idStr, idStr);
+      if (u.institutionalCode) {
+        userIdMap.set(u.institutionalCode, idStr);
+      }
+    }
+
+    await Promise.allSettled(
+      rejectedApplications.map((item) => {
+        const recipientUserId = userIdMap.get(String(item.studentId)) ?? String(item.studentId);
+        const template = NotificationTemplates.applicationRejected(
+          cycle.name || '',
+          item.reason,
+          cycle.type,
+        );
+        return this.createNotification({
+          channel: 'IN_APP',
+          data: {
+            applicationId: item.applicationId,
+            cycleId,
+            cycleName: cycle.name,
+            programName,
+            reason: item.reason ?? undefined,
+          },
+          message: template.message,
+          recipientUserId,
+          title: template.title,
+          type: 'APPLICATION_REJECTED',
+        });
+      }),
+    );
   }
 
   async notifyStudentAddedToClass(input: {

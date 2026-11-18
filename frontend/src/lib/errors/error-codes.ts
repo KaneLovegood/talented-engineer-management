@@ -104,6 +104,7 @@ export const ERROR_CODE = {
   APPLICATION_NOT_SUBMITTED: 'APPLICATION_NOT_SUBMITTED',
   APPLICATION_LOCKED: 'APPLICATION_LOCKED',
   APPLICATION_DECISION_REASON_REQUIRED: 'APPLICATION_DECISION_REASON_REQUIRED',
+  APPLICATION_BELOW_MINIMUM_SCORE: 'APPLICATION_BELOW_MINIMUM_SCORE',
   STUDENT_ALREADY_ENROLLED: 'STUDENT_ALREADY_ENROLLED',
   ADMISSION_ENROLLMENT_NOT_CREATED: 'ADMISSION_ENROLLMENT_NOT_CREATED',
 
@@ -234,6 +235,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   APPLICATION_LOCKED: 'Hồ sơ đang trong quá trình chấm hoặc đã chốt kết quả.',
   APPLICATION_DECISION_REASON_REQUIRED:
     'Vui lòng nhập lý do cho quyết định không đạt hoặc yêu cầu bổ sung.',
+  APPLICATION_BELOW_MINIMUM_SCORE:
+    'Điểm đánh giá của hồ sơ chưa đạt mức điểm tối thiểu để duyệt đạt.',
   STUDENT_ALREADY_ENROLLED: 'Sinh viên đã được ghi nhận nhập học trong chương trình.',
   ADMISSION_ENROLLMENT_NOT_CREATED: 'Không thể xếp lớp hoặc tạo bản ghi nhập học cho sinh viên.',
 

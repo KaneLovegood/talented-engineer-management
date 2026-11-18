@@ -106,11 +106,6 @@ interface ProgramClassesRepositoryPort {
     total: number;
   }>;
   listClasses(programId: string): Promise<Array<ProgramClassRecord & { memberCount: number }>>;
-  unassignUnapprovedStudentsFromClass?(
-    programId: string,
-    classId: string,
-    actorUserId: string,
-  ): Promise<{ studentCodes: string[]; unassignedCount: number }>;
   moveEnrollment(
     enrollmentId: string,
     expectedClassId: string | null,
@@ -569,34 +564,6 @@ export class ProgramClassesService {
       isAnnounced: true,
       studentCount: items.length,
     };
-  }
-
-  async unassignUnapprovedStudents(user: AuthUser, programId: string, classId: string) {
-    const program = await this.getProgram(programId);
-    this.assertCanManage(user, program);
-    await this.getClass(programId, classId);
-
-    if (typeof this.repository.unassignUnapprovedStudentsFromClass !== 'function') {
-      return { studentCodes: [], unassignedCount: 0 };
-    }
-
-    const result = await this.repository.unassignUnapprovedStudentsFromClass(
-      programId,
-      classId,
-      user.id,
-    );
-
-    await this.audit(
-      user,
-      'BATCH_UNASSIGN_UNAPPROVED_CLASS_STUDENTS',
-      'ProgramClass',
-      classId,
-      null,
-      result,
-      `Unassigned ${result.unassignedCount} unapproved students from class`,
-    );
-
-    return result;
   }
 
   /**

@@ -127,6 +127,7 @@ export interface ClassStudent {
   classId: string | null;
   className?: string | null;
   cohort?: string | null;
+  currentKstnYear?: number;
   dateOfBirth?: string | null;
   enrollmentId: string;
   evaluationStatus?: 'APPROVED' | 'REJECTED' | 'UNSUBMITTED' | null;

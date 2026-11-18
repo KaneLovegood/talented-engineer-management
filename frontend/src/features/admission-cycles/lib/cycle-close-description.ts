@@ -1,6 +1,9 @@
-import type { CycleEndSummary } from '../types/admission-cycle.types';
+import type { AdmissionCycleType, CycleEndSummary } from '../types/admission-cycle.types';
 
-export function cycleCloseDescription(summary?: CycleEndSummary): string {
+export function cycleCloseDescription(
+  summary?: CycleEndSummary,
+  cycleType?: AdmissionCycleType | string,
+): string {
   if (!summary) {
     return 'Không thể tải tổng quan. Vui lòng thử lại trước khi đóng đợt.';
   }
@@ -9,6 +12,14 @@ export function cycleCloseDescription(summary?: CycleEndSummary): string {
     summary.continuingCount +
     summary.completedCount +
     summary.confirmedCount;
+  const failedTotal = summary.totalCount - passed;
   const pending = summary.pendingCount + (summary.unsubmittedCount ?? 0);
-  return `Chốt ${passed} sinh viên đạt và ${summary.totalCount - passed} sinh viên không đạt. ${pending} hồ sơ chưa có kết luận (bao gồm chưa nộp) sẽ nhận kết quả Không đạt. Kết quả lên lớp hoặc hoàn thành được áp dụng khi đóng. Đợt đã chốt không thể mở lại hoặc sửa kết quả.`;
+  const resolvedType = cycleType ?? summary.type;
+  if (resolvedType === 'PROMOTION') {
+    return `Chốt ${passed} sinh viên đạt lên lớp và ${failedTotal} sinh viên chưa lên lớp (${pending} hồ sơ chưa có kết luận hoặc chưa nộp sẽ nhận kết quả Không đạt). Sinh viên không đạt hoặc chưa nộp vẫn được giữ lại lớp hiện tại, chỉ không xét lên lớp. Đợt đã chốt không thể mở lại hoặc sửa kết quả.`;
+  }
+  if (resolvedType === 'COMPLETION') {
+    return `Chốt ${passed} sinh viên hoàn thành chương trình và ${failedTotal} sinh viên chưa hoàn thành (${pending} hồ sơ chưa có kết luận hoặc chưa nộp sẽ nhận kết quả Không đạt). Kết quả hoàn thành được áp dụng khi đóng. Đợt đã chốt không thể mở lại hoặc sửa kết quả.`;
+  }
+  return `Chốt ${passed} sinh viên đạt và ${failedTotal} sinh viên không đạt. ${pending} hồ sơ chưa có kết luận (bao gồm chưa nộp) sẽ nhận kết quả Không đạt. Đợt đã chốt không thể mở lại hoặc sửa kết quả.`;
 }

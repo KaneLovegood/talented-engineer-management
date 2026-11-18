@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Connection, Model } from 'mongoose';
+import { type ClientSession, Connection, Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
 import { NotificationsService } from '../../notifications/notifications.service';
@@ -23,7 +23,12 @@ import type {
   ApplicationReviewDecision,
   ScoreBreakdownRowDto,
 } from '../dto/update-application-decision.dto';
-import { assertReviewCanProceed, assertReviewRevisionMatch } from '../lib/review-guards';
+import {
+  assertMandatoryAndScoreDecision,
+  assertReviewCanProceed,
+  assertReviewRevisionMatch,
+  readCycleMinimumScore,
+} from '../lib/review-guards';
 import {
   type ApplicationDocument,
   ApplicationEntity,
@@ -112,79 +117,22 @@ export class ReviewDecisionService {
       });
     }
 
-    if (dto.status === 'APPROVED') {
-      if (app.status === 'DRAFT') {
-        throw new BadRequestException({
-          code: 'APPLICATION_NOT_SUBMITTED',
-          message: 'Không thể duyệt đạt hồ sơ chưa được nộp.',
-        });
-      }
-      if (cycle?.scoringRuleSetVersionId) {
-        const mandatoryCriteria = await this.criterionModel
-          .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
-          .lean()
-          .exec();
-
-        if (mandatoryCriteria.length > 0) {
-          const achievements = isApplicationAchievementsMigrated(app)
-            ? ((app.attachedAchievements ?? []) as any[])
-            : await this.applicationAchievementModel.find({ applicationId: id }).lean().exec();
-
-          for (const crit of mandatoryCriteria) {
-            const matched = achievements.find((a) => a.criterionCode === crit.code);
-            if (!matched) {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa nộp minh chứng.`,
-              );
-            }
-            if (matched.reviewStatus === 'REJECTED') {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" không đạt.`,
-              );
-            }
-            if (matched.reviewStatus === 'NEEDS_SUPPLEMENT') {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" cần bổ sung minh chứng.`,
-              );
-            }
-            if (matched.reviewStatus !== 'APPROVED') {
-              throw new BadRequestException(
-                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa được thẩm định đạt.`,
-              );
-            }
-          }
-        }
-      }
+    const minScore = readCycleMinimumScore(cycle);
+    if (dto.status === 'APPROVED' && app.status === 'DRAFT') {
+      throw new BadRequestException({
+        code: 'APPLICATION_NOT_SUBMITTED',
+        message: 'Không thể duyệt đạt hồ sơ chưa được nộp.',
+      });
     }
-
-    // Chỉ được từ chối cả hồ sơ khi có tiêu chí BẮT BUỘC không đạt (fail).
-    // Tiêu chí tùy chọn không đạt chỉ bị trừ điểm (0đ ở FINAL), hồ sơ vẫn đạt.
-    if (dto.status === 'REJECTED' && cycle?.scoringRuleSetVersionId) {
-      const mandatoryCriteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
-        .lean()
-        .exec();
-
-      if (mandatoryCriteria.length > 0) {
-        const achievements = await this.applicationAchievementModel
-          .find({ applicationId: id })
-          .lean()
-          .exec();
-
-        const hasMandatoryFailure = mandatoryCriteria.some((crit) => {
-          const matched = achievements.find((a) => a.criterionCode === crit.code);
-          return !matched || matched.reviewStatus !== 'APPROVED';
-        });
-
-        if (!hasMandatoryFailure) {
-          throw new BadRequestException({
-            code: 'REJECTED_REQUIRES_MANDATORY_FAILURE',
-            message:
-              'Chỉ được từ chối hồ sơ khi có tiêu chí bắt buộc không đạt. Tiêu chí tùy chọn không đạt chỉ bị trừ điểm.',
-          });
-        }
-      }
-    }
+    const preTxAchievements = await this.readAchievements(app, undefined, id);
+    await this.assertDecisionConstraints({
+      app,
+      applicationId: id,
+      achievements: preTxAchievements,
+      cycle,
+      dto,
+      minScore,
+    });
 
     let scoreBreakdown: Array<ScoreBreakdownRowDto | CriterionScoreBreakdownRow> = [];
     let decisionChanged = false;
@@ -203,13 +151,7 @@ export class ReviewDecisionService {
           expectedSubmissionRevision: dto.expectedSubmissionRevision,
         });
         assertReviewCanProceed(current, cycle, true);
-        const reviewRows = isApplicationAchievementsMigrated(current)
-          ? (current.attachedAchievements ?? [])
-          : await this.applicationAchievementModel
-              .find({ applicationId: id })
-              .session(session)
-              .lean()
-              .exec();
+        const reviewRows = await this.readAchievements(current, session, id);
         if (reviewRows.some((row) => row.reviewStatus === 'PENDING')) {
           throw new ConflictException({
             code: 'APPLICATION_REVIEW_INCOMPLETE',
@@ -241,81 +183,20 @@ export class ReviewDecisionService {
         if (current.status === 'DRAFT' && dto.status === 'APPROVED') {
           throw new ConflictException({ code: 'APPLICATION_NOT_SUBMITTED' });
         }
-        if (dto.status === 'APPROVED' && cycle.scoringRuleSetVersionId) {
-          const mandatory = await this.criterionModel
-            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
-            .session(session)
-            .lean()
-            .exec();
-          const reviewed = isApplicationAchievementsMigrated(current)
-            ? ((current.attachedAchievements ?? []) as any[])
-            : await this.applicationAchievementModel
-                .find({ applicationId: id })
-                .session(session)
-                .lean()
-                .exec();
-          const unapproved = mandatory.find(
-            (criterion) =>
-              !reviewed.some(
-                (achievement) =>
-                  achievement.criterionCode === criterion.code &&
-                  achievement.reviewStatus === 'APPROVED',
-              ),
-          );
-          if (unapproved) {
-            throw new ConflictException({
-              code: 'MANDATORY_CRITERION_NOT_APPROVED',
-              criterionCode: unapproved.code,
-            });
-          }
-        }
-        if (dto.status === 'REJECTED' && cycle.scoringRuleSetVersionId) {
-          const mandatory = await this.criterionModel
-            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
-            .session(session)
-            .lean()
-            .exec();
-          if (mandatory.length > 0) {
-            const reviewed = await this.applicationAchievementModel
-              .find({ applicationId: id })
-              .session(session)
-              .lean()
-              .exec();
-            const hasMandatoryFailure = mandatory.some(
-              (criterion) =>
-                !reviewed.some(
-                  (achievement) =>
-                    achievement.criterionCode === criterion.code &&
-                    achievement.reviewStatus === 'APPROVED',
-                ),
-            );
-            if (!hasMandatoryFailure) {
-              throw new ConflictException({
-                code: 'REJECTED_REQUIRES_MANDATORY_FAILURE',
-                message:
-                  'Chỉ được từ chối hồ sơ khi có tiêu chí bắt buộc không đạt. Tiêu chí tùy chọn không đạt chỉ bị trừ điểm.',
-              });
-            }
-          }
-        }
-        const calculatedScores = cycle.scoringRuleSetVersionId
-          ? await this.reviewScoring.calculateCriterionScores(
-              id,
-              cycle.scoringRuleSetVersionId,
-              'FINAL',
-              {
-                app: current,
-              },
-            )
-          : [];
-        const manualScores = (dto.scoreBreakdown ?? []).filter(
-          (item) => item.isAutoScored === false,
-        );
-        const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
-        scoreBreakdown = [
-          ...manualScores,
-          ...calculatedScores.filter((item) => !manualCriterionCodes.has(item.criterionCode)),
-        ];
+        const computed = await this.computeScores(id, current, cycle, dto);
+        scoreBreakdown = computed.scoreBreakdown;
+        const finalScore = computed.finalScore;
+        await this.assertDecisionConstraints({
+          app: current,
+          applicationId: id,
+          achievements: reviewRows,
+          asConflict: true,
+          cycle,
+          dto,
+          finalScore,
+          minScore,
+          session,
+        });
         const beforeState = {
           status: current.status,
           decisionEffect: current.decisionEffect,
@@ -331,16 +212,7 @@ export class ReviewDecisionService {
         current.status = dto.status;
         current.decisionReason = decisionReason;
         current.scoreBreakdown = scoreBreakdown as any;
-        // Canonical `totalScore`, fallback legacy `score`; breakdown sum when absent.
-        const explicitTotal = normalizeScoreInput({
-          score: dto.score,
-          totalScore: dto.totalScore,
-        });
-        const derivedTotal = scoreBreakdown.reduce(
-          (total, item) => total + (Number(item.score) || 0),
-          0,
-        );
-        current.totalScore = toDecimal128(explicitTotal ?? derivedTotal);
+        current.totalScore = toDecimal128(finalScore);
         // Ghi bằng điều kiện nguyên tử trên revision: hai giảng viên cùng chốt
         // hoặc sinh viên nộp lại xen giữa thì bên sau bị 409, không ghi đè
         // bản mới. reviewRevision tăng khi kết quả duyệt thay đổi.
@@ -447,7 +319,7 @@ export class ReviewDecisionService {
 
     if (decisionChanged && dto.status === 'REJECTED') {
       this.notificationsService
-        ?.notifyApplicationRejected(id, dto.decisionReason)
+        ?.notifyApplicationRejected(id, decisionReason ?? undefined)
         ?.catch((error) => {
           this.logger.error(
             `Failed to send application-rejected notification for application ${id}`,
@@ -457,6 +329,111 @@ export class ReviewDecisionService {
     }
 
     return this.reviewerApplications.getApplicationDetails(user, id);
+  }
+
+  private async assertDecisionConstraints(input: {
+    achievements: any[];
+    app: ApplicationDocument;
+    applicationId: string;
+    asConflict?: boolean;
+    cycle: EvaluationCycleDocument;
+    dto: {
+      score?: number;
+      scoreBreakdown?: ScoreBreakdownRowDto[];
+      status: ApplicationReviewDecision;
+      totalScore?: number;
+    };
+    finalScore?: number;
+    minScore: number | null;
+    session?: ClientSession;
+  }): Promise<void> {
+    const { achievements, app, applicationId, asConflict, cycle, dto, minScore, session } = input;
+    if (dto.status === 'NEEDS_SUPPLEMENT') {
+      return;
+    }
+    const mandatoryQuery = cycle.scoringRuleSetVersionId
+      ? this.criterionModel.find({
+          scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+          isMandatory: true,
+        })
+      : null;
+    if (mandatoryQuery && session) {
+      mandatoryQuery.session(session);
+    }
+    const mandatoryCriteria = mandatoryQuery ? await mandatoryQuery.lean().exec() : [];
+    const needsScore =
+      minScore !== null &&
+      (dto.status === 'APPROVED' ||
+        (dto.status === 'REJECTED' &&
+          mandatoryCriteria.every((c) => {
+            const m = achievements.find((a) => a.criterionCode === c.code);
+            return m && m.reviewStatus === 'APPROVED';
+          })));
+    const score =
+      input.finalScore ??
+      (needsScore ? (await this.computeScores(applicationId, app, cycle, dto)).finalScore : null);
+    assertMandatoryAndScoreDecision({
+      achievements,
+      asConflict,
+      mandatoryCriteria,
+      minScore,
+      score,
+      status: dto.status,
+    });
+  }
+
+  private async readAchievements(
+    app: ApplicationDocument,
+    session?: ClientSession,
+    fallbackApplicationId?: string,
+  ): Promise<any[]> {
+    if (isApplicationAchievementsMigrated(app)) {
+      return (app.attachedAchievements ?? []) as any[];
+    }
+    const query = this.applicationAchievementModel.find({
+      applicationId: app._id ?? fallbackApplicationId,
+    });
+    if (session) {
+      query.session(session);
+    }
+    return query.lean().exec();
+  }
+
+  private async computeScores(
+    applicationId: string,
+    app: ApplicationDocument,
+    cycle: EvaluationCycleDocument,
+    dto: { score?: number; totalScore?: number; scoreBreakdown?: ScoreBreakdownRowDto[] },
+  ): Promise<{
+    finalScore: number;
+    scoreBreakdown: Array<ScoreBreakdownRowDto | CriterionScoreBreakdownRow>;
+  }> {
+    const calculatedScores = cycle.scoringRuleSetVersionId
+      ? await this.reviewScoring.calculateCriterionScores(
+          String(app._id ?? applicationId),
+          cycle.scoringRuleSetVersionId,
+          'FINAL',
+          { app },
+        )
+      : [];
+    const manualScores = (dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false);
+    const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
+    const scoreBreakdown = [
+      ...manualScores,
+      ...calculatedScores.filter((item) => !manualCriterionCodes.has(item.criterionCode)),
+    ];
+    const explicitTotal = normalizeScoreInput({
+      score: dto.score,
+      totalScore: dto.totalScore,
+    });
+    const derivedTotal = scoreBreakdown.reduce(
+      (total, item) => total + (Number(item.score) || 0),
+      0,
+    );
+    return {
+      finalScore: explicitTotal ?? derivedTotal,
+      scoreBreakdown,
+    };
   }
 
   private async sendSupplementNotificationInBackground(

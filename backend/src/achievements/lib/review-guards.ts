@@ -1,10 +1,12 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 
+import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
   APPLICATION_REVIEW_CHANGED,
   APPLICATION_SUBMISSION_CHANGED,
 } from '../application-submission';
 import { isConfirmedApplicationStatus, isCycleOpenForStaff } from '../application-transitions';
+import type { ApplicationReviewDecision } from '../dto/update-application-decision.dto';
 import type { ApplicationDocument } from '../schemas/application.schema';
 import type { EvaluationCycleDocument } from '../schemas/program-cycle.schema';
 
@@ -56,5 +58,68 @@ export function assertReviewCanProceed(
       isConfirmedApplicationStatus(application.status))
   ) {
     throw new ConflictException({ code: 'APPLICATION_DECISION_ALREADY_FINAL' });
+  }
+}
+
+export function readCycleMinimumScore(cycle: EvaluationCycleDocument): number | null {
+  if (cycle.minimumRequiredScore === null || cycle.minimumRequiredScore === undefined) {
+    return null;
+  }
+  const parsed = fromDecimal128(cycle.minimumRequiredScore as never);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function assertMandatoryAndScoreDecision(input: {
+  achievements: any[];
+  asConflict?: boolean;
+  mandatoryCriteria: Array<{ code: string; name?: string }>;
+  minScore: number | null;
+  score: number | null;
+  status: ApplicationReviewDecision;
+}): void {
+  const { achievements, asConflict, mandatoryCriteria, minScore, score, status } = input;
+  if (status === 'APPROVED') {
+    for (const crit of mandatoryCriteria) {
+      const matched = achievements.find((a) => a.criterionCode === crit.code);
+      if (!matched || matched.reviewStatus !== 'APPROVED') {
+        if (asConflict) {
+          throw new ConflictException({
+            code: 'MANDATORY_CRITERION_NOT_APPROVED',
+            criterionCode: crit.code,
+          });
+        }
+        const detail = !matched
+          ? `Tiêu chí bắt buộc "${crit.name}" chưa nộp minh chứng.`
+          : matched.reviewStatus === 'REJECTED'
+            ? `do tiêu chí bắt buộc "${crit.name}" không đạt.`
+            : matched.reviewStatus === 'NEEDS_SUPPLEMENT'
+              ? `do tiêu chí bắt buộc "${crit.name}" cần bổ sung minh chứng.`
+              : `Tiêu chí bắt buộc "${crit.name}" chưa được thẩm định đạt.`;
+        const sep = !matched || matched.reviewStatus === 'PENDING' ? ': ' : ' ';
+        throw new BadRequestException(`Không thể duyệt đạt hồ sơ${sep}${detail}`);
+      }
+    }
+    if (minScore !== null && score !== null && score < minScore) {
+      throw new BadRequestException({
+        code: 'APPLICATION_BELOW_MINIMUM_SCORE',
+        message: `Điểm hồ sơ (${score.toFixed(2)}) chưa đạt mức điểm tối thiểu (${minScore}) của đợt xét tuyển.`,
+      });
+    }
+    return;
+  }
+  if (status === 'REJECTED' && mandatoryCriteria.length > 0) {
+    const hasMandatoryFailure = mandatoryCriteria.some((crit) => {
+      const matched = achievements.find((a) => a.criterionCode === crit.code);
+      return !matched || matched.reviewStatus !== 'APPROVED';
+    });
+    const belowMinimum = minScore !== null && score !== null && score < minScore;
+    if (!hasMandatoryFailure && !belowMinimum) {
+      const payload = {
+        code: 'REJECTED_REQUIRES_MANDATORY_FAILURE',
+        message:
+          'Chỉ được từ chối hồ sơ khi có tiêu chí bắt buộc không đạt hoặc điểm chưa đạt mức tối thiểu. Tiêu chí tùy chọn không đạt chỉ bị trừ điểm.',
+      };
+      throw asConflict ? new ConflictException(payload) : new BadRequestException(payload);
+    }
   }
 }

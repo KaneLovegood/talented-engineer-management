@@ -57,7 +57,9 @@ export class PaperIntake {
       throw new NotFoundException('Không tìm thấy sinh viên.');
     }
     const student = this.toAuthUser(studentRecord);
-    await this.applicationLookups.loadCycleForStudent(student, cycleId);
+    await this.applicationLookups.loadCycleForStudent(student, cycleId, {
+      allowSupplement: true,
+    });
     const paperFormFileId = dto.paperFormFileId ?? dto.paperFormAttachmentId;
     if (paperFormFileId) {
       await this.requireAttachment(paperFormFileId);
@@ -65,7 +67,7 @@ export class PaperIntake {
 
     const existingApplication = await this.findCurrentApplication(cycleId, student.id, {
       lean: true,
-      select: { _id: 1, status: 1, submittedAt: 1 },
+      select: { _id: 1, attemptNumber: 1, status: 1, submittedAt: 1 },
     });
     if (isRosterCycleType(cycle.type) && !existingApplication) {
       throw new NotFoundException({
@@ -73,8 +75,8 @@ export class PaperIntake {
         message: 'Sinh viên không thuộc danh sách xét duyện của đợt này.',
       });
     }
-    if (existingApplication?.status === 'REJECTED') {
-      // A rejected attempt is final. Recording paper onto it would overwrite a
+    if (existingApplication?.status === 'REJECTED' && !isRosterCycleType(cycle.type)) {
+      // A rejected attempt is final on admission cycles. Recording paper onto it would overwrite a
       // closed decision, so the student must go through re-application first.
       throw new ConflictException({
         code: 'APPLICATION_REAPPLY_REQUIRED',
@@ -82,10 +84,10 @@ export class PaperIntake {
           'Hồ sơ giấy đã được kết luận không đạt. Hãy để sinh viên sử dụng chức năng "Xét tuyển lại" trước khi ghi nhận bản giấy mới.',
       });
     }
-    if (
-      existingApplication &&
-      !['DRAFT', 'NEEDS_SUPPLEMENT'].includes(existingApplication.status)
-    ) {
+    const updatablePaperStatuses = isRosterCycleType(cycle.type)
+      ? ['DRAFT', 'NEEDS_SUPPLEMENT', 'REJECTED']
+      : ['DRAFT', 'NEEDS_SUPPLEMENT'];
+    if (existingApplication && !updatablePaperStatuses.includes(existingApplication.status)) {
       throw new ConflictException({ code: 'APPLICATION_ALREADY_DECIDED' });
     }
 
@@ -94,11 +96,13 @@ export class PaperIntake {
     try {
       await session.withTransaction(async () => {
         applicationId = existingApplication?._id ?? uuidv7();
-        await this.lockPaperIntake(cycleId, hasSubmittedSuccessfully(existingApplication), session);
+        const wasSubmitted = hasSubmittedSuccessfully(existingApplication);
+        await this.lockPaperIntake(cycleId, wasSubmitted, session);
         const selections = dto.selections ?? [];
         await this.assertPaperSelections(student.id, cycle, selections, session);
         const paperFields = {
           applicationForm: { ...dto.applicationForm },
+          decisionReason: null,
           paperFormFileId: paperFormFileId ?? null,
           paperReceivedAt: new Date(),
           recordedByUserId: user.id,
@@ -109,11 +113,15 @@ export class PaperIntake {
           studentProfileSnapshot: { ...dto.applicationForm },
           submissionMethod: 'PAPER' as const,
           submittedAt: new Date(),
+          ...(wasSubmitted ? { lastResubmittedAt: new Date() } : {}),
         };
         if (existingApplication) {
           const updated = await this.applicationModel.updateOne(
             { _id: applicationId, status: existingApplication.status },
-            { $set: paperFields },
+            {
+              $set: paperFields,
+              ...(wasSubmitted ? { $inc: { resubmitCount: 1, submissionRevision: 1 } } : {}),
+            },
             { session },
           );
           if (updated.matchedCount !== 1) {
@@ -259,6 +267,20 @@ export class PaperIntake {
     );
     if (result.matchedCount === 1) {
       return;
+    }
+    if (!blocksPausedIntake) {
+      const relaxed = await this.cycleModel.updateOne(
+        {
+          _id: cycleId,
+          status: 'IN_PROGRESS',
+          applicationStartAt: { $lte: new Date() },
+        },
+        { $inc: { reviewRevision: 1 } },
+        { session },
+      );
+      if (relaxed.matchedCount === 1) {
+        return;
+      }
     }
     if (blocksPausedIntake) {
       const current = await this.cycleModel

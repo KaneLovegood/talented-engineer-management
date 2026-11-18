@@ -58,7 +58,12 @@ export function useCycleApplicationsList({
 }: UseCycleApplicationsListArgs) {
   const pendingGroup = isCycleEnded ? 'FAILED' : 'PENDING';
   const decidedGroup = isCycleEnded ? 'PASSED' : 'DECIDED';
-  const decisionGroup = appListTab === 'DECIDED' ? decidedGroup : pendingGroup;
+  const decisionGroup =
+    appListTab === 'UNSUBMITTED'
+      ? 'UNSUBMITTED'
+      : appListTab === 'DECIDED'
+        ? decidedGroup
+        : pendingGroup;
   const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
   // Queries. Nguồn danh sách duy nhất là API phân trang cursor server-side
   // (không tải full-list fallback) để danh sách 1.000+ hồ sơ không lag client.
