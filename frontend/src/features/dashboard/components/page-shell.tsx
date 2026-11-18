@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, Suspense } from 'react';
 
 import { DashboardHeader } from '@/components/layout/header';
 import { DashboardSidebar } from '@/components/layout/sidebar';
@@ -10,8 +10,9 @@ import { SystemAnnouncementBanner } from '@/components/layout/system-announcemen
 import { DashboardRouteBoundary } from '@/features/auth/components/dashboard-route-boundary';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import type { RoleCode } from '@/features/auth/types/auth.types';
-import { FloatingChatWidget } from '@/features/chat/components/floating-chat-widget';
 import { CompanionPanel } from '@/features/companion-panel/components/companion-panel';
+import { WorkspaceTabsController } from '@/features/workspace-tabs/components/workspace-tabs-controller';
+import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
 
 interface DashboardPageShellProps {
   children: ReactNode;
@@ -28,6 +29,7 @@ function DashboardShellContent({
   logout?: () => Promise<void>;
   user: {
     avatarUrl?: string | null;
+    id: string;
     name: string;
     permissions?: readonly string[];
     roleCodes: readonly RoleCode[];
@@ -35,6 +37,13 @@ function DashboardShellContent({
 }) {
   const { isCollapsed } = useSidebar();
   const isStudent = user.roleCodes.includes('STUDENT');
+
+  const handleLogout = logout
+    ? async () => {
+        useWorkspaceTabsStore.getState().resetOnLogout(user.id);
+        await logout();
+      }
+    : undefined;
 
   return (
     <div
@@ -45,22 +54,24 @@ function DashboardShellContent({
         } as CSSProperties
       }
     >
+      <Suspense fallback={null}>
+        <WorkspaceTabsController userId={user.id} />
+      </Suspense>
       <DashboardHeader
         roleCodes={user.roleCodes}
         userName={user.name}
         avatarUrl={user.avatarUrl}
         isLoggingOut={isLoggingOut}
-        onLogout={logout}
+        onLogout={handleLogout}
       />
       <SystemAnnouncementBanner />
       <DashboardSidebar
         isLoggingOut={isLoggingOut}
-        onLogout={logout}
+        onLogout={handleLogout}
         permissions={user.permissions}
         roleCodes={user.roleCodes}
       />
       <CompanionPanel />
-      <FloatingChatWidget />
       {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
       <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
         {children}

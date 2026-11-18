@@ -299,7 +299,7 @@ export function SystemTemplateListTable({
                       {renderTemplateSortIndicator('count', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[140px] px-4 py-2.5 text-right font-semibold">
+                  <th scope="col" className="w-[212px] px-4 py-2.5 text-right font-semibold">
                     Thao tác
                   </th>
                 </tr>
@@ -422,6 +422,48 @@ export function SystemTemplateListTable({
                                 <Eye className="size-4" />
                               </button>
                             </SimpleTooltip>
+                            {canManageSystemTemplates && (
+                              <>
+                                <SimpleTooltip
+                                  content={
+                                    template.isActive ? 'Dừng hoạt động mẫu' : 'Kích hoạt mẫu'
+                                  }
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onRequestStatusChange(template, !template.isActive)
+                                    }
+                                    aria-label={
+                                      template.isActive
+                                        ? `Dừng hoạt động mẫu ${template.name}`
+                                        : `Kích hoạt mẫu ${template.name}`
+                                    }
+                                    className={`flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                                      template.isActive
+                                        ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/60'
+                                        : 'text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-950/60'
+                                    }`}
+                                  >
+                                    {template.isActive ? (
+                                      <Power className="size-4" />
+                                    ) : (
+                                      <CheckCircle2 className="size-4" />
+                                    )}
+                                  </button>
+                                </SimpleTooltip>
+                                <SimpleTooltip content="Xóa mẫu hệ thống">
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteTemplate(template)}
+                                    aria-label={`Xóa mẫu hệ thống ${template.name}`}
+                                    className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 active:bg-rose-200 dark:text-neutral-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                                  >
+                                    <Trash2 className="size-4" />
+                                  </button>
+                                </SimpleTooltip>
+                              </>
+                            )}
                           </div>
 
                           {renderDropdownMenu(template, true)}

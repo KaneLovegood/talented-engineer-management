@@ -40,6 +40,7 @@ interface CycleApplicationRowMenuProps {
   isUnsubmitted: boolean;
   loadingDocId: string | null;
   onConfirmOutcome: (app: any) => void;
+  onOpenDetail?: () => void;
   onOpenLetter: (app: any) => void;
   onOpenPaperDialog: (studentCode: string) => void;
   onOpenPlan: (app: any) => void;
@@ -67,6 +68,7 @@ export function CycleApplicationRowMenu({
   isUnsubmitted,
   loadingDocId,
   onConfirmOutcome,
+  onOpenDetail,
   onOpenLetter,
   onOpenPaperDialog,
   onOpenPlan,
@@ -145,6 +147,7 @@ export function CycleApplicationRowMenu({
         {app.status !== 'DRAFT' && (
           <DropdownMenuItem
             onClick={() => {
+              onOpenDetail?.();
               router.push(detailHref);
             }}
             className="rounded-xl px-3 py-2 text-xs sm:text-sm"

@@ -20,4 +20,4 @@ export const statusClassNames: Record<string, string> = {
 // đã có quyết định/xác nhận).
 export type AppListTab = 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
 
-export const REVIEWER_PAGE_SIZE = 10;
+export const REVIEWER_PAGE_SIZE = 20;

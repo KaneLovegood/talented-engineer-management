@@ -23,6 +23,7 @@ import { getFaculties, getMajors } from '@/features/departments/api/departments.
 import { ApplicationFormCanvas } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import { createTemplate } from '@/features/template-library/api/template-library.api';
 import type { TemplateLibraryType } from '@/features/template-library/types/template-library.types';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { notification, notifyApiError } from '@/lib/notification';
 
 const TYPE_INFO: Record<TemplateLibraryType, { title: string; description: string }> = {
@@ -100,6 +101,52 @@ export function TemplateBuilderView() {
   );
   const [blocks, setBlocks] = useState<CanvasDocumentBlock[]>(DEFAULT_CANVAS_BLOCKS);
 
+  const { clearDraft } = useWorkspaceFormDraft<{
+    templateType: TemplateLibraryType;
+    name: string;
+    description: string;
+    scopeValue: string;
+    criteria: BuilderCriterion[];
+    studyPlanConfig: StudyPlanTemplateConfig;
+    blocks: CanvasDocumentBlock[];
+  }>({
+    formKey: 'template-create',
+    enabled: validType,
+    isDirty: Boolean(name.trim() || description.trim() || scopeValue || criteria.length > 0),
+    value: {
+      templateType: type,
+      name,
+      description,
+      scopeValue,
+      criteria,
+      studyPlanConfig,
+      blocks,
+    },
+    onRestore: (draft) => {
+      if (draft.templateType !== type) {
+        return;
+      }
+      if (draft.name !== undefined) {
+        setName(draft.name);
+      }
+      if (draft.description !== undefined) {
+        setDescription(draft.description);
+      }
+      if (draft.scopeValue !== undefined) {
+        setScopeValue(draft.scopeValue);
+      }
+      if (Array.isArray(draft.criteria)) {
+        setCriteria(draft.criteria);
+      }
+      if (draft.studyPlanConfig) {
+        setStudyPlanConfig(draft.studyPlanConfig);
+      }
+      if (Array.isArray(draft.blocks)) {
+        setBlocks(draft.blocks);
+      }
+    },
+  });
+
   const scopesQuery = useQuery({
     queryKey: ['template-library', 'scopes', user?.id],
     queryFn: async (): Promise<Scope[]> => {
@@ -175,6 +222,7 @@ export function TemplateBuilderView() {
       });
     },
     onSuccess: async () => {
+      clearDraft();
       await queryClient.invalidateQueries({ queryKey: ['template-library'] });
       notification.success('Đã tạo mẫu trong thư viện.');
       router.push('/dashboard/templates');
@@ -220,7 +268,10 @@ export function TemplateBuilderView() {
               variant="drive-outline"
               shape="pill"
               size="pill"
-              onClick={() => router.push('/dashboard/templates')}
+              onClick={() => {
+                clearDraft();
+                router.push('/dashboard/templates');
+              }}
             >
               Quay lại
             </Button>

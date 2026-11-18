@@ -1,0 +1,332 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+
+import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { getFaculties, getMajors } from '@/features/departments/api/departments.api';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification, notifyApiError } from '@/lib/notification';
+
+import {
+  archiveTemplate,
+  copyTemplate,
+  listTemplates,
+  restoreTemplate,
+} from '../../../api/template-library.api';
+import type {
+  CopyTemplateLibraryInput,
+  TemplateLibraryItem,
+  TemplateLibraryType,
+} from '../../../types/template-library.types';
+import type { TemplateScopeChoice } from '../../template-dialog';
+import {
+  formatTemplateScopeLabel,
+  ITEMS_PER_PAGE,
+  type TemplateSortField,
+  TYPE_KEYS,
+  TYPE_LABELS,
+} from '../lib/template-library-constants';
+
+function scopeValue(scope: TemplateScopeChoice) {
+  if (scope.publicationScope === 'SCHOOL_WIDE') {
+    return 'SCHOOL_WIDE';
+  }
+  return `${scope.publicationScope}:${scope.facultyCode ?? scope.majorCode}`;
+}
+
+function toScope(value: string, scopes: TemplateScopeChoice[]): CopyTemplateLibraryInput | null {
+  const scope = scopes.find((option) => scopeValue(option) === value);
+  if (!scope) {
+    return null;
+  }
+  return {
+    name: '',
+    publicationScope: scope.publicationScope,
+    facultyCode: scope.facultyCode,
+    majorCode: scope.majorCode,
+  };
+}
+
+export function useTemplateLibraryView() {
+  const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const { user, isSystemAdmin, canRead, canCreate, canUpdate } = useRbac();
+
+  const hasReadPermission = canRead('CRITERIA');
+  const canManage = canCreate('CRITERIA') && canUpdate('CRITERIA');
+
+  const initialType = searchParams.get('type');
+  const [activeType, setActiveType] = useState<TemplateLibraryType | 'ALL'>(
+    TYPE_KEYS.includes(initialType as TemplateLibraryType)
+      ? (initialType as TemplateLibraryType)
+      : 'ALL',
+  );
+  const [scopeFilter, setScopeFilter] = useState<string>('ALL');
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const [sortField, setSortField] = useState<TemplateSortField>('updatedAt');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [viewMode, setViewMode] = usePersistentViewMode('kstn_view_mode_templates', 'list');
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(ITEMS_PER_PAGE);
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [selectedType, setSelectedType] = useState<TemplateLibraryType>('CRITERIA');
+  const [copying, setCopying] = useState<TemplateLibraryItem | null>(null);
+  const [copyName, setCopyName] = useState('');
+  const [copyScope, setCopyScope] = useState('');
+  const [archiving, setArchiving] = useState<TemplateLibraryItem | null>(null);
+  const [restoring, setRestoring] = useState<TemplateLibraryItem | null>(null);
+
+  const scopesQuery = useQuery({
+    queryKey: ['template-library', 'scopes', user?.id],
+    queryFn: async () => {
+      const roleCodes = user?.roleCodes ?? [];
+      const scopes: TemplateScopeChoice[] = [];
+      if (
+        isSystemAdmin ||
+        roleCodes.includes('SCHOOL_LEADERSHIP') ||
+        roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
+      ) {
+        scopes.push({
+          publicationScope: 'SCHOOL_WIDE',
+          value: 'SCHOOL_WIDE',
+          label: 'Toàn trường',
+        });
+      }
+      if (
+        isSystemAdmin ||
+        roleCodes.includes('FACULTY_ADMINISTRATOR') ||
+        roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE')
+      ) {
+        const allowed = isSystemAdmin
+          ? await getFaculties()
+          : (user?.facultyCodes ?? []).map((code) => ({ code, name: code }));
+        allowed.forEach((faculty) =>
+          scopes.push({
+            publicationScope: 'DEPARTMENT',
+            facultyCode: faculty.code,
+            value: `DEPARTMENT:${faculty.code}`,
+            label: `Khoa ${faculty.name}`,
+          }),
+        );
+      }
+      if (isSystemAdmin || roleCodes.includes('MAJOR_HEAD')) {
+        const allowed = isSystemAdmin
+          ? await getMajors()
+          : (user?.majorCodes ?? []).map((code) => ({ code, name: code }));
+        allowed.forEach((major) =>
+          scopes.push({
+            publicationScope: 'SECTOR',
+            majorCode: major.code,
+            value: `SECTOR:${major.code}`,
+            label: `Ngành ${major.name}`,
+          }),
+        );
+      }
+      return scopes;
+    },
+    enabled: hasReadPermission,
+  });
+
+  const templatesQuery = useQuery({
+    queryKey: ['template-library', includeArchived],
+    queryFn: () => listTemplates(includeArchived),
+    enabled: hasReadPermission,
+  });
+
+  const filteredTemplates = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('vi');
+    return (templatesQuery.data ?? []).filter((template) => {
+      if (activeType !== 'ALL' && template.templateType !== activeType) {
+        return false;
+      }
+      if (scopeFilter !== 'ALL' && template.publicationScope !== scopeFilter) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      const haystack = `${template.name} ${template.description} ${formatTemplateScopeLabel(template)} ${TYPE_LABELS[template.templateType]}`;
+      return haystack.toLocaleLowerCase('vi').includes(query);
+    });
+  }, [activeType, scopeFilter, search, templatesQuery.data]);
+
+  const sortedTemplates = useMemo(() => {
+    return [...filteredTemplates].sort((a, b) => {
+      let cmp: number;
+      if (sortField === 'name') {
+        cmp = a.name.localeCompare(b.name, 'vi');
+      } else if (sortField === 'type') {
+        cmp = TYPE_LABELS[a.templateType].localeCompare(TYPE_LABELS[b.templateType], 'vi');
+      } else if (sortField === 'scope') {
+        cmp = formatTemplateScopeLabel(a).localeCompare(formatTemplateScopeLabel(b), 'vi');
+      } else {
+        cmp = new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+      }
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredTemplates, sortDirection, sortField]);
+
+  const totalCount = sortedTemplates.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const visiblePageSize = totalCount <= 5 ? 5 : pageSize;
+
+  const paginatedTemplates = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return sortedTemplates.slice(start, start + pageSize);
+  }, [page, pageSize, sortedTemplates]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeType, scopeFilter, search, includeArchived]);
+
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
+
+  const handleSort = (field: TemplateSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection(field === 'updatedAt' ? 'desc' : 'asc');
+    }
+  };
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
+  };
+
+  const isFilterActive = Boolean(search.trim()) || scopeFilter !== 'ALL' || includeArchived;
+
+  const handleResetFilters = () => {
+    setPage(1);
+    setSearch('');
+    setScopeFilter('ALL');
+    setIncludeArchived(false);
+  };
+
+  const copyMutation = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CopyTemplateLibraryInput }) =>
+      copyTemplate(id, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['template-library'] });
+      notification.success('Đã tạo bản sao độc lập.');
+      setCopying(null);
+    },
+    onError: (error) => notifyApiError(error, { fallback: 'Không thể sao chép mẫu.' }),
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: archiveTemplate,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['template-library'] });
+      notification.success('Đã ẩn mẫu khỏi thư viện dùng chung.');
+      setArchiving(null);
+    },
+    onError: (error) => notifyApiError(error, { fallback: 'Không thể ẩn mẫu.' }),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: restoreTemplate,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['template-library'] });
+      notification.success('Đã đưa mẫu trở lại thư viện.');
+      setRestoring(null);
+    },
+    onError: (error) => notifyApiError(error, { fallback: 'Không thể khôi phục mẫu.' }),
+  });
+
+  const scopes = scopesQuery.data ?? [];
+  const selectedCopyScope = toScope(copyScope, scopes);
+
+  const openCreate = () => {
+    setSelectedType(activeType === 'ALL' ? 'CRITERIA' : activeType);
+    setShowCreate(true);
+  };
+
+  const openCopy = (template: TemplateLibraryItem) => {
+    setCopying(template);
+    setCopyName(`${template.name} (bản sao)`);
+    setCopyScope('');
+  };
+
+  const submitCopy = () => {
+    if (!copying || !copyName.trim() || !selectedCopyScope) {
+      return;
+    }
+    copyMutation.mutate({
+      id: copying.id,
+      input: { ...selectedCopyScope, name: copyName.trim() },
+    });
+  };
+
+  const error = templatesQuery.error
+    ? getApiErrorMessage(templatesQuery.error, {
+        fallback: 'Không thể tải thư viện mẫu. Hãy thử tải lại trang.',
+      })
+    : null;
+
+  return {
+    activeType,
+    archiveMutation,
+    archiving,
+    canManage,
+    copying,
+    copyMutation,
+    copyName,
+    copyScope,
+    error,
+    handlePageSizeChange,
+    handleResetFilters,
+    handleSort,
+    hasReadPermission,
+    includeArchived,
+    isFetching: templatesQuery.isFetching,
+    isFilterActive,
+    isLoading: templatesQuery.isPending,
+    openCopy,
+    openCreate,
+    page,
+    restoreMutation,
+    restoring,
+    scopeFilter,
+    scopes,
+    search,
+    selectedType,
+    setActiveType,
+    setArchiving,
+    setCopying,
+    setCopyName,
+    setCopyScope,
+    setIncludeArchived,
+    setPage,
+    setRestoring,
+    setScopeFilter,
+    setSearch,
+    setSelectedType,
+    setShowCreate,
+    setViewMode,
+    showCreate,
+    sortDirection,
+    sortField,
+    submitCopy,
+    templates: paginatedTemplates,
+    templatesQuery,
+    totalCount,
+    totalPages,
+    viewMode,
+    visiblePageSize,
+  };
+}
+
+export type TemplateLibraryViewModel = ReturnType<typeof useTemplateLibraryView>;
