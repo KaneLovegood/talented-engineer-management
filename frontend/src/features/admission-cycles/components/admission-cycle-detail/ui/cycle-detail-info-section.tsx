@@ -156,7 +156,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
       </div>
 
       {/* 2. Khối thuộc tính chi tiết đợt trong DriveSurface */}
-      <DriveSurface className="p-4.5 shadow-2xs sm:px-6 sm:py-4.5 dark:border-neutral-800 dark:bg-neutral-900/60">
+      <DriveSurface className="p-4.5 shadow-2xs sm:p-5.5 lg:flex-1 dark:border-neutral-800 dark:bg-neutral-900/60">
         {isDraftStartPast && (
           <div className="mb-3.5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />

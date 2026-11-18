@@ -2,6 +2,7 @@
 
 import {
   CheckCircle2,
+  ChevronRight,
   Clock,
   Edit3,
   GraduationCap,
@@ -10,19 +11,28 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
+import { BackButton } from '@/components/ui/back-button';
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
+import type { CycleDetailStage } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-cycle-detail-stage';
 
 interface CycleDetailHeaderProps {
   vm: AdmissionCycleDetailVM;
+  stage?: CycleDetailStage;
+  onBackToOverview?: () => void;
 }
 
 // Header trang chi tiết đợt xét duyệt theo chuẩn Google Workspace / Drive M3
-export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
+export function CycleDetailHeader({
+  vm,
+  stage = 'overview',
+  onBackToOverview,
+}: CycleDetailHeaderProps) {
   const router = useRouter();
   const {
     canDeleteCycle,
@@ -51,14 +61,53 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
   const canCreateSupplementary =
     canManageCycle && isEnded && (cycle.type === 'PROMOTION' || cycle.type === 'COMPLETION');
 
+  const isApplicationsStage = stage === 'applications' && !isEditing;
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 sm:gap-3 dark:border-neutral-800">
-      <BreadcrumbBack
-        href="/dashboard/admission-cycles"
-        parentLabel="Đợt xét tuyển"
-        currentLabel={isEditing ? 'Chỉnh sửa' : 'Chi tiết'}
-        backLabel="Quay lại danh sách đợt xét tuyển"
-      />
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 sm:gap-3 dark:border-neutral-800">
+      {isApplicationsStage && onBackToOverview ? (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <BackButton
+            onClick={onBackToOverview}
+            title="Quay lại thông tin chi tiết đợt"
+            className="size-10"
+          />
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden min-w-0 items-center gap-2 text-sm font-medium text-slate-500 sm:flex"
+          >
+            <Link
+              href="/dashboard/admission-cycles"
+              className="hover:text-drive-blue focus-visible:outline-drive-blue shrink-0 rounded-sm px-1 py-0.5 transition-colors focus-visible:outline-2"
+            >
+              Đợt xét tuyển
+            </Link>
+            <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />
+            <button
+              type="button"
+              onClick={onBackToOverview}
+              title={`Quay lại chi tiết: ${cycle.name}`}
+              className="hover:text-drive-blue focus-visible:outline-drive-blue shrink-0 cursor-pointer rounded-sm px-1 py-0.5 transition-colors focus-visible:outline-2"
+            >
+              Chi tiết
+            </button>
+            <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />
+            <span
+              aria-current="page"
+              className="shrink-0 px-1 py-0.5 font-semibold text-slate-800 dark:text-neutral-100"
+            >
+              Hồ sơ xét tuyển
+            </span>
+          </nav>
+        </div>
+      ) : (
+        <BreadcrumbBack
+          href="/dashboard/admission-cycles"
+          parentLabel="Đợt xét tuyển"
+          currentLabel={isEditing ? 'Chỉnh sửa' : 'Chi tiết'}
+          backLabel="Quay lại danh sách đợt xét tuyển"
+        />
+      )}
 
       {isEditing ? (
         <div key="edit-mode-actions" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -194,7 +243,8 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
               </SimpleTooltip>
             ))}
 
-          {canDeleteCycle &&
+          {!isApplicationsStage &&
+            canDeleteCycle &&
             (canDeleteNow ? (
               <Button
                 type="button"

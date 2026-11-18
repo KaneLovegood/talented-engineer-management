@@ -29,6 +29,7 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
   const [pendingCloseTabId, setPendingCloseTabId] = useState<string | null>(null);
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dragOverTabId, setDragOverTabId] = useState<string | null>(null);
+  const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
 
   if (!isHydrated || tabs.length === 0) {
     return <div className="hidden min-w-0 flex-1 lg:block" />;
@@ -87,10 +88,15 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
       <div
         role="tablist"
         aria-label="Các tab tác vụ đang mở"
-        className="hidden h-full min-w-0 flex-1 items-end gap-1.5 overflow-visible pr-3 pb-1.5 pl-6 lg:flex"
+        className="hidden h-full min-w-0 flex-1 items-center gap-1 pr-3 pl-4 lg:flex"
       >
         {tabs.map((tab, index) => {
           const isActive = tab.id === activeTabId;
+          const nextTab = tabs[index + 1];
+          const isDividerHiddenByHover =
+            hoveredTabId === tab.id || Boolean(nextTab && hoveredTabId === nextTab.id);
+          const showDivider =
+            !isActive && Boolean(nextTab) && nextTab.id !== activeTabId && !isDividerHiddenByHover;
           const isDragging = tab.id === draggedTabId;
           const isDropTarget = Boolean(
             draggedTabId && draggedTabId !== tab.id && dragOverTabId === tab.id,
@@ -103,12 +109,15 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
           const tooltipText = hasDraft ? `${displayTitle} (Đang nhập dở)` : displayTitle;
 
           return (
-            <div key={tab.id} className="relative flex max-w-[220px] min-w-[68px] flex-1 items-end">
+            <div
+              key={tab.id}
+              className="relative flex max-w-[220px] min-w-[84px] flex-1 items-center"
+            >
               {isDropTarget ? (
                 <span
                   aria-hidden="true"
                   className={`bg-accent pointer-events-none absolute top-1.5 bottom-1.5 z-30 w-0.5 rounded-full ${
-                    dropSide === 'left' ? '-left-1' : '-right-1'
+                    dropSide === 'left' ? '-left-0.5' : '-right-0.5'
                   }`}
                 />
               ) : null}
@@ -143,6 +152,8 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
                     clearDragState();
                   }}
                   onDragEnd={clearDragState}
+                  onMouseEnter={() => setHoveredTabId(tab.id)}
+                  onMouseLeave={() => setHoveredTabId((prev) => (prev === tab.id ? null : prev))}
                   onClick={() => handleActivate(tab)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
@@ -166,71 +177,65 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
                       handleRequestClose(tab);
                     }
                   }}
-                  className={`group focus-visible:ring-surface-tint/40 relative flex h-10 w-full cursor-pointer items-center rounded-xl outline-none select-none ${
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: 'var(--theme-sheet-bg, var(--color-bg))',
+                          color: 'var(--color-accent)',
+                        }
+                      : undefined
+                  }
+                  className={`group focus-visible:ring-surface-tint/40 relative flex h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-3 text-xs transition-[background-color,color,box-shadow,transform] duration-150 ease-out outline-none select-none focus-visible:ring-2 motion-reduce:transition-none ${
                     tabs.length > 1 ? 'active:cursor-grabbing' : ''
                   } ${isDragging ? 'scale-[0.97] opacity-40' : ''} ${
-                    isActive ? 'z-20' : 'z-10 hover:z-20'
+                    isActive
+                      ? 'font-semibold shadow-[0_1px_3px_rgba(15,23,42,0.08),0_1px_2px_-1px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.35)]'
+                      : 'text-fg-muted hover:text-fg font-medium hover:bg-(--theme-sidebar-hover)'
                   }`}
                 >
-                  {/* GPU-composited card surface (no height reflow) */}
-                  <span
+                  <Icon
                     aria-hidden="true"
-                    style={
-                      isActive
-                        ? { backgroundColor: 'var(--theme-sheet-bg, var(--color-bg))' }
-                        : undefined
-                    }
-                    className={`pointer-events-none absolute inset-0 origin-bottom rounded-xl border transition-[transform,background-color,border-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                      isActive
-                        ? 'border-line/60 group-hover:border-accent/45 -translate-y-1 scale-y-100 shadow-[0_4px_12px_-2px_rgba(15,23,42,0.14)]'
-                        : 'translate-y-0 scale-y-[0.8] border-transparent bg-[color-mix(in_srgb,var(--theme-sidebar-hover)_60%,transparent)] group-hover:-translate-y-1 group-hover:scale-y-100 group-hover:bg-(--theme-sheet-bg,var(--color-bg)) group-hover:shadow-sm'
+                    className={`size-3.5 shrink-0 transition-colors duration-150 ${
+                      isActive ? 'text-accent' : 'text-fg-subtle group-hover:text-accent/80'
                     }`}
                   />
+                  <span className="min-w-0 flex-1 truncate">{displayTitle}</span>
 
-                  {/* Content layer moves linearly without scaling text/icons */}
-                  <span
-                    style={isActive ? { color: 'var(--color-accent)' } : undefined}
-                    className={`relative z-10 flex w-full min-w-0 items-center gap-1.5 px-2.5 text-xs transition-[transform,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                      isActive
-                        ? '-translate-y-1 font-semibold'
-                        : 'text-fg-muted group-hover:text-fg translate-y-1 font-medium group-hover:-translate-y-1'
-                    }`}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      className={`size-3.5 shrink-0 transition-colors duration-200 ${
-                        isActive ? 'text-accent' : 'text-fg-subtle group-hover:text-accent/80'
-                      }`}
+                  {hasDraft ? (
+                    <span
+                      aria-label="Đang nhập dở"
+                      className="size-1.5 shrink-0 rounded-full bg-amber-500"
                     />
-                    <span className="min-w-0 flex-1 truncate">{displayTitle}</span>
+                  ) : null}
 
-                    {hasDraft ? (
-                      <span
-                        aria-label="Đang nhập dở"
-                        className="size-2 shrink-0 rounded-full bg-amber-500"
-                      />
-                    ) : null}
-
-                    {canCloseTabs ? (
-                      <button
-                        type="button"
-                        aria-label={`Đóng tab ${displayTitle}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleRequestClose(tab);
-                        }}
-                        className={`focus-visible:ring-surface-tint/40 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full transition-colors outline-none hover:bg-slate-400/20 ${
-                          isActive
-                            ? 'opacity-80 hover:opacity-100'
-                            : 'opacity-45 group-hover:opacity-100'
-                        }`}
-                      >
-                        <X aria-hidden="true" className="size-3" />
-                      </button>
-                    ) : null}
-                  </span>
+                  {canCloseTabs ? (
+                    <button
+                      type="button"
+                      aria-label={`Đóng tab ${displayTitle}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleRequestClose(tab);
+                      }}
+                      className={`focus-visible:ring-surface-tint/40 -mr-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full transition-colors outline-none ${
+                        isActive
+                          ? 'text-fg-muted hover:text-fg hover:bg-slate-200/70 dark:hover:bg-white/15'
+                          : 'opacity-55 group-hover:opacity-100 hover:bg-slate-400/20 dark:hover:bg-white/15'
+                      }`}
+                    >
+                      <X aria-hidden="true" className="size-3" />
+                    </button>
+                  ) : null}
                 </div>
               </SimpleTooltip>
+
+              {nextTab && nextTab.id !== activeTabId ? (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-1/2 -right-0.5 h-4 w-px -translate-y-1/2 bg-slate-400/30 transition-opacity duration-150 dark:bg-white/15 ${
+                    showDivider ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              ) : null}
             </div>
           );
         })}
@@ -245,7 +250,7 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
             disabled={isMaxTabs}
             aria-label="Mở tab mới"
             onClick={handleOpenNewTab}
-            className="text-fg-muted hover:text-accent focus-visible:ring-surface-tint/40 mb-0.5 ml-0.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-all duration-150 outline-none hover:-translate-y-0.5 hover:bg-(--theme-sidebar-hover) focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
+            className="text-fg-muted hover:text-accent focus-visible:ring-surface-tint/40 ml-0.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-150 outline-none hover:bg-(--theme-sidebar-hover) focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus aria-hidden="true" className="size-4" />
           </button>

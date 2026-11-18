@@ -12,10 +12,7 @@ import { useCycleDetailStage } from '@/features/admission-cycles/components/admi
 import { CycleDetailHeader } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-header';
 import { CycleDetailInfoSection } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-info-section';
 import { CycleDetailModals } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-modals';
-import {
-  CycleApplicationsTopBar,
-  CycleStagePageDots,
-} from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-stage-bars';
+import { CycleStagePageDots } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-stage-bars';
 import { CycleApplicationsSection } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-section';
 import { cn } from '@/lib/utils';
 
@@ -90,26 +87,28 @@ export function AdmissionCycleDetailView({
             inert={isApplicationsStage ? true : undefined}
             className={cn(
               'transition-[top,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
-              'lg:no-scrollbar lg:absolute lg:inset-x-0 lg:h-full lg:overflow-y-auto lg:px-10 lg:py-4',
+              'lg:no-scrollbar lg:absolute lg:inset-x-0 lg:h-full lg:overflow-y-auto lg:px-8 lg:pt-5 lg:pb-6',
               isApplicationsStage
                 ? 'pointer-events-none hidden opacity-0 lg:-top-full lg:block'
                 : 'pointer-events-auto block opacity-100 lg:top-0',
             )}
           >
-            <CycleDetailHeader vm={vm} />
+            <div className="lg:flex lg:min-h-full lg:flex-col">
+              <CycleDetailHeader vm={vm} />
 
-            {vm.proposalStatus === 'REJECTED' && vm.proposalDetail?.proposal?.rectorNotes && (
-              <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                <div>
-                  <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
-                  <span>&quot;{vm.proposalDetail.proposal.rectorNotes}&quot;</span>
+              {vm.proposalStatus === 'REJECTED' && vm.proposalDetail?.proposal?.rectorNotes && (
+                <div className="mt-3 flex shrink-0 items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                  <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <div>
+                    <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
+                    <span>&quot;{vm.proposalDetail.proposal.rectorNotes}&quot;</span>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            <div className="mt-3">
-              <CycleDetailInfoSection vm={vm} />
+              <div className="mt-3 lg:flex lg:flex-1 lg:flex-col">
+                <CycleDetailInfoSection vm={vm} />
+              </div>
             </div>
           </section>
 
@@ -121,26 +120,29 @@ export function AdmissionCycleDetailView({
               inert={!isApplicationsStage ? true : undefined}
               className={cn(
                 'transition-[top,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
-                'lg:absolute lg:inset-x-0 lg:flex lg:h-full lg:flex-col lg:px-10 lg:py-4',
+                'lg:absolute lg:inset-x-0 lg:flex lg:h-full lg:flex-col lg:px-8 lg:pt-5 lg:pb-6',
                 isApplicationsStage
                   ? 'pointer-events-auto flex flex-col opacity-100 lg:top-0'
                   : 'pointer-events-none hidden opacity-0 lg:top-full lg:flex',
               )}
             >
-              <CycleApplicationsTopBar
-                cycle={vm.cycle}
+              <CycleDetailHeader
+                vm={vm}
+                stage="applications"
                 onBackToOverview={() => switchStage('overview')}
               />
 
-              <CycleApplicationsSection
-                cycle={vm.cycle}
-                cycleId={vm.cycleId}
-                hasApprovalPermission={vm.hasApprovalPermission}
-                hasReadPermission={vm.hasReadPermission}
-                hasUpdatePermission={vm.hasUpdatePermission}
-                isFullViewport
-                tableScrollRef={tableScrollRef}
-              />
+              <div className="mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+                <CycleApplicationsSection
+                  cycle={vm.cycle}
+                  cycleId={vm.cycleId}
+                  hasApprovalPermission={vm.hasApprovalPermission}
+                  hasReadPermission={vm.hasReadPermission}
+                  hasUpdatePermission={vm.hasUpdatePermission}
+                  isFullViewport
+                  tableScrollRef={tableScrollRef}
+                />
+              </div>
             </section>
           )}
         </div>

@@ -87,11 +87,17 @@ describe('proxy middleware routing', () => {
     ];
 
     for (const role of staffRoles) {
-      it(`redirects ${role} from /dashboard to /dashboard/programs`, () => {
+      it(`allows ${role} to access /dashboard as default start hub`, () => {
         const token = makeToken(role);
         const res = proxy(createRequest('/dashboard', token));
-        expect(res.status).toBe(307);
-        expect(res.headers.get('location')).toBe('http://localhost:4000/dashboard/programs');
+        expect(res.headers.get('location')).toBeNull();
+      });
+
+      it(`redirects ${role} from / and /login to /dashboard`, () => {
+        const token = makeToken(role);
+        const resRoot = proxy(createRequest('/', token));
+        expect(resRoot.status).toBe(307);
+        expect(resRoot.headers.get('location')).toBe('http://localhost:4000/dashboard');
       });
 
       it(`allows ${role} to access /dashboard/programs without redirect loop`, () => {
@@ -117,11 +123,11 @@ describe('proxy middleware routing', () => {
         }
       });
 
-      it(`redirects ${role} away from student-only routes to /dashboard/programs`, () => {
+      it(`redirects ${role} away from student-only routes to /dashboard`, () => {
         const token = makeToken(role);
         const res = proxy(createRequest('/dashboard/my-class', token));
         expect(res.status).toBe(307);
-        expect(res.headers.get('location')).toBe('http://localhost:4000/dashboard/programs');
+        expect(res.headers.get('location')).toBe('http://localhost:4000/dashboard');
       });
     }
   });

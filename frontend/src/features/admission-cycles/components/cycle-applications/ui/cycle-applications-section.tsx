@@ -5,7 +5,6 @@ import { useSearchParams } from 'next/navigation';
 import { type RefObject, useEffect, useState } from 'react';
 
 import { DriveAddButton } from '@/components/ui/drive-add-button';
-import { DriveSurface } from '@/components/ui/drive-surface';
 import {
   undoReviewerApplicationTransition,
   updateReviewerApplicationStatus,
@@ -198,8 +197,6 @@ export function CycleApplicationsSection({
         ? 'Xác nhận hoàn thành'
         : 'Cho vào lớp';
 
-  const totalApplications = (list.pendingCount ?? 0) + (list.decidedCount ?? 0);
-
   const handleOpenRemindModal = (app?: any) => {
     setRemindTargetApp(app ?? null);
     setRemindModalOpen(true);
@@ -217,38 +214,22 @@ export function CycleApplicationsSection({
         isFullViewport ? 'scroll-mt-20 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' : 'scroll-mt-20'
       }
     >
-      <DriveSurface
-        as="section"
-        className={
-          isFullViewport
-            ? 'flex flex-col gap-4 shadow-2xs sm:p-6 lg:min-h-0 lg:flex-1'
-            : 'space-y-4 shadow-2xs sm:p-6'
-        }
+      <section
+        aria-label="Danh sách hồ sơ xét tuyển"
+        className={isFullViewport ? 'flex flex-col gap-3.5 lg:min-h-0 lg:flex-1' : 'space-y-4'}
       >
-        {/* Header khu vực hồ sơ chuẩn Google Drive M3 */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5 dark:border-neutral-800">
-          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-slate-800 uppercase dark:text-neutral-100">
-            <span>Danh sách hồ sơ xét tuyển</span>
-            <span
-              title={`${totalApplications} hồ sơ`}
-              className="bg-accent-soft text-accent inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-xs font-bold"
-            >
-              {totalApplications}
-            </span>
-          </h2>
-
-          {cycle.allowPaperSubmission && hasUpdatePermission && !isCycleEnded && (
-            <DriveAddButton
-              label="Tiếp nhận hồ sơ giấy"
-              tooltip="Ghi nhận hồ sơ nộp giấy tại Khoa"
-              onClick={() => paper.openPaperDialog()}
-            />
-          )}
-        </div>
-
-        {/* Bộ lọc liền mạch */}
+        {/* Bộ lọc & nút thao tác cùng hàng để tổng thể trang gọn và nhích lên trên */}
         <ApplicationsFilterCard
           className="shrink-0"
+          actions={
+            cycle.allowPaperSubmission && hasUpdatePermission && !isCycleEnded ? (
+              <DriveAddButton
+                label="Tiếp nhận hồ sơ giấy"
+                tooltip="Ghi nhận hồ sơ nộp giấy tại Khoa"
+                onClick={() => paper.openPaperDialog()}
+              />
+            ) : undefined
+          }
           isCycleEnded={isCycleEnded}
           activeCycleTab={activeCycleTab}
           appListTab={filters.appListTab}
@@ -346,7 +327,7 @@ export function CycleApplicationsSection({
             <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
           </div>
         )}
-      </DriveSurface>
+      </section>
 
       {/* FULL EVALUATION & SCORING WORKSPACE OVERLAY */}
       {selectedAppId && (
