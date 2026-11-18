@@ -1,12 +1,11 @@
 'use client';
 
-import { AlertCircle, ExternalLink } from 'lucide-react';
+import { AlertCircle, ArrowRight, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 
 import { CopyButton } from '@/components/ui/copy-button';
 import { DriveSurface } from '@/components/ui/drive-surface';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
-import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   type AdmissionCycleStatus,
   REVIEW_CYCLE_TYPE_LABELS,
@@ -14,6 +13,7 @@ import {
 import { formatDateTime, toLocalDatetimeString } from '@/lib/utils';
 
 import { CycleDetailCriteriaField } from './cycle-detail-criteria-field';
+import { CycleStatusSelector } from './cycle-status-selector';
 
 function formatProgramDisplayName(
   program?: { name: string; entryCohortCode?: string; majorCode?: string } | null,
@@ -34,6 +34,15 @@ function formatProgramDisplayName(
     return program.name;
   }
   return cohort ? `${program.name} (${cohort})` : program.name;
+}
+
+function splitDateTimeParts(isoString?: string | null): { date: string; time: string } {
+  const formatted = formatDateTime(isoString);
+  if (!formatted.includes(' ')) {
+    return { date: formatted, time: '' };
+  }
+  const [time, date] = formatted.split(' ');
+  return { date: date || formatted, time: time || '' };
 }
 
 interface CycleDetailInfoSectionProps {
@@ -72,14 +81,17 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
     return null;
   }
 
+  const canEditFull = isEditing && cycle.status === 'DRAFT';
   const isSupplementary = cycle.roundNumber > 1;
+  const startParts = splitDateTimeParts(cycle.applicationStartAt);
+  const endParts = splitDateTimeParts(cycle.applicationEndAt);
 
   return (
-    <form id="detail-cycle-form" onSubmit={handleSaveEdit} className="flex flex-1 flex-col gap-6">
+    <form id="detail-cycle-form" onSubmit={handleSaveEdit} className="flex flex-1 flex-col gap-3.5">
       {/* 1. Hàng tiêu đề Hero (tương tự ProgramInfoTiles / ProgramInfoForm) */}
-      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          {isEditing ? (
+          {canEditFull ? (
             <input
               id="cycle-name"
               type="text"
@@ -88,11 +100,11 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
               onChange={(e) => setName(e.target.value)}
               placeholder="Nhập tên đợt xét tuyển..."
               aria-label="Tên đợt xét duyệt"
-              className="focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-xl font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-2xl lg:text-3xl dark:border-neutral-600 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              className="focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:border-neutral-600 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           ) : (
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold tracking-tight break-words text-slate-900 sm:text-2xl lg:text-3xl dark:text-neutral-100">
+              <h1 className="text-lg font-bold tracking-tight break-words text-slate-900 sm:text-xl lg:text-2xl dark:text-neutral-100">
                 {cycle.name}
               </h1>
               {!isRosterCycle &&
@@ -113,7 +125,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
 
         {/* Cụm trạng thái bên phải */}
         <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
-          {isEditing ? (
+          {canEditFull ? (
             <>
               {cycle.academicYear && (
                 <span className="inline-flex h-8 items-center rounded-full border border-slate-200/80 bg-slate-100/80 px-3 text-xs font-semibold text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
@@ -138,19 +150,15 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
               </select>
             </>
           ) : (
-            <AdmissionCycleStatusBadge
-              status={cycle.status}
-              intakePaused={cycle.intakePaused}
-              className="h-8 px-3.5 text-xs"
-            />
+            <CycleStatusSelector vm={vm} />
           )}
         </div>
       </div>
 
       {/* 2. Khối thuộc tính chi tiết đợt trong DriveSurface */}
-      <DriveSurface className="p-5 sm:p-7 dark:border-neutral-800 dark:bg-neutral-900/60">
+      <DriveSurface className="p-4.5 shadow-2xs sm:px-6 sm:py-4.5 dark:border-neutral-800 dark:bg-neutral-900/60">
         {isDraftStartPast && (
-          <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <div className="mb-3.5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
               Thời gian bắt đầu dự kiến đã qua ({formatDateTime(cycle.applicationStartAt)}). Vui
@@ -159,7 +167,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-12">
+        <div className="grid grid-cols-1 gap-y-3.5 sm:grid-cols-2 sm:gap-x-12">
           {/* Chương trình áp dụng */}
           <div>
             <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
@@ -213,7 +221,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
               >
                 Chỉ tiêu tuyển sinh
               </label>
-              {isEditing ? (
+              {canEditFull ? (
                 <input
                   id="cycle-quota"
                   type="number"
@@ -240,7 +248,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
               >
                 Năm đại học được xét tuyển
               </label>
-              {isEditing ? (
+              {canEditFull ? (
                 <select
                   id="cycle-eligible-year"
                   value={eligibleUniversityYear}
@@ -265,53 +273,75 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
             </div>
           )}
 
-          {/* Thời gian bắt đầu */}
+          {/* Thời gian nhận hồ sơ (gộp bắt đầu & kết thúc) */}
           <div>
-            <label
-              htmlFor="cycle-start"
-              className="block text-xs text-slate-500 sm:text-sm dark:text-neutral-400"
-            >
-              Thời gian bắt đầu {isEditing && <span className="text-rose-500">*</span>}
-            </label>
-            {isEditing ? (
-              <input
-                id="cycle-start"
-                type="datetime-local"
-                value={startDate}
-                min={cycle.status === 'DRAFT' ? toLocalDatetimeString(new Date()) : undefined}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="focus:border-drive-blue mt-1.5 h-10 w-full max-w-xs rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900 outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-              />
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+              Thời gian nhận hồ sơ {canEditFull && <span className="text-rose-500">*</span>}
+            </p>
+            {canEditFull ? (
+              <div className="mt-1.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="cycle-start"
+                    className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-neutral-400"
+                  >
+                    Bắt đầu
+                  </label>
+                  <input
+                    id="cycle-start"
+                    type="datetime-local"
+                    value={startDate}
+                    min={cycle.status === 'DRAFT' ? toLocalDatetimeString(new Date()) : undefined}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="focus:border-drive-blue h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900 outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="cycle-end"
+                    className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-neutral-400"
+                  >
+                    Kết thúc
+                  </label>
+                  <input
+                    id="cycle-end"
+                    type="datetime-local"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="focus:border-drive-blue h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900 outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+                  />
+                </div>
+              </div>
             ) : (
-              <p className="mt-1 text-base font-bold text-slate-900 tabular-nums sm:text-lg dark:text-neutral-100">
-                {formatDateTime(cycle.applicationStartAt)}
-              </p>
-            )}
-          </div>
-
-          {/* Hạn kết thúc */}
-          <div>
-            <label
-              htmlFor="cycle-end"
-              className="block text-xs text-slate-500 sm:text-sm dark:text-neutral-400"
-            >
-              Hạn nhận hồ sơ {isEditing && <span className="text-rose-500">*</span>}
-            </label>
-            {isEditing ? (
-              <input
-                id="cycle-end"
-                type="datetime-local"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="focus:border-drive-blue mt-1.5 h-10 w-full max-w-xs rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900 outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-              />
-            ) : (
-              <div>
-                <p className="mt-1 text-base font-bold text-slate-900 tabular-nums sm:text-lg dark:text-neutral-100">
-                  {formatDateTime(cycle.applicationEndAt)}
-                </p>
+              <div className="mt-1">
+                <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1.5 tabular-nums">
+                  <div>
+                    <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                      {startParts.date}
+                    </p>
+                    {startParts.time && (
+                      <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                        {startParts.time}
+                      </p>
+                    )}
+                  </div>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="mt-1.5 size-4 shrink-0 text-slate-400 sm:mt-2 dark:text-neutral-500"
+                  />
+                  <div>
+                    <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                      {endParts.date}
+                    </p>
+                    {endParts.time && (
+                      <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                        {endParts.time}
+                      </p>
+                    )}
+                  </div>
+                </div>
                 {cycle.status === 'ENDED' && (
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">
+                  <p className="mt-1 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
                     Đóng lúc {formatDateTime(cycle.endedAt || cycle.applicationEndAt)}
                     {cycle.endReason &&
                       ` • ${cycle.endReason === 'DEADLINE' ? 'Hết hạn nhận hồ sơ' : 'Kết thúc thủ công'}`}
@@ -321,12 +351,10 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
             )}
           </div>
 
-          {/* Hình thức nộp hồ sơ */}
+          {/* Hình thức nộp */}
           <div>
-            <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
-              Hình thức nộp hồ sơ
-            </p>
-            {isEditing ? (
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">Hình thức nộp</p>
+            {canEditFull ? (
               <label
                 htmlFor="allowPaperSubmission"
                 className="mt-1.5 flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white p-3 text-xs text-slate-700 shadow-2xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
@@ -346,35 +374,53 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
                 </span>
               </label>
             ) : (
-              <p className="mt-1 text-sm font-semibold text-slate-900 sm:text-base dark:text-neutral-100">
-                {cycle.allowPaperSubmission
-                  ? 'Cho phép trực tuyến & hồ sơ giấy tại Khoa'
-                  : 'Chỉ tiếp nhận hồ sơ trực tuyến'}
-              </p>
+              <div className="mt-1">
+                <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                  {cycle.allowPaperSubmission ? 'Trực tuyến & bản giấy' : 'Chỉ trực tuyến'}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                  {cycle.allowPaperSubmission
+                    ? 'Nộp trực tuyến hoặc tại Văn phòng Khoa'
+                    : 'Tiếp nhận qua hệ thống'}
+                </p>
+              </div>
             )}
           </div>
-
-          {/* Bộ tiêu chí áp dụng */}
-          <CycleDetailCriteriaField vm={vm} />
         </div>
 
         {/* Đường phân cách */}
-        <div className="my-6 border-t border-slate-200/80 dark:border-neutral-800" />
+        <div className="my-3.5 border-t border-slate-200/80 dark:border-neutral-800" />
 
-        {/* Mô tả / Ghi chú */}
+        {/* Bộ tiêu chí áp dụng (đứng riêng full-width, chuẩn bị cho chọn theo danh sách) */}
+        <CycleDetailCriteriaField vm={vm} />
+
+        {/* Đường phân cách */}
+        <div className="my-3.5 border-t border-slate-200/80 dark:border-neutral-800" />
+
+        {/* Mô tả */}
         <div>
-          <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">Mô tả / Ghi chú</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">Mô tả</p>
+            {isEditing && cycle.status !== 'DRAFT' && (
+              <span className="text-xs text-slate-400 dark:text-neutral-500">
+                Đợt đang diễn ra chỉ cập nhật được mô tả
+              </span>
+            )}
+          </div>
           {isEditing ? (
             <textarea
               id="cycle-note"
-              rows={3}
+              rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Chưa có mô tả cho đợt xét duyệt này (nhấn để nhập)..."
-              className="mt-2 min-h-[60px] w-full resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 placeholder:italic focus:ring-0 focus:outline-none dark:text-neutral-300 dark:placeholder:text-neutral-500"
+              className="focus:border-drive-blue focus:ring-drive-blue/15 mt-1.5 min-h-[60px] w-full resize-none rounded-xl border border-slate-300/80 bg-white px-3 py-2 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 placeholder:italic focus:ring-2 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:placeholder:text-neutral-500"
             />
           ) : (
-            <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-neutral-300">
+            <p
+              title={cycle.description || undefined}
+              className="mt-1 line-clamp-2 text-xs leading-relaxed whitespace-pre-line text-slate-700 sm:text-sm dark:text-neutral-300"
+            >
               {cycle.description || (
                 <span className="text-slate-400 italic dark:text-neutral-500">
                   Chưa có mô tả cho đợt xét duyệt này.

@@ -184,7 +184,7 @@ export function ReuseFormTemplatePreview({
             className="hover:text-accent hover:border-accent inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
             title="Mở mẫu đơn trong tab mới cho rộng"
           >
-            <span>Mở tab mới</span>
+            <span>Mở thẻ mới</span>
             <ExternalLink className="size-3.5" />
           </button>
         </div>

@@ -11,6 +11,7 @@ import {
   type CycleCriteriaVersionOption,
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import { useOpenChildWorkspaceTab } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { cn, toLocalDatetimeString } from '@/lib/utils';
 
 import { getScopeLabel } from '../lib/cycle-create-utils';
@@ -54,6 +55,15 @@ export function CycleCreateSideCards({
   startDate,
   type,
 }: CycleCreateSideCardsProps) {
+  const openChildTab = useOpenChildWorkspaceTab();
+
+  const handleOpenScoringCreate = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!event.ctrlKey && !event.metaKey && event.button === 0) {
+      event.preventDefault();
+      openChildTab(scoringCreateHref);
+    }
+  };
+
   const todayMin = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -102,6 +112,7 @@ export function CycleCreateSideCards({
               </button>
               <Link
                 href={scoringCreateHref}
+                onClick={handleOpenScoringCreate}
                 className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
               >
                 <Plus className="size-3.5" />
@@ -158,6 +169,7 @@ export function CycleCreateSideCards({
                 </button>
                 <Link
                   href={scoringCreateHref}
+                  onClick={handleOpenScoringCreate}
                   className="bg-accent hover:bg-accent-strong inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-2xs"
                 >
                   <Plus className="size-3.5" />

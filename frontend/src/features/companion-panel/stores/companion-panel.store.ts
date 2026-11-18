@@ -20,10 +20,13 @@ export const useCompanionPanelStore = create<CompanionPanelState>()(
       activeTool: null,
       isRailHidden: false,
       openTool: (tool) =>
-        set((state) => ({
-          activeTool: state.activeTool === tool ? null : tool,
-          isRailHidden: false,
-        })),
+        set((state) => {
+          const resolvedTool: CompanionTool = tool === 'contacts' ? 'messages' : tool;
+          return {
+            activeTool: state.activeTool === resolvedTool ? null : resolvedTool,
+            isRailHidden: false,
+          };
+        }),
       closeDrawer: () => set({ activeTool: null }),
       toggleRail: () =>
         set((state) => {
@@ -41,6 +44,16 @@ export const useCompanionPanelStore = create<CompanionPanelState>()(
     }),
     {
       name: 'kstn-companion-panel',
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState as Partial<CompanionPanelState> | undefined) ?? {};
+        const normalizedTool: CompanionTool | null =
+          persisted.activeTool === 'contacts' ? 'messages' : (persisted.activeTool ?? null);
+        return {
+          ...currentState,
+          ...persisted,
+          activeTool: normalizedTool,
+        };
+      },
     },
   ),
 );

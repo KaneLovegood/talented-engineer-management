@@ -8,10 +8,15 @@ import { Button } from '@/components/ui/button';
 
 interface ProgramCreateHeaderProps {
   isSubmitting: boolean;
+  onCancel?: () => void;
   onSubmit: () => void;
 }
 
-export function ProgramCreateHeader({ isSubmitting, onSubmit }: ProgramCreateHeaderProps) {
+export function ProgramCreateHeader({
+  isSubmitting,
+  onCancel,
+  onSubmit,
+}: ProgramCreateHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 pb-4 sm:pb-5">
       {/* Breadcrumb & Back button */}
@@ -24,17 +29,30 @@ export function ProgramCreateHeader({ isSubmitting, onSubmit }: ProgramCreateHea
 
       {/* Action Buttons */}
       <div className="flex shrink-0 items-center justify-end gap-2">
-        <Link href="/dashboard/programs">
+        {onCancel ? (
           <Button
             variant="drive-outline"
             shape="pill"
             type="button"
+            onClick={onCancel}
             disabled={isSubmitting}
             size="pill-sm"
           >
             Hủy
           </Button>
-        </Link>
+        ) : (
+          <Link href="/dashboard/programs">
+            <Button
+              variant="drive-outline"
+              shape="pill"
+              type="button"
+              disabled={isSubmitting}
+              size="pill-sm"
+            >
+              Hủy
+            </Button>
+          </Link>
+        )}
 
         <Button
           variant="drive-primary"

@@ -3,7 +3,10 @@
 import { useState } from 'react';
 
 import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
-import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import {
+  type AppListTab,
+  REVIEWER_PAGE_SIZE,
+} from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 
 // State lọc/sắp xếp + tab danh sách, tách từ admission-cycle-applications-view.tsx.
 export type CycleTableSortColumn = 'student' | 'submittedAt' | 'score' | `attr:${string}`;
@@ -31,7 +34,7 @@ export function useCycleApplicationsFilters() {
   // Trang hiện tại của phân trang số. Đổi bất kỳ điều kiện nào cũng về trang 1;
   // chuyển trang giữ nguyên mọi điều kiện.
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSizeRaw] = useState(10);
+  const [pageSize, setPageSizeRaw] = useState(REVIEWER_PAGE_SIZE);
   const resetPage = () => setPage(1);
 
   const setPageSize = (size: number) => {

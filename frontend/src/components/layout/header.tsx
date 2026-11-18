@@ -11,6 +11,7 @@ import { ThemeModeToggle } from '@/components/layout/theme-mode-toggle';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
+import { WorkspaceTabBar } from '@/features/workspace-tabs/components/workspace-tab-bar';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 
 interface DashboardHeaderProps {
@@ -90,6 +91,9 @@ export function DashboardHeader({
           <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} compactOnMobile={false} />
         </div>
       </div>
+
+      {/* Workspace Tabs */}
+      <WorkspaceTabBar homeHref={homeHref} />
 
       {/* Right Controls */}
       <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-2 text-sm">

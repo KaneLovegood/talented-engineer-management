@@ -1,7 +1,6 @@
 'use client';
 
 import { AlertCircle, CalendarPlus, LoaderCircle } from 'lucide-react';
-import Link from 'next/link';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
@@ -146,8 +145,7 @@ export function AdmissionCycleCreateView() {
             <Button
               type="button"
               variant="outline"
-              nativeButton={false}
-              render={<Link href="/dashboard/admission-cycles" />}
+              onClick={form.handleCancel}
               disabled={form.createMutation.isPending}
               className="h-10 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
