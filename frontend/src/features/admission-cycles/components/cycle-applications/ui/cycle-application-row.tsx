@@ -394,14 +394,13 @@ export function CycleApplicationRow({
             />
           )}
 
-<<<<<<< HEAD
           {canOpenDetail && (
             <SimpleTooltip content="Xem chi tiết hồ sơ">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  router.push(detailHref);
+                  navigateToDetail();
                 }}
                 title="Xem chi tiết hồ sơ"
                 aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
@@ -434,6 +433,7 @@ export function CycleApplicationRow({
               isUnsubmitted={isUnsubmitted}
               loadingDocId={loadingDocId}
               onConfirmOutcome={onConfirmOutcome}
+              onOpenDetail={navigateToDetail}
               onOpenLetter={onOpenLetter}
               onOpenPaperDialog={onOpenPaperDialog}
               onOpenPlan={onOpenPlan}
@@ -443,49 +443,6 @@ export function CycleApplicationRow({
               onReceiptConfirm={onReceiptConfirm}
             />
           )}
-=======
-          <SimpleTooltip content="Xem chi tiết hồ sơ">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigateToDetail();
-              }}
-              title="Xem chi tiết hồ sơ"
-              aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
-              className="pointer-events-none flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-            >
-              <Eye className="size-4" />
-            </button>
-          </SimpleTooltip>
-
-          <CycleApplicationRowMenu
-            app={app}
-            canApprove={canApprove}
-            canConfirmApp={canConfirmApp}
-            confirmActionLabel={confirmActionLabel}
-            detailHref={detailHref}
-            hasUpdatePermission={hasUpdatePermission}
-            isClassAssigned={isClassAssigned}
-            isCycleEnded={isCycleEnded}
-            isFinishing={isFinishing}
-            isPaper={isPaper}
-            isPaperReceived={isPaperReceived}
-            isReadyForClass={isReadyForClass}
-            isReopening={isReopening}
-            isUnsubmitted={isUnsubmitted}
-            loadingDocId={loadingDocId}
-            onConfirmOutcome={onConfirmOutcome}
-            onOpenDetail={navigateToDetail}
-            onOpenLetter={onOpenLetter}
-            onOpenPaperDialog={onOpenPaperDialog}
-            onOpenPlan={onOpenPlan}
-            onOpenRemindModal={onOpenRemindModal}
-            onQuickFinish={onQuickFinish}
-            onQuickReopen={onQuickReopen}
-            onReceiptConfirm={onReceiptConfirm}
-          />
->>>>>>> feat/remake-ui
         </div>
       </td>
     </tr>
