@@ -12,7 +12,7 @@ interface WorkspaceTabsControllerProps {
   userId: string;
 }
 
-const ENTRYPOINT_PATHS = new Set(['/dashboard', '/dashboard/programs']);
+const ENTRYPOINT_PATHS = new Set(['/dashboard']);
 
 export function WorkspaceTabsController({ userId }: WorkspaceTabsControllerProps) {
   const pathname = usePathname();

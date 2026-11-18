@@ -58,7 +58,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
 };
 
 const EXACT_ROUTE_META: Record<string, WorkspaceRouteMeta> = {
-  '/dashboard': { title: 'Cổng sinh viên', iconKey: 'house', formKey: null },
+  '/dashboard': { title: 'Trang chủ', iconKey: 'house', formKey: null },
   '/dashboard/programs': { title: 'Danh sách chương trình', iconKey: 'layout-grid', formKey: null },
   '/dashboard/programs/new': {
     title: 'Tạo chương trình',
