@@ -24,6 +24,7 @@ import {
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '@/features/admission-cycles/types/application-form-template.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { listTemplates } from '@/features/template-library/api/template-library.api';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { notification } from '@/lib/notification';
 import { toLocalDatetimeString } from '@/lib/utils';
 
@@ -32,6 +33,22 @@ import {
   getDefaultAcademicYear,
   getSmartEligibleYear,
 } from '../lib/cycle-create-utils';
+
+interface AdmissionCycleCreateDraft {
+  programId: string;
+  type: AdmissionCycleType;
+  scoringRuleSetVersionId: string;
+  name: string;
+  isNameCustomized: boolean;
+  quota: string;
+  description: string;
+  applicationFormTemplateId: string;
+  studyPlanTemplateId: string;
+  allowPaperSubmission: boolean;
+  startDate: string;
+  endDate: string;
+  rosterEnrollmentIds: string[];
+}
 
 export function useAdmissionCycleCreate() {
   const router = useRouter();
@@ -184,6 +201,82 @@ export function useAdmissionCycleCreate() {
     }).toString()}`;
   }, [selectedProgram, type]);
 
+  const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<AdmissionCycleCreateDraft>({
+    formKey: 'admission-cycle-create',
+    enabled: hasCreatePermission,
+    isDirty: Boolean(
+      programId ||
+      isNameCustomized ||
+      description.trim() ||
+      applicationFormTemplateId ||
+      studyPlanTemplateId ||
+      !allowPaperSubmission ||
+      rosterEnrollmentIds.length > 0,
+    ),
+    value: {
+      programId,
+      type,
+      scoringRuleSetVersionId,
+      name,
+      isNameCustomized,
+      quota,
+      description,
+      applicationFormTemplateId,
+      studyPlanTemplateId,
+      allowPaperSubmission,
+      startDate,
+      endDate,
+      rosterEnrollmentIds,
+    },
+    onRestore: (draft) => {
+      if (draft.type) {
+        setType(draft.type);
+      }
+      if (draft.programId) {
+        setProgramId(draft.programId);
+      }
+      if (draft.scoringRuleSetVersionId) {
+        setScoringRuleSetVersionId(draft.scoringRuleSetVersionId);
+      }
+      if (draft.name) {
+        setName(draft.name);
+      }
+      setIsNameCustomized(Boolean(draft.isNameCustomized));
+      if (draft.quota !== undefined) {
+        setQuota(draft.quota);
+      }
+      if (draft.description !== undefined) {
+        setDescription(draft.description);
+      }
+      if (draft.applicationFormTemplateId !== undefined) {
+        setApplicationFormTemplateId(draft.applicationFormTemplateId);
+      }
+      if (draft.studyPlanTemplateId !== undefined) {
+        setStudyPlanTemplateId(draft.studyPlanTemplateId);
+      }
+      if (typeof draft.allowPaperSubmission === 'boolean') {
+        setAllowPaperSubmission(draft.allowPaperSubmission);
+      }
+      if (draft.startDate) {
+        setRawStartDate(draft.startDate);
+      }
+      if (draft.endDate) {
+        setEndDate(draft.endDate);
+      }
+      if (Array.isArray(draft.rosterEnrollmentIds)) {
+        setRosterEnrollmentIds(draft.rosterEnrollmentIds);
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (!restoredFromDraft) {
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ['template-library'] });
+  }, [queryClient, restoredFromDraft]);
+
   useEffect(() => {
     if (paramProgramId && !programId) {
       setProgramId(paramProgramId);
@@ -191,13 +284,16 @@ export function useAdmissionCycleCreate() {
   }, [paramProgramId, programId]);
 
   useEffect(() => {
+    if (!selectedProgram || isLoadingOptions) {
+      return;
+    }
     if (
       scoringRuleSetVersionId &&
       !availableVersions.some((version) => version.id === scoringRuleSetVersionId)
     ) {
       setScoringRuleSetVersionId('');
     }
-  }, [availableVersions, scoringRuleSetVersionId]);
+  }, [availableVersions, isLoadingOptions, scoringRuleSetVersionId, selectedProgram]);
 
   useEffect(() => {
     if (selectedProgram && !name && !isNameCustomized) {
@@ -217,6 +313,7 @@ export function useAdmissionCycleCreate() {
   const createMutation = useMutation({
     mutationFn: createAdmissionCycle,
     onSuccess: (created) => {
+      clearDraft();
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success('Đã tạo đợt xét duyệt thành công.');
       router.push(`/dashboard/admission-cycles/${created.id}`);
@@ -355,6 +452,11 @@ export function useAdmissionCycleCreate() {
     createMutation.mutate(payload);
   }
 
+  const handleCancel = () => {
+    clearDraft();
+    router.push('/dashboard/admission-cycles');
+  };
+
   return {
     sourceCycleId,
     sourceApplications,
@@ -372,6 +474,7 @@ export function useAdmissionCycleCreate() {
     endDate,
     errorMessage,
     filteredVersions,
+    handleCancel,
     handleProgramChange,
     handleRefreshOptions,
     handleSubmit,

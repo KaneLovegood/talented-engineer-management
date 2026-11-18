@@ -82,6 +82,7 @@ export function ProgramCreateView() {
           {/* Header chuẩn Google Material 3 */}
           <ProgramCreateHeader
             isSubmitting={create.isSubmitting}
+            onCancel={create.handleCancelProgram}
             onSubmit={create.handleCreateProgram}
           />
 

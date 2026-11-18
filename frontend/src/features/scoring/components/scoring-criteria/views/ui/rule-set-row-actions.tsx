@@ -17,6 +17,42 @@ import {
 
 import { getRuleSetCardStatus, type RuleSetCardStatus } from './scoring-criteria-labels';
 
+const STATUS_ACTION_META: Record<
+  RuleSetCardStatus,
+  {
+    Icon: typeof Power;
+    btnClass: string;
+    label: string;
+    menuIconClass: string;
+    nextStatus: RuleSetCardStatus;
+  }
+> = {
+  PUBLISHED: {
+    Icon: Power,
+    btnClass:
+      'text-rose-600 hover:bg-rose-50 hover:text-rose-700 active:bg-rose-100 dark:text-rose-400 dark:hover:bg-rose-950/60',
+    label: 'Dừng hoạt động phiên bản',
+    menuIconClass: 'size-4 text-rose-600',
+    nextStatus: 'INACTIVE',
+  },
+  DRAFT: {
+    Icon: CheckCircle2,
+    btnClass:
+      'text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 active:bg-emerald-100 dark:text-emerald-400 dark:hover:bg-emerald-950/60',
+    label: 'Công bố phiên bản',
+    menuIconClass: 'size-4 text-emerald-600',
+    nextStatus: 'PUBLISHED',
+  },
+  INACTIVE: {
+    Icon: RotateCcw,
+    btnClass:
+      'text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 active:bg-emerald-100 dark:text-emerald-400 dark:hover:bg-emerald-950/60',
+    label: 'Kích hoạt lại phiên bản',
+    menuIconClass: 'size-4 text-emerald-600',
+    nextStatus: 'PUBLISHED',
+  },
+};
+
 interface RuleSetRowActionsProps {
   canDeactivate: boolean;
   canDelete: boolean;
@@ -67,39 +103,8 @@ export function RuleSetRowActions({
     }
   };
 
-  const renderStatusMenuItem = () => {
-    if (status === 'PUBLISHED') {
-      return (
-        <DropdownMenuItem
-          disabled={isStatusChangePending}
-          onClick={() => onRequestStatusChange(ruleSet, 'INACTIVE')}
-        >
-          <Power className="size-4 text-rose-600" aria-hidden="true" />
-          Dừng hoạt động phiên bản
-        </DropdownMenuItem>
-      );
-    }
-    if (status === 'DRAFT') {
-      return (
-        <DropdownMenuItem
-          disabled={isStatusChangePending}
-          onClick={() => onRequestStatusChange(ruleSet, 'PUBLISHED')}
-        >
-          <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
-          Công bố phiên bản
-        </DropdownMenuItem>
-      );
-    }
-    return (
-      <DropdownMenuItem
-        disabled={isStatusChangePending}
-        onClick={() => onRequestStatusChange(ruleSet, 'PUBLISHED')}
-      >
-        <RotateCcw className="size-4 text-emerald-600" aria-hidden="true" />
-        Kích hoạt lại phiên bản
-      </DropdownMenuItem>
-    );
-  };
+  const statusAction = STATUS_ACTION_META[status];
+  const StatusIcon = statusAction.Icon;
 
   return (
     <div className="flex shrink-0 items-center gap-0.5">
@@ -138,6 +143,40 @@ export function RuleSetRowActions({
               </button>
             </SimpleTooltip>
           )}
+
+          {canDeactivate && (
+            <SimpleTooltip content={statusAction.label}>
+              <button
+                type="button"
+                disabled={isStatusChangePending}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRequestStatusChange(ruleSet, statusAction.nextStatus);
+                }}
+                aria-label={`${statusAction.label} ${ruleSet.name}`}
+                className={`flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors disabled:opacity-50 ${statusAction.btnClass}`}
+              >
+                <StatusIcon className="size-4" aria-hidden="true" />
+              </button>
+            </SimpleTooltip>
+          )}
+
+          {latestVersion && canDeleteLatest && (
+            <SimpleTooltip content="Xóa vĩnh viễn">
+              <button
+                type="button"
+                disabled={isDeleteVersionPending}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDeleteVersion(ruleSet, latestVersion);
+                }}
+                aria-label={`Xóa vĩnh viễn phiên bản ${latestVersion.versionNumber}`}
+                className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 active:bg-rose-200 disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </button>
+            </SimpleTooltip>
+          )}
         </div>
       )}
 
@@ -165,7 +204,13 @@ export function RuleSetRowActions({
           {canDeactivate ? (
             <>
               <DropdownMenuSeparator />
-              {renderStatusMenuItem()}
+              <DropdownMenuItem
+                disabled={isStatusChangePending}
+                onClick={() => onRequestStatusChange(ruleSet, statusAction.nextStatus)}
+              >
+                <StatusIcon className={statusAction.menuIconClass} aria-hidden="true" />
+                {statusAction.label}
+              </DropdownMenuItem>
             </>
           ) : null}
 

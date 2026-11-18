@@ -9,6 +9,7 @@ import {
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import type { TemplateLibraryItem } from '@/features/template-library/types/template-library.types';
+import { useOpenChildWorkspaceTab } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 
 interface CycleCreateBasicInfoCardProps {
   allowPaperSubmission: boolean;
@@ -63,6 +64,15 @@ export function CycleCreateBasicInfoCard({
   quota,
   type,
 }: CycleCreateBasicInfoCardProps) {
+  const openChildTab = useOpenChildWorkspaceTab();
+
+  const handleOpenTemplatesTab = (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!event.ctrlKey && !event.metaKey && event.button === 0) {
+      event.preventDefault();
+      openChildTab(href);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col lg:col-span-7">
       {/* Card: Thông tin cơ bản */}
@@ -176,10 +186,10 @@ export function CycleCreateBasicInfoCard({
                 </div>
               )}
             </div>
-            {/* Mô tả / ghi chú */}
+            {/* Mô tả */}
             <div>
               <label className="block text-xs font-semibold text-slate-700" htmlFor="cycle-note">
-                MÔ TẢ / GHI CHÚ
+                MÔ TẢ
               </label>
               <textarea
                 id="cycle-note"
@@ -202,6 +212,7 @@ export function CycleCreateBasicInfoCard({
                   </label>
                   <Link
                     href="/dashboard/templates?type=ADMISSION_FORM"
+                    onClick={handleOpenTemplatesTab('/dashboard/templates?type=ADMISSION_FORM')}
                     className="text-drive-blue text-xs font-semibold hover:underline"
                   >
                     Mở thư viện mẫu
@@ -237,6 +248,9 @@ export function CycleCreateBasicInfoCard({
                   </label>
                   <Link
                     href="/dashboard/templates?type=STUDENT_DECLARATION"
+                    onClick={handleOpenTemplatesTab(
+                      '/dashboard/templates?type=STUDENT_DECLARATION',
+                    )}
                     className="text-drive-blue text-xs font-semibold hover:underline"
                   >
                     Mở thư viện mẫu

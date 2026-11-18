@@ -438,7 +438,7 @@ export function ProgramSideSections({
                         </div>
 
                         <div role="cell" className="flex items-center justify-end gap-0.5 pr-1">
-                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+                          <div className="pointer-events-none flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
                             <SimpleTooltip content="Xem chi tiết đợt">
                               <button
                                 type="button"
@@ -450,6 +450,16 @@ export function ProgramSideSections({
                                 className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                               >
                                 <Eye className="size-4" />
+                              </button>
+                            </SimpleTooltip>
+                            <SimpleTooltip content="Sao chép liên kết">
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopyCycleLink(e, cycle.id)}
+                                aria-label="Sao chép liên kết đợt xét tuyển"
+                                className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                              >
+                                <Copy className="size-4" />
                               </button>
                             </SimpleTooltip>
                           </div>

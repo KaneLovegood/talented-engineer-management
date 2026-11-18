@@ -11,6 +11,7 @@ import {
   updateRuleSet,
 } from '@/features/scoring/api/scoring.api';
 import type { CreateRuleSetInput, PublicationScope } from '@/features/scoring/types/scoring.types';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { notification } from '@/lib/notification';
 
 import { ROLE_TITLE_LABELS, type RuleSetSetupProps } from './rule-set-setup.types';
@@ -71,6 +72,59 @@ export function useRuleSetForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const { clearDraft } = useWorkspaceFormDraft<{
+    name: string;
+    managingDepartment: string;
+    majorCode: string;
+    majorName: string;
+    applicableCohort: string;
+    templateKind: CreateRuleSetInput['templateKind'];
+    publicationScope: PublicationScope;
+    description: string;
+  }>({
+    formKey: 'scoring-ruleset-create',
+    enabled: !isDetailMode,
+    isDirty: Boolean(
+      !isDetailMode && (name.trim() || description.trim() || applicableCohort.trim()),
+    ),
+    value: {
+      name,
+      managingDepartment,
+      majorCode,
+      majorName,
+      applicableCohort,
+      templateKind,
+      publicationScope,
+      description,
+    },
+    onRestore: (draft) => {
+      if (draft.name !== undefined) {
+        setName(draft.name);
+      }
+      if (draft.managingDepartment !== undefined) {
+        setManagingDepartment(draft.managingDepartment);
+      }
+      if (draft.majorCode !== undefined) {
+        setMajorCode(draft.majorCode);
+      }
+      if (draft.majorName !== undefined) {
+        setMajorName(draft.majorName);
+      }
+      if (draft.applicableCohort !== undefined) {
+        setApplicableCohort(draft.applicableCohort);
+      }
+      if (draft.templateKind) {
+        setTemplateKind(draft.templateKind);
+      }
+      if (draft.publicationScope) {
+        setPublicationScope(draft.publicationScope);
+      }
+      if (draft.description !== undefined) {
+        setDescription(draft.description);
+      }
+    },
+  });
 
   const organizationOptionsQuery = useQuery(programCreationOptionsQueryOptions());
   const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
@@ -206,6 +260,7 @@ export function useRuleSetForm({
           templateKind,
         });
         await onCreated?.(created);
+        clearDraft();
         notification.success('Đã tạo bộ tiêu chí mới.');
       }
     } catch (cause) {
@@ -219,6 +274,7 @@ export function useRuleSetForm({
   return {
     applicableCohort,
     availableMajors,
+    clearDraft,
     description,
     effectiveFacultyCode,
     error,

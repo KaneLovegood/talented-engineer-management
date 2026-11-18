@@ -9,10 +9,13 @@ import {
   statusDisplayNames,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import {
+  type ApplicationCriteriaSummary,
   getCriterionScoreValueFor,
   getCriterionSubmissionFor,
+  markCycleApplicationsReturn,
   resolveCriterionAttributeText,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { CycleApplicationCriteriaProgress } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-criteria-progress';
 import { CycleApplicationRowMenu } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row-menu';
 import { CycleCriterionEvidence } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-evidence';
 import { CycleCriterionReview } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-review';
@@ -27,9 +30,9 @@ interface CycleApplicationRowProps {
   confirmActionLabel: string;
   criterionDisplayFields: any[];
   criterionSubmissionByAppId: Map<string, any>;
+  criteriaSummary?: ApplicationCriteriaSummary | null;
   cycleId: string;
   hasUpdatePermission: boolean;
-  index: number;
   isCriterionMode: boolean;
   isCycleEnded?: boolean;
   isReadyForClass?: boolean;
@@ -75,9 +78,9 @@ export function CycleApplicationRow({
   confirmActionLabel,
   criterionDisplayFields,
   criterionSubmissionByAppId,
+  criteriaSummary,
   cycleId,
   hasUpdatePermission,
-  index,
   isCriterionMode,
   isCycleEnded = false,
   isReadyForClass = false,
@@ -141,6 +144,11 @@ export function CycleApplicationRow({
   const submittedTime = submittedParts[0];
   const submittedDate = submittedParts[1];
 
+  const navigateToDetail = () => {
+    markCycleApplicationsReturn(cycleId);
+    router.push(detailHref);
+  };
+
   const handleRowActivate = (target: HTMLElement) => {
     if (
       target.closest(
@@ -149,7 +157,7 @@ export function CycleApplicationRow({
     ) {
       return;
     }
-    router.push(detailHref);
+    navigateToDetail();
   };
 
   return (
@@ -161,16 +169,11 @@ export function CycleApplicationRow({
           handleRowActivate(e.target as HTMLElement);
         }
       }}
-      className="group cursor-pointer border-b border-slate-200 bg-white text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+      className="group min-h-14 cursor-pointer border-b border-slate-200 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
     >
-      {/* STT */}
-      <td className="px-3 py-3 text-center font-mono text-xs text-slate-400 tabular-nums">
-        {index + 1}
-      </td>
-
       {/* Sinh viên kèm chấm trạng thái */}
-      <td className="max-w-[260px] px-3 py-3 text-left">
-        <div className="flex items-start gap-2">
+      <td className="max-w-[280px] px-4 py-2.5 text-left">
+        <div className="flex items-start gap-2.5">
           <div className="pt-1.5">
             <SimpleTooltip content={statusLabel}>
               <span
@@ -193,26 +196,26 @@ export function CycleApplicationRow({
       </td>
 
       {/* Hình thức nộp */}
-      <td className="px-3 py-3 text-center whitespace-nowrap">
+      <td className="px-4 py-2.5 text-left whitespace-nowrap">
         {isPaper ? (
-          <div className="inline-flex flex-col items-center gap-0.5">
-            <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+          <div>
+            <div className="text-xs font-medium text-amber-700 sm:text-sm dark:text-amber-400">
               Nộp giấy
-            </span>
-            <span className="text-[10px] text-slate-500 dark:text-neutral-400">
-              {isPaperReceived ? '(Đã nhận)' : '(Chờ nộp)'}
-            </span>
+            </div>
+            <div className="text-xs text-slate-500 dark:text-neutral-400">
+              {isPaperReceived ? 'Đã nhận' : 'Chờ nộp'}
+            </div>
           </div>
         ) : (
-          <span className="rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800">
+          <span className="text-xs font-medium text-slate-700 sm:text-sm dark:text-neutral-300">
             Trực tuyến
           </span>
         )}
       </td>
 
       {/* Thời điểm nộp */}
-      <td className="px-3 py-3 text-center whitespace-nowrap">
-        <div className="inline-block max-w-full">
+      <td className="px-4 py-2.5 text-left whitespace-nowrap">
+        <div className="max-w-full">
           <div className="truncate text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
             {submittedDate || formattedSubmittedAt}
           </div>
@@ -224,9 +227,19 @@ export function CycleApplicationRow({
         </div>
       </td>
 
+      {/* Tiến độ tiêu chí (chế độ xem tất cả) */}
+      {!isCriterionMode && (
+        <td className="max-w-[240px] min-w-[180px] px-4 py-2.5 text-left">
+          <CycleApplicationCriteriaProgress
+            summary={criteriaSummary}
+            isReadyForClass={isReadyForClass}
+          />
+        </td>
+      )}
+
       {/* Các trường đã nộp của tiêu chí đang lọc */}
       {isCriterionMode && (
-        <td className="px-3 py-3 text-center" onClick={(e) => e.stopPropagation()}>
+        <td className="px-4 py-2.5 text-left" onClick={(e) => e.stopPropagation()}>
           <CycleCriterionEvidence key={selectedCriterion?.code} submission={criterionSubmission} />
         </td>
       )}
@@ -263,7 +276,7 @@ export function CycleApplicationRow({
             return (
               <td
                 key={fCode}
-                className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs font-medium text-slate-800 dark:text-neutral-200"
+                className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200"
                 title={text}
               >
                 <span className="block truncate">{text}</span>
@@ -271,7 +284,7 @@ export function CycleApplicationRow({
             );
           })
         ) : (
-          <td className="max-w-[220px] min-w-[140px] px-3 py-3 text-center text-xs text-slate-700 dark:text-neutral-300">
+          <td className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left text-xs text-slate-700 sm:text-sm dark:text-neutral-300">
             <span
               className="block truncate font-medium"
               title={criterionSubmission?.title || 'Đã nộp'}
@@ -284,7 +297,7 @@ export function CycleApplicationRow({
             </span>
             {(app as any).criterionFileCount > 0 ||
             (criterionSubmission?.files?.length ?? 0) > 0 ? (
-              <span className="mt-0.5 block text-[10px] text-slate-400">
+              <span className="mt-0.5 block text-xs text-slate-500 dark:text-neutral-400">
                 {`${
                   (app as any).criterionFileCount ?? criterionSubmission?.files?.length ?? 0
                 } tệp minh chứng`}
@@ -294,14 +307,14 @@ export function CycleApplicationRow({
         ))}
 
       {/* Điểm tổng kết / điểm tiêu chí khi đang lọc */}
-      <td className="px-3 py-3 text-center whitespace-nowrap">
+      <td className="px-4 py-2.5 text-left whitespace-nowrap">
         {scoreValue !== null ? (
-          <div className="inline-flex flex-col items-center gap-0.5">
-            <span className="bg-accent-soft text-accent rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm">
+          <div className="inline-flex flex-wrap items-center gap-1.5">
+            <span className="bg-accent-soft text-accent inline-flex items-center rounded-lg px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm">
               {scoreValue}
             </span>
             {isCriterionMode && (criterionSubmission as any)?.isAutoScored === false && (
-              <span className="py-0.2 rounded-full border border-amber-200/70 bg-amber-50 px-1.5 text-[9px] font-semibold text-amber-700">
+              <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
                 Tự chấm
               </span>
             )}
@@ -313,11 +326,11 @@ export function CycleApplicationRow({
 
       {/* Trạng thái: chỉ hiển thị khi không phải tab Chưa duyệt */}
       {showStatusColumn && (
-        <td className="px-3 py-3 text-center whitespace-nowrap">
+        <td className="px-4 py-2.5 text-left whitespace-nowrap">
           {isCriterionMode ? (
             <span
               title={criterionSubmission?.reviewerComment || undefined}
-              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(() => {
+              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${(() => {
                 const st =
                   criterionSubmission?.reviewStatus ?? (app as any).criterionStatus ?? 'PENDING';
                 if (st === 'APPROVED') {
@@ -337,9 +350,9 @@ export function CycleApplicationRow({
               )}
             </span>
           ) : (
-            <div className="inline-flex flex-col items-center gap-1">
+            <div className="inline-flex flex-col items-start gap-1">
               <span
-                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   statusClassNames[displayStatus] ||
                   'border border-slate-200 bg-slate-100 text-slate-600'
                 }`}
@@ -357,7 +370,7 @@ export function CycleApplicationRow({
       )}
 
       {/* Thao tác: Eye hiện khi hover, nút 3 chấm luôn hiện */}
-      <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+      <td className="px-4 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-end gap-0.5">
           {isCriterionMode && (
             <CycleCriterionReview
@@ -380,7 +393,7 @@ export function CycleApplicationRow({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                router.push(detailHref);
+                navigateToDetail();
               }}
               title="Xem chi tiết hồ sơ"
               aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
@@ -407,6 +420,7 @@ export function CycleApplicationRow({
             isUnsubmitted={isUnsubmitted}
             loadingDocId={loadingDocId}
             onConfirmOutcome={onConfirmOutcome}
+            onOpenDetail={navigateToDetail}
             onOpenLetter={onOpenLetter}
             onOpenPaperDialog={onOpenPaperDialog}
             onOpenPlan={onOpenPlan}

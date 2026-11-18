@@ -1,12 +1,14 @@
 'use client';
 
 import { ArrowDown, ArrowUp, ArrowUpDown, FileText, Info, UserPlus } from 'lucide-react';
+import type { RefObject } from 'react';
 
 import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
 import type { CycleTableSortColumn } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
 import { REVIEWER_PAGE_SIZE } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import type { ApplicationCriteriaSummary } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 import { CycleApplicationRow } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row';
 
 interface CycleApplicationsTableProps {
@@ -19,9 +21,11 @@ interface CycleApplicationsTableProps {
   confirmActionLabel: string;
   criterionDisplayFields: any[];
   criterionSubmissionByAppId: Map<string, any>;
+  criterionSummaryByAppId?: Map<string, ApplicationCriteriaSummary>;
   hasUpdatePermission: boolean;
   isCriteriaLoading: boolean;
   isCriteriaError: boolean;
+  isFullViewport?: boolean;
   onRetryCriteria: () => void;
   isCriterionMode: boolean;
   loadingDocId: string | null;
@@ -50,6 +54,7 @@ interface CycleApplicationsTableProps {
   sortDirection: 'asc' | 'desc';
   tableColumnOf: (dimension: SortDimension) => 'student' | 'submittedAt' | 'score' | null;
   tabTotal: number;
+  tableScrollRef?: RefObject<HTMLDivElement | null>;
   visibleApps: any[];
   cycleId: string;
 }
@@ -63,11 +68,13 @@ export function CycleApplicationsTable({
   confirmActionLabel,
   criterionDisplayFields,
   criterionSubmissionByAppId,
+  criterionSummaryByAppId,
   cycleId,
   hasUpdatePermission,
   isCriteriaLoading,
   isCriteriaError,
   isCycleEnded = false,
+  isFullViewport = false,
   onRetryCriteria,
   isCriterionMode,
   loadingDocId,
@@ -97,6 +104,7 @@ export function CycleApplicationsTable({
   sortDirection,
   tableColumnOf,
   tabTotal,
+  tableScrollRef,
   visibleApps,
 }: CycleApplicationsTableProps) {
   const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
@@ -124,8 +132,8 @@ export function CycleApplicationsTable({
 
   const totalPages = Math.max(1, Math.ceil(tabTotal / effectivePageSize));
   const skeletonColumns =
-    (appListTab !== 'PENDING' ? 7 : 6) +
-    (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 0);
+    (appListTab !== 'PENDING' ? 6 : 5) +
+    (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 1);
 
   const emptyTitle =
     tabTotal === 0
@@ -190,7 +198,7 @@ export function CycleApplicationsTable({
       )}
 
       {isInitialLoading ? (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="bg-drive-surface/60 rounded-2xl p-2 dark:bg-neutral-900/50">
           <table className="w-full border-collapse">
             <tbody>
               <TableRowsSkeleton columns={skeletonColumns} rows={effectivePageSize} />
@@ -198,11 +206,11 @@ export function CycleApplicationsTable({
           </table>
         </div>
       ) : visibleApps.length === 0 ? (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-950">
-          <div className="flex flex-col items-center justify-center p-8 text-center sm:p-12">
+        <div className="flex flex-col gap-3">
+          <div className="border-line-strong/70 bg-drive-surface/50 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12 dark:bg-neutral-900/40">
             <div
               aria-hidden="true"
-              className="bg-accent-soft/50 text-accent grid size-14 place-items-center rounded-2xl shadow-2xs"
+              className="bg-drive-blue-container text-drive-blue grid size-14 place-items-center rounded-2xl shadow-2xs"
             >
               <FileText className="size-7" />
             </div>
@@ -221,50 +229,56 @@ export function CycleApplicationsTable({
               totalItems={tabTotal}
               itemLabel="hồ sơ"
               pageSize={effectivePageSize}
-              pageSizeOptions={[5, 10]}
+              pageSizeOptions={[10, 20, 50]}
               onPageSizeChange={onPageSizeChange}
               onPageChange={onPageChange}
-              className="border-t border-slate-200/80 bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-950"
+              className="pt-1"
             />
           )}
         </div>
       ) : (
-        <div
-          aria-busy={isUpdating}
-          className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-950"
-        >
-          <div className="max-h-[65vh] w-full overflow-x-auto overflow-y-auto overscroll-contain">
-            <table className="w-full min-w-[880px] border-collapse text-left text-xs sm:text-sm">
+        <div aria-busy={isUpdating} className="flex min-h-0 flex-1 flex-col gap-3">
+          <div
+            ref={tableScrollRef}
+            className={
+              isFullViewport
+                ? 'w-full overflow-x-auto rounded-t-2xl lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain'
+                : 'max-h-[65vh] w-full overflow-x-auto overflow-y-auto overscroll-contain rounded-t-2xl'
+            }
+          >
+            <table className="w-full min-w-[900px] border-collapse text-left text-xs sm:text-sm">
               <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
                 <tr>
-                  <th scope="col" className="w-12 px-3 py-2.5 text-center">
-                    STT
-                  </th>
-                  <th scope="col" className="max-w-[260px] min-w-[200px] px-3 py-2.5 text-left">
+                  <th scope="col" className="max-w-[280px] min-w-[220px] px-4 py-2.5 text-left">
                     <button
                       type="button"
                       onClick={() => onSort('student')}
-                      className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                      className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
                     >
                       <span>Sinh viên</span>
                       {renderTableSortIcon('student')}
                     </button>
                   </th>
-                  <th scope="col" className="w-32 px-3 py-2.5 text-center whitespace-nowrap">
+                  <th scope="col" className="w-36 px-4 py-2.5 text-left whitespace-nowrap">
                     Hình thức nộp
                   </th>
-                  <th scope="col" className="w-40 px-3 py-2.5 text-center whitespace-nowrap">
+                  <th scope="col" className="w-40 px-4 py-2.5 text-left whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onSort('submittedAt')}
-                      className="group/sort inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                      className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
                     >
                       <span>Thời điểm nộp</span>
                       {renderTableSortIcon('submittedAt')}
                     </button>
                   </th>
+                  {!isCriterionMode && (
+                    <th scope="col" className="w-52 px-4 py-2.5 text-left whitespace-nowrap">
+                      Tiến độ tiêu chí
+                    </th>
+                  )}
                   {isCriterionMode && (
-                    <th scope="col" className="w-28 px-3 py-2.5 text-center whitespace-nowrap">
+                    <th scope="col" className="w-28 px-4 py-2.5 text-left whitespace-nowrap">
                       Minh chứng
                     </th>
                   )}
@@ -281,14 +295,14 @@ export function CycleApplicationsTable({
                           <th
                             key={field?.code || field?.key}
                             scope="col"
-                            className="max-w-[220px] min-w-[140px] px-3 py-2.5 text-center leading-tight break-words whitespace-normal"
+                            className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left leading-tight break-words whitespace-normal"
                             title={selectedCriterion?.name}
                           >
                             {attrKey ? (
                               <button
                                 type="button"
                                 onClick={() => onSort(attrColumn)}
-                                className="group/sort inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-center text-xs font-semibold transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                                className="group/sort -ml-2.5 inline-flex max-w-full cursor-pointer flex-wrap items-center gap-1.5 rounded-full px-2.5 py-1 text-left text-xs font-semibold transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
                                 title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
                               >
                                 <span className="break-words">{label || 'Nội dung nộp'}</span>
@@ -309,16 +323,16 @@ export function CycleApplicationsTable({
                     ) : (
                       <th
                         scope="col"
-                        className="max-w-[220px] min-w-[140px] px-3 py-2.5 text-center leading-tight break-words whitespace-normal"
+                        className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left leading-tight break-words whitespace-normal"
                       >
                         Nội dung nộp
                       </th>
                     ))}
-                  <th scope="col" className="w-32 px-3 py-2.5 text-center whitespace-nowrap">
+                  <th scope="col" className="w-32 px-4 py-2.5 text-left whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onSort('score')}
-                      className="group/sort inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
+                      className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
                       title={
                         isCriterionMode && selectedCriterion
                           ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`
@@ -330,7 +344,7 @@ export function CycleApplicationsTable({
                     </button>
                   </th>
                   {appListTab !== 'PENDING' && (
-                    <th scope="col" className="w-36 px-3 py-2.5 text-center whitespace-nowrap">
+                    <th scope="col" className="w-40 px-4 py-2.5 text-left whitespace-nowrap">
                       Trạng thái
                     </th>
                   )}
@@ -343,7 +357,7 @@ export function CycleApplicationsTable({
                 </tr>
               </thead>
               <tbody>
-                {visibleApps.map((app: any, index: number) => (
+                {visibleApps.map((app: any) => (
                   <CycleApplicationRow
                     key={app.id}
                     app={app}
@@ -364,9 +378,9 @@ export function CycleApplicationsTable({
                     confirmActionLabel={confirmActionLabel}
                     criterionDisplayFields={criterionDisplayFields}
                     criterionSubmissionByAppId={criterionSubmissionByAppId}
+                    criteriaSummary={criterionSummaryByAppId?.get(String(app.id)) ?? null}
                     cycleId={cycleId}
                     hasUpdatePermission={hasUpdatePermission}
-                    index={(page - 1) * effectivePageSize + index}
                     isCriterionMode={isCriterionMode}
                     loadingDocId={loadingDocId}
                     onConfirmOutcome={onConfirmOutcome}
@@ -389,10 +403,10 @@ export function CycleApplicationsTable({
             totalItems={tabTotal}
             itemLabel="hồ sơ"
             pageSize={effectivePageSize}
-            pageSizeOptions={[5, 10]}
+            pageSizeOptions={[10, 20, 50]}
             onPageSizeChange={onPageSizeChange}
             onPageChange={onPageChange}
-            className="border-t border-slate-200/80 bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-950"
+            className="shrink-0 pt-1"
           />
         </div>
       )}

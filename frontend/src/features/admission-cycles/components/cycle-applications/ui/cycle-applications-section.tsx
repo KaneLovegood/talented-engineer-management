@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 
 import { DriveAddButton } from '@/components/ui/drive-add-button';
 import { DriveSurface } from '@/components/ui/drive-surface';
@@ -39,6 +39,8 @@ interface CycleApplicationsSectionProps {
   hasApprovalPermission: boolean;
   hasReadPermission: boolean;
   hasUpdatePermission: boolean;
+  isFullViewport?: boolean;
+  tableScrollRef?: RefObject<HTMLDivElement | null>;
 }
 
 // Khối Danh sách hồ sơ xét tuyển nằm bên dưới thông tin đợt (chuẩn Google Drive M3)
@@ -48,6 +50,8 @@ export function CycleApplicationsSection({
   hasApprovalPermission,
   hasReadPermission,
   hasUpdatePermission,
+  isFullViewport = false,
+  tableScrollRef,
 }: CycleApplicationsSectionProps) {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
@@ -207,10 +211,22 @@ export function CycleApplicationsSection({
   };
 
   return (
-    <div id="cycle-applications-section" className="scroll-mt-20">
-      <DriveSurface as="section" className="space-y-4 shadow-2xs sm:p-6">
+    <div
+      id="cycle-applications-section"
+      className={
+        isFullViewport ? 'scroll-mt-20 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' : 'scroll-mt-20'
+      }
+    >
+      <DriveSurface
+        as="section"
+        className={
+          isFullViewport
+            ? 'flex flex-col gap-4 shadow-2xs sm:p-6 lg:min-h-0 lg:flex-1'
+            : 'space-y-4 shadow-2xs sm:p-6'
+        }
+      >
         {/* Header khu vực hồ sơ chuẩn Google Drive M3 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5 dark:border-neutral-800">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5 dark:border-neutral-800">
           <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-slate-800 uppercase dark:text-neutral-100">
             <span>Danh sách hồ sơ xét tuyển</span>
             <span
@@ -232,6 +248,7 @@ export function CycleApplicationsSection({
 
         {/* Bộ lọc liền mạch */}
         <ApplicationsFilterCard
+          className="shrink-0"
           isCycleEnded={isCycleEnded}
           activeCycleTab={activeCycleTab}
           appListTab={filters.appListTab}
@@ -278,8 +295,10 @@ export function CycleApplicationsSection({
             confirmActionLabel={confirmActionLabel}
             criterionDisplayFields={list.criterionDisplayFields}
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
+            criterionSummaryByAppId={list.criterionSummaryByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
+            isFullViewport={isFullViewport}
             readyForClassIds={list.readyForClassIds}
             onQuickFinish={(appId) => quickFinishMutation.mutate(appId)}
             onQuickReopen={(appId) => quickReopenMutation.mutate(appId)}
@@ -318,12 +337,15 @@ export function CycleApplicationsSection({
             sortDirection={filters.sortDirection}
             tableColumnOf={filters.tableColumnOf}
             tabTotal={list.tabTotal}
+            tableScrollRef={tableScrollRef}
             visibleApps={list.visibleApps}
             isCycleEnded={isCycleEnded}
             onOpenRemindModal={isCycleEnded ? undefined : handleOpenRemindModal}
           />
         ) : (
-          <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
+          <div className={isFullViewport ? 'min-h-0 flex-1 overflow-y-auto' : ''}>
+            <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
+          </div>
         )}
       </DriveSurface>
 

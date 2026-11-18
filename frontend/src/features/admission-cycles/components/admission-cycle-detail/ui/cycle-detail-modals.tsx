@@ -5,7 +5,7 @@ import { StopCircle, Trash2 } from 'lucide-react';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
 import { ADMISSION_CYCLE_STATUS_LABELS } from '@/features/admission-cycles/components/admission-cycle-status-badge';
-import { cycleCloseDescription } from '@/features/admission-cycles/lib/cycle-close-description';
+import { CycleEndSummaryPanel } from '@/features/admission-cycles/components/cycle-end-summary-panel';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
@@ -80,17 +80,23 @@ export function CycleDetailModals({ vm }: CycleDetailModalsProps) {
         onConfirm={() => {
           statusMutation.mutate({ status: 'ENDED' });
         }}
-        isLoading={statusMutation.isPending || endSummaryQuery.isLoading}
+        isLoading={statusMutation.isPending}
         confirmDisabled={
           !endSummaryQuery.data || endSummaryQuery.isFetching || endSummaryQuery.isError
         }
-        variant="warning"
+        variant="danger"
         icon={<StopCircle className="size-5 stroke-[2]" />}
         title="Kết thúc đợt xét tuyển"
+        description={`Đóng cổng tiếp nhận hồ sơ và chốt kết quả cho "${cycle.name}".`}
         confirmText="Kết thúc đợt"
         cancelText="Hủy"
-        description={cycleCloseDescription(endSummaryQuery.data)}
-      />
+      >
+        <CycleEndSummaryPanel
+          summary={endSummaryQuery.data}
+          isLoading={endSummaryQuery.isLoading || endSummaryQuery.isFetching}
+          isError={endSummaryQuery.isError}
+        />
+      </ConfirmationModal>
 
       {/* DELETE CYCLE CONFIRMATION MODAL */}
       <ConfirmationModal

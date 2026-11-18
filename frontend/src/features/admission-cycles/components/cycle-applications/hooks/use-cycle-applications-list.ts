@@ -15,6 +15,7 @@ import {
   REVIEWER_PAGE_SIZE,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import {
+  buildCriteriaSummaryByAppId,
   compareByName,
   sortByReadyForClass,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
@@ -284,6 +285,21 @@ export function useCycleApplicationsList({
     return map;
   }, [criteriaAppraisalQuery.data, criterionFilterCode, isCriterionMode]);
 
+  const criterionSummaryByAppId = useMemo(() => {
+    if (
+      !criteriaAppraisalQuery.data ||
+      criteriaAppraisalQuery.isPlaceholderData ||
+      reviewerAppsQuery.isPlaceholderData
+    ) {
+      return new Map();
+    }
+    return buildCriteriaSummaryByAppId(criteriaAppraisalQuery.data);
+  }, [
+    criteriaAppraisalQuery.data,
+    criteriaAppraisalQuery.isPlaceholderData,
+    reviewerAppsQuery.isPlaceholderData,
+  ]);
+
   const applications = useMemo(() => {
     // Nguồn duy nhất: danh sách server-side đã lọc/sort/phân trang. Khi server
     // chưa trả dữ liệu thì danh sách rỗng + skeleton loading, không tải
@@ -424,6 +440,7 @@ export function useCycleApplicationsList({
     criteriaAppraisalQuery,
     criterionDisplayFields,
     criterionSubmissionByAppId,
+    criterionSummaryByAppId,
     decidedCount,
     hasNextPage,
     isCriterionMode,
