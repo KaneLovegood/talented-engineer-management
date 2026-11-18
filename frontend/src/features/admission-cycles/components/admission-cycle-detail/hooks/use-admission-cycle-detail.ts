@@ -183,7 +183,11 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
 
-  const canEditCycle = hasUpdatePermission && cycle?.status === 'DRAFT';
+  const isInProgressEditable =
+    cycle?.status === 'IN_PROGRESS' &&
+    Boolean(cycle.applicationEndAt) &&
+    new Date(cycle.applicationEndAt).getTime() > Date.now();
+  const canEditCycle = hasUpdatePermission && (cycle?.status === 'DRAFT' || isInProgressEditable);
   const statusOptions = getAdmissionCycleStatusOptions(cycle?.status ?? 'DRAFT');
 
   const endSummaryQuery = useQuery({
@@ -292,6 +296,10 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   function handleSaveEdit(e?: FormEvent) {
     e?.preventDefault();
     if (!cycle) {
+      return;
+    }
+    if (cycle.status === 'IN_PROGRESS') {
+      editMutation.mutate({ description: description.trim() });
       return;
     }
     if (!name.trim()) {

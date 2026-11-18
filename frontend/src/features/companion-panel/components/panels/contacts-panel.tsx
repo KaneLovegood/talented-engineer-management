@@ -11,20 +11,12 @@ import type {
   PersonalContact,
   SystemContact,
 } from '@/features/companion-panel/types/companion.types';
+import { ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 import { notification } from '@/lib/notification';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
-const ROLE_LABELS: Record<string, string> = {
-  KSTN_PROGRAM_COORDINATOR: 'Điều phối viên KSTN',
-  FACULTY_ADMINISTRATOR: 'Quản trị khoa',
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Đại diện Phòng Đào tạo',
-  MAJOR_HEAD: 'Chủ nhiệm ngành',
-  SYSTEM_ADMINISTRATOR: 'Quản trị hệ thống',
-  SCHOOL_LEADERSHIP: 'Ban giám hiệu',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban chủ nhiệm khoa',
-  STUDENT: 'Sinh viên',
-};
+const DEFAULT_ROLE_LABELS: Record<string, string> = { ...ROLE_LABELS };
 
 export function ContactsPanel() {
   const user = useAuthSessionStore((state) => state.user);
@@ -349,7 +341,7 @@ export function ContactsPanel() {
   function renderSystemContact(
     contact: Pick<SystemContact, 'id' | 'name' | 'email'> & { role: string },
   ) {
-    const roleLabel = ROLE_LABELS[contact.role] ?? contact.role;
+    const roleLabel = DEFAULT_ROLE_LABELS[contact.role] ?? contact.role;
     const initial = contact.name.trim().charAt(0).toUpperCase();
 
     return (

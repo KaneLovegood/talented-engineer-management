@@ -90,7 +90,7 @@ export function ApplicationsFilterCard({
     typeof unsubmittedCount === 'number' && (unsubmittedCount > 0 || appListTab === 'UNSUBMITTED');
 
   return (
-    <div className={`flex flex-col gap-3 pt-1 ${className}`}>
+    <div className={`flex flex-col gap-3 pt-0.5 ${className}`}>
       {/* Hàng 1: Status Filter Chips + Actions chuẩn Google Drive */}
       {hasTabs && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -103,23 +103,23 @@ export function ApplicationsFilterCard({
                 onActiveCycleTabChange?.('APPLICATIONS');
                 onAppListTabChange?.('PENDING');
               }}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+              className={`inline-flex h-8.5 cursor-pointer items-center gap-2 rounded-full px-3.5 text-xs font-medium transition-colors sm:text-sm ${
                 isPendingTabSelected
-                  ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
+                  ? 'bg-accent-soft text-accent font-semibold'
+                  : 'hover:bg-drive-card text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
               }`}
             >
               <span
                 className={`size-2 shrink-0 rounded-full ${
-                  isPendingTabSelected ? 'ring-2 ring-white/60' : ''
-                } ${isCycleEnded ? 'bg-rose-500' : 'bg-amber-500'}`}
+                  isCycleEnded ? 'bg-rose-500' : 'bg-amber-500'
+                }`}
               />
               <span>{isCycleEnded ? 'Không đạt' : 'Chưa duyệt'}</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
                   isPendingTabSelected
-                    ? 'text-accent bg-white/70 dark:bg-neutral-900/60'
-                    : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
+                    ? 'bg-accent/12 text-accent'
+                    : 'bg-drive-card text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
                 }`}
               >
                 {pendingCount ?? 0}
@@ -134,23 +134,19 @@ export function ApplicationsFilterCard({
                 onActiveCycleTabChange?.('APPLICATIONS');
                 onAppListTabChange?.('DECIDED');
               }}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+              className={`inline-flex h-8.5 cursor-pointer items-center gap-2 rounded-full px-3.5 text-xs font-medium transition-colors sm:text-sm ${
                 isDecidedTabSelected
-                  ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
+                  ? 'bg-accent-soft text-accent font-semibold'
+                  : 'hover:bg-drive-card text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
               }`}
             >
-              <span
-                className={`size-2 shrink-0 rounded-full ${
-                  isDecidedTabSelected ? 'ring-2 ring-white/60' : ''
-                } bg-emerald-500`}
-              />
+              <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
               <span>{isCycleEnded ? 'Đạt' : 'Đã duyệt'}</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
                   isDecidedTabSelected
-                    ? 'text-accent bg-white/70 dark:bg-neutral-900/60'
-                    : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
+                    ? 'bg-accent/12 text-accent'
+                    : 'bg-drive-card text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
                 }`}
               >
                 {decidedCount ?? 0}
@@ -201,7 +197,7 @@ export function ApplicationsFilterCard({
                 <button
                   type="button"
                   onClick={onOpenRemindAll}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+                  className="bg-drive-blue-container text-drive-blue inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-opacity hover:opacity-90"
                 >
                   <Mail className="size-3.5" aria-hidden="true" />
                   <span>Nhắc nhở tất cả</span>
@@ -212,7 +208,7 @@ export function ApplicationsFilterCard({
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+                className="text-accent hover:bg-accent-soft/60 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors"
               >
                 <RotateCcw className="size-3.5" />
                 <span>Xóa bộ lọc</span>
@@ -222,7 +218,7 @@ export function ApplicationsFilterCard({
         </div>
       )}
 
-      {/* Hàng 2: Thanh tìm kiếm + Hình thức nộp + Chip tiêu chí */}
+      {/* Hàng 2: Thanh tìm kiếm Google Drive + Hình thức nộp + Chip tiêu chí */}
       {(!hasTabs || activeCycleTab === 'APPLICATIONS') && (
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -230,7 +226,7 @@ export function ApplicationsFilterCard({
             <div className="relative min-w-[240px] flex-1 sm:max-w-xs md:max-w-sm">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400 dark:text-neutral-400"
               />
               <input
                 type="search"
@@ -238,7 +234,7 @@ export function ApplicationsFilterCard({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label="Tìm kiếm hồ sơ sinh viên"
-                className="focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-9.5 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+                className="bg-drive-card/90 hover:bg-drive-card focus:border-accent/40 focus:ring-accent/15 h-8.5 w-full rounded-full border border-transparent pr-4 pl-9.5 text-xs text-slate-900 transition-all outline-none placeholder:text-slate-500 focus:bg-white focus:ring-2 sm:text-sm dark:bg-neutral-800/80 dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:bg-neutral-800 dark:focus:bg-neutral-900"
               />
             </div>
 
@@ -254,10 +250,10 @@ export function ApplicationsFilterCard({
             )}
           </div>
 
-          {/* Dải chip tiêu chí xét duyệt */}
+          {/* Dải chip tiêu chí xét duyệt (M3 rounded-lg filter chips) */}
           {(criteria.length > 0 || isCriteriaLoading) && (
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 text-xs sm:flex-wrap">
-              <span className="mr-1 shrink-0 text-xs font-semibold text-slate-500 dark:text-neutral-400">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs sm:flex-wrap">
+              <span className="mr-1 shrink-0 text-xs font-medium text-slate-500 dark:text-neutral-400">
                 Tiêu chí:
               </span>
 
@@ -267,10 +263,10 @@ export function ApplicationsFilterCard({
                   onClearCriterionSelection?.();
                   onSelectSortDimension(null);
                 }}
-                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
+                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                   criterionFilterCode === 'ALL'
-                    ? 'bg-accent-soft text-accent border-accent/40 font-semibold shadow-2xs'
-                    : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
+                    ? 'bg-accent-soft text-accent border-accent/35 font-semibold'
+                    : 'bg-drive-card/65 hover:bg-drive-card border-slate-200/80 text-slate-700 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800'
                 }`}
               >
                 {criterionFilterCode === 'ALL' && (
@@ -295,10 +291,10 @@ export function ApplicationsFilterCard({
                         onCriterionFilterCodeChange?.(criterion.code);
                       }
                     }}
-                    className={`inline-flex h-8 max-w-[280px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-1 focus-visible:ring-slate-400 ${
+                    className={`inline-flex h-8 max-w-[280px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                       isActive
-                        ? 'bg-accent-soft text-accent border-accent/40 font-semibold shadow-2xs'
-                        : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
+                        ? 'bg-accent-soft text-accent border-accent/35 font-semibold'
+                        : 'bg-drive-card/65 hover:bg-drive-card border-slate-200/80 text-slate-700 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800'
                     }`}
                   >
                     {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}

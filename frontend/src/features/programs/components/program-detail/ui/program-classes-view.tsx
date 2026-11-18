@@ -98,33 +98,39 @@ export function ProgramClassesView({
     onClick: (e: React.MouseEvent) => void,
     icon: React.ReactNode,
     disabled = false,
-    danger = false,
-  ) => (
-    <SimpleTooltip content={label}>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (!disabled) {
-            onClick(e);
-          }
-        }}
-        aria-label={label}
-        className={
-          danger
-            ? `flex size-8 items-center justify-center rounded-full transition-colors ${
-                disabled
-                  ? 'cursor-not-allowed text-slate-300 dark:text-neutral-600'
-                  : 'cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
-              }`
-            : rowIconBtnClass
-        }
-      >
-        {icon}
-      </button>
-    </SimpleTooltip>
-  );
+    danger: boolean | 'amber' = false,
+  ) => {
+    let btnClass = rowIconBtnClass;
+    if (danger === true) {
+      btnClass = `flex size-8 items-center justify-center rounded-full transition-colors ${
+        disabled
+          ? 'cursor-not-allowed text-slate-300 dark:text-neutral-600'
+          : 'cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+      }`;
+    } else if (danger === 'amber') {
+      btnClass =
+        'flex size-8 cursor-pointer items-center justify-center rounded-full text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/40';
+    }
+
+    return (
+      <SimpleTooltip content={label}>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!disabled) {
+              onClick(e);
+            }
+          }}
+          aria-label={label}
+          className={btnClass}
+        >
+          {icon}
+        </button>
+      </SimpleTooltip>
+    );
+  };
 
   const renderClassMenu = (
     cls: ProgramClass,
@@ -356,10 +362,10 @@ export function ProgramClassesView({
             <div role="columnheader" className="col-span-3">
               Sĩ số
             </div>
-            <div role="columnheader" className="col-span-2 sm:col-span-3">
+            <div role="columnheader" className="col-span-2">
               Tiến độ
             </div>
-            <div role="columnheader" className="col-span-2 pr-1 text-right">
+            <div role="columnheader" className="col-span-2 pr-1 text-right sm:col-span-3">
               Thao tác
             </div>
           </div>
@@ -416,7 +422,7 @@ export function ProgramClassesView({
                     </div>
                   </div>
 
-                  <div role="cell" className="col-span-2 flex items-center gap-2.5 sm:col-span-3">
+                  <div role="cell" className="col-span-2 flex items-center gap-2.5">
                     <div className="h-1.5 w-full max-w-28 overflow-hidden rounded-full bg-slate-200/80 dark:bg-neutral-800">
                       <div
                         className="bg-accent h-full rounded-full"
@@ -430,26 +436,33 @@ export function ProgramClassesView({
 
                   <div
                     role="cell"
-                    className="col-span-2 flex items-center justify-end gap-0.5 pr-1"
+                    className="col-span-2 flex items-center justify-end gap-0.5 pr-1 sm:col-span-3"
                   >
                     <div
                       className={`flex items-center gap-0.5 transition-opacity duration-150 ${
                         isEditing
                           ? 'opacity-100'
-                          : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+                          : 'pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'
                       }`}
                     >
-                      {!isEditing &&
+                      {renderQuickAction(
+                        'Xem chi tiết lớp',
+                        () => router.push(detailHref),
+                        <ExternalLink className="size-4" />,
+                      )}
+                      {renderQuickAction(
+                        'Sao chép mã lớp',
+                        (e) => handleCopyCode(e, cls.code),
+                        <Copy className="size-4" />,
+                      )}
+                      {canManageClasses &&
+                        clsMismatch &&
                         renderQuickAction(
-                          'Xem chi tiết lớp',
-                          () => router.push(detailHref),
-                          <ExternalLink className="size-4" />,
-                        )}
-                      {!isEditing &&
-                        renderQuickAction(
-                          'Sao chép mã lớp',
-                          (e) => handleCopyCode(e, cls.code),
-                          <Copy className="size-4" />,
+                          `Gợi ý: ${clsMismatch.suggestedCode}`,
+                          () => onApplyClassSuggestion(cls.id, clsMismatch.suggestedCode),
+                          <Lightbulb className="size-4" />,
+                          false,
+                          'amber',
                         )}
                       {canManageClasses &&
                         renderQuickAction(
@@ -457,8 +470,7 @@ export function ProgramClassesView({
                           () => onEditClass(cls),
                           <Edit2 className="size-4" />,
                         )}
-                      {isEditing &&
-                        canManageClasses &&
+                      {canManageClasses &&
                         renderQuickAction(
                           cls.memberCount > 0 ? 'Không thể xóa lớp có SV' : 'Xóa lớp',
                           () => onDeleteClass(cls),

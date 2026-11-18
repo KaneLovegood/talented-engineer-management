@@ -5,6 +5,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   CalendarPlus,
+  Eye,
   LoaderCircle,
   PauseCircle,
   Pencil,
@@ -68,7 +69,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
         {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng */}
         <div
           role="row"
-          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_120px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
+          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_212px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
         >
           <div role="columnheader">
             <button
@@ -162,7 +163,7 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                     router.push(detailHref);
                   }
                 }}
-                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_120px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_212px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
               >
                 {/* Cột 1: Tên chương trình & mã (mã viết dạng chữ nhỏ ở dưới tên như ngành & khoa, tuân thủ font-size cấu hình giao diện) */}
                 <div role="cell" className="min-w-0 pr-2">
@@ -247,6 +248,21 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                           : 'pointer-events-none opacity-0'
                       }`}
                     >
+                      {/* Xem chi tiết */}
+                      <SimpleTooltip content="Xem chi tiết">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            router.push(detailHref);
+                          }}
+                          aria-label="Xem chi tiết chương trình"
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                        >
+                          <Eye className="size-4" />
+                        </button>
+                      </SimpleTooltip>
+
                       {/* Chỉnh sửa */}
                       {canEditProgram(program) && (
                         <SimpleTooltip content="Chỉnh sửa chương trình">
@@ -296,23 +312,40 @@ export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
                       )}
 
                       {/* Thêm đợt xét duyệt */}
-                      {canCreateCycle(program) && isActive && (
-                        <SimpleTooltip content="Thêm đợt xét duyệt">
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              router.push(
-                                `/dashboard/admission-cycles/new?programId=${program.id}`,
-                              );
-                            }}
-                            aria-label="Thêm đợt xét duyệt"
-                            className="text-accent flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:hover:bg-neutral-700 dark:hover:text-white"
-                          >
-                            <CalendarPlus className="size-4" />
-                          </button>
-                        </SimpleTooltip>
-                      )}
+                      {canCreateCycle(program) &&
+                        (isActive ? (
+                          <SimpleTooltip content="Thêm đợt xét duyệt">
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                router.push(
+                                  `/dashboard/admission-cycles/new?programId=${program.id}`,
+                                );
+                              }}
+                              aria-label="Thêm đợt xét duyệt"
+                              className="text-accent flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:hover:bg-neutral-700 dark:hover:text-white"
+                            >
+                              <CalendarPlus className="size-4" />
+                            </button>
+                          </SimpleTooltip>
+                        ) : (
+                          <SimpleTooltip content="Chỉ chương trình đang hoạt động mới được tạo đợt xét duyệt">
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              aria-disabled="true"
+                              aria-label="Chỉ chương trình đang hoạt động mới được tạo đợt xét duyệt"
+                              onClick={(event) => event.stopPropagation()}
+                              onKeyDown={(event) => event.stopPropagation()}
+                              className="inline-flex cursor-not-allowed items-center justify-center"
+                            >
+                              <span className="pointer-events-none flex size-8 items-center justify-center rounded-full text-slate-400 opacity-40 dark:text-neutral-500">
+                                <CalendarPlus className="size-4" />
+                              </span>
+                            </span>
+                          </SimpleTooltip>
+                        ))}
 
                       {/* Xóa chương trình */}
                       {canDeleteProgram(program) &&
