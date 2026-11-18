@@ -263,4 +263,39 @@ describe('deriveStudentApplicationState', () => {
     };
     expect(deriveStudentApplicationState(input)).toEqual(deriveStudentApplicationState(input));
   });
+
+  it('keeps NEEDS_SUPPLEMENT and criteria resubmission editable past applicationEndAt while cycle is IN_PROGRESS', () => {
+    const pastDeadline = { applicationEndAt: '2026-05-02T00:00:00.000Z', status: 'IN_PROGRESS' };
+    const supplement = application({
+      canEdit: true,
+      canSubmit: true,
+      hasSubmittedSuccessfully: true,
+      status: 'NEEDS_SUPPLEMENT',
+    });
+    expect(derive(supplement, pastDeadline)).toMatchObject({
+      canEdit: true,
+      canSubmit: true,
+      cycleClosed: false,
+      readOnly: false,
+    });
+
+    const criteriaResubmit = application({
+      canEdit: true,
+      canSubmit: true,
+      hasSubmittedSuccessfully: true,
+      requiresCriteriaResubmission: true,
+      status: 'PENDING',
+    });
+    expect(derive(criteriaResubmit, pastDeadline)).toMatchObject({
+      canEdit: true,
+      canSubmit: true,
+      cycleClosed: false,
+      mode: 'CRITERIA_RESUBMISSION',
+    });
+
+    expect(derive(supplement, { ...pastDeadline, status: 'ENDED' })).toMatchObject({
+      cycleClosed: true,
+      readOnly: true,
+    });
+  });
 });

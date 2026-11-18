@@ -647,4 +647,42 @@ describe('NotificationsService', () => {
       });
     });
   });
+
+  describe('notifyCycleClosedOutcomes', () => {
+    it('sends IN_APP promotion retention message for unsubmitted rejected outcomes', async () => {
+      const { service, authUsers, cycles, notifications, programs } = createService();
+      cycles.findById.mockReturnValue(
+        leanChain({
+          _id: 'cycle-1',
+          name: 'Xét lên lớp năm 2',
+          programId: 'prog-1',
+          type: 'PROMOTION',
+        }),
+      );
+      programs.findById.mockReturnValue(selectChain({ _id: 'prog-1', name: 'KSTN CNTT' }));
+      authUsers.find.mockReturnValue(selectChain([{ _id: 'user-1', institutionalCode: 'sv-1' }]));
+      notifications.create.mockResolvedValue({
+        _id: 'notif-1',
+        createdAt: new Date(),
+        toObject: () => ({ _id: 'notif-1' }),
+      });
+
+      await service.notifyCycleClosedOutcomes('cycle-1', [
+        {
+          applicationId: 'app-1',
+          reason: 'Không nộp hồ sơ trong thời hạn của đợt xét duyệt',
+          studentId: 'sv-1',
+        },
+      ]);
+
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          channel: 'IN_APP',
+          message: expect.stringContaining('giữ lại lớp hiện tại'),
+          recipientUserId: 'user-1',
+          type: 'APPLICATION_REJECTED',
+        }),
+      );
+    });
+  });
 });

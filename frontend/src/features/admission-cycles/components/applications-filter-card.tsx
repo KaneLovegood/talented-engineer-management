@@ -84,6 +84,10 @@ export function ApplicationsFilterCard({
   const hasTabs = Boolean(onActiveCycleTabChange);
   const isPendingTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING';
   const isDecidedTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED';
+  const isUnsubmittedTabSelected =
+    activeCycleTab === 'APPLICATIONS' && appListTab === 'UNSUBMITTED';
+  const showUnsubmittedTab =
+    typeof unsubmittedCount === 'number' && (unsubmittedCount > 0 || appListTab === 'UNSUBMITTED');
 
   return (
     <div className={`flex flex-col gap-3 pt-1 ${className}`}>
@@ -152,12 +156,45 @@ export function ApplicationsFilterCard({
                 {decidedCount ?? 0}
               </span>
             </button>
+
+            {showUnsubmittedTab && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isUnsubmittedTabSelected}
+                onClick={() => {
+                  onActiveCycleTabChange?.('APPLICATIONS');
+                  onAppListTabChange?.('UNSUBMITTED');
+                }}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                  isUnsubmittedTabSelected
+                    ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
+                }`}
+              >
+                <span
+                  className={`size-2 shrink-0 rounded-full ${
+                    isUnsubmittedTabSelected ? 'ring-2 ring-white/60' : ''
+                  } bg-slate-400 dark:bg-neutral-500`}
+                />
+                <span>Chưa nộp</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                    isUnsubmittedTabSelected
+                      ? 'text-accent bg-white/70 dark:bg-neutral-900/60'
+                      : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
+                  }`}
+                >
+                  {unsubmittedCount ?? 0}
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {activeCycleTab === 'APPLICATIONS' &&
               !isCycleEnded &&
-              appListTab === 'PENDING' &&
+              (appListTab === 'PENDING' || appListTab === 'UNSUBMITTED') &&
               typeof unsubmittedCount === 'number' &&
               unsubmittedCount > 0 &&
               onOpenRemindAll && (

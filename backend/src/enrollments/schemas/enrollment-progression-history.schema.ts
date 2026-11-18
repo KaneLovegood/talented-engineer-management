@@ -14,8 +14,8 @@ export class EnrollmentProgressionHistoryEntity {
   @Prop({ required: true, type: String })
   decidedByUserId!: string;
 
-  @Prop({ enum: ['PROMOTED', 'COMPLETED', 'REMOVED'], required: true, type: String })
-  decision!: 'PROMOTED' | 'COMPLETED' | 'REMOVED';
+  @Prop({ enum: ['PROMOTED', 'RETAINED', 'COMPLETED', 'REMOVED'], required: true, type: String })
+  decision!: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED';
 
   @Prop({ required: true, type: Date })
   effectiveAt!: Date;

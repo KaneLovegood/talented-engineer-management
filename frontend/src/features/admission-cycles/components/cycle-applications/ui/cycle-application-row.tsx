@@ -123,6 +123,7 @@ export function CycleApplicationRow({
 
   const isUnsubmitted =
     app.status === 'DRAFT' || !app.submittedAt || (app.status === 'REJECTED' && !app.submittedAt);
+  const canOpenDetail = app.status !== 'DRAFT';
   const isClassAssigned = app.outcomeStatus === 'CLASS_ASSIGNED' || app.status === 'CLASS_ASSIGNED';
   const displayStatus = isClassAssigned
     ? 'CLASS_ASSIGNED'
@@ -142,6 +143,9 @@ export function CycleApplicationRow({
   const submittedDate = submittedParts[1];
 
   const handleRowActivate = (target: HTMLElement) => {
+    if (!canOpenDetail) {
+      return;
+    }
     if (
       target.closest(
         'button, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
@@ -154,14 +158,16 @@ export function CycleApplicationRow({
 
   return (
     <tr
-      tabIndex={0}
+      tabIndex={canOpenDetail ? 0 : undefined}
       onClick={(e) => handleRowActivate(e.target as HTMLElement)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && canOpenDetail) {
           handleRowActivate(e.target as HTMLElement);
         }
       }}
-      className="group cursor-pointer border-b border-slate-200 bg-white text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+      className={`group border-b border-slate-200 bg-white text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800/70 ${
+        canOpenDetail ? 'cursor-pointer' : 'cursor-default'
+      }`}
     >
       {/* STT */}
       <td className="px-3 py-3 text-center font-mono text-xs text-slate-400 tabular-nums">
@@ -375,46 +381,54 @@ export function CycleApplicationRow({
             />
           )}
 
-          <SimpleTooltip content="Xem chi tiết hồ sơ">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                router.push(detailHref);
-              }}
-              title="Xem chi tiết hồ sơ"
-              aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
-              className="pointer-events-none flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-            >
-              <Eye className="size-4" />
-            </button>
-          </SimpleTooltip>
+          {canOpenDetail && (
+            <SimpleTooltip content="Xem chi tiết hồ sơ">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(detailHref);
+                }}
+                title="Xem chi tiết hồ sơ"
+                aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
+                className="pointer-events-none flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+              >
+                <Eye className="size-4" />
+              </button>
+            </SimpleTooltip>
+          )}
 
-          <CycleApplicationRowMenu
-            app={app}
-            canApprove={canApprove}
-            canConfirmApp={canConfirmApp}
-            confirmActionLabel={confirmActionLabel}
-            detailHref={detailHref}
-            hasUpdatePermission={hasUpdatePermission}
-            isClassAssigned={isClassAssigned}
-            isCycleEnded={isCycleEnded}
-            isFinishing={isFinishing}
-            isPaper={isPaper}
-            isPaperReceived={isPaperReceived}
-            isReadyForClass={isReadyForClass}
-            isReopening={isReopening}
-            isUnsubmitted={isUnsubmitted}
-            loadingDocId={loadingDocId}
-            onConfirmOutcome={onConfirmOutcome}
-            onOpenLetter={onOpenLetter}
-            onOpenPaperDialog={onOpenPaperDialog}
-            onOpenPlan={onOpenPlan}
-            onOpenRemindModal={onOpenRemindModal}
-            onQuickFinish={onQuickFinish}
-            onQuickReopen={onQuickReopen}
-            onReceiptConfirm={onReceiptConfirm}
-          />
+          {(canOpenDetail ||
+            !isUnsubmitted ||
+            (onOpenRemindModal && !isCycleEnded && isUnsubmitted) ||
+            (isPaper && !isPaperReceived && hasUpdatePermission) ||
+            (app.requiresCriteriaResubmission && hasUpdatePermission)) && (
+            <CycleApplicationRowMenu
+              app={app}
+              canApprove={canApprove}
+              canConfirmApp={canConfirmApp}
+              confirmActionLabel={confirmActionLabel}
+              detailHref={detailHref}
+              hasUpdatePermission={hasUpdatePermission}
+              isClassAssigned={isClassAssigned}
+              isCycleEnded={isCycleEnded}
+              isFinishing={isFinishing}
+              isPaper={isPaper}
+              isPaperReceived={isPaperReceived}
+              isReadyForClass={isReadyForClass}
+              isReopening={isReopening}
+              isUnsubmitted={isUnsubmitted}
+              loadingDocId={loadingDocId}
+              onConfirmOutcome={onConfirmOutcome}
+              onOpenLetter={onOpenLetter}
+              onOpenPaperDialog={onOpenPaperDialog}
+              onOpenPlan={onOpenPlan}
+              onOpenRemindModal={onOpenRemindModal}
+              onQuickFinish={onQuickFinish}
+              onQuickReopen={onQuickReopen}
+              onReceiptConfirm={onReceiptConfirm}
+            />
+          )}
         </div>
       </td>
     </tr>

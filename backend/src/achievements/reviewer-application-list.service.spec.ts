@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { EARLY_END_DECISION_REASON } from '../cycles/cycle-type';
+import { CLOSED_UNSUBMITTED_DECISION_REASONS } from '../cycles/cycle-type';
 import { type AchievementsTestMocks, createAchievementsMocks } from './achievements-test-setup';
 import { ApplicationTransitionHistoryService } from './services/application-transition-history.service';
 import { ReviewScoringService } from './services/review-scoring.service';
@@ -234,7 +234,11 @@ describe('ReviewerApplicationsService list pagination', () => {
 
       expect(captured.filter.$or).toEqual([
         { status: 'DRAFT' },
-        { status: 'REJECTED', submittedAt: null, decisionReason: EARLY_END_DECISION_REASON },
+        {
+          status: 'REJECTED',
+          submittedAt: null,
+          decisionReason: { $in: [...CLOSED_UNSUBMITTED_DECISION_REASONS] },
+        },
       ]);
     });
 

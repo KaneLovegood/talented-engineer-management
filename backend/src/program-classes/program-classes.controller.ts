@@ -116,14 +116,4 @@ export class ProgramClassesController {
   ) {
     return this.programClassesService.announceClass(user, programId, classId);
   }
-
-  @Post('classes/:classId/unassign-unapproved')
-  @RequirePermission('PROGRAM_UPDATE')
-  unassignUnapprovedStudents(
-    @CurrentUser() user: AuthUser,
-    @Param('programId') programId: string,
-    @Param('classId') classId: string,
-  ) {
-    return this.programClassesService.unassignUnapprovedStudents(user, programId, classId);
-  }
 }

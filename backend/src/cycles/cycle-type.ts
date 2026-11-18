@@ -27,3 +27,8 @@ export const PENDING_SUBMITTED_APPLICATION_STATUSES: readonly ApplicationStatus[
 ];
 
 export const EARLY_END_DECISION_REASON = 'Đợt xét tuyển kết thúc sớm';
+export const UNSUBMITTED_END_DECISION_REASON = 'Không nộp hồ sơ trong thời hạn của đợt xét duyệt';
+export const CLOSED_UNSUBMITTED_DECISION_REASONS = [
+  EARLY_END_DECISION_REASON,
+  UNSUBMITTED_END_DECISION_REASON,
+] as const;

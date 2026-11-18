@@ -128,13 +128,33 @@ export class StudentApplicationQueryService {
       .distinct('evaluationCycleId')
       .exec();
     const listedCycleIds = new Set(cycles.map((cycle) => cycle._id));
-    const extraCycles = userApplicationCycleIds.length
+    const extraCycleIds = userApplicationCycleIds
+      .map((id) => String(id))
+      .filter((id) => !listedCycleIds.has(id));
+    const supplementApps = extraCycleIds.length
+      ? await this.applicationModel
+          .find({
+            evaluationCycleId: { $in: extraCycleIds },
+            studentId: user.id,
+            $or: [{ status: 'NEEDS_SUPPLEMENT' }, { requiresCriteriaResubmission: true }],
+          })
+          .select({ evaluationCycleId: 1 })
+          .lean()
+          .exec()
+      : [];
+    const supplementCycleIds = Array.isArray(supplementApps)
+      ? supplementApps.map((app: any) => String(app.evaluationCycleId))
+      : [];
+    const extraCycles = extraCycleIds.length
       ? await this.evaluationCycleModel
           .find({
-            _id: { $in: userApplicationCycleIds.filter((id) => !listedCycleIds.has(id as string)) },
-            applicationEndAt: { $gte: now },
+            _id: { $in: extraCycleIds },
             applicationStartAt: { $lte: now },
             status: 'IN_PROGRESS',
+            $or: [
+              { applicationEndAt: { $gte: now } },
+              ...(supplementCycleIds.length ? [{ _id: { $in: supplementCycleIds } }] : []),
+            ],
           })
           .sort({ applicationEndAt: 1 })
           .exec()

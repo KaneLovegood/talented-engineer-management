@@ -89,7 +89,7 @@ export function CycleDetailModals({ vm }: CycleDetailModalsProps) {
         title="Kết thúc đợt xét tuyển"
         confirmText="Kết thúc đợt"
         cancelText="Hủy"
-        description={cycleCloseDescription(endSummaryQuery.data)}
+        description={cycleCloseDescription(endSummaryQuery.data, cycle.type)}
       />
 
       {/* DELETE CYCLE CONFIRMATION MODAL */}

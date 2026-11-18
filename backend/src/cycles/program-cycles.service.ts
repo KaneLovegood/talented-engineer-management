@@ -154,6 +154,7 @@ export class ProgramCyclesService {
       this.access,
       this.audit,
       notificationsService,
+      progressionHistoryModel,
     );
     this.queries = new CycleQueries(
       connection,

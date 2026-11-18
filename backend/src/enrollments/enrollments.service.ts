@@ -46,7 +46,7 @@ export interface RosterOutcome {
   decidedByUserId: string;
   effectiveAt: Date;
   enrollmentId: string;
-  result: 'PROMOTED' | 'COMPLETED' | 'REMOVED';
+  result: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED';
 }
 
 @Injectable()
@@ -204,6 +204,10 @@ export class EnrollmentsService {
       fromKstnYear = enrollment.currentKstnYear || 1;
       toKstnYear = fromKstnYear + 1;
       await this.repository.promoteEnrollment(enrollment, toKstnYear, session);
+    } else if (input.result === 'RETAINED') {
+      // Không đạt xét lên lớp: giữ nguyên lớp, giữ ACTIVE và giữ nguyên năm hiện tại.
+      fromKstnYear = enrollment.currentKstnYear || 1;
+      toKstnYear = fromKstnYear;
     } else if (input.result === 'COMPLETED') {
       await this.repository.completeEnrollmentById(enrollment._id, session);
     } else if (input.result === 'REMOVED') {
@@ -280,7 +284,7 @@ export class EnrollmentsService {
   findProgression(
     enrollmentId: string,
     cycleId: string,
-    result: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
+    result: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED',
     session?: ClientSession,
   ) {
     return this.repository.findProgression(enrollmentId, cycleId, result, session);
@@ -289,7 +293,7 @@ export class EnrollmentsService {
   deleteProgression(
     enrollmentId: string,
     cycleId: string,
-    result: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
+    result: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED',
     session: ClientSession,
   ) {
     return this.repository.deleteProgression(enrollmentId, cycleId, result, session);

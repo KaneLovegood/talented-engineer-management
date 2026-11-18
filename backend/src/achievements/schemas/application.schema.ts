@@ -22,7 +22,7 @@ export interface ApplicationDecisionEffect {
   classId: string | null;
   beforeStatus: 'ACTIVE' | 'COMPLETED' | 'REMOVED' | null;
   afterStatus: 'ACTIVE' | 'COMPLETED' | 'REMOVED';
-  progressionDecision: 'PROMOTED' | 'COMPLETED' | 'REMOVED' | null;
+  progressionDecision: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED' | null;
   appliedAt: Date;
 }
 

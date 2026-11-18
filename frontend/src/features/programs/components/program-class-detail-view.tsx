@@ -56,7 +56,6 @@ import {
   announceProgramClass,
   fetchAllClassStudents,
   moveEnrollmentClass,
-  unassignUnapprovedClassStudents,
   updateClassStudent,
 } from '@/features/programs/api/programs.api';
 import { ClassAppendixPdfDialog } from '@/features/programs/components/class-appendix-pdf-dialog';
@@ -186,7 +185,6 @@ export function ProgramClassDetailView() {
   const [studentToEdit, setStudentToEdit] = useState<ClassStudent | null>(null);
   const [studentToMove, setStudentToMove] = useState<ClassStudent | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<ClassStudent | null>(null);
-  const [isUnassignModalOpen, setIsUnassignModalOpen] = useState(false);
 
   const unapprovedStudents = useMemo(() => {
     return students.filter(
@@ -395,26 +393,6 @@ export function ProgramClassDetailView() {
     onError: (error) => {
       notification.error(
         getApiErrorMessage(error, { fallback: 'Không thể chốt danh sách và gửi thông báo.' }),
-      );
-    },
-  });
-
-  const unassignUnapprovedMutation = useMutation({
-    mutationFn: () => unassignUnapprovedClassStudents(programId, classId),
-    onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
-      void queryClient.invalidateQueries({
-        queryKey: programQueryKeys.classStudents(programId, classId),
-      });
-      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications'] });
-      notification.success(
-        `Đã loại ${data.unassignedCount} sinh viên không đạt/chưa nộp khỏi lớp thành công.`,
-      );
-      setIsUnassignModalOpen(false);
-    },
-    onError: (error) => {
-      notification.error(
-        getApiErrorMessage(error, { fallback: 'Không thể loại sinh viên không đạt khỏi lớp.' }),
       );
     },
   });
@@ -636,11 +614,9 @@ export function ProgramClassDetailView() {
               currentClass={currentClass}
               primaryCycle={primaryCycle}
               studentsCount={students.length}
-              unapprovedStudentsCount={unapprovedStudents.length}
               isPreparingExport={isPreparingExport}
               isSubmitProposalPending={submitProposalMutation.isPending}
               isAnnouncePending={announceMutation.isPending}
-              isUnassignPending={unassignUnapprovedMutation.isPending}
               onOpenSubmitProposalModal={() => setIsSubmitProposalModalOpen(true)}
               onOpenForwardModal={() => setIsForwardModalOpen(true)}
               onOpenRectorModal={() => setIsRectorModalOpen(true)}
@@ -648,7 +624,6 @@ export function ProgramClassDetailView() {
               onOpenReturnResultModal={() => setIsReturnResultModalOpen(true)}
               onOpenAnnounceModal={() => setIsAnnounceModalOpen(true)}
               onOpenExportPdf={handleOpenExportPdf}
-              onOpenUnassignModal={() => setIsUnassignModalOpen(true)}
               onOpenEditClass={() => setIsEditClassModalOpen(true)}
             />
           }
@@ -693,32 +668,19 @@ export function ProgramClassDetailView() {
           </div>
         )}
 
-        {/* Cảnh báo sinh viên chưa đạt hoặc chưa nộp đợt xét lên lớp */}
+        {/* Thông tin sinh viên giữ lại lớp sau đợt xét lên lớp */}
         {canManageClasses && unapprovedStudents.length > 0 && (
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-2xs sm:flex-row sm:items-center">
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-              <div>
-                <strong className="font-semibold">
-                  Phát hiện {unapprovedStudents.length} sinh viên chưa hoàn thành đợt xét lên lớp:
-                </strong>
-                <p className="mt-0.5 leading-relaxed text-slate-700">
-                  Các sinh viên này bị đánh giá Không đạt hoặc Chưa nộp hồ sơ ở đợt xét vừa qua
-                  nhưng vẫn đang có tên trong lớp. Bạn có thể loại họ khỏi lớp để cập nhật lại sĩ
-                  số.
-                </p>
-              </div>
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs text-amber-900 shadow-2xs dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <strong className="font-semibold">
+                {unapprovedStudents.length} sinh viên chưa lên lớp ở đợt xét gần nhất:
+              </strong>{' '}
+              <span className="leading-relaxed text-slate-700 dark:text-neutral-300">
+                Các sinh viên không đạt hoặc chưa nộp hồ sơ vẫn được giữ lại lớp hiện tại và chỉ
+                không xét lên lớp năm tiếp theo.
+              </span>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsUnassignModalOpen(true)}
-              className="bg-surface h-8 shrink-0 border-amber-300 font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/60"
-            >
-              <UserMinus className="mr-1.5 size-3.5 text-amber-600" />
-              Loại khỏi lớp ({unapprovedStudents.length})
-            </Button>
           </div>
         )}
 
@@ -906,19 +868,25 @@ export function ProgramClassDetailView() {
                             ) : (
                               <span className="font-semibold text-slate-900">{st.name}</span>
                             )}
+                            {typeof st.currentKstnYear === 'number' && (
+                              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                                Năm {st.currentKstnYear}
+                              </span>
+                            )}
                             {st.evaluationStatus === 'REJECTED' && (
-                              <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
-                                <AlertCircle className="size-3 text-rose-500" /> Không đạt đợt xét
+                              <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700">
+                                <AlertCircle className="size-3 text-rose-500" /> Chưa lên lớp (Không
+                                đạt)
                               </span>
                             )}
                             {st.evaluationStatus === 'UNSUBMITTED' && (
-                              <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                                <Clock className="size-3 text-amber-500" /> Chưa nộp đợt xét
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700">
+                                <Clock className="size-3 text-amber-500" /> Chưa lên lớp (Chưa nộp)
                               </span>
                             )}
                             {st.evaluationStatus === 'APPROVED' && (
-                              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                                <CheckCircle className="size-3 text-emerald-500" /> Đạt đợt xét
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                                <CheckCircle className="size-3 text-emerald-500" /> Đạt xét lên lớp
                               </span>
                             )}
                           </div>
@@ -1342,48 +1310,6 @@ export function ProgramClassDetailView() {
               : ''
           }
           confirmText="Xác nhận bỏ khỏi lớp"
-        />
-
-        {/* Batch Unassign Unapproved Students Confirmation Modal */}
-        <ConfirmationModal
-          isOpen={isUnassignModalOpen}
-          onClose={() => setIsUnassignModalOpen(false)}
-          onConfirm={() => unassignUnapprovedMutation.mutate()}
-          isLoading={unassignUnapprovedMutation.isPending}
-          variant="destructive"
-          title="Loại sinh viên không đạt / chưa nộp khỏi lớp"
-          description={
-            <div>
-              <p>
-                Bạn có chắc chắn muốn loại <strong>{unapprovedStudents.length}</strong> sinh viên
-                sau khỏi lớp <strong>{currentClass?.name ?? currentClass?.code}</strong>?
-              </p>
-              <ul className="mt-3 max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200 bg-white p-2.5 text-left">
-                {unapprovedStudents.map((st) => (
-                  <li key={st.id} className="flex items-center justify-between py-2 text-xs">
-                    <div>
-                      <span className="font-semibold text-slate-800">{st.name}</span>
-                      <span className="ml-1 font-mono text-slate-500">({st.studentCode})</span>
-                    </div>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold ${
-                        st.evaluationStatus === 'REJECTED'
-                          ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                          : 'border border-amber-200 bg-amber-50 text-amber-700'
-                      }`}
-                    >
-                      {st.evaluationStatus === 'REJECTED' ? 'Không đạt' : 'Chưa nộp hồ sơ'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
-                Các sinh viên này sẽ được gỡ khỏi danh sách lớp hiện tại, sĩ số lớp sẽ tự động giảm
-                tương ứng.
-              </p>
-            </div>
-          }
-          confirmText="Xác nhận loại khỏi lớp"
         />
 
         {/* Edit Class Modal */}

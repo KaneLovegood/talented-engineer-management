@@ -44,10 +44,27 @@ export const NotificationTemplates = {
     };
   },
 
-  applicationRejected(cycleName: string, reason?: string | null): NotificationContent {
+  applicationRejected(
+    cycleName: string,
+    reason?: string | null,
+    cycleType?: string | null,
+  ): NotificationContent {
+    const reasonText = reason ? ` Lý do: ${reason}` : '';
+    if (cycleType === 'PROMOTION') {
+      return {
+        title: 'Chưa đạt điều kiện xét lên lớp',
+        message: `Bạn chưa đạt điều kiện xét lên lớp trong đợt "${cycleName}" và vẫn được giữ lại lớp hiện tại.${reasonText}`,
+      };
+    }
+    if (cycleType === 'COMPLETION') {
+      return {
+        title: 'Chưa đạt điều kiện xét hoàn thành',
+        message: `Hồ sơ của bạn trong đợt "${cycleName}" chưa đạt điều kiện xét hoàn thành.${reasonText}`,
+      };
+    }
     return {
       title: 'Hồ sơ xét tuyển không đạt',
-      message: `Hồ sơ của bạn trong đợt "${cycleName}" không đạt yêu cầu xét duyệt.${reason ? ` Lý do: ${reason}` : ''}`,
+      message: `Hồ sơ của bạn trong đợt "${cycleName}" không đạt yêu cầu xét duyệt.${reasonText}`,
     };
   },
 

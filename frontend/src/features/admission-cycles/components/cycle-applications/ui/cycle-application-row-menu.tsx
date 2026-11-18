@@ -142,31 +142,37 @@ export function CycleApplicationRowMenu({
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem
-          onClick={() => {
-            router.push(detailHref);
-          }}
-          className="rounded-xl px-3 py-2 text-xs sm:text-sm"
-        >
-          <Eye className="text-accent size-3.5" />
-          <span>Xem chi tiết hồ sơ</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={loadingDocId === app.id}
-          onClick={() => void onOpenLetter(app)}
-          className="rounded-xl px-3 py-2 text-xs sm:text-sm"
-        >
-          <FileText className="text-accent size-3.5" />
-          <span>Xem đơn xét tuyển</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={loadingDocId === app.id}
-          onClick={() => void onOpenPlan(app)}
-          className="rounded-xl px-3 py-2 text-xs sm:text-sm"
-        >
-          <GraduationCap className="size-3.5 text-emerald-600" />
-          <span>Xem kế hoạch học tập</span>
-        </DropdownMenuItem>
+        {app.status !== 'DRAFT' && (
+          <DropdownMenuItem
+            onClick={() => {
+              router.push(detailHref);
+            }}
+            className="rounded-xl px-3 py-2 text-xs sm:text-sm"
+          >
+            <Eye className="text-accent size-3.5" />
+            <span>Xem chi tiết hồ sơ</span>
+          </DropdownMenuItem>
+        )}
+        {!isUnsubmitted && (
+          <>
+            <DropdownMenuItem
+              disabled={loadingDocId === app.id}
+              onClick={() => void onOpenLetter(app)}
+              className="rounded-xl px-3 py-2 text-xs sm:text-sm"
+            >
+              <FileText className="text-accent size-3.5" />
+              <span>Xem đơn xét tuyển</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={loadingDocId === app.id}
+              onClick={() => void onOpenPlan(app)}
+              className="rounded-xl px-3 py-2 text-xs sm:text-sm"
+            >
+              <GraduationCap className="size-3.5 text-emerald-600" />
+              <span>Xem kế hoạch học tập</span>
+            </DropdownMenuItem>
+          </>
+        )}
 
         {canConfirmApp(app) && !isClassAssigned && (
           <>
