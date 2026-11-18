@@ -317,7 +317,7 @@ export function AdmissionCycleRowActions({
         title="Kết thúc đợt xét tuyển"
         confirmText="Kết thúc đợt"
         cancelText="Hủy"
-        description={cycleCloseDescription(endSummaryQuery.data)}
+        description={cycleCloseDescription(endSummaryQuery.data, cycle.type)}
       />
 
       {/* CONFIRM DELETE CYCLE */}

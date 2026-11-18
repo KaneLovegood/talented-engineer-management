@@ -15,6 +15,7 @@ import {
   EARLY_END_DECISION_REASON,
   isRosterCycleType,
   PENDING_SUBMITTED_APPLICATION_STATUSES,
+  UNSUBMITTED_END_DECISION_REASON,
 } from '../cycle-type';
 import type { UpdateCycleDto } from '../dto/update-cycle.dto';
 import type { CycleAccess } from './cycle-access';
@@ -23,7 +24,7 @@ import { mapCycle } from './cycle-mapper';
 import {
   completeApprovedRosterApplications,
   promoteApprovedRosterApplications,
-  unassignUnapprovedRosterApplications,
+  retainUnapprovedRosterApplications,
 } from './cycle-roster-progression';
 
 /** Statuses where a PROMOTION/COMPLETION cycle owns its program's roster lock. */
@@ -94,6 +95,11 @@ export class CycleLifecycle {
 
     const session = await this.connection.startSession();
     let updated: EvaluationCycleDocument | null = null;
+    let closedRejectedNotifications: Array<{
+      applicationId: string;
+      reason: string | null;
+      studentId: string;
+    }> = [];
     try {
       await session.withTransaction(async () => {
         // Re-read under the transaction so a concurrent decision cannot slip in
@@ -109,7 +115,7 @@ export class CycleLifecycle {
             message: 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
           });
         }
-        updated = await this.applyStatusTransition(
+        const transitionResult = await this.applyStatusTransitionWithEffects(
           user,
           currentCycle,
           status,
@@ -117,6 +123,8 @@ export class CycleLifecycle {
           newApplicationEndAtStr,
           newReviewEndAtStr,
         );
+        updated = transitionResult.cycle;
+        closedRejectedNotifications = transitionResult.closedRejectedNotifications;
         await this.audit.createAudit(
           user,
           'UPDATE_STATUS',
@@ -144,19 +152,35 @@ export class CycleLifecycle {
     if (!wasInProgress && isNowInProgress && this.notificationsService) {
       void this.notificationsService.notifyCycleOpened(cycleId).catch(() => {});
     }
+    if (
+      status === 'ENDED' &&
+      closedRejectedNotifications.length > 0 &&
+      typeof this.notificationsService?.notifyCycleClosedOutcomes === 'function'
+    ) {
+      void this.notificationsService
+        .notifyCycleClosedOutcomes(cycleId, closedRejectedNotifications)
+        .catch(() => {});
+    }
     return mapCycle(updated!);
   }
 
-  async applyStatusTransition(
+  async applyStatusTransitionWithEffects(
     user: AuthUser,
     currentCycle: EvaluationCycleDocument,
     status: CycleStatus,
     session: ClientSession,
     _newApplicationEndAtStr?: string,
     _newReviewEndAtStr?: string,
-  ) {
+  ): Promise<{
+    closedRejectedNotifications: Array<{
+      applicationId: string;
+      reason: string | null;
+      studentId: string;
+    }>;
+    cycle: EvaluationCycleDocument;
+  }> {
     if (currentCycle.status === 'ENDED' && status === 'ENDED') {
-      return currentCycle;
+      return { closedRejectedNotifications: [], cycle: currentCycle };
     }
     if (!canTransition(currentCycle.status, status)) {
       throw new BadRequestException(cycleTransitionErrorMessage(currentCycle.status, status));
@@ -172,8 +196,17 @@ export class CycleLifecycle {
     if (status === 'IN_PROGRESS' && isRosterCycleType(currentCycle.type)) {
       await this.ensureMandatoryRoster(currentCycle, session);
     }
+    let closedRejectedNotifications: Array<{
+      applicationId: string;
+      reason: string | null;
+      studentId: string;
+    }> = [];
     if (status === 'ENDED') {
-      await this.finalizeCycleOutcomes(currentCycle, session, user.id);
+      closedRejectedNotifications = await this.finalizeCycleOutcomes(
+        currentCycle,
+        session,
+        user.id,
+      );
     }
 
     const setFields: Record<string, unknown> = {
@@ -204,7 +237,7 @@ export class CycleLifecycle {
         message: 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
       });
     }
-    return updated;
+    return { closedRejectedNotifications, cycle: updated };
   }
 
   /**
@@ -270,12 +303,30 @@ export class CycleLifecycle {
       cycle.sourceKstnYear = program.talentedEngineerYear || 1;
       cycle.targetKstnYear = cycle.type === 'PROMOTION' ? cycle.sourceKstnYear + 1 : null;
     }
+    const yearFilter = cycle.sourceKstnYear
+      ? selectedIds.length
+        ? {
+            $or: [
+              { currentKstnYear: cycle.sourceKstnYear },
+              ...(cycle.sourceKstnYear === 1
+                ? [{ currentKstnYear: null }, { currentKstnYear: { $exists: false } }]
+                : []),
+            ],
+          }
+        : {
+            $or: [
+              { currentKstnYear: { $lte: cycle.sourceKstnYear } },
+              { currentKstnYear: null },
+              { currentKstnYear: { $exists: false } },
+            ],
+          }
+      : {};
     const enrollments = await this.enrollmentModel
       .find({
         programId: cycle.programId,
         status: 'ACTIVE',
         ...(selectedIds.length ? { _id: { $in: selectedIds } } : {}),
-        ...(cycle.sourceKstnYear ? { currentKstnYear: cycle.sourceKstnYear } : {}),
+        ...yearFilter,
       })
       .session(session)
       .lean()
@@ -310,13 +361,45 @@ export class CycleLifecycle {
     cycle: EvaluationCycleDocument,
     session: ClientSession,
     actorUserId?: string,
-  ) {
+  ): Promise<Array<{ applicationId: string; reason: string | null; studentId: string }>> {
     const statusesToReject = ['DRAFT', ...PENDING_SUBMITTED_APPLICATION_STATUSES] as const;
-    await this.applicationModel.updateMany(
-      { evaluationCycleId: cycle._id, status: { $in: statusesToReject } },
-      { $set: { decisionReason: EARLY_END_DECISION_REASON, status: 'REJECTED' } },
-      { session },
-    );
+    const unresolvedQuery = this.applicationModel.find({
+      evaluationCycleId: cycle._id,
+      status: { $in: statusesToReject },
+    });
+    if (typeof (unresolvedQuery as any).select === 'function') {
+      (unresolvedQuery as any).select({ _id: 1, status: 1, studentId: 1 });
+    }
+    const rawUnresolved = await unresolvedQuery.session(session).lean().exec();
+    // Copy status before updateMany in case shared references in mocks mutate in place.
+    const unresolvedApps = rawUnresolved.map((app) => ({
+      _id: String(app._id),
+      status: app.status,
+      studentId: String(app.studentId),
+    }));
+
+    if (unresolvedApps.some((app) => app.status === 'DRAFT')) {
+      await this.applicationModel.updateMany(
+        { evaluationCycleId: cycle._id, status: 'DRAFT' },
+        { $set: { decisionReason: UNSUBMITTED_END_DECISION_REASON, status: 'REJECTED' } },
+        { session },
+      );
+    }
+    if (
+      unresolvedApps.some((app) =>
+        PENDING_SUBMITTED_APPLICATION_STATUSES.includes(app.status as any),
+      )
+    ) {
+      await this.applicationModel.updateMany(
+        {
+          evaluationCycleId: cycle._id,
+          status: { $in: PENDING_SUBMITTED_APPLICATION_STATUSES },
+        },
+        { $set: { decisionReason: EARLY_END_DECISION_REASON, status: 'REJECTED' } },
+        { session },
+      );
+    }
+
     const models = {
       applicationModel: this.applicationModel,
       enrollmentModel: this.enrollmentModel,
@@ -325,10 +408,16 @@ export class CycleLifecycle {
     };
     if (cycle.type === 'PROMOTION') {
       await promoteApprovedRosterApplications(cycle, models, session, actorUserId);
-      await unassignUnapprovedRosterApplications(cycle, models, session, actorUserId);
+      await retainUnapprovedRosterApplications(cycle, models, session, actorUserId);
     } else if (cycle.type === 'COMPLETION') {
       await completeApprovedRosterApplications(cycle, models, session, actorUserId);
     }
+
+    return unresolvedApps.map((app) => ({
+      applicationId: String(app._id),
+      reason: app.status === 'DRAFT' ? UNSUBMITTED_END_DECISION_REASON : EARLY_END_DECISION_REASON,
+      studentId: String(app.studentId),
+    }));
   }
 
   assertSchedule(input: {

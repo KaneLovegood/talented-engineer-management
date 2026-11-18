@@ -219,7 +219,10 @@ export class ApplicationViewService {
           status: cycle.status,
           type: cycle.type,
         },
-        { status: application.status },
+        {
+          requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
+          status: application.status,
+        },
         program ? { facultyCode: program.facultyCode ?? null, majorCode: program.majorCode } : null,
       );
       capability = {

@@ -10,7 +10,10 @@ import { NotificationTemplates } from '../../notifications/lib/notification-temp
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
-import { EARLY_END_DECISION_REASON, PENDING_SUBMITTED_APPLICATION_STATUSES } from '../cycle-type';
+import {
+  CLOSED_UNSUBMITTED_DECISION_REASONS,
+  PENDING_SUBMITTED_APPLICATION_STATUSES,
+} from '../cycle-type';
 import type { CycleAccess } from './cycle-access';
 import type { CycleCriteriaScope } from './cycle-criteria-scope';
 import { currentAttemptsOf } from './cycle-mapper';
@@ -122,7 +125,10 @@ export class CycleApplications {
       (cycle.status !== 'ENDED' &&
         application.status === 'REJECTED' &&
         !application.submittedAt &&
-        application.decisionReason === EARLY_END_DECISION_REASON);
+        CLOSED_UNSUBMITTED_DECISION_REASONS.includes(
+          (application.decisionReason ??
+            '') as (typeof CLOSED_UNSUBMITTED_DECISION_REASONS)[number],
+        ));
 
     const approved = applications.filter((application) => application.status === 'APPROVED').length;
     const confirmed = applications.filter((application) =>

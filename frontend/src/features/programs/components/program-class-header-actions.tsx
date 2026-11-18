@@ -12,7 +12,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  UserMinus,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React from 'react';
@@ -22,7 +21,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type {
@@ -42,11 +40,9 @@ export interface ProgramClassHeaderActionsProps {
   currentClass?: ProgramClass;
   primaryCycle?: AdmissionCycle | null;
   studentsCount: number;
-  unapprovedStudentsCount: number;
   isPreparingExport: boolean;
   isSubmitProposalPending?: boolean;
   isAnnouncePending?: boolean;
-  isUnassignPending?: boolean;
   onOpenSubmitProposalModal: () => void;
   onOpenForwardModal: () => void;
   onOpenRectorModal: () => void;
@@ -54,7 +50,6 @@ export interface ProgramClassHeaderActionsProps {
   onOpenReturnResultModal: () => void;
   onOpenAnnounceModal: () => void;
   onOpenExportPdf: () => void | Promise<void>;
-  onOpenUnassignModal: () => void;
   onOpenEditClass: () => void;
 }
 
@@ -68,11 +63,9 @@ export function ProgramClassHeaderActions({
   currentClass,
   primaryCycle,
   studentsCount,
-  unapprovedStudentsCount,
   isPreparingExport,
   isSubmitProposalPending = false,
   isAnnouncePending = false,
-  isUnassignPending = false,
   onOpenSubmitProposalModal,
   onOpenForwardModal,
   onOpenRectorModal,
@@ -80,7 +73,6 @@ export function ProgramClassHeaderActions({
   onOpenReturnResultModal,
   onOpenAnnounceModal,
   onOpenExportPdf,
-  onOpenUnassignModal,
   onOpenEditClass,
 }: ProgramClassHeaderActionsProps) {
   const router = useRouter();
@@ -94,12 +86,8 @@ export function ProgramClassHeaderActions({
     (proposalStatus === 'APPROVED_BY_RECTOR' || currentClass.isAnnounced) &&
     currentClass.isAnnounced,
   );
-  const hasUnapprovedStudents = Boolean(
-    canManageClasses && currentClass && unapprovedStudentsCount > 0,
-  );
 
-  const hasDropdownActions =
-    canEditClass || canGoToCycle || canAnnounceAgain || hasUnapprovedStudents;
+  const hasDropdownActions = canEditClass || canGoToCycle || canAnnounceAgain;
 
   return (
     <>
@@ -343,20 +331,6 @@ export function ProgramClassHeaderActions({
                 <BellRing className="size-4 text-slate-500" />
                 <span>Gửi lại thông báo</span>
               </DropdownMenuItem>
-            )}
-
-            {hasUnapprovedStudents && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  destructive
-                  onClick={onOpenUnassignModal}
-                  disabled={isUnassignPending}
-                >
-                  <UserMinus className="size-4 text-rose-600" />
-                  <span>Loại SV không đạt ({unapprovedStudentsCount})</span>
-                </DropdownMenuItem>
-              </>
             )}
           </DropdownMenuContent>
         </DropdownMenu>

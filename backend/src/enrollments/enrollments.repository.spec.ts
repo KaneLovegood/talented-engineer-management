@@ -136,7 +136,7 @@ describe('EnrollmentsRepository', () => {
     expect(enrollmentModel.updateOne).not.toHaveBeenCalled();
     expect(progressionModel.deleteOne).not.toHaveBeenCalled();
   });
-  it('creates admissions without a KSTN year', () => {
+  it('creates admissions starting at KSTN year 1', () => {
     const exec = jest.fn();
     const insertMany = jest.fn().mockReturnValue({ exec });
     const repository = new EnrollmentsRepository(
@@ -163,7 +163,7 @@ describe('EnrollmentsRepository', () => {
       {} as never,
     );
 
-    expect(insertMany.mock.calls[0][0][0]).not.toHaveProperty('currentKstnYear');
+    expect(insertMany.mock.calls[0][0][0]).toHaveProperty('currentKstnYear', 1);
   });
 
   it('validates a new enrollment without a KSTN year', async () => {

@@ -71,6 +71,7 @@ export class EnrollmentsRepository {
         _id: uuidv7(),
         admittedAt: input.effectiveAt,
         classId: input.classId,
+        currentKstnYear: 1,
         entryCycleId: input.cycleId,
         programId: input.programId,
         status: 'ACTIVE',
@@ -315,7 +316,7 @@ export class EnrollmentsRepository {
   findProgression(
     enrollmentId: string,
     cycleId: string,
-    result: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
+    result: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED',
     session?: ClientSession,
   ) {
     const query = this.progressionModel.findOne({
@@ -336,7 +337,7 @@ export class EnrollmentsRepository {
       effectiveAt: Date;
       enrollment: ProgramEnrollmentDocument;
       fromKstnYear?: number | null;
-      result: 'PROMOTED' | 'COMPLETED' | 'REMOVED';
+      result: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED';
       toKstnYear?: number | null;
     },
     session?: ClientSession,
@@ -478,7 +479,7 @@ export class EnrollmentsRepository {
   async deleteProgression(
     enrollmentId: string,
     cycleId: string,
-    decision: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
+    decision: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED',
     session: ClientSession,
   ): Promise<void> {
     const deleted = await this.progressionModel

@@ -124,7 +124,7 @@ export class ApplicationLookupService {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
     if (!options?.allowClosed) {
-      this.assertCycleAcceptsApplications(cycle, options?.allowSupplement);
+      await this.assertCycleAcceptsApplications(user.id, cycle, options?.allowSupplement);
     }
     const program = await this.programModel.findById(cycle.programId).lean().exec();
     if (!program) {
@@ -248,17 +248,27 @@ export class ApplicationLookupService {
     return cycle;
   }
 
-  private assertCycleAcceptsApplications(
+  private async assertCycleAcceptsApplications(
+    studentId: string,
     cycle: EvaluationCycleDocument,
     allowSupplement = false,
-  ): void {
-    void allowSupplement;
+  ): Promise<void> {
     const now = Date.now();
-    if (
-      cycle.status !== 'IN_PROGRESS' ||
-      now < cycle.applicationStartAt.getTime() ||
-      now >= cycle.applicationEndAt.getTime()
-    ) {
+    if (cycle.status !== 'IN_PROGRESS' || now < cycle.applicationStartAt.getTime()) {
+      throw new ForbiddenException('Đợt xét tuyển đã kết thúc thời gian đăng ký');
+    }
+    if (now >= cycle.applicationEndAt.getTime()) {
+      if (allowSupplement) {
+        const current = await this.findCurrentApplication(cycle._id, studentId, {
+          select: { requiresCriteriaResubmission: 1, status: 1 },
+        });
+        if (
+          current &&
+          (current.status === 'NEEDS_SUPPLEMENT' || current.requiresCriteriaResubmission === true)
+        ) {
+          return;
+        }
+      }
       throw new ForbiddenException('Đợt xét tuyển đã kết thúc thời gian đăng ký');
     }
   }
@@ -357,7 +367,7 @@ export class ApplicationLookupService {
   async resolveStudentCapability(
     user: AuthUser,
     cycle: { _id: string; programId: string; status: string; type: string },
-    application: { status: string } | null,
+    application: { requiresCriteriaResubmission?: boolean; status: string } | null,
     program: { facultyCode?: string | null; majorCode: string } | null,
   ): Promise<{
     blockedReasonCode: EligibilityBlockedReasonCode | null;
@@ -366,10 +376,17 @@ export class ApplicationLookupService {
   }> {
     const now = Date.now();
     const cycleDoc = await this.evaluationCycleModel.findById(cycle._id).lean().exec();
-    const cycleOpen =
-      cycleDoc?.status === 'IN_PROGRESS' &&
+    const isSupplementEligible = Boolean(
+      application &&
+      (application.status === 'NEEDS_SUPPLEMENT' ||
+        application.requiresCriteriaResubmission === true),
+    );
+    const cycleOpen = Boolean(
+      cycleDoc &&
+      cycleDoc.status === 'IN_PROGRESS' &&
       now >= new Date(cycleDoc.applicationStartAt).getTime() &&
-      now < new Date(cycleDoc.applicationEndAt).getTime();
+      (now < new Date(cycleDoc.applicationEndAt).getTime() || isSupplementEligible),
+    );
     if (isAdmissionCycleType(cycle.type)) {
       const hasCurrentClassAssignment = Boolean(await this.findCurrentClassAssignment(user.id));
       const programEligible =

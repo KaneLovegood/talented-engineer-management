@@ -129,13 +129,15 @@ export function CycleApplicationsTable({
 
   const emptyTitle =
     tabTotal === 0
-      ? appListTab === 'PENDING'
-        ? isCycleEnded
-          ? 'Chưa có hồ sơ nào không đạt'
-          : 'Chưa có hồ sơ nào chờ duyệt'
-        : isCycleEnded
-          ? 'Chưa có hồ sơ nào đạt'
-          : 'Chưa có hồ sơ nào đã duyệt'
+      ? appListTab === 'UNSUBMITTED'
+        ? 'Không có sinh viên nào chưa nộp hồ sơ'
+        : appListTab === 'PENDING'
+          ? isCycleEnded
+            ? 'Chưa có hồ sơ nào không đạt'
+            : 'Chưa có hồ sơ nào chờ duyệt'
+          : isCycleEnded
+            ? 'Chưa có hồ sơ nào đạt'
+            : 'Chưa có hồ sơ nào đã duyệt'
       : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại';
 
   const emptySubtitle =

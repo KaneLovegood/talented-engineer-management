@@ -195,6 +195,11 @@ export class CycleMutations {
     }
     const session = await this.connection.startSession();
     let updated: EvaluationCycleDocument | null = null;
+    let closedRejectedNotifications: Array<{
+      applicationId: string;
+      reason: string | null;
+      studentId: string;
+    }> = [];
     try {
       await session.withTransaction(async () => {
         const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
@@ -284,12 +289,14 @@ export class CycleMutations {
           }
         }
         if (requestedStatus && requestedStatus !== currentCycle.status) {
-          updated = await this.lifecycle.applyStatusTransition(
+          const transitionResult = await this.lifecycle.applyStatusTransitionWithEffects(
             user,
             updated!,
             requestedStatus,
             session,
           );
+          updated = transitionResult.cycle;
+          closedRejectedNotifications = transitionResult.closedRejectedNotifications;
         }
         await this.audit.createAudit(
           user,
@@ -317,6 +324,15 @@ export class CycleMutations {
     const isNowInProgress = requestedStatus === 'IN_PROGRESS';
     if (!wasInProgress && isNowInProgress && this.notificationsService) {
       void this.notificationsService.notifyCycleOpened(cycleId).catch(() => {});
+    }
+    if (
+      requestedStatus === 'ENDED' &&
+      closedRejectedNotifications.length > 0 &&
+      typeof this.notificationsService?.notifyCycleClosedOutcomes === 'function'
+    ) {
+      void this.notificationsService
+        .notifyCycleClosedOutcomes(cycleId, closedRejectedNotifications)
+        .catch(() => {});
     }
     return mapCycle(updated!);
   }

@@ -238,17 +238,6 @@ export async function moveEnrollmentClass(
     .data;
 }
 
-export async function unassignUnapprovedClassStudents(
-  programId: string,
-  classId: string,
-): Promise<{ studentCodes: string[]; unassignedCount: number }> {
-  return (
-    await apiClient.post<{ studentCodes: string[]; unassignedCount: number }>(
-      `/programs/${programId}/classes/${classId}/unassign-unapproved`,
-    )
-  ).data;
-}
-
 // ----------------------------------------------------
 // Student Profile API
 // ----------------------------------------------------

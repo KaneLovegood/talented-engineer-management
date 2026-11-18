@@ -15,7 +15,7 @@ interface Models {
   programModel?: Model<ProgramDocument>;
 }
 
-type Decision = 'PROMOTED' | 'COMPLETED' | 'REMOVED';
+type Decision = 'PROMOTED' | 'RETAINED' | 'COMPLETED';
 
 async function applyOutcomes(
   cycle: EvaluationCycleDocument,
@@ -27,7 +27,7 @@ async function applyOutcomes(
   const applications = await models.applicationModel
     .find({
       evaluationCycleId: cycle._id,
-      status: decision === 'REMOVED' ? 'REJECTED' : 'APPROVED',
+      status: decision === 'RETAINED' ? 'REJECTED' : 'APPROVED',
     })
     .session(session)
     .exec();
@@ -57,48 +57,77 @@ async function applyOutcomes(
       });
     }
     const fromYear = enrollment.currentKstnYear || 1;
-    const toYear = cycle.targetKstnYear ?? fromYear + 1;
-    if (
-      decision === 'PROMOTED' &&
-      (toYear !== fromYear + 1 ||
-        (cycle.sourceKstnYear !== null &&
-          cycle.sourceKstnYear !== undefined &&
-          fromYear !== cycle.sourceKstnYear))
-    ) {
-      throw new ConflictException({
-        code: 'ENROLLMENT_YEAR_CONFLICT',
-        enrollmentId: app.enrollmentId,
-      });
+    const toYear = fromYear + 1;
+    if (decision === 'PROMOTED') {
+      if (cycle.sourceCycleId) {
+        if (
+          (cycle.targetKstnYear !== null &&
+            cycle.targetKstnYear !== undefined &&
+            toYear !== cycle.targetKstnYear) ||
+          (cycle.sourceKstnYear !== null &&
+            cycle.sourceKstnYear !== undefined &&
+            fromYear !== cycle.sourceKstnYear)
+        ) {
+          throw new ConflictException({
+            code: 'ENROLLMENT_YEAR_CONFLICT',
+            enrollmentId: app.enrollmentId,
+          });
+        }
+      } else if (
+        cycle.sourceKstnYear !== null &&
+        cycle.sourceKstnYear !== undefined &&
+        fromYear > cycle.sourceKstnYear
+      ) {
+        throw new ConflictException({
+          code: 'ENROLLMENT_YEAR_CONFLICT',
+          enrollmentId: app.enrollmentId,
+        });
+      }
     }
-    const changes =
-      decision === 'PROMOTED'
-        ? { currentKstnYear: toYear }
-        : decision === 'COMPLETED'
-          ? { status: 'COMPLETED' }
-          : { classId: null, lastClassId: enrollment.classId ?? enrollment.lastClassId ?? null };
-    const updated = await models.enrollmentModel.updateOne(
-      { _id: enrollment._id, status: 'ACTIVE' },
-      { $set: changes },
-      { session },
-    );
-    if (updated.matchedCount !== 1) {
-      throw new ConflictException({ code: 'ENROLLMENT_STATUS_CONFLICT' });
+    // Nguyên tắc xét lên lớp: SV không đạt/không nộp KHÔNG bị đuổi khỏi lớp,
+    // giữ nguyên status ACTIVE, classId và năm hiện tại (chỉ không lên lớp).
+    if (decision !== 'RETAINED') {
+      const changes =
+        decision === 'PROMOTED' ? { currentKstnYear: toYear } : { status: 'COMPLETED' };
+      const updated = await models.enrollmentModel.updateOne(
+        { _id: enrollment._id, status: 'ACTIVE' },
+        { $set: changes },
+        { session },
+      );
+      if (updated.matchedCount !== 1) {
+        throw new ConflictException({ code: 'ENROLLMENT_STATUS_CONFLICT' });
+      }
     }
-    await models.progressionHistoryModel?.create(
-      [
-        {
-          _id: uuidv7(),
-          decidedByUserId: actorUserId,
-          decision,
-          effectiveAt: new Date(),
-          enrollmentId: String(enrollment._id),
-          evaluationCycleId: cycle._id,
-          fromKstnYear: fromYear,
-          toKstnYear: decision === 'PROMOTED' ? toYear : null,
-        },
-      ],
-      { session },
-    );
+    const existingProgression =
+      typeof models.progressionHistoryModel?.findOne === 'function'
+        ? await models.progressionHistoryModel
+            .findOne({
+              decision,
+              enrollmentId: String(enrollment._id),
+              evaluationCycleId: cycle._id,
+            })
+            .session(session)
+            .lean()
+            .exec()
+        : null;
+    if (!existingProgression) {
+      await models.progressionHistoryModel?.create(
+        [
+          {
+            _id: uuidv7(),
+            decidedByUserId: actorUserId,
+            decision,
+            effectiveAt: new Date(),
+            enrollmentId: String(enrollment._id),
+            evaluationCycleId: cycle._id,
+            fromKstnYear: fromYear,
+            toKstnYear:
+              decision === 'PROMOTED' ? toYear : decision === 'RETAINED' ? fromYear : null,
+          },
+        ],
+        { session },
+      );
+    }
     if (outcome) {
       await models.applicationModel.updateOne(
         { _id: app._id },
@@ -134,11 +163,11 @@ export function completeApprovedRosterApplications(
   return applyOutcomes(cycle, models, session, 'COMPLETED', actorUserId);
 }
 
-export function unassignUnapprovedRosterApplications(
+export function retainUnapprovedRosterApplications(
   cycle: EvaluationCycleDocument,
   models: Models,
   session: ClientSession,
   actorUserId?: string,
 ) {
-  return applyOutcomes(cycle, models, session, 'REMOVED', actorUserId);
+  return applyOutcomes(cycle, models, session, 'RETAINED', actorUserId);
 }

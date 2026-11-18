@@ -233,5 +233,44 @@ describe('ApplicationLookupService', () => {
       const loaded = await service.loadCycleForStudent(user, 'cycle-adm', { allowClosed: true });
       expect(loaded._id).toBe('cycle-adm');
     });
+
+    it('allows supplement submissions after applicationEndAt while cycle is IN_PROGRESS', async () => {
+      const now = new Date();
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-supp',
+          applicationEndAt: new Date(now.getTime() - 10000),
+          applicationStartAt: new Date(now.getTime() - 20000),
+          programId: 'program-1',
+          status: 'IN_PROGRESS',
+          type: 'ADMISSION',
+        }),
+      });
+      programModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'CS' }),
+        }),
+      });
+      jest.spyOn(service, 'findCurrentClassAssignment').mockResolvedValue(null);
+      applicationModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ status: 'NEEDS_SUPPLEMENT' }),
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+      });
+
+      const loaded = await service.loadCycleForStudent(user, 'cycle-supp', {
+        allowSupplement: true,
+      });
+      expect(loaded._id).toBe('cycle-supp');
+
+      applicationModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ status: 'DRAFT' }),
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+      });
+      await expect(
+        service.loadCycleForStudent(user, 'cycle-supp', { allowSupplement: true }),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 });
