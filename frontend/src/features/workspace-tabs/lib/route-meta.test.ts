@@ -10,6 +10,11 @@ import {
 
 describe('route-meta', () => {
   it('resolves static and dynamic dashboard routes to Vietnamese titles and iconKeys', () => {
+    expect(resolveWorkspaceRouteMeta('/dashboard')).toEqual({
+      title: 'Trang chủ',
+      iconKey: 'house',
+      formKey: null,
+    });
     expect(resolveWorkspaceRouteMeta('/dashboard/admission-cycles')).toEqual({
       title: 'Đợt xét duyệt',
       iconKey: 'calendar-days',

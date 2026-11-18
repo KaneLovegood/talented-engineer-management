@@ -61,7 +61,7 @@ export function CycleDetailCriteriaField({ vm }: CycleDetailCriteriaFieldProps) 
             href={scoringHref}
             className="text-drive-blue inline-flex items-center gap-1 text-xs font-semibold hover:underline"
           >
-            <span>Quản lý bộ tiêu chí</span>
+            <span>Đi đến</span>
             <ExternalLink className="size-3" />
           </Link>
         )}
@@ -93,7 +93,7 @@ export function CycleDetailCriteriaField({ vm }: CycleDetailCriteriaFieldProps) 
               'self-start px-2.5 text-xs font-semibold sm:self-center sm:text-sm',
             )}
           >
-            <span>Quản lý bộ tiêu chí</span>
+            <span>Đi đến</span>
             <ExternalLink className="size-3.5" />
           </Link>
         </div>

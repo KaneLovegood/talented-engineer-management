@@ -39,7 +39,7 @@ export function DashboardHeader({
   const initialLetter = getAvatarInitial(userName);
   const avatarBgClass = getAvatarBgClass(userName);
   const isStudent = roleCodes?.includes('STUDENT') ?? false;
-  const homeHref = isStudent ? '/dashboard' : '/dashboard/programs';
+  const homeHref = '/dashboard';
 
   useEffect(() => {
     setImageError(false);
@@ -61,7 +61,7 @@ export function DashboardHeader({
       className="border-line bg-bg fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b px-3 shadow-2xs sm:px-4 lg:border-b-0 lg:pr-4 lg:pl-3 lg:shadow-none"
     >
       {/* Google-style Menu Toggle & Branding */}
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {!isStudent && (
           <button
             type="button"

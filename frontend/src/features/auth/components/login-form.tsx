@@ -27,13 +27,11 @@ type LoginValues = z.infer<typeof loginSchema>;
 
 function safeRedirectPath(user: AuthUser): string {
   const redirect = new URLSearchParams(window.location.search).get('redirect');
-  const isStudent = user.roleCodes.includes('STUDENT');
-  const defaultPath = isStudent ? '/dashboard' : '/dashboard/programs';
+  const defaultPath = '/dashboard';
 
   if (
     redirect?.startsWith('/dashboard') &&
     !redirect.startsWith('//') &&
-    (redirect !== '/dashboard' || isStudent) &&
     canAccessDashboardPath(user.roleCodes, redirect.split(/[?#]/, 1)[0], user.permissions)
   ) {
     return redirect;

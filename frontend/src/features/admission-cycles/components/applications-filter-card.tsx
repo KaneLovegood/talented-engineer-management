@@ -46,6 +46,7 @@ export interface ApplicationsFilterCardProps {
   activeFilterCount?: number;
 
   criterionScopeNotice?: string;
+  actions?: React.ReactNode;
   className?: string;
 }
 
@@ -79,6 +80,7 @@ export function ApplicationsFilterCard({
   onClearCriterionSelection,
   isFilterActive,
   onResetFilters,
+  actions,
   className = '',
 }: ApplicationsFilterCardProps) {
   const hasTabs = Boolean(onActiveCycleTabChange);
@@ -103,10 +105,10 @@ export function ApplicationsFilterCard({
                 onActiveCycleTabChange?.('APPLICATIONS');
                 onAppListTabChange?.('PENDING');
               }}
-              className={`inline-flex h-8.5 cursor-pointer items-center gap-2 rounded-full px-3.5 text-xs font-medium transition-colors sm:text-sm ${
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
                 isPendingTabSelected
-                  ? 'bg-accent-soft text-accent font-semibold'
-                  : 'hover:bg-drive-card text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
+                  ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
               }`}
             >
               <span
@@ -119,7 +121,7 @@ export function ApplicationsFilterCard({
                 className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
                   isPendingTabSelected
                     ? 'bg-accent/12 text-accent'
-                    : 'bg-drive-card text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
+                    : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
                 }`}
               >
                 {pendingCount ?? 0}
@@ -134,10 +136,10 @@ export function ApplicationsFilterCard({
                 onActiveCycleTabChange?.('APPLICATIONS');
                 onAppListTabChange?.('DECIDED');
               }}
-              className={`inline-flex h-8.5 cursor-pointer items-center gap-2 rounded-full px-3.5 text-xs font-medium transition-colors sm:text-sm ${
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
                 isDecidedTabSelected
-                  ? 'bg-accent-soft text-accent font-semibold'
-                  : 'hover:bg-drive-card text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
+                  ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
               }`}
             >
               <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
@@ -146,7 +148,7 @@ export function ApplicationsFilterCard({
                 className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
                   isDecidedTabSelected
                     ? 'bg-accent/12 text-accent'
-                    : 'bg-drive-card text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
+                    : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
                 }`}
               >
                 {decidedCount ?? 0}
@@ -214,6 +216,8 @@ export function ApplicationsFilterCard({
                 <span>Xóa bộ lọc</span>
               </button>
             )}
+
+            {actions}
           </div>
         </div>
       )}
@@ -234,7 +238,7 @@ export function ApplicationsFilterCard({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label="Tìm kiếm hồ sơ sinh viên"
-                className="bg-drive-card/90 hover:bg-drive-card focus:border-accent/40 focus:ring-accent/15 h-8.5 w-full rounded-full border border-transparent pr-4 pl-9.5 text-xs text-slate-900 transition-all outline-none placeholder:text-slate-500 focus:bg-white focus:ring-2 sm:text-sm dark:bg-neutral-800/80 dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:bg-neutral-800 dark:focus:bg-neutral-900"
+                className="focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-9.5 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
               />
             </div>
 
@@ -263,10 +267,10 @@ export function ApplicationsFilterCard({
                   onClearCriterionSelection?.();
                   onSelectSortDimension(null);
                 }}
-                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap shadow-2xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                   criterionFilterCode === 'ALL'
                     ? 'bg-accent-soft text-accent border-accent/35 font-semibold'
-                    : 'bg-drive-card/65 hover:bg-drive-card border-slate-200/80 text-slate-700 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800'
+                    : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/80 dark:text-neutral-200 dark:hover:bg-neutral-800'
                 }`}
               >
                 {criterionFilterCode === 'ALL' && (
@@ -291,10 +295,10 @@ export function ApplicationsFilterCard({
                         onCriterionFilterCodeChange?.(criterion.code);
                       }
                     }}
-                    className={`inline-flex h-8 max-w-[280px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+                    className={`inline-flex h-8 max-w-[280px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap shadow-2xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                       isActive
                         ? 'bg-accent-soft text-accent border-accent/35 font-semibold'
-                        : 'bg-drive-card/65 hover:bg-drive-card border-slate-200/80 text-slate-700 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800'
+                        : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/80 dark:text-neutral-200 dark:hover:bg-neutral-800'
                     }`}
                   >
                     {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
