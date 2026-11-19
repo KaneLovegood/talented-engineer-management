@@ -268,7 +268,12 @@ export function useTemplateLibraryView() {
     }
     copyMutation.mutate({
       id: copying.id,
-      input: { ...selectedCopyScope, name: copyName.trim() },
+      input: {
+        name: copyName.trim(),
+        publicationScope: selectedCopyScope.publicationScope,
+        facultyCode: selectedCopyScope.facultyCode,
+        majorCode: selectedCopyScope.majorCode,
+      },
     });
   };
 

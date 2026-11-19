@@ -149,24 +149,13 @@ export function AiAssistantDrawer() {
       return;
     }
 
-    if (optimisticUserMessage || sendMutation.isPending) {
-      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
-      return;
-    }
-
     if (shouldScrollToUserMessage.current && lastUserMessageRef.current) {
       shouldScrollToUserMessage.current = false;
       const userMsgTop = lastUserMessageRef.current.offsetTop;
-      const isShort = container.scrollHeight - userMsgTop <= container.clientHeight;
       container.scrollTo({
-        top: isShort ? container.scrollHeight : Math.max(0, userMsgTop - 12),
+        top: Math.max(0, userMsgTop - 12),
         behavior: 'smooth',
       });
-      return;
-    }
-
-    if (messages.length > 0 && !sendMutation.isPending) {
-      container.scrollTo({ top: container.scrollHeight, behavior: 'auto' });
     }
   }, [isOpen, viewMode, messages.length, sendMutation.isPending, optimisticUserMessage]);
 

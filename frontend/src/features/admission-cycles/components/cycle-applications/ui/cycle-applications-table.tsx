@@ -251,36 +251,48 @@ export function CycleApplicationsTable({
             <table className="w-full min-w-[900px] border-collapse text-left text-xs sm:text-sm">
               <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
                 <tr>
-                  <th scope="col" className="max-w-[280px] min-w-[220px] px-4 py-2.5 text-left">
+                  <th scope="col" className="min-w-max px-4 py-2.5 text-left whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onSort('student')}
                       className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
                     >
-                      <span>Sinh viên</span>
+                      <span className="whitespace-nowrap">Sinh viên</span>
                       {renderTableSortIcon('student')}
                     </button>
                   </th>
-                  <th scope="col" className="w-36 px-4 py-2.5 text-left whitespace-nowrap">
+                  <th
+                    scope="col"
+                    className="w-36 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                  >
                     Hình thức nộp
                   </th>
-                  <th scope="col" className="w-40 px-4 py-2.5 text-left whitespace-nowrap">
+                  <th
+                    scope="col"
+                    className="w-40 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                  >
                     <button
                       type="button"
                       onClick={() => onSort('submittedAt')}
                       className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
                     >
-                      <span>Thời điểm nộp</span>
+                      <span className="whitespace-nowrap">Thời điểm nộp</span>
                       {renderTableSortIcon('submittedAt')}
                     </button>
                   </th>
                   {!isCriterionMode && (
-                    <th scope="col" className="w-52 px-4 py-2.5 text-left whitespace-nowrap">
+                    <th
+                      scope="col"
+                      className="w-52 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                    >
                       Tiến độ tiêu chí
                     </th>
                   )}
                   {isCriterionMode && (
-                    <th scope="col" className="w-28 px-4 py-2.5 text-left whitespace-nowrap">
+                    <th
+                      scope="col"
+                      className="w-28 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                    >
                       Minh chứng
                     </th>
                   )}
@@ -297,25 +309,25 @@ export function CycleApplicationsTable({
                           <th
                             key={field?.code || field?.key}
                             scope="col"
-                            className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left leading-tight break-words whitespace-normal"
+                            className="min-w-max px-4 py-2.5 text-left whitespace-nowrap"
                             title={selectedCriterion?.name}
                           >
                             {attrKey ? (
                               <button
                                 type="button"
                                 onClick={() => onSort(attrColumn)}
-                                className="group/sort -ml-2.5 inline-flex max-w-full cursor-pointer flex-wrap items-center gap-1.5 rounded-full px-2.5 py-1 text-left text-xs font-semibold transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
+                                className="group/sort -ml-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-left text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-black/5 sm:text-sm dark:hover:bg-white/10"
                                 title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
                               >
-                                <span className="break-words">{label || 'Nội dung nộp'}</span>
-                                <span className="inline-flex shrink-0 items-center gap-0.5">
+                                <span className="whitespace-nowrap">{label || 'Nội dung nộp'}</span>
+                                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
                                   {field.required && <span className="text-rose-500">*</span>}
                                   {renderTableSortIcon(attrColumn)}
                                 </span>
                               </button>
                             ) : (
-                              <span className="break-words">
-                                {label || 'Nội dung nộp'}
+                              <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+                                <span>{label || 'Nội dung nộp'}</span>
                                 {field.required && <span className="ml-0.5 text-rose-500">*</span>}
                               </span>
                             )}
@@ -323,14 +335,14 @@ export function CycleApplicationsTable({
                         );
                       })
                     ) : (
-                      <th
-                        scope="col"
-                        className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left leading-tight break-words whitespace-normal"
-                      >
+                      <th scope="col" className="min-w-max px-4 py-2.5 text-left whitespace-nowrap">
                         Nội dung nộp
                       </th>
                     ))}
-                  <th scope="col" className="w-32 px-4 py-2.5 text-left whitespace-nowrap">
+                  <th
+                    scope="col"
+                    className="w-32 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                  >
                     <button
                       type="button"
                       onClick={() => onSort('score')}
@@ -341,7 +353,7 @@ export function CycleApplicationsTable({
                           : 'Điểm tổng hệ thống'
                       }
                     >
-                      <span>Tổng điểm</span>
+                      <span className="whitespace-nowrap">Tổng điểm</span>
                       {renderTableSortIcon('score')}
                     </button>
                   </th>

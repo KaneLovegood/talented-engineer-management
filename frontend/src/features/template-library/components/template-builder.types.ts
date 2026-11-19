@@ -22,3 +22,71 @@ export interface Scope {
   facultyCode?: string;
   majorCode?: string;
 }
+
+export function buildTemplateScopes({
+  isSystemAdmin,
+  roles,
+  isMajorOnly,
+  isFacultyOnly,
+  faculties,
+  majors,
+  userFacultyCodes,
+  userMajorCodes,
+}: {
+  isSystemAdmin: boolean;
+  roles: string[];
+  isMajorOnly: boolean;
+  isFacultyOnly: boolean;
+  faculties: Array<{ code: string; name: string }>;
+  majors: Array<{ code: string; name: string; facultyCode?: string }>;
+  userFacultyCodes?: string[];
+  userMajorCodes?: string[];
+}): Scope[] {
+  const scopes: Scope[] = [];
+
+  if (
+    isSystemAdmin ||
+    roles.includes('SCHOOL_LEADERSHIP') ||
+    roles.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
+  ) {
+    scopes.push({
+      publicationScope: 'SCHOOL_WIDE',
+      value: 'SCHOOL_WIDE',
+      label: 'Toàn trường',
+    });
+  }
+
+  if (!isMajorOnly) {
+    const allowedFaculties = isSystemAdmin
+      ? faculties
+      : faculties.filter((f) => userFacultyCodes?.includes(f.code));
+
+    allowedFaculties.forEach((f) => {
+      const cleanName = f.name.replace(/^Khoa\s+/i, '');
+      scopes.push({
+        publicationScope: 'DEPARTMENT',
+        facultyCode: f.code,
+        value: `DEPARTMENT:${f.code}`,
+        label: `Khoa ${cleanName}`,
+      });
+    });
+  }
+
+  if (!isFacultyOnly) {
+    const allowedMajors = isSystemAdmin
+      ? majors
+      : majors.filter((m) => userMajorCodes?.includes(m.code));
+
+    allowedMajors.forEach((m) => {
+      const cleanName = m.name.replace(/^Ngành\s+/i, '');
+      scopes.push({
+        publicationScope: 'SECTOR',
+        majorCode: m.code,
+        value: `SECTOR:${m.code}`,
+        label: `Ngành ${cleanName}`,
+      });
+    });
+  }
+
+  return scopes;
+}

@@ -9,6 +9,10 @@ import { Button } from '@/components/ui/button';
 import { DriveSurface } from '@/components/ui/drive-surface';
 import { PageHeader } from '@/components/ui/page-header';
 import {
+  DEFAULT_STUDY_PLAN_TEMPLATE,
+  type StudyPlanTemplateConfig,
+} from '@/features/achievements/types/study-plan-template.types';
+import {
   type CanvasDocumentBlock,
   DEFAULT_CANVAS_BLOCKS,
   DEFAULT_KSTN_TEMPLATE_CONFIG,
@@ -16,14 +20,12 @@ import {
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getFaculties, getMajors } from '@/features/departments/api/departments.api';
 import { ApplicationFormCanvas } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
+import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 import { createTemplate } from '@/features/template-library/api/template-library.api';
+import { CriteriaTemplateForm } from '@/features/template-library/components/criteria-template-form';
+import { StudyPlanTemplateCanvas } from '@/features/template-library/components/study-plan-template-canvas';
 import {
-  type BuilderCriterion,
-  CriteriaTemplateForm,
-} from '@/features/template-library/components/criteria-template-form';
-import { DEFAULT_STUDY_PLAN_CANVAS_BLOCKS } from '@/features/template-library/components/study-plan-canvas-defaults';
-import {
-  type Scope,
+  buildTemplateScopes,
   TYPE_INFO,
 } from '@/features/template-library/components/template-builder.types';
 import type { TemplateLibraryType } from '@/features/template-library/types/template-library.types';
@@ -50,11 +52,11 @@ export function TemplateBuilderView() {
   const [publicationScope, setPublicationScope] = useState<'SCHOOL_WIDE' | 'DEPARTMENT' | 'SECTOR'>(
     'DEPARTMENT',
   );
-  const [criteria, setCriteria] = useState<BuilderCriterion[]>([]);
+  const [criteria, setCriteria] = useState<EvaluationCriterion[]>([]);
   const [admissionBlocks, setAdmissionBlocks] =
     useState<CanvasDocumentBlock[]>(DEFAULT_CANVAS_BLOCKS);
-  const [studyPlanBlocks, setStudyPlanBlocks] = useState<CanvasDocumentBlock[]>(
-    DEFAULT_STUDY_PLAN_CANVAS_BLOCKS,
+  const [studyPlanConfig, setStudyPlanConfig] = useState<StudyPlanTemplateConfig>(
+    DEFAULT_STUDY_PLAN_TEMPLATE,
   );
 
   const roles = user?.roleCodes ?? [];
@@ -88,7 +90,6 @@ export function TemplateBuilderView() {
   const faculties = facultiesQuery.data ?? [];
   const majors = majorsQuery.data ?? [];
 
-  // Tự động khởi tạo khoa / ngành theo role người dùng
   useEffect(() => {
     if (isMajorOnly && user?.majorCodes?.[0]) {
       const code = user.majorCodes[0];
@@ -113,64 +114,22 @@ export function TemplateBuilderView() {
 
   const scopesQuery = useQuery({
     queryKey: ['template-library', 'scopes', user?.id, isMajorOnly, isFacultyOnly],
-    queryFn: async (): Promise<Scope[]> => {
-      const scopes: Scope[] = [];
-
-      // 1. Cấp Toàn trường: chỉ dành cho Lãnh đạo trường, Phòng Đào tạo hoặc Quản trị hệ thống
-      if (
-        isSystemAdmin ||
-        roles.includes('SCHOOL_LEADERSHIP') ||
-        roles.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
-      ) {
-        scopes.push({
-          publicationScope: 'SCHOOL_WIDE',
-          value: 'SCHOOL_WIDE',
-          label: 'Toàn trường',
-        });
-      }
-
-      // 2. Cấp Khoa: dành cho Quản trị khoa hoặc Quản trị hệ thống
-      if (!isMajorOnly) {
-        const allowedFaculties = isSystemAdmin
-          ? faculties
-          : faculties.filter((f) => user?.facultyCodes?.includes(f.code));
-
-        allowedFaculties.forEach((f) => {
-          const cleanName = f.name.replace(/^Khoa\s+/i, '');
-          scopes.push({
-            publicationScope: 'DEPARTMENT',
-            facultyCode: f.code,
-            value: `DEPARTMENT:${f.code}`,
-            label: `Khoa ${cleanName}`,
-          });
-        });
-      }
-
-      // 3. Cấp Ngành: dành cho Trưởng ngành hoặc Quản trị hệ thống
-      if (!isFacultyOnly) {
-        const allowedMajors = isSystemAdmin
-          ? majors
-          : majors.filter((m) => user?.majorCodes?.includes(m.code));
-
-        allowedMajors.forEach((m) => {
-          const cleanName = m.name.replace(/^Ngành\s+/i, '');
-          scopes.push({
-            publicationScope: 'SECTOR',
-            majorCode: m.code,
-            value: `SECTOR:${m.code}`,
-            label: `Ngành ${cleanName}`,
-          });
-        });
-      }
-
-      return scopes;
-    },
+    queryFn: () =>
+      buildTemplateScopes({
+        isSystemAdmin,
+        roles,
+        isMajorOnly,
+        isFacultyOnly,
+        faculties,
+        majors,
+        userFacultyCodes: user?.facultyCodes,
+        userMajorCodes: user?.majorCodes,
+      }),
     enabled: validType && canCreate('CRITERIA'),
   });
 
   const scopes = scopesQuery.data ?? [];
 
-  // Tự động chọn scope đúng thẩm quyền người dùng khi danh sách sẵn sàng
   useEffect(() => {
     if (scopes.length === 0) {
       return;
@@ -201,9 +160,9 @@ export function TemplateBuilderView() {
     name: string;
     description: string;
     scopeValue: string;
-    criteria: BuilderCriterion[];
+    criteria: EvaluationCriterion[];
     admissionBlocks: CanvasDocumentBlock[];
-    studyPlanBlocks: CanvasDocumentBlock[];
+    studyPlanConfig: StudyPlanTemplateConfig;
     applicableCohort: string;
     managingDepartment: string;
     majorCode: string;
@@ -220,7 +179,7 @@ export function TemplateBuilderView() {
       scopeValue,
       criteria,
       admissionBlocks,
-      studyPlanBlocks,
+      studyPlanConfig,
       applicableCohort,
       managingDepartment,
       majorCode,
@@ -246,8 +205,8 @@ export function TemplateBuilderView() {
       if (Array.isArray(draft.admissionBlocks)) {
         setAdmissionBlocks(draft.admissionBlocks);
       }
-      if (Array.isArray(draft.studyPlanBlocks)) {
-        setStudyPlanBlocks(draft.studyPlanBlocks);
+      if (draft.studyPlanConfig) {
+        setStudyPlanConfig(draft.studyPlanConfig);
       }
       if (draft.applicableCohort !== undefined) {
         setApplicableCohort(draft.applicableCohort);
@@ -283,13 +242,7 @@ export function TemplateBuilderView() {
           majorCode,
           templateKind,
           publicationScope,
-          criteria: criteria.map((item) => ({
-            id: item.id,
-            name: item.name.trim(),
-            description: item.description.trim(),
-            maxScore: Number(item.maxScore) || 0,
-            scoringMethod: item.scoringMethod ?? 'TIERS',
-          })),
+          criteria,
         };
 
         return createTemplate({
@@ -310,13 +263,15 @@ export function TemplateBuilderView() {
       const content: Record<string, unknown> =
         type === 'ADMISSION_FORM'
           ? { ...DEFAULT_KSTN_TEMPLATE_CONFIG, blocks: admissionBlocks }
-          : { blocks: studyPlanBlocks, type: 'STUDENT_DECLARATION' };
+          : { type: 'STUDENT_DECLARATION', templateConfig: studyPlanConfig };
 
       return createTemplate({
-        ...selectedScope,
         name: name.trim(),
         description: description.trim(),
         templateType: type,
+        publicationScope: selectedScope.publicationScope,
+        facultyCode: selectedScope.facultyCode,
+        majorCode: selectedScope.majorCode,
         content,
       });
     },
@@ -340,50 +295,45 @@ export function TemplateBuilderView() {
 
   const admissionCanvasHost = useMemo(
     () => ({
+      blocks: admissionBlocks,
+      setBlocks: setAdmissionBlocks,
       criteria: [],
+      ruleSet: null,
       editable: true,
-      initialBlocks: admissionBlocks,
-      onSave: async (nextBlocks: CanvasDocumentBlock[]) => {
-        setAdmissionBlocks(nextBlocks);
-        return nextBlocks;
-      },
-      readOnlyHint: 'Bạn có thể chỉnh sửa mẫu đơn xét tuyển trong trình thiết kế.',
+      readOnlyHint: '',
+      onSave: async () => {},
+      isSaving: saveMutation.isPending,
     }),
-    [admissionBlocks],
-  );
-
-  const studyPlanCanvasHost = useMemo(
-    () => ({
-      criteria: [],
-      editable: true,
-      initialBlocks: studyPlanBlocks,
-      onSave: async (nextBlocks: CanvasDocumentBlock[]) => {
-        setStudyPlanBlocks(nextBlocks);
-        return nextBlocks;
-      },
-      readOnlyHint: 'Bạn có thể chỉnh sửa mẫu kế hoạch học tập trong trình thiết kế.',
-    }),
-    [studyPlanBlocks],
+    [admissionBlocks, saveMutation.isPending],
   );
 
   if (!validType) {
     return (
-      <main className="p-8 text-center">
-        <p>Loại mẫu không hợp lệ.</p>
-        <Button className="mt-4" onClick={() => router.replace('/dashboard/templates')}>
-          Quay lại thư viện
-        </Button>
+      <main className="bg-bg text-fg min-h-dvh pt-24 pb-12 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
+        <div className="mx-auto max-w-2xl px-4 text-center">
+          <p className="text-danger font-semibold">Loại mẫu không hợp lệ.</p>
+          <Button
+            variant="drive-outline"
+            shape="pill"
+            className="mt-4"
+            onClick={() => router.push('/dashboard/templates')}
+          >
+            Về thư viện mẫu
+          </Button>
+        </div>
       </main>
     );
   }
 
+  const { title, description: typeDesc } = TYPE_INFO[type];
+
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+    <main className="bg-bg text-fg min-h-dvh pt-24 pb-12 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
         <PageHeader
-          icon={FileText}
-          title={TYPE_INFO[type].title}
-          subtitle={TYPE_INFO[type].description}
+          badge={<FileText className="size-5 text-blue-600" />}
+          title={title}
+          subtitle={typeDesc}
           actions={
             <Button
               variant="drive-outline"
@@ -399,96 +349,124 @@ export function TemplateBuilderView() {
           }
         />
 
-        {/* 1. LOẠI CRITERIA: Form thiết kế chuẩn RuleSetSetup (Hình 3) */}
+        {/* 1. MẪU TIÊU CHÍ ĐÁNH GIÁ (Giao diện chuẩn từ Quản lý Tiêu chí) */}
         {type === 'CRITERIA' && (
-          <CriteriaTemplateForm
-            applicableCohort={applicableCohort}
-            criteria={criteria}
+          <div className="space-y-6">
+            <CriteriaTemplateForm
+              name={name}
+              setName={setName}
+              description={description}
+              setDescription={setDescription}
+              managingDepartment={managingDepartment}
+              setManagingDepartment={setManagingDepartment}
+              majorCode={majorCode}
+              setMajorCode={setMajorCode}
+              applicableCohort={applicableCohort}
+              setApplicableCohort={setApplicableCohort}
+              templateKind={templateKind}
+              setTemplateKind={setTemplateKind}
+              publicationScope={publicationScope}
+              setPublicationScope={setPublicationScope}
+              faculties={faculties}
+              majors={majors}
+              isReadOnlyFaculty={isFacultyOnly || isMajorOnly}
+              isReadOnlyMajor={isMajorOnly}
+              isReadOnlyScope={isFacultyOnly || isMajorOnly}
+              criteria={criteria}
+              setCriteria={setCriteria}
+            />
+            <div className="flex justify-end pt-2">
+              <Button
+                variant="drive-primary"
+                shape="pill"
+                size="pill"
+                disabled={!canSave}
+                onClick={() => saveMutation.mutate()}
+              >
+                {saveMutation.isPending ? 'Đang lưu…' : 'Tạo mẫu'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* 2. MẪU ĐƠN XÉT TUYỂN: Form cấu hình cơ bản + Canvas */}
+        {type === 'ADMISSION_FORM' && (
+          <div className="space-y-6">
+            <DriveSurface
+              as="section"
+              className="grid grid-cols-1 gap-4 p-5 shadow-xs sm:grid-cols-2"
+            >
+              <label className="space-y-1.5 text-xs font-semibold text-slate-800">
+                Tên mẫu đơn *
+                <input
+                  required
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Ví dụ: Mẫu đơn xét tuyển KSTN K21"
+                  className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"
+                />
+              </label>
+              <label className="space-y-1.5 text-xs font-semibold text-slate-800">
+                Phạm vi lưu mẫu *
+                <select
+                  value={scopeValue}
+                  onChange={(event) => setScopeValue(event.target.value)}
+                  className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"
+                >
+                  <option value="">Chọn phạm vi lưu mẫu</option>
+                  {scopes.map((scope) => (
+                    <option key={scope.value} value={scope.value}>
+                      {scope.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5 text-xs font-semibold text-slate-800 sm:col-span-2">
+                Mô tả
+                <input
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  maxLength={1000}
+                  placeholder="Mô tả mục đích sử dụng mẫu..."
+                  className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"
+                />
+              </label>
+            </DriveSurface>
+
+            <ApplicationFormCanvas host={admissionCanvasHost} />
+
+            <div className="flex justify-end pt-2">
+              <Button
+                variant="drive-primary"
+                shape="pill"
+                size="pill"
+                disabled={!canSave}
+                onClick={() => saveMutation.mutate()}
+              >
+                {saveMutation.isPending ? 'Đang lưu…' : 'Tạo mẫu'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* 3. MẪU KẾ HOẠCH HỌC TẬP (Canvas A4 chuẩn kế hoạch học tập sinh viên + Bộ công cụ) */}
+        {type === 'STUDENT_DECLARATION' && (
+          <StudyPlanTemplateCanvas
+            canSave={canSave}
+            config={studyPlanConfig}
             description={description}
-            faculties={faculties}
-            isReadOnlyFaculty={isFacultyOnly || isMajorOnly}
-            isReadOnlyMajor={isMajorOnly}
-            isReadOnlyScope={isFacultyOnly || isMajorOnly}
-            majorCode={majorCode}
-            majors={majors}
-            managingDepartment={managingDepartment}
+            isSaving={saveMutation.isPending}
             name={name}
-            publicationScope={publicationScope}
-            setApplicableCohort={setApplicableCohort}
-            setCriteria={setCriteria}
+            onChangeConfig={setStudyPlanConfig}
+            onReset={() => setStudyPlanConfig(DEFAULT_STUDY_PLAN_TEMPLATE)}
+            onSave={() => saveMutation.mutate()}
+            scopes={scopes}
+            scopeValue={scopeValue}
             setDescription={setDescription}
-            setMajorCode={setMajorCode}
-            setManagingDepartment={setManagingDepartment}
             setName={setName}
-            setPublicationScope={setPublicationScope}
-            setTemplateKind={setTemplateKind}
-            templateKind={templateKind}
+            setScopeValue={setScopeValue}
           />
         )}
-
-        {/* 2. LOẠI ADMISSION_FORM HOẶC STUDENT_DECLARATION: Form thông tin mẫu đầu + Canvas */}
-        {type !== 'CRITERIA' && (
-          <DriveSurface as="section" className="grid gap-4 shadow-2xs sm:grid-cols-2">
-            <label className="space-y-1.5 text-xs font-semibold text-slate-800">
-              Tên mẫu *
-              <input
-                autoFocus
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={200}
-                placeholder={
-                  type === 'ADMISSION_FORM'
-                    ? 'Ví dụ: Mẫu đơn xét tuyển KSTN K21'
-                    : 'Ví dụ: Mẫu kế hoạch học tập KSTN toàn khóa'
-                }
-                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"
-              />
-            </label>
-            <label className="space-y-1.5 text-xs font-semibold text-slate-800">
-              Phạm vi lưu mẫu *
-              <select
-                value={scopeValue}
-                onChange={(event) => setScopeValue(event.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"
-              >
-                <option value="">Chọn phạm vi lưu mẫu</option>
-                {scopes.map((scope) => (
-                  <option key={scope.value} value={scope.value}>
-                    {scope.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1.5 text-xs font-semibold text-slate-800 sm:col-span-2">
-              Mô tả
-              <input
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                maxLength={1000}
-                placeholder="Mô tả mục đích sử dụng mẫu..."
-                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"
-              />
-            </label>
-          </DriveSurface>
-        )}
-
-        {/* Canvas Mẫu đơn xét tuyển */}
-        {type === 'ADMISSION_FORM' && <ApplicationFormCanvas host={admissionCanvasHost} />}
-
-        {/* Canvas Mẫu kế hoạch học tập (Chuẩn Canvas giống hệt Mẫu đơn xét tuyển) */}
-        {type === 'STUDENT_DECLARATION' && <ApplicationFormCanvas host={studyPlanCanvasHost} />}
-
-        <div className="flex justify-end pt-2">
-          <Button
-            variant="drive-primary"
-            shape="pill"
-            size="pill"
-            disabled={!canSave}
-            onClick={() => saveMutation.mutate()}
-          >
-            {saveMutation.isPending ? 'Đang lưu…' : 'Tạo mẫu'}
-          </Button>
-        </div>
       </div>
     </main>
   );

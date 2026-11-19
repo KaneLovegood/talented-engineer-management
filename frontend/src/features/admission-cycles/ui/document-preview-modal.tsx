@@ -11,6 +11,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
@@ -39,6 +40,7 @@ export function DocumentPreviewModal({
   subtitle,
   title,
 }: DocumentPreviewModalProps) {
+  const [mounted, setMounted] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
@@ -47,6 +49,10 @@ export function DocumentPreviewModal({
   const printId = useId().replace(/[:]/g, '_');
   const printZoneId = `kstn-doc-print-zone-${printId}`;
   const modalId = `document-preview-modal-${printId}`;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Reset zoom on open
   useEffect(() => {
@@ -120,16 +126,16 @@ export function DocumentPreviewModal({
     }
   };
 
-  if (!isOpen) {
+  if (!isOpen || !mounted || typeof document === 'undefined') {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       id={modalId}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
+      className="fixed inset-0 z-[100] flex flex-col bg-slate-900/85 backdrop-blur-xs transition-opacity duration-200"
     >
       {/* Top Header Toolbar */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3 text-white sm:px-6">
@@ -366,6 +372,7 @@ export function DocumentPreviewModal({
           }
         }
       `}</style>
-    </div>
+    </div>,
+    document.body,
   );
 }
