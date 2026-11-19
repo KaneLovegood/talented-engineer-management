@@ -1,26 +1,28 @@
 'use client';
 
-import { Plus, Trash2 } from 'lucide-react';
-import React from 'react';
+import { CheckCircle2, ClipboardList, Languages, PenTool, Plus, RotateCcw } from 'lucide-react';
+import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
-import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
-import { Select } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-
-export interface BuilderCriterion {
-  id: string;
-  name: string;
-  description: string;
-  maxScore: string;
-  scoringMethod?: 'TIERS' | 'LINEAR' | 'MATRIX';
-}
+import { CriterionTemplatePicker } from '@/features/scoring/components/scoring-criteria/criterion/criterion-template-picker';
+import { ScoringCriteriaTable } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table';
+import { ScoringCriterionDetailDrawer } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-detail-drawer';
+import { ScoringCriterionFormDialog } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-form-dialog';
+import { ScoringCriterionScoreExampleDialog } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example';
+import { EnglishBenchmarkModal } from '@/features/scoring/components/scoring-criteria/dialogs/english-benchmark-modal';
+import { RuleSetTemplateDesignerView } from '@/features/scoring/components/scoring-criteria/rule-set-template-designer-view';
+import type {
+  CriterionInput,
+  CriterionTemplateResponse,
+  EvaluationCriterion,
+  ScoringRuleSet,
+} from '@/features/scoring/types/scoring.types';
+import { CriteriaTemplateMetadataCard } from '@/features/template-library/components/criteria-template-metadata-card';
+import { notification } from '@/lib/notification';
 
 interface CriteriaTemplateFormProps {
   applicableCohort: string;
-  criteria: BuilderCriterion[];
+  criteria: EvaluationCriterion[];
   description: string;
   faculties: Array<{ code: string; name: string }>;
   isReadOnlyFaculty: boolean;
@@ -32,7 +34,7 @@ interface CriteriaTemplateFormProps {
   name: string;
   publicationScope: 'SCHOOL_WIDE' | 'DEPARTMENT' | 'SECTOR';
   setApplicableCohort: (val: string) => void;
-  setCriteria: React.Dispatch<React.SetStateAction<BuilderCriterion[]>>;
+  setCriteria: React.Dispatch<React.SetStateAction<EvaluationCriterion[]>>;
   setDescription: (val: string) => void;
   setMajorCode: (val: string) => void;
   setManagingDepartment: (val: string) => void;
@@ -42,336 +44,307 @@ interface CriteriaTemplateFormProps {
   templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 }
 
-function makeId() {
-  return (
-    globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  );
-}
+export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
+  const { criteria, name, setCriteria } = props;
+  const [editingCriterion, setEditingCriterion] = useState<EvaluationCriterion | null>(null);
+  const [showCriterionForm, setShowCriterionForm] = useState(false);
+  const [showEnglishBenchmark, setShowEnglishBenchmark] = useState(false);
+  const [showReusePicker, setShowReusePicker] = useState(false);
+  const [showTemplateDesigner, setShowTemplateDesigner] = useState(false);
+  const [previewingCriterion, setPreviewingCriterion] = useState<EvaluationCriterion | null>(null);
+  const [detailingCriterion, setDetailingCriterion] = useState<EvaluationCriterion | null>(null);
 
-export function CriteriaTemplateForm({
-  applicableCohort,
-  criteria,
-  description,
-  faculties,
-  isReadOnlyFaculty,
-  isReadOnlyMajor,
-  isReadOnlyScope,
-  majorCode,
-  majors,
-  managingDepartment,
-  name,
-  publicationScope,
-  setApplicableCohort,
-  setCriteria,
-  setDescription,
-  setMajorCode,
-  setManagingDepartment,
-  setName,
-  setPublicationScope,
-  setTemplateKind,
-  templateKind,
-}: CriteriaTemplateFormProps) {
-  const filteredMajors = managingDepartment
-    ? majors.filter((m) => !m.facultyCode || m.facultyCode === managingDepartment)
-    : majors;
+  const handleSaveCriterion = async (input: CriterionInput, id?: string) => {
+    const code = (input.code?.trim() || null) ?? `CRIT_${Date.now()}`;
+    const inputSchema = input.inputDefinition?.fields ?? [];
+    if (id) {
+      setCriteria((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                code,
+                name: input.name,
+                description: input.description ?? '',
+                maxScore: input.maxScore,
+                weight: input.weight ?? 1,
+                isMandatory: input.isMandatory ?? false,
+                allowMultipleEvidence: input.allowMultipleEvidence,
+                inputSchema,
+                scoring: input.scoring,
+                formLayout: input.formLayout,
+                updatedAt: new Date().toISOString(),
+              }
+            : c,
+        ),
+      );
+      notification.success('Đã cập nhật tiêu chí.');
+    } else {
+      const newCriterion: EvaluationCriterion = {
+        id: `crit_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        versionId: 'template_draft',
+        code,
+        name: input.name,
+        description: input.description ?? '',
+        maxScore: input.maxScore,
+        weight: input.weight ?? 1,
+        isMandatory: input.isMandatory ?? false,
+        allowMultipleEvidence: input.allowMultipleEvidence,
+        inputSchema,
+        scoring: input.scoring,
+        formLayout: input.formLayout,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      setCriteria((prev) => [...prev, newCriterion]);
+      notification.success('Đã thêm tiêu chí vào bộ mẫu.');
+    }
+    setShowCriterionForm(false);
+    setEditingCriterion(null);
+  };
+
+  const handleSelectTemplate = (template: CriterionTemplateResponse) => {
+    const newCriterion: EvaluationCriterion = {
+      id: `crit_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      versionId: 'template_draft',
+      code: template.code,
+      name: template.name,
+      description: template.description ?? '',
+      maxScore: template.maxScore,
+      weight: template.weight ?? 1,
+      isMandatory: template.isMandatory ?? false,
+      allowMultipleEvidence: template.allowMultipleEvidence,
+      inputSchema: template.inputSchema ?? [],
+      scoring: template.scoring ?? { groups: [] },
+      formLayout: template.formLayout,
+      templateCode: template.code,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setCriteria((prev) => [...prev, newCriterion]);
+    setShowReusePicker(false);
+    notification.success(`Đã thêm tiêu chí "${template.name}" vào mẫu.`);
+  };
+
+  const dummyRuleSet = {
+    id: 'template_draft',
+    name: props.name || 'Mẫu bộ tiêu chí',
+    entryCohortCode: props.applicableCohort,
+    templateKind: props.templateKind,
+    publicationScope: props.publicationScope,
+    facultyCode: props.publicationScope === 'SCHOOL_WIDE' ? null : props.managingDepartment || null,
+    majorCode: props.publicationScope === 'SECTOR' ? props.majorCode || null : null,
+    description: props.description,
+    isActive: true,
+    ownerUserId: 'current_user',
+    latestVersion: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  } as unknown as ScoringRuleSet;
 
   return (
     <div className="space-y-6">
-      {/* KHUNG 1: THIẾT LẬP THÔNG TIN BỘ TIÊU CHÍ (Chuẩn Hình 3 / RuleSetSetup) */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-          {/* Hàng 1: Tên bộ tiêu chí (Full width) */}
-          <FormField label="TÊN BỘ TIÊU CHÍ" required className="sm:col-span-2 lg:col-span-4">
-            <Input
-              required
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ví dụ: Bộ tiêu chí Tuyển đầu vào - KSTN KTPM K21"
-              className="h-10 text-sm font-semibold"
-            />
-          </FormField>
+      {/* 1. THIẾT LẬP THÔNG TIN BỘ TIÊU CHÍ */}
+      <CriteriaTemplateMetadataCard {...props} />
 
-          {/* Hàng 2: Phạm vi quản lý (Khoa 2 cols, Ngành 1 col, Khóa 1 col) */}
-          <FormField label="KHOA / ĐƠN VỊ QUẢN LÝ" required className="sm:col-span-2 lg:col-span-2">
-            <Select
-              required
-              disabled={isReadOnlyFaculty}
-              value={managingDepartment}
-              onChange={(e) => {
-                setManagingDepartment(e.target.value);
-                const firstMajor = majors.find((m) => m.facultyCode === e.target.value);
-                if (firstMajor && !isReadOnlyMajor) {
-                  setMajorCode(firstMajor.code);
-                }
-              }}
-              className={`h-10 text-sm ${
-                isReadOnlyFaculty
-                  ? 'pointer-events-none cursor-default border-slate-200 bg-slate-50 text-slate-800'
-                  : ''
-              }`}
-            >
-              <option value="">-- Chọn khoa / đơn vị quản lý --</option>
-              {faculties.map((f) => {
-                const cleanName = f.name.replace(/^Khoa\s+/i, '');
-                return (
-                  <option key={f.code} value={f.code}>
-                    Khoa {cleanName} ({f.code})
-                  </option>
-                );
-              })}
-            </Select>
-          </FormField>
-
-          <FormField label="NGÀNH ÁP DỤNG" required className="sm:col-span-1 lg:col-span-1">
-            <Select
-              required
-              disabled={isReadOnlyMajor || filteredMajors.length === 0}
-              value={majorCode}
-              onChange={(e) => setMajorCode(e.target.value)}
-              className={`h-10 text-sm ${
-                isReadOnlyMajor
-                  ? 'pointer-events-none cursor-default border-slate-200 bg-slate-50 text-slate-800'
-                  : ''
-              }`}
-            >
-              {filteredMajors.length === 0 ? (
-                <option value="">Không có ngành</option>
-              ) : (
-                filteredMajors.map((m) => {
-                  const cleanName = m.name.replace(/^Ngành\s+/i, '');
-                  return (
-                    <option key={m.code} value={m.code}>
-                      Ngành {cleanName} ({m.code})
-                    </option>
-                  );
-                })
-              )}
-            </Select>
-          </FormField>
-
-          <FormField label="KHÓA ÁP DỤNG" required className="sm:col-span-1 lg:col-span-1">
-            <InputGroup>
-              <InputAddon className="text-sm font-semibold">K</InputAddon>
-              <InputGroupInput
-                required
-                type="number"
-                min={1}
-                value={applicableCohort}
-                onChange={(e) => setApplicableCohort(e.target.value)}
-                placeholder="21"
-                aria-label="Số khóa áp dụng"
-                className="h-10 text-sm font-semibold"
-              />
-            </InputGroup>
-          </FormField>
-
-          {/* Hàng 3: Cấu hình đánh giá (Loại 2 cols, Phạm vi 2 cols) */}
-          <FormField
-            label="LOẠI ĐÁNH GIÁ"
-            required
-            helper="Giai đoạn áp dụng: Tuyển đầu vào, Xét lên lớp hoặc Hoàn thành chương trình."
-            className="sm:col-span-1 lg:col-span-2"
-          >
-            <Select
-              required
-              value={templateKind}
-              onChange={(e) =>
-                setTemplateKind(e.target.value as 'ADMISSION' | 'PROMOTION' | 'COMPLETION')
-              }
-              className="h-10 text-sm"
-            >
-              <option value="ADMISSION">Tuyển đầu vào</option>
-              <option value="PROMOTION">Xét lên lớp</option>
-              <option value="COMPLETION">Hoàn thành chương trình</option>
-            </Select>
-          </FormField>
-
-          <FormField
-            label="PHẠM VI CÔNG BỐ"
-            required
-            helper="Phạm vi hiệu lực và quyền sử dụng bộ tiêu chí trên toàn hệ thống."
-            className="sm:col-span-1 lg:col-span-2"
-          >
-            <Select
-              required
-              disabled={isReadOnlyScope}
-              value={publicationScope}
-              onChange={(e) =>
-                setPublicationScope(e.target.value as 'SCHOOL_WIDE' | 'DEPARTMENT' | 'SECTOR')
-              }
-              className={`h-10 text-sm ${
-                isReadOnlyScope
-                  ? 'pointer-events-none cursor-default border-slate-200 bg-slate-50 text-slate-800'
-                  : ''
-              }`}
-            >
-              <option value="DEPARTMENT">Cấp Khoa / Viện</option>
-              <option value="SECTOR">Cấp Ngành</option>
-              <option value="SCHOOL_WIDE">Toàn trường</option>
-            </Select>
-          </FormField>
-
-          {/* Hàng 4: Mô tả chi tiết (Full width) */}
-          <FormField label="MÔ TẢ" className="sm:col-span-2 lg:col-span-4">
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả mục tiêu, đối tượng áp dụng và lưu ý của bộ tiêu chí..."
-              rows={4}
-              className="min-h-[100px] text-sm"
-            />
-          </FormField>
-        </div>
-      </section>
-
-      {/* KHUNG 2: DANH SÁCH TIÊU CHÍ VÀ THANG ĐIỂM */}
-      <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      {/* 2. DANH SÁCH TIÊU CHÍ (Đồng bộ nguyên bản với Giao diện Quản lý Tiêu chí - Hình 2) */}
+      <section
+        className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
+        aria-labelledby="criteria-title"
+      >
+        <header className="flex flex-col gap-3 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Danh sách tiêu chí đánh giá</h2>
-            <p className="text-xs text-slate-500">
-              Cấu hình các tiêu chí xét tuyển, thang điểm và phương pháp đánh giá cho bộ mẫu.
+            <h2 id="criteria-title" className="text-base font-semibold text-slate-900 sm:text-lg">
+              Danh sách tiêu chí
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {criteria.length} tiêu chí · Đang chỉnh sửa
             </p>
           </div>
-          <Button
-            type="button"
-            variant="drive-outline"
-            shape="pill"
-            size="pill-sm"
-            onClick={() =>
-              setCriteria((items) => [
-                ...items,
-                {
-                  id: makeId(),
-                  name: '',
-                  description: '',
-                  maxScore: '10',
-                  scoringMethod: 'TIERS',
-                },
-              ])
-            }
-          >
-            <Plus className="mr-1 size-4" /> Thêm tiêu chí
-          </Button>
-        </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowEnglishBenchmark(true)}
+              title="Xem bảng quy chuẩn mức điểm tiếng Anh theo CEFR"
+              className="flex items-center gap-1.5 rounded-lg border-blue-200 bg-white text-blue-700 shadow-2xs hover:bg-blue-50 hover:text-blue-800"
+            >
+              <Languages aria-hidden="true" className="size-4 shrink-0 text-blue-600" />
+              <span>Chuẩn tiếng Anh</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowReusePicker(true)}
+              title="Dùng lại tiêu chí từ thư viện mẫu"
+              className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+            >
+              <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+              <span>Dùng lại</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setEditingCriterion(null);
+                setShowCriterionForm(true);
+              }}
+              className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+            >
+              <Plus aria-hidden="true" className="size-4 shrink-0" />
+              <span>Thêm tiêu chí</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={criteria.length === 0}
+              title={
+                criteria.length === 0
+                  ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
+                  : 'Công bố phiên bản'
+              }
+              className="flex items-center gap-1.5 rounded-lg border-emerald-200 bg-white text-emerald-700 shadow-2xs hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
+            >
+              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-600" />
+              <span>Công bố</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowTemplateDesigner(true)}
+              title="Mở trình thiết kế mẫu đơn xét tuyển của bộ tiêu chí"
+              className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+            >
+              <PenTool aria-hidden="true" className="size-4 shrink-0" />
+              <span>Thiết kế mẫu đơn</span>
+            </Button>
+          </div>
+        </header>
 
         {criteria.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-10 text-center">
-            <p className="text-sm font-medium text-slate-600">Chưa có tiêu chí nào trong mẫu.</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Bấm &ldquo;+ Thêm tiêu chí&rdquo; ở trên để thiết lập các tiêu chí chuẩn.
+          <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center">
+            <span className="bg-accent/10 text-accent grid size-12 place-items-center rounded-xl">
+              <ClipboardList aria-hidden="true" className="size-6" />
+            </span>
+            <h3 className="mt-4 text-base font-semibold text-slate-900">Chưa có tiêu chí nào</h3>
+            <p className="mt-1.5 max-w-sm text-xs leading-5 text-slate-500">
+              Phiên bản nháp này hiện chưa có tiêu chí đánh giá. Bạn có thể thêm tiêu chí mới hoặc
+              dùng lại tiêu chí từ các bộ tiêu chí trước.
             </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowReusePicker(true)}
+                className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+              >
+                <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                <span>Dùng lại</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingCriterion(null);
+                  setShowCriterionForm(true);
+                }}
+                className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+              >
+                <Plus aria-hidden="true" className="size-4 shrink-0" />
+                <span>Thêm tiêu chí đầu tiên</span>
+              </Button>
+            </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            {criteria.map((item, index) => (
-              <div
-                key={item.id}
-                className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-colors hover:border-slate-300 sm:grid-cols-[1fr_1fr_130px_130px_auto] sm:items-center"
-              >
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 uppercase">
-                    Tiêu chí {index + 1} *
-                  </label>
-                  <input
-                    required
-                    placeholder="Tên tiêu chí (ví dụ: GPA tích lũy)"
-                    value={item.name}
-                    onChange={(e) =>
-                      setCriteria((items) =>
-                        items.map((entry) =>
-                          entry.id === item.id ? { ...entry, name: e.target.value } : entry,
-                        ),
-                      )
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 uppercase">
-                    Mô tả / Hướng dẫn
-                  </label>
-                  <input
-                    placeholder="Mô tả tiêu chuẩn đạt"
-                    value={item.description}
-                    onChange={(e) =>
-                      setCriteria((items) =>
-                        items.map((entry) =>
-                          entry.id === item.id ? { ...entry, description: e.target.value } : entry,
-                        ),
-                      )
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 uppercase">
-                    Phương pháp
-                  </label>
-                  <select
-                    value={item.scoringMethod ?? 'TIERS'}
-                    onChange={(e) =>
-                      setCriteria((items) =>
-                        items.map((entry) =>
-                          entry.id === item.id
-                            ? {
-                                ...entry,
-                                scoringMethod: e.target.value as 'TIERS' | 'LINEAR' | 'MATRIX',
-                              }
-                            : entry,
-                        ),
-                      )
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium text-slate-800"
-                  >
-                    <option value="TIERS">Thang bậc</option>
-                    <option value="LINEAR">Tuyến tính</option>
-                    <option value="MATRIX">Ma trận</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 uppercase">
-                    Điểm tối đa
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    value={item.maxScore}
-                    onChange={(e) =>
-                      setCriteria((items) =>
-                        items.map((entry) =>
-                          entry.id === item.id ? { ...entry, maxScore: e.target.value } : entry,
-                        ),
-                      )
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-xs font-bold text-slate-800"
-                  />
-                </div>
-
-                <div className="flex sm:justify-center sm:pt-4">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() =>
-                      setCriteria((items) => items.filter((entry) => entry.id !== item.id))
-                    }
-                    title="Xóa tiêu chí này"
-                    className="size-8 cursor-pointer rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <ScoringCriteriaTable
+            criteria={criteria}
+            isBusy={false}
+            isEditable={true}
+            onDelete={(id) => setCriteria((prev) => prev.filter((c) => c.id !== id))}
+            onEdit={(criterion) => {
+              setEditingCriterion(criterion);
+              setShowCriterionForm(true);
+            }}
+            onPreview={(criterion) => setPreviewingCriterion(criterion)}
+            onDetail={(criterion) => setDetailingCriterion(criterion)}
+          />
         )}
+
+        <footer className="border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 sm:px-6">
+          <p className="text-xs text-slate-500">
+            {criteria.length === 0
+              ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
+              : 'Sau khi công bố, phiên bản này sẽ được kích hoạt và khóa chỉnh sửa để đảm bảo toàn vẹn dữ liệu.'}
+          </p>
+        </footer>
       </section>
+
+      {/* DIALOGS & DRAWERS */}
+      {showCriterionForm && (
+        <ScoringCriterionFormDialog
+          criterion={editingCriterion}
+          existingCriteria={criteria}
+          ruleSetName={name}
+          onClose={() => {
+            setShowCriterionForm(false);
+            setEditingCriterion(null);
+          }}
+          onSave={handleSaveCriterion}
+        />
+      )}
+
+      {showEnglishBenchmark && (
+        <EnglishBenchmarkModal
+          isOpen={showEnglishBenchmark}
+          onClose={() => setShowEnglishBenchmark(false)}
+        />
+      )}
+
+      {showReusePicker && (
+        <CriterionTemplatePicker
+          isOpen={showReusePicker}
+          onClose={() => setShowReusePicker(false)}
+          onSelect={handleSelectTemplate}
+        />
+      )}
+
+      {previewingCriterion && (
+        <ScoringCriterionScoreExampleDialog
+          criterion={previewingCriterion}
+          onClose={() => setPreviewingCriterion(null)}
+        />
+      )}
+
+      {detailingCriterion && (
+        <ScoringCriterionDetailDrawer
+          criterion={detailingCriterion}
+          isEditable={true}
+          onClose={() => setDetailingCriterion(null)}
+          onEdit={(criterion) => {
+            setDetailingCriterion(null);
+            setEditingCriterion(criterion);
+            setShowCriterionForm(true);
+          }}
+        />
+      )}
+
+      {showTemplateDesigner && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-100">
+          <RuleSetTemplateDesignerView
+            ruleSet={dummyRuleSet}
+            criteria={criteria}
+            canSave={true}
+            onExit={() => setShowTemplateDesigner(false)}
+          />
+        </div>
+      )}
     </div>
   );
 }
