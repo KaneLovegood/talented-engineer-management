@@ -99,6 +99,7 @@ describe('AiAssistantService & AiAgentToolsService', () => {
     toolsService,
     providerClient as never,
     fallbackService,
+    systemConfigService as never,
   );
 
   beforeEach(() => {

@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -40,6 +41,28 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'Gửi câu hỏi tới Trợ lý ảo hỗ trợ sinh viên và giảng viên' })
   send(@CurrentUser() user: AuthUser, @Body() dto: SendAiMessageDto) {
     return this.aiAssistant.sendMessage(user, dto);
+  }
+
+  @Post('messages/stream')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Gửi câu hỏi tới Trợ lý ảo với luồng dữ liệu thời gian thực (SSE)' })
+  async stream(@CurrentUser() user: AuthUser, @Body() dto: SendAiMessageDto, @Res() res: Response) {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    try {
+      const response = await this.aiAssistant.sendMessageStream(user, dto, (delta) => {
+        res.write(`data: ${JSON.stringify({ delta, type: 'delta' })}\n\n`);
+      });
+      res.write(`data: ${JSON.stringify({ response, type: 'done' })}\n\n`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Lỗi khi xử lý câu hỏi.';
+      res.write(`data: ${JSON.stringify({ message, type: 'error' })}\n\n`);
+    } finally {
+      res.end();
+    }
   }
 
   @Delete('conversations/:conversationId')

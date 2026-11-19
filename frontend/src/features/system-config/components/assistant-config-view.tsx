@@ -1,0 +1,168 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, RotateCcw, Save, Sliders } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
+import { FormSkeleton } from '@/components/ui/skeleton';
+import { AssistantRobotIcon } from '@/features/ai-assistant/components/assistant-robot-icon';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification as toast } from '@/lib/notification';
+
+import { getAdminSystemConfig, updateSystemConfig } from '../api/system-config.api';
+import {
+  type AssistantConfig,
+  DEFAULT_SYSTEM_CONFIG,
+  type SystemConfig,
+} from '../types/system-config.types';
+import { AssistantGeneralTab } from './tabs/assistant-general-tab';
+import { AssistantKnowledgeTab } from './tabs/assistant-knowledge-tab';
+
+type AssistantTabKey = 'general' | 'knowledge';
+
+const ASSISTANT_TABS: ReadonlyArray<DrivePillTab<AssistantTabKey>> = [
+  { icon: Sliders, key: 'general', label: 'Cấu hình chung & Chỉ đạo' },
+  { icon: BookOpen, key: 'knowledge', label: 'Kho tài liệu tri thức động' },
+];
+
+export function AssistantConfigView() {
+  const { data: config, isLoading } = useQuery({
+    queryKey: ['system-config', 'admin'],
+    queryFn: getAdminSystemConfig,
+  });
+
+  if (isLoading || !config) {
+    return (
+      <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
+        <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+          <h1 className="sr-only">Cấu hình Trợ lý ảo</h1>
+          <FormSkeleton label="Đang tải dữ liệu cấu hình Trợ lý ảo..." />
+        </div>
+      </main>
+    );
+  }
+
+  return <AssistantConfigForm initialConfig={config} />;
+}
+
+function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<AssistantTabKey>('general');
+
+  const defaultAssistant = initialConfig.assistantConfig ?? DEFAULT_SYSTEM_CONFIG.assistantConfig!;
+
+  const [assistantState, setAssistantState] = useState<AssistantConfig>(defaultAssistant);
+  const [baseline, setBaseline] = useState<AssistantConfig>(defaultAssistant);
+
+  const isDirty = JSON.stringify(assistantState) !== JSON.stringify(baseline);
+
+  useEffect(() => {
+    if (!isDirty && initialConfig.assistantConfig) {
+      setBaseline(initialConfig.assistantConfig);
+      setAssistantState(initialConfig.assistantConfig);
+    }
+  }, [initialConfig, isDirty]);
+
+  const updateMutation = useMutation({
+    mutationFn: (data: AssistantConfig) =>
+      updateSystemConfig({
+        assistantConfig: data,
+      }),
+    onSuccess: (updated) => {
+      const nextConf = updated.assistantConfig ?? assistantState;
+      setAssistantState(nextConf);
+      setBaseline(nextConf);
+      queryClient.setQueryData(['system-config', 'admin'], updated);
+      queryClient.setQueryData(['system-config'], updated);
+      void queryClient.invalidateQueries({ queryKey: ['system-config'] });
+      toast.success('Đã lưu cấu hình và tài liệu huấn luyện Trợ lý ảo thành công');
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const handleReset = () => {
+    setAssistantState(baseline);
+  };
+
+  const handleSave = () => {
+    updateMutation.mutate(assistantState);
+  };
+
+  return (
+    <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+        {/* Page Header */}
+        <div className="border-line bg-surface flex flex-col gap-4 rounded-2xl border p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="bg-accent-soft text-accent flex size-11 shrink-0 items-center justify-center rounded-2xl">
+              <AssistantRobotIcon className="size-8" />
+            </div>
+            <div>
+              <h1 className="text-fg text-base font-bold sm:text-lg">
+                Cấu hình & Huấn luyện Trợ lý ảo
+              </h1>
+              <p className="text-fg-muted text-xs">
+                Thiết lập định danh, chỉ đạo hành vi và kho tri thức động để Trợ lý ảo đọc và trả
+                lời chính xác theo thời gian.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            {isDirty && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                shape="pill"
+                onClick={handleReset}
+                disabled={updateMutation.isPending}
+              >
+                <RotateCcw className="mr-1.5 size-3.5" />
+                Hoàn tác
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              shape="pill"
+              onClick={handleSave}
+              disabled={!isDirty || updateMutation.isPending}
+            >
+              <Save className="mr-1.5 size-3.5" />
+              {updateMutation.isPending ? 'Đang lưu...' : 'Lưu cấu hình'}
+            </Button>
+          </div>
+        </div>
+
+        {/* Tab Controls */}
+        <DrivePillTabs
+          ariaLabel="Phân nhóm cấu hình Trợ lý ảo"
+          items={ASSISTANT_TABS}
+          onChange={setActiveTab}
+          value={activeTab}
+        />
+
+        {/* Tab Content */}
+        {activeTab === 'general' ? (
+          <AssistantGeneralTab
+            config={assistantState}
+            onChange={(patch) => setAssistantState((prev) => ({ ...prev, ...patch }))}
+          />
+        ) : (
+          <AssistantKnowledgeTab
+            documents={assistantState.knowledgeDocuments}
+            onChange={(docs) =>
+              setAssistantState((prev) => ({ ...prev, knowledgeDocuments: docs }))
+            }
+          />
+        )}
+      </div>
+    </main>
+  );
+}
