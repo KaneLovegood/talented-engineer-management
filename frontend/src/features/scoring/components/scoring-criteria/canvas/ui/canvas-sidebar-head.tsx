@@ -39,41 +39,42 @@ export function CanvasSidebarHead({
           </div>
         )}
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="bg-accent/10 text-accent flex size-7 items-center justify-center rounded-lg">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
               <PenTool className="size-4" />
             </span>
-            <div>
-              <h3 className="text-xs font-bold text-slate-900 uppercase">Bộ công cụ</h3>
+            <div className="truncate">
+              <h3 className="text-xs font-bold tracking-wide text-slate-900 uppercase">
+                Bộ công cụ
+              </h3>
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onReset}
-            disabled={isSaving || !isDraft}
-            className="h-7 cursor-pointer px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            title={!isDraft ? readOnlyHint : 'Khôi phục mẫu chuẩn Phụ lục 1'}
-          >
-            <RotateCcw className="mr-1 size-3" /> Khôi phục
-          </Button>
-        </div>
-
-        <div className="mt-3">
-          <Button
-            type="button"
-            size="sm"
-            onClick={onSave}
-            disabled={isSaving || !isDraft}
-            className="bg-accent hover:bg-accent-strong h-9 w-full cursor-pointer text-xs font-bold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
-            title={!isDraft ? readOnlyHint : undefined}
-          >
-            <Save className="mr-1.5 size-4" />
-            {isSaving ? 'Đang lưu...' : 'Lưu'}
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onReset}
+              disabled={isSaving || !isDraft}
+              className="h-7 cursor-pointer px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title={!isDraft ? readOnlyHint : 'Khôi phục mẫu chuẩn Phụ lục 1'}
+            >
+              <RotateCcw className="mr-1 size-3" /> Khôi phục
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={onSave}
+              disabled={isSaving || !isDraft}
+              className="h-7 cursor-pointer bg-blue-600 px-3 text-[11px] font-bold text-white shadow-xs hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              title={!isDraft ? readOnlyHint : undefined}
+            >
+              <Save className="mr-1 size-3" />
+              {isSaving ? 'Đang lưu...' : 'Lưu'}
+            </Button>
+          </div>
         </div>
       </div>
 

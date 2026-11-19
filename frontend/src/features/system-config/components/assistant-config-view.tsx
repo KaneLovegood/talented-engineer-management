@@ -111,33 +111,6 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
               </p>
             </div>
           </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            {isDirty && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                shape="pill"
-                onClick={handleReset}
-                disabled={updateMutation.isPending}
-              >
-                <RotateCcw className="mr-1.5 size-3.5" />
-                Hoàn tác
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              shape="pill"
-              onClick={handleSave}
-              disabled={!isDirty || updateMutation.isPending}
-            >
-              <Save className="mr-1.5 size-3.5" />
-              {updateMutation.isPending ? 'Đang lưu...' : 'Lưu cấu hình'}
-            </Button>
-          </div>
         </div>
 
         {/* Tab Controls */}
@@ -163,6 +136,51 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
           />
         )}
       </div>
+
+      {/* Floating Save Bar */}
+      {isDirty && (
+        <div className="pointer-events-none fixed inset-x-4 bottom-6 z-40 flex justify-center lg:right-0 lg:left-(--sidebar-width)">
+          <div
+            role="status"
+            aria-live="polite"
+            className="animate-in fade-in slide-in-from-bottom-4 pointer-events-auto flex w-full max-w-2xl items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-2xl ring-1 ring-slate-900/5 backdrop-blur-md duration-200 sm:px-5"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900">
+                Có thay đổi cấu hình trợ lý ảo chưa lưu
+              </p>
+              <p className="hidden text-xs text-slate-500 sm:block">
+                Lưu để cập nhật thông tin và huấn luyện trợ lý ảo.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="drive-outline"
+                shape="pill"
+                size="pill-sm"
+                onClick={handleReset}
+                disabled={updateMutation.isPending}
+              >
+                <RotateCcw className="size-3.5" />
+                <span>Hoàn tác</span>
+              </Button>
+              <Button
+                type="button"
+                variant="drive-primary"
+                shape="pill"
+                size="pill-sm"
+                onClick={handleSave}
+                disabled={updateMutation.isPending}
+                className="shadow-xs"
+              >
+                <Save className="size-3.5" />
+                <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

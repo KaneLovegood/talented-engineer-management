@@ -335,8 +335,27 @@ export class AiAssistantService {
       };
     }
 
+    const config = await this.systemConfigService?.getConfig?.().catch(() => null);
+    if (config?.assistantConfig?.enabled === false) {
+      const disabledMsg = {
+        content:
+          'Trợ lý ảo hiện đang tạm thời tắt theo cấu hình hệ thống. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
+        model: 'kstn-system',
+        provider: 'local-fallback' as const,
+        suggestedActions: [],
+        toolsUsed: [],
+        visualGuide: null,
+      };
+      onDelta?.(disabledMsg.content);
+      return disabledMsg;
+    }
+
     if (isGreetingOrIdentityQuery(userMessage)) {
-      const fb = await this.fallbackService.answer(user, userMessage);
+      const fb = await this.fallbackService.answer(
+        user,
+        userMessage,
+        config?.assistantConfig?.assistantName,
+      );
       onDelta?.(fb.content);
       return fb;
     }
@@ -345,7 +364,6 @@ export class AiAssistantService {
     const collectedActions: AiSuggestedAction[] = [];
     let resolvedVisualGuide: AiVisualGuide | null = null;
     const permittedHrefs = new Set(filterPermittedGuides(user).map((g) => g.href));
-    const config = await this.systemConfigService?.getConfig?.().catch(() => null);
     const systemPrompt = buildAssistantSystemPrompt(user, currentPath, config?.assistantConfig);
     const toolDeclarations = this.toolsService.getDeclarations(user);
 

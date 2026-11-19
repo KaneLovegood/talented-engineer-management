@@ -223,7 +223,10 @@ export function CanvasPaper({
   }, [measureDomBlocks]);
 
   return (
-    <main className="min-w-0 flex-1 overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 shadow-inner sm:p-6 print:overflow-visible print:border-0 print:bg-white print:p-0 print:shadow-none">
+    <section
+      aria-label="Khung thiết kế tờ đơn"
+      className="w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 shadow-inner sm:p-6 print:overflow-visible print:border-0 print:bg-white print:p-0 print:shadow-none"
+    >
       {/* Top Control Bar for Canvas Paper */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
         {/* Đã xoá nhãn/badge phân trang theo góp ý thiết kế */}
@@ -327,6 +330,6 @@ export function CanvasPaper({
           </React.Fragment>
         ))}
       </div>
-    </main>
+    </section>
   );
 }

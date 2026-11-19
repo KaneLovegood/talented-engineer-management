@@ -101,16 +101,11 @@ const staffNavigationGroups: NavigationGroup[] = [
     icon: Settings,
     items: [
       { href: '/dashboard/system-config', icon: Info, label: 'Thông tin hệ thống' },
-      {
-        href: '/dashboard/system-config/appearance',
-        icon: Palette,
-        label: 'Tùy chỉnh giao diện',
-      },
       { href: '/dashboard/seo-config', icon: Globe, label: 'Quản lý SEO' },
       {
         href: '/dashboard/system-config/assistant',
         icon: Bot,
-        label: 'Trợ lý ảo',
+        label: 'Cấu hình trợ lý ảo',
       },
     ],
   },

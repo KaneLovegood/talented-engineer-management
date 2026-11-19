@@ -85,3 +85,13 @@ export function useDeleteAiConversation() {
     },
   });
 }
+
+export function subscribeToViewport(listener: () => void) {
+  const media = window.matchMedia('(max-width: 1023px)');
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
+}
+
+export function isMobileViewport(): boolean {
+  return window.matchMedia('(max-width: 1023px)').matches;
+}

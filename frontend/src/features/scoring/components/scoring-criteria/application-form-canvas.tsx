@@ -89,7 +89,7 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
   };
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start print:block">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start print:block">
       <style>{'@page { size: A4; margin: 18mm; }'}</style>
       <CanvasPaper
         activeBlockId={blocksApi.activeBlockId}
@@ -110,7 +110,7 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
       />
 
       {/* THANH CÔNG CỤ CANVAS BÊN PHẢI ĐA DỤNG & HIỆN ĐẠI */}
-      <aside className="w-full shrink-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:w-[350px] lg:overflow-y-auto lg:overscroll-contain print:hidden">
+      <aside className="w-full shrink-0 space-y-4 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:w-[360px] xl:overflow-y-auto xl:overscroll-contain print:hidden">
         <CanvasSidebarHead
           activeSidebarTab={tools.activeSidebarTab}
           criteriaMode={assign.criteriaMode}

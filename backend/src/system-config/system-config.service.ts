@@ -51,6 +51,7 @@ const PUBLIC_CONFIG_FIELDS = [
   'googleAnalyticsId',
   'studentGuide',
   'staffGuide',
+  'assistantConfig',
 ] as const;
 
 type SafeConfigResponse = Record<string, unknown> & {
