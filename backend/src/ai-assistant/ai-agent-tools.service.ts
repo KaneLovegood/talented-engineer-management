@@ -17,20 +17,13 @@ import type {
   AiToolExecutionResult,
 } from './ai-assistant.types';
 import {
-  type AppGuideEntry,
   filterPermittedGuides,
+  matchGuidesByTopic,
   ROLE_DISPLAY_LABELS,
 } from './ai-knowledge.data';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
+import { computeUserScopeSummary, sanitizeUntrustedPayload } from './ai-security-guard';
 import { resolveVisualGuideForEntry } from './ai-visual-guides.data';
-
-function normalizeVietnamese(text: string): string {
-  return text
-    .replaceAll(/[Đđ]/g, 'd')
-    .normalize('NFD')
-    .replaceAll(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
 
 function truncateText(text: string | null | undefined, maxLength: number): string | null {
   if (!text) {
@@ -97,7 +90,7 @@ export class AiAgentToolsService {
       },
       {
         description:
-          'Lấy thông tin vai trò, phạm vi khoa/ngành/chương trình và danh sách các trang/chức năng mà người dùng hiện tại có quyền truy cập.',
+          'Xem thông tin vai trò, phạm vi Khoa/Ngành/Chương trình và danh sách các chức năng mà người dùng hiện tại được phép sử dụng.',
         name: 'get_my_profile_and_permissions',
         parameters: {
           properties: {},
@@ -121,7 +114,7 @@ export class AiAgentToolsService {
       },
       {
         description:
-          'Tìm kiếm trong bộ tài liệu kiến thức và FAQ KSTN (tài liệu hướng dẫn chi tiết cho sinh viên, giảng viên, quy định kho thành tích, tiêu chí TIERS/LINEAR/MATRIX, quy trình trình duyệt danh sách trúng tuyển, lỗi thường gặp).',
+          'Tìm kiếm trong tài liệu hướng dẫn và quy tắc hệ thống KSTN (quy trình sinh viên, nghiệp vụ giảng viên, thang điểm theo bậc/tuyến tính/ma trận, phạm vi và bảo mật dữ liệu).',
         name: 'search_knowledge_base',
         parameters: {
           properties: {
@@ -196,7 +189,7 @@ export class AiAgentToolsService {
     const guideText = isStudent ? config.studentGuide : config.staffGuide;
 
     return {
-      data: {
+      data: sanitizeUntrustedPayload({
         address: config.address,
         admissionFanpageUrl: config.admissionFanpageUrl || null,
         admissionHandbookUrl: config.admissionHandbookUrl || null,
@@ -210,7 +203,7 @@ export class AiAgentToolsService {
         institutionName: config.institutionName,
         maxEvidenceFileSizeMb: config.maxEvidenceFileSizeMb ?? 10,
         systemName: config.systemName,
-      },
+      }),
       name: 'get_system_guide_and_rules',
     };
   }
@@ -224,23 +217,23 @@ export class AiAgentToolsService {
     }));
 
     return {
-      data: {
+      data: sanitizeUntrustedPayload({
         facultyCodes: user.facultyCodes ?? [],
         institutionalCode: user.institutionalCode,
         majorCodes: user.majorCodes ?? [],
         name: user.name,
         permittedRoutes: permittedGuides,
         programIdsCount: user.programIds?.length ?? 0,
-        roleCodes: user.roleCodes,
         roleLabel: ROLE_DISPLAY_LABELS[primaryRole] ?? primaryRole,
-      },
+        scopeSummary: computeUserScopeSummary(user),
+      }),
       name: 'get_my_profile_and_permissions',
     };
   }
 
   private runNavigationGuideTool(user: AuthUser, topic?: string): AiToolExecutionResult {
     const permitted = filterPermittedGuides(user);
-    const matched = this.matchGuidesByTopic(permitted, topic);
+    const matched = matchGuidesByTopic(permitted, topic);
     const chosen = matched.length > 0 ? matched.slice(0, 4) : permitted.slice(0, 5);
     const topEntry = matched[0];
     const visualGuide = topEntry
@@ -256,6 +249,7 @@ export class AiAgentToolsService {
           summary: item.summary,
           topic: item.topic,
         })),
+        hasExactMatch: matched.length > 0,
       },
       name: 'get_app_navigation_guide',
       suggestedActions: chosen.slice(0, 3).map((item) => ({
@@ -278,26 +272,6 @@ export class AiAgentToolsService {
       },
       name: 'search_knowledge_base',
     };
-  }
-
-  private matchGuidesByTopic(guides: AppGuideEntry[], topic?: string): AppGuideEntry[] {
-    if (!topic?.trim()) {
-      return [];
-    }
-    const normalized = normalizeVietnamese(topic);
-    const tokens = normalized.split(/\s+/).filter((token) => token.length >= 2);
-
-    return guides
-      .map((entry) => {
-        const haystack = normalizeVietnamese(
-          `${entry.topic} ${entry.label} ${entry.summary} ${entry.keywords.join(' ')}`,
-        );
-        const score = tokens.reduce((acc, token) => acc + (haystack.includes(token) ? 1 : 0), 0);
-        return { entry, score };
-      })
-      .filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .map((item) => item.entry);
   }
 
   private async runStudentStatusTool(user: AuthUser): Promise<AiToolExecutionResult> {
@@ -332,7 +306,7 @@ export class AiAgentToolsService {
     }
 
     return {
-      data: {
+      data: sanitizeUntrustedPayload({
         achievementWarehouse: {
           approvedCount: achievements.filter((item) => item.status === 'APPROVED').length,
           draftCount: achievements.filter((item) => item.status === 'DRAFT').length,
@@ -364,7 +338,7 @@ export class AiAgentToolsService {
           type: cycle.type,
         })),
         unreadNotificationsCount: unreadNotifications,
-      },
+      }),
       name: 'get_student_status',
       suggestedActions: actions.slice(0, 3),
     };
@@ -450,7 +424,7 @@ export class AiAgentToolsService {
     }
 
     return {
-      data: {
+      data: sanitizeUntrustedPayload({
         applicationStats: appStats,
         cyclesSummary: {
           draftCount: cycles.filter((c) => c.status === 'DRAFT').length,
@@ -479,7 +453,7 @@ export class AiAgentToolsService {
           total: programs.length,
         },
         unreadNotificationsCount: unreadNotifications,
-      },
+      }),
       name: 'get_staff_workspace_overview',
       suggestedActions: actions.slice(0, 3),
     };

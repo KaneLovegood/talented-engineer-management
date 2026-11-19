@@ -67,7 +67,7 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     steps: [
       'Vào mục "Hồ sơ xét tuyển" để xem toàn bộ hồ sơ đã tạo hoặc đã nộp.',
       'Bạn có thể lưu nháp trước khi nộp chính thức.',
-      'Nếu hồ sơ có trạng thái "Yêu cầu bổ sung" (NEEDS_SUPPLEMENT), mở chi tiết hồ sơ để đọc nhận xét của giảng viên ở từng tiêu chí, cập nhật lại minh chứng/thông tin và nhấn "Nộp lại".',
+      'Nếu hồ sơ có trạng thái "Yêu cầu bổ sung", mở chi tiết hồ sơ để đọc nhận xét của giảng viên ở từng tiêu chí, cập nhật lại minh chứng/thông tin và nhấn "Nộp lại".',
     ],
     summary: 'Theo dõi kết quả xét duyệt, chỉnh sửa bản nháp và bổ sung minh chứng.',
     topic: 'supplement',
@@ -161,7 +161,7 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     label: 'Đợt xét duyệt',
     requiredPermission: 'PROGRAM_CYCLE_READ',
     steps: [
-      'Vào "Chương trình -> Đợt xét duyệt" để tạo đợt mới (DRAFT), mở nhận hồ sơ (IN_PROGRESS), tạm dừng thu nhận hoặc kết thúc đợt.',
+      'Vào "Chương trình -> Đợt xét duyệt" để tạo đợt mới (Bản nháp), mở nhận hồ sơ (Đang diễn ra), tạm dừng thu nhận hoặc kết thúc đợt.',
       'Sau khi chấm duyệt xong, lập danh sách đề xuất trúng tuyển và trình qua quy trình: Điều phối viên -> Phòng Đào tạo -> Ban Giám hiệu phê duyệt -> Công bố kết quả.',
     ],
     summary: 'Thiết lập, vận hành đợt xét duyệt và trình phê duyệt danh sách trúng tuyển.',
@@ -183,7 +183,7 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     steps: [
       'Mở mục "Hồ sơ xét tuyển" hoặc vào chi tiết một Đợt xét duyệt -> danh sách hồ sơ.',
       'Kiểm tra minh chứng theo từng tiêu chí, nhập điểm thẩm định hoặc chọn "Yêu cầu bổ sung" kèm ghi chú cụ thể để sinh viên sửa và nộp lại.',
-      'Lọc theo trạng thái PENDING / NEEDS_SUPPLEMENT / APPROVED / REJECTED để xử lý nhanh.',
+      'Lọc theo trạng thái Chờ duyệt, Yêu cầu bổ sung, Đã duyệt hoặc Từ chối để xử lý nhanh.',
     ],
     summary: 'Thẩm định minh chứng, chấm điểm tiêu chí và phản hồi yêu cầu bổ sung.',
     topic: 'review_application',
@@ -235,26 +235,14 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
   },
   {
     audience: 'STAFF',
-    href: '/dashboard/users',
-    keywords: ['tai khoan', 'nguoi dung', 'vai tro', 'phan quyen', 'role'],
-    label: 'Tài khoản & Vai trò',
-    requiredPermission: 'USER_READ',
-    steps: [
-      'Vào "Quản trị hệ thống -> Tài khoản" hoặc "Cấu hình vai trò" để quản lý tài khoản và phân quyền theo Khoa/Ngành/Chương trình.',
-    ],
-    summary: 'Quản lý tài khoản sinh viên/cán bộ và ma trận phân quyền RBAC.',
-    topic: 'permissions_users',
-  },
-  {
-    audience: 'STAFF',
     href: '/dashboard/system-config',
-    keywords: ['cau hinh he thong', 'smtp', 'email', 'cam nang', 'huong dan', 'seo'],
+    keywords: ['cau hinh he thong', 'email', 'cam nang', 'huong dan'],
     label: 'Thông tin hệ thống',
     requiredPermission: 'SYSTEM_CONFIG_READ',
     steps: [
-      'Vào "Cấu hình hệ thống -> Thông tin hệ thống" để chỉnh thông tin đơn vị, quy định tệp minh chứng, SMTP gửi email và cẩm nang Markdown.',
+      'Vào "Cấu hình hệ thống -> Thông tin hệ thống" để chỉnh thông tin đơn vị, quy định tệp minh chứng, cấu hình gửi email và cẩm nang hướng dẫn.',
     ],
-    summary: 'Cấu hình thông số vận hành toàn hệ thống, email SMTP và tài liệu hướng dẫn.',
+    summary: 'Cấu hình thông số vận hành toàn hệ thống, gửi email và tài liệu hướng dẫn.',
     topic: 'system_config',
   },
   {
@@ -342,7 +330,7 @@ export function buildQuickPrompts(user: AuthUser): string[] {
   ) {
     prompts.push('Cách tạo đợt xét duyệt mới và trình phê duyệt danh sách trúng tuyển');
   } else {
-    prompts.push('Hướng dẫn các thao tác tôi được phân quyền trên hệ thống KSTN');
+    prompts.push('Hướng dẫn các thao tác chính thuộc vai trò của tôi trong hệ thống KSTN');
   }
 
   if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') || permSet.has('PROGRAM_READ')) {
@@ -350,4 +338,82 @@ export function buildQuickPrompts(user: AuthUser): string[] {
   }
 
   return prompts;
+}
+
+export function normalizeVietnameseText(text: string): string {
+  return text
+    .replaceAll(/[Đđ]/g, 'd')
+    .normalize('NFD')
+    .replaceAll(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+export function isGreetingOrIdentityQuery(message: string): boolean {
+  const clean = normalizeVietnameseText(message)
+    .replaceAll(/[?!.,]+$/g, '')
+    .trim();
+
+  const directPhrases = [
+    'xin chao',
+    'chao',
+    'hello',
+    'hi',
+    'hey',
+    'bat dau',
+    'ban la ai',
+    'ban ten gi',
+    'ban ten la gi',
+    'ten gi',
+    'gioi thieu',
+  ];
+  if (directPhrases.some((phrase) => clean === phrase || clean.startsWith(`${phrase} `))) {
+    return true;
+  }
+  return ['la ai', 'lam duoc gi', 'giup duoc gi', 'ho tro gi', 'giup gi'].some((kw) =>
+    clean.includes(kw),
+  );
+}
+
+const GUIDE_MATCH_STOP_WORDS = new Set([
+  'ban',
+  'la',
+  'ai',
+  'toi',
+  'em',
+  'xin',
+  'chao',
+  'gi',
+  'nao',
+  'o',
+]);
+
+export function matchGuidesByTopic(guides: AppGuideEntry[], topic?: string): AppGuideEntry[] {
+  if (!topic?.trim()) {
+    return [];
+  }
+  const normalized = normalizeVietnameseText(topic);
+  const tokens = normalized
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 2 && !GUIDE_MATCH_STOP_WORDS.has(token));
+
+  if (tokens.length === 0) {
+    return [];
+  }
+
+  return guides
+    .map((entry) => {
+      const haystack = normalizeVietnameseText(
+        `${entry.topic} ${entry.label} ${entry.summary} ${entry.keywords.join(' ')}`,
+      );
+      const hayWords = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
+      const phraseMatch = entry.keywords.reduce(
+        (acc, kw) => acc + (normalized.includes(kw) ? kw.split(' ').length * 3 : 0),
+        0,
+      );
+      const tokenMatches = tokens.reduce((acc, token) => acc + (hayWords.has(token) ? 1 : 0), 0);
+      return { entry, score: phraseMatch + tokenMatches };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.entry);
 }

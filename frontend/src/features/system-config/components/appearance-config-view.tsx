@@ -1,15 +1,15 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Palette, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
+import { cn } from '@/lib/utils';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
 import {
@@ -35,23 +35,17 @@ export function AppearanceConfigView() {
   });
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-16 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        <PageHeader
-          icon={Palette}
-          titleClassName="text-lg sm:text-xl"
-          title="Tùy chỉnh giao diện"
-          subtitle="Tùy chỉnh màu sắc, font chữ và cỡ chữ cho riêng tài khoản của bạn"
-        />
+    <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+        <h1 className="sr-only">Tùy chỉnh giao diện</h1>
         {query.isError ? (
           <div role="alert" className="space-y-3">
             <p>{getApiErrorMessage(query.error)}</p>
             <Button
               type="button"
-              variant="outline"
+              variant="drive-outline"
               shape="pill"
-              size="sm"
-              className="rounded-full px-3.5"
+              size="pill-sm"
               onClick={() => void query.refetch()}
             >
               Thử lại
@@ -252,25 +246,54 @@ function AppearanceConfigForm({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" aria-live="polite" className="text-fg-muted min-h-5 text-xs">
-          {status === 'saving'
-            ? 'Đang lưu…'
-            : status === 'saved'
-              ? 'Đã lưu'
-              : status === 'error'
-                ? 'Chưa lưu được thay đổi. Vui lòng thử lại.'
-                : 'Thay đổi chỉ áp dụng cho tài khoản của bạn.'}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <p
+          role="status"
+          aria-live="polite"
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs shadow-2xs',
+            status === 'error'
+              ? 'bg-danger-soft text-danger font-semibold'
+              : status === 'saved'
+                ? 'bg-emerald-50 font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300'
+                : status === 'saving'
+                  ? 'bg-amber-50 font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300'
+                  : 'bg-accent-soft text-accent font-semibold',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'size-2 shrink-0 rounded-full',
+              status === 'error'
+                ? 'bg-rose-500'
+                : status === 'saved'
+                  ? 'bg-emerald-500'
+                  : status === 'saving'
+                    ? 'bg-amber-500'
+                    : 'bg-accent',
+            )}
+          />
+          <span>
+            {status === 'saving'
+              ? 'Đang lưu…'
+              : status === 'saved'
+                ? 'Đã lưu'
+                : status === 'error'
+                  ? 'Chưa lưu được thay đổi. Vui lòng thử lại.'
+                  : 'Áp dụng riêng cho tài khoản của bạn'}
+          </span>
         </p>
-        <div className="flex flex-wrap gap-2">
+
+        <div className="flex flex-wrap items-center gap-2">
           {status === 'error' && (
             <Button
               type="button"
-              variant="outline"
+              variant="drive-primary"
               shape="pill"
-              size="sm"
-              className="rounded-full px-3.5 text-xs font-medium"
+              size="pill-sm"
+              className="shadow-2xs"
               onClick={flushSave}
             >
               Lưu lại
@@ -283,9 +306,9 @@ function AppearanceConfigForm({
           >
             <Button
               type="button"
-              variant="outline"
+              variant="drive-outline"
               shape="pill"
-              size="sm"
+              size="pill-sm"
               disabled={mutation.isPending}
               onClick={() => {
                 clearTimeout(timer.current);
@@ -295,10 +318,9 @@ function AppearanceConfigForm({
                 setStatus('saving');
                 mutation.mutate(null);
               }}
-              className="gap-1.5 rounded-full px-3.5 text-xs font-medium"
             >
               <RotateCcw aria-hidden="true" className="size-3.5" />
-              Đặt lại tất cả
+              <span>Đặt lại tất cả</span>
             </Button>
           </SimpleTooltip>
         </div>

@@ -1,11 +1,11 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe, RotateCcw, Save } from 'lucide-react';
+import { FileCode2, RotateCcw, Save, Search, Share2 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
+import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
@@ -16,6 +16,15 @@ import { SeoMetaCard } from './seo-meta-card';
 import { SeoPreviewCard } from './seo-preview-card';
 import { SeoSitemapCard } from './seo-sitemap-card';
 import { SeoSocialCard } from './seo-social-card';
+
+type SeoSectionTab = 'all' | 'meta' | 'social' | 'sitemap';
+
+const SEO_TABS: ReadonlyArray<DrivePillTab<SeoSectionTab>> = [
+  { key: 'all', label: 'Tất cả' },
+  { icon: Search, key: 'meta', label: 'Thẻ Meta' },
+  { icon: Share2, key: 'social', label: 'Mạng xã hội' },
+  { icon: FileCode2, key: 'sitemap', label: 'Sitemap & Robots' },
+];
 
 function withSeoDefaults(config: SystemConfig): SystemConfig {
   return {
@@ -47,16 +56,10 @@ export function SeoConfigView() {
 
   if (isLoading || !config) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pb-16 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-          <PageHeader
-            icon={Globe}
-            title="Quản lý SEO"
-            subtitle="Tối ưu hóa công cụ tìm kiếm (Google, Bing), phân phối XML Sitemap và tùy biến giao diện chia sẻ mạng xã hội"
-          />
-          <div className="mt-6">
-            <FormSkeleton label="Đang tải cấu hình SEO..." />
-          </div>
+      <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
+        <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+          <h1 className="sr-only">Quản lý SEO</h1>
+          <FormSkeleton label="Đang tải cấu hình SEO..." />
         </div>
       </main>
     );
@@ -67,6 +70,7 @@ export function SeoConfigView() {
 
 function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const queryClient = useQueryClient();
+  const [activeSection, setActiveSection] = useState<SeoSectionTab>('all');
 
   const baseline = useMemo(() => withSeoDefaults(initialConfig), [initialConfig]);
   const [formState, setFormState] = useState<SystemConfig>(() => withSeoDefaults(initialConfig));
@@ -111,22 +115,65 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
 
   return (
     <main
-      className={`bg-bg text-fg min-h-dvh transition-[padding,padding-left] duration-200 lg:pl-(--sidebar-width) ${isDirty ? 'pb-28' : 'pb-16'}`}
+      className={`bg-bg text-fg min-h-dvh pt-18 transition-[padding,padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width) ${isDirty ? 'pb-28' : 'pb-16'}`}
     >
-      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        <form id="seo-config-form" onSubmit={handleSave} className="space-y-6">
-          <PageHeader
-            icon={Globe}
-            title="Quản lý SEO"
-            subtitle="Tối ưu hóa công cụ tìm kiếm (Google, Bing), phân phối XML Sitemap và tùy biến giao diện chia sẻ mạng xã hội"
-          />
+      <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+        <h1 className="sr-only">Quản lý SEO</h1>
+        <form id="seo-config-form" onSubmit={handleSave} className="space-y-5">
+          {/* Pill Tabs & Save Actions cùng hàng chuẩn Google Drive */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <DrivePillTabs
+              ariaLabel="Nhóm cấu hình SEO"
+              items={SEO_TABS}
+              value={activeSection}
+              onChange={setActiveSection}
+            />
+
+            <div className="flex items-center gap-2">
+              {isDirty && (
+                <Button
+                  type="button"
+                  variant="drive-outline"
+                  shape="pill"
+                  size="pill-sm"
+                  onClick={handleReset}
+                  disabled={updateMutation.isPending}
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>Hoàn tác</span>
+                </Button>
+              )}
+              <Button
+                type="submit"
+                form="seo-config-form"
+                variant="drive-primary"
+                shape="pill"
+                size="pill-sm"
+                disabled={!isDirty || updateMutation.isPending}
+                className="shadow-2xs"
+              >
+                <Save className="size-3.5" />
+                <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+              </Button>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left Column: Form Controls (7 cols) */}
             <div className="space-y-6 lg:col-span-7">
-              <SeoMetaCard formState={formState} onChange={handleChange} />
-              <SeoSocialCard formState={formState} onChange={handleChange} />
-              <SeoSitemapCard formState={formState} onChange={handleChange} />
+              <div className={activeSection === 'all' || activeSection === 'meta' ? '' : 'hidden'}>
+                <SeoMetaCard formState={formState} onChange={handleChange} />
+              </div>
+              <div
+                className={activeSection === 'all' || activeSection === 'social' ? '' : 'hidden'}
+              >
+                <SeoSocialCard formState={formState} onChange={handleChange} />
+              </div>
+              <div
+                className={activeSection === 'all' || activeSection === 'sitemap' ? '' : 'hidden'}
+              >
+                <SeoSitemapCard formState={formState} onChange={handleChange} />
+              </div>
             </div>
 
             {/* Right Column: Live Previews (5 cols) */}
@@ -154,11 +201,11 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
             <div className="flex shrink-0 items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
+                variant="drive-outline"
+                shape="pill"
+                size="pill-sm"
                 onClick={handleReset}
                 disabled={updateMutation.isPending}
-                className="h-9 gap-1.5 rounded-xl border-slate-200 text-xs font-medium hover:bg-slate-50"
               >
                 <RotateCcw className="size-3.5" />
                 <span>Hoàn tác</span>
@@ -166,9 +213,11 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
               <Button
                 type="submit"
                 form="seo-config-form"
-                size="sm"
+                variant="drive-primary"
+                shape="pill"
+                size="pill-sm"
                 disabled={updateMutation.isPending}
-                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs"
+                className="shadow-xs"
               >
                 <Save className="size-3.5" />
                 <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>

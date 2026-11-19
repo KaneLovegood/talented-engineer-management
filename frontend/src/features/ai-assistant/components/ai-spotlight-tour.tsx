@@ -301,7 +301,7 @@ export function AiSpotlightTour() {
               onClick={() => stopTour(true)}
             >
               <Sparkles className="size-3" />
-              Về AI
+              Về Trợ lý ảo
             </Button>
             {!pathname.startsWith(step.href) && (
               <Button

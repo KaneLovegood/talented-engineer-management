@@ -3,14 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
 import { AiAgentToolsService } from './ai-agent-tools.service';
 import type { AiAgentRunResult, AiSuggestedAction } from './ai-assistant.types';
-
-function normalizeVietnamese(text: string): string {
-  return text
-    .replaceAll(/[Đđ]/g, 'd')
-    .normalize('NFD')
-    .replaceAll(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
+import { isGreetingOrIdentityQuery, normalizeVietnameseText } from './ai-knowledge.data';
 
 function formatDateVi(isoOrDate: unknown): string {
   if (!isoOrDate) {
@@ -40,27 +33,53 @@ const APPLICATION_STATUS_LABELS: Record<string, string> = {
   REJECTED: 'Không đạt / Từ chối',
 };
 
+const CYCLE_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'Bản nháp',
+  ENDED: 'Đã kết thúc',
+  IN_PROGRESS: 'Đang diễn ra',
+};
+
 @Injectable()
 export class AiLocalFallbackService {
   constructor(private readonly toolsService: AiAgentToolsService) {}
 
   async answer(user: AuthUser, question: string): Promise<AiAgentRunResult> {
     const isStudent = user.roleCodes.includes('STUDENT');
-    const normalized = normalizeVietnamese(question);
+    const normalized = normalizeVietnameseText(question);
     const toolsUsed: string[] = [];
     const suggestedActions: AiSuggestedAction[] = [];
 
     const navResult = await this.toolsService.executeTool(user, 'get_app_navigation_guide', {
       topic: question,
     });
-    toolsUsed.push('get_app_navigation_guide');
-    this.appendActions(suggestedActions, navResult.suggestedActions);
+    const navData = navResult.data as {
+      guides?: Array<{ href: string; label: string; steps: string[]; summary: string }>;
+      hasExactMatch?: boolean;
+    };
+
+    if (isGreetingOrIdentityQuery(question)) {
+      this.appendActions(suggestedActions, navResult.suggestedActions);
+      return {
+        content: [
+          `Chào **${user.name}**, mình là **Trợ lý ảo của hệ thống Quản lý Kỹ sư Tài năng (KSTN)**.`,
+          isStudent
+            ? 'Mình có thể hỗ trợ bạn:\n- Xem các đợt xét tuyển đang mở và kiểm tra trạng thái hồ sơ của bạn\n- Hướng dẫn từng bước nộp hồ sơ, bổ sung minh chứng, khai báo kho thành tích\n- Kiểm tra lớp KSTN và cách liên hệ giảng viên điều phối'
+            : 'Mình có thể hỗ trợ thầy/cô:\n- Xem nhanh thống kê đợt xét duyệt và số lượng hồ sơ chờ xử lý\n- Hướng dẫn từng bước tạo đợt, thiết lập bộ tiêu chí, chấm điểm và yêu cầu sinh viên bổ sung\n- Hướng dẫn trình duyệt danh sách trúng tuyển, xếp lớp và công bố lớp KSTN',
+          'Bạn cứ hỏi trực tiếp việc bạn cần thao tác, mình sẽ hướng dẫn cụ thể và chỉ đường ngay trên màn hình nhé.',
+        ].join('\n\n'),
+        model: 'kstn-grounded-agent',
+        provider: 'local-fallback',
+        suggestedActions: suggestedActions.slice(0, 3),
+        toolsUsed: [],
+        visualGuide: null,
+      };
+    }
 
     const lines: string[] = [];
     const wantsStatus = this.wantsLiveStatus(normalized);
     const wantsRules = this.wantsRulesOrContact(normalized);
 
-    if (wantsStatus || this.isGreeting(normalized)) {
+    if (wantsStatus) {
       const statusToolName = isStudent ? 'get_student_status' : 'get_staff_workspace_overview';
       const statusResult = await this.toolsService.executeTool(user, statusToolName);
       toolsUsed.push(statusToolName);
@@ -79,37 +98,31 @@ export class AiLocalFallbackService {
       lines.push(this.formatSystemRulesSection(rulesResult.data as Record<string, unknown>));
     }
 
-    const navData = navResult.data as {
-      guides?: Array<{ href: string; label: string; steps: string[]; summary: string }>;
-    };
     const guides = navData.guides ?? [];
-    if (guides.length > 0 && !this.isGreeting(normalized)) {
+    if (navData.hasExactMatch && guides.length > 0) {
+      toolsUsed.push('get_app_navigation_guide');
+      this.appendActions(suggestedActions, navResult.suggestedActions);
       lines.push(this.formatGuidesSection(guides));
     }
 
-    if (!this.isGreeting(normalized)) {
-      const kbResult = await this.toolsService.executeTool(user, 'search_knowledge_base', {
-        query: question,
-      });
-      const kbHits =
-        (kbResult.data as { hits?: Array<{ excerpt: string; heading: string }> }).hits ?? [];
-      if (kbHits.length > 0) {
-        toolsUsed.push('search_knowledge_base');
-        lines.push(this.formatKnowledgeSection(kbHits));
-      }
+    const kbResult = await this.toolsService.executeTool(user, 'search_knowledge_base', {
+      query: question,
+    });
+    const kbHits =
+      (kbResult.data as { hits?: Array<{ excerpt: string; heading: string }> }).hits ?? [];
+    if (kbHits.length > 0) {
+      toolsUsed.push('search_knowledge_base');
+      lines.push(this.formatKnowledgeSection(kbHits));
     }
 
     if (lines.length === 0) {
+      this.appendActions(suggestedActions, navResult.suggestedActions);
       lines.push(
         isStudent
-          ? 'Tôi có thể hỗ trợ bạn kiểm tra đợt xét tuyển đang mở, trạng thái hồ sơ, bổ sung minh chứng, kho thành tích cá nhân, xem lớp KSTN và liên hệ điều phối viên.'
-          : 'Tôi có thể hỗ trợ giảng viên/cán bộ xem nhanh tiến độ đợt xét duyệt, thống kê hồ sơ cần xử lý, hướng dẫn thẩm định minh chứng, mở đợt, thiết lập tiêu chí và xếp lớp KSTN.',
+          ? 'Mình là **Trợ lý ảo của hệ thống KSTN**. Bạn có thể hỏi mình về đợt xét tuyển đang mở, cách nộp hồ sơ, bổ sung minh chứng, kho thành tích cá nhân, lớp KSTN hoặc cách liên hệ giảng viên điều phối.'
+          : 'Mình là **Trợ lý ảo của hệ thống KSTN**. Thầy/cô có thể hỏi về thống kê hồ sơ cần duyệt, cách mở đợt xét duyệt, tạo bộ tiêu chí, thẩm định minh chứng hoặc xếp lớp KSTN.',
       );
     }
-
-    lines.push(
-      '\n> _Đang chạy bằng Trợ lý tra cứu nội bộ KSTN (miễn phí, dữ liệu trực tiếp từ hệ thống). Bạn có thể cấu hình thêm khóa miễn phí `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` hoặc `OLLAMA_BASE_URL` trong `backend/.env` để bật hội thoại AI tự do._',
-    );
 
     return {
       content: lines.join('\n\n'),
@@ -117,15 +130,8 @@ export class AiLocalFallbackService {
       provider: 'local-fallback',
       suggestedActions: suggestedActions.slice(0, 3),
       toolsUsed,
-      visualGuide: navResult.visualGuide ?? null,
+      visualGuide: navData.hasExactMatch ? (navResult.visualGuide ?? null) : null,
     };
-  }
-
-  private isGreeting(normalized: string): boolean {
-    const clean = normalized.trim();
-    return ['xin chao', 'chao', 'hello', 'hi', 'hey', 'bat dau'].some(
-      (word) => clean === word || clean.startsWith(`${word} `),
-    );
   }
 
   private wantsLiveStatus(normalized: string): boolean {
@@ -236,8 +242,10 @@ export class AiLocalFallbackService {
 
     const recentCycles = (cycles.recentCycles as Array<Record<string, unknown>>) ?? [];
     for (const cycle of recentCycles.slice(0, 3)) {
+      const rawStatus = String(cycle.status ?? '');
+      const statusText = CYCLE_STATUS_LABELS[rawStatus] ?? rawStatus;
       parts.push(
-        `  - **${String(cycle.name)}** (${String(cycle.status)}) — Hạn xét duyệt: ${formatDateVi(cycle.reviewEndAt)}`,
+        `  - **${String(cycle.name)}** (${statusText}) — Hạn xét duyệt: ${formatDateVi(cycle.reviewEndAt)}`,
       );
     }
 
@@ -257,8 +265,8 @@ export class AiLocalFallbackService {
     guides: Array<{ href: string; label: string; steps: string[]; summary: string }>,
   ): string {
     const parts: string[] = ['### Hướng dẫn thao tác trong hệ thống'];
-    for (const guide of guides.slice(0, 3)) {
-      parts.push(`**${guide.label}** (\`${guide.href}\`) — ${guide.summary}`);
+    for (const guide of guides.slice(0, 2)) {
+      parts.push(`**${guide.label}** — ${guide.summary}`);
       for (const step of guide.steps) {
         parts.push(`- ${step}`);
       }

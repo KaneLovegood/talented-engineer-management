@@ -1,16 +1,13 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarDays, ClipboardList, GraduationCap } from 'lucide-react';
-import Link from 'next/link';
+import { CalendarDays, ClipboardList, GraduationCap } from 'lucide-react';
 import React, { useMemo } from 'react';
 
-import { DriveSurface, IconTile } from '@/components/ui/drive-surface';
-import { PageHeader } from '@/components/ui/page-header';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
 import { evaluateUserDepartmentScope } from '../lib/department-scope';
-import { FacultyInfoView } from './faculty-info-view';
+import { FacultyInfoView, type FacultyQuickLink } from './faculty-info-view';
 
 export function FacultiesView() {
   const queryClient = useQueryClient();
@@ -18,7 +15,7 @@ export function FacultiesView() {
   const canReadPrograms = canRead('PROGRAM');
   const canReadCycles = canRead('PROGRAM_CYCLE');
   const canReadCriteria = canRead('CRITERIA');
-  const quickLinks = [
+  const quickLinks: FacultyQuickLink[] = [
     canReadPrograms && {
       href: '/dashboard/programs',
       icon: GraduationCap,
@@ -34,7 +31,7 @@ export function FacultiesView() {
       icon: ClipboardList,
       label: 'Tiêu chí đánh giá',
     },
-  ].filter((item) => item !== false);
+  ].filter((item): item is FacultyQuickLink => item !== false);
 
   const facultyCodes = user?.facultyCodes ?? [];
 
@@ -44,41 +41,15 @@ export function FacultiesView() {
   );
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        <PageHeader
-          icon={Building2}
-          title="Quản lý khoa"
-          subtitle="Quản lý thông tin khoa, ngành trực thuộc và các hoạt động đào tạo KSTN"
-        />
-
-        {quickLinks.length > 0 ? (
-          <DriveSurface
-            as="section"
-            aria-label="Quản lý hoạt động của khoa"
-            className="space-y-3 shadow-2xs"
-          >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {quickLinks.map(({ href, icon: Icon, label }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="group bg-drive-surface hover:bg-drive-card-hover flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200/70 p-4 shadow-2xs transition hover:border-slate-300/80 hover:shadow-xs"
-                >
-                  <IconTile className="size-10 rounded-xl">
-                    <Icon className="size-5" />
-                  </IconTile>
-                  <span className="text-sm font-semibold">{label}</span>
-                </Link>
-              ))}
-            </div>
-          </DriveSurface>
-        ) : null}
+    <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 lg:pb-12 lg:pl-(--sidebar-width)">
+      <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+        <h1 className="sr-only">Quản lý khoa</h1>
         <FacultyInfoView
           canManage={canManageFaculties}
           canManageMajors={canManageMajors}
           isAllScope={isAllScope}
           isFacultyScope={isFacultyScope}
+          quickLinks={quickLinks}
           userFacultyCodes={facultyCodes}
           queryClient={queryClient}
         />

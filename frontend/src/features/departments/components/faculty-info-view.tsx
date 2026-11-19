@@ -1,13 +1,15 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Edit2, Eye, Plus, Search, Trash2 } from 'lucide-react';
+import { Edit2, Eye, type LucideIcon, Plus, Search, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { Input } from '@/components/ui/input';
+import { DriveResetFilterButton, DriveSearchInput } from '@/components/ui/drive-toolbar';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import { deleteFaculty } from '../api/departments.api';
@@ -20,12 +22,19 @@ import type { Faculty } from '../types/departments.types';
 import { FacultyDetailView } from './faculty-detail-view';
 import { FacultyModal } from './faculty-modal';
 
+export interface FacultyQuickLink {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+}
+
 interface FacultyInfoViewProps {
   canManage?: boolean;
   canManageMajors?: boolean;
   isAllScope: boolean;
   isFacultyScope?: boolean;
   queryClient?: any;
+  quickLinks?: readonly FacultyQuickLink[];
   userFacultyCodes?: readonly string[];
 }
 
@@ -34,6 +43,7 @@ export function FacultyInfoView({
   canManageMajors = false,
   isAllScope,
   queryClient,
+  quickLinks = [],
   userFacultyCodes,
 }: FacultyInfoViewProps) {
   const hookQueryClient = useQueryClient();
@@ -76,9 +86,14 @@ export function FacultyInfoView({
   if (selectedFaculty) {
     return (
       <section className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => setSelectedFaculty(null)}>
-          <ArrowLeft className="mr-1 size-4" /> Danh sách khoa
-        </Button>
+        <div className="flex items-center gap-2">
+          <BackButton
+            onClick={() => setSelectedFaculty(null)}
+            title="Quay lại danh sách khoa"
+            aria-label="Quay lại danh sách khoa"
+          />
+          <span className="text-fg-muted text-xs font-medium sm:text-sm">Danh sách khoa</span>
+        </div>
         <FacultyDetailView faculty={selectedFaculty} />
       </section>
     );
@@ -102,49 +117,91 @@ export function FacultyInfoView({
     }
   };
 
+  const isFilterActive = Boolean(search.trim());
+  const addButton = canManage ? (
+    <Button
+      type="button"
+      variant="drive-primary"
+      shape="pill"
+      size="pill-sm"
+      title="Thêm khoa mới"
+      aria-label="Thêm khoa mới"
+      onClick={() => {
+        setEditingFaculty(null);
+        setIsFacultyModalOpen(true);
+      }}
+      className="shadow-2xs"
+    >
+      <Plus className="size-4" />
+      <span>Thêm khoa mới</span>
+    </Button>
+  ) : null;
+
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo mã hoặc tên khoa..."
-            className="h-8.5 pl-8 text-xs"
-          />
-        </div>
+      {/* Header & Thanh tìm kiếm chuẩn Google Drive */}
+      <div className="flex flex-col gap-3">
+        {quickLinks.length > 0 ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <nav
+                aria-label="Điều hướng nhanh đào tạo KSTN"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {quickLinks.map(({ href, icon: Icon, label }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="hover:text-accent focus-visible:ring-accent/40 inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors outline-none hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-2 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                  >
+                    <Icon aria-hidden="true" className="text-accent size-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </nav>
+              {addButton}
+            </div>
 
-        {canManage && (
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingFaculty(null);
-              setIsFacultyModalOpen(true);
-            }}
-            className="gap-1.5 text-xs font-semibold"
-          >
-            <Plus className="size-3.5" />
-            Thêm Khoa mới
-          </Button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <DriveSearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Tìm theo mã hoặc tên khoa..."
+                ariaLabel="Tìm kiếm khoa"
+              />
+              {isFilterActive && <DriveResetFilterButton onClick={() => setSearch('')} />}
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-1 flex-wrap items-center gap-2.5">
+              <DriveSearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Tìm theo mã hoặc tên khoa..."
+                ariaLabel="Tìm kiếm khoa"
+              />
+              {isFilterActive && <DriveResetFilterButton onClick={() => setSearch('')} />}
+            </div>
+            {addButton}
+          </div>
         )}
       </div>
 
       {/* Faculties Table */}
-      <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-neutral-800 dark:bg-neutral-900">
         <div className="overflow-x-auto">
           <table
             aria-busy={facultiesQuery.isFetching}
             className="w-full min-w-[700px] border-collapse text-left text-xs sm:text-sm"
           >
-            <thead className="table-header-brand border-b text-[11px] font-semibold tracking-wider uppercase">
+            <thead className="table-header-brand border-b text-xs font-semibold sm:text-sm">
               <tr>
-                <th className="w-14 px-4 py-3.5 text-center">STT</th>
-                <th className="w-28 px-4 py-3.5">Mã Khoa</th>
-                <th className="px-4 py-3.5">Tên Khoa</th>
-                <th className="w-36 px-4 py-3.5 text-center">Số Ngành</th>
-                <th className="w-64 px-4 py-3.5 text-center">Thao tác</th>
+                <th className="w-14 px-4 py-2.5 text-center">STT</th>
+                <th className="w-28 px-4 py-2.5">Mã khoa</th>
+                <th className="px-4 py-2.5">Tên khoa</th>
+                <th className="w-36 px-4 py-2.5 text-center">Số ngành</th>
+                <th className="w-64 px-4 py-2.5 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
