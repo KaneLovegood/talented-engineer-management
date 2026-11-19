@@ -7,13 +7,16 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
+import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
-import type { AiChatMessage } from '../types';
+import { type AiChatMessage, createOptimisticMessage } from '../types';
 import {
+  isMobileViewport,
+  subscribeToViewport,
   useAiConversations,
   useAiHistory,
   useAiStatus,
@@ -25,30 +28,25 @@ import { AiMessageBubble } from './ai-message-bubble';
 import { AiWelcomePanel } from './ai-welcome-panel';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
-function subscribeToViewport(listener: () => void) {
-  const media = window.matchMedia('(max-width: 1023px)');
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
-}
-
-function isMobileViewport(): boolean {
-  return window.matchMedia('(max-width: 1023px)').matches;
-}
-
 export function AiAssistantDrawer() {
   const pathname = usePathname();
   const user = useAuthSessionStore((state) => state.user);
   const isRailHidden = useCompanionPanelStore((state) => state.isRailHidden);
+  const { config: systemConfig } = useSystemConfig();
+  const assistantConfig = systemConfig?.assistantConfig;
+  const assistantName = assistantConfig?.assistantName?.trim() || 'Trợ lý ảo KSTN';
 
-  const isOpen = useAiAssistantStore((state) => state.isOpen);
-  const isExpanded = useAiAssistantStore((state) => state.isExpanded);
-  const activeConversationId = useAiAssistantStore((state) => state.activeConversationId);
-  const draftPrompt = useAiAssistantStore((state) => state.draftPrompt);
-  const closeAi = useAiAssistantStore((state) => state.closeAi);
-  const toggleExpanded = useAiAssistantStore((state) => state.toggleExpanded);
-  const setActiveConversationId = useAiAssistantStore((state) => state.setActiveConversationId);
-  const setDraftPrompt = useAiAssistantStore((state) => state.setDraftPrompt);
-  const startNewConversation = useAiAssistantStore((state) => state.startNewConversation);
+  const {
+    activeConversationId,
+    closeAi,
+    draftPrompt,
+    isExpanded,
+    isOpen,
+    setActiveConversationId,
+    setDraftPrompt,
+    startNewConversation,
+    toggleExpanded,
+  } = useAiAssistantStore();
 
   const [viewMode, setViewMode] = useState<'chat' | 'history'>('chat');
   const [isFreshSession, setIsFreshSession] = useState(false);
@@ -62,7 +60,9 @@ export function AiAssistantDrawer() {
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const panelRef = useRef<HTMLElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const lastUserMessageRef = useRef<HTMLDivElement>(null);
+  const shouldScrollToUserMessage = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const isMobile = useSyncExternalStore(subscribeToViewport, isMobileViewport, () => false);
@@ -80,6 +80,10 @@ export function AiAssistantDrawer() {
     ? [...serverMessages, optimisticUserMessage]
     : serverMessages;
   const inputValue = draft || draftPrompt || '';
+  const latestUserIndex = messages.reduce<number>(
+    (latest, m, idx) => (m.role === 'user' ? idx : latest),
+    -1,
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -137,12 +141,36 @@ export function AiAssistantDrawer() {
   }, [isOpen, isMobile]);
 
   useEffect(() => {
-    if (isOpen && viewMode === 'chat') {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (!isOpen || viewMode !== 'chat') {
+      return;
     }
-  }, [isOpen, viewMode, messages.length, sendMutation.isPending]);
+    const container = messagesContainerRef.current;
+    if (!container) {
+      return;
+    }
 
-  if (!isOpen || !user) {
+    if (optimisticUserMessage || sendMutation.isPending) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+      return;
+    }
+
+    if (shouldScrollToUserMessage.current && lastUserMessageRef.current) {
+      shouldScrollToUserMessage.current = false;
+      const userMsgTop = lastUserMessageRef.current.offsetTop;
+      const isShort = container.scrollHeight - userMsgTop <= container.clientHeight;
+      container.scrollTo({
+        top: isShort ? container.scrollHeight : Math.max(0, userMsgTop - 12),
+        behavior: 'smooth',
+      });
+      return;
+    }
+
+    if (messages.length > 0 && !sendMutation.isPending) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'auto' });
+    }
+  }, [isOpen, viewMode, messages.length, sendMutation.isPending, optimisticUserMessage]);
+
+  if (!isOpen || !user || assistantConfig?.enabled === false) {
     return null;
   }
 
@@ -150,13 +178,17 @@ export function AiAssistantDrawer() {
   const status = statusQuery.data;
   const quickPrompts = status?.quickPrompts ?? [];
 
+  const resetChatState = () => {
+    setOptimisticUserMessage(null);
+    setFailedInput(null);
+    setErrorText(null);
+  };
+
   const handleStartNew = () => {
     setIsFreshSession(true);
     startNewConversation();
     setViewMode('chat');
-    setOptimisticUserMessage(null);
-    setFailedInput(null);
-    setErrorText(null);
+    resetChatState();
     textareaRef.current?.focus();
   };
 
@@ -164,9 +196,7 @@ export function AiAssistantDrawer() {
     setIsFreshSession(false);
     setActiveConversationId(conversationId);
     setViewMode('chat');
-    setOptimisticUserMessage(null);
-    setFailedInput(null);
-    setErrorText(null);
+    resetChatState();
   };
 
   const handleSend = async (
@@ -190,18 +220,10 @@ export function AiAssistantDrawer() {
       setDraftPrompt(null);
     }
 
-    setOptimisticUserMessage({
-      clientMessageId,
-      content: text,
-      conversationId: targetConversationId ?? 'pending',
-      createdAt: new Date().toISOString(),
-      id: `optimistic-${clientMessageId}`,
-      model: null,
-      provider: null,
-      role: 'user',
-      suggestedActions: [],
-      toolsUsed: [],
-    });
+    shouldScrollToUserMessage.current = true;
+    setOptimisticUserMessage(
+      createOptimisticMessage('user', text, targetConversationId ?? 'pending', clientMessageId),
+    );
 
     try {
       await sendMutation.mutateAsync({
@@ -211,17 +233,14 @@ export function AiAssistantDrawer() {
         currentPath: pathname,
       });
       setIsFreshSession(false);
-      setOptimisticUserMessage(null);
-      setStreamingContent(null);
     } catch (error) {
-      setOptimisticUserMessage(null);
-      setStreamingContent(null);
       setFailedInput({ clientMessageId, content: text });
       setErrorText(
-        getApiErrorMessage(error, {
-          fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.',
-        }),
+        getApiErrorMessage(error, { fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.' }),
       );
+    } finally {
+      setOptimisticUserMessage(null);
+      setStreamingContent(null);
     }
   };
 
@@ -240,7 +259,7 @@ export function AiAssistantDrawer() {
         tabIndex={-1}
         role={isMobile ? 'dialog' : 'region'}
         aria-modal={isMobile ? true : undefined}
-        aria-label="Trợ lý ảo hỗ trợ KSTN"
+        aria-label={assistantName}
         className={cn(
           'border-line/80 bg-surface fixed z-50 flex flex-col overflow-hidden rounded-[24px] border shadow-xl transition-[width,right] duration-200 outline-none',
           'inset-x-2.5 top-2.5 bottom-2.5',
@@ -267,7 +286,7 @@ export function AiAssistantDrawer() {
             )}
             <div className="min-w-0">
               <h2 className="text-fg truncate text-sm font-bold">
-                {viewMode === 'history' ? 'Lịch sử hỏi đáp' : 'Trợ lý ảo KSTN'}
+                {viewMode === 'history' ? 'Lịch sử hỏi đáp' : assistantName}
               </h2>
               <p className="text-fg-subtle truncate text-[11px]">
                 {`Trợ lý ảo của hệ thống • ${isStudent ? 'Hỗ trợ Sinh viên' : 'Hỗ trợ Giảng viên'}`}
@@ -342,7 +361,10 @@ export function AiAssistantDrawer() {
             onSelect={handleSelectConversation}
           />
         ) : (
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-3.5">
+          <div
+            ref={messagesContainerRef}
+            className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain scroll-smooth p-3.5"
+          >
             {historyQuery.isLoading && !isFreshSession && messages.length === 0 && (
               <div className="space-y-2.5 py-4">
                 <div className="bg-surface-2 h-14 animate-pulse rounded-2xl" />
@@ -352,6 +374,7 @@ export function AiAssistantDrawer() {
 
             {messages.length === 0 && !historyQuery.isLoading && (
               <AiWelcomePanel
+                customGreeting={assistantConfig?.welcomeGreeting}
                 disabled={sendMutation.isPending}
                 isStudent={isStudent}
                 onSelectPrompt={(prompt) => void handleSend(prompt)}
@@ -360,28 +383,19 @@ export function AiAssistantDrawer() {
               />
             )}
 
-            {messages.map((msg) => (
-              <AiMessageBubble
-                key={msg.id}
-                message={msg}
-                onNavigate={isMobile ? closeAi : undefined}
-              />
+            {messages.map((msg, index) => (
+              <div key={msg.id} ref={index === latestUserIndex ? lastUserMessageRef : undefined}>
+                <AiMessageBubble message={msg} onNavigate={isMobile ? closeAi : undefined} />
+              </div>
             ))}
 
             {streamingContent && (
               <AiMessageBubble
-                message={{
-                  clientMessageId: null,
-                  content: streamingContent,
-                  conversationId: resolvedConversationId ?? 'streaming',
-                  createdAt: new Date().toISOString(),
-                  id: 'streaming-active',
-                  model: null,
-                  provider: null,
-                  role: 'assistant',
-                  suggestedActions: [],
-                  toolsUsed: [],
-                }}
+                message={createOptimisticMessage(
+                  'assistant',
+                  streamingContent,
+                  resolvedConversationId ?? 'streaming',
+                )}
               />
             )}
 
@@ -421,8 +435,6 @@ export function AiAssistantDrawer() {
                 )}
               </div>
             )}
-
-            <div ref={bottomRef} />
           </div>
         )}
 
@@ -439,16 +451,16 @@ export function AiAssistantDrawer() {
                 ref={textareaRef}
                 aria-label="Nhập câu hỏi cho Trợ lý ảo"
                 value={inputValue}
-                onChange={(event) => {
-                  setDraft(event.target.value);
+                onChange={(e) => {
+                  setDraft(e.target.value);
                   if (draftPrompt) {
                     setDraftPrompt(null);
                   }
                   setErrorText(null);
                 }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
                     void handleSend();
                   }
                 }}

@@ -107,27 +107,29 @@ export function useTemplateLibraryView() {
         const allowed = isSystemAdmin
           ? await getFaculties()
           : (user?.facultyCodes ?? []).map((code) => ({ code, name: code }));
-        allowed.forEach((faculty) =>
+        allowed.forEach((faculty) => {
+          const cleanName = faculty.name.replace(/^Khoa\s+/i, '');
           scopes.push({
             publicationScope: 'DEPARTMENT',
             facultyCode: faculty.code,
             value: `DEPARTMENT:${faculty.code}`,
-            label: `Khoa ${faculty.name}`,
-          }),
-        );
+            label: `Khoa ${cleanName}`,
+          });
+        });
       }
       if (isSystemAdmin || roleCodes.includes('MAJOR_HEAD')) {
         const allowed = isSystemAdmin
           ? await getMajors()
           : (user?.majorCodes ?? []).map((code) => ({ code, name: code }));
-        allowed.forEach((major) =>
+        allowed.forEach((major) => {
+          const cleanName = major.name.replace(/^Ngành\s+/i, '');
           scopes.push({
             publicationScope: 'SECTOR',
             majorCode: major.code,
             value: `SECTOR:${major.code}`,
-            label: `Ngành ${major.name}`,
-          }),
-        );
+            label: `Ngành ${cleanName}`,
+          });
+        });
       }
       return scopes;
     },

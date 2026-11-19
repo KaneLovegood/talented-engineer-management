@@ -1,21 +1,30 @@
 'use client';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
 export function AiAssistantLauncher() {
+  const { config: systemConfig } = useSystemConfig();
+  const assistantConfig = systemConfig?.assistantConfig;
   const isOpen = useAiAssistantStore((state) => state.isOpen);
   const toggleAi = useAiAssistantStore((state) => state.toggleAi);
 
+  if (assistantConfig?.enabled === false) {
+    return null;
+  }
+
+  const assistantName = assistantConfig?.assistantName?.trim() || 'Trợ lý ảo';
+
   return (
-    <SimpleTooltip side="bottom" content="Trợ lý ảo của hệ thống" sideOffset={6}>
+    <SimpleTooltip side="bottom" content={assistantName} sideOffset={6}>
       <button
         type="button"
         data-header-icon-btn
         onClick={toggleAi}
-        aria-label={isOpen ? 'Đóng Trợ lý ảo KSTN' : 'Mở Trợ lý ảo KSTN'}
+        aria-label={isOpen ? `Đóng ${assistantName}` : `Mở ${assistantName}`}
         aria-pressed={isOpen}
         className={`focus-visible:ring-surface-tint/40 flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 sm:px-3 ${
           isOpen

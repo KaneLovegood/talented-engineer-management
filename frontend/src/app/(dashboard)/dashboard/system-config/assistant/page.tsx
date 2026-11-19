@@ -4,7 +4,7 @@ import { AssistantConfigView } from '@/features/system-config/components/assista
 
 export const metadata: Metadata = {
   description: 'Quản trị danh tính, chỉ đạo nghiệp vụ và kho tri thức động cho Trợ lý ảo hệ thống',
-  title: 'Cấu hình & Huấn luyện Trợ lý ảo | KSTN IUH',
+  title: 'Cấu hình Trợ lý ảo | KSTN IUH',
 };
 
 export default function AssistantConfigPage() {

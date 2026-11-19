@@ -43,7 +43,11 @@ const CYCLE_STATUS_LABELS: Record<string, string> = {
 export class AiLocalFallbackService {
   constructor(private readonly toolsService: AiAgentToolsService) {}
 
-  async answer(user: AuthUser, question: string): Promise<AiAgentRunResult> {
+  async answer(
+    user: AuthUser,
+    question: string,
+    assistantName?: string,
+  ): Promise<AiAgentRunResult> {
     const isStudent = user.roleCodes.includes('STUDENT');
     const normalized = normalizeVietnameseText(question);
     const toolsUsed: string[] = [];
@@ -59,9 +63,11 @@ export class AiLocalFallbackService {
 
     if (isGreetingOrIdentityQuery(question)) {
       this.appendActions(suggestedActions, navResult.suggestedActions);
+      const botName =
+        assistantName?.trim() || 'Trợ lý ảo của hệ thống Quản lý Kỹ sư Tài năng (KSTN)';
       return {
         content: [
-          `Chào **${user.name}**, mình là **Trợ lý ảo của hệ thống Quản lý Kỹ sư Tài năng (KSTN)**.`,
+          `Chào **${user.name}**, mình là **${botName}**.`,
           isStudent
             ? 'Mình có thể hỗ trợ bạn:\n- Xem các đợt xét tuyển đang mở và kiểm tra trạng thái hồ sơ của bạn\n- Hướng dẫn từng bước nộp hồ sơ, bổ sung minh chứng, khai báo kho thành tích\n- Kiểm tra lớp KSTN và cách liên hệ giảng viên điều phối'
             : 'Mình có thể hỗ trợ thầy/cô:\n- Xem nhanh thống kê đợt xét duyệt và số lượng hồ sơ chờ xử lý\n- Hướng dẫn từng bước tạo đợt, thiết lập bộ tiêu chí, chấm điểm và yêu cầu sinh viên bổ sung\n- Hướng dẫn trình duyệt danh sách trúng tuyển, xếp lớp và công bố lớp KSTN',

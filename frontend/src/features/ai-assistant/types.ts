@@ -71,3 +71,23 @@ export interface SendAiMessageResponse {
   conversationId: string;
   userMessage: AiChatMessage;
 }
+
+export function createOptimisticMessage(
+  role: 'user' | 'assistant',
+  content: string,
+  conversationId: string,
+  clientMessageId: string | null = null,
+): AiChatMessage {
+  return {
+    clientMessageId,
+    content,
+    conversationId,
+    createdAt: new Date().toISOString(),
+    id: clientMessageId ? `optimistic-${clientMessageId}` : 'streaming-active',
+    model: null,
+    provider: null,
+    role,
+    suggestedActions: [],
+    toolsUsed: [],
+  };
+}

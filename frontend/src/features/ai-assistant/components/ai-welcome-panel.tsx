@@ -5,6 +5,7 @@ import { Send } from 'lucide-react';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
 interface AiWelcomePanelProps {
+  customGreeting?: string;
   disabled: boolean;
   isStudent: boolean;
   onSelectPrompt: (prompt: string) => void;
@@ -13,6 +14,7 @@ interface AiWelcomePanelProps {
 }
 
 export function AiWelcomePanel({
+  customGreeting,
   disabled,
   isStudent,
   onSelectPrompt,
@@ -29,9 +31,10 @@ export function AiWelcomePanel({
           <div className="min-w-0">
             <p className="text-fg text-sm font-bold">Xin chào, {userName}</p>
             <p className="text-fg-muted text-xs">
-              {isStudent
-                ? 'Tôi có thể tra cứu hồ sơ, đợt xét tuyển đang mở, thành tích và hướng dẫn thao tác cho bạn.'
-                : 'Tôi có thể tra cứu tiến độ xét duyệt, hồ sơ cần xử lý và hướng dẫn nghiệp vụ cho giảng viên.'}
+              {customGreeting?.trim() ||
+                (isStudent
+                  ? 'Tôi có thể tra cứu hồ sơ, đợt xét tuyển đang mở, thành tích và hướng dẫn thao tác cho bạn.'
+                  : 'Tôi có thể tra cứu tiến độ xét duyệt, hồ sơ cần xử lý và hướng dẫn nghiệp vụ cho giảng viên.')}
             </p>
           </div>
         </div>
