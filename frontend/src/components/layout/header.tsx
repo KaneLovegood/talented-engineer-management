@@ -12,6 +12,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import { AiAssistantLauncher } from '@/features/ai-assistant/components/ai-assistant-launcher';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
+import { WorkspaceTabBar } from '@/features/workspace-tabs/components/workspace-tab-bar';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 
 interface DashboardHeaderProps {
@@ -39,7 +40,7 @@ export function DashboardHeader({
   const initialLetter = getAvatarInitial(userName);
   const avatarBgClass = getAvatarBgClass(userName);
   const isStudent = roleCodes?.includes('STUDENT') ?? false;
-  const homeHref = isStudent ? '/dashboard' : '/dashboard/programs';
+  const homeHref = '/dashboard';
 
   useEffect(() => {
     setImageError(false);
@@ -61,7 +62,7 @@ export function DashboardHeader({
       className="border-line bg-bg fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b px-3 shadow-2xs sm:px-4 lg:border-b-0 lg:pr-4 lg:pl-3 lg:shadow-none"
     >
       {/* Google-style Menu Toggle & Branding */}
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {!isStudent && (
           <button
             type="button"
@@ -91,6 +92,9 @@ export function DashboardHeader({
           <SidebarBrand homeHref={homeHref} isSidebarExpanded={true} compactOnMobile={false} />
         </div>
       </div>
+
+      {/* Workspace Tabs */}
+      <WorkspaceTabBar homeHref={homeHref} />
 
       {/* Right Controls */}
       <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-2 text-sm">

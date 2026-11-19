@@ -1182,7 +1182,7 @@ export function CriteriaAppraisalTableView({
                             target="_blank"
                             rel="noreferrer"
                             className="grid size-7 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-800 hover:text-white"
-                            title="Mở tab mới"
+                            title="Mở thẻ mới"
                           >
                             <ExternalLink className="size-3.5" />
                           </a>

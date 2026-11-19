@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, CheckCircle2, ChevronRight, Lightbulb, UserRound } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronRight, Lightbulb, MessageCircle } from 'lucide-react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
@@ -32,9 +32,9 @@ export const COMPANION_TOOLS: CompanionToolItem[] = [
     iconColor: 'text-[#1a73e8]',
   },
   {
-    id: 'contacts',
-    label: 'Liên hệ',
-    icon: UserRound,
+    id: 'messages',
+    label: 'Tin nhắn',
+    icon: MessageCircle,
     iconColor: 'text-[#1a73e8]',
   },
 ];
@@ -43,9 +43,15 @@ interface CompanionRailProps {
   activeTool: CompanionTool | null;
   onSelect: (tool: CompanionTool) => void;
   onHide: () => void;
+  unreadMessagesCount?: number;
 }
 
-export function CompanionRail({ activeTool, onSelect, onHide }: CompanionRailProps) {
+export function CompanionRail({
+  activeTool,
+  onSelect,
+  onHide,
+  unreadMessagesCount = 0,
+}: CompanionRailProps) {
   return (
     <nav
       aria-label="Tiện ích"
@@ -56,21 +62,32 @@ export function CompanionRail({ activeTool, onSelect, onHide }: CompanionRailPro
         {COMPANION_TOOLS.map((tool) => {
           const Icon = tool.icon;
           const isActive = activeTool === tool.id;
+          const badgeCount = tool.id === 'messages' ? unreadMessagesCount : 0;
+          const accessibleLabel =
+            badgeCount > 0 ? `${tool.label} (${badgeCount} chưa đọc)` : tool.label;
 
           return (
-            <SimpleTooltip key={tool.id} side="left" content={tool.label}>
+            <SimpleTooltip key={tool.id} side="left" content={accessibleLabel}>
               <button
                 type="button"
                 onClick={() => onSelect(tool.id)}
-                aria-label={tool.label}
+                aria-label={accessibleLabel}
                 aria-pressed={isActive}
-                className={`focus-visible:ring-surface-tint/40 flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
+                className={`focus-visible:ring-surface-tint/40 relative flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
                   isActive
                     ? 'bg-[#d3e3fd] text-[#041e49] shadow-2xs dark:bg-blue-950 dark:text-blue-200'
                     : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                 }`}
               >
                 <Icon className={`size-5 ${isActive ? 'text-inherit' : tool.iconColor}`} />
+                {badgeCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="bg-danger absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-bold text-white shadow-2xs"
+                  >
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
+                )}
               </button>
             </SimpleTooltip>
           );

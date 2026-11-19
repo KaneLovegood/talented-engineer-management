@@ -1,43 +1,40 @@
 'use client';
 
 import {
-  BookOpenCheck,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Edit3,
   GraduationCap,
   LoaderCircle,
-  MoreHorizontal,
-  Pause,
-  Play,
   PlusCircle,
   ShieldCheck,
-  StopCircle,
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
+import { BackButton } from '@/components/ui/back-button';
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
+import type { CycleDetailStage } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-cycle-detail-stage';
 
 interface CycleDetailHeaderProps {
   vm: AdmissionCycleDetailVM;
+  stage?: CycleDetailStage;
+  onBackToOverview?: () => void;
 }
 
 // Header trang chi tiết đợt xét duyệt theo chuẩn Google Workspace / Drive M3
-export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
+export function CycleDetailHeader({
+  vm,
+  stage = 'overview',
+  onBackToOverview,
+}: CycleDetailHeaderProps) {
   const router = useRouter();
   const {
-    activeCriteriaVersion,
     canDeleteCycle,
     canEditCycle,
     canManageCycle,
@@ -46,7 +43,6 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
     handleCancelEdit,
     handleSaveEdit,
     hasUpdatePermission,
-    intakePausedMutation,
     isEditing,
     primaryClass,
     proposalDetail,
@@ -54,31 +50,64 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
     setDeleteAdminReason,
     setIsDeleteModalOpen,
     setIsEditing,
-    setIsEndModalOpen,
-    setStatusTarget,
   } = vm;
 
   if (!cycle) {
     return null;
   }
 
-  const scoringHref =
-    cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId
-      ? `/dashboard/scoring?ruleSetId=${cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId}${
-          cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id
-            ? `&versionId=${cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id}`
-            : ''
-        }`
-      : '/dashboard/scoring';
+  const isEnded = cycle.status === 'ENDED' || cycle.status === 'PUBLISHED';
+  const canDeleteNow = canDeleteCycle && cycle.status !== 'IN_PROGRESS';
+  const canCreateSupplementary =
+    canManageCycle && isEnded && (cycle.type === 'PROMOTION' || cycle.type === 'COMPLETION');
+
+  const isApplicationsStage = stage === 'applications' && !isEditing;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-4 sm:gap-3 sm:pb-5 dark:border-neutral-800">
-      <BreadcrumbBack
-        href="/dashboard/admission-cycles"
-        parentLabel="Đợt xét tuyển"
-        currentLabel={isEditing ? 'Chỉnh sửa' : 'Chi tiết'}
-        backLabel="Quay lại danh sách đợt xét tuyển"
-      />
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 sm:gap-3 dark:border-neutral-800">
+      {isApplicationsStage && onBackToOverview ? (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <BackButton
+            onClick={onBackToOverview}
+            title="Quay lại thông tin chi tiết đợt"
+            className="size-10"
+          />
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden min-w-0 items-center gap-2 text-sm font-medium text-slate-500 sm:flex"
+          >
+            <Link
+              href="/dashboard/admission-cycles"
+              className="hover:text-drive-blue focus-visible:outline-drive-blue shrink-0 rounded-sm px-1 py-0.5 transition-colors focus-visible:outline-2"
+            >
+              Đợt xét tuyển
+            </Link>
+            <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />
+            <button
+              type="button"
+              onClick={onBackToOverview}
+              title={`Quay lại chi tiết: ${cycle.name}`}
+              className="hover:text-drive-blue focus-visible:outline-drive-blue shrink-0 cursor-pointer rounded-sm px-1 py-0.5 transition-colors focus-visible:outline-2"
+            >
+              Chi tiết
+            </button>
+            <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />
+            <span
+              aria-current="page"
+              className="shrink-0 px-1 py-0.5 font-semibold text-slate-800 dark:text-neutral-100"
+            >
+              Hồ sơ xét tuyển
+            </span>
+          </nav>
+        </div>
+      ) : (
+        <BreadcrumbBack
+          href="/dashboard/admission-cycles"
+          parentLabel="Đợt xét tuyển"
+          currentLabel={isEditing ? 'Chỉnh sửa' : 'Chi tiết'}
+          backLabel="Quay lại danh sách đợt xét tuyển"
+        />
+      )}
 
       {isEditing ? (
         <div key="edit-mode-actions" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -151,159 +180,96 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
             </span>
           )}
 
-          {/* Nút hành động chính theo vòng đời đợt */}
-          {hasUpdatePermission && cycle.status === 'DRAFT' && (
+          {/* Các nút thao tác thiết yếu hiển thị trực tiếp */}
+          {primaryClass && cycle.programId && (
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="pill"
+              onClick={() =>
+                router.push(`/dashboard/programs/${cycle.programId}/classes/${primaryClass.id}`)
+              }
+              title={`Xem lớp học KSTN (${primaryClass.code})`}
+            >
+              <GraduationCap className="size-3.5 sm:size-4" />
+              <span>Lớp KSTN</span>
+            </Button>
+          )}
+
+          {canCreateSupplementary && (
             <Button
               type="button"
               variant="drive-primary"
               shape="pill"
-              size="pill-sm"
-              onClick={() => setStatusTarget('IN_PROGRESS')}
-              className="h-9 px-3.5 shadow-xs sm:h-10 sm:px-5 sm:text-sm"
-            >
-              <Play className="size-3.5 fill-current sm:size-4" />
-              <span>Bắt đầu đợt</span>
-            </Button>
-          )}
-
-          {canManageCycle && cycle.status === 'IN_PROGRESS' && (
-            <Button
-              type="button"
-              variant="outline"
-              shape="pill"
-              size="pill-sm"
-              onClick={() => setIsEndModalOpen(true)}
-              className="h-9 border-rose-200/90 bg-rose-50/70 px-3.5 text-rose-700 shadow-2xs hover:bg-rose-100 hover:text-rose-800 sm:h-10 sm:px-4 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
-            >
-              <StopCircle className="size-3.5 text-rose-600 sm:size-4 dark:text-rose-400" />
-              <span>Kết thúc đợt</span>
-            </Button>
-          )}
-
-          {/* Nút Chỉnh sửa (chỉ khi DRAFT) */}
-          {canEditCycle && (
-            <Button
-              type="button"
-              variant="drive-outline-accent"
-              shape="pill"
-              onClick={() => setIsEditing(true)}
-              className="h-9 px-3 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
-              title="Chỉnh sửa thông tin đợt xét tuyển"
-            >
-              <Edit3 className="mr-1.5 size-3.5 sm:mr-2 sm:size-4" />
-              <span>Chỉnh sửa</span>
-            </Button>
-          )}
-
-          {/* Nút Đi đến lớp học */}
-          {primaryClass && cycle.programId && (
-            <Button
-              nativeButton={false}
-              render={
-                <Link href={`/dashboard/programs/${cycle.programId}/classes/${primaryClass.id}`} />
+              size="pill"
+              onClick={() =>
+                router.push(
+                  `/dashboard/admission-cycles/new?programId=${cycle.programId}&sourceCycleId=${cycle.id}&type=${cycle.type}`,
+                )
               }
-              variant="drive-outline"
-              shape="pill"
-              size="pill-sm"
-              className="h-9 px-3.5 shadow-2xs sm:h-10 sm:px-4 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+              title="Mở đợt xét bổ sung mới từ đợt đã kết thúc này"
             >
-              <GraduationCap className="size-3.5 text-slate-600 sm:size-4 dark:text-neutral-300" />
-              <span>Đi đến lớp học</span>
+              <PlusCircle className="size-3.5 sm:size-4" />
+              <span>Tạo đợt xét bổ sung</span>
             </Button>
           )}
 
-          {/* Menu Thao tác */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              type="button"
-              aria-label="Menu thao tác"
-              title="Menu thao tác"
-              className="flex h-9 cursor-pointer items-center gap-1 rounded-full border border-slate-300/80 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none sm:h-10 sm:gap-1.5 sm:px-4 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-            >
-              <MoreHorizontal className="size-4 text-slate-500 dark:text-neutral-400" />
-              <span className="hidden min-[380px]:inline">Thao tác</span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              side="bottom"
-              align="end"
-              className="w-60 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-md dark:border-neutral-700 dark:bg-[#1e1f20]"
-            >
-              {canManageCycle && cycle.status === 'IN_PROGRESS' && (
-                <DropdownMenuItem
-                  disabled={intakePausedMutation.isPending}
-                  onClick={() => intakePausedMutation.mutate(!cycle.intakePaused)}
-                  className="rounded-xl px-3 py-2 text-sm"
-                >
-                  {cycle.intakePaused ? (
-                    <>
-                      <Play className="size-4 text-blue-600" aria-hidden="true" />
-                      <span className="font-medium text-blue-700 dark:text-blue-400">
-                        Tiếp tục nhận hồ sơ
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Pause className="size-4 text-amber-600" aria-hidden="true" />
-                      <span className="font-medium text-amber-700 dark:text-amber-400">
-                        Tạm dừng nhận hồ sơ
-                      </span>
-                    </>
-                  )}
-                </DropdownMenuItem>
-              )}
-
-              {cycle.programId && (
-                <DropdownMenuItem
-                  onClick={() => router.push(`/dashboard/programs/${cycle.programId}`)}
-                  className="rounded-xl px-3 py-2 text-sm"
-                >
-                  <GraduationCap className="size-4 text-slate-500" aria-hidden="true" />
-                  <span>Xem chương trình KSTN</span>
-                </DropdownMenuItem>
-              )}
-
-              <DropdownMenuItem
-                onClick={() => router.push(scoringHref)}
-                className="rounded-xl px-3 py-2 text-sm"
+          {hasUpdatePermission &&
+            (canEditCycle ? (
+              <Button
+                type="button"
+                variant="drive-outline-accent"
+                shape="pill"
+                size="pill"
+                onClick={() => setIsEditing(true)}
+                title={
+                  cycle.status === 'IN_PROGRESS'
+                    ? 'Chỉnh sửa mô tả đợt xét tuyển'
+                    : 'Chỉnh sửa thông tin đợt xét tuyển'
+                }
               >
-                <BookOpenCheck className="text-drive-blue size-4" aria-hidden="true" />
-                <span>Quản lý bộ tiêu chí</span>
-              </DropdownMenuItem>
+                <Edit3 className="size-3.5 sm:size-4" />
+                <span>Chỉnh sửa</span>
+              </Button>
+            ) : (
+              <SimpleTooltip content="Không thể chỉnh sửa đợt đã kết thúc hoặc quá hạn">
+                <span className="inline-flex">
+                  <Button type="button" variant="drive-outline" shape="pill" size="pill" disabled>
+                    <Edit3 className="size-3.5 sm:size-4" />
+                    <span>Chỉnh sửa</span>
+                  </Button>
+                </span>
+              </SimpleTooltip>
+            ))}
 
-              {canManageCycle &&
-                cycle.status === 'ENDED' &&
-                (cycle.type === 'PROMOTION' || cycle.type === 'COMPLETION') && (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      router.push(
-                        `/dashboard/admission-cycles/new?programId=${cycle.programId}&sourceCycleId=${cycle.id}&type=${cycle.type}`,
-                      )
-                    }
-                    className="rounded-xl px-3 py-2 text-sm"
-                  >
-                    <PlusCircle className="size-4 text-blue-600" aria-hidden="true" />
-                    <span>Tạo đợt xét bổ sung</span>
-                  </DropdownMenuItem>
-                )}
-
-              {canDeleteCycle && cycle.status !== 'IN_PROGRESS' && (
-                <>
-                  <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-neutral-800" />
-                  <DropdownMenuItem
-                    destructive
-                    onClick={() => {
-                      setDeleteAdminReason('');
-                      setIsDeleteModalOpen(true);
-                    }}
-                    className="rounded-xl px-3 py-2 text-sm text-rose-600"
-                  >
-                    <Trash2 className="size-4 shrink-0 text-rose-600" aria-hidden="true" />
-                    <span>Xóa đợt xét tuyển</span>
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {!isApplicationsStage &&
+            canDeleteCycle &&
+            (canDeleteNow ? (
+              <Button
+                type="button"
+                variant="destructive"
+                shape="pill"
+                size="pill"
+                onClick={() => {
+                  setDeleteAdminReason('');
+                  setIsDeleteModalOpen(true);
+                }}
+                title="Xóa đợt xét tuyển"
+              >
+                <Trash2 className="size-3.5 sm:size-4" />
+                <span>Xóa</span>
+              </Button>
+            ) : (
+              <SimpleTooltip content="Kết thúc đợt trước khi xóa">
+                <span className="inline-flex">
+                  <Button type="button" variant="destructive" shape="pill" size="pill" disabled>
+                    <Trash2 className="size-3.5 sm:size-4" />
+                    <span>Xóa</span>
+                  </Button>
+                </span>
+              </SimpleTooltip>
+            ))}
         </div>
       )}
     </div>

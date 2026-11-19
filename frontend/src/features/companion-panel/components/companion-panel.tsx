@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { ChatPanel } from '@/features/chat/components/chat-panel';
-import { useChatRealtime } from '@/features/chat/use-chat';
+import { useChatRealtime, useConversations } from '@/features/chat/use-chat';
 import { CompanionDrawer } from '@/features/companion-panel/components/companion-drawer';
 import { CompanionRail } from '@/features/companion-panel/components/companion-rail';
 import { CompanionRevealButton } from '@/features/companion-panel/components/companion-reveal-button';
@@ -14,7 +14,6 @@ import type { CompanionTool } from '@/features/companion-panel/types/companion.t
 
 // Panel components (lazy or imported)
 import { CalendarPanel } from './panels/calendar-panel';
-import { ContactsPanel } from './panels/contacts-panel';
 import { NotesPanel } from './panels/notes-panel';
 import { TasksPanel } from './panels/tasks-panel';
 
@@ -22,12 +21,14 @@ const TOOL_TITLES: Record<CompanionTool, string> = {
   calendar: 'Lịch',
   notes: 'Ghi chú',
   tasks: 'Nhiệm vụ',
-  contacts: 'Liên lạc',
+  contacts: 'Tin nhắn',
   messages: 'Tin nhắn',
 };
 
 export function CompanionPanel() {
   useChatRealtime();
+  const { data: conversations = [] } = useConversations();
+  const unreadMessagesCount = conversations.reduce((sum, item) => sum + item.unreadCount, 0);
   const activeTool = useCompanionPanelStore((state) => state.activeTool);
   const isRailHidden = useCompanionPanelStore((state) => state.isRailHidden);
   const openTool = useCompanionPanelStore((state) => state.openTool);
@@ -64,7 +65,7 @@ export function CompanionPanel() {
     <>
       <div className="hidden lg:block" data-appearance-companion>
         {isRailHidden ? (
-          <CompanionRevealButton onReveal={toggleRail} />
+          <CompanionRevealButton onReveal={toggleRail} unreadCount={unreadMessagesCount} />
         ) : (
           <CompanionRail
             activeTool={activeTool}
@@ -73,6 +74,7 @@ export function CompanionPanel() {
               openTool(tool);
             }}
             onHide={toggleRail}
+            unreadMessagesCount={unreadMessagesCount}
           />
         )}
       </div>
@@ -82,8 +84,7 @@ export function CompanionPanel() {
           {activeTool === 'calendar' && <CalendarPanel />}
           {activeTool === 'notes' && <NotesPanel />}
           {activeTool === 'tasks' && <TasksPanel />}
-          {activeTool === 'contacts' && <ContactsPanel />}
-          {activeTool === 'messages' && <ChatPanel />}
+          {(activeTool === 'messages' || activeTool === 'contacts') && <ChatPanel />}
         </CompanionDrawer>
       )}
     </>

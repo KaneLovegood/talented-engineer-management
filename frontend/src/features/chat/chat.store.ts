@@ -2,6 +2,8 @@
 
 import { create } from 'zustand';
 
+import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
+
 import type { ChatPeer } from './types';
 
 export interface ChatStoreState {
@@ -23,29 +25,37 @@ export const useChatStore = create<ChatStoreState>()((set) => ({
   isMinimized: false,
   peer: null,
   connection: 'connecting',
-  openChat: (peer = null) =>
+  openChat: (peer = null) => {
+    useCompanionPanelStore.setState({ activeTool: 'messages', isRailHidden: false });
     set((state) => ({
       isOpen: true,
       isMinimized: false,
       peer: peer ?? state.peer,
-    })),
-  closeChat: () => set({ isOpen: false, isMinimized: false }),
+    }));
+  },
+  closeChat: () => {
+    if (useCompanionPanelStore.getState().activeTool === 'messages') {
+      useCompanionPanelStore.setState({ activeTool: null });
+    }
+    set({ isOpen: false, isMinimized: false });
+  },
   minimizeChat: () => set({ isMinimized: true }),
   maximizeChat: () => set({ isOpen: true, isMinimized: false }),
   toggleMinimize: () => set((state) => ({ isMinimized: !state.isMinimized })),
-  toggleChat: (peer = null) =>
-    set((state) => {
-      if (!state.isOpen) {
-        return { isOpen: true, isMinimized: false, peer: peer ?? state.peer };
-      }
-      if (state.isMinimized) {
-        return { isMinimized: false, peer: peer ?? state.peer };
-      }
-      if (peer && peer.id !== state.peer?.id) {
-        return { peer, isMinimized: false };
-      }
-      return { isOpen: false };
-    }),
+  toggleChat: (peer = null) => {
+    const companion = useCompanionPanelStore.getState();
+    const isDrawerOpen = !companion.isRailHidden && companion.activeTool === 'messages';
+    const currentPeer = useChatStore.getState().peer;
+
+    if (isDrawerOpen && (!peer || peer.id === currentPeer?.id)) {
+      useCompanionPanelStore.setState({ activeTool: null });
+      set({ isOpen: false, isMinimized: false });
+      return;
+    }
+
+    useCompanionPanelStore.setState({ activeTool: 'messages', isRailHidden: false });
+    set({ isOpen: true, isMinimized: false, peer: peer ?? currentPeer });
+  },
   setPeer: (peer) => set({ peer }),
 }));
 

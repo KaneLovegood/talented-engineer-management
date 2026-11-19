@@ -4,7 +4,7 @@ import { ArrowRight, Calendar, Play, StopCircle, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { cycleCloseDescription } from '@/features/admission-cycles/lib/cycle-close-description';
+import { CycleEndSummaryPanel } from '@/features/admission-cycles/components/cycle-end-summary-panel';
 import {
   type AdmissionCycle,
   REVIEW_CYCLE_TYPE_LABELS,
@@ -184,43 +184,41 @@ export function AdmissionCyclesDialogs({ vm }: AdmissionCyclesDialogsProps) {
             status: 'ENDED',
           })
         }
-        isLoading={statusMutation.isPending || endSummaryQuery.isLoading}
+        isLoading={statusMutation.isPending}
         confirmDisabled={
           !endSummaryQuery.data || endSummaryQuery.isFetching || endSummaryQuery.isError
         }
-        variant="warning"
+        variant="danger"
         icon={<StopCircle className="size-5 stroke-[2]" />}
         title="Kết thúc đợt xét tuyển"
-        description="Hành động này sẽ chốt toàn bộ kết quả xét duyệt và đóng cổng tiếp nhận hồ sơ của đợt."
+        description={`Đóng cổng tiếp nhận hồ sơ và chốt kết quả cho "${targetCycle.name}".`}
         confirmText="Kết thúc đợt"
         cancelText="Hủy"
       >
-        <CycleDialogSummaryCard
-          cycle={targetCycle}
-          program={targetProgram}
-          statusBadge={
-            <div className="inline-flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                {currentStatusMeta.label}
-              </span>
-              <ArrowRight className="size-3 text-slate-400" aria-hidden="true" />
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                <span className="size-1.5 rounded-full bg-slate-400" />
-                Đã kết thúc
-              </span>
-            </div>
-          }
-          extraSection={
-            <div className="mt-3 border-t border-slate-200/70 pt-2.5 dark:border-neutral-800">
-              <p className="leading-relaxed text-slate-600 dark:text-neutral-300">
-                {endSummaryQuery.isLoading || endSummaryQuery.isFetching
-                  ? 'Đang tổng hợp số liệu hồ sơ của đợt...'
-                  : cycleCloseDescription(endSummaryQuery.data, targetCycle.type)}
-              </p>
-            </div>
-          }
-        />
+        <div className="space-y-3">
+          <CycleDialogSummaryCard
+            cycle={targetCycle}
+            program={targetProgram}
+            statusBadge={
+              <div className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  {currentStatusMeta.label}
+                </span>
+                <ArrowRight className="size-3 text-slate-400" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  <span className="size-1.5 rounded-full bg-slate-400" />
+                  Đã kết thúc
+                </span>
+              </div>
+            }
+          />
+          <CycleEndSummaryPanel
+            summary={endSummaryQuery.data}
+            isLoading={endSummaryQuery.isLoading || endSummaryQuery.isFetching}
+            isError={endSummaryQuery.isError}
+          />
+        </div>
       </ConfirmationModal>
 
       {/* CONFIRM DELETE CYCLE */}

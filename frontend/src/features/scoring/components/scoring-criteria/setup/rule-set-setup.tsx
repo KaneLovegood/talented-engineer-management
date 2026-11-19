@@ -26,6 +26,7 @@ export function RuleSetSetup(props: RuleSetSetupProps) {
   const {
     applicableCohort,
     availableMajors,
+    clearDraft,
     description,
     error,
     facultyOptions,
@@ -277,7 +278,10 @@ export function RuleSetSetup(props: RuleSetSetupProps) {
               type="button"
               variant="outline"
               disabled={saving}
-              onClick={onCancel}
+              onClick={() => {
+                clearDraft();
+                onCancel();
+              }}
               className="h-10 w-24 text-sm font-semibold text-slate-700"
             >
               Hủy

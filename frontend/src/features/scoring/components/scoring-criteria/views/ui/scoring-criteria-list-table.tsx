@@ -209,7 +209,7 @@ export function ScoringCriteriaListTable({
       {viewMode === 'list' && (
         <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl sm:flex">
           <div className="min-h-0 w-full flex-1 overflow-auto overscroll-contain">
-            <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-sm">
               <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
                 <tr>
                   <th scope="col" className="px-4 py-2.5">
@@ -222,10 +222,10 @@ export function ScoringCriteriaListTable({
                       {renderSortIndicator('name', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[240px] px-4 py-2.5 font-semibold">
+                  <th scope="col" className="w-[23%] px-4 py-2.5 font-semibold">
                     Ngành &amp; Khoa
                   </th>
-                  <th scope="col" className="w-[190px] px-4 py-2.5">
+                  <th scope="col" className="w-[18%] px-4 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort('kind')}
@@ -235,7 +235,7 @@ export function ScoringCriteriaListTable({
                       {renderSortIndicator('kind', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[130px] px-4 py-2.5">
+                  <th scope="col" className="w-[11%] px-4 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort('cohort')}
@@ -245,7 +245,7 @@ export function ScoringCriteriaListTable({
                       {renderSortIndicator('cohort', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[140px] px-4 py-2.5 text-right font-semibold">
+                  <th scope="col" className="w-[212px] px-4 py-2.5 text-right font-semibold">
                     Thao tác
                   </th>
                 </tr>
@@ -315,9 +315,11 @@ export function ScoringCriteriaListTable({
                             </SimpleTooltip>
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="group-hover:text-accent truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
-                              {ruleSet.name}
-                            </div>
+                            <SimpleTooltip side="top" align="start" content={ruleSet.name}>
+                              <div className="group-hover:text-accent truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
+                                {ruleSet.name}
+                              </div>
+                            </SimpleTooltip>
                             <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
                               {nonEmptyText(
                                 ruleSet.description,
