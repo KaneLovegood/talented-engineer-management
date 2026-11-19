@@ -1,16 +1,6 @@
 'use client';
 
-import {
-  ChevronLeft,
-  History,
-  Maximize2,
-  Minimize2,
-  Plus,
-  RotateCcw,
-  Send,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { ChevronLeft, History, Maximize2, Minimize2, Plus, RotateCcw, Send, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -33,6 +23,7 @@ import {
 import { AiHistoryList } from './ai-history-list';
 import { AiMessageBubble } from './ai-message-bubble';
 import { AiWelcomePanel } from './ai-welcome-panel';
+import { AssistantRobotIcon } from './assistant-robot-icon';
 
 function subscribeToViewport(listener: () => void) {
   const media = window.matchMedia('(max-width: 1023px)');
@@ -63,6 +54,7 @@ export function AiAssistantDrawer() {
   const [isFreshSession, setIsFreshSession] = useState(false);
   const [draft, setDraft] = useState('');
   const [optimisticUserMessage, setOptimisticUserMessage] = useState<AiChatMessage | null>(null);
+  const [streamingContent, setStreamingContent] = useState<string | null>(null);
   const [failedInput, setFailedInput] = useState<{
     clientMessageId: string;
     content: string;
@@ -77,7 +69,9 @@ export function AiAssistantDrawer() {
   const statusQuery = useAiStatus();
   const conversationsQuery = useAiConversations();
   const historyQuery = useAiHistory(activeConversationId, isFreshSession);
-  const sendMutation = useSendAiMessage();
+  const sendMutation = useSendAiMessage((delta) => {
+    setStreamingContent((prev) => (prev ?? '') + delta);
+  });
   const deleteMutation = useDeleteAiConversation();
 
   const resolvedConversationId = activeConversationId ?? historyQuery.data?.conversationId ?? null;
@@ -189,6 +183,7 @@ export function AiAssistantDrawer() {
 
     setErrorText(null);
     setFailedInput(null);
+    setStreamingContent(null);
     setViewMode('chat');
     if (!retryPayload) {
       setDraft('');
@@ -217,8 +212,10 @@ export function AiAssistantDrawer() {
       });
       setIsFreshSession(false);
       setOptimisticUserMessage(null);
+      setStreamingContent(null);
     } catch (error) {
       setOptimisticUserMessage(null);
+      setStreamingContent(null);
       setFailedInput({ clientMessageId, content: text });
       setErrorText(
         getApiErrorMessage(error, {
@@ -264,8 +261,8 @@ export function AiAssistantDrawer() {
                 <ChevronLeft className="size-4.5" />
               </button>
             ) : (
-              <div className="bg-drive-blue-container text-drive-blue-on-container flex size-8 shrink-0 items-center justify-center rounded-xl">
-                <Sparkles className="size-4" />
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-xl">
+                <AssistantRobotIcon className="size-7" />
               </div>
             )}
             <div className="min-w-0">
@@ -371,16 +368,33 @@ export function AiAssistantDrawer() {
               />
             ))}
 
-            {sendMutation.isPending && (
+            {streamingContent && (
+              <AiMessageBubble
+                message={{
+                  clientMessageId: null,
+                  content: streamingContent,
+                  conversationId: resolvedConversationId ?? 'streaming',
+                  createdAt: new Date().toISOString(),
+                  id: 'streaming-active',
+                  model: null,
+                  provider: null,
+                  role: 'assistant',
+                  suggestedActions: [],
+                  toolsUsed: [],
+                }}
+              />
+            )}
+
+            {sendMutation.isPending && !streamingContent && (
               <div className="flex items-start gap-2.5">
-                <div className="bg-drive-blue-container text-drive-blue-on-container flex size-7 shrink-0 items-center justify-center rounded-xl">
-                  <Sparkles className="size-3.5 animate-pulse" />
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-xl">
+                  <AssistantRobotIcon className="size-6 animate-pulse" />
                 </div>
                 <div className="border-line/70 bg-surface-2/60 text-fg-muted flex items-center gap-2 rounded-2xl rounded-tl-xs border px-3.5 py-2.5 text-xs">
                   <span className="flex gap-1">
-                    <span className="bg-drive-blue size-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
-                    <span className="bg-drive-blue size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
-                    <span className="bg-drive-blue size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
+                    <span className="bg-accent size-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
+                    <span className="bg-accent size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
+                    <span className="bg-accent size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
                   </span>
                   <span>Trợ lý ảo đang suy nghĩ...</span>
                 </div>

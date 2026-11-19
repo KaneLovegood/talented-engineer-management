@@ -126,6 +126,11 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     requiredPermission: 'PROGRAM_READ',
     roles: STAFF_ROLES,
   },
+  {
+    path: '/dashboard/system-config/assistant',
+    requiredPermission: 'SYSTEM_CONFIG_READ',
+    roles: STAFF_ROLES,
+  },
   { path: '/dashboard/system-config/appearance', exact: true },
   {
     path: '/dashboard/system-config',

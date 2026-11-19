@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  Bot,
   Building2,
   CalendarDays,
   CalendarRange,
@@ -106,6 +107,11 @@ const staffNavigationGroups: NavigationGroup[] = [
         label: 'Tùy chỉnh giao diện',
       },
       { href: '/dashboard/seo-config', icon: Globe, label: 'Quản lý SEO' },
+      {
+        href: '/dashboard/system-config/assistant',
+        icon: Bot,
+        label: 'Trợ lý ảo',
+      },
     ],
   },
   {

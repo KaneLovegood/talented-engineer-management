@@ -10,6 +10,7 @@ import {
   getAiHistory,
   listAiConversations,
   sendAiMessage,
+  streamAiMessage,
 } from './ai-assistant.api';
 import { useAiAssistantStore } from './ai-assistant.store';
 
@@ -49,12 +50,17 @@ export function useAiHistory(conversationId: string | null, isFreshSession: bool
   });
 }
 
-export function useSendAiMessage() {
+export function useSendAiMessage(onDelta?: (delta: string) => void) {
   const userId = useAuthSessionStore((state) => state.user?.id);
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: sendAiMessage,
+    mutationFn: (input: {
+      clientMessageId: string;
+      content: string;
+      conversationId?: string | null;
+      currentPath?: string;
+    }) => streamAiMessage(input, onDelta).catch(() => sendAiMessage(input)),
     networkMode: 'always',
     onSuccess: (data) => {
       useAiAssistantStore.getState().setActiveConversationId(data.conversationId);

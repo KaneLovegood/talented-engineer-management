@@ -241,7 +241,7 @@ export class AiKnowledgeBaseService {
   private async loadSystemConfigChunks(): Promise<KnowledgeChunk[]> {
     try {
       const config = await this.systemConfigService.getConfig();
-      return [
+      const chunks: KnowledgeChunk[] = [
         ...splitMarkdownIntoChunks(
           config.studentGuide || '',
           'system-config:studentGuide',
@@ -249,6 +249,24 @@ export class AiKnowledgeBaseService {
         ),
         ...splitMarkdownIntoChunks(config.staffGuide || '', 'system-config:staffGuide', 'STAFF'),
       ];
+
+      const assistantConf = config.assistantConfig;
+      if (assistantConf?.knowledgeDocuments?.length) {
+        for (const doc of assistantConf.knowledgeDocuments) {
+          if (doc.isActive === false || !doc.content?.trim()) {
+            continue;
+          }
+          chunks.push(
+            ...splitMarkdownIntoChunks(
+              `## ${doc.title}\n${doc.content}`,
+              `tro-ly-ao:${doc.title}`,
+              doc.audience ?? 'BOTH',
+            ),
+          );
+        }
+      }
+
+      return chunks;
     } catch {
       return [];
     }

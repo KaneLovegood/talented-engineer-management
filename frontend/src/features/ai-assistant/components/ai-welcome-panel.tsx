@@ -1,6 +1,8 @@
 'use client';
 
-import { Send, Sparkles } from 'lucide-react';
+import { Send } from 'lucide-react';
+
+import { AssistantRobotIcon } from './assistant-robot-icon';
 
 interface AiWelcomePanelProps {
   disabled: boolean;
@@ -19,10 +21,10 @@ export function AiWelcomePanel({
 }: AiWelcomePanelProps) {
   return (
     <div className="space-y-4 py-2">
-      <div className="bg-drive-bg border-line/70 rounded-2xl border p-4">
+      <div className="border-line/70 bg-surface-2/60 rounded-2xl border p-4">
         <div className="flex items-center gap-2.5">
-          <div className="bg-drive-blue-container text-drive-blue-on-container flex size-9 shrink-0 items-center justify-center rounded-xl">
-            <Sparkles className="size-4.5" />
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl">
+            <AssistantRobotIcon className="size-8" />
           </div>
           <div className="min-w-0">
             <p className="text-fg text-sm font-bold">Xin chào, {userName}</p>
@@ -47,10 +49,10 @@ export function AiWelcomePanel({
                 type="button"
                 onClick={() => onSelectPrompt(prompt)}
                 disabled={disabled}
-                className="border-line/70 bg-surface text-fg hover:bg-drive-card hover:border-drive-blue/30 focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
+                className="border-line/70 bg-surface text-fg hover:bg-surface-2 hover:border-accent/40 focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
               >
                 <span className="leading-snug">{prompt}</span>
-                <Send className="text-drive-blue size-3.5 shrink-0" />
+                <Send className="text-accent size-3.5 shrink-0" />
               </button>
             ))}
           </div>

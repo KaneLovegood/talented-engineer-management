@@ -30,6 +30,10 @@ export class UpdateSystemConfigDto {
   appearance?: Record<string, string | number>;
 
   @IsOptional()
+  @IsObject()
+  assistantConfig?: Record<string, unknown>;
+
+  @IsOptional()
   _id?: string;
 
   @IsOptional()

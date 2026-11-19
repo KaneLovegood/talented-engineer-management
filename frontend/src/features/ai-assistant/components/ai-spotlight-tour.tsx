@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, Check, Navigation, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Navigation, Send, X } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
 import type { AiVisualStep } from '../types';
+import { AssistantRobotIcon } from './assistant-robot-icon';
 
 interface MeasuredRect {
   height: number;
@@ -102,7 +103,9 @@ export function AiSpotlightTour() {
   const nextTourStep = useAiAssistantStore((state) => state.nextTourStep);
   const prevTourStep = useAiAssistantStore((state) => state.prevTourStep);
   const stopTour = useAiAssistantStore((state) => state.stopTour);
+  const openAi = useAiAssistantStore((state) => state.openAi);
 
+  const [stepQuestion, setStepQuestion] = useState('');
   const [measurement, setMeasurement] = useState<{
     rect: MeasuredRect | null;
     stepKey: string;
@@ -291,6 +294,40 @@ export function AiSpotlightTour() {
           </p>
         )}
 
+        {/* In-tour interactive ask box */}
+        <div className="border-line/60 bg-surface-2/70 mt-3 rounded-xl border p-1.5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = stepQuestion.trim();
+              const prompt = q
+                ? `Giải thích chi tiết bước "${step.title}" (${step.hotspotLabel}) trong hướng dẫn "${activeTour.title}": ${q}`
+                : `Hướng dẫn chi tiết bước "${step.title}" (${step.hotspotLabel}) trong "${activeTour.title}"`;
+              setStepQuestion('');
+              openAi(prompt);
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="text"
+              value={stepQuestion}
+              onChange={(e) => setStepQuestion(e.target.value)}
+              placeholder="Chưa hiểu bước này? Hỏi Trợ lý ảo..."
+              className="text-fg placeholder:text-fg-subtle min-w-0 flex-1 bg-transparent px-2 py-0.5 text-xs outline-none"
+            />
+            <Button
+              type="submit"
+              variant="drive-primary"
+              size="xs"
+              shape="pill"
+              className="h-6 px-2 text-[10px]"
+            >
+              <Send className="mr-1 size-2.5" />
+              Hỏi bước này
+            </Button>
+          </form>
+        </div>
+
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Button
@@ -300,7 +337,7 @@ export function AiSpotlightTour() {
               shape="pill"
               onClick={() => stopTour(true)}
             >
-              <Sparkles className="size-3" />
+              <AssistantRobotIcon className="size-3.5" />
               Về Trợ lý ảo
             </Button>
             {!pathname.startsWith(step.href) && (

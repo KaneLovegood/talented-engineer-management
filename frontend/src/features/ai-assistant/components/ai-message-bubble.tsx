@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, Check, Copy, Sparkles, Wrench } from 'lucide-react';
+import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -9,15 +9,7 @@ import { notification } from '@/lib/notification';
 import type { AiChatMessage } from '../types';
 import { AiMarkdownContent } from './ai-markdown-content';
 import { AiVisualGuideCard } from './ai-visual-guide-card';
-
-const TOOL_LABELS: Record<string, string> = {
-  get_app_navigation_guide: 'Hướng dẫn thao tác',
-  get_my_profile_and_permissions: 'Quyền tài khoản',
-  get_staff_workspace_overview: 'Tổng quan xét duyệt',
-  get_student_status: 'Hồ sơ & đợt tuyển',
-  get_system_guide_and_rules: 'Quy định hệ thống',
-  search_knowledge_base: 'Tài liệu nghiệp vụ KSTN',
-};
+import { AssistantRobotIcon } from './assistant-robot-icon';
 
 interface AiMessageBubbleProps {
   message: AiChatMessage;
@@ -41,43 +33,24 @@ export function AiMessageBubble({ message, onNavigate }: AiMessageBubbleProps) {
   if (isUser) {
     return (
       <div className="flex justify-end">
-        <div className="bg-drive-blue text-drive-blue-on max-w-[85%] rounded-2xl rounded-br-xs px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap shadow-2xs">
+        <div className="border-accent/20 bg-accent-soft text-fg max-w-[85%] rounded-2xl rounded-br-xs border px-3.5 py-2.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap shadow-2xs">
           {message.content}
         </div>
       </div>
     );
   }
 
-  const toolNames = Array.from(new Set(message.toolsUsed.map((name) => TOOL_LABELS[name] ?? name)));
-
   return (
     <div className="flex items-start gap-2.5">
       <div
         aria-hidden="true"
-        className="bg-drive-blue-container text-drive-blue-on-container mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-xl"
+        className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-xl"
       >
-        <Sparkles className="size-3.5" />
+        <AssistantRobotIcon className="size-6 shrink-0" />
       </div>
 
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="border-line/70 bg-surface-2/60 rounded-2xl rounded-tl-xs border px-3.5 py-2.5">
-          {toolNames.length > 0 && (
-            <div className="mb-2 flex flex-wrap items-center gap-1">
-              <span className="text-fg-subtle inline-flex items-center gap-1 text-[10px] font-semibold">
-                <Wrench className="size-2.5" />
-                Đã tra cứu:
-              </span>
-              {toolNames.map((label) => (
-                <span
-                  key={label}
-                  className="bg-surface border-line/70 text-fg-muted rounded-full border px-2 py-0.5 text-[10px] font-medium"
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
-          )}
-
+        <div className="border-line/70 bg-surface-2/70 text-fg rounded-2xl rounded-tl-xs border px-3.5 py-2.5">
           <AiMarkdownContent content={message.content} onNavigate={onNavigate} />
 
           {message.visualGuide && <AiVisualGuideCard guide={message.visualGuide} />}
@@ -89,7 +62,7 @@ export function AiMessageBubble({ message, onNavigate }: AiMessageBubbleProps) {
                   key={action.href}
                   href={action.href}
                   onClick={onNavigate}
-                  className="bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container-hover focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2"
+                  className="bg-accent-soft text-accent hover:bg-accent/15 focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2"
                 >
                   <span>{action.label}</span>
                   <ArrowUpRight className="size-3" />

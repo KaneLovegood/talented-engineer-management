@@ -8,6 +8,7 @@ import type {
   AiToolDeclaration,
   AiToolExecutionResult,
 } from './ai-assistant.types';
+import { runOllamaNativeChat } from './ai-provider-stream.helper';
 
 export interface ProviderStatusInfo {
   isExternalLlmConfigured: boolean;
@@ -19,6 +20,7 @@ export interface ProviderStatusInfo {
 
 export interface RunLlmAgentParams {
   history: AiConversationTurn[];
+  onDelta?: (delta: string) => void;
   onToolCall: (name: string, args: Record<string, unknown>) => Promise<AiToolExecutionResult>;
   preloadContext: () => Promise<string>;
   systemPrompt: string;
@@ -74,14 +76,7 @@ const DEFAULT_MODELS: Record<Exclude<AiProviderKind, 'local-fallback'>, string> 
   openrouter: 'meta-llama/llama-3.3-70b-instruct:free',
 };
 
-const PROVIDER_LABELS: Record<AiProviderKind, string> = {
-  gemini: 'Trợ lý ảo của hệ thống',
-  groq: 'Trợ lý ảo của hệ thống',
-  'local-fallback': 'Trợ lý ảo của hệ thống',
-  ollama: 'Trợ lý ảo của hệ thống',
-  'openai-compatible': 'Trợ lý ảo của hệ thống',
-  openrouter: 'Trợ lý ảo của hệ thống',
-};
+const DEFAULT_PROVIDER_LABEL = 'Trợ lý ảo của hệ thống';
 
 function safeJsonParse(raw: string | undefined): Record<string, unknown> {
   if (!raw?.trim()) {
@@ -123,7 +118,7 @@ export class AiProviderClient {
         mode,
         model: 'kstn-grounded-agent',
         provider: 'local-fallback',
-        providerLabel: PROVIDER_LABELS['local-fallback'],
+        providerLabel: DEFAULT_PROVIDER_LABEL,
       };
     }
     const primary = candidates[0];
@@ -200,7 +195,7 @@ export class AiProviderClient {
       candidates.push({
         apiKey: geminiKey,
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-        label: PROVIDER_LABELS.gemini,
+        label: DEFAULT_PROVIDER_LABEL,
         model: overrideModel || DEFAULT_MODELS.gemini,
         provider: 'gemini',
       });
@@ -209,7 +204,7 @@ export class AiProviderClient {
       candidates.push({
         apiKey: groqKey,
         baseUrl: 'https://api.groq.com/openai/v1',
-        label: PROVIDER_LABELS.groq,
+        label: DEFAULT_PROVIDER_LABEL,
         model: overrideModel || DEFAULT_MODELS.groq,
         provider: 'groq',
       });
@@ -218,7 +213,7 @@ export class AiProviderClient {
       candidates.push({
         apiKey: openrouterKey,
         baseUrl: 'https://openrouter.ai/api/v1',
-        label: PROVIDER_LABELS.openrouter,
+        label: DEFAULT_PROVIDER_LABEL,
         model: overrideModel || DEFAULT_MODELS.openrouter,
         provider: 'openrouter',
       });
@@ -227,7 +222,7 @@ export class AiProviderClient {
       candidates.push({
         apiKey: customApiKey,
         baseUrl: customBaseUrl,
-        label: PROVIDER_LABELS['openai-compatible'],
+        label: DEFAULT_PROVIDER_LABEL,
         model: overrideModel || DEFAULT_MODELS['openai-compatible'],
         provider: 'openai-compatible',
       });
@@ -235,7 +230,7 @@ export class AiProviderClient {
     if (ollamaUrl) {
       candidates.push({
         baseUrl: ollamaUrl,
-        label: PROVIDER_LABELS.ollama,
+        label: DEFAULT_PROVIDER_LABEL,
         model: overrideModel || ollamaModel,
         provider: 'ollama',
       });
@@ -401,6 +396,21 @@ export class AiProviderClient {
       ...compactHistory.map((turn) => ({ content: turn.content, role: turn.role })),
       { content: params.userMessage, role: 'user' },
     ];
+
+    if (candidate.provider === 'ollama') {
+      return runOllamaNativeChat({
+        baseUrl: candidate.baseUrl,
+        maxTokens,
+        messages: groundedMessages.map((m) => ({
+          content: m.content ?? '',
+          role: m.role === 'tool' ? 'assistant' : m.role,
+        })),
+        model: candidate.model,
+        onDelta: params.onDelta,
+        timeoutMs: this.getTimeoutMs(),
+      });
+    }
+
     const response = await this.postOpenAi(candidate, groundedMessages, undefined, maxTokens);
     return (response.choices?.[0]?.message?.content ?? '').trim();
   }
@@ -415,17 +425,11 @@ export class AiProviderClient {
       const response = await this.postOpenAi(candidate, messages, tools);
       const choice = response.choices?.[0]?.message;
       const toolCalls = choice?.tool_calls ?? [];
-
       if (toolCalls.length === 0) {
         return (choice?.content ?? '').trim();
       }
 
-      messages.push({
-        content: choice?.content ?? null,
-        role: 'assistant',
-        tool_calls: toolCalls,
-      });
-
+      messages.push({ content: choice?.content ?? null, role: 'assistant', tool_calls: toolCalls });
       for (const call of toolCalls) {
         const name = call.function?.name ?? '';
         const args = safeJsonParse(call.function?.arguments);
