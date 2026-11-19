@@ -28,9 +28,7 @@ import { AiChatMessageEntity, AiChatMessageSchema } from './schemas/ai-chat-mess
     ProgramClassesModule,
     ChatModule,
     NotificationsModule,
-    MongooseModule.forFeature([
-      { name: AiChatMessageEntity.name, schema: AiChatMessageSchema },
-    ]),
+    MongooseModule.forFeature([{ name: AiChatMessageEntity.name, schema: AiChatMessageSchema }]),
   ],
   providers: [
     AiKnowledgeBaseService,

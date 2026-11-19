@@ -94,9 +94,7 @@ const ALLOWED_AI_PROVIDERS = new Set([
 function parseAiProvider(value: string | undefined): string {
   const normalized = value?.trim().toLowerCase() || 'auto';
   if (!ALLOWED_AI_PROVIDERS.has(normalized)) {
-    throw new Error(
-      `AI_PROVIDER must be one of: ${Array.from(ALLOWED_AI_PROVIDERS).join(', ')}.`,
-    );
+    throw new Error(`AI_PROVIDER must be one of: ${Array.from(ALLOWED_AI_PROVIDERS).join(', ')}.`);
   }
   return normalized;
 }

@@ -273,9 +273,16 @@ export class AiProviderClient {
         : undefined;
 
     for (let step = 0; step < MAX_TOOL_ITERATIONS; step++) {
-      const response = await this.postGemini(candidate, params.systemPrompt, contents, toolsPayload);
+      const response = await this.postGemini(
+        candidate,
+        params.systemPrompt,
+        contents,
+        toolsPayload,
+      );
       const modelParts = response.candidates?.[0]?.content?.parts ?? [];
-      const functionCalls = modelParts.filter((part) => Boolean(part.functionCall));
+      const functionCalls = modelParts
+        .map((part) => part.functionCall)
+        .filter((call): call is NonNullable<GeminiPart['functionCall']> => Boolean(call));
 
       if (functionCalls.length === 0) {
         return modelParts
@@ -286,8 +293,7 @@ export class AiProviderClient {
 
       contents.push({ parts: modelParts, role: 'model' });
       const toolResponses = await Promise.all(
-        functionCalls.map(async (part) => {
-          const call = part.functionCall!;
+        functionCalls.map(async (call) => {
           const result = await params.onToolCall(call.name, call.args ?? {});
           return {
             functionResponse: {
@@ -448,7 +454,9 @@ export class AiProviderClient {
     messages: OpenAiMessage[],
     tools?: unknown[],
     maxTokens = 1400,
-  ): Promise<{ choices?: Array<{ message?: { content?: string; tool_calls?: OpenAiToolCall[] } }> }> {
+  ): Promise<{
+    choices?: Array<{ message?: { content?: string; tool_calls?: OpenAiToolCall[] } }>;
+  }> {
     const url = normalizeChatCompletionsUrl(candidate.baseUrl);
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (candidate.apiKey) {

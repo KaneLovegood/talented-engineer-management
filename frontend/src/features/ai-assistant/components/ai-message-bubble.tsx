@@ -48,9 +48,7 @@ export function AiMessageBubble({ message, onNavigate }: AiMessageBubbleProps) {
     );
   }
 
-  const toolNames = Array.from(
-    new Set(message.toolsUsed.map((name) => TOOL_LABELS[name] ?? name)),
-  );
+  const toolNames = Array.from(new Set(message.toolsUsed.map((name) => TOOL_LABELS[name] ?? name)));
 
   return (
     <div className="flex items-start gap-2.5">

@@ -207,9 +207,7 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     keywords: ['thu vien mau', 'mau tieu chi', 'template'],
     label: 'Thư viện mẫu',
     requiredPermission: 'CRITERIA_READ',
-    steps: [
-      'Vào "Chương trình -> Thư viện mẫu" để tái sử dụng các mẫu tiêu chí đánh giá chuẩn.',
-    ],
+    steps: ['Vào "Chương trình -> Thư viện mẫu" để tái sử dụng các mẫu tiêu chí đánh giá chuẩn.'],
     summary: 'Quản lý mẫu tiêu chí dùng lại giữa các đợt và chương trình.',
     topic: 'scoring_criteria',
   },
@@ -219,9 +217,7 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     keywords: ['khoa', 'nganh', 'co cau to chuc', 'don vi'],
     label: 'Quản lý khoa & ngành',
     requiredAnyPermissions: ['PROGRAM_READ', 'FACULTY_READ'],
-    steps: [
-      'Vào nhóm "Cơ cấu tổ chức" để xem hoặc cập nhật danh mục Khoa và Ngành đào tạo.',
-    ],
+    steps: ['Vào nhóm "Cơ cấu tổ chức" để xem hoặc cập nhật danh mục Khoa và Ngành đào tạo.'],
     summary: 'Quản lý danh mục Khoa và Ngành áp dụng cho chương trình KSTN.',
     topic: 'departments_staff',
   },
@@ -288,9 +284,7 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     href: '/dashboard/system-config/appearance',
     keywords: ['giao dien', 'mau sac', 'dark mode', 'che do toi', 'font', 'theme'],
     label: 'Tùy chỉnh giao diện',
-    steps: [
-      'Mở "Tùy chỉnh giao diện" để đổi bảng màu, cỡ chữ hoặc bật tắt chế độ Sáng/Tối.',
-    ],
+    steps: ['Mở "Tùy chỉnh giao diện" để đổi bảng màu, cỡ chữ hoặc bật tắt chế độ Sáng/Tối.'],
     summary: 'Cá nhân hóa giao diện sáng/tối và màu sắc hiển thị.',
     topic: 'appearance',
   },
@@ -351,10 +345,7 @@ export function buildQuickPrompts(user: AuthUser): string[] {
     prompts.push('Hướng dẫn các thao tác tôi được phân quyền trên hệ thống KSTN');
   }
 
-  if (
-    user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-    permSet.has('PROGRAM_READ')
-  ) {
+  if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') || permSet.has('PROGRAM_READ')) {
     prompts.push('Hướng dẫn xếp lớp và công bố lớp KSTN cho sinh viên trúng tuyển');
   }
 

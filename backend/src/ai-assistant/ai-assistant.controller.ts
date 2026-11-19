@@ -45,10 +45,7 @@ export class AiAssistantController {
   @Delete('conversations/:conversationId')
   @HttpCode(204)
   @ApiOperation({ summary: 'Xóa một hội thoại Trợ lý AI của tài khoản hiện tại' })
-  deleteConversation(
-    @CurrentUser() user: AuthUser,
-    @Param() params: AiConversationParamsDto,
-  ) {
+  deleteConversation(@CurrentUser() user: AuthUser, @Param() params: AiConversationParamsDto) {
     return this.aiAssistant.deleteConversation(user, params.conversationId);
   }
 }

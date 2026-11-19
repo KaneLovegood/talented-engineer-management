@@ -15,15 +15,11 @@ import type {
   AiVisualGuide,
   SendAiMessageResponse,
 } from './ai-assistant.types';
-import {
-  buildQuickPrompts,
-  filterPermittedGuides,
-  ROLE_DISPLAY_LABELS,
-} from './ai-knowledge.data';
+import { buildQuickPrompts, filterPermittedGuides, ROLE_DISPLAY_LABELS } from './ai-knowledge.data';
 import { AiLocalFallbackService } from './ai-local-fallback.service';
 import { AiProviderClient } from './ai-provider.client';
 import type { AiHistoryQueryDto, SendAiMessageDto } from './dto/ai-assistant.dto';
-import { type AiChatMessageDocument, AiChatMessageEntity } from './schemas/ai-chat-message.schema';
+import { AiChatMessageEntity } from './schemas/ai-chat-message.schema';
 
 function mapMessage(entity: AiChatMessageEntity): AiChatMessageResponse {
   return {
@@ -45,7 +41,7 @@ function mapMessage(entity: AiChatMessageEntity): AiChatMessageResponse {
 export class AiAssistantService {
   constructor(
     @InjectModel(AiChatMessageEntity.name)
-    private readonly messageModel: Model<AiChatMessageDocument>,
+    private readonly messageModel: Model<AiChatMessageEntity>,
     private readonly toolsService: AiAgentToolsService,
     private readonly providerClient: AiProviderClient,
     private readonly fallbackService: AiLocalFallbackService,
@@ -215,7 +211,12 @@ export class AiAssistantService {
       };
     }
 
-    const agentOutput = await this.runAgent(user, content, [], existingUserMsg.currentPath ?? undefined);
+    const agentOutput = await this.runAgent(
+      user,
+      content,
+      [],
+      existingUserMsg.currentPath ?? undefined,
+    );
     const createdReply = await this.messageModel.create({
       _id: uuidv7(),
       clientMessageId: null,

@@ -131,8 +131,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Mở trang Lớp của tôi',
       },
       {
-        description:
-          'Xem tên chương trình, mã lớp KSTN và chọn xem danh sách thành viên cùng lớp.',
+        description: 'Xem tên chương trình, mã lớp KSTN và chọn xem danh sách thành viên cùng lớp.',
         hotspotLabel: 'Danh sách lớp & thành viên',
         href: '/dashboard/my-class/members',
         stepNumber: 2,
@@ -215,8 +214,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     diagramId: 'staff_manage_cycle',
     steps: [
       {
-        description:
-          'Ở thanh menu bên trái, mở nhóm CHƯƠNG TRÌNH -> chọn "Đợt xét duyệt".',
+        description: 'Ở thanh menu bên trái, mở nhóm CHƯƠNG TRÌNH -> chọn "Đợt xét duyệt".',
         hotspotLabel: 'Menu Đợt xét duyệt',
         href: '/dashboard/admission-cycles',
         selector: 'a[href="/dashboard/admission-cycles"]',
@@ -254,8 +252,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     diagramId: 'staff_manage_program',
     steps: [
       {
-        description:
-          'Ở menu bên trái nhóm CHƯƠNG TRÌNH, chọn "Danh sách chương trình".',
+        description: 'Ở menu bên trái nhóm CHƯƠNG TRÌNH, chọn "Danh sách chương trình".',
         hotspotLabel: 'Menu Danh sách chương trình',
         href: '/dashboard/programs',
         selector: 'aside nav a[href="/dashboard/programs"]',
@@ -322,8 +319,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     diagramId: 'staff_system_config',
     steps: [
       {
-        description:
-          'Ở menu bên trái nhóm CẤU HÌNH HỆ THỐNG, chọn "Thông tin hệ thống".',
+        description: 'Ở menu bên trái nhóm CẤU HÌNH HỆ THỐNG, chọn "Thông tin hệ thống".',
         hotspotLabel: 'Menu Thông tin hệ thống',
         href: '/dashboard/system-config',
         selector: 'a[href="/dashboard/system-config"]',
@@ -423,7 +419,8 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Xem chi tiết & đi tới mục liên quan',
       },
     ],
-    summary: 'Chuông Thông báo ở góc trên phải -> Nhấn vào thông báo để đi thẳng đến màn hình xử lý.',
+    summary:
+      'Chuông Thông báo ở góc trên phải -> Nhấn vào thông báo để đi thẳng đến màn hình xử lý.',
     title: 'Xem & xử lý Thông báo hệ thống',
     topic: 'notifications',
   },
@@ -433,7 +430,13 @@ export function resolveVisualGuideForEntry(
   topic: string,
   audience: 'STUDENT' | 'STAFF' | 'BOTH',
 ): AiVisualGuide | null {
-  if (audience === 'STUDENT' || topic === 'apply' || topic === 'supplement' || topic === 'achievement' || topic === 'class') {
+  if (
+    audience === 'STUDENT' ||
+    topic === 'apply' ||
+    topic === 'supplement' ||
+    topic === 'achievement' ||
+    topic === 'class'
+  ) {
     if (topic === 'apply') {
       return VISUAL_GUIDES_BY_KEY.student_apply;
     }

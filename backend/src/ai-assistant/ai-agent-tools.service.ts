@@ -25,7 +25,11 @@ import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
 import { resolveVisualGuideForEntry } from './ai-visual-guides.data';
 
 function normalizeVietnamese(text: string): string {
-  return text.replaceAll(/[Đđ]/g, 'd').normalize('NFD').replaceAll(/[\u0300-\u036f]/g, '').toLowerCase();
+  return text
+    .replaceAll(/[Đđ]/g, 'd')
+    .normalize('NFD')
+    .replaceAll(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 function truncateText(text: string | null | undefined, maxLength: number): string | null {
@@ -173,10 +177,7 @@ export class AiAgentToolsService {
           typeof args.topic === 'string' ? args.topic : undefined,
         );
       case 'search_knowledge_base':
-        return this.runKnowledgeSearchTool(
-          user,
-          typeof args.query === 'string' ? args.query : '',
-        );
+        return this.runKnowledgeSearchTool(user, typeof args.query === 'string' ? args.query : '');
       case 'get_student_status':
         return this.runStudentStatusTool(user);
       case 'get_staff_workspace_overview':
@@ -291,10 +292,7 @@ export class AiAgentToolsService {
         const haystack = normalizeVietnamese(
           `${entry.topic} ${entry.label} ${entry.summary} ${entry.keywords.join(' ')}`,
         );
-        const score = tokens.reduce(
-          (acc, token) => acc + (haystack.includes(token) ? 1 : 0),
-          0,
-        );
+        const score = tokens.reduce((acc, token) => acc + (haystack.includes(token) ? 1 : 0), 0);
         return { entry, score };
       })
       .filter((item) => item.score > 0)
@@ -432,12 +430,14 @@ export class AiAgentToolsService {
       this.safeCall(() => this.notificationsService.getUnreadCount(user), 0),
     ]);
 
-    const programs = extractCollectionItems(programsRaw as StaffProgramItem[] | { items: StaffProgramItem[] });
-    const cycles = extractCollectionItems(cyclesRaw as StaffCycleItem[] | { items: StaffCycleItem[] });
+    const programs = extractCollectionItems(
+      programsRaw as StaffProgramItem[] | { items: StaffProgramItem[] },
+    );
+    const cycles = extractCollectionItems(
+      cyclesRaw as StaffCycleItem[] | { items: StaffCycleItem[] },
+    );
     const programNameById = new Map(
-      programs
-        .filter((p) => Boolean(p.id && p.name))
-        .map((p) => [String(p.id), String(p.name)]),
+      programs.filter((p) => Boolean(p.id && p.name)).map((p) => [String(p.id), String(p.name)]),
     );
 
     const actions: AiSuggestedAction[] = [];

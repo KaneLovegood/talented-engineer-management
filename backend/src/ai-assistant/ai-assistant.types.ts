@@ -1,10 +1,5 @@
 export type AiProviderKind =
-  | 'gemini'
-  | 'groq'
-  | 'openrouter'
-  | 'ollama'
-  | 'openai-compatible'
-  | 'local-fallback';
+  'gemini' | 'groq' | 'openrouter' | 'ollama' | 'openai-compatible' | 'local-fallback';
 
 export type AiConfiguredMode = 'auto' | AiProviderKind;
 

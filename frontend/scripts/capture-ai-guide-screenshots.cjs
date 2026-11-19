@@ -122,7 +122,12 @@ function buildApiHandler(role, options = {}) {
         institutionalCode: '21001234',
         majorCodes: ['KTPM'],
         name: 'Nguyễn Minh Anh',
-        permissions: ['ACHIEVEMENT_READ', 'ACHIEVEMENT_CREATE', 'ACHIEVEMENT_UPDATE', 'ACHIEVEMENT_DELETE'],
+        permissions: [
+          'ACHIEVEMENT_READ',
+          'ACHIEVEMENT_CREATE',
+          'ACHIEVEMENT_UPDATE',
+          'ACHIEVEMENT_DELETE',
+        ],
         programIds: [IDS.program],
         roleCodes: ['STUDENT'],
       }
@@ -323,8 +328,10 @@ function buildApiHandler(role, options = {}) {
         ],
       };
     } else if (p === '/api/student/admission-cycles') data = [FIXTURE_DATA.cycle];
-    else if (p === '/api/student/applications') data = options.emptyApplications ? [] : [studentApp];
-    else if (p === '/api/programs/creation-options') data = { existingCodes: [], faculties: [], majors: [] };
+    else if (p === '/api/student/applications')
+      data = options.emptyApplications ? [] : [studentApp];
+    else if (p === '/api/programs/creation-options')
+      data = { existingCodes: [], faculties: [], majors: [] };
     else if (p === '/api/student/achievement-warehouse') {
       data = {
         items: [achievementItem],
@@ -375,28 +382,50 @@ function buildApiHandler(role, options = {}) {
             studentCode: '21005678',
           },
         ],
-        pagination: { hasNextPage: false, hasPreviousPage: false, limit: 40, page: 1, total: 2, totalPages: 1 },
+        pagination: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          limit: 40,
+          page: 1,
+          total: 2,
+          totalPages: 1,
+        },
       };
     } else if (p === '/api/programs') {
       data = url.searchParams.has('page')
         ? {
             items: [FIXTURE_DATA.program],
-            pagination: { hasNextPage: false, hasPreviousPage: false, limit: 20, page: 1, total: 1, totalPages: 1 },
+            pagination: {
+              hasNextPage: false,
+              hasPreviousPage: false,
+              limit: 20,
+              page: 1,
+              total: 1,
+              totalPages: 1,
+            },
           }
         : [FIXTURE_DATA.program];
     } else if (p === '/api/program-cycles') {
       data = url.searchParams.has('page')
         ? {
             items: [FIXTURE_DATA.cycle],
-            pagination: { hasNextPage: false, hasPreviousPage: false, limit: 20, page: 1, total: 1, totalPages: 1 },
+            pagination: {
+              hasNextPage: false,
+              hasPreviousPage: false,
+              limit: 20,
+              page: 1,
+              total: 1,
+              totalPages: 1,
+            },
           }
         : [FIXTURE_DATA.cycle];
     } else if (p === '/api/achievements/types') {
       data = [achievementItem.achievementType];
     } else if (p === '/api/reviewer/applications') {
-      data = url.searchParams.has('limit') || url.searchParams.has('cursor')
-        ? { hasMore: false, items: [reviewerRow], nextCursor: null, total: 1 }
-        : [reviewerRow];
+      data =
+        url.searchParams.has('limit') || url.searchParams.has('cursor')
+          ? { hasMore: false, items: [reviewerRow], nextCursor: null, total: 1 }
+          : [reviewerRow];
     } else if (p === '/api/reviewer/applications/stats') {
       data = {
         byCycle: [{ count: 12, cycleId: FIXTURE_DATA.cycle.id }],
@@ -406,7 +435,14 @@ function buildApiHandler(role, options = {}) {
     } else if (p === '/api/scoring/rule-sets') {
       data = {
         items: [ruleSet],
-        pagination: { hasNextPage: false, hasPreviousPage: false, limit: 20, page: 1, total: 1, totalPages: 1 },
+        pagination: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          limit: 20,
+          page: 1,
+          total: 1,
+          totalPages: 1,
+        },
       };
     } else if (p === '/api/scoring/criterion-templates') {
       data = [];
@@ -446,10 +482,16 @@ async function annotateTargets(page, targets) {
         targetEl = els.find(isVisible) || null;
       }
       if (!targetEl && item.textMatch) {
-        const scope = item.scope === 'main' ? document.querySelector('main') || document.body : document.body;
+        const scope =
+          item.scope === 'main' ? document.querySelector('main') || document.body : document.body;
         const lower = item.textMatch.toLowerCase();
-        const controls = Array.from(scope.querySelectorAll('button, a, [role="tab"], [role="button"], span, td, tr'));
-        targetEl = controls.find((el) => isVisible(el) && (el.textContent || '').toLowerCase().includes(lower)) || null;
+        const controls = Array.from(
+          scope.querySelectorAll('button, a, [role="tab"], [role="button"], span, td, tr'),
+        );
+        targetEl =
+          controls.find(
+            (el) => isVisible(el) && (el.textContent || '').toLowerCase().includes(lower),
+          ) || null;
       }
       if (!targetEl) continue;
 
@@ -508,7 +550,11 @@ async function createSessionContext(browser, role, options = {}) {
 
 async function captureGuide(page, filename, routePath, waitText, targets, beforeAnnotate) {
   await page.goto(`${BASE_URL}${routePath}`);
-  await page.locator(`text=${waitText}`).locator('visible=true').first().waitFor({ timeout: 45000 });
+  await page
+    .locator(`text=${waitText}`)
+    .locator('visible=true')
+    .first()
+    .waitFor({ timeout: 45000 });
   await page.waitForTimeout(450);
   if (beforeAnnotate) {
     await beforeAnnotate(page);
@@ -531,7 +577,9 @@ async function main() {
   }
 
   try {
-    const freshStudent = await createSessionContext(browser, 'STUDENT', { emptyApplications: true });
+    const freshStudent = await createSessionContext(browser, 'STUDENT', {
+      emptyApplications: true,
+    });
     await captureGuide(
       freshStudent.page,
       'student_apply.png',
@@ -539,7 +587,12 @@ async function main() {
       'Tuyển sinh KSTN K21',
       [
         { label: 'Đợt xét tuyển', selector: 'aside nav a[href="/dashboard/cycles"]', step: 1 },
-        { label: 'Chọn đợt để nộp hồ sơ', scope: 'main', step: 2, textMatch: 'Tuyển sinh KSTN K21' },
+        {
+          label: 'Chọn đợt để nộp hồ sơ',
+          scope: 'main',
+          step: 2,
+          textMatch: 'Tuyển sinh KSTN K21',
+        },
       ],
     );
     await freshStudent.context.close();
@@ -565,16 +618,10 @@ async function main() {
         { label: 'Khai báo thành tích', scope: 'main', step: 2, textMatch: 'Khai báo thành tích' },
       ],
     );
-    await captureGuide(
-      student.page,
-      'student_class.png',
-      '/dashboard/my-class',
-      'DHKTPM21ATT',
-      [
-        { label: 'Lớp của tôi', selector: 'a[href="/dashboard/my-class"]', step: 1 },
-        { label: 'Chuyển chế độ Danh sách', scope: 'main', step: 2, textMatch: 'Danh sách' },
-      ],
-    );
+    await captureGuide(student.page, 'student_class.png', '/dashboard/my-class', 'DHKTPM21ATT', [
+      { label: 'Lớp của tôi', selector: 'a[href="/dashboard/my-class"]', step: 1 },
+      { label: 'Chuyển chế độ Danh sách', scope: 'main', step: 2, textMatch: 'Danh sách' },
+    ]);
     await captureGuide(
       student.page,
       'student_contact_staff.png',
@@ -611,7 +658,12 @@ async function main() {
       'Nguyễn Minh Anh',
       [
         { label: 'Chuông thông báo', selector: 'button[aria-label="Thông báo"]', step: 1 },
-        { label: 'Xem tất cả thông báo', scope: 'body', step: 2, textMatch: 'Xem tất cả thông báo' },
+        {
+          label: 'Xem tất cả thông báo',
+          scope: 'body',
+          step: 2,
+          textMatch: 'Xem tất cả thông báo',
+        },
       ],
       async (p) => {
         await p.getByRole('button', { exact: true, name: 'Thông báo' }).click();
@@ -624,7 +676,11 @@ async function main() {
       '/dashboard/system-config/appearance',
       'Tùy chỉnh giao diện',
       [
-        { label: 'Tùy chỉnh giao diện', selector: 'a[href="/dashboard/system-config/appearance"]', step: 1 },
+        {
+          label: 'Tùy chỉnh giao diện',
+          selector: 'a[href="/dashboard/system-config/appearance"]',
+          step: 1,
+        },
         { label: 'Chế độ Sáng / Tối', scope: 'main', step: 2, textMatch: 'Tối' },
       ],
     );
@@ -637,7 +693,11 @@ async function main() {
       '/dashboard/programs',
       'Kỹ sư Tài năng Kỹ thuật phần mềm K21',
       [
-        { label: 'Danh sách chương trình', selector: 'aside nav a[href="/dashboard/programs"]', step: 1 },
+        {
+          label: 'Danh sách chương trình',
+          selector: 'aside nav a[href="/dashboard/programs"]',
+          step: 1,
+        },
         { label: 'Thêm chương trình', selector: 'a[aria-label="Thêm chương trình mới"]', step: 2 },
       ],
     );
@@ -647,7 +707,11 @@ async function main() {
       '/dashboard/admission-cycles',
       'Tuyển sinh KSTN K21 - Đợt 1',
       [
-        { label: 'Đợt xét duyệt', selector: 'aside nav a[href="/dashboard/admission-cycles"]', step: 1 },
+        {
+          label: 'Đợt xét duyệt',
+          selector: 'aside nav a[href="/dashboard/admission-cycles"]',
+          step: 1,
+        },
         { label: 'Tạo đợt xét tuyển', selector: 'a[aria-label="Tạo đợt xét tuyển mới"]', step: 2 },
       ],
     );
@@ -657,7 +721,11 @@ async function main() {
       '/dashboard/applications',
       'Nguyễn Minh Anh',
       [
-        { label: 'Đợt xét duyệt', selector: 'aside nav a[href="/dashboard/admission-cycles"]', step: 1 },
+        {
+          label: 'Đợt xét duyệt',
+          selector: 'aside nav a[href="/dashboard/admission-cycles"]',
+          step: 1,
+        },
         { label: 'Bấm Duyệt hồ sơ', selector: 'main table tbody button', step: 2 },
       ],
     );
@@ -670,7 +738,8 @@ async function main() {
         { label: 'Tiêu chí đánh giá', selector: 'aside nav a[href="/dashboard/scoring"]', step: 1 },
         {
           label: 'Tạo mới bộ tiêu chí',
-          selector: 'button[aria-label="Tùy chọn tạo mới"], button[aria-label="Tạo bộ tiêu chí mới"]',
+          selector:
+            'button[aria-label="Tùy chọn tạo mới"], button[aria-label="Tạo bộ tiêu chí mới"]',
           step: 2,
         },
       ],
@@ -681,7 +750,11 @@ async function main() {
       '/dashboard/system-config',
       'Thông tin Hệ thống',
       [
-        { label: 'Thông tin hệ thống', selector: 'aside nav a[href="/dashboard/system-config"]', step: 1 },
+        {
+          label: 'Thông tin hệ thống',
+          selector: 'aside nav a[href="/dashboard/system-config"]',
+          step: 1,
+        },
         { label: 'Tài liệu hướng dẫn', scope: 'main', step: 2, textMatch: 'Tài liệu hướng dẫn' },
       ],
     );

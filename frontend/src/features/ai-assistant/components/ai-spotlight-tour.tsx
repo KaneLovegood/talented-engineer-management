@@ -37,7 +37,9 @@ function findTargetElement(step: AiVisualStep): HTMLElement | null {
 
   if (step.textMatch) {
     const scope =
-      step.targetArea === 'main' ? (document.querySelector('main') ?? document.body) : document.body;
+      step.targetArea === 'main'
+        ? (document.querySelector('main') ?? document.body)
+        : document.body;
     const lowerTarget = step.textMatch.toLowerCase();
     const controls = Array.from(
       scope.querySelectorAll<HTMLElement>('button, a, [role="tab"], [role="button"]'),
@@ -115,9 +117,7 @@ export function AiSpotlightTour() {
     }
 
     const requiresRouteNav =
-      step.targetArea === 'main' &&
-      step.href !== '/dashboard' &&
-      !pathname.startsWith(step.href);
+      step.targetArea === 'main' && step.href !== '/dashboard' && !pathname.startsWith(step.href);
     if (requiresRouteNav) {
       router.push(step.href);
     }
@@ -196,7 +196,11 @@ export function AiSpotlightTour() {
   const isLastStep = tourStepIndex >= activeTour.steps.length - 1;
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-[120]" role="dialog" aria-label={step.title}>
+    <div
+      className="pointer-events-none fixed inset-0 z-[120]"
+      role="dialog"
+      aria-label={step.title}
+    >
       {/* 4-panel backdrop leaves real target element visible & interactive */}
       {paddedRect ? (
         <>
@@ -250,7 +254,7 @@ export function AiSpotlightTour() {
 
       {/* Floating Tour Callout Card */}
       <div
-        className="pointer-events-auto border-line bg-surface fixed rounded-2xl border p-4 shadow-2xl transition-all duration-200"
+        className="border-line bg-surface pointer-events-auto fixed rounded-2xl border p-4 shadow-2xl transition-all duration-200"
         style={{
           left: calloutPos.left,
           top: calloutPos.top,
@@ -282,7 +286,8 @@ export function AiSpotlightTour() {
 
         {!paddedRect && (
           <p className="text-fg-subtle bg-surface-2 mt-2 rounded-lg px-2.5 py-1.5 text-[11px]">
-            Gợi ý: Nếu chưa thấy nút trên màn hình này, bạn có thể nhấn &quot;Đi tới trang&quot; hoặc mở mục menu tương ứng.
+            Gợi ý: Nếu chưa thấy nút trên màn hình này, bạn có thể nhấn &quot;Đi tới trang&quot;
+            hoặc mở mục menu tương ứng.
           </p>
         )}
 

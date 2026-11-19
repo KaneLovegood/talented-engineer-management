@@ -187,7 +187,9 @@ export class AiLocalFallbackService {
       parts.push(
         `  - **${String(app.cycleName ?? 'Đợt xét tuyển')}**: ${statusText} (Điểm: ${String(app.totalScore ?? 0)})`,
       );
-      const attention = (app.itemsNeedingAttention as Array<{ criterionCode: string; comment: string | null }>) ?? [];
+      const attention =
+        (app.itemsNeedingAttention as Array<{ criterionCode: string; comment: string | null }>) ??
+        [];
       for (const item of attention.slice(0, 3)) {
         parts.push(
           `    - Tiêu chí **${item.criterionCode}**: ${item.comment || 'Cần kiểm tra và cập nhật minh chứng'}`,
@@ -217,7 +219,8 @@ export class AiLocalFallbackService {
   private formatStaffStatusSection(data: Record<string, unknown>): string {
     const programs = (data.programsSummary as Record<string, unknown>) ?? {};
     const cycles = (data.cyclesSummary as Record<string, unknown>) ?? {};
-    const appStats = (data.applicationStats as { total?: number; byStatus?: Record<string, number> }) ?? {};
+    const appStats =
+      (data.applicationStats as { total?: number; byStatus?: Record<string, number> }) ?? {};
     const byStatus = appStats.byStatus ?? {};
 
     const parts: string[] = ['### Tổng quan công việc Giảng viên / Cán bộ'];
