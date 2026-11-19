@@ -6,6 +6,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AcademicUnitsModule } from './academic-units/academic-units.module';
 import { AchievementsModule } from './achievements/achievements.module';
+import { AiAssistantModule } from './ai-assistant/ai-assistant.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
@@ -62,6 +63,7 @@ import { UsersModule } from './users/users.module';
     NotificationsModule,
     UserWorkspaceModule,
     ChatModule,
+    AiAssistantModule,
     StorageModule,
     SystemConfigModule,
     TemplateLibraryModule,

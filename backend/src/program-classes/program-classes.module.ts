@@ -46,5 +46,6 @@ import { StudentProfilesController } from './student-profiles.controller';
     ]),
   ],
   providers: [ProgramClassesRepository, ProgramClassesService],
+  exports: [ProgramClassesService],
 })
 export class ProgramClassesModule {}

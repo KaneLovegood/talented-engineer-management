@@ -35,8 +35,9 @@ COPY package.json pnpm-lock.yaml ./
 # Install only production dependencies
 RUN pnpm install --prod --frozen-lockfile --ignore-scripts --config.minimum-release-age=0
 
-# Copy build artifacts from builder stage
+# Copy build artifacts and bundled AI knowledge base from builder stage
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/knowledge-base ./knowledge-base
 
 # Expose NestJS port
 EXPOSE 3000

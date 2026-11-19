@@ -9,6 +9,7 @@ import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
 import { ThemeModeToggle } from '@/components/layout/theme-mode-toggle';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { AiAssistantLauncher } from '@/features/ai-assistant/components/ai-assistant-launcher';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
@@ -97,6 +98,7 @@ export function DashboardHeader({
           data-header-utility
           className="border-line/50 bg-surface flex items-center gap-0.5 rounded-full border p-0.5"
         >
+          <AiAssistantLauncher />
           <NotificationBell />
           <button
             type="button"
