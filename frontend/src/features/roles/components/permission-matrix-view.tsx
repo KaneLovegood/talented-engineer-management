@@ -1,14 +1,18 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Lock, Plus } from 'lucide-react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { PageHeader } from '@/components/ui/page-header';
+import {
+  type DrivePillTab,
+  DrivePillTabs,
+  DriveResetFilterButton,
+} from '@/components/ui/drive-toolbar';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -32,6 +36,21 @@ import { PermissionMatrixTable } from './permission-matrix-table';
 import { RoleMembersDialog } from './role-members-dialog';
 import { RoleSidebarList } from './role-sidebar-list';
 
+type RoleScopeFilter = 'ALL_ROLES' | 'ALL' | 'FACULTY' | 'MAJOR' | 'OWN';
+
+function normalizeRoleScope(scopeType?: string): Exclude<RoleScopeFilter, 'ALL_ROLES'> {
+  if (scopeType === 'FACULTY') {
+    return 'FACULTY';
+  }
+  if (scopeType === 'MAJOR' || scopeType === 'PROGRAM') {
+    return 'MAJOR';
+  }
+  if (scopeType === 'OWN') {
+    return 'OWN';
+  }
+  return 'ALL';
+}
+
 export function PermissionMatrixView() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
@@ -53,6 +72,33 @@ export function PermissionMatrixView() {
     () => rawRoles.filter((r) => r.code !== 'SYSTEM_ADMINISTRATOR' && r.code !== 'STUDENT'),
     [rawRoles],
   );
+
+  const [scopeFilter, setScopeFilter] = useState<RoleScopeFilter>('ALL_ROLES');
+
+  const scopeTabs = useMemo<Array<DrivePillTab<RoleScopeFilter>>>(() => {
+    const present = new Set(roles.map((r) => normalizeRoleScope(r.scopeType)));
+    const tabs: Array<DrivePillTab<RoleScopeFilter>> = [{ key: 'ALL_ROLES', label: 'Tất cả' }];
+    if (present.has('ALL')) {
+      tabs.push({ key: 'ALL', label: 'Toàn trường' });
+    }
+    if (present.has('FACULTY')) {
+      tabs.push({ key: 'FACULTY', label: 'Theo Khoa' });
+    }
+    if (present.has('MAJOR')) {
+      tabs.push({ key: 'MAJOR', label: 'Theo Ngành' });
+    }
+    if (present.has('OWN')) {
+      tabs.push({ key: 'OWN', label: 'Cá nhân' });
+    }
+    return tabs;
+  }, [roles]);
+
+  const filteredRoles = useMemo(() => {
+    if (scopeFilter === 'ALL_ROLES') {
+      return roles;
+    }
+    return roles.filter((r) => normalizeRoleScope(r.scopeType) === scopeFilter);
+  }, [roles, scopeFilter]);
 
   // Dynamic permissions catalog loaded from DB
   const { data: catalog = [], isLoading: isLoadingCatalog } = useQuery({
@@ -80,17 +126,17 @@ export function PermissionMatrixView() {
   const [membersRole, setMembersRole] = useState<RoleItem | null>(null);
 
   useEffect(() => {
-    if (roles.length > 0) {
+    if (filteredRoles.length > 0) {
       if (
         !selectedRoleCode ||
         selectedRoleCode === 'SYSTEM_ADMINISTRATOR' ||
         selectedRoleCode === 'STUDENT' ||
-        !roles.some((r) => r.code === selectedRoleCode)
+        !filteredRoles.some((r) => r.code === selectedRoleCode)
       ) {
-        setSelectedRoleCode(roles[0].code);
+        setSelectedRoleCode(filteredRoles[0].code);
       }
     }
-  }, [roles, selectedRoleCode]);
+  }, [filteredRoles, selectedRoleCode]);
 
   const { data: roleDetail, isLoading: isLoadingRoleDetail } = useQuery({
     ...roleDetailQueryOptions(selectedRoleCode),
@@ -161,34 +207,47 @@ export function PermissionMatrixView() {
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <PageHeader
-          icon={Lock}
-          title="Cấu hình vai trò"
-          subtitle="Tạo vai trò, thiết lập phạm vi và cấu hình quyền hạn dùng chung cho các tài khoản"
-          actions={
-            canCreateRole ? (
-              <Button
-                onClick={() => setIsCreateOpen(true)}
-                title="Tạo vai trò mới"
-                aria-label="Tạo vai trò mới"
-                className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-2xs transition-colors"
-              >
-                <Plus className="size-3.5" />
-                <span>Tạo vai trò mới</span>
-              </Button>
-            ) : null
-          }
-        />
+    <main className="bg-bg text-fg min-h-dvh pt-18 pb-32 transition-[padding-left] duration-200 sm:pt-20 lg:pb-16 lg:pl-(--sidebar-width)">
+      <div className="mx-auto max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+        <h1 className="sr-only">Cấu hình vai trò</h1>
+
+        {/* Top Scope Filter Chips & Create Action chuẩn Google Drive */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DrivePillTabs
+              ariaLabel="Phạm vi vai trò"
+              items={scopeTabs}
+              value={scopeFilter}
+              onChange={setScopeFilter}
+            />
+            {scopeFilter !== 'ALL_ROLES' && (
+              <DriveResetFilterButton onClick={() => setScopeFilter('ALL_ROLES')} />
+            )}
+          </div>
+
+          {canCreateRole && (
+            <Button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              variant="drive-primary"
+              shape="pill"
+              size="pill-sm"
+              title="Tạo vai trò mới"
+              aria-label="Tạo vai trò mới"
+              className="shadow-2xs"
+            >
+              <Plus className="size-4" />
+              <span>Tạo vai trò mới</span>
+            </Button>
+          )}
+        </div>
 
         {/* Master-Detail 2-Column Layout */}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left Column: Role Selector & Master List */}
-          <div className="xl:col-span-3.5 lg:col-span-4">
+          <div className="lg:col-span-4">
             <RoleSidebarList
-              roles={roles}
+              roles={filteredRoles}
               selectedRoleCode={selectedRoleCode}
               onSelectRole={setSelectedRoleCode}
               isLoading={isLoadingRoles}
@@ -196,7 +255,7 @@ export function PermissionMatrixView() {
           </div>
 
           {/* Right Column: Permission Matrix Details */}
-          <div className="xl:col-span-8.5 space-y-4 lg:col-span-8">
+          <div className="space-y-4 lg:col-span-8">
             {/* Role Header Banner */}
             <PermissionMatrixHeader
               roleDetail={roleDetail}

@@ -122,7 +122,7 @@ export function AboutGuideModal({ isOpen, onClose, roleCodes }: AboutGuideModalP
               className="bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container-hover inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors"
             >
               <Sparkles className="size-3.5" />
-              <span>Hỏi Trợ lý AI</span>
+              <span>Hỏi Trợ lý ảo</span>
             </button>
             <button
               type="button"

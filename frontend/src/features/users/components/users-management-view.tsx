@@ -1,27 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowUpDown,
-  Building2,
-  ChevronDown,
-  ChevronUp,
-  Edit2,
-  GraduationCap,
-  Plus,
-  RotateCcw,
-  Search,
-  Shield,
-  Users,
-  X,
-} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { PageHeader } from '@/components/ui/page-header';
-import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
@@ -29,45 +11,16 @@ import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 
 import { userCreationOptionsQueryOptions, usersQueryOptions } from '../hooks/users.queries';
 import { ROLE_LABELS } from '../lib/profile-role-meta';
-import type { User, UserStatus } from '../types/users.types';
+import type { User } from '../types/users.types';
 import { CreateUserDialog } from './create-user-dialog';
 import { EditUserDialog } from './edit-user-dialog';
 import { EffectivePermissionsDialog } from './effective-permissions-dialog';
-
-const ROLE_BADGE_CONFIG: Record<string, { badgeStyle: string; dotStyle: string }> = {
-  STUDENT: {
-    badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotStyle: 'bg-slate-500',
-  },
-  MAJOR_HEAD: {
-    badgeStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-    dotStyle: 'bg-emerald-500',
-  },
-  KSTN_PROGRAM_COORDINATOR: {
-    badgeStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-    dotStyle: 'bg-emerald-500',
-  },
-  FACULTY_ADMINISTRATOR: {
-    badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
-    dotStyle: 'bg-blue-500',
-  },
-  FACULTY_LEADERSHIP_REPRESENTATIVE: {
-    badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
-    dotStyle: 'bg-blue-500',
-  },
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: {
-    badgeStyle: 'bg-purple-50 text-purple-700 border-purple-200/80',
-    dotStyle: 'bg-purple-500',
-  },
-  SCHOOL_LEADERSHIP: {
-    badgeStyle: 'bg-purple-50 text-purple-700 border-purple-200/80',
-    dotStyle: 'bg-purple-500',
-  },
-  SYSTEM_ADMINISTRATOR: {
-    badgeStyle: 'bg-rose-50 text-rose-700 border-rose-200/80',
-    dotStyle: 'bg-rose-500',
-  },
-};
+import {
+  UsersFilterBar,
+  type UserSortField,
+  UsersTable,
+  type UserStatusTab,
+} from './users-management/index';
 
 const ORDERED_ROLES: RoleCode[] = [
   'SYSTEM_ADMINISTRATOR',
@@ -90,6 +43,18 @@ export const isFacultyLevelRole = (role: RoleCode) =>
 
 export function UsersManagementView() {
   const { user, canRead, canCreate, canUpdate, isSystemAdmin } = useRbac();
+
+  useEffect(() => {
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, []);
 
   const isAllScopeUser = isSystemAdmin || Boolean(user?.roleCodes?.some(isUniversityLevelRole));
   const isFacultyScopeUser = !isAllScopeUser && Boolean(user?.roleCodes?.some(isFacultyLevelRole));
@@ -122,7 +87,7 @@ export function UsersManagementView() {
   const [selectedRole, setSelectedRole] = useState<RoleCode | 'ALL'>(defaultRole);
   const [selectedFaculty, setSelectedFaculty] = useState<string>(defaultFaculty);
   const [selectedMajor, setSelectedMajor] = useState<string>(defaultMajor);
-  const [selectedStatus, setSelectedStatus] = useState<UserStatus | 'ALL'>('ALL');
+  const [selectedStatus, setSelectedStatus] = useState<UserStatusTab>('ALL');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
@@ -134,7 +99,7 @@ export function UsersManagementView() {
   const options = optionsQuery.data;
 
   const rolesQuery = useQuery(rolesQueryOptions());
-  const rolesList = rolesQuery.data ?? [];
+  const rolesList = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
 
   const roleLabelMap = useMemo<Record<string, string>>(() => {
     const map: Record<string, string> = { ...ROLE_LABELS };
@@ -303,7 +268,6 @@ export function UsersManagementView() {
     setPage(1);
   };
 
-  type UserSortField = 'code' | 'name' | 'role' | 'status';
   const [sortField, setSortField] = useState<UserSortField>('code');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
@@ -314,19 +278,6 @@ export function UsersManagementView() {
       setSortField(field);
       setSortDirection('asc');
     }
-  };
-
-  const renderSortIcon = (field: UserSortField) => {
-    if (sortField !== field) {
-      return (
-        <ArrowUpDown className="ml-1 inline size-3 text-slate-400 group-hover:text-slate-600" />
-      );
-    }
-    return sortDirection === 'asc' ? (
-      <ChevronUp className="text-accent ml-1 inline size-3" />
-    ) : (
-      <ChevronDown className="text-accent ml-1 inline size-3" />
-    );
   };
 
   const sortedItems = useMemo(() => {
@@ -356,512 +307,95 @@ export function UsersManagementView() {
       return sortDirection === 'asc' ? comparison : -comparison;
     });
     return list;
-  }, [items, sortField, sortDirection]);
+  }, [items, sortField, sortDirection, roleLabelMap]);
 
   if (!canReadUsers) {
     return <AccessDeniedView />;
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="space-y-5">
-          {/* Page Header */}
-          <PageHeader
-            icon={Users}
-            title="Quản lý tài khoản"
-            subtitle="Quản lý người dùng, gán vai trò và phân quyền hoạt động trong hệ thống"
-            actions={
-              canCreateUser ? (
-                <Button
-                  onClick={() => setIsCreateOpen(true)}
-                  title="Thêm tài khoản mới"
-                  aria-label="Thêm tài khoản mới"
-                  className="bg-accent hover:bg-accent-strong flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-xs transition-all"
-                >
-                  <Plus className="size-3.5" />
-                  <span>Thêm tài khoản</span>
-                </Button>
-              ) : null
+    <main className="bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 pb-4 transition-[padding-left] duration-200 sm:pt-20 sm:pb-6 lg:pb-6 lg:pl-(--sidebar-width)">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8">
+        <h1 className="sr-only">Tài khoản</h1>
+        <div className="shrink-0">
+          <UsersFilterBar
+            allowedRoles={allowedRoles}
+            availableFaculties={availableFaculties}
+            availableMajors={availableMajors}
+            canCreateUser={canCreateUser}
+            currentFaculty={currentFaculty}
+            currentMajor={currentMajor}
+            facultySelectTitle={facultySelectTitle}
+            isAllScopeUser={isAllScopeUser}
+            isFacultyNotApplicable={isFacultyNotApplicable}
+            isFacultySelectDisabled={isFacultySelectDisabled}
+            isFilterActive={isFilterActive}
+            isMajorNotApplicable={isMajorNotApplicable}
+            isMajorSelectDisabled={isMajorSelectDisabled}
+            majorLockFallbackLabel={
+              isUniversityLevelRole(currentRole) ? 'Toàn trường' : 'Toàn khoa'
             }
+            majorSelectTitle={majorSelectTitle}
+            onOpenCreate={() => setIsCreateOpen(true)}
+            onResetFilters={handleResetFilters}
+            onSearchChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            onSelectFaculty={(nextFaculty) => {
+              setSelectedFaculty(nextFaculty);
+              const nextMajors = (options?.majors ?? []).filter(
+                (m) => m.facultyCode === nextFaculty,
+              );
+              if (nextFaculty === 'ALL') {
+                setSelectedMajor('ALL');
+              } else if (nextMajors.length > 0) {
+                setSelectedMajor(nextMajors[0].code);
+              }
+              setPage(1);
+            }}
+            onSelectMajor={(nextMajor) => {
+              setSelectedMajor(nextMajor);
+              setPage(1);
+            }}
+            onSelectRole={(nextRole) => {
+              setSelectedRole(nextRole);
+              setPage(1);
+            }}
+            onSelectStatus={(nextStatus) => {
+              setSelectedStatus(nextStatus);
+              setPage(1);
+            }}
+            roleLabelMap={roleLabelMap}
+            search={search}
+            selectedRole={selectedRole}
+            selectedStatus={selectedStatus}
           />
-
-          {/* Filter Bar: Unified card layout */}
-          <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
-            {/* Status Pills & Reset */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedStatus('ALL');
-                    setPage(1);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                    selectedStatus === 'ALL'
-                      ? 'bg-accent text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <span>Tất cả</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedStatus('ACTIVE');
-                    setPage(1);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                    selectedStatus === 'ACTIVE'
-                      ? 'bg-accent text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      selectedStatus === 'ACTIVE' ? 'bg-white' : 'bg-emerald-500'
-                    }`}
-                  />
-                  <span>Đang hoạt động</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedStatus('DISABLED');
-                    setPage(1);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                    selectedStatus === 'DISABLED'
-                      ? 'bg-accent text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      selectedStatus === 'DISABLED' ? 'bg-white' : 'bg-slate-400'
-                    }`}
-                  />
-                  <span>Đã khóa</span>
-                </button>
-              </div>
-
-              {isFilterActive && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
-                >
-                  <RotateCcw className="size-3" />
-                  <span>Đặt lại</span>
-                </button>
-              )}
-            </div>
-
-            {/* Search & Scoped Selects */}
-            <div className="grid grid-cols-1 items-center gap-2.5 border-t border-slate-100 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
-              {/* Search Input: spans 6 cols on desktop */}
-              <div className="relative min-w-0 sm:col-span-2 lg:col-span-6">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Tìm kiếm theo tên, mã định danh hoặc email..."
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs text-slate-800 transition-colors outline-none placeholder:text-slate-400 hover:border-slate-300"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch('');
-                      setPage(1);
-                    }}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Role Select: 2 cols */}
-              <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
-                <Shield className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
-                <select
-                  value={selectedRole}
-                  onChange={(e) => {
-                    setSelectedRole(e.target.value as RoleCode | 'ALL');
-                    setPage(1);
-                  }}
-                  className="focus:border-accent h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pr-8 pl-8 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300"
-                >
-                  <option value="ALL">Tất cả vai trò</option>
-                  {allowedRoles.map((r) => (
-                    <option key={r} value={r}>
-                      {roleLabelMap[r] ?? ROLE_LABELS[r] ?? r}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
-              </div>
-
-              {/* Faculty Select: 2 cols */}
-              <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
-                <Building2
-                  className={`pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 ${
-                    isFacultySelectDisabled ? 'text-slate-300' : 'text-slate-400'
-                  }`}
-                />
-                <select
-                  disabled={isFacultySelectDisabled}
-                  value={isFacultyNotApplicable ? '' : currentFaculty}
-                  onChange={(e) => {
-                    const nextFaculty = e.target.value;
-                    setSelectedFaculty(nextFaculty);
-                    const nextMajors = (options?.majors ?? []).filter(
-                      (m) => m.facultyCode === nextFaculty,
-                    );
-                    if (nextFaculty === 'ALL') {
-                      setSelectedMajor('ALL');
-                    } else if (nextMajors.length > 0) {
-                      setSelectedMajor(nextMajors[0].code);
-                    }
-                    setPage(1);
-                  }}
-                  className={`h-9 w-full appearance-none rounded-lg border border-slate-200 pr-8 pl-8 text-xs font-medium transition-colors outline-none ${
-                    isFacultySelectDisabled
-                      ? 'cursor-not-allowed bg-slate-100/80 text-slate-400'
-                      : 'focus:border-accent cursor-pointer bg-white text-slate-700 hover:border-slate-300'
-                  }`}
-                  title={facultySelectTitle}
-                >
-                  {isFacultyNotApplicable ? (
-                    <option value="">Toàn trường</option>
-                  ) : (
-                    <>
-                      {isAllScopeUser && <option value="ALL">Tất cả khoa</option>}
-                      {availableFaculties.map((f) => (
-                        <option key={f.code} value={f.code}>
-                          {f.name.startsWith('Khoa') ? f.name : `Khoa ${f.name}`}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
-                <ChevronDown
-                  className={`pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 ${
-                    isFacultySelectDisabled ? 'text-slate-300' : 'text-slate-400'
-                  }`}
-                />
-              </div>
-
-              {/* Major Select: 2 cols */}
-              <div className="relative min-w-0 sm:col-span-1 lg:col-span-2">
-                <GraduationCap
-                  className={`pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 ${
-                    isMajorSelectDisabled ? 'text-slate-300' : 'text-slate-400'
-                  }`}
-                />
-                <select
-                  disabled={isMajorSelectDisabled}
-                  value={isMajorNotApplicable ? '' : currentMajor}
-                  onChange={(e) => {
-                    setSelectedMajor(e.target.value);
-                    setPage(1);
-                  }}
-                  className={`h-9 w-full appearance-none rounded-lg border border-slate-200 pr-8 pl-8 text-xs font-medium transition-colors outline-none ${
-                    isMajorSelectDisabled
-                      ? 'cursor-not-allowed bg-slate-100/80 text-slate-400'
-                      : 'focus:border-accent cursor-pointer bg-white text-slate-700 hover:border-slate-300'
-                  }`}
-                  title={majorSelectTitle}
-                >
-                  {isMajorNotApplicable ? (
-                    <option value="">
-                      {isUniversityLevelRole(currentRole) ? 'Toàn trường' : 'Toàn khoa'}
-                    </option>
-                  ) : (
-                    <>
-                      {isAllScopeUser && <option value="ALL">Tất cả ngành</option>}
-                      {availableMajors.map((m) => (
-                        <option key={m.code} value={m.code}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
-                <ChevronDown
-                  className={`pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 ${
-                    isMajorSelectDisabled ? 'text-slate-300' : 'text-slate-400'
-                  }`}
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Table Card: Rounded 14px, fixed max-height (560px), sticky header */}
-          <div className="relative overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs">
-            <div className="max-h-[560px] overflow-auto">
-              <table
-                aria-busy={usersQuery.isFetching}
-                className="w-full min-w-[860px] text-left text-sm"
-              >
-                <thead className="table-header-brand sticky top-0 z-10 border-b text-[11px] font-bold tracking-wider whitespace-nowrap uppercase backdrop-blur-xs">
-                  <tr>
-                    <th className="px-6 py-3.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('code')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors"
-                      >
-                        <span>Mã định danh</span>
-                        {renderSortIcon('code')}
-                      </button>
-                    </th>
-                    <th className="px-6 py-3.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('name')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors"
-                      >
-                        <span>Người dùng</span>
-                        {renderSortIcon('name')}
-                      </button>
-                    </th>
-                    <th className="px-6 py-3.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('role')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors"
-                      >
-                        <span>Vai trò</span>
-                        {renderSortIcon('role')}
-                      </button>
-                    </th>
-                    <th className="px-6 py-3.5 whitespace-nowrap">Phạm vi gán</th>
-                    <th className="px-6 py-3.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('status')}
-                        className="group inline-flex items-center gap-1 font-bold transition-colors"
-                      >
-                        <span>Trạng thái</span>
-                        {renderSortIcon('status')}
-                      </button>
-                    </th>
-                    <th className="px-6 py-3.5 text-right whitespace-nowrap">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {usersQuery.isLoading && items.length === 0 ? (
-                    <TableRowsSkeleton columns={6} rows={limit} />
-                  ) : items.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <EmptyState
-                          icon={<Users className="size-6" />}
-                          title="Không tìm thấy tài khoản"
-                          description="Thử thay đổi bộ lọc tìm kiếm hoặc tạo tài khoản mới."
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    sortedItems.map((item) => {
-                      const matchedRole = rolesList.find((r) => r.code === item.role);
-                      const roleConfig =
-                        ROLE_BADGE_CONFIG[item.role] ??
-                        (matchedRole?.scopeType === 'ALL'
-                          ? {
-                              badgeStyle: 'bg-purple-50 text-purple-700 border-purple-200/80',
-                              dotStyle: 'bg-purple-500',
-                            }
-                          : matchedRole?.scopeType === 'FACULTY'
-                            ? {
-                                badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
-                                dotStyle: 'bg-blue-500',
-                              }
-                            : matchedRole?.scopeType === 'MAJOR' ||
-                                matchedRole?.scopeType === 'PROGRAM'
-                              ? {
-                                  badgeStyle:
-                                    'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-                                  dotStyle: 'bg-emerald-500',
-                                }
-                              : {
-                                  badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
-                                  dotStyle: 'bg-slate-400',
-                                });
-
-                      const scopes: string[] = [
-                        ...(item.facultyCodes?.map((f) => `Khoa ${f}`) ?? []),
-                        ...(item.majorCodes?.map((m) => `Ngành ${m}`) ?? []),
-                        ...(item.programIds?.length ? [`${item.programIds.length} CT KSTN`] : []),
-                      ];
-
-                      return (
-                        <tr key={item.id} className="bg-surface">
-                          {/* Institutional Code */}
-                          <td className="px-6 py-3.5 align-middle whitespace-nowrap">
-                            <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                              {item.institutionalCode}
-                            </span>
-                          </td>
-
-                          {/* User: Name (bold) + Email (subtle), 2 lines without avatar */}
-                          <td className="px-6 py-3.5 align-middle whitespace-nowrap">
-                            <div className="font-semibold text-slate-900">{item.name}</div>
-                            <div className="text-xs text-slate-500">{item.email}</div>
-                          </td>
-
-                          {/* Role Pill */}
-                          <td className="px-6 py-3.5 align-middle whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap shadow-2xs ${roleConfig.badgeStyle}`}
-                            >
-                              <span
-                                className={`mr-1.5 size-1.5 shrink-0 rounded-full ${roleConfig.dotStyle}`}
-                              />
-                              {roleLabelMap[item.role] ?? ROLE_LABELS[item.role] ?? item.role}
-                            </span>
-                          </td>
-
-                          {/* Assigned Scope: 1 main badge + "+N" badge with tooltip */}
-                          <td className="px-6 py-3.5 align-middle">
-                            {(() => {
-                              if (scopes.length === 0) {
-                                return (
-                                  <span className="text-xs whitespace-nowrap text-slate-400 italic">
-                                    Toàn trường
-                                  </span>
-                                );
-                              }
-                              if (scopes.length === 1) {
-                                return (
-                                  <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-700">
-                                    {scopes[0]}
-                                  </span>
-                                );
-                              }
-                              return (
-                                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                                  <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                                    {scopes[0]}
-                                  </span>
-                                  <span
-                                    className="inline-flex cursor-help items-center rounded-md border border-blue-200/80 bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700"
-                                    title={scopes.join(', ')}
-                                  >
-                                    +{scopes.length - 1}
-                                  </span>
-                                </div>
-                              );
-                            })()}
-                          </td>
-
-                          {/* Status Pill with Dot */}
-                          <td className="px-6 py-3.5 align-middle whitespace-nowrap">
-                            {item.status === 'ACTIVE' ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700">
-                                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                                Hoạt động
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-slate-600">
-                                <span className="size-1.5 shrink-0 rounded-full bg-slate-400" />
-                                Đã khóa
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Action Column: ONLY 1 BUTTON "Sửa" or "Không có quyền" */}
-                          <td className="px-6 py-3.5 text-right align-middle whitespace-nowrap">
-                            {canUpdateUser ? (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setEditingUser(item)}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                              >
-                                <Edit2 className="size-3.5" />
-                                <span>Sửa</span>
-                              </Button>
-                            ) : (
-                              <span className="text-xs text-slate-400">Không có quyền</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Table Footer: Rows per page (10, 20, 50) + Pagination */}
-            <div className="flex flex-col gap-3 border-t border-[#E4E8EF] bg-slate-50/50 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4 text-xs text-slate-500">
-                <div className="flex items-center gap-2">
-                  <span>Hiển thị:</span>
-                  <select
-                    value={limit}
-                    onChange={(e) => {
-                      setLimit(Number(e.target.value));
-                      setPage(1);
-                    }}
-                    className="h-8 rounded-[9px] border border-[#E4E8EF] bg-white px-2.5 text-xs font-medium text-slate-700 outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20"
-                  >
-                    <option value={10}>10 dòng / trang</option>
-                    <option value={20}>20 dòng / trang</option>
-                    <option value={50}>50 dòng / trang</option>
-                  </select>
-                </div>
-                {pagination && (
-                  <span>
-                    Tổng{' '}
-                    <strong className="font-semibold text-slate-800">{pagination.total}</strong> tài
-                    khoản
-                  </span>
-                )}
-              </div>
-
-              {pagination && pagination.total > 0 && (
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!pagination.hasPreviousPage}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-8 rounded-[9px] border-[#E4E8EF] bg-white text-xs text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    Trước
-                  </Button>
-                  <span className="px-2 text-xs font-semibold text-slate-700">
-                    Trang {pagination.page} / {Math.max(1, pagination.totalPages)}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!pagination.hasNextPage}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="h-8 rounded-[9px] border-[#E4E8EF] bg-white text-xs text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    Sau
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
+
+        <UsersTable
+          canUpdateUser={canUpdateUser}
+          isFetching={usersQuery.isFetching}
+          isLoading={usersQuery.isLoading}
+          itemsCount={items.length}
+          limit={limit}
+          onEditUser={setEditingUser}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+          onPageChange={setPage}
+          onSort={handleSort}
+          page={page}
+          pagination={pagination}
+          roleLabelMap={roleLabelMap}
+          rolesList={rolesList}
+          sortDirection={sortDirection}
+          sortField={sortField}
+          sortedItems={sortedItems}
+        />
       </div>
 
-      {/* Modals */}
       <CreateUserDialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
       <EditUserDialog
         key={editingUser?.id ?? 'empty'}

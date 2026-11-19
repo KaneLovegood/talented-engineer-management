@@ -67,13 +67,13 @@ export function PermissionMatrixHeader({
     canEditCurrentRole || canCreateRole || (canDeleteRole && !roleDetail.isSystem && !isOwnRole);
 
   return (
-    <section className="border-line bg-surface space-y-3 rounded-xl border p-4 shadow-xs">
+    <section className="border-line bg-surface space-y-3 rounded-2xl border p-4 shadow-2xs">
       {/* Top Bar: Title, Badges, Members & Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h1 className="text-fg text-base font-bold tracking-tight sm:text-lg">
+          <h2 className="text-fg text-base font-bold tracking-tight sm:text-lg">
             {roleDetail.name}
-          </h1>
+          </h2>
 
           {scopeBadge && (
             <span
@@ -216,14 +216,15 @@ export function PermissionMatrixHeader({
         )}
 
         {/* Resource Search */}
-        <div className="relative shrink-0 xl:w-52">
-          <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+        <div className="relative shrink-0 xl:w-56">
+          <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2" />
           <input
             type="text"
             value={resourceSearch}
             onChange={(e) => onResourceSearchChange(e.target.value)}
             placeholder="Lọc tài nguyên trong bảng..."
-            className="border-line bg-surface text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-7.5 w-full rounded-lg border pr-7 pl-8 text-xs transition-colors focus:ring-2 focus:outline-none"
+            aria-label="Lọc tài nguyên trong bảng"
+            className="border-line bg-surface text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border pr-7 pl-9 text-xs shadow-2xs transition-colors focus:ring-2 focus:outline-none"
           />
           {resourceSearch && (
             <button

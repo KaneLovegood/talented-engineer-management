@@ -11,12 +11,12 @@ export function AiAssistantLauncher() {
   const toggleAi = useAiAssistantStore((state) => state.toggleAi);
 
   return (
-    <SimpleTooltip side="bottom" content="Trợ lý AI hỗ trợ (Miễn phí)" sideOffset={6}>
+    <SimpleTooltip side="bottom" content="Trợ lý ảo của hệ thống" sideOffset={6}>
       <button
         type="button"
         data-header-icon-btn
         onClick={toggleAi}
-        aria-label={isOpen ? 'Đóng Trợ lý AI KSTN' : 'Mở Trợ lý AI KSTN'}
+        aria-label={isOpen ? 'Đóng Trợ lý ảo KSTN' : 'Mở Trợ lý ảo KSTN'}
         aria-pressed={isOpen}
         className={`focus-visible:ring-surface-tint/40 flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 sm:px-3 ${
           isOpen
@@ -25,7 +25,7 @@ export function AiAssistantLauncher() {
         }`}
       >
         <Sparkles aria-hidden="true" className="size-[17px] shrink-0" />
-        <span className="hidden sm:inline">Hỏi AI</span>
+        <span className="hidden sm:inline">Trợ lý ảo</span>
       </button>
     </SimpleTooltip>
   );

@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 
 import type { AuthUser } from '../auth/auth.types';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { sanitizeUntrustedText } from './ai-security-guard';
 
 export interface KnowledgeChunk {
   audience: 'STUDENT' | 'STAFF' | 'BOTH';
@@ -51,6 +52,13 @@ const STOP_WORDS = new Set([
   'toi',
   'ban',
   'minh',
+  'anh',
+  'chi',
+  'ai',
+  'ten',
+  'xin',
+  'chao',
+  'giup',
   'he',
   'thong',
 ]);
@@ -103,15 +111,17 @@ function splitMarkdownIntoChunks(
   let buffer: string[] = [];
 
   const flush = () => {
-    const body = buffer.join('\n').trim();
-    if (!body) {
+    const rawBody = buffer.join('\n').trim();
+    if (!rawBody) {
       return;
     }
+    const body = sanitizeUntrustedText(rawBody);
+    const heading = sanitizeUntrustedText(currentHeading);
     chunks.push({
       audience: currentGroupAudience,
       content: body,
-      heading: currentHeading,
-      normalizedSearchText: normalizeText(`${currentHeading}\n${body}`),
+      heading,
+      normalizedSearchText: normalizeText(`${heading}\n${body}`),
       source,
     });
   };
@@ -196,16 +206,18 @@ export class AiKnowledgeBaseService {
 
   private scoreChunk(chunk: KnowledgeChunk, normalizedQuery: string, tokens: string[]): number {
     const normalizedHeading = normalizeText(chunk.heading);
+    const headingWords = new Set(normalizedHeading.split(/[^a-z0-9]+/).filter(Boolean));
+    const bodyWords = new Set(chunk.normalizedSearchText.split(/[^a-z0-9]+/).filter(Boolean));
     let score = 0;
 
-    if (normalizedHeading.includes(normalizedQuery)) {
+    if (normalizedQuery.length >= 4 && normalizedHeading.includes(normalizedQuery)) {
       score += 8;
     }
 
     for (const token of tokens) {
-      if (normalizedHeading.includes(token)) {
+      if (headingWords.has(token)) {
         score += 3;
-      } else if (chunk.normalizedSearchText.includes(token)) {
+      } else if (bodyWords.has(token)) {
         score += 1;
       }
     }

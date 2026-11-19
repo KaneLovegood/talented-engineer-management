@@ -222,7 +222,7 @@ export function AiAssistantDrawer() {
       setFailedInput({ clientMessageId, content: text });
       setErrorText(
         getApiErrorMessage(error, {
-          fallback: 'Không thể kết nối Trợ lý AI. Vui lòng thử lại.',
+          fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.',
         }),
       );
     }
@@ -243,7 +243,7 @@ export function AiAssistantDrawer() {
         tabIndex={-1}
         role={isMobile ? 'dialog' : 'region'}
         aria-modal={isMobile ? true : undefined}
-        aria-label="Trợ lý AI hỗ trợ KSTN"
+        aria-label="Trợ lý ảo hỗ trợ KSTN"
         className={cn(
           'border-line/80 bg-surface fixed z-50 flex flex-col overflow-hidden rounded-[24px] border shadow-xl transition-[width,right] duration-200 outline-none',
           'inset-x-2.5 top-2.5 bottom-2.5',
@@ -270,12 +270,10 @@ export function AiAssistantDrawer() {
             )}
             <div className="min-w-0">
               <h2 className="text-fg truncate text-sm font-bold">
-                {viewMode === 'history' ? 'Lịch sử hỏi đáp AI' : 'Trợ lý AI KSTN'}
+                {viewMode === 'history' ? 'Lịch sử hỏi đáp' : 'Trợ lý ảo KSTN'}
               </h2>
               <p className="text-fg-subtle truncate text-[11px]">
-                {status
-                  ? `${status.providerLabel} • ${isStudent ? 'Hỗ trợ Sinh viên' : 'Hỗ trợ Giảng viên'}`
-                  : 'Đang sẵn sàng hỗ trợ (Miễn phí)'}
+                {`Trợ lý ảo của hệ thống • ${isStudent ? 'Hỗ trợ Sinh viên' : 'Hỗ trợ Giảng viên'}`}
               </p>
             </div>
           </div>
@@ -328,7 +326,7 @@ export function AiAssistantDrawer() {
               <button
                 type="button"
                 onClick={closeAi}
-                aria-label="Đóng Trợ lý AI"
+                aria-label="Đóng Trợ lý ảo"
                 className="text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:ring-surface-tint/40 flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 lg:size-8"
               >
                 <X className="size-4" />
@@ -384,7 +382,7 @@ export function AiAssistantDrawer() {
                     <span className="bg-drive-blue size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
                     <span className="bg-drive-blue size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
                   </span>
-                  <span>AI Agent đang tra cứu và tổng hợp câu trả lời...</span>
+                  <span>Trợ lý ảo đang suy nghĩ...</span>
                 </div>
               </div>
             )}
@@ -425,7 +423,7 @@ export function AiAssistantDrawer() {
             <div className="border-line bg-surface-2/60 focus-within:border-drive-blue focus-within:bg-surface focus-within:ring-drive-blue/20 flex items-end gap-2 rounded-2xl border px-3 py-2 transition-all focus-within:ring-2">
               <textarea
                 ref={textareaRef}
-                aria-label="Nhập câu hỏi cho Trợ lý AI"
+                aria-label="Nhập câu hỏi cho Trợ lý ảo"
                 value={inputValue}
                 onChange={(event) => {
                   setDraft(event.target.value);

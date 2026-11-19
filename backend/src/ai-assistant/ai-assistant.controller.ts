@@ -18,33 +18,33 @@ export class AiAssistantController {
   constructor(private readonly aiAssistant: AiAssistantService) {}
 
   @Get('status')
-  @ApiOperation({ summary: 'Lấy trạng thái model AI miễn phí và gợi ý câu hỏi theo vai trò' })
+  @ApiOperation({ summary: 'Lấy trạng thái Trợ lý ảo và gợi ý câu hỏi theo vai trò' })
   status(@CurrentUser() user: AuthUser) {
     return this.aiAssistant.getStatus(user);
   }
 
   @Get('conversations')
-  @ApiOperation({ summary: 'Danh sách hội thoại với Trợ lý AI của tài khoản hiện tại' })
+  @ApiOperation({ summary: 'Danh sách hội thoại với Trợ lý ảo của tài khoản hiện tại' })
   conversations(@CurrentUser() user: AuthUser) {
     return this.aiAssistant.listConversations(user);
   }
 
   @Get('history')
-  @ApiOperation({ summary: 'Lấy lịch sử hội thoại với Trợ lý AI' })
+  @ApiOperation({ summary: 'Lấy lịch sử hội thoại với Trợ lý ảo' })
   history(@CurrentUser() user: AuthUser, @Query() query: AiHistoryQueryDto) {
     return this.aiAssistant.getHistory(user, query);
   }
 
   @Post('messages')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Gửi câu hỏi tới AI Agent hỗ trợ sinh viên và giảng viên' })
+  @ApiOperation({ summary: 'Gửi câu hỏi tới Trợ lý ảo hỗ trợ sinh viên và giảng viên' })
   send(@CurrentUser() user: AuthUser, @Body() dto: SendAiMessageDto) {
     return this.aiAssistant.sendMessage(user, dto);
   }
 
   @Delete('conversations/:conversationId')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Xóa một hội thoại Trợ lý AI của tài khoản hiện tại' })
+  @ApiOperation({ summary: 'Xóa một hội thoại Trợ lý ảo của tài khoản hiện tại' })
   deleteConversation(@CurrentUser() user: AuthUser, @Param() params: AiConversationParamsDto) {
     return this.aiAssistant.deleteConversation(user, params.conversationId);
   }

@@ -32,7 +32,7 @@ export function AiHistoryList({
         <div className="py-12 text-center">
           <p className="text-fg text-sm font-medium">Chưa có lịch sử hội thoại</p>
           <p className="text-fg-subtle mt-1 text-xs">
-            Đặt câu hỏi đầu tiên để Trợ lý AI KSTN hỗ trợ bạn.
+            Đặt câu hỏi đầu tiên để Trợ lý ảo KSTN hỗ trợ bạn.
           </p>
         </div>
       )}

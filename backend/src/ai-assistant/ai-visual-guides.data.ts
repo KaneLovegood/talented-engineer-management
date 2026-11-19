@@ -55,7 +55,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
       },
       {
         description:
-          'Mở hồ sơ có trạng thái "Yêu cầu bổ sung" (NEEDS_SUPPLEMENT) để xem nhận xét của giảng viên tại từng tiêu chí cần sửa.',
+          'Mở hồ sơ có trạng thái "Yêu cầu bổ sung" để xem nhận xét của giảng viên tại từng tiêu chí cần sửa.',
         hotspotLabel: 'Hồ sơ cần bổ sung',
         href: '/dashboard/applications',
         stepNumber: 2,
@@ -197,7 +197,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
       },
       {
         description:
-          'Kiểm tra từng minh chứng tiêu chí: bấm Duyệt/Chấm điểm hoặc chọn Yêu cầu bổ sung (NEEDS_SUPPLEMENT) kèm nhận xét cụ thể.',
+          'Kiểm tra từng minh chứng tiêu chí: bấm Duyệt/Chấm điểm hoặc chọn Yêu cầu bổ sung kèm nhận xét cụ thể.',
         hotspotLabel: 'Chấm điểm / Yêu cầu bổ sung',
         href: '/dashboard/applications',
         stepNumber: 3,
@@ -224,7 +224,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
       },
       {
         description:
-          'Nhấn nút "Tạo đợt xét tuyển" ở góc trên để thiết lập chương trình, loại đợt (ADMISSION/PROMOTION/COMPLETION), hạn nộp và bộ tiêu chí đánh giá.',
+          'Nhấn nút "Tạo đợt xét tuyển" ở góc trên để thiết lập chương trình, loại đợt (tuyển đầu vào, xét chuyển tiếp hoặc xét hoàn thành), hạn nộp và bộ tiêu chí đánh giá.',
         hotspotLabel: 'Nút Tạo đợt xét tuyển',
         href: '/dashboard/admission-cycles',
         selector: 'a[aria-label="Tạo đợt xét tuyển mới"]',
@@ -301,7 +301,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
       },
       {
         description:
-          'Chọn hoặc bấm "Tạo mới" để tạo bộ tiêu chí, cấu hình thang điểm theo phương pháp TIERS, LINEAR hoặc MATRIX rồi phát hành phiên bản.',
+          'Chọn hoặc bấm "Tạo mới" để tạo bộ tiêu chí, cấu hình thang điểm theo cách tính bậc, tuyến tính hoặc ma trận rồi phát hành phiên bản.',
         hotspotLabel: 'Tạo / Chỉnh bộ tiêu chí',
         href: '/dashboard/scoring',
         selector: 'button[aria-label="Tùy chọn tạo mới"], button[aria-label="Tạo bộ tiêu chí mới"]',
@@ -311,7 +311,8 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Cấu hình bộ tiêu chí & thang điểm',
       },
     ],
-    summary: 'Tiêu chí đánh giá -> Cấu hình phương pháp TIERS/LINEAR/MATRIX -> Gắn vào đợt.',
+    summary:
+      'Tiêu chí đánh giá -> Cấu hình thang điểm theo bậc, tuyến tính hoặc ma trận -> Gắn vào đợt.',
     title: 'Thiết lập Tiêu chí đánh giá KSTN',
     topic: 'scoring_criteria',
   },
@@ -347,13 +348,13 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     steps: [
       {
         description:
-          'Nhấn vào ảnh đại diện (Avatar) ở góc trên cùng bên phải màn hình để mở menu tài khoản.',
-        hotspotLabel: 'Avatar góc phải trên',
+          'Nhấn vào ảnh đại diện ở góc trên cùng bên phải màn hình để mở bảng tài khoản.',
+        hotspotLabel: 'Ảnh đại diện góc phải trên',
         href: '/dashboard',
         selector: 'button[aria-label^="Tài khoản "]',
         stepNumber: 1,
         targetArea: 'header',
-        title: 'Mở menu Tài khoản ở góc phải',
+        title: 'Mở tài khoản ở góc phải',
       },
       {
         description:
@@ -365,7 +366,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Cập nhật hồ sơ & mật khẩu',
       },
     ],
-    summary: 'Avatar góc phải trên -> Trang cá nhân.',
+    summary: 'Ảnh đại diện góc phải trên -> Trang cá nhân.',
     title: 'Truy cập Trang cá nhân & Đổi mật khẩu',
     topic: 'profile',
   },
@@ -374,7 +375,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     steps: [
       {
         description:
-          'Nhấn trực tiếp nút chuyển Sáng/Tối ở thanh tiện ích góc trên bên phải, hoặc vào menu "Tùy chỉnh giao diện" ở thanh bên trái.',
+          'Nhấn trực tiếp nút chuyển Sáng/Tối ở thanh tiện ích góc trên bên phải, hoặc vào mục "Tùy chỉnh giao diện" ở thanh bên trái.',
         hotspotLabel: 'Menu Tùy chỉnh giao diện',
         href: '/dashboard/system-config/appearance',
         selector: 'a[href="/dashboard/system-config/appearance"]',
@@ -392,7 +393,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Chọn màu sắc & lưu giao diện',
       },
     ],
-    summary: 'Thanh tiện ích góc phải hoặc Menu Tùy chỉnh giao diện -> Chọn theme.',
+    summary: 'Thanh tiện ích góc phải hoặc Tùy chỉnh giao diện -> Chọn màu sắc & kiểu hiển thị.',
     title: 'Tùy chỉnh giao diện Sáng / Tối & Màu sắc',
     topic: 'appearance',
   },
@@ -407,7 +408,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         selector: 'button[aria-label="Thông báo"]',
         stepNumber: 1,
         targetArea: 'header',
-        title: 'Mở chuông Thông báo trên Header',
+        title: 'Mở chuông Thông báo trên thanh tiêu đề',
       },
       {
         description:

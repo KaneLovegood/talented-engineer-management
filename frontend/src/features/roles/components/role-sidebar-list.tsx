@@ -108,9 +108,9 @@ export function RoleSidebarList({
   };
 
   return (
-    <aside className="border-line bg-surface flex flex-col rounded-xl border shadow-xs">
+    <aside className="border-line bg-surface flex flex-col rounded-2xl border shadow-2xs">
       {/* Header */}
-      <div className="border-line flex items-center justify-between border-b p-4">
+      <div className="border-line flex items-center justify-between border-b px-4 py-3.5">
         <div className="flex items-center gap-2">
           <Shield className="text-accent size-4.5" />
           <h2 className="text-fg text-sm font-semibold tracking-tight">Vai trò người dùng</h2>
@@ -120,13 +120,14 @@ export function RoleSidebarList({
       {/* Search & Filter */}
       <div className="space-y-3 p-3.5">
         <div className="relative">
-          <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+          <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm theo tên hoặc mã vai trò..."
-            className="border-line bg-surface text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-9 w-full rounded-lg border pr-8 pl-9 text-xs transition-colors focus:ring-2 focus:outline-none"
+            aria-label="Tìm vai trò"
+            className="border-line bg-surface text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border pr-8 pl-9.5 text-xs shadow-2xs transition-colors focus:ring-2 focus:outline-none sm:text-sm"
           />
           {searchQuery && (
             <button

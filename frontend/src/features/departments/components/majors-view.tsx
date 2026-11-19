@@ -1,9 +1,7 @@
 'use client';
 
-import { GraduationCap } from 'lucide-react';
 import { useMemo } from 'react';
 
-import { PageHeader } from '@/components/ui/page-header';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
 import { evaluateUserDepartmentScope } from '../lib/department-scope';
@@ -17,14 +15,9 @@ export function MajorsView() {
   );
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        <PageHeader
-          icon={GraduationCap}
-          title="Giảng viên theo ngành"
-          subtitle="Quản lý tài khoản giảng viên và phân công vai trò trong phạm vi khoa, ngành phụ trách"
-        />
-
+    <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 lg:pb-10 lg:pl-(--sidebar-width)">
+      <div className="mx-auto max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+        <h1 className="sr-only">Quản lý ngành</h1>
         <FacultyLecturersView
           groupByMajor
           isAllScope={isAllScope}

@@ -1,16 +1,15 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Building2, HardDrive, Info, RotateCcw, Save, Server } from 'lucide-react';
+import { BookOpen, Building2, HardDrive, RotateCcw, Save, Server } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
+import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
-import { cn } from '@/lib/utils';
 
 import { getAdminSystemConfig, updateSystemConfig } from '../api/system-config.api';
 import { type SystemConfig } from '../types/system-config.types';
@@ -21,11 +20,7 @@ import { SmtpTab } from './tabs/smtp-tab';
 
 type TabKey = 'identity' | 'operations' | 'smtp' | 'guide';
 
-const TABS: Array<{
-  icon: React.ComponentType<{ className?: string }>;
-  key: TabKey;
-  label: string;
-}> = [
+const TABS: ReadonlyArray<DrivePillTab<TabKey>> = [
   { icon: Building2, key: 'identity', label: 'Đơn vị & Nhận diện' },
   { icon: HardDrive, key: 'operations', label: 'Quy định & Vận hành' },
   { icon: Server, key: 'smtp', label: 'Máy chủ Email (SMTP)' },
@@ -40,16 +35,10 @@ export function SystemConfigView() {
 
   if (isLoading || !config) {
     return (
-      <main className="bg-bg text-fg min-h-dvh pb-16 transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1440px] px-3 pt-16 sm:px-4 lg:px-6">
-          <PageHeader
-            icon={Info}
-            title="Thông tin Hệ thống"
-            subtitle="Quản lý thông tin đơn vị chủ quản, quy định nộp hồ sơ, máy chủ email thông báo và cẩm nang hướng dẫn sử dụng"
-          />
-          <div className="mt-6">
-            <FormSkeleton label="Đang tải cấu hình hệ thống..." />
-          </div>
+      <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
+        <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+          <h1 className="sr-only">Thông tin hệ thống</h1>
+          <FormSkeleton label="Đang tải cấu hình hệ thống..." />
         </div>
       </main>
     );
@@ -132,42 +121,51 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
 
   return (
     <main
-      className={`bg-bg text-fg min-h-dvh transition-[padding,padding-left] duration-200 lg:pl-(--sidebar-width) ${isDirty ? 'pb-28' : 'pb-16'}`}
+      className={`bg-bg text-fg min-h-dvh pt-18 transition-[padding,padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width) ${isDirty ? 'pb-28' : 'pb-16'}`}
     >
-      <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        <form id="system-config-form" onSubmit={handleSave} className="space-y-6">
-          <PageHeader
-            icon={Info}
-            title="Thông tin Hệ thống"
-            subtitle="Quản lý thông tin đơn vị chủ quản, quy định nộp hồ sơ, máy chủ email thông báo và cẩm nang hướng dẫn sử dụng"
-          />
+      <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+        <h1 className="sr-only">Thông tin hệ thống</h1>
+        <form id="system-config-form" onSubmit={handleSave} className="space-y-5">
+          {/* Pill Tabs & Save Actions cùng hàng chuẩn Google Drive */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <DrivePillTabs
+              ariaLabel="Danh mục cấu hình hệ thống"
+              items={TABS}
+              value={activeTab}
+              onChange={setActiveTab}
+            />
 
-          {/* Modern Navigation Tabs Bar */}
-          <div className="flex scrollbar-none gap-1.5 overflow-x-auto border-b border-slate-200 pb-px">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
+            <div className="flex items-center gap-2">
+              {isDirty && (
+                <Button
                   type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={cn(
-                    'flex shrink-0 items-center gap-2 rounded-t-xl border-b-2 px-3 py-2 text-xs font-semibold transition-all outline-none',
-                    isActive
-                      ? 'border-blue-600 bg-white text-blue-600 shadow-2xs'
-                      : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800',
-                  )}
+                  variant="drive-outline"
+                  shape="pill"
+                  size="pill-sm"
+                  onClick={handleReset}
+                  disabled={updateMutation.isPending}
                 >
-                  <Icon className={cn('size-4', isActive ? 'text-blue-600' : 'text-slate-400')} />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+                  <RotateCcw className="size-3.5" />
+                  <span>Hoàn tác</span>
+                </Button>
+              )}
+              <Button
+                type="submit"
+                form="system-config-form"
+                variant="drive-primary"
+                shape="pill"
+                size="pill-sm"
+                disabled={!isDirty || updateMutation.isPending}
+                className="shadow-2xs"
+              >
+                <Save className="size-3.5" />
+                <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+              </Button>
+            </div>
           </div>
 
           {/* Active Tab Panel Content */}
-          <div className="pt-2">
+          <div role="tabpanel">
             {activeTab === 'identity' && (
               <IdentityTab formState={formState} onChange={handleChange} />
             )}
@@ -204,11 +202,11 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
             <div className="flex shrink-0 items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
+                variant="drive-outline"
+                shape="pill"
+                size="pill-sm"
                 onClick={handleReset}
                 disabled={updateMutation.isPending}
-                className="h-9 gap-1.5 rounded-xl border-slate-200 text-xs font-medium hover:bg-slate-50"
               >
                 <RotateCcw className="size-3.5" />
                 <span>Hoàn tác</span>
@@ -216,9 +214,11 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
               <Button
                 type="submit"
                 form="system-config-form"
-                size="sm"
+                variant="drive-primary"
+                shape="pill"
+                size="pill-sm"
                 disabled={updateMutation.isPending}
-                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs"
+                className="shadow-xs"
               >
                 <Save className="size-3.5" />
                 <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>

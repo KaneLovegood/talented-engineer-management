@@ -100,11 +100,7 @@ export function AiMessageBubble({ message, onNavigate }: AiMessageBubbleProps) {
         </div>
 
         <div className="flex items-center justify-between px-1">
-          <span className="text-fg-subtle text-[10px]">
-            {message.model === 'kstn-grounded-agent'
-              ? 'Tra cứu nội bộ KSTN'
-              : message.model || 'Trợ lý AI KSTN'}
-          </span>
+          <span className="text-fg-subtle text-[10px]">Trợ lý ảo của hệ thống</span>
           <button
             type="button"
             onClick={() => void handleCopy()}
