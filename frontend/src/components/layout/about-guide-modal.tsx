@@ -1,10 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { HelpCircle, X } from 'lucide-react';
+import { HelpCircle, Sparkles, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { openAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { getSystemConfig } from '@/features/system-config/api/system-config.api';
 import { MarkdownViewer } from '@/features/system-config/components/markdown-viewer';
@@ -111,13 +112,26 @@ export function AboutGuideModal({ isOpen, onClose, roleCodes }: AboutGuideModalP
               {config.contactEmail}
             </a>
           </p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="bg-surface-3 text-fg hover:bg-line/60 rounded-lg px-3.5 py-1 text-xs font-semibold transition-colors"
-          >
-            Đóng
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openAiAssistant();
+              }}
+              className="bg-drive-blue-container text-drive-blue-on-container hover:bg-drive-blue-container-hover inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors"
+            >
+              <Sparkles className="size-3.5" />
+              <span>Hỏi Trợ lý AI</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="bg-surface-3 text-fg hover:bg-line/60 cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition-colors"
+            >
+              Đóng
+            </button>
+          </div>
         </div>
       </div>
     </div>,

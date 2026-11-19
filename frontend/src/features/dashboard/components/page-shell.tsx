@@ -7,6 +7,8 @@ import { DashboardSidebar } from '@/components/layout/sidebar';
 import { SidebarProvider, useSidebar } from '@/components/layout/sidebar-context';
 import { StudentBottomNav } from '@/components/layout/student-bottom-nav';
 import { SystemAnnouncementBanner } from '@/components/layout/system-announcement-banner';
+import { AiAssistantDrawer } from '@/features/ai-assistant/components/ai-assistant-drawer';
+import { AiSpotlightTour } from '@/features/ai-assistant/components/ai-spotlight-tour';
 import { DashboardRouteBoundary } from '@/features/auth/components/dashboard-route-boundary';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import type { RoleCode } from '@/features/auth/types/auth.types';
@@ -72,6 +74,8 @@ function DashboardShellContent({
         roleCodes={user.roleCodes}
       />
       <CompanionPanel />
+      <AiAssistantDrawer />
+      <AiSpotlightTour />
       {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
       <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
         {children}

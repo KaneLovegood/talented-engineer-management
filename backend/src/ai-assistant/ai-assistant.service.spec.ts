@@ -1,0 +1,240 @@
+import { ConflictException } from '@nestjs/common';
+
+import { query } from '../../test/helpers/workspace';
+import type { AuthUser } from '../auth/auth.types';
+import { AiAgentToolsService } from './ai-agent-tools.service';
+import { AiAssistantService } from './ai-assistant.service';
+import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
+import { AiLocalFallbackService } from './ai-local-fallback.service';
+
+const studentUser: AuthUser = {
+  createdAt: null,
+  email: 'sv01@student.iuh.edu.vn',
+  facultyCodes: ['FIT'],
+  id: 'student-1',
+  institutionalCode: '21000001',
+  majorCodes: ['SE'],
+  name: 'Nguyễn Văn A',
+  permissions: ['ACHIEVEMENT_READ', 'ACHIEVEMENT_CREATE'],
+  programIds: [],
+  roleCodes: ['STUDENT'],
+};
+
+const staffUser: AuthUser = {
+  createdAt: null,
+  email: 'gv01@iuh.edu.vn',
+  facultyCodes: ['FIT'],
+  id: 'staff-1',
+  institutionalCode: 'GV001',
+  majorCodes: ['SE'],
+  name: 'TS. Trần Thị B',
+  permissions: ['PROGRAM_READ', 'PROGRAM_CYCLE_READ', 'CRITERIA_READ', 'ACHIEVEMENT_READ'],
+  programIds: ['prog-1'],
+  roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+};
+
+describe('AiAssistantService & AiAgentToolsService', () => {
+  const systemConfigService = {
+    getConfig: jest.fn(),
+  };
+  const studentApplications = {
+    getAdmissionCycles: jest.fn(),
+    getMyApplications: jest.fn(),
+  };
+  const studentAchievements = {
+    listMine: jest.fn(),
+  };
+  const programClassesService = {
+    getMyClass: jest.fn(),
+  };
+  const chatDirectory = {
+    list: jest.fn(),
+  };
+  const programsService = {
+    listPrograms: jest.fn(),
+  };
+  const cyclesService = {
+    listCycles: jest.fn(),
+  };
+  const reviewerScope = {
+    getReviewerApplicationStats: jest.fn(),
+  };
+  const notificationsService = {
+    getUnreadCount: jest.fn(),
+  };
+  const knowledgeBaseService = {
+    search: jest.fn(),
+  };
+
+  const toolsService = new AiAgentToolsService(
+    systemConfigService as never,
+    studentApplications as never,
+    studentAchievements as never,
+    programClassesService as never,
+    chatDirectory as never,
+    programsService as never,
+    cyclesService as never,
+    reviewerScope as never,
+    notificationsService as never,
+    knowledgeBaseService as never,
+  );
+  const fallbackService = new AiLocalFallbackService(toolsService);
+
+  const messageModel = {
+    aggregate: jest.fn(),
+    create: jest.fn(),
+    deleteMany: jest.fn(),
+    find: jest.fn(),
+    findOne: jest.fn(),
+  };
+
+  const providerClient = {
+    getStatusInfo: jest.fn(),
+    runWithFallback: jest.fn(),
+  };
+
+  const service = new AiAssistantService(
+    messageModel as never,
+    toolsService,
+    providerClient as never,
+    fallbackService,
+  );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    providerClient.getStatusInfo.mockReturnValue({
+      isExternalLlmConfigured: false,
+      mode: 'auto',
+      model: 'kstn-grounded-agent',
+      provider: 'local-fallback',
+      providerLabel: 'Trợ lý tra cứu nội bộ KSTN',
+    });
+    providerClient.runWithFallback.mockResolvedValue(null);
+    systemConfigService.getConfig.mockResolvedValue({
+      address: '12 Nguyễn Văn Bảo',
+      allowedEvidenceExtensions: 'pdf,png,jpg,jpeg',
+      contactEmail: 'kstn@fit.iuh.edu.vn',
+      contactPhone: '02838940390',
+      facultyName: 'Khoa CNTT',
+      institutionName: 'IUH',
+      maxEvidenceFileSizeMb: 10,
+      staffGuide: '# Staff Guide',
+      studentGuide: '# Student Guide',
+      systemName: 'KSTN IUH',
+    });
+    studentApplications.getAdmissionCycles.mockResolvedValue([]);
+    studentApplications.getMyApplications.mockResolvedValue([]);
+    studentAchievements.listMine.mockResolvedValue([]);
+    programClassesService.getMyClass.mockResolvedValue({ class: null, program: null });
+    chatDirectory.list.mockResolvedValue([]);
+    programsService.listPrograms.mockResolvedValue([]);
+    cyclesService.listCycles.mockResolvedValue([]);
+    reviewerScope.getReviewerApplicationStats.mockResolvedValue({
+      byCycle: [],
+      byStatus: { PENDING: 3 },
+      total: 3,
+    });
+    notificationsService.getUnreadCount.mockResolvedValue(2);
+    knowledgeBaseService.search.mockResolvedValue([]);
+    messageModel.findOne.mockReturnValue(query(null));
+    messageModel.find.mockReturnValue(query([]));
+    messageModel.create.mockImplementation((doc: Record<string, unknown>) => ({
+      ...doc,
+      createdAt: new Date('2026-11-19T06:00:00.000Z'),
+      toObject: () => ({ ...doc, createdAt: new Date('2026-11-19T06:00:00.000Z') }),
+    }));
+  });
+
+  it('returns role-appropriate status and quick prompts for students and staff', () => {
+    const svStatus = service.getStatus(studentUser);
+    expect(svStatus.userAudience).toBe('STUDENT');
+    expect(svStatus.quickPrompts.length).toBeGreaterThan(0);
+
+    const gvStatus = service.getStatus(staffUser);
+    expect(gvStatus.userAudience).toBe('STAFF');
+    expect(gvStatus.roleLabel).toContain('Giảng viên');
+  });
+
+  it('prevents cross-role agent tool calls', async () => {
+    const studentDenied = await toolsService.executeTool(
+      studentUser,
+      'get_staff_workspace_overview',
+    );
+    expect(studentDenied.data).toMatchObject({ error: expect.any(String) });
+    expect(reviewerScope.getReviewerApplicationStats).not.toHaveBeenCalled();
+
+    const staffDenied = await toolsService.executeTool(staffUser, 'get_student_status');
+    expect(staffDenied.data).toMatchObject({ error: expect.any(String) });
+    expect(studentApplications.getMyApplications).not.toHaveBeenCalled();
+  });
+
+  it('runs grounded local fallback when no external free LLM is configured', async () => {
+    studentApplications.getAdmissionCycles.mockResolvedValue([
+      {
+        applicationEndAt: '2026-12-01T10:00:00.000Z',
+        applicationStartAt: '2026-11-01T00:00:00.000Z',
+        id: 'cyc-1',
+        intakePaused: false,
+        name: 'Đợt tuyển KSTN K20',
+        programName: 'Kỹ thuật phần mềm K20',
+        roundNumber: 1,
+        type: 'ADMISSION',
+      },
+    ]);
+
+    const res = await service.sendMessage(studentUser, {
+      clientMessageId: '11111111-1111-4111-8111-111111111111',
+      content: 'Kiểm tra trạng thái đợt xét tuyển và hồ sơ của tôi',
+    });
+
+    expect(res.assistantMessage.provider).toBe('local-fallback');
+    expect(res.assistantMessage.content).toContain('Đợt tuyển KSTN K20');
+    expect(res.assistantMessage.toolsUsed).toContain('get_student_status');
+    expect(res.assistantMessage.suggestedActions.length).toBeGreaterThan(0);
+
+    const guideRes = await service.sendMessage(studentUser, {
+      clientMessageId: '44444444-4444-4444-8444-444444444444',
+      content: 'Hướng dẫn nộp hồ sơ xét tuyển ở đâu?',
+    });
+    expect(guideRes.assistantMessage.visualGuide).toMatchObject({
+      diagramId: 'student_apply',
+      topic: 'apply',
+    });
+    expect(guideRes.assistantMessage.visualGuide?.steps.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('enforces idempotency and rejects conflicting content reuse on clientMessageId', async () => {
+    messageModel.findOne.mockReturnValue(
+      query({
+        _id: 'msg-1',
+        clientMessageId: '22222222-2222-4222-8222-222222222222',
+        content: 'Câu hỏi gốc',
+        conversationId: '33333333-3333-4333-8333-333333333333',
+        createdAt: new Date('2026-11-19T06:00:00.000Z'),
+        role: 'user',
+      }),
+    );
+
+    await expect(
+      service.sendMessage(staffUser, {
+        clientMessageId: '22222222-2222-4222-8222-222222222222',
+        content: 'Câu hỏi khác',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('scopes knowledge base search results by student vs staff audience', async () => {
+    const configService = { get: jest.fn().mockReturnValue(undefined) };
+    const kb = new AiKnowledgeBaseService(configService as never, systemConfigService as never);
+    systemConfigService.getConfig.mockResolvedValue({
+      staffGuide: '## Quy trình thẩm định\nNội dung nội bộ dành riêng cho cán bộ hội đồng.',
+      studentGuide: '## Quy trình nộp hồ sơ\nHướng dẫn sinh viên chuẩn bị minh chứng.',
+    });
+
+    const studentHits = await kb.search(studentUser, 'quy trình thẩm định cán bộ hội đồng');
+    expect(studentHits.some((h) => h.source === 'system-config:staffGuide')).toBe(false);
+
+    const staffHits = await kb.search(staffUser, 'quy trình thẩm định cán bộ hội đồng');
+    expect(staffHits.some((h) => h.source === 'system-config:staffGuide')).toBe(true);
+  });
+});

@@ -26,5 +26,6 @@ import { ChatStreamService } from './chat-stream.service';
   ],
   controllers: [ChatController],
   providers: [ChatService, ChatDirectoryService, ChatStreamService],
+  exports: [ChatDirectoryService],
 })
 export class ChatModule {}

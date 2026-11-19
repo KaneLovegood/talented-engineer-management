@@ -81,6 +81,24 @@ function parseTrustProxy(value: string | undefined, nodeEnvironment: string): fa
   throw new Error('TRUST_PROXY must be either "false" or "loopback".');
 }
 
+const ALLOWED_AI_PROVIDERS = new Set([
+  'auto',
+  'gemini',
+  'groq',
+  'openrouter',
+  'ollama',
+  'openai-compatible',
+  'local-fallback',
+]);
+
+function parseAiProvider(value: string | undefined): string {
+  const normalized = value?.trim().toLowerCase() || 'auto';
+  if (!ALLOWED_AI_PROVIDERS.has(normalized)) {
+    throw new Error(`AI_PROVIDER must be one of: ${Array.from(ALLOWED_AI_PROVIDERS).join(', ')}.`);
+  }
+  return normalized;
+}
+
 export function validateEnvironment(environment: Environment): Record<string, unknown> {
   const nodeEnvironment = environment.NODE_ENV?.trim() || 'development';
 
@@ -100,6 +118,8 @@ export function validateEnvironment(environment: Environment): Record<string, un
   const minioRootPassword = isMinio
     ? parseRequiredString(environment, 'MINIO_ROOT_PASSWORD', 'test-minio-password')
     : environment.MINIO_ROOT_PASSWORD?.trim() || undefined;
+  const aiProvider = parseAiProvider(environment.AI_PROVIDER);
+  const aiRequestTimeoutMs = parsePositiveInteger(environment, 'AI_REQUEST_TIMEOUT_MS', 25_000);
 
   return {
     ...environment,
@@ -125,5 +145,16 @@ export function validateEnvironment(environment: Environment): Record<string, un
     MINIO_BUCKET: environment.MINIO_BUCKET?.trim() || undefined,
     MINIO_USE_SSL: environment.MINIO_USE_SSL?.trim() || 'false',
     RABBITMQ_URL: environment.RABBITMQ_URL?.trim() || undefined,
+    AI_PROVIDER: aiProvider,
+    AI_MODEL: environment.AI_MODEL?.trim() || undefined,
+    AI_BASE_URL: environment.AI_BASE_URL?.trim() || undefined,
+    AI_API_KEY: environment.AI_API_KEY?.trim() || undefined,
+    GEMINI_API_KEY: environment.GEMINI_API_KEY?.trim() || undefined,
+    GROQ_API_KEY: environment.GROQ_API_KEY?.trim() || undefined,
+    OPENROUTER_API_KEY: environment.OPENROUTER_API_KEY?.trim() || undefined,
+    OLLAMA_BASE_URL: environment.OLLAMA_BASE_URL?.trim() || undefined,
+    OLLAMA_MODEL: environment.OLLAMA_MODEL?.trim() || 'qwen2.5:7b',
+    AI_KNOWLEDGE_DIR: environment.AI_KNOWLEDGE_DIR?.trim() || undefined,
+    AI_REQUEST_TIMEOUT_MS: aiRequestTimeoutMs,
   };
 }

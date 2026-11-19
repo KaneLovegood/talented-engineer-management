@@ -3,6 +3,7 @@
 import { MessageCircle } from 'lucide-react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 
 import { toggleChat } from '../chat.store';
 import { useConversations } from '../use-chat';
@@ -14,7 +15,10 @@ export function ChatLauncher() {
     <SimpleTooltip content="Tin nhắn" side="bottom">
       <button
         type="button"
-        onClick={() => toggleChat()}
+        onClick={() => {
+          closeAiAssistant();
+          toggleChat();
+        }}
         aria-label={unread ? `Tin nhắn, ${unread} chưa đọc` : 'Tin nhắn'}
         className="text-fg-muted hover:bg-surface-3 focus-visible:ring-accent relative grid size-9 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2"
       >

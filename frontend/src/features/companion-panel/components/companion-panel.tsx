@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { ChatPanel } from '@/features/chat/components/chat-panel';
 import { useChatRealtime, useConversations } from '@/features/chat/use-chat';
 import { CompanionDrawer } from '@/features/companion-panel/components/companion-drawer';
@@ -68,7 +69,10 @@ export function CompanionPanel() {
         ) : (
           <CompanionRail
             activeTool={activeTool}
-            onSelect={openTool}
+            onSelect={(tool) => {
+              closeAiAssistant();
+              openTool(tool);
+            }}
             onHide={toggleRail}
             unreadMessagesCount={unreadMessagesCount}
           />

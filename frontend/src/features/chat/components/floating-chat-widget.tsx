@@ -15,6 +15,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 
 import { useChatStore } from '../chat.store';
@@ -31,6 +32,7 @@ export function FloatingChatWidget() {
   const targetPeer = latestUnreadConversation?.peer ?? peer ?? conversations[0]?.peer ?? null;
 
   const handleOpenChat = () => {
+    closeAiAssistant();
     openChat(targetPeer);
   };
 
