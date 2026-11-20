@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -17,9 +17,12 @@ import type {
 } from './ai-assistant.types';
 import {
   buildAssistantSystemPrompt,
+  buildCompactSnapshotText,
+  buildSystemFallbackReply,
   mapAiChatMessage,
   mergePermittedActions,
 } from './ai-assistant-prompt.helper';
+import { AiCacheService } from './ai-cache.service';
 import {
   buildQuickPrompts,
   filterPermittedGuides,
@@ -48,6 +51,7 @@ export class AiAssistantService {
     private readonly providerClient: AiProviderClient,
     private readonly fallbackService: AiLocalFallbackService,
     private readonly systemConfigService: SystemConfigService,
+    @Optional() private readonly cacheService?: AiCacheService,
   ) {}
 
   getStatus(user: AuthUser): AiStatusResponse {
@@ -325,27 +329,15 @@ export class AiAssistantService {
         `Blocked AI security/scope policy violation (${violation.category}) for user ${user.id}`,
       );
       onDelta?.(violation.reply);
-      return {
-        content: violation.reply,
-        model: 'kstn-security-guard',
-        provider: 'local-fallback' as const,
-        suggestedActions: [],
-        toolsUsed: [],
-        visualGuide: null,
-      };
+      return buildSystemFallbackReply(violation.reply, 'kstn-security-guard');
     }
 
     const config = await this.systemConfigService?.getConfig?.().catch(() => null);
     if (config?.assistantConfig?.enabled === false) {
-      const disabledMsg = {
-        content:
-          'Trợ lý ảo hiện đang tạm thời tắt theo cấu hình hệ thống. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
-        model: 'kstn-system',
-        provider: 'local-fallback' as const,
-        suggestedActions: [],
-        toolsUsed: [],
-        visualGuide: null,
-      };
+      const disabledMsg = buildSystemFallbackReply(
+        'Trợ lý ảo hiện đang tạm thời tắt theo cấu hình hệ thống. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
+        'kstn-system',
+      );
       onDelta?.(disabledMsg.content);
       return disabledMsg;
     }
@@ -364,11 +356,30 @@ export class AiAssistantService {
     const collectedActions: AiSuggestedAction[] = [];
     let resolvedVisualGuide: AiVisualGuide | null = null;
     const permittedHrefs = new Set(filterPermittedGuides(user).map((g) => g.href));
+    const audience: 'STUDENT' | 'STAFF' = user.roleCodes.includes('STUDENT') ? 'STUDENT' : 'STAFF';
+    const isCacheableStatic =
+      this.cacheService?.isStaticCacheableQuery(userMessage, history.length) ?? false;
+
+    if (isCacheableStatic && this.cacheService) {
+      const cached = await this.cacheService.getStaticQaResponse(audience, userMessage);
+      if (cached) {
+        mergePermittedActions(collectedActions, cached.suggestedActions, permittedHrefs);
+        onDelta?.(cached.content);
+        return {
+          ...cached,
+          suggestedActions: collectedActions.slice(0, 3),
+          toolsUsed: Array.from(new Set([...cached.toolsUsed, 'redis_qa_cache'])),
+        };
+      }
+    }
+
     const systemPrompt = buildAssistantSystemPrompt(user, currentPath, config?.assistantConfig);
     const toolDeclarations = this.toolsService.getDeclarations(user);
 
     const llmResult = await this.providerClient.runWithFallback({
+      customInstructions: config?.assistantConfig?.systemInstructions,
       history,
+      modelOverride: config?.assistantConfig?.modelOverride,
       onDelta,
       onToolCall: async (name, args) => {
         toolsUsed.add(name);
@@ -393,6 +404,7 @@ export class AiAssistantService {
         return snapshot.text;
       },
       systemPrompt,
+      temperature: config?.assistantConfig?.temperature,
       tools: toolDeclarations,
       userMessage,
     });
@@ -415,7 +427,7 @@ export class AiAssistantService {
           resolvedVisualGuide = navResult.visualGuide;
         }
       }
-      return {
+      const finalResult = {
         content: safeContent,
         model: llmResult.model,
         provider: llmResult.provider,
@@ -423,6 +435,10 @@ export class AiAssistantService {
         toolsUsed: Array.from(toolsUsed),
         visualGuide: resolvedVisualGuide,
       };
+      if (isCacheableStatic && this.cacheService) {
+        void this.cacheService.setStaticQaResponse(audience, userMessage, finalResult);
+      }
+      return finalResult;
     }
 
     const fallbackAns = await this.fallbackService.answer(user, userMessage);
@@ -464,10 +480,6 @@ export class AiAssistantService {
       toolsUsed.add('search_knowledge_base');
     }
 
-    const compactKb = kbHits.slice(0, 2).map((hit) => ({
-      heading: hit.heading,
-      text: hit.excerpt.length > 350 ? `${hit.excerpt.slice(0, 350)}...` : hit.excerpt,
-    }));
     const guideData = guideRes.data as {
       allowedEvidenceExtensions?: string;
       contactEmail?: string;
@@ -475,16 +487,13 @@ export class AiAssistantService {
     };
 
     return {
-      text: JSON.stringify({
-        guides: navData.hasExactMatch ? (navData.guides ?? []).slice(0, 2) : [],
-        knowledge: compactKb,
-        rules: {
-          allowedFiles: guideData.allowedEvidenceExtensions,
-          contactEmail: guideData.contactEmail,
-          maxFileMb: guideData.maxEvidenceFileSizeMb,
-        },
-        status: statusRes.data,
-      }).slice(0, 1400),
+      text: buildCompactSnapshotText({
+        guides: navData.guides ?? [],
+        hasExactGuideMatch: Boolean(navData.hasExactMatch),
+        kbHits,
+        rules: guideData,
+        statusData: statusRes.data,
+      }),
       visualGuide: navData.hasExactMatch ? (navRes.visualGuide ?? null) : null,
     };
   }

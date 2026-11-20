@@ -61,12 +61,32 @@ type SafeConfigResponse = Record<string, unknown> & {
 @Injectable()
 export class SystemConfigService {
   private readonly logger = new Logger(SystemConfigService.name);
+  private readonly updateListeners = new Set<() => void>();
 
   constructor(
     @InjectModel(SystemConfigEntity.name)
     private readonly configModel: Model<SystemConfigDocument>,
     private readonly minioStorageService: MinioStorageService,
   ) {}
+
+  registerUpdateListener(listener: () => void): () => void {
+    this.updateListeners.add(listener);
+    return () => {
+      this.updateListeners.delete(listener);
+    };
+  }
+
+  private notifyUpdateListeners(): void {
+    for (const listener of this.updateListeners) {
+      try {
+        listener();
+      } catch (error) {
+        this.logger.warn(
+          `Config update listener failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
 
   /**
    * Retrieves the current system configuration.
@@ -126,11 +146,13 @@ export class SystemConfigService {
     let config = await this.configModel.findOne().exec();
     if (!config) {
       config = await this.configModel.create(cleanedUpdate);
+      this.notifyUpdateListeners();
       return config;
     }
 
     Object.assign(config, cleanedUpdate);
     await config.save();
+    this.notifyUpdateListeners();
     return config;
   }
 

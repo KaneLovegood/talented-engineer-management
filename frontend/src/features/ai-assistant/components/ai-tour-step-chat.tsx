@@ -81,11 +81,12 @@ export function AiTourStepChat({
     }
 
     const rawQuestion = stepQuestion.trim();
+    const stepContext = `Bước ${step.stepNumber}/${activeTour.steps.length} "${step.title}" (${step.hotspotLabel}) trong "${activeTour.title}". Mô tả bước này: ${step.description}`;
     const prompt =
       retry?.prompt ??
       (rawQuestion
-        ? `Giải thích chi tiết bước "${step.title}" (${step.hotspotLabel}) trong hướng dẫn "${activeTour.title}": ${rawQuestion}`
-        : `Hướng dẫn chi tiết bước "${step.title}" (${step.hotspotLabel}) trong "${activeTour.title}"`);
+        ? `Về ${stepContext} Câu hỏi: ${rawQuestion}`
+        : `Giải thích chi tiết cách làm đúng ở ${stepContext}`);
     const displayText =
       retry?.displayText ?? (rawQuestion || `Giải thích chi tiết bước "${step.title}"`);
     const clientMessageId = retry?.clientMessageId ?? crypto.randomUUID();

@@ -12,9 +12,11 @@ import { SystemConfigModule } from '../system-config/system-config.module';
 import { AiAgentToolsService } from './ai-agent-tools.service';
 import { AiAssistantController } from './ai-assistant.controller';
 import { AiAssistantService } from './ai-assistant.service';
+import { AiCacheService } from './ai-cache.service';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
 import { AiLocalFallbackService } from './ai-local-fallback.service';
 import { AiProviderClient } from './ai-provider.client';
+import { AiWarmupService } from './ai-warmup.service';
 import { AiChatMessageEntity, AiChatMessageSchema } from './schemas/ai-chat-message.schema';
 
 @Module({
@@ -31,11 +33,13 @@ import { AiChatMessageEntity, AiChatMessageSchema } from './schemas/ai-chat-mess
     MongooseModule.forFeature([{ name: AiChatMessageEntity.name, schema: AiChatMessageSchema }]),
   ],
   providers: [
+    AiCacheService,
     AiKnowledgeBaseService,
     AiAgentToolsService,
     AiProviderClient,
     AiLocalFallbackService,
     AiAssistantService,
+    AiWarmupService,
   ],
 })
 export class AiAssistantModule {}
