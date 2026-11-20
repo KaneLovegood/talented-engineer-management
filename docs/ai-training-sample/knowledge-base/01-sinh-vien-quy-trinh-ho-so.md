@@ -1,86 +1,99 @@
-# Cẩm nang sử dụng hệ thống KSTN dành cho Sinh viên
+# Cẩm nang toàn diện sử dụng Hệ thống Quản lý Kỹ sư Tài năng (KSTN) dành cho Sinh viên
 
-## 1. Đăng ký tài khoản và đăng nhập sinh viên
+## 1. Đăng ký tài khoản, Đăng nhập và Khôi phục mật khẩu
 
-### Quy tắc đăng ký bằng tài khoản sinh viên IUH
+### Quy tắc đăng ký tài khoản sinh viên IUH
 
-- Sinh viên đăng ký tài khoản tại trang **Đăng ký sinh viên** bằng **Mã số sinh viên (MSSV)** và **Họ và tên**.
-- Hệ thống sẽ tự động cấp email sinh viên theo đúng định dạng chuẩn của trường và gửi mã xác thực OTP về email để kích hoạt tài khoản.
-- Nếu quên mật khẩu, bạn chọn **Quên mật khẩu** ngay ở màn hình đăng nhập để nhận mã OTP khôi phục.
+- Sinh viên đăng ký tài khoản mới tại màn hình **Đăng ký sinh viên** bằng **Mã số sinh viên (MSSV)** và **Họ và tên** đầy đủ.
+- Hệ thống tự động tạo địa chỉ email sinh viên theo định dạng chuẩn của Trường Đại học Công nghiệp TP.HCM (IUH) và gửi **mã xác thực OTP** về email để kích hoạt tài khoản.
+- Sau khi xác thực OTP thành công, sinh viên đăng nhập bằng email sinh viên và mật khẩu đã tạo.
+- Nếu quên mật khẩu, chọn **Quên mật khẩu** ngay tại màn hình đăng nhập, nhập email để nhận mã OTP và đặt lại mật khẩu mới.
 
-### Các chức năng chính dành cho Sinh viên
+### Các mục chức năng chính trên thanh điều hướng Sinh viên
 
-- **Cổng sinh viên:** Xem nhanh các đợt xét tuyển đang mở phù hợp với ngành/khóa của bạn, hồ sơ gần đây và thông tin lớp KSTN.
-- **Đợt xét tuyển:** Xem danh sách các đợt đang nhận hồ sơ, thời hạn nộp, chỉ tiêu, bộ tiêu chí đánh giá và bấm đăng ký dự tuyển.
-- **Hồ sơ xét tuyển:** Tạo bản nháp, nộp hồ sơ chính thức, theo dõi tiến độ xét duyệt và bổ sung minh chứng khi giảng viên yêu cầu.
-- **Thành tích cá nhân:** Quản lý kho thành tích để đính kèm nhanh vào hồ sơ khi nộp xét tuyển.
-- **Lớp của tôi:** Xem thông tin lớp KSTN và danh sách bạn cùng lớp sau khi trúng tuyển và được công bố lớp.
+- **Cổng sinh viên:** Màn hình tổng quan hiển thị nhanh các đợt xét tuyển đang mở phù hợp với ngành/khóa, tiến độ hồ sơ gần nhất, thông tin lớp KSTN (khi đã công bố) và thông báo mới.
+- **Đợt xét tuyển:** Danh sách các đợt tuyển sinh, xét chuyển tiếp, xét hoàn thành hoặc tuyển bổ sung đang mở nhận hồ sơ.
+- **Hồ sơ xét tuyển:** Quản lý toàn bộ hồ sơ bản nháp, hồ sơ đã nộp, theo dõi điểm thẩm định, đọc nhận xét giảng viên và bổ sung minh chứng.
+- **Thành tích cá nhân:** Kho lưu trữ tối đa 20 thành tích cá nhân (chứng chỉ ngoại ngữ, giải thưởng, nghiên cứu khoa học...) để gắn nhanh khi nộp hồ sơ.
+- **Lớp của tôi:** Xem thông tin chương trình, mã lớp KSTN chính thức và danh sách thành viên cùng lớp sau khi được xếp lớp và công bố.
+- **Tùy chỉnh giao diện:** Đổi chế độ Sáng/Tối, bảng màu chủ đạo và cỡ chữ hiển thị theo sở thích cá nhân.
 
 ---
 
 ## 2. Quản lý Kho thành tích cá nhân
 
-### Giới hạn kho thành tích
+### Khai báo và giới hạn kho thành tích
 
-- Mỗi sinh viên được lưu trữ tối đa **20 thành tích** trong kho cá nhân.
-- Bạn có thể khai báo chứng chỉ ngoại ngữ, giải thưởng học thuật, hoạt động nghiên cứu khoa học (NCKH) hoặc các loại thành tích khác theo danh mục của hệ thống.
-- Nếu bạn xóa một mục trong kho thành tích, dữ liệu và minh chứng đã gắn vào các hồ sơ nộp trước đó vẫn được giữ nguyên.
+- Mỗi sinh viên được lưu trữ tối đa **20 mục thành tích** trong **Kho thành tích cá nhân**.
+- Để khai báo mới: vào mục **Thành tích cá nhân** ở menu bên trái → nhấn nút **Khai báo thành tích** → nhập tên thành tích, phân loại (chứng chỉ ngoại ngữ, giải thưởng học thuật, hoạt động NCKH, học bổng/thành tích khác), đơn vị cấp, ngày cấp và tải tệp minh chứng → bấm **Lưu**.
+- Sinh viên có thể chỉnh sửa hoặc xóa các thành tích trong kho khi cần dọn chỗ (khi đạt giới hạn 20 mục).
+- **Lưu ý quan trọng:** Việc xóa một mục khỏi kho thành tích cá nhân **không làm mất** dữ liệu hay tệp minh chứng của mục đó trong những hồ sơ xét tuyển bạn đã nộp trước đó, vì hệ thống sao lưu độc lập theo từng hồ sơ.
 
-### Quy định tệp minh chứng
+### Quy định tệp minh chứng đính kèm
 
-- Định dạng tệp được phép tải lên mặc định: **PDF, PNG, JPG, JPEG**.
-- Dung lượng tối đa mặc định: **10 MB mỗi tệp** (có thể thay đổi tùy theo cấu hình của nhà trường).
-- Tệp tải lên phải là tệp đúng định dạng gốc (không tự đổi đuôi tệp từ Word/tệp khác sang PDF hoặc ảnh).
+- Định dạng tệp mặc định được chấp nhận: **PDF, PNG, JPG, JPEG**.
+- Dung lượng tối đa mặc định: **10 MB mỗi tệp** (nhà trường có thể điều chỉnh giới hạn này trong cấu hình hệ thống).
+- Hệ thống kiểm tra chữ ký định dạng gốc của tệp: không tự ý đổi đuôi từ tệp Word/PowerPoint sang `.pdf` hay `.jpg`, mà phải xuất đúng chuẩn PDF hoặc chụp/scan ảnh rõ nét, đủ trang, không bị mờ hoặc cắt chữ.
 
 ---
 
 ## 3. Quy trình nộp hồ sơ xét tuyển KSTN
 
-### Bước 1: Chọn đợt xét tuyển phù hợp
+### Bước 1: Xem và chọn Đợt xét tuyển phù hợp
 
-- Mở mục **Đợt xét tuyển** trên thanh điều hướng bên trái (hoặc thanh bên dưới nếu dùng điện thoại).
-- Hệ thống chỉ hiển thị các đợt đang mở nhận hồ sơ phù hợp với ngành và khóa tuyển sinh của bạn (hoặc chương trình bạn đang theo học đối với đợt xét chuyển tiếp/hoàn thành).
-- Hãy lưu ý hạn chót nộp hồ sơ và xem đợt có đang tạm dừng nhận hồ sơ hay không.
+- Mở mục **Đợt xét tuyển** từ thanh điều hướng bên trái (hoặc thanh điều hướng phía dưới trên điện thoại).
+- Hệ thống tự động lọc và chỉ hiển thị những đợt đang mở nhận hồ sơ phù hợp với **Ngành** và **Khóa tuyển sinh** của bạn (đối với đợt tuyển đầu vào/tuyển bổ sung) hoặc đúng **Chương trình KSTN bạn đang theo học** (đối với đợt xét chuyển tiếp/xét hoàn thành).
+- Kiểm tra kỹ: **Loại đợt**, **thời gian bắt đầu – hạn chót nộp hồ sơ**, **chỉ tiêu** và **bộ tiêu chí đánh giá**.
+- Nếu đợt đang gắn nhãn **Tạm dừng nhận hồ sơ**, bạn tạm thời chưa thể gửi hồ sơ mới cho đến khi giảng viên mở lại tiếp nhận.
 
-### Bước 2: Lưu nháp và khai báo tiêu chí
+### Bước 2: Lưu nháp và khai báo tiêu chí đánh giá
 
-- Nhấn vào đợt muốn đăng ký, điền thông tin hồ sơ và chọn hoặc khai báo thành tích minh chứng cho từng tiêu chí.
-- Bạn có thể bấm **Lưu nháp** nhiều lần để hoàn thiện dần. Việc sửa bản nháp sau khi đã nộp không làm ảnh hưởng đến hồ sơ đang chờ thầy cô chấm.
+- Nhấn nút **Nộp hồ sơ** tại đợt muốn đăng ký để mở biểu mẫu khai báo.
+- Với từng tiêu chí trong bộ tiêu chí của đợt (ví dụ: GPA, điểm rèn luyện, chứng chỉ ngoại ngữ, giải thưởng học thuật, NCKH):
+  - Bạn có thể **chọn gắn trực tiếp thành tích có sẵn từ Kho thành tích cá nhân** nếu tương thích với tiêu chí.
+  - Hoặc **khai báo trực tiếp thành tích mới kèm minh chứng riêng** cho tiêu chí đó ngay trong biểu mẫu hồ sơ.
+- Bạn có thể nhấn **Lưu nháp** nhiều lần để lưu tiến độ và quay lại bổ sung sau. Bản nháp chưa gửi sẽ không hiển thị cho giảng viên chấm điểm.
 
-### Bước 3: Nộp hồ sơ chính thức
+### Bước 3: Kiểm tra và nộp hồ sơ chính thức
 
-- Rà soát đầy đủ các tiêu chí bắt buộc, đảm bảo ảnh chụp hoặc tệp PDF minh chứng rõ nét, không mờ hay thiếu trang.
-- Nhấn **Nộp hồ sơ** để chuyển hồ sơ sang trạng thái **Đang chờ xét duyệt**.
-
----
-
-## 4. Trạng thái hồ sơ và cách xử lý khi Yêu cầu bổ sung
-
-### Ý nghĩa các trạng thái hồ sơ
-
-- **Bản nháp:** Đã lưu tạm trên hệ thống, chưa gửi đi xét duyệt.
-- **Đang chờ xét duyệt:** Hồ sơ đã nộp thành công và đang chờ giảng viên phụ trách kiểm tra, chấm điểm.
-- **Yêu cầu bổ sung minh chứng:** Giảng viên phát hiện minh chứng hoặc thông tin ở một số tiêu chí chưa rõ/chưa đạt và yêu cầu bạn bổ sung lại.
-- **Đạt duyệt / Trúng tuyển:** Hồ sơ đạt điều kiện và được phê duyệt trong đợt xét tuyển.
-- **Không đạt / Từ chối:** Hồ sơ chưa đáp ứng đủ điều kiện xét duyệt của đợt.
-
-### Cách bổ sung và nộp lại hồ sơ
-
-1. Vào mục **Hồ sơ xét tuyển** (hoặc nhấn thẳng vào thông báo yêu cầu bổ sung ở biểu tượng cái chuông).
-2. Mở chi tiết hồ sơ, xem kỹ các tiêu chí được đánh dấu **Yêu cầu bổ sung** cùng lời nhận xét góp ý của giảng viên.
-3. Tải lên tệp minh chứng mới rõ ràng hơn hoặc chỉnh sửa lại thông tin theo đúng góp ý.
-4. Nhấn **Nộp lại** trước thời hạn quy định để giảng viên ưu tiên kiểm tra lại hồ sơ của bạn.
+- Rà soát đầy đủ các tiêu chí bắt buộc, kiểm tra lại số điểm nhập và độ rõ nét của mọi tệp minh chứng đã tải lên.
+- Nhấn **Nộp hồ sơ** để gửi chính thức. Hồ sơ chuyển sang trạng thái **Đang chờ xét duyệt** và gửi thông báo tới giảng viên phụ trách.
 
 ---
 
-## 5. Xem lớp KSTN và nhắn tin cho Giảng viên phụ trách
+## 4. Trạng thái hồ sơ và Cách xử lý khi Yêu cầu bổ sung minh chứng
 
-### Điều kiện xem lớp KSTN
+### Ý nghĩa đầy đủ các trạng thái hồ sơ sinh viên
 
-- Sinh viên sẽ xem được thông tin lớp ở mục **Lớp của tôi** sau khi trúng tuyển, được xếp vào lớp và giảng viên điều phối bấm **Công bố lớp**.
+- **Bản nháp:** Hồ sơ mới lưu tạm trên tài khoản sinh viên, chưa nộp để xét duyệt.
+- **Đang chờ xét duyệt:** Hồ sơ đã nộp thành công, đang chờ giảng viên/điều phối viên thẩm định minh chứng và chấm điểm.
+- **Yêu cầu bổ sung minh chứng:** Giảng viên kiểm tra thấy một hoặc nhiều tiêu chí bị thiếu minh chứng, ảnh mờ, sai loại giấy tờ hoặc cần làm rõ thông tin và gửi yêu cầu sửa lại.
+- **Đạt duyệt / Trúng tuyển:** Hồ sơ đạt yêu cầu chấm duyệt và được phê duyệt trúng tuyển trong đợt.
+- **Đủ điều kiện chuyển tiếp:** Dành cho đợt xét chuyển tiếp — sinh viên đủ điều kiện tiếp tục theo học chương trình KSTN.
+- **Đã xếp lớp:** Sinh viên đã trúng tuyển và được điều phối viên phân vào lớp KSTN cụ thể.
+- **Đã hoàn thành:** Dành cho đợt xét hoàn thành/tốt nghiệp — sinh viên được công nhận hoàn thành chương trình KSTN.
+- **Không đạt / Từ chối:** Hồ sơ không đạt điều kiện xét duyệt của đợt (có ghi rõ lý do quyết định).
 
-### Nhắn tin trực tiếp với Giảng viên điều phối
+### Quy trình bổ sung minh chứng và Nộp lại hồ sơ
 
-- Sinh viên đang theo học chương trình KSTN có thể nhắn tin 1–1 với giảng viên điều phối được phân công phụ trách chương trình của mình.
-- Mở biểu tượng **Liên hệ / Tin nhắn** ở thanh tiện ích bên phải để chọn giảng viên phụ trách và gửi câu hỏi.
-- Nếu bạn chưa nhập học chính thức vào chương trình hoặc chương trình chưa phân công người phụ trách, bạn có thể liên hệ email văn phòng Khoa trong mục **Hướng dẫn (?)**.
+1. Mở mục **Hồ sơ xét tuyển** (hoặc nhấn trực tiếp vào thông báo ở biểu tượng cái chuông trên góc phải màn hình).
+2. Mở chi tiết hồ sơ đang có trạng thái **Yêu cầu bổ sung** và bấm **Chỉnh sửa hồ sơ**.
+3. Đọc kỹ **nhận xét chi tiết của giảng viên** tại từng tiêu chí được đánh dấu cần bổ sung.
+4. Cập nhật lại thông tin khai báo hoặc tải tệp minh chứng mới rõ nét, đúng chuẩn theo đúng yêu cầu.
+5. Nhấn **Nộp lại hồ sơ** trước thời hạn quy định. Hệ thống tự động đánh dấu nhãn **Nộp lại** trên các tiêu chí vừa cập nhật để giảng viên dễ dàng kiểm tra lại.
+6. _Lưu ý:_ Trong khi bạn đang lưu nháp chỉnh sửa mà chưa nhấn **Nộp lại**, dữ liệu bản đang chấm của giảng viên không bị thay đổi.
+
+---
+
+## 5. Xem Lớp KSTN, Danh sách bạn cùng lớp và Liên hệ Giảng viên
+
+### Xem lớp KSTN của tôi
+
+- Sau khi kết quả trúng tuyển được công bố, điều phối viên sẽ xếp sinh viên vào các lớp KSTN tương ứng và bấm **Công bố danh sách lớp**.
+- Khi lớp đã được công bố, sinh viên mở mục **Lớp của tôi** ở menu bên trái để xem: tên chương trình KSTN, mã lớp, sĩ số và nhấn xem **Danh sách thành viên** cùng lớp.
+
+### Nhắn tin 1–1 với Giảng viên điều phối phụ trách
+
+- Sinh viên đã nhập học/đang theo học chương trình KSTN có thể trao đổi trực tiếp 1–1 với **Điều phối viên KSTN** phụ trách chương trình của mình.
+- Cách mở: nhấn biểu tượng **Tin nhắn / Liên hệ** trên thanh tiện ích bên phải màn hình → chọn tên giảng viên phụ trách → gửi tin nhắn thời gian thực.
+- Trường hợp sinh viên đang trong giai đoạn dự tuyển (chưa chính thức nhập học chương trình) hoặc chương trình chưa gán người phụ trách, sinh viên có thể hỏi **Trợ lý ảo** hoặc xem thông tin email/số điện thoại/nhóm Zalo văn phòng Khoa tại nút **Hướng dẫn (?)** trên thanh tiêu đề.

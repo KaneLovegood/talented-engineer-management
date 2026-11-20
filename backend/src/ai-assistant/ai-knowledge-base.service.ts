@@ -2,11 +2,18 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import type { AuthUser } from '../auth/auth.types';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { AiCacheService } from './ai-cache.service';
 import { sanitizeUntrustedText } from './ai-security-guard';
 
 export interface KnowledgeChunk {
@@ -25,7 +32,7 @@ export interface KnowledgeSearchHit {
 }
 
 const SAFE_MD_FILE_PATTERN = /^[a-zA-Z0-9._-]+\.md$/;
-const CACHE_TTL_MS = 15_000;
+const L1_CACHE_TTL_MS = 300_000;
 
 const STOP_WORDS = new Set([
   'la',
@@ -76,7 +83,12 @@ function inferAudienceFromFilename(filename: string): 'STUDENT' | 'STAFF' | 'BOT
   if (lower.includes('sinh-vien') || lower.includes('student')) {
     return 'STUDENT';
   }
-  if (lower.includes('giang-vien') || lower.includes('staff') || lower.includes('can-bo')) {
+  if (
+    lower.includes('giang-vien') ||
+    lower.includes('staff') ||
+    lower.includes('can-bo') ||
+    lower.includes('quan-tri')
+  ) {
     return 'STAFF';
   }
   return 'BOTH';
@@ -107,6 +119,7 @@ function splitMarkdownIntoChunks(
   const lines = markdown.split(/\r?\n/);
   const chunks: KnowledgeChunk[] = [];
   let currentGroupAudience = fileAudience;
+  let currentSectionHeading = '';
   let currentHeading = source;
   let buffer: string[] = [];
 
@@ -130,8 +143,9 @@ function splitMarkdownIntoChunks(
     const h2 = /^##\s+(.+)$/.exec(line);
     if (h2) {
       flush();
-      currentHeading = h2[1].trim();
-      currentGroupAudience = inferSectionAudience(fileAudience, currentHeading);
+      currentSectionHeading = h2[1].trim();
+      currentHeading = currentSectionHeading;
+      currentGroupAudience = inferSectionAudience(fileAudience, currentSectionHeading);
       buffer = [];
       continue;
     }
@@ -139,7 +153,10 @@ function splitMarkdownIntoChunks(
     const h3 = /^###\s+(.+)$/.exec(line);
     if (h3) {
       flush();
-      currentHeading = h3[1].trim();
+      const subHeading = h3[1].trim();
+      currentHeading = currentSectionHeading
+        ? `${currentSectionHeading} — ${subHeading}`
+        : subHeading;
       buffer = [];
       continue;
     }
@@ -152,15 +169,42 @@ function splitMarkdownIntoChunks(
 }
 
 @Injectable()
-export class AiKnowledgeBaseService {
+export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AiKnowledgeBaseService.name);
   private cachedChunks: KnowledgeChunk[] = [];
   private cacheLoadedAt = 0;
+  private cachedVersion = 0;
+  private unsubscribeConfigListener: (() => void) | null = null;
 
   constructor(
     private readonly configService: ConfigService,
     private readonly systemConfigService: SystemConfigService,
+    @Optional() private readonly cacheService?: AiCacheService,
   ) {}
+
+  onModuleInit(): void {
+    this.unsubscribeConfigListener =
+      this.systemConfigService.registerUpdateListener?.(() => {
+        void this.invalidate();
+      }) ?? null;
+  }
+
+  onModuleDestroy(): void {
+    this.unsubscribeConfigListener?.();
+    this.unsubscribeConfigListener = null;
+  }
+
+  async warmup(): Promise<number> {
+    const chunks = await this.loadAllChunks(true);
+    return chunks.length;
+  }
+
+  async invalidate(): Promise<void> {
+    this.cachedChunks = [];
+    this.cacheLoadedAt = 0;
+    this.cachedVersion = 0;
+    await this.cacheService?.invalidateAll();
+  }
 
   async search(user: AuthUser, query: string, maxResults = 3): Promise<KnowledgeSearchHit[]> {
     const trimmed = query.trim();
@@ -178,6 +222,7 @@ export class AiKnowledgeBaseService {
       return [];
     }
 
+    const minScore = tokens.length >= 3 ? 3 : 2;
     const normalizedQuery = normalizeText(trimmed);
     const scored = chunks
       .filter((chunk) => this.isChunkAllowed(chunk.audience, isStudent))
@@ -185,12 +230,12 @@ export class AiKnowledgeBaseService {
         chunk,
         score: this.scoreChunk(chunk, normalizedQuery, tokens),
       }))
-      .filter((item) => item.score > 0)
+      .filter((item) => item.score >= minScore)
       .sort((a, b) => b.score - a.score)
       .slice(0, maxResults);
 
     return scored.map(({ chunk, score }) => ({
-      excerpt: chunk.content.length > 900 ? `${chunk.content.slice(0, 900)}...` : chunk.content,
+      excerpt: chunk.content.length > 1200 ? `${chunk.content.slice(0, 1200)}...` : chunk.content,
       heading: chunk.heading,
       score,
       source: chunk.source,
@@ -211,7 +256,16 @@ export class AiKnowledgeBaseService {
     let score = 0;
 
     if (normalizedQuery.length >= 4 && normalizedHeading.includes(normalizedQuery)) {
-      score += 8;
+      score += 10;
+    }
+
+    for (let i = 0; i < tokens.length - 1; i++) {
+      const bigram = `${tokens[i]} ${tokens[i + 1]}`;
+      if (normalizedHeading.includes(bigram)) {
+        score += 5;
+      } else if (chunk.normalizedSearchText.includes(bigram)) {
+        score += 2;
+      }
     }
 
     for (const token of tokens) {
@@ -225,16 +279,39 @@ export class AiKnowledgeBaseService {
     return score;
   }
 
-  private async loadAllChunks(): Promise<KnowledgeChunk[]> {
+  private async loadAllChunks(forceRefresh = false): Promise<KnowledgeChunk[]> {
     const now = Date.now();
-    if (this.cachedChunks.length > 0 && now - this.cacheLoadedAt < CACHE_TTL_MS) {
+    const currentVersion = (await this.cacheService?.getVersion()) ?? 1;
+    if (
+      !forceRefresh &&
+      this.cachedChunks.length > 0 &&
+      this.cachedVersion === currentVersion &&
+      now - this.cacheLoadedAt < L1_CACHE_TTL_MS
+    ) {
       return this.cachedChunks;
     }
 
-    const fileChunks = await this.loadFileChunks();
-    const configChunks = await this.loadSystemConfigChunks();
-    this.cachedChunks = [...configChunks, ...fileChunks];
+    if (!forceRefresh && this.cacheService) {
+      const redisChunks = await this.cacheService.getKnowledgeChunks();
+      if (redisChunks && redisChunks.length > 0) {
+        this.cachedChunks = redisChunks;
+        this.cacheLoadedAt = now;
+        this.cachedVersion = currentVersion;
+        return this.cachedChunks;
+      }
+    }
+
+    const [fileChunks, configChunks] = await Promise.all([
+      this.loadFileChunks(),
+      this.loadSystemConfigChunks(),
+    ]);
+    const combined = [...configChunks, ...fileChunks];
+    this.cachedChunks = combined;
     this.cacheLoadedAt = now;
+    this.cachedVersion = currentVersion;
+    if (combined.length > 0) {
+      await this.cacheService?.setKnowledgeChunks(combined);
+    }
     return this.cachedChunks;
   }
 

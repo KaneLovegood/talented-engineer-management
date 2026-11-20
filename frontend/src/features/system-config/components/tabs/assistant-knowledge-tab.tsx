@@ -1,12 +1,15 @@
 'use client';
 
-import { BookOpen, Edit2, Eye, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Edit2, Eye, Plus, Sparkles, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
-import type { AssistantKnowledgeDocument } from '../../types/system-config.types';
+import {
+  type AssistantKnowledgeDocument,
+  DEFAULT_SYSTEM_CONFIG,
+} from '../../types/system-config.types';
 import { MarkdownViewer } from '../markdown-viewer';
 
 interface AssistantKnowledgeTabProps {
@@ -77,6 +80,16 @@ export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKno
     setIsCreating(true);
   };
 
+  const defaultDocs = DEFAULT_SYSTEM_CONFIG.assistantConfig?.knowledgeDocuments ?? [];
+  const missingDefaultDocs = defaultDocs.filter((def) => !documents.some((d) => d.id === def.id));
+
+  const handleLoadFullTrainingPack = () => {
+    const defaultById = new Map(defaultDocs.map((d) => [d.id, d]));
+    const updatedExisting = documents.map((d) => defaultById.get(d.id) ?? d);
+    const merged = [...updatedExisting, ...missingDefaultDocs];
+    onChange(merged);
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner and Actions */}
@@ -92,10 +105,24 @@ export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKno
           </p>
         </div>
 
-        <Button type="button" variant="default" size="sm" shape="pill" onClick={startCreate}>
-          <Plus className="mr-1.5 size-4" />
-          Thêm tài liệu tri thức
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="drive-outline"
+            size="sm"
+            shape="pill"
+            onClick={handleLoadFullTrainingPack}
+          >
+            <Sparkles className="mr-1.5 size-3.5" />
+            {missingDefaultDocs.length > 0
+              ? `Nạp bộ tài liệu chuẩn (+${missingDefaultDocs.length})`
+              : 'Đồng bộ bộ tài liệu chuẩn'}
+          </Button>
+          <Button type="button" variant="default" size="sm" shape="pill" onClick={startCreate}>
+            <Plus className="mr-1.5 size-4" />
+            Thêm tài liệu tri thức
+          </Button>
+        </div>
       </div>
 
       {/* Editor Modal / Drawer */}

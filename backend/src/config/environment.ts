@@ -120,6 +120,7 @@ export function validateEnvironment(environment: Environment): Record<string, un
     : environment.MINIO_ROOT_PASSWORD?.trim() || undefined;
   const aiProvider = parseAiProvider(environment.AI_PROVIDER);
   const aiRequestTimeoutMs = parsePositiveInteger(environment, 'AI_REQUEST_TIMEOUT_MS', 25_000);
+  const ollamaNumThread = parsePositiveInteger(environment, 'OLLAMA_NUM_THREAD', 2);
 
   return {
     ...environment,
@@ -154,7 +155,9 @@ export function validateEnvironment(environment: Environment): Record<string, un
     OPENROUTER_API_KEY: environment.OPENROUTER_API_KEY?.trim() || undefined,
     OLLAMA_BASE_URL: environment.OLLAMA_BASE_URL?.trim() || undefined,
     OLLAMA_MODEL: environment.OLLAMA_MODEL?.trim() || 'qwen2.5:7b',
+    OLLAMA_NUM_THREAD: ollamaNumThread,
     AI_KNOWLEDGE_DIR: environment.AI_KNOWLEDGE_DIR?.trim() || undefined,
     AI_REQUEST_TIMEOUT_MS: aiRequestTimeoutMs,
+    AI_WARMUP_ENABLED: environment.AI_WARMUP_ENABLED?.trim() || 'true',
   };
 }
