@@ -1,13 +1,15 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 
 import { ADMIN_ROLE_CODES } from '../../auth/admin-roles.constants';
 import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import { CLOSED_UNSUBMITTED_DECISION_REASONS } from '../../cycles/cycle-type';
+import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
   attrSortValueOf,
+  compareScoreSortValues,
   compareSortValues,
   CRITERION_REVIEW_STATUSES,
   DECIDED_APPLICATION_STATUSES,
@@ -15,6 +17,7 @@ import {
   encodePageCursor,
   escapeRegExp,
   normalizeCriterionCode,
+  sliceAndHydratePage,
 } from '../lib/reviewer-paging';
 import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import { ReviewerScopeService } from './reviewer-scope.service';
@@ -279,58 +282,57 @@ export class ReviewerListQueryService {
             id,
             sortValue: state.score,
           }));
-      const sorted = scored.sort((a, b) => compareSortValues(a, b, order));
+      const compareFn = isAttrSort ? compareSortValues : compareScoreSortValues;
+      const sorted = scored.sort((a, b) => compareFn(a, b, order));
       let start = 0;
       if (query.cursor) {
         const decoded = decodePageCursor(query.cursor);
         if (decoded) {
-          if (isAttrSort) {
-            const cursorEntry = { id: decoded.id, sortValue: decoded.v };
-            const found = sorted.findIndex(
-              (candidate) => compareSortValues(candidate, cursorEntry, order) > 0,
-            );
-            start = found === -1 ? sorted.length : found;
-          } else {
-            const cursorScore = Number(decoded.v);
-            if (!Number.isNaN(cursorScore)) {
-              const found = sorted.findIndex((candidate) => {
-                const candidateScore = Number((candidate as { sortValue: unknown }).sortValue);
-                const compared =
-                  (order === 'asc' ? candidateScore - cursorScore : cursorScore - candidateScore) ||
-                  (order === 'asc'
-                    ? candidate.id.localeCompare(decoded.id)
-                    : decoded.id.localeCompare(candidate.id));
-                return compared > 0;
-              });
-              start = found === -1 ? sorted.length : found;
-            }
-          }
+          const cursorEntry = { id: decoded.id, sortValue: decoded.v };
+          const found = sorted.findIndex(
+            (candidate) => compareFn(candidate, cursorEntry, order) > 0,
+          );
+          start = found === -1 ? sorted.length : found;
         }
       }
-      const total = sorted.length;
-      const window = paginated ? sorted.slice(start, start + limit + 1) : sorted.slice(start);
-      const hasMore = paginated && window.length > limit;
-      const pageSlice = hasMore ? window.slice(0, limit) : window;
-      const pageIds = pageSlice.map((candidate) => candidate.id);
-      const docs =
-        pageIds.length > 0
-          ? await this.applicationModel
-              .find({ _id: { $in: pageIds } })
-              .lean()
-              .exec()
-          : [];
-      const docById = new Map(docs.map((doc: any) => [String(doc._id), doc]));
-      applications = pageIds
-        .map((id: string) => docById.get(String(id)))
-        .filter((doc): doc is Record<string, unknown> => Boolean(doc));
-      if (paginated) {
-        const last = pageSlice.length > 0 ? pageSlice[pageSlice.length - 1] : null;
-        pagination = {
-          hasMore,
-          nextCursor: hasMore && last ? encodePageCursor({ id: last.id, v: last.sortValue }) : null,
-          total,
-        };
+      const paged = await sliceAndHydratePage(this.applicationModel, sorted, {
+        paginated,
+        limit,
+        start,
+      });
+      applications = paged.applications;
+      pagination = paged.pagination;
+    } else if (sortBy === 'totalScore') {
+      // Điểm tổng kết: hồ sơ chưa có điểm hoặc điểm <= 0 luôn xếp cuối ở mọi
+      // hướng sắp xếp (tăng/giảm) để hồ sơ đã có điểm luôn hiển thị trước.
+      const candidates = await this.applicationModel
+        .find(filter)
+        .select({ _id: 1, totalScore: 1 })
+        .lean()
+        .exec();
+      const scored = candidates.map((c: any) => ({
+        id: String(c._id),
+        sortValue: fromDecimal128(c.totalScore),
+      }));
+      const sorted = scored.sort((a, b) => compareScoreSortValues(a, b, order));
+      let start = 0;
+      if (query.cursor) {
+        const decoded = decodePageCursor(query.cursor);
+        if (decoded) {
+          const cursorEntry = { id: decoded.id, sortValue: decoded.v };
+          const found = sorted.findIndex(
+            (candidate) => compareScoreSortValues(candidate, cursorEntry, order) > 0,
+          );
+          start = found === -1 ? sorted.length : found;
+        }
       }
+      const paged = await sliceAndHydratePage(this.applicationModel, sorted, {
+        paginated,
+        limit,
+        start,
+      });
+      applications = paged.applications;
+      pagination = paged.pagination;
     } else if (sortBy === 'name') {
       // Tên sinh viên nằm ở collection users nên sort bằng 1 query nhẹ
       // (_id + studentId) + 1 query users, sort trong memory rồi cắt trang —
@@ -365,80 +367,48 @@ export class ReviewerListQueryService {
         givenOf(nameA).localeCompare(givenOf(nameB), 'vi') ||
         nameA.localeCompare(nameB, 'vi') ||
         idA.localeCompare(idB);
-      const sorted = [...candidates].sort((a: any, b: any) => {
-        const compared = compareCandidateNames(
-          nameByStudent.get(String(a.studentId)) ?? '',
-          nameByStudent.get(String(b.studentId)) ?? '',
-          String(a._id),
-          String(b._id),
-        );
-        return order === 'asc' ? compared : -compared;
-      });
+      const sorted = candidates
+        .map((c: any) => ({
+          id: String(c._id),
+          studentId: String(c.studentId),
+          name: nameByStudent.get(String(c.studentId)) ?? '',
+        }))
+        .sort((a, b) => {
+          const compared = compareCandidateNames(a.name, b.name, a.id, b.id);
+          return order === 'asc' ? compared : -compared;
+        });
       let start = 0;
       if (query.cursor) {
         const decoded = decodePageCursor(query.cursor);
         if (decoded) {
-          const found = sorted.findIndex((c: any) => {
-            const candidateName = nameByStudent.get(String(c.studentId)) ?? '';
-            const compared = compareCandidateNames(
-              candidateName,
-              String(decoded.v),
-              String(c._id),
-              decoded.id,
-            );
+          const found = sorted.findIndex((c) => {
+            const compared = compareCandidateNames(c.name, String(decoded.v), c.id, decoded.id);
             return order === 'asc' ? compared > 0 : compared < 0;
           });
           start = found === -1 ? sorted.length : found;
         }
       }
-      const total = sorted.length;
-      const window = paginated ? sorted.slice(start, start + limit + 1) : sorted.slice(start);
-      const hasMore = paginated && window.length > limit;
-      const pageSlice = hasMore ? window.slice(0, limit) : window;
-      const pageIds = pageSlice.map((c: any) => c._id);
-      const docs =
-        pageIds.length > 0
-          ? await this.applicationModel
-              .find({ _id: { $in: pageIds } })
-              .lean()
-              .exec()
-          : [];
-      const docById = new Map(docs.map((d: any) => [String(d._id), d]));
-      applications = pageIds
-        .map((id: unknown) => docById.get(String(id)))
-        .filter((d): d is Record<string, unknown> => Boolean(d));
-      if (paginated) {
-        const last = pageSlice.length > 0 ? pageSlice[pageSlice.length - 1] : null;
-        pagination = {
-          hasMore,
-          nextCursor:
-            hasMore && last
-              ? encodePageCursor({
-                  id: String((last as any)._id),
-                  v: nameByStudent.get(String((last as any).studentId)) ?? '',
-                })
-              : null,
-          total,
-        };
-      }
+      const paged = await sliceAndHydratePage(this.applicationModel, sorted, {
+        paginated,
+        limit,
+        start,
+        cursorValue: (item) => item.name,
+      });
+      applications = paged.applications;
+      pagination = paged.pagination;
     } else {
-      const sortField =
-        sortBy === 'totalScore' ? 'totalScore' : sortBy === 'status' ? 'status' : 'submittedAt';
+      const sortField = sortBy === 'status' ? 'status' : 'submittedAt';
       const sortSpec: Record<string, 1 | -1> = { [sortField]: dir, _id: dir };
       const pageFilter: Record<string, any> = { ...filter };
       if (query.cursor) {
         const decoded = decodePageCursor(query.cursor);
         if (decoded) {
-          let cursorValue: unknown = decoded.v;
-          if (sortField === 'submittedAt') {
-            cursorValue = decoded.v ? new Date(String(decoded.v)) : null;
-          }
-          if (sortField === 'totalScore') {
-            cursorValue = Types.Decimal128.fromString(String(decoded.v ?? '0'));
-          }
-          if (sortField === 'status') {
-            cursorValue = String(decoded.v ?? '');
-          }
+          const cursorValue =
+            sortField === 'submittedAt'
+              ? decoded.v
+                ? new Date(String(decoded.v))
+                : null
+              : String(decoded.v ?? '');
           const operator = dir === 1 ? '$gt' : '$lt';
           pageFilter.$and = [
             ...(pageFilter.$and ?? []),
@@ -473,9 +443,7 @@ export class ReviewerListQueryService {
               ? rawValue
                 ? new Date(rawValue).toISOString()
                 : null
-              : sortField === 'status'
-                ? String(rawValue ?? '')
-                : Number(rawValue?.toString?.() ?? rawValue ?? 0);
+              : String(rawValue ?? '');
           nextCursor = encodePageCursor({
             id: String((last as any)._id),
             v: value,

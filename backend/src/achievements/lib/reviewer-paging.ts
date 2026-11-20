@@ -127,3 +127,83 @@ export function compareSortValues(
   }
   return order === 'asc' ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id);
 }
+
+/**
+ * So sánh điểm số xét tuyển (toàn số): điểm thiếu hoặc <= 0 luôn xếp cuối
+ * mọi hướng sắp xếp; _id làm khóa phụ theo hướng.
+ */
+export function compareScoreSortValues(
+  a: { id: string; sortValue: unknown },
+  b: { id: string; sortValue: unknown },
+  order: 'asc' | 'desc',
+): number {
+  const aNum = toAttrNumber(a.sortValue);
+  const bNum = toAttrNumber(b.sortValue);
+  const aMissing = aNum === null || aNum <= 0;
+  const bMissing = bNum === null || bNum <= 0;
+  if (aMissing && bMissing) {
+    return order === 'asc' ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id);
+  }
+  if (aMissing) {
+    return 1;
+  }
+  if (bMissing) {
+    return -1;
+  }
+  const diff = (aNum ?? 0) - (bNum ?? 0);
+  if (diff !== 0) {
+    return order === 'asc' ? diff : -diff;
+  }
+  return order === 'asc' ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id);
+}
+
+/**
+ * Cắt lát trang từ danh sách candidate đã sort in-memory và nạp lại full doc
+ * theo _id để trả về controller/client mà không load thừa cả collection.
+ */
+export async function sliceAndHydratePage<T extends { id: string }>(
+  model: { find: (filter: any) => { lean: () => { exec: () => Promise<any[]> } } },
+  sorted: T[],
+  options: {
+    paginated: boolean;
+    limit: number;
+    start: number;
+    cursorValue?: (item: T) => unknown;
+  },
+): Promise<{
+  applications: any[];
+  pagination: { nextCursor: string | null; hasMore: boolean; total: number } | null;
+}> {
+  const { paginated, limit, start, cursorValue } = options;
+  const total = sorted.length;
+  const window = paginated ? sorted.slice(start, start + limit + 1) : sorted.slice(start);
+  const hasMore = paginated && window.length > limit;
+  const pageSlice = hasMore ? window.slice(0, limit) : window;
+  const pageIds = pageSlice.map((item) => item.id);
+  const docs =
+    pageIds.length > 0
+      ? await model
+          .find({ _id: { $in: pageIds } })
+          .lean()
+          .exec()
+      : [];
+  const docById = new Map(docs.map((doc: any) => [String(doc._id), doc]));
+  const applications = pageIds
+    .map((id: string) => docById.get(String(id)))
+    .filter((doc): doc is Record<string, unknown> => Boolean(doc));
+  const last = pageSlice.length > 0 ? pageSlice[pageSlice.length - 1] : null;
+  const pagination = paginated
+    ? {
+        hasMore,
+        nextCursor:
+          hasMore && last
+            ? encodePageCursor({
+                id: last.id,
+                v: cursorValue ? cursorValue(last) : (last as any).sortValue,
+              })
+            : null,
+        total,
+      }
+    : null;
+  return { applications, pagination };
+}

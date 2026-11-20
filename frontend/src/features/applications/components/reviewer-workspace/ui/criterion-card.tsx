@@ -205,6 +205,15 @@ function CriterionScoreDetails({
   detail: any;
   details: any;
 }) {
+  const breakdownList =
+    details ||
+    detail.scoreBreakdown?.find((b: any) => b.criterionCode === criterionCode)?.details ||
+    [];
+
+  if (!breakdownList.length) {
+    return null;
+  }
+
   return (
     <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
       <div className="text-accent flex items-center gap-1.5 text-xs font-bold">
@@ -212,20 +221,25 @@ function CriterionScoreDetails({
         <span>Chi tiết điểm thành phần:</span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        {(
-          details ||
-          detail.scoreBreakdown?.find((b: any) => b.criterionCode === criterionCode)?.details
-        )?.map((d: any, idx: number) => (
-          <div
-            key={idx}
-            className="flex items-center justify-between rounded-lg border border-blue-100 bg-white px-3 py-2 text-xs"
-          >
-            <span className="font-medium text-slate-700">
-              {d.label || d.metricCode}: <strong>{String(d.recognizedValue)}</strong>
-            </span>
-            <span className="text-accent font-mono font-bold">+{d.awardedPoints}đ</span>
-          </div>
-        ))}
+        {breakdownList.map((d: any, idx: number) => {
+          const label = d.label || d.fieldKey || d.metricCode || `Chỉ số ${idx + 1}`;
+          const val =
+            d.recognizedValue !== null && d.recognizedValue !== undefined
+              ? String(d.recognizedValue)
+              : '—';
+          const points = d.awardedPoints ?? d.score ?? 0;
+          return (
+            <div
+              key={idx}
+              className="flex items-center justify-between rounded-lg border border-blue-100 bg-white px-3 py-2 text-xs"
+            >
+              <span className="font-medium text-slate-700">
+                {label}: <strong>{val}</strong>
+              </span>
+              <span className="text-accent font-mono font-bold">+{points}đ</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
