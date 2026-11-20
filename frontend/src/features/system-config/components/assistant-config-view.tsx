@@ -102,9 +102,7 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
               <AssistantRobotIcon className="size-8" />
             </div>
             <div>
-              <h1 className="text-fg text-base font-bold sm:text-lg">
-                Cấu hình & Huấn luyện Trợ lý ảo
-              </h1>
+              <h1 className="text-fg text-base font-bold sm:text-lg">Cấu hình trợ lý ảo</h1>
               <p className="text-fg-muted text-xs">
                 Thiết lập định danh, chỉ đạo hành vi và kho tri thức động để Trợ lý ảo đọc và trả
                 lời chính xác theo thời gian.
