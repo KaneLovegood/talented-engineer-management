@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -16,7 +16,7 @@ import { sanitizeFullName } from '@/features/auth/utils/name-sanitizer.util';
 import { generateStudentEmail } from '@/features/auth/utils/student-email.util';
 import { getApiErrorMessage } from '@/lib/api-error';
 
-import { TurnstileCaptcha } from './turnstile-captcha';
+import { TurnstileCaptcha, type TurnstileCaptchaRef } from './turnstile-captcha';
 
 const schema = z
   .object({
@@ -83,6 +83,7 @@ interface StudentRegistrationFormProps {
 
 export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistrationFormProps = {}) {
   const router = useRouter();
+  const captchaRef = useRef<TurnstileCaptchaRef>(null);
   const [majors, setMajors] = useState<StudentMajor[]>([]);
   const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('');
   const [loadingMajors, setLoadingMajors] = useState(true);
@@ -149,6 +150,12 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
+
+    if (!captchaToken) {
+      setServerError('Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi đăng ký.');
+      return;
+    }
+
     try {
       const sanitizedName = sanitizeFullName(values.fullName);
       const generatedEmail = generateStudentEmail(values.studentCode, sanitizedName);
@@ -159,7 +166,7 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
       const rawCohort = values.cohort.trim().toUpperCase();
       const formattedCohort = rawCohort.startsWith('K') ? rawCohort : `K${rawCohort}`;
       const pending = await registerStudent({
-        captchaToken: captchaToken || undefined,
+        captchaToken,
         cohort: formattedCohort,
         confirmPassword: values.confirmPassword,
         email: generatedEmail,
@@ -171,6 +178,8 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
       window.sessionStorage.setItem('student-registration', JSON.stringify(pending));
       router.push('/register/student/verify');
     } catch (error) {
+      setCaptchaToken(null);
+      captchaRef.current?.reset();
       const apiMessage = getApiErrorMessage(error, {
         fallback: 'Không thể gửi mã OTP. Vui lòng thử lại.',
       });
@@ -352,8 +361,9 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
       ) : null}
 
       <TurnstileCaptcha
+        ref={captchaRef}
         siteKey={turnstileSiteKey}
-        onVerify={(token) => setCaptchaToken(token)}
+        onVerify={setCaptchaToken}
         onExpire={() => setCaptchaToken(null)}
         onError={() => setCaptchaToken(null)}
       />
