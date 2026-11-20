@@ -56,6 +56,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function LoginPage() {
+  const turnstileSiteKey =
+    process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY || '0x4AAAAAAGKch0HFuc0GTc7p';
+
   return (
     <main className="login-theme bg-bg relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:px-6">
       <Image
@@ -85,7 +88,7 @@ export default function LoginPage() {
           </p> */}
         </header>
 
-        <LoginForm />
+        <LoginForm turnstileSiteKey={turnstileSiteKey} />
       </section>
     </main>
   );

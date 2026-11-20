@@ -49,6 +49,7 @@ worker/benchmark_reports/
 .env
 .env.*
 !.env.example
+!deploy/.env.production.example
 
 # ======================================================
 # Logs

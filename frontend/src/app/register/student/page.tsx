@@ -13,6 +13,9 @@ export const metadata: Metadata = {
 };
 
 export default function StudentRegistrationPage() {
+  const turnstileSiteKey =
+    process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY || '0x4AAAAAAGKch0HFuc0GTc7p';
+
   return (
     <main className="login-theme bg-bg relative grid min-h-dvh place-items-center overflow-hidden p-4">
       <Image
@@ -36,7 +39,7 @@ export default function StudentRegistrationPage() {
           </h1>
           <p className="text-fg-muted mt-1 text-xs">Xác thực bằng email sinh viên IUH.</p>
         </header>
-        <StudentRegistrationForm />
+        <StudentRegistrationForm turnstileSiteKey={turnstileSiteKey} />
       </section>
     </main>
   );

@@ -77,7 +77,11 @@ const FACULTY_NAMES: Record<string, string> = {
   FBA: 'Khoa Quản trị Kinh doanh',
 };
 
-export function StudentRegistrationForm() {
+interface StudentRegistrationFormProps {
+  turnstileSiteKey?: string;
+}
+
+export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistrationFormProps = {}) {
   const router = useRouter();
   const [majors, setMajors] = useState<StudentMajor[]>([]);
   const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('');
@@ -348,6 +352,7 @@ export function StudentRegistrationForm() {
       ) : null}
 
       <TurnstileCaptcha
+        siteKey={turnstileSiteKey}
         onVerify={(token) => setCaptchaToken(token)}
         onExpire={() => setCaptchaToken(null)}
         onError={() => setCaptchaToken(null)}

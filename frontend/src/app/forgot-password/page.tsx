@@ -13,6 +13,9 @@ export const metadata: Metadata = {
 };
 
 export default function ForgotPasswordPage() {
+  const turnstileSiteKey =
+    process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY || '0x4AAAAAAGKch0HFuc0GTc7p';
+
   return (
     <main className="login-theme bg-bg relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:px-6">
       <Image
@@ -46,7 +49,7 @@ export default function ForgotPasswordPage() {
           </h1>
         </header>
 
-        <ForgotPasswordFlow />
+        <ForgotPasswordFlow turnstileSiteKey={turnstileSiteKey} />
       </section>
     </main>
   );

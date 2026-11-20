@@ -158,6 +158,7 @@ jobs:
         working-directory: frontend
         env:
           NEXT_PUBLIC_APP_URL: https://kstn.fit.iuh.edu.vn
+          NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY: 0x4AAAAAAGKch0HFuc0GTc7p
 
   # ==========================================
   # STAGE 2: PREPARE RELEASE METADATA (FULL SHA)
@@ -234,6 +235,8 @@ jobs:
           context: ./frontend
           file: ./frontend/docker/Dockerfile
           push: true
+          build-args: |
+            NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=0x4AAAAAAGKch0HFuc0GTc7p
           tags: |
             ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-frontend:${{ needs.prepare.outputs.image_tag }}
           cache-from: type=gha
