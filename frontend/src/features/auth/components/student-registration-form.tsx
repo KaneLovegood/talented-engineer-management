@@ -16,6 +16,8 @@ import { sanitizeFullName } from '@/features/auth/utils/name-sanitizer.util';
 import { generateStudentEmail } from '@/features/auth/utils/student-email.util';
 import { getApiErrorMessage } from '@/lib/api-error';
 
+import { TurnstileCaptcha } from './turnstile-captcha';
+
 const schema = z
   .object({
     cohort: z
@@ -83,6 +85,7 @@ export function StudentRegistrationForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const {
     clearErrors,
     formState: { errors, isSubmitting },
@@ -152,6 +155,7 @@ export function StudentRegistrationForm() {
       const rawCohort = values.cohort.trim().toUpperCase();
       const formattedCohort = rawCohort.startsWith('K') ? rawCohort : `K${rawCohort}`;
       const pending = await registerStudent({
+        captchaToken: captchaToken || undefined,
         cohort: formattedCohort,
         confirmPassword: values.confirmPassword,
         email: generatedEmail,
@@ -342,6 +346,12 @@ export function StudentRegistrationForm() {
           {serverError}
         </p>
       ) : null}
+
+      <TurnstileCaptcha
+        onVerify={(token) => setCaptchaToken(token)}
+        onExpire={() => setCaptchaToken(null)}
+        onError={() => setCaptchaToken(null)}
+      />
 
       <Button
         type="submit"

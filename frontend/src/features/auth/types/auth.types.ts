@@ -29,6 +29,7 @@ export interface AuthUser {
 }
 
 export interface LoginInput {
+  captchaToken?: string;
   identifier: string;
   password: string;
 }

@@ -34,6 +34,7 @@ import { StudentRegistrationController } from './student-registration.controller
 import { StudentRegistrationService } from './student-registration.service';
 import { StudentRegistrationStore } from './student-registration.store';
 import { TokenBlacklistService } from './token-blacklist.service';
+import { TurnstileService } from './turnstile.service';
 import { UserAppearanceController } from './user-appearance.controller';
 import { UserAppearanceService } from './user-appearance.service';
 
@@ -72,6 +73,7 @@ import { UserAppearanceService } from './user-appearance.service';
     StudentRegistrationService,
     StudentRegistrationStore,
     TokenBlacklistService,
+    TurnstileService,
     UserAppearanceService,
     UsersRepository,
   ],
@@ -82,6 +84,7 @@ import { UserAppearanceService } from './user-appearance.service';
     UsersRepository,
     AuthSessionsRepository,
     TokenBlacklistService,
+    TurnstileService,
   ],
 })
 export class AuthModule {}

@@ -79,4 +79,8 @@ export class StudentRegisterDto {
   @IsString()
   @MaxLength(120)
   specialization?: string;
+
+  @IsOptional()
+  @IsString()
+  captchaToken?: string;
 }

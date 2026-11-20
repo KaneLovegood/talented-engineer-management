@@ -25,6 +25,7 @@ import {
   type StudentInfoValues,
 } from './forgot-password-schemas';
 import { ForgotPasswordStepOtp } from './forgot-password-step-otp';
+import { TurnstileCaptcha } from './turnstile-captcha';
 
 export function ForgotPasswordFlow() {
   const router = useRouter();
@@ -48,6 +49,7 @@ export function ForgotPasswordFlow() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   // Forms
   const {
@@ -103,6 +105,7 @@ export function ForgotPasswordFlow() {
     try {
       const cleanValues = {
         ...values,
+        captchaToken: captchaToken || undefined,
         fullName: sanitizeFullName(values.fullName),
       };
       const response = await verifyStudentForgotPassword(cleanValues);
@@ -285,6 +288,12 @@ export function ForgotPasswordFlow() {
               {serverError}
             </p>
           ) : null}
+
+          <TurnstileCaptcha
+            onVerify={(token) => setCaptchaToken(token)}
+            onExpire={() => setCaptchaToken(null)}
+            onError={() => setCaptchaToken(null)}
+          />
 
           <Button
             type="submit"

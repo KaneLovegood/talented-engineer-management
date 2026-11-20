@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Ip, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 
 import { Public } from './decorators/public.decorator';
@@ -6,10 +6,14 @@ import { ResendStudentRegistrationOtpDto } from './dto/resend-student-registrati
 import { StudentRegisterDto } from './dto/student-register.dto';
 import { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';
 import { StudentRegistrationService } from './student-registration.service';
+import { TurnstileService } from './turnstile.service';
 
 @Controller()
 export class StudentRegistrationController {
-  constructor(private readonly studentRegistrationService: StudentRegistrationService) {}
+  constructor(
+    private readonly studentRegistrationService: StudentRegistrationService,
+    private readonly turnstileService: TurnstileService,
+  ) {}
 
   @Public()
   @Get('majors')
@@ -20,7 +24,8 @@ export class StudentRegistrationController {
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('auth/student/register')
-  register(@Body() dto: StudentRegisterDto) {
+  async register(@Body() dto: StudentRegisterDto, @Ip() clientIp: string) {
+    await this.turnstileService.verifyToken(dto.captchaToken, clientIp);
     return this.studentRegistrationService.register(dto);
   }
 
