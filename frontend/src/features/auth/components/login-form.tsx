@@ -42,7 +42,11 @@ function safeRedirectPath(user: AuthUser): string {
   return defaultPath;
 }
 
-export function LoginForm() {
+interface LoginFormProps {
+  turnstileSiteKey?: string;
+}
+
+export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -157,6 +161,7 @@ export function LoginForm() {
       ) : null}
 
       <TurnstileCaptcha
+        siteKey={turnstileSiteKey}
         onVerify={(token) => setCaptchaToken(token)}
         onExpire={() => setCaptchaToken(null)}
         onError={() => setCaptchaToken(null)}

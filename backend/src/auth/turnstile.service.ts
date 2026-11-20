@@ -13,10 +13,9 @@ export class TurnstileService {
   private readonly isEnabled: boolean;
 
   constructor(private readonly configService: ConfigService) {
-    // 1x00000000000000000000000000000000AA is the Cloudflare official "Always Pass" dummy secret key
     this.secretKey =
       this.configService.get<string>('CLOUDFLARE_TURNSTILE_SECRET_KEY') ??
-      '1x00000000000000000000000000000000AA';
+      '0x4AAAAAAGKchzJHPa_6GzZu_rTtnq90oFo';
     this.isEnabled = this.configService.get<string>('TURNSTILE_ENABLED') !== 'false';
   }
 

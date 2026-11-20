@@ -27,7 +27,11 @@ import {
 import { ForgotPasswordStepOtp } from './forgot-password-step-otp';
 import { TurnstileCaptcha } from './turnstile-captcha';
 
-export function ForgotPasswordFlow() {
+interface ForgotPasswordFlowProps {
+  turnstileSiteKey?: string;
+}
+
+export function ForgotPasswordFlow({ turnstileSiteKey }: ForgotPasswordFlowProps = {}) {
   const router = useRouter();
 
   // Step state: 1 = Check student, 2 = Verify OTP, 3 = Reset password
@@ -290,6 +294,7 @@ export function ForgotPasswordFlow() {
           ) : null}
 
           <TurnstileCaptcha
+            siteKey={turnstileSiteKey}
             onVerify={(token) => setCaptchaToken(token)}
             onExpire={() => setCaptchaToken(null)}
             onError={() => setCaptchaToken(null)}

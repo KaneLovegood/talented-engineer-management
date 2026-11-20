@@ -99,6 +99,8 @@ services:
       - AI_KNOWLEDGE_DIR=${AI_KNOWLEDGE_DIR:-}
       - AI_REQUEST_TIMEOUT_MS=${AI_REQUEST_TIMEOUT_MS:-50000}
       - AI_WARMUP_ENABLED=${AI_WARMUP_ENABLED:-true}
+      - CLOUDFLARE_TURNSTILE_SECRET_KEY=${CLOUDFLARE_TURNSTILE_SECRET_KEY:-0x4AAAAAAGKchzJHPa_6GzZu_rTtnq90oFo}
+      - TURNSTILE_ENABLED=${TURNSTILE_ENABLED:-true}
     volumes:
       - kstn_uploads:/app/uploads
     networks:
@@ -120,6 +122,7 @@ services:
       - PORT=4000
       - BACKEND_URL=http://backend:3000
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://kstn.fit.iuh.edu.vn}
+      - NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY:-0x4AAAAAAGKch0HFuc0GTc7p}
     networks:
       - kstn-network
     ports:
