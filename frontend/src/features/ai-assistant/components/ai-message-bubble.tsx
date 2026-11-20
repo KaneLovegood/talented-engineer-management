@@ -53,7 +53,12 @@ export function AiMessageBubble({ message, onNavigate }: AiMessageBubbleProps) {
         <div className="border-line/70 bg-surface-2/70 text-fg rounded-2xl rounded-tl-xs border px-3.5 py-2.5">
           <AiMarkdownContent content={message.content} onNavigate={onNavigate} />
 
-          {message.visualGuide && <AiVisualGuideCard guide={message.visualGuide} />}
+          {message.visualGuide && (
+            <AiVisualGuideCard
+              conversationId={message.conversationId}
+              guide={message.visualGuide}
+            />
+          )}
 
           {message.suggestedActions.length > 0 && (
             <div className="border-line/60 mt-2.5 flex flex-wrap gap-1.5 border-t pt-2.5">

@@ -10,10 +10,11 @@ import { useAiAssistantStore } from '../ai-assistant.store';
 import type { AiVisualGuide } from '../types';
 
 interface AiVisualGuideCardProps {
+  conversationId?: string;
   guide: AiVisualGuide;
 }
 
-export function AiVisualGuideCard({ guide }: AiVisualGuideCardProps) {
+export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardProps) {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
   const startTour = useAiAssistantStore((state) => state.startTour);
@@ -87,7 +88,7 @@ export function AiVisualGuideCard({ guide }: AiVisualGuideCardProps) {
           <button
             key={step.stepNumber}
             type="button"
-            onClick={() => startTour(guide, index)}
+            onClick={() => startTour(guide, index, conversationId)}
             className="hover:bg-surface-2 focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left transition-colors outline-none focus-visible:ring-2"
           >
             <span className="bg-drive-blue-container text-drive-blue-on-container mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold">
@@ -106,7 +107,7 @@ export function AiVisualGuideCard({ guide }: AiVisualGuideCardProps) {
         variant="drive-primary"
         shape="pill"
         size="pill-sm"
-        onClick={() => startTour(guide, 0)}
+        onClick={() => startTour(guide, 0, conversationId)}
         className="w-full"
       >
         <Navigation className="size-3.5" />
@@ -175,7 +176,7 @@ export function AiVisualGuideCard({ guide }: AiVisualGuideCardProps) {
                         size="sm"
                         onClick={() => {
                           setIsZoomOpen(false);
-                          startTour(guide, index);
+                          startTour(guide, index, conversationId);
                         }}
                       >
                         Chỉ đường bước này

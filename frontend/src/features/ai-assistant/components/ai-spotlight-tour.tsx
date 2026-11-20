@@ -1,14 +1,15 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, Check, Navigation, Send, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Navigation, X } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
 import type { AiVisualStep } from '../types';
+import { AiTourStepChat } from './ai-tour-step-chat';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
 interface MeasuredRect {
@@ -71,26 +72,31 @@ function findTargetElement(step: AiVisualStep): HTMLElement | null {
   return null;
 }
 
-function computeCalloutPosition(rect: MeasuredRect | null) {
+function computeCalloutPosition(
+  rect: MeasuredRect | null,
+  measuredCardHeight: number,
+  hasInlineChat: boolean,
+) {
   const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024;
   const viewportH = typeof window !== 'undefined' ? window.innerHeight : 768;
-  const cardWidth = Math.min(340, viewportW - 24);
-  const cardApproxHeight = 220;
+  const cardWidth = Math.min(hasInlineChat ? 388 : 340, viewportW - 24);
+  const cardHeight = Math.min(Math.max(measuredCardHeight, 220), viewportH - 24);
 
   if (!rect) {
     return {
       left: Math.max(12, Math.round((viewportW - cardWidth) / 2)),
-      top: Math.max(24, Math.round((viewportH - cardApproxHeight) / 2)),
+      top: Math.max(12, Math.round((viewportH - cardHeight) / 2)),
       width: cardWidth,
     };
   }
 
   const spaceBelow = viewportH - (rect.top + rect.height);
-  const preferBelow = spaceBelow >= cardApproxHeight + 16 || rect.top < cardApproxHeight + 24;
-  const rawTop = preferBelow ? rect.top + rect.height + 14 : rect.top - cardApproxHeight - 14;
-  const top = Math.max(12, Math.min(viewportH - cardApproxHeight - 12, rawTop));
+  const spaceAbove = rect.top;
+  const preferBelow = spaceBelow >= cardHeight + 16 || spaceBelow >= spaceAbove;
+  const rawTop = preferBelow ? rect.top + rect.height + 14 : rect.top - cardHeight - 14;
+  const top = Math.max(12, Math.min(Math.max(12, viewportH - cardHeight - 12), rawTop));
   const rawLeft = rect.left + rect.width / 2 - cardWidth / 2;
-  const left = Math.max(12, Math.min(viewportW - cardWidth - 12, rawLeft));
+  const left = Math.max(12, Math.min(Math.max(12, viewportW - cardWidth - 12), rawLeft));
 
   return { left, top, width: cardWidth };
 }
@@ -103,9 +109,10 @@ export function AiSpotlightTour() {
   const nextTourStep = useAiAssistantStore((state) => state.nextTourStep);
   const prevTourStep = useAiAssistantStore((state) => state.prevTourStep);
   const stopTour = useAiAssistantStore((state) => state.stopTour);
-  const openAi = useAiAssistantStore((state) => state.openAi);
 
-  const [stepQuestion, setStepQuestion] = useState('');
+  const calloutRef = useRef<HTMLDivElement>(null);
+  const [expandedStepKey, setExpandedStepKey] = useState<string | null>(null);
+  const [calloutHeight, setCalloutHeight] = useState(220);
   const [measurement, setMeasurement] = useState<{
     rect: MeasuredRect | null;
     stepKey: string;
@@ -113,6 +120,7 @@ export function AiSpotlightTour() {
 
   const step = activeTour?.steps[tourStepIndex] ?? null;
   const stepKey = activeTour && step ? `${activeTour.topic}:${tourStepIndex}:${pathname}` : '';
+  const hasInlineChat = expandedStepKey === stepKey;
 
   useEffect(() => {
     if (!activeTour || !step) {
@@ -180,6 +188,23 @@ export function AiSpotlightTour() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeTour, stopTour]);
 
+  useEffect(() => {
+    const node = calloutRef.current;
+    if (!activeTour || !node || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const updateHeight = () => {
+      const nextHeight = Math.round(node.getBoundingClientRect().height);
+      if (nextHeight > 0) {
+        setCalloutHeight(nextHeight);
+      }
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [activeTour, stepKey]);
+
   if (!activeTour || !step || typeof document === 'undefined') {
     return null;
   }
@@ -195,7 +220,7 @@ export function AiSpotlightTour() {
       }
     : null;
 
-  const calloutPos = computeCalloutPosition(paddedRect);
+  const calloutPos = computeCalloutPosition(paddedRect, calloutHeight, hasInlineChat);
   const isLastStep = tourStepIndex >= activeTour.steps.length - 1;
 
   return createPortal(
@@ -257,14 +282,15 @@ export function AiSpotlightTour() {
 
       {/* Floating Tour Callout Card */}
       <div
-        className="border-line bg-surface pointer-events-auto fixed rounded-2xl border p-4 shadow-2xl transition-all duration-200"
+        ref={calloutRef}
+        className="border-line bg-surface pointer-events-auto fixed flex max-h-[calc(100vh-24px)] flex-col rounded-2xl border p-4 shadow-2xl transition-all duration-200"
         style={{
           left: calloutPos.left,
           top: calloutPos.top,
           width: calloutPos.width,
         }}
       >
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex shrink-0 items-start justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <span className="bg-drive-blue-container text-drive-blue-on-container inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold">
               <Navigation className="size-3" />
@@ -294,41 +320,21 @@ export function AiSpotlightTour() {
           </p>
         )}
 
-        {/* In-tour interactive ask box */}
-        <div className="border-line/60 bg-surface-2/70 mt-3 rounded-xl border p-1.5">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const q = stepQuestion.trim();
-              const prompt = q
-                ? `Giải thích chi tiết bước "${step.title}" (${step.hotspotLabel}) trong hướng dẫn "${activeTour.title}": ${q}`
-                : `Hướng dẫn chi tiết bước "${step.title}" (${step.hotspotLabel}) trong "${activeTour.title}"`;
-              setStepQuestion('');
-              openAi(prompt);
-            }}
-            className="flex items-center gap-1.5"
-          >
-            <input
-              type="text"
-              value={stepQuestion}
-              onChange={(e) => setStepQuestion(e.target.value)}
-              placeholder="Chưa hiểu bước này? Hỏi Trợ lý ảo..."
-              className="text-fg placeholder:text-fg-subtle min-w-0 flex-1 bg-transparent px-2 py-0.5 text-xs outline-none"
-            />
-            <Button
-              type="submit"
-              variant="drive-primary"
-              size="xs"
-              shape="pill"
-              className="h-6 px-2 text-[10px]"
-            >
-              <Send className="mr-1 size-2.5" />
-              Hỏi bước này
-            </Button>
-          </form>
-        </div>
+        {/* In-tour interactive ask & inline answer box */}
+        <AiTourStepChat
+          key={stepKey}
+          activeTour={activeTour}
+          step={step}
+          pathname={pathname}
+          onNavigate={() => stopTour(false)}
+          onHasMessagesChange={(hasMsgs) => {
+            if (hasMsgs) {
+              setExpandedStepKey(stepKey);
+            }
+          }}
+        />
 
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-3.5 flex shrink-0 flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Button
               type="button"

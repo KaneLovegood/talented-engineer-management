@@ -1,8 +1,8 @@
 'use client';
 
-import { ChevronLeft, History, Maximize2, Minimize2, Plus, RotateCcw, Send, X } from 'lucide-react';
+import { ChevronLeft, History, Maximize2, Minimize2, Plus, RotateCcw, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -23,6 +23,7 @@ import {
   useDeleteAiConversation,
   useSendAiMessage,
 } from '../use-ai-assistant';
+import { AiAssistantComposer } from './ai-assistant-composer';
 import { AiHistoryList } from './ai-history-list';
 import { AiMessageBubble } from './ai-message-bubble';
 import { AiWelcomePanel } from './ai-welcome-panel';
@@ -38,6 +39,8 @@ export function AiAssistantDrawer() {
 
   const {
     activeConversationId,
+    autoSendPrompt,
+    clearAutoSendPrompt,
     closeAi,
     draftPrompt,
     isExpanded,
@@ -66,16 +69,17 @@ export function AiAssistantDrawer() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const isMobile = useSyncExternalStore(subscribeToViewport, isMobileViewport, () => false);
+  const effectiveFreshSession = isFreshSession && !activeConversationId;
   const statusQuery = useAiStatus();
   const conversationsQuery = useAiConversations();
-  const historyQuery = useAiHistory(activeConversationId, isFreshSession);
+  const historyQuery = useAiHistory(activeConversationId, effectiveFreshSession);
   const sendMutation = useSendAiMessage((delta) => {
     setStreamingContent((prev) => (prev ?? '') + delta);
   });
   const deleteMutation = useDeleteAiConversation();
 
   const resolvedConversationId = activeConversationId ?? historyQuery.data?.conversationId ?? null;
-  const serverMessages = isFreshSession ? [] : (historyQuery.data?.messages ?? []);
+  const serverMessages = effectiveFreshSession ? [] : (historyQuery.data?.messages ?? []);
   const messages = optimisticUserMessage
     ? [...serverMessages, optimisticUserMessage]
     : serverMessages;
@@ -159,6 +163,81 @@ export function AiAssistantDrawer() {
     }
   }, [isOpen, viewMode, messages.length, sendMutation.isPending, optimisticUserMessage]);
 
+  const handleSend = useCallback(
+    async (overrideText?: string, retryPayload?: { clientMessageId: string; content: string }) => {
+      const text = (retryPayload?.content ?? overrideText ?? inputValue).trim();
+      if (!text || sendMutation.isPending) {
+        return;
+      }
+
+      const clientMessageId = retryPayload?.clientMessageId ?? crypto.randomUUID();
+      const targetConversationId = effectiveFreshSession ? null : resolvedConversationId;
+
+      setErrorText(null);
+      setFailedInput(null);
+      setStreamingContent(null);
+      setViewMode('chat');
+      if (!retryPayload) {
+        setDraft('');
+        setDraftPrompt(null);
+      }
+
+      shouldScrollToUserMessage.current = true;
+      setOptimisticUserMessage(
+        createOptimisticMessage('user', text, targetConversationId ?? 'pending', clientMessageId),
+      );
+
+      try {
+        await sendMutation.mutateAsync({
+          clientMessageId,
+          content: text,
+          conversationId: targetConversationId,
+          currentPath: pathname,
+        });
+        setIsFreshSession(false);
+      } catch (error) {
+        setFailedInput({ clientMessageId, content: text });
+        setErrorText(
+          getApiErrorMessage(error, { fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.' }),
+        );
+      } finally {
+        setOptimisticUserMessage(null);
+        setStreamingContent(null);
+      }
+    },
+    [
+      effectiveFreshSession,
+      inputValue,
+      pathname,
+      resolvedConversationId,
+      sendMutation,
+      setDraftPrompt,
+    ],
+  );
+
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !user ||
+      assistantConfig?.enabled === false ||
+      !autoSendPrompt ||
+      sendMutation.isPending
+    ) {
+      return;
+    }
+    const promptToSend = autoSendPrompt;
+    clearAutoSendPrompt();
+    void handleSend(promptToSend);
+  }, [
+    assistantConfig?.enabled,
+    autoSendPrompt,
+    clearAutoSendPrompt,
+    handleSend,
+    isOpen,
+    sendMutation.isPending,
+    user,
+  ]);
+
   if (!isOpen || !user || assistantConfig?.enabled === false) {
     return null;
   }
@@ -186,51 +265,6 @@ export function AiAssistantDrawer() {
     setActiveConversationId(conversationId);
     setViewMode('chat');
     resetChatState();
-  };
-
-  const handleSend = async (
-    overrideText?: string,
-    retryPayload?: { clientMessageId: string; content: string },
-  ) => {
-    const text = (retryPayload?.content ?? overrideText ?? inputValue).trim();
-    if (!text || sendMutation.isPending) {
-      return;
-    }
-
-    const clientMessageId = retryPayload?.clientMessageId ?? crypto.randomUUID();
-    const targetConversationId = isFreshSession ? null : resolvedConversationId;
-
-    setErrorText(null);
-    setFailedInput(null);
-    setStreamingContent(null);
-    setViewMode('chat');
-    if (!retryPayload) {
-      setDraft('');
-      setDraftPrompt(null);
-    }
-
-    shouldScrollToUserMessage.current = true;
-    setOptimisticUserMessage(
-      createOptimisticMessage('user', text, targetConversationId ?? 'pending', clientMessageId),
-    );
-
-    try {
-      await sendMutation.mutateAsync({
-        clientMessageId,
-        content: text,
-        conversationId: targetConversationId,
-        currentPath: pathname,
-      });
-      setIsFreshSession(false);
-    } catch (error) {
-      setFailedInput({ clientMessageId, content: text });
-      setErrorText(
-        getApiErrorMessage(error, { fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.' }),
-      );
-    } finally {
-      setOptimisticUserMessage(null);
-      setStreamingContent(null);
-    }
   };
 
   return (
@@ -354,7 +388,7 @@ export function AiAssistantDrawer() {
             ref={messagesContainerRef}
             className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain scroll-smooth p-3.5"
           >
-            {historyQuery.isLoading && !isFreshSession && messages.length === 0 && (
+            {historyQuery.isLoading && !effectiveFreshSession && messages.length === 0 && (
               <div className="space-y-2.5 py-4">
                 <div className="bg-surface-2 h-14 animate-pulse rounded-2xl" />
                 <div className="bg-surface-2 h-24 animate-pulse rounded-2xl" />
@@ -428,58 +462,20 @@ export function AiAssistantDrawer() {
         )}
 
         {viewMode === 'chat' && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleSend();
+          <AiAssistantComposer
+            disabled={sendMutation.isPending}
+            isStudent={isStudent}
+            onChange={(nextValue) => {
+              setDraft(nextValue);
+              if (draftPrompt) {
+                setDraftPrompt(null);
+              }
+              setErrorText(null);
             }}
-            className="border-line/70 bg-surface shrink-0 space-y-1.5 border-t p-3"
-          >
-            <div className="border-line bg-surface-2/60 focus-within:border-drive-blue focus-within:bg-surface focus-within:ring-drive-blue/20 flex items-end gap-2 rounded-2xl border px-3 py-2 transition-all focus-within:ring-2">
-              <textarea
-                ref={textareaRef}
-                aria-label="Nhập câu hỏi cho Trợ lý ảo"
-                value={inputValue}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  if (draftPrompt) {
-                    setDraftPrompt(null);
-                  }
-                  setErrorText(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void handleSend();
-                  }
-                }}
-                rows={2}
-                maxLength={2000}
-                disabled={sendMutation.isPending}
-                placeholder={
-                  isStudent
-                    ? 'Hỏi về đợt xét tuyển, hồ sơ, minh chứng, lớp KSTN...'
-                    : 'Hỏi về chấm điểm, bổ sung hồ sơ, mở đợt, xếp lớp...'
-                }
-                className="text-fg placeholder:text-fg-subtle max-h-28 min-h-[2.25rem] min-w-0 flex-1 resize-none bg-transparent text-xs leading-relaxed outline-none disabled:opacity-60"
-              />
-              <Button
-                type="submit"
-                variant="drive-primary"
-                shape="pill"
-                size="icon"
-                aria-label="Gửi câu hỏi"
-                disabled={!inputValue.trim() || sendMutation.isPending}
-                className="size-9 shrink-0"
-              >
-                <Send className="size-4" />
-              </Button>
-            </div>
-            <p className="text-fg-subtle px-1 text-[10px]">
-              Enter để gửi · Shift+Enter xuống dòng · Trợ lý chỉ đọc dữ liệu trong phạm vi quyền của
-              bạn.
-            </p>
-          </form>
+            onSubmit={() => void handleSend()}
+            textareaRef={textareaRef}
+            value={inputValue}
+          />
         )}
       </aside>
     </>
