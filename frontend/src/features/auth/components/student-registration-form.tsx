@@ -370,14 +370,16 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
 
       <Button
         type="submit"
-        disabled={isSubmitting || loadingMajors}
-        className="bg-accent-strong hover:bg-accent h-10 w-full cursor-pointer rounded text-sm font-semibold text-white shadow-sm"
+        disabled={isSubmitting || loadingMajors || !captchaToken}
+        className="bg-accent-strong hover:bg-accent h-10 w-full cursor-pointer rounded text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSubmitting ? (
           <>
             <LoaderCircle aria-hidden="true" className="mr-1.5 size-4 animate-spin" /> Đang gửi
             OTP...
           </>
+        ) : !captchaToken ? (
+          'Đang chờ xác thực CAPTCHA...'
         ) : (
           'Đăng ký'
         )}

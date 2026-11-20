@@ -312,14 +312,16 @@ export function ForgotPasswordFlow({ turnstileSiteKey }: ForgotPasswordFlowProps
 
           <Button
             type="submit"
-            disabled={isCheckingInfo}
-            className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white shadow-sm"
+            disabled={isCheckingInfo || !captchaToken}
+            className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isCheckingInfo ? (
               <>
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
                 Đang kiểm tra...
               </>
+            ) : !captchaToken ? (
+              'Đang chờ xác thực CAPTCHA...'
             ) : (
               'Kiểm tra'
             )}

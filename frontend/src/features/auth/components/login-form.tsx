@@ -178,14 +178,16 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
 
       <Button
         type="submit"
-        disabled={isSubmitting}
-        className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white"
+        disabled={isSubmitting || !captchaToken}
+        className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSubmitting ? (
           <>
             <LoaderCircle aria-hidden="true" className="animate-spin" />
             Đang đăng nhập
           </>
+        ) : !captchaToken ? (
+          'Đang chờ xác thực CAPTCHA...'
         ) : (
           'Đăng nhập'
         )}
