@@ -19,6 +19,24 @@ export class TurnstileService {
     this.isEnabled = this.configService.get<string>('TURNSTILE_ENABLED') !== 'false';
   }
 
+  private isPublicIp(ip?: string): boolean {
+    if (!ip) {
+      return false;
+    }
+    const trimmed = ip.trim();
+    if (
+      trimmed === '127.0.0.1' ||
+      trimmed === '::1' ||
+      trimmed === 'localhost' ||
+      trimmed.startsWith('10.') ||
+      trimmed.startsWith('172.') ||
+      trimmed.startsWith('192.168.')
+    ) {
+      return false;
+    }
+    return true;
+  }
+
   async verifyToken(token?: string, remoteIp?: string): Promise<void> {
     if (!this.isEnabled) {
       return;
@@ -37,8 +55,9 @@ export class TurnstileService {
       const formData = new URLSearchParams();
       formData.append('secret', this.secretKey);
       formData.append('response', token.trim());
-      if (remoteIp) {
-        formData.append('remoteip', remoteIp);
+      // Cloudflare rejects private/internal IPs with error; only include public IPs
+      if (remoteIp && this.isPublicIp(remoteIp)) {
+        formData.append('remoteip', remoteIp.trim());
       }
 
       const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {

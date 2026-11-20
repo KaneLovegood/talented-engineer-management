@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -14,7 +14,7 @@ import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { AuthUser } from '@/features/auth/types/auth.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 
-import { TurnstileCaptcha } from './turnstile-captcha';
+import { TurnstileCaptcha, type TurnstileCaptchaRef } from './turnstile-captcha';
 
 const loginSchema = z.object({
   identifier: z
@@ -48,6 +48,7 @@ interface LoginFormProps {
 
 export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
   const router = useRouter();
+  const captchaRef = useRef<TurnstileCaptchaRef>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -66,15 +67,22 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
 
+    if (!captchaToken) {
+      setServerError('Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi đăng nhập.');
+      return;
+    }
+
     try {
       const user = await login({
         ...values,
-        captchaToken: captchaToken || undefined,
+        captchaToken,
       });
       router.replace(safeRedirectPath(user));
       router.refresh();
     } catch (error) {
       setServerError(getApiErrorMessage(error));
+      setCaptchaToken(null);
+      captchaRef.current?.reset();
     }
   });
 
@@ -161,22 +169,25 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
       ) : null}
 
       <TurnstileCaptcha
+        ref={captchaRef}
         siteKey={turnstileSiteKey}
-        onVerify={(token) => setCaptchaToken(token)}
+        onVerify={setCaptchaToken}
         onExpire={() => setCaptchaToken(null)}
         onError={() => setCaptchaToken(null)}
       />
 
       <Button
         type="submit"
-        disabled={isSubmitting}
-        className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white"
+        disabled={isSubmitting || !captchaToken}
+        className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSubmitting ? (
           <>
             <LoaderCircle aria-hidden="true" className="animate-spin" />
             Đang đăng nhập
           </>
+        ) : !captchaToken ? (
+          'Đang chờ xác thực CAPTCHA...'
         ) : (
           'Đăng nhập'
         )}
