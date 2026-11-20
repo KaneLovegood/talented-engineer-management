@@ -8,6 +8,7 @@ import {
   Get,
   GoneException,
   Headers,
+  Ip,
   Param,
   Post,
   Res,
@@ -31,6 +32,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { TurnstileService } from './turnstile.service';
 
 function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
   if (!cookieHeader) {
@@ -55,15 +57,20 @@ function readCookie(cookieHeader: string | undefined, name: string): string | un
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly turnstileService: TurnstileService,
+  ) {}
 
   @Public()
   @Throttle({ default: RATE_LIMIT_POLICY.loginIp })
   @Post('login')
-  login(
+  async login(
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) response: Response,
+    @Ip() clientIp: string,
   ): Promise<{ user: AuthUser }> {
+    await this.turnstileService.verifyToken(dto.captchaToken, clientIp);
     return this.authService.login(dto, response);
   }
 

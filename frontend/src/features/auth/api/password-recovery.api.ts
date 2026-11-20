@@ -1,6 +1,7 @@
 import { apiClient } from './http-client';
 
 export interface VerifyStudentForgotPasswordInput {
+  captchaToken?: string;
   email: string;
   fullName: string;
   studentCode: string;

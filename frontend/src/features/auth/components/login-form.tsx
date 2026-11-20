@@ -14,6 +14,8 @@ import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { AuthUser } from '@/features/auth/types/auth.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 
+import { TurnstileCaptcha } from './turnstile-captcha';
+
 const loginSchema = z.object({
   identifier: z
     .string()
@@ -44,6 +46,7 @@ export function LoginForm() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -60,7 +63,10 @@ export function LoginForm() {
     setServerError(null);
 
     try {
-      const user = await login(values);
+      const user = await login({
+        ...values,
+        captchaToken: captchaToken || undefined,
+      });
       router.replace(safeRedirectPath(user));
       router.refresh();
     } catch (error) {
@@ -149,6 +155,12 @@ export function LoginForm() {
           {serverError}
         </p>
       ) : null}
+
+      <TurnstileCaptcha
+        onVerify={(token) => setCaptchaToken(token)}
+        onExpire={() => setCaptchaToken(null)}
+        onError={() => setCaptchaToken(null)}
+      />
 
       <Button
         type="submit"
