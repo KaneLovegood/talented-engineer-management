@@ -11,10 +11,14 @@ import type { AdmissionCycleDetailVM } from '../hooks/use-admission-cycle-detail
 
 interface CycleDetailCriteriaFieldProps {
   vm: AdmissionCycleDetailVM;
+  embeddedInProgramSection?: boolean;
 }
 
 /** Displays or edits the scoring criteria version attached to an admission cycle. */
-export function CycleDetailCriteriaField({ vm }: CycleDetailCriteriaFieldProps) {
+export function CycleDetailCriteriaField({
+  vm,
+  embeddedInProgramSection = false,
+}: CycleDetailCriteriaFieldProps) {
   const {
     activeCriteriaVersion,
     criteriaSearch,
@@ -52,26 +56,35 @@ export function CycleDetailCriteriaField({ vm }: CycleDetailCriteriaFieldProps) 
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
-          Bộ tiêu chí áp dụng
-        </p>
-        {isEditing && cycle.status === 'DRAFT' && (
-          <Link
-            href={scoringHref}
-            className="text-drive-blue inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-          >
-            <span>Đi đến</span>
-            <ExternalLink className="size-3" />
-          </Link>
-        )}
-      </div>
+      {!embeddedInProgramSection && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+            Bộ tiêu chí áp dụng
+          </p>
+          {isEditing && cycle.status === 'DRAFT' && (
+            <Link
+              href={scoringHref}
+              className="text-drive-blue inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+            >
+              <span>Đi đến</span>
+              <ExternalLink className="size-3" />
+            </Link>
+          )}
+        </div>
+      )}
 
       {!isEditing || cycle.status !== 'DRAFT' ? (
-        <div className="bg-drive-card mt-1.5 flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <IconTile className="size-10 rounded-xl bg-white shadow-2xs dark:bg-neutral-800">
-              <BookOpenCheck className="size-5" />
+        <div
+          className={cn(
+            'bg-drive-card flex flex-col gap-2.5 rounded-2xl sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:bg-neutral-800/80',
+            embeddedInProgramSection
+              ? 'hover:bg-drive-card-hover p-3.5 transition-colors sm:px-5 sm:py-4 dark:hover:bg-neutral-800'
+              : 'mt-1 p-3 sm:px-4',
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <IconTile className="size-9 rounded-xl bg-white shadow-2xs dark:bg-neutral-800">
+              <BookOpenCheck className="size-4.5" />
             </IconTile>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-slate-900 sm:text-base dark:text-neutral-100">

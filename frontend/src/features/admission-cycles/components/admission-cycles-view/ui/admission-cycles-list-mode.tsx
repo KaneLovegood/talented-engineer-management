@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 import { REVIEW_CYCLE_TYPE_LABELS } from '@/features/admission-cycles/types/admission-cycle.types';
 import { formatDateTime } from '@/lib/utils';
 
@@ -177,6 +178,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                     ) {
                       return;
                     }
+                    clearCycleApplicationsReturnState(cycle.id);
                     router.push(detailHref);
                   }}
                   onKeyDown={(event) => {
@@ -189,6 +191,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                       ) {
                         return;
                       }
+                      clearCycleApplicationsReturnState(cycle.id);
                       router.push(detailHref);
                     }
                   }}
@@ -320,6 +323,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
+                              clearCycleApplicationsReturnState(cycle.id);
                               router.push(`/dashboard/admission-cycles/${cycle.id}`);
                             }}
                             aria-label="Xem chi tiết đợt"

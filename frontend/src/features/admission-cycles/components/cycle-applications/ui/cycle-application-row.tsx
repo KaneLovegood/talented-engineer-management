@@ -38,6 +38,7 @@ interface CycleApplicationRowProps {
   isReadyForClass?: boolean;
   loadingDocId: string | null;
   onConfirmOutcome: (app: any) => void;
+  onBeforeOpenApplication?: () => void;
   onOpenLetter: (app: any) => void;
   onOpenPaperDialog: (studentCode: string) => void;
   onOpenPlan: (app: any) => void;
@@ -86,6 +87,7 @@ export function CycleApplicationRow({
   isReadyForClass = false,
   loadingDocId,
   onConfirmOutcome,
+  onBeforeOpenApplication,
   onOpenLetter,
   onOpenPaperDialog,
   onOpenPlan,
@@ -146,7 +148,11 @@ export function CycleApplicationRow({
   const submittedDate = submittedParts[1];
 
   const navigateToDetail = () => {
-    markCycleApplicationsReturn(cycleId);
+    if (onBeforeOpenApplication) {
+      onBeforeOpenApplication();
+    } else {
+      markCycleApplicationsReturn(cycleId);
+    }
     router.push(detailHref);
   };
 

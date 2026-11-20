@@ -7,34 +7,45 @@ import {
   type AppListTab,
   REVIEWER_PAGE_SIZE,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import type { CycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 
 // State lọc/sắp xếp + tab danh sách, tách từ admission-cycle-applications-view.tsx.
 export type CycleTableSortColumn = 'student' | 'submittedAt' | 'score' | `attr:${string}`;
 
-export function useCycleApplicationsFilters() {
+export function useCycleApplicationsFilters(initialState?: CycleApplicationsReturnState | null) {
   // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)
-  const [searchQuery, setSearchQueryRaw] = useState('');
-  const [methodFilter, setMethodFilterRaw] = useState('ALL');
+  const [searchQuery, setSearchQueryRaw] = useState(() => initialState?.searchQuery ?? '');
+  const [methodFilter, setMethodFilterRaw] = useState(() => initialState?.methodFilter ?? 'ALL');
   // Một nguồn sort duy nhất cho cả menu Lọc và mũi tên trên tên cột
   // (server-side qua API phân trang cursor). Người dùng chỉ chọn 1 chiều:
   // theo tên, tổng điểm hệ thống hoặc từng tiêu chí; tăng/giảm dần là 1 nút
   // đảo duy nhất, mặc định tăng dần. null = thứ tự mặc định (mới nhất trước).
-  const [sortDimension, setSortDimension] = useState<SortDimension>(null);
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortDimension, setSortDimension] = useState<SortDimension>(
+    () => initialState?.sortDimension ?? null,
+  );
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(
+    () => initialState?.sortDirection ?? 'asc',
+  );
   // Mã trường thuộc tính đang sort (cột động của tiêu chí, `attr:<mã>`).
-  const [sortAttrKey, setSortAttrKey] = useState<string | null>(null);
+  const [sortAttrKey, setSortAttrKey] = useState<string | null>(
+    () => initialState?.sortAttrKey ?? null,
+  );
 
   // Bộ lọc theo từng tiêu chí (server-side): chỉ mã tiêu chí. Trạng thái
   // duyệt không cần lọc vì danh sách đã chia sẵn 2 tab chờ duyệt / đã duyệt.
-  const [criterionFilterCode, setCriterionFilterCodeRaw] = useState<string>('ALL');
+  const [criterionFilterCode, setCriterionFilterCodeRaw] = useState<string>(
+    () => initialState?.criterionFilterCode ?? 'ALL',
+  );
 
   // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt.
-  const [appListTab, setAppListTabRaw] = useState<AppListTab>('PENDING');
+  const [appListTab, setAppListTabRaw] = useState<AppListTab>(
+    () => initialState?.appListTab ?? 'PENDING',
+  );
 
   // Trang hiện tại của phân trang số. Đổi bất kỳ điều kiện nào cũng về trang 1;
   // chuyển trang giữ nguyên mọi điều kiện.
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSizeRaw] = useState(REVIEWER_PAGE_SIZE);
+  const [page, setPage] = useState(() => initialState?.page ?? 1);
+  const [pageSize, setPageSizeRaw] = useState(() => initialState?.pageSize ?? REVIEWER_PAGE_SIZE);
   const resetPage = () => setPage(1);
 
   const setPageSize = (size: number) => {

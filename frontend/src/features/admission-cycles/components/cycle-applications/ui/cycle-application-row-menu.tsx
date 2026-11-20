@@ -147,8 +147,11 @@ export function CycleApplicationRowMenu({
         {app.status !== 'DRAFT' && (
           <DropdownMenuItem
             onClick={() => {
-              onOpenDetail?.();
-              router.push(detailHref);
+              if (onOpenDetail) {
+                onOpenDetail();
+              } else {
+                router.push(detailHref);
+              }
             }}
             className="rounded-xl px-3 py-2 text-xs sm:text-sm"
           >

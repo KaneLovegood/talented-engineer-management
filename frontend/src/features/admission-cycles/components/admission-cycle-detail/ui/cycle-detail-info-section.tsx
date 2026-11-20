@@ -13,7 +13,8 @@ import {
 import { formatDateTime, toLocalDatetimeString } from '@/lib/utils';
 
 import { CycleDetailCriteriaField } from './cycle-detail-criteria-field';
-import { CycleStatusSelector } from './cycle-status-selector';
+import { CycleDetailHero } from './cycle-detail-hero';
+import { CycleDetailOverviewSections } from './cycle-detail-overview-sections';
 
 function formatProgramDisplayName(
   program?: { name: string; entryCohortCode?: string; majorCode?: string } | null,
@@ -47,10 +48,14 @@ function splitDateTimeParts(isoString?: string | null): { date: string; time: st
 
 interface CycleDetailInfoSectionProps {
   vm: AdmissionCycleDetailVM;
+  hideHeroHeader?: boolean;
 }
 
 // Khối Hero & Thông tin đợt xét duyệt chuẩn Google Workspace / Drive M3 (đồng bộ ProgramInfoTiles)
-export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
+export function CycleDetailInfoSection({
+  vm,
+  hideHeroHeader = false,
+}: CycleDetailInfoSectionProps) {
   const {
     allowPaperSubmission,
     cycle,
@@ -83,50 +88,41 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
 
   const canEditFull = isEditing && cycle.status === 'DRAFT';
   const isSupplementary = cycle.roundNumber > 1;
+  const programDisplayName = formatProgramDisplayName(program, cycle.programId);
   const startParts = splitDateTimeParts(cycle.applicationStartAt);
   const endParts = splitDateTimeParts(cycle.applicationEndAt);
+
+  if (!isEditing) {
+    return (
+      <CycleDetailOverviewSections
+        vm={vm}
+        programDisplayName={programDisplayName}
+        startParts={startParts}
+        endParts={endParts}
+      />
+    );
+  }
 
   return (
     <form id="detail-cycle-form" onSubmit={handleSaveEdit} className="flex flex-1 flex-col gap-3.5">
       {/* 1. Hàng tiêu đề Hero (tương tự ProgramInfoTiles / ProgramInfoForm) */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="min-w-0 flex-1">
-          {canEditFull ? (
-            <input
-              id="cycle-name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nhập tên đợt xét tuyển..."
-              aria-label="Tên đợt xét duyệt"
-              className="focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:border-neutral-600 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-            />
-          ) : (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-lg font-bold tracking-tight break-words text-slate-900 sm:text-xl lg:text-2xl dark:text-neutral-100">
-                {cycle.name}
-              </h1>
-              {!isRosterCycle &&
-                cycle.eligibleUniversityYear !== null &&
-                cycle.eligibleUniversityYear !== undefined && (
-                  <span className="text-drive-blue inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-xs font-bold dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-300">
-                    Năm {cycle.eligibleUniversityYear}
-                  </span>
-                )}
-              {cycle.academicYear && (
-                <span className="inline-flex items-center rounded-full border border-slate-200/80 bg-slate-100/80 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                  {cycle.academicYear}
-                </span>
-              )}
+      {!hideHeroHeader &&
+        (canEditFull ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="min-w-0 flex-1">
+              <input
+                id="cycle-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Nhập tên đợt xét tuyển..."
+                aria-label="Tên đợt xét duyệt"
+                className="focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:border-neutral-600 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              />
             </div>
-          )}
-        </div>
 
-        {/* Cụm trạng thái bên phải */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
-          {canEditFull ? (
-            <>
+            <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
               {cycle.academicYear && (
                 <span className="inline-flex h-8 items-center rounded-full border border-slate-200/80 bg-slate-100/80 px-3 text-xs font-semibold text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                   {cycle.academicYear}
@@ -148,17 +144,16 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
                   </option>
                 ))}
               </select>
-            </>
-          ) : (
-            <CycleStatusSelector vm={vm} />
-          )}
-        </div>
-      </div>
+            </div>
+          </div>
+        ) : (
+          <CycleDetailHero vm={vm} />
+        ))}
 
       {/* 2. Khối thuộc tính chi tiết đợt trong DriveSurface */}
-      <DriveSurface className="p-4.5 shadow-2xs sm:p-5.5 lg:flex-1 dark:border-neutral-800 dark:bg-neutral-900/60">
+      <DriveSurface className="p-4 shadow-2xs sm:p-4.5 lg:flex-1 dark:border-neutral-800 dark:bg-neutral-900/60">
         {isDraftStartPast && (
-          <div className="mb-3.5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <div className="mb-2.5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
               Thời gian bắt đầu dự kiến đã qua ({formatDateTime(cycle.applicationStartAt)}). Vui
@@ -167,30 +162,30 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-y-3.5 sm:grid-cols-2 sm:gap-x-12">
+        <div className="grid grid-cols-1 gap-y-2.5 sm:grid-cols-2 sm:gap-x-10">
           {/* Chương trình áp dụng */}
           <div>
             <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
               Chương trình áp dụng
             </p>
-            <div className="mt-1 flex items-center gap-2">
+            <div className="mt-0.5 flex items-center gap-2">
               {cycle.programId ? (
                 <Link
                   href={`/dashboard/programs/${cycle.programId}`}
-                  className="hover:text-drive-blue inline-flex items-center gap-1.5 text-base font-bold text-slate-900 transition-colors hover:underline sm:text-lg dark:text-neutral-100"
+                  className="hover:text-drive-blue inline-flex items-center gap-1.5 text-base font-bold text-slate-900 transition-colors hover:underline dark:text-neutral-100"
                 >
                   <span>{formatProgramDisplayName(program, cycle.programId)}</span>
                   <ExternalLink className="size-3.5 shrink-0 text-slate-400" />
                 </Link>
               ) : (
-                <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                <p className="text-base font-bold text-slate-900 dark:text-neutral-100">
                   {formatProgramDisplayName(program, cycle.programId)}
                 </p>
               )}
             </div>
             {program?.code && (
               <div className="mt-0.5 flex items-center gap-1.5">
-                <span className="font-mono text-xs text-slate-400 sm:text-sm dark:text-neutral-500">
+                <span className="font-mono text-xs text-slate-400 dark:text-neutral-500">
                   {program.code}
                 </span>
                 <CopyButton value={program.code} label="Sao chép mã chương trình" />
@@ -203,10 +198,10 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
             <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
               Loại đợt xét duyệt
             </p>
-            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+            <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-neutral-100">
               {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
             </p>
-            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">
               Đợt {cycle.roundNumber}
               {isSupplementary ? ' (Bổ sung)' : ''}
             </p>
@@ -232,7 +227,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
                   className="focus:border-drive-blue mt-1.5 h-10 w-full max-w-xs rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
               ) : (
-                <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-neutral-100">
                   {cycle.quota ? `${cycle.quota} sinh viên` : 'Không giới hạn'}
                 </p>
               )}
@@ -263,7 +258,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
                   ))}
                 </select>
               ) : (
-                <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-neutral-100">
                   {cycle.eligibleUniversityYear !== null &&
                   cycle.eligibleUniversityYear !== undefined
                     ? `Năm ${cycle.eligibleUniversityYear}`
@@ -313,35 +308,35 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
                 </div>
               </div>
             ) : (
-              <div className="mt-1">
-                <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1.5 tabular-nums">
+              <div className="mt-0.5">
+                <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1 tabular-nums">
                   <div>
-                    <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                    <p className="text-base font-bold text-slate-900 dark:text-neutral-100">
                       {startParts.date}
                     </p>
                     {startParts.time && (
-                      <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                      <p className="text-xs text-slate-500 dark:text-neutral-400">
                         {startParts.time}
                       </p>
                     )}
                   </div>
                   <ArrowRight
                     aria-hidden="true"
-                    className="mt-1.5 size-4 shrink-0 text-slate-400 sm:mt-2 dark:text-neutral-500"
+                    className="mt-1.5 size-4 shrink-0 text-slate-400 dark:text-neutral-500"
                   />
                   <div>
-                    <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                    <p className="text-base font-bold text-slate-900 dark:text-neutral-100">
                       {endParts.date}
                     </p>
                     {endParts.time && (
-                      <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                      <p className="text-xs text-slate-500 dark:text-neutral-400">
                         {endParts.time}
                       </p>
                     )}
                   </div>
                 </div>
                 {cycle.status === 'ENDED' && (
-                  <p className="mt-1 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                  <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
                     Đóng lúc {formatDateTime(cycle.endedAt || cycle.applicationEndAt)}
                     {cycle.endReason &&
                       ` • ${cycle.endReason === 'DEADLINE' ? 'Hết hạn nhận hồ sơ' : 'Kết thúc thủ công'}`}
@@ -374,11 +369,11 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
                 </span>
               </label>
             ) : (
-              <div className="mt-1">
-                <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+              <div className="mt-0.5">
+                <p className="text-base font-bold text-slate-900 dark:text-neutral-100">
                   {cycle.allowPaperSubmission ? 'Trực tuyến & bản giấy' : 'Chỉ trực tuyến'}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                <p className="text-xs text-slate-500 dark:text-neutral-400">
                   {cycle.allowPaperSubmission
                     ? 'Nộp trực tuyến hoặc tại Văn phòng Khoa'
                     : 'Tiếp nhận qua hệ thống'}
@@ -389,13 +384,13 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
         </div>
 
         {/* Đường phân cách */}
-        <div className="my-3.5 border-t border-slate-200/80 dark:border-neutral-800" />
+        <div className="my-2.5 border-t border-slate-200/80 dark:border-neutral-800" />
 
         {/* Bộ tiêu chí áp dụng (đứng riêng full-width, chuẩn bị cho chọn theo danh sách) */}
         <CycleDetailCriteriaField vm={vm} />
 
         {/* Đường phân cách */}
-        <div className="my-3.5 border-t border-slate-200/80 dark:border-neutral-800" />
+        <div className="my-2.5 border-t border-slate-200/80 dark:border-neutral-800" />
 
         {/* Mô tả */}
         <div>
