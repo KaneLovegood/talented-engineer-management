@@ -1,9 +1,10 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ArrowUpDown, Eye } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Eye, HelpCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   statusClassNames,
   statusDisplayNames,
@@ -71,9 +72,17 @@ export function WorkspaceTable({
               <th className="w-48 px-4 py-3.5">Đợt xét tuyển</th>
               <th
                 onClick={() => onSort('totalScore')}
-                className="group w-28 cursor-pointer px-4 py-3.5 text-center transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                className="group w-32 cursor-pointer px-4 py-3.5 text-center transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
               >
-                Điểm tổng kết {renderAppSortIcon('totalScore')}
+                <span className="inline-flex items-center justify-center gap-1">
+                  <span>Điểm tổng kết</span>
+                  <SimpleTooltip content="Tổng điểm xét tuyển được tính tự động từ các tiêu chí thành phần (GPA, Ngoại ngữ, NCKH, Bồi dưỡng, Ngoại khóa...) hoặc do Cán bộ thẩm định chấm.">
+                    <span onClick={(e) => e.stopPropagation()} className="cursor-help">
+                      <HelpCircle className="size-3 text-slate-400 group-hover:text-slate-600" />
+                    </span>
+                  </SimpleTooltip>
+                  {renderAppSortIcon('totalScore')}
+                </span>
               </th>
               <th
                 onClick={() => onSort('status')}
@@ -96,13 +105,11 @@ export function WorkspaceTable({
             ) : (
               filteredApps.map((app: any, idx: number) => {
                 const appEvaluated = app.status === 'APPROVED' || app.status === 'REJECTED';
-                const isScored =
-                  (app.status === 'APPROVED' ||
-                    app.status === 'CLASS_ASSIGNED' ||
-                    app.status === 'CONTINUED' ||
-                    app.status === 'COMPLETED') &&
-                  app.totalScore !== undefined &&
-                  app.totalScore !== null;
+                const numericTotal =
+                  app.totalScore !== undefined && app.totalScore !== null
+                    ? Number(app.totalScore)
+                    : null;
+                const isScored = numericTotal !== null && !isNaN(numericTotal) && numericTotal > 0;
 
                 return (
                   <tr key={app.id} className="bg-surface">
@@ -133,11 +140,11 @@ export function WorkspaceTable({
                     </td>
                     <td className="px-4 py-3.5 text-center">
                       {isScored ? (
-                        <span className="border-accent-line bg-accent-soft text-accent inline-block rounded-lg border px-2.5 py-1 font-mono text-xs font-bold">
-                          {Number(app.totalScore).toFixed(2)}
+                        <span className="border-accent-line bg-accent-soft text-accent inline-block rounded-lg border px-2.5 py-1 font-mono text-xs font-bold tabular-nums">
+                          {numericTotal.toFixed(2)}
                         </span>
                       ) : (
-                        <span className="font-mono text-slate-400">--</span>
+                        <span className="font-mono text-slate-400">—</span>
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-center">

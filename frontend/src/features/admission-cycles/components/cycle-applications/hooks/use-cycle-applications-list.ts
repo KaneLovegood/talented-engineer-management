@@ -387,8 +387,23 @@ export function useCycleApplicationsList({
           return (timeA - timeB) * dir;
         }
         if (sortDimension === 'score') {
-          const scoreA = Number(a.score ?? a.totalScore) || 0;
-          const scoreB = Number(b.score ?? b.totalScore) || 0;
+          const rawA = a.score ?? a.totalScore;
+          const rawB = b.score ?? b.totalScore;
+          const hasScoreA =
+            rawA !== null && rawA !== undefined && !isNaN(Number(rawA)) && Number(rawA) > 0;
+          const hasScoreB =
+            rawB !== null && rawB !== undefined && !isNaN(Number(rawB)) && Number(rawB) > 0;
+          if (!hasScoreA && !hasScoreB) {
+            return 0;
+          }
+          if (!hasScoreA) {
+            return 1;
+          }
+          if (!hasScoreB) {
+            return -1;
+          }
+          const scoreA = Number(rawA);
+          const scoreB = Number(rawB);
           return (scoreA - scoreB) * dir;
         }
         return 0;
