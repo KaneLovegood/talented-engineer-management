@@ -16,7 +16,6 @@ import {
   LayoutGrid,
   Lock,
   LogOut,
-  Palette,
   Settings,
   ShieldCheck,
   Users,
@@ -51,7 +50,6 @@ const studentNavigationItems: NavigationItem[] = [
   { href: '/dashboard/applications', icon: FileUser, label: 'Hồ sơ xét tuyển' },
   { href: '/dashboard/achievements', icon: FileBadge, label: 'Thành tích cá nhân' },
   { href: '/dashboard/my-class', icon: UsersRound, label: 'Lớp của tôi' },
-  { href: '/dashboard/system-config/appearance', icon: Palette, label: 'Tùy chỉnh giao diện' },
 ];
 
 const staffNavigationGroups: NavigationGroup[] = [
