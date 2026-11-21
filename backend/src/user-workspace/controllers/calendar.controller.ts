@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -15,7 +16,7 @@ import type { AuthUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AccessTokenGuard } from '../../auth/guards/access-token.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
-import { CalendarRangeQueryDto, CreateEventDto } from '../dto/calendar.dto';
+import { CalendarRangeQueryDto, CreateEventDto, UpdateEventDto } from '../dto/calendar.dto';
 import { CalendarService } from '../services/calendar.service';
 import type { CalendarItemResponse } from '../user-workspace.types';
 
@@ -41,6 +42,15 @@ export class CalendarController {
     @Body() dto: CreateEventDto,
   ): Promise<CalendarItemResponse> {
     return this.calendar.createEvent(user, dto);
+  }
+
+  @Patch('events/:id')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateEventDto,
+  ): Promise<CalendarItemResponse> {
+    return this.calendar.updateEvent(user, id, dto);
   }
 
   @Delete('events/:id')

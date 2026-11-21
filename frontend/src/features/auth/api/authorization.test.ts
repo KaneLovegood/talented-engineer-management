@@ -181,6 +181,8 @@ describe('dashboard page authorization', () => {
         expect(canRoleAccessDashboardPath([role], '/dashboard/admission-cycles')).toBe(true);
         expect(canRoleAccessDashboardPath([role], '/dashboard/cycles')).toBe(true);
         expect(canRoleAccessDashboardPath([role], '/dashboard/applications')).toBe(true);
+        expect(canRoleAccessDashboardPath([role], '/dashboard/calendar')).toBe(true);
+        expect(canAccessDashboardPath([role], '/dashboard/calendar', [])).toBe(true);
       }
     });
 
@@ -198,6 +200,8 @@ describe('dashboard page authorization', () => {
 
     it('allows students to access student routes but not staff routes', () => {
       expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard')).toBe(true);
+      expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/calendar')).toBe(true);
+      expect(canAccessDashboardPath(['STUDENT'], '/dashboard/calendar')).toBe(true);
       expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/my-class')).toBe(true);
       expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/achievements')).toBe(true);
       expect(canRoleAccessDashboardPath(['STUDENT'], '/dashboard/cycles')).toBe(true);
