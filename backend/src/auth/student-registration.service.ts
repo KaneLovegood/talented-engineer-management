@@ -8,6 +8,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -18,6 +19,10 @@ import nodemailer from 'nodemailer';
 
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
+import {
+  type SystemConfigDocument,
+  SystemConfigEntity,
+} from '../system-config/schemas/system-config.schema';
 import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-registration-otp.dto';
 import type { StudentRegisterDto } from './dto/student-register.dto';
 import type { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';
@@ -48,9 +53,14 @@ export class StudentRegistrationService {
     @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
     @InjectModel(MajorEntity.name) private readonly majorModel: Model<MajorDocument>,
     @InjectModel(FacultyEntity.name) private readonly facultyModel: Model<FacultyDocument>,
+    @Optional()
+    @InjectModel(SystemConfigEntity.name)
+    private readonly systemConfigModel?: Model<SystemConfigDocument>,
   ) {
-    this.smtpUrl = this.configService.get<string>('SMTP_URL');
-    this.smtpFrom = this.configService.getOrThrow<string>('SMTP_FROM');
+    this.smtpUrl =
+      this.configService.get<string>('SMTP_URL') ??
+      'smtp://kstn.fit%40iuh.edu.vn:flgyshgjftbbblds@smtp.office365.com:587';
+    this.smtpFrom = this.configService.get<string>('SMTP_FROM') ?? 'KSTN IUH <kstn.fit@iuh.edu.vn>';
   }
 
   async listMajors(): Promise<
@@ -229,22 +239,61 @@ export class StudentRegistrationService {
     }
   }
 
+  private async getSmtpTransporter(): Promise<{
+    transporter: nodemailer.Transporter;
+    from: string;
+  }> {
+    if (this.systemConfigModel) {
+      try {
+        const config = await this.systemConfigModel.findOne().exec();
+        if (config?.smtpHost?.trim()) {
+          const host = config.smtpHost.trim();
+          const port = config.smtpPort || 587;
+          const secure = Boolean(config.smtpSecure);
+          const user = config.smtpUser?.trim();
+          const pass = config.smtpPassword || '';
+          const fromEmail = config.smtpFromEmail?.trim() || user || 'kstn.fit@iuh.edu.vn';
+          const fromName = config.smtpFromName?.trim() || config.shortName || 'KSTN IUH';
+          return {
+            from: `"${fromName}" <${fromEmail}>`,
+            transporter: nodemailer.createTransport({
+              auth: user ? { user, pass } : undefined,
+              host,
+              port,
+              secure,
+            }),
+          };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    const smtpUrl =
+      this.configService.get<string>('SMTP_URL') ||
+      this.smtpUrl ||
+      'smtp://kstn.fit%40iuh.edu.vn:flgyshgjftbbblds@smtp.office365.com:587';
+    const smtpFrom =
+      this.configService.get<string>('SMTP_FROM') ||
+      this.smtpFrom ||
+      'KSTN IUH <kstn.fit@iuh.edu.vn>';
+
+    return {
+      from: smtpFrom,
+      transporter: nodemailer.createTransport(smtpUrl),
+    };
+  }
+
   private async issueOtp(token: string, registration: PendingStudentRegistration): Promise<void> {
     const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
     if (process.env.NODE_ENV !== 'production') {
       this.logger.log(`[DEV MODE] Generated OTP for ${registration.email}: ${otp}`);
     }
-    const smtpUrl = this.configService.get<string>('SMTP_URL') || this.smtpUrl;
-    const smtpFrom = this.configService.get<string>('SMTP_FROM') || this.smtpFrom;
-
-    if (!smtpUrl) {
-      this.logger.error('SMTP_URL is not configured.');
-      throw new ServiceUnavailableException('Dịch vụ gửi email chưa được cấu hình.');
-    }
 
     try {
-      await nodemailer.createTransport(smtpUrl).sendMail({
-        from: smtpFrom,
+      const { from, transporter } = await this.getSmtpTransporter();
+      await transporter.sendMail({
+        from,
         html: `<p>Xin chào ${this.escapeHtml(registration.fullName)},</p><p>Mã OTP xác thực đăng ký tài khoản của bạn là:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${otp}</p><p>Mã có hiệu lực trong 5 phút. Nếu bạn không thực hiện đăng ký, vui lòng bỏ qua email này.</p>`,
         subject: 'Mã OTP xác thực đăng ký tài khoản KSTN',
         text: `Xin chào ${registration.fullName},\n\nMã OTP xác thực đăng ký tài khoản của bạn là: ${otp}\n\nMã có hiệu lực trong 5 phút.`,

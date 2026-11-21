@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -15,6 +16,10 @@ import { compare, hash } from 'bcrypt';
 import type { Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 
+import {
+  type SystemConfigDocument,
+  SystemConfigEntity,
+} from '../system-config/schemas/system-config.schema';
 import type { ResendForgotPasswordOtpDto } from './dto/resend-forgot-password-otp.dto';
 import type { ResetForgotPasswordDto } from './dto/reset-forgot-password.dto';
 import type { VerifyForgotPasswordOtpDto } from './dto/verify-forgot-password-otp.dto';
@@ -38,6 +43,9 @@ export class ForgotPasswordService {
     private readonly authSessionsRepository: AuthSessionsRepository,
     @InjectModel(AuthUserEntity.name) private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
+    @Optional()
+    @InjectModel(SystemConfigEntity.name)
+    private readonly systemConfigModel?: Model<SystemConfigDocument>,
   ) {}
 
   async verifyStudentAndSendOtp(
@@ -283,19 +291,53 @@ export class ForgotPasswordService {
     };
   }
 
-  private async sendOtpEmail(to: string, fullName: string, otp: string): Promise<void> {
-    const smtpUrl = this.configService.get<string>('SMTP_URL');
+  private async getSmtpTransporter(): Promise<{
+    transporter: nodemailer.Transporter;
+    from: string;
+  }> {
+    if (this.systemConfigModel) {
+      try {
+        const config = await this.systemConfigModel.findOne().exec();
+        if (config?.smtpHost?.trim()) {
+          const host = config.smtpHost.trim();
+          const port = config.smtpPort || 587;
+          const secure = Boolean(config.smtpSecure);
+          const user = config.smtpUser?.trim();
+          const pass = config.smtpPassword || '';
+          const fromEmail = config.smtpFromEmail?.trim() || user || 'kstn.fit@iuh.edu.vn';
+          const fromName = config.smtpFromName?.trim() || config.shortName || 'KSTN IUH';
+          return {
+            from: `"${fromName}" <${fromEmail}>`,
+            transporter: nodemailer.createTransport({
+              auth: user ? { user, pass } : undefined,
+              host,
+              port,
+              secure,
+            }),
+          };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    const smtpUrl =
+      this.configService.get<string>('SMTP_URL') ||
+      'smtp://kstn.fit%40iuh.edu.vn:flgyshgjftbbblds@smtp.office365.com:587';
     const smtpFrom =
       this.configService.get<string>('SMTP_FROM') ?? 'KSTN IUH <kstn.fit@iuh.edu.vn>';
 
-    if (!smtpUrl) {
-      this.logger.error('SMTP_URL is not configured.');
-      throw new ServiceUnavailableException('Dịch vụ gửi email chưa được cấu hình.');
-    }
+    return {
+      from: smtpFrom,
+      transporter: nodemailer.createTransport(smtpUrl),
+    };
+  }
 
+  private async sendOtpEmail(to: string, fullName: string, otp: string): Promise<void> {
     try {
-      await nodemailer.createTransport(smtpUrl).sendMail({
-        from: smtpFrom,
+      const { from, transporter } = await this.getSmtpTransporter();
+      await transporter.sendMail({
+        from,
         html: `
 <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
   <h2 style="color: #1a428a; margin-top: 0;">Khôi phục mật khẩu KSTN IUH</h2>
