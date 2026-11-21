@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, Copy, MoreVertical, RotateCcw } from 'lucide-react';
+import { Archive, Copy, Eye, MoreVertical, RotateCcw } from 'lucide-react';
 import React from 'react';
 
 import {
@@ -28,13 +28,9 @@ export function TemplateLibraryActionMenu({
   template,
   vm,
 }: TemplateLibraryActionMenuProps) {
-  const { canManage, openCopy, scopes, setArchiving, setRestoring } = vm;
+  const { canManage, openCopy, openDetail, scopes, setArchiving, setRestoring } = vm;
 
-  if (!canManage) {
-    return null;
-  }
-
-  const canCopy = scopes.length > 0;
+  const canCopy = canManage && scopes.length > 0;
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
@@ -59,6 +55,18 @@ export function TemplateLibraryActionMenu({
         align="end"
         className="w-52 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-neutral-700 dark:bg-[#1e1f20]"
       >
+        <DropdownMenuItem
+          onClick={(e) => {
+            e.stopPropagation();
+            openDetail(template);
+          }}
+        >
+          <Eye className="size-4 text-[#0B57D0]" aria-hidden="true" />
+          <span>Xem chi tiết</span>
+        </DropdownMenuItem>
+
+        {canManage && <DropdownMenuSeparator />}
+
         {canCopy && (
           <DropdownMenuItem
             onClick={(e) => {
@@ -73,27 +81,28 @@ export function TemplateLibraryActionMenu({
 
         {canCopy && <DropdownMenuSeparator />}
 
-        {template.isActive ? (
-          <DropdownMenuItem
-            onClick={(e) => {
-              e.stopPropagation();
-              setArchiving(template);
-            }}
-          >
-            <Archive className="size-4 text-amber-600" aria-hidden="true" />
-            <span>Ẩn mẫu</span>
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem
-            onClick={(e) => {
-              e.stopPropagation();
-              setRestoring(template);
-            }}
-          >
-            <RotateCcw className="size-4 text-emerald-600" aria-hidden="true" />
-            <span>Khôi phục mẫu</span>
-          </DropdownMenuItem>
-        )}
+        {canManage &&
+          (template.isActive ? (
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                setArchiving(template);
+              }}
+            >
+              <Archive className="size-4 text-amber-600" aria-hidden="true" />
+              <span>Ẩn mẫu</span>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                setRestoring(template);
+              }}
+            >
+              <RotateCcw className="size-4 text-emerald-600" aria-hidden="true" />
+              <span>Khôi phục mẫu</span>
+            </DropdownMenuItem>
+          ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
