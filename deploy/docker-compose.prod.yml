@@ -1,3 +1,63 @@
+x-backend-base: &backend-base
+  image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-backend:${IMAGE_TAG:-latest}
+  restart: always
+  depends_on:
+    - mongodb
+    - redis
+    - minio
+  environment:
+    - NODE_ENV=production
+    - PORT=3000
+    - FRONTEND_URL=${FRONTEND_URL}
+    - TRUST_PROXY=loopback
+    - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
+    - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+    - JWT_ISSUER=${JWT_ISSUER:-kstn-api}
+    - JWT_AUDIENCE=${JWT_AUDIENCE:-kstn-web}
+    - JWT_ACCESS_TTL_SECONDS=${JWT_ACCESS_TTL_SECONDS:-900}
+    - MONGODB_URI=${MONGODB_URI:?MONGODB_URI is required}
+    - MONGODB_DATABASE=${MONGODB_DATABASE:-talented-engineer-management}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+    - SMTP_URL=${SMTP_URL:-smtp://kstn.fit%40iuh.edu.vn:flgyshgjftbbblds@smtp.office365.com:587}
+    - SMTP_FROM=${SMTP_FROM:-KSTN IUH <kstn.fit@iuh.edu.vn>}
+    - COOKIE_SECURE=${COOKIE_SECURE:-true}
+    - ACHIEVEMENT_UPLOAD_DIR=/app/uploads/achievements
+    - STORAGE_PROVIDER=${STORAGE_PROVIDER:-minio}
+    - MINIO_ENDPOINT=${MINIO_ENDPOINT:-http://minio:9000}
+    - MINIO_ROOT_USER=${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+    - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+    - MINIO_BUCKET=${MINIO_BUCKET:-kstn-achievements}
+    - MINIO_USE_SSL=${MINIO_USE_SSL:-false}
+    - SUPABASE_URL=${SUPABASE_URL}
+    - SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}
+    - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}
+    - SUPABASE_JWKS_URL=${SUPABASE_JWKS_URL}
+    - AI_PROVIDER=${AI_PROVIDER:-auto}
+    - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    - GROQ_API_KEY=${GROQ_API_KEY:-}
+    - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+    - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
+    - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:3b}
+    - OLLAMA_NUM_THREAD=${OLLAMA_NUM_THREAD:-2}
+    - AI_MODEL=${AI_MODEL:-}
+    - AI_BASE_URL=${AI_BASE_URL:-}
+    - AI_API_KEY=${AI_API_KEY:-}
+    - AI_KNOWLEDGE_DIR=${AI_KNOWLEDGE_DIR:-}
+    - AI_REQUEST_TIMEOUT_MS=${AI_REQUEST_TIMEOUT_MS:-50000}
+    - AI_WARMUP_ENABLED=${AI_WARMUP_ENABLED:-true}
+    - CLOUDFLARE_TURNSTILE_SECRET_KEY=${CLOUDFLARE_TURNSTILE_SECRET_KEY:-0x4AAAAAAGKchzJHPa_6GzZu_rTtnq90oFo}
+    - TURNSTILE_ENABLED=${TURNSTILE_ENABLED:-true}
+  volumes:
+    - kstn_uploads:/app/uploads
+  networks:
+    - kstn-network
+
+x-frontend-base: &frontend-base
+  image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-frontend:${IMAGE_TAG:-latest}
+  restart: always
+  networks:
+    - kstn-network
+
 services:
   # ==========================================
   # 1. DATABASE: MONGODB REPLICA SET (rs0)
@@ -49,84 +109,61 @@ services:
       - kstn-network
 
   # ==========================================
-  # 4. BACKEND: NESTJS API
+  # 4. REVERSE PROXY: ZERO-DOWNTIME GATEWAY
   # ==========================================
-  backend:
-    image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-backend:${IMAGE_TAG:-latest}
-    container_name: kstn-backend
+  proxy:
+    image: nginx:alpine
+    container_name: kstn-proxy
     restart: always
+    ports:
+      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./proxy/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - kstn-network
     depends_on:
       - mongodb
       - redis
-      - minio
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - FRONTEND_URL=${FRONTEND_URL}
-      - TRUST_PROXY=loopback
-      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
-      - JWT_ISSUER=${JWT_ISSUER:-kstn-api}
-      - JWT_AUDIENCE=${JWT_AUDIENCE:-kstn-web}
-      - JWT_ACCESS_TTL_SECONDS=${JWT_ACCESS_TTL_SECONDS:-900}
-      - MONGODB_URI=${MONGODB_URI:?MONGODB_URI is required}
-      - MONGODB_DATABASE=${MONGODB_DATABASE:-talented-engineer-management}
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
-      - SMTP_URL=${SMTP_URL:-smtp://kstn.fit%40iuh.edu.vn:flgyshgjftbbblds@smtp.office365.com:587}
-      - SMTP_FROM=${SMTP_FROM:-KSTN IUH <kstn.fit@iuh.edu.vn>}
-      - COOKIE_SECURE=${COOKIE_SECURE:-true}
-      - ACHIEVEMENT_UPLOAD_DIR=/app/uploads/achievements
-      - STORAGE_PROVIDER=${STORAGE_PROVIDER:-minio}
-      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-http://minio:9000}
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
-      - MINIO_BUCKET=${MINIO_BUCKET:-kstn-achievements}
-      - MINIO_USE_SSL=${MINIO_USE_SSL:-false}
-      - SUPABASE_URL=${SUPABASE_URL}
-      - SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}
-      - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}
-      - SUPABASE_JWKS_URL=${SUPABASE_JWKS_URL}
-      - AI_PROVIDER=${AI_PROVIDER:-auto}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GROQ_API_KEY=${GROQ_API_KEY:-}
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
-      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:3b}
-      - OLLAMA_NUM_THREAD=${OLLAMA_NUM_THREAD:-2}
-      - AI_MODEL=${AI_MODEL:-}
-      - AI_BASE_URL=${AI_BASE_URL:-}
-      - AI_API_KEY=${AI_API_KEY:-}
-      - AI_KNOWLEDGE_DIR=${AI_KNOWLEDGE_DIR:-}
-      - AI_REQUEST_TIMEOUT_MS=${AI_REQUEST_TIMEOUT_MS:-50000}
-      - AI_WARMUP_ENABLED=${AI_WARMUP_ENABLED:-true}
-      - CLOUDFLARE_TURNSTILE_SECRET_KEY=${CLOUDFLARE_TURNSTILE_SECRET_KEY:-0x4AAAAAAGKchzJHPa_6GzZu_rTtnq90oFo}
-      - TURNSTILE_ENABLED=${TURNSTILE_ENABLED:-true}
-    volumes:
-      - kstn_uploads:/app/uploads
-    networks:
-      - kstn-network
-    ports:
-      - "127.0.0.1:3000:3000"
 
   # ==========================================
-  # 5. FRONTEND: NEXT.JS APPLICATION
+  # 5. BACKEND: BLUE / GREEN INSTANCES
   # ==========================================
-  frontend:
-    image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-frontend:${IMAGE_TAG:-latest}
-    container_name: kstn-frontend
-    restart: always
+  backend-blue:
+    <<: *backend-base
+    container_name: kstn-backend-blue
+
+  backend-green:
+    <<: *backend-base
+    container_name: kstn-backend-green
+
+  # ==========================================
+  # 6. FRONTEND: BLUE / GREEN INSTANCES
+  # ==========================================
+  frontend-blue:
+    <<: *frontend-base
+    container_name: kstn-frontend-blue
     depends_on:
-      - backend
+      - backend-blue
     environment:
       - NODE_ENV=production
       - PORT=4000
-      - BACKEND_URL=http://backend:3000
+      - BACKEND_URL=http://kstn-backend-blue:3000
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://kstn.fit.iuh.edu.vn}
       - NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY:-0x4AAAAAAGKch0HFuc0GTc7p}
-    networks:
-      - kstn-network
-    ports:
-      - "127.0.0.1:4000:4000"
+
+  frontend-green:
+    <<: *frontend-base
+    container_name: kstn-frontend-green
+    depends_on:
+      - backend-green
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - BACKEND_URL=http://kstn-backend-green:3000
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://kstn.fit.iuh.edu.vn}
+      - NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY:-0x4AAAAAAGKch0HFuc0GTc7p}
 
 volumes:
   kstn_mongo_data:
