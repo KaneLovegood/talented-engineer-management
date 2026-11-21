@@ -91,8 +91,22 @@ export class ForgotPasswordService {
 
     // Anti User Enumeration: return neutral response even when info does not match
     if (!isValid || !user) {
+      const rejectReasons: string[] = [];
+      if (!user) {
+        rejectReasons.push('user_not_found');
+      } else {
+        if (user.status === 'DISABLED') {
+          rejectReasons.push('account_disabled');
+        }
+        if (!emailMatches) {
+          rejectReasons.push('email_mismatch');
+        }
+        if (!nameMatches) {
+          rejectReasons.push('name_mismatch');
+        }
+      }
       this.logger.warn(
-        `[ForgotPassword] Student verification rejected for code="${rawStudentCode}", email="${normalizedEmail}". Returning neutral response.`,
+        `[ForgotPassword] Student verification rejected for code="${rawStudentCode}", email="${normalizedEmail}" (reasons=${rejectReasons.join(',')}). Returning neutral response.`,
       );
       const dummyOtpHash = await hash(randomBytes(32).toString('hex'), 12);
       const dummyPending: PendingForgotPassword = {
@@ -379,7 +393,7 @@ export class ForgotPasswordService {
   }
 
   private normalizeName(name: string): string {
-    return name.trim().replace(/\s+/g, ' ').toLowerCase();
+    return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
   private escapeHtml(value: string): string {

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import type { Connection, Model } from 'mongoose';
 
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
@@ -19,6 +19,8 @@ import type { CycleProposalRead } from './cycle-proposal-read';
 
 /** Luồng trình/phê duyệt/công bố đề xuất trúng tuyển, tách từ program-cycles.service.ts. */
 export class CycleProposalWorkflow {
+  private readonly logger = new Logger(CycleProposalWorkflow.name);
+
   constructor(
     private readonly connection: Connection,
     private readonly cycleModel: Model<EvaluationCycleDocument>,
@@ -116,7 +118,7 @@ export class CycleProposalWorkflow {
     if (this.notificationsService) {
       this.notificationsService
         .notifyProposalSubmitted(cycleId, user.name, dto.notes)
-        .catch(() => {});
+        .catch((err) => this.logger.error(`notifyProposalSubmitted failed for ${cycleId}`, err));
     }
     return this.proposalRead.getCycleProposal(user, cycleId);
   }
@@ -175,7 +177,7 @@ export class CycleProposalWorkflow {
     if (this.notificationsService) {
       this.notificationsService
         .notifyProposalForwarded(cycleId, user.name, dto.notes)
-        .catch(() => {});
+        .catch((err) => this.logger.error(`notifyProposalForwarded failed for ${cycleId}`, err));
     }
     return this.proposalRead.getCycleProposal(user, cycleId);
   }
@@ -291,11 +293,13 @@ export class CycleProposalWorkflow {
           isApprove ? dto.decisionNo!.trim() : undefined,
           dto.notes,
         )
-        .catch(() => {});
+        .catch((err) =>
+          this.logger.error(`notifyProposalDecidedByRector failed for ${cycleId}`, err),
+        );
     } else if (isAcademicAffairs && !isApprove && this.notificationsService) {
       this.notificationsService
         .notifyProposalRejected(cycleId, user.name, dto.notes)
-        .catch(() => {});
+        .catch((err) => this.logger.error(`notifyProposalRejected failed for ${cycleId}`, err));
     }
     return this.proposalRead.getCycleProposal(user, cycleId);
   }
@@ -364,7 +368,9 @@ export class CycleProposalWorkflow {
           dto.notes?.trim() || null,
           cycle.proposal?.rectorDecisionNo || undefined,
         )
-        .catch(() => {});
+        .catch((err) =>
+          this.logger.error(`notifyProposalResultReturned failed for ${cycleId}`, err),
+        );
     }
 
     return this.proposalRead.getCycleProposal(user, cycleId);
@@ -435,7 +441,11 @@ export class CycleProposalWorkflow {
       await session.endSession();
     }
     if (this.notificationsService) {
-      this.notificationsService.notifyProposalPublishedToStudents(cycleId).catch(() => {});
+      this.notificationsService
+        .notifyProposalPublishedToStudents(cycleId)
+        .catch((err) =>
+          this.logger.error(`notifyProposalPublishedToStudents failed for ${cycleId}`, err),
+        );
     }
     return this.proposalRead.getCycleProposal(user, cycleId);
   }
