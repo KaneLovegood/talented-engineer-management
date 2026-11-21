@@ -16,6 +16,7 @@ export interface EmailJobData {
 }
 
 const QUEUE_NAME = 'kstn-email-delivery';
+const ENQUEUE_TIMEOUT_MS = 5_000;
 
 @Injectable()
 export class NotificationEmailQueueService implements OnModuleDestroy {
@@ -37,6 +38,7 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
     maxRetriesPerRequest: null;
     password?: string;
     port: number;
+    tls?: Record<string, never>;
     username?: string;
   } | null {
     const redisUrl = this.configService.get<string>('REDIS_URL') || process.env.REDIS_URL;
@@ -50,6 +52,7 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
         maxRetriesPerRequest: null,
         password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
         port: parsed.port ? Number.parseInt(parsed.port, 10) : 6379,
+        tls: parsed.protocol === 'rediss:' ? {} : undefined,
         username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
       };
     } catch {
@@ -80,6 +83,10 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
         },
       });
 
+      this.queue.on('error', (err) => {
+        this.logger.error(`Email queue Redis error: ${err.message}`);
+      });
+
       this.worker = new Worker<EmailJobData>(
         QUEUE_NAME,
         async (job: Job<EmailJobData>) => {
@@ -95,9 +102,17 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
         },
       );
 
+      this.worker.on('error', (err) => {
+        this.logger.error(`Email delivery worker Redis error: ${err.message}`);
+      });
+
+      this.worker.on('completed', (job) => {
+        this.logger.log(`Email delivery job ${job.id} completed for ${job.data?.to}`);
+      });
+
       this.worker.on('failed', (job, err) => {
         this.logger.error(
-          `Email delivery job ${job?.id} failed (attempt ${job?.attemptsMade}/${job?.opts?.attempts}): ${err.message}`,
+          `Email delivery job ${job?.id} failed for ${job?.data?.to} (attempt ${job?.attemptsMade}/${job?.opts?.attempts}): ${err.message}`,
         );
       });
 
@@ -134,6 +149,27 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
     }
   }
 
+  private async addWithTimeout(data: EmailJobData): Promise<void> {
+    if (!this.queue) {
+      throw new Error('Queue not initialized');
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.queue.add('send-notification', data),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(`Timed out after ${ENQUEUE_TIMEOUT_MS}ms waiting for Redis queue`));
+          }, ENQUEUE_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
+  }
+
   async enqueue(data: EmailJobData): Promise<void> {
     if (!this.queue) {
       await this.sendDirect(data);
@@ -141,10 +177,10 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
     }
 
     try {
-      await this.queue.add('send-notification', data);
+      await this.addWithTimeout(data);
     } catch (error) {
       this.logger.warn(
-        `Failed to add email to queue, falling back to direct delivery: ${error instanceof Error ? error.message : String(error)}`,
+        `Failed to add email to queue for ${data.to}, falling back to direct delivery: ${error instanceof Error ? error.message : String(error)}`,
       );
       await this.sendDirect(data);
     }

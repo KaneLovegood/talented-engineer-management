@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { Connection, Model } from 'mongoose';
@@ -28,6 +29,8 @@ import { mapCycle } from './cycle-mapper';
 
 /** Tạo / sửa / xóa đợt xét tuyển, tách từ program-cycles.service.ts (không đổi logic). */
 export class CycleMutations {
+  private readonly logger = new Logger(CycleMutations.name);
+
   constructor(
     private readonly connection: Connection,
     private readonly cycleModel: Model<EvaluationCycleDocument>,
@@ -133,7 +136,9 @@ export class CycleMutations {
       await session.endSession();
     }
     if (created?.status === 'IN_PROGRESS' && this.notificationsService) {
-      void this.notificationsService.notifyCycleOpened(created._id).catch(() => {});
+      void this.notificationsService
+        .notifyCycleOpened(created._id)
+        .catch((err) => this.logger.error(`notifyCycleOpened failed for ${created!._id}`, err));
     }
     return mapCycle(created!);
   }
@@ -323,7 +328,9 @@ export class CycleMutations {
     const wasInProgress = initialStatus === 'IN_PROGRESS';
     const isNowInProgress = requestedStatus === 'IN_PROGRESS';
     if (!wasInProgress && isNowInProgress && this.notificationsService) {
-      void this.notificationsService.notifyCycleOpened(cycleId).catch(() => {});
+      void this.notificationsService
+        .notifyCycleOpened(cycleId)
+        .catch((err) => this.logger.error(`notifyCycleOpened failed for ${cycleId}`, err));
     }
     if (
       requestedStatus === 'ENDED' &&
@@ -332,7 +339,7 @@ export class CycleMutations {
     ) {
       void this.notificationsService
         .notifyCycleClosedOutcomes(cycleId, closedRejectedNotifications)
-        .catch(() => {});
+        .catch((err) => this.logger.error(`notifyCycleClosedOutcomes failed for ${cycleId}`, err));
     }
     return mapCycle(updated!);
   }

@@ -16,6 +16,11 @@ import nodemailer from 'nodemailer';
 import { v7 as uuidv7 } from 'uuid';
 
 import { assertFileMagicBytes } from '../common/utils/file-signature.util';
+import {
+  isEchoedEnvSmtpHost,
+  parseSmtpUrl,
+  resolveEffectiveSmtpConfig,
+} from '../notifications/lib/smtp-config.util';
 import { MinioStorageService } from '../storage/minio-storage.service';
 import { DEFAULT_APPEARANCE_THEME } from './appearance-theme.defaults';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
@@ -153,6 +158,30 @@ export class SystemConfigService {
     }
 
     let config = await this.configModel.findOne().exec();
+    const envSmtpUrl = this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL;
+    const hasIncomingPassword =
+      typeof cleanedUpdate.smtpPassword === 'string' && cleanedUpdate.smtpPassword.trim() !== '';
+    const hasStoredPassword =
+      typeof config?.smtpPassword === 'string' && config.smtpPassword.trim() !== '';
+
+    // Prevent the admin form (which pre-fills smtpHost/smtpUser from SMTP_URL when DB is empty)
+    // from saving an env-derived smtpHost with an empty smtpPassword into MongoDB.
+    if (
+      !hasIncomingPassword &&
+      !hasStoredPassword &&
+      !config?.smtpHost?.trim() &&
+      isEchoedEnvSmtpHost(
+        cleanedUpdate.smtpHost as string | undefined,
+        cleanedUpdate.smtpUser as string | undefined,
+        envSmtpUrl,
+      )
+    ) {
+      delete cleanedUpdate.smtpHost;
+      delete cleanedUpdate.smtpPort;
+      delete cleanedUpdate.smtpSecure;
+      delete cleanedUpdate.smtpUser;
+    }
+
     if (!config) {
       config = await this.configModel.create(cleanedUpdate);
       this.notifyUpdateListeners();
@@ -174,38 +203,19 @@ export class SystemConfigService {
    */
   async testSmtp(targetEmail?: string): Promise<{ message: string; success: boolean }> {
     const config = await this.getConfig();
-    let host = config.smtpHost?.trim();
-    let port = config.smtpPort || 587;
-    let secure = Boolean(config.smtpSecure);
-    let user = config.smtpUser?.trim() || '';
-    let pass = config.smtpPassword || '';
-    let fromEmail = config.smtpFromEmail?.trim() || user || 'kstn.fit@iuh.edu.vn';
-    const fromName = config.smtpFromName?.trim() || config.shortName || 'KSTN IUH';
+    const envSmtpUrl = this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL;
+    const envSmtpFrom = this.configService?.get<string>('SMTP_FROM') || process.env.SMTP_FROM;
+    const resolved = resolveEffectiveSmtpConfig({
+      envSmtpFrom,
+      envSmtpUrl,
+      systemConfig: config,
+    });
 
-    if (!host) {
-      const envSmtpUrl = this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL;
-      if (envSmtpUrl) {
-        try {
-          const parsed = new URL(envSmtpUrl);
-          host = parsed.hostname;
-          port = parsed.port
-            ? Number.parseInt(parsed.port, 10)
-            : parsed.protocol === 'smtps:'
-              ? 465
-              : 587;
-          secure = parsed.protocol === 'smtps:' || port === 465;
-          user = decodeURIComponent(parsed.username || '');
-          pass = decodeURIComponent(parsed.password || '');
-          fromEmail = user || 'kstn.fit@iuh.edu.vn';
-        } catch {
-          // ignore parsing error
-        }
-      }
-    }
-
-    if (!host) {
+    if (!resolved) {
       throw new BadRequestException('Máy chủ SMTP chưa được cấu hình địa chỉ Host.');
     }
+
+    const { fromEmail, fromName, host, pass, port, secure, user } = resolved;
 
     try {
       const transporter = nodemailer.createTransport({
@@ -484,25 +494,24 @@ export class SystemConfigService {
     const { smtpPassword, ...safeConfig } = plain;
 
     let isConfigured = typeof smtpPassword === 'string' && smtpPassword.length > 0;
-    const envSmtpUrl = this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL;
-    if (!safeConfig.smtpHost && envSmtpUrl) {
-      try {
-        const u = new URL(envSmtpUrl);
-        safeConfig.smtpHost = u.hostname;
-        safeConfig.smtpPort = u.port
-          ? Number.parseInt(u.port, 10)
-          : u.protocol === 'smtps:'
-            ? 465
-            : 587;
-        safeConfig.smtpSecure = u.protocol === 'smtps:' || safeConfig.smtpPort === 465;
-        safeConfig.smtpUser = decodeURIComponent(u.username || '');
-        safeConfig.smtpFromEmail =
-          safeConfig.smtpFromEmail || safeConfig.smtpUser || 'kstn.fit@iuh.edu.vn';
-        safeConfig.smtpFromName = safeConfig.smtpFromName || 'KSTN IUH';
-        isConfigured = isConfigured || Boolean(u.password);
-      } catch {
-        // ignore
-      }
+    const envSmtp = parseSmtpUrl(
+      this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL,
+    );
+    if (!safeConfig.smtpHost && envSmtp) {
+      safeConfig.smtpHost = envSmtp.host;
+      safeConfig.smtpPort = envSmtp.port;
+      safeConfig.smtpSecure = envSmtp.secure;
+      safeConfig.smtpUser = envSmtp.user;
+      safeConfig.smtpFromEmail =
+        safeConfig.smtpFromEmail || safeConfig.smtpUser || 'kstn.fit@iuh.edu.vn';
+      safeConfig.smtpFromName = safeConfig.smtpFromName || 'KSTN IUH';
+      isConfigured = isConfigured || Boolean(envSmtp.pass);
+    } else if (!isConfigured && envSmtp?.pass) {
+      isConfigured = isEchoedEnvSmtpHost(
+        safeConfig.smtpHost as string | undefined,
+        safeConfig.smtpUser as string | undefined,
+        this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL,
+      );
     }
 
     return {

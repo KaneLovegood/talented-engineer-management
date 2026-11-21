@@ -136,6 +136,42 @@ describe('SystemConfigService', () => {
       expect(config.save).toHaveBeenCalled();
     });
 
+    it('does not persist env-echoed smtpHost when DB has no smtpPassword and none is submitted', async () => {
+      const envConfigService = {
+        get: jest.fn((key: string) =>
+          key === 'SMTP_URL'
+            ? 'smtp://kstn.fit%40iuh.edu.vn:env-secret@smtp.office365.com:587'
+            : undefined,
+        ),
+      };
+      const serviceWithEnv = new SystemConfigService(
+        mockConfigModel as unknown as Model<SystemConfigDocument>,
+        mockMinioStorageService as unknown as MinioStorageService,
+        envConfigService as never,
+      );
+      const config = {
+        save: jest.fn().mockResolvedValue(undefined),
+        smtpHost: '',
+        smtpPassword: '',
+        smtpUser: '',
+        systemName: 'Old Name',
+      };
+      mockConfigModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(config) });
+
+      await serviceWithEnv.updateConfig({
+        smtpHost: 'smtp.office365.com',
+        smtpPort: 587,
+        smtpSecure: false,
+        smtpUser: 'kstn.fit@iuh.edu.vn',
+        systemName: 'Updated Name',
+      });
+
+      expect(config.smtpHost).toBe('');
+      expect(config.smtpUser).toBe('');
+      expect(config.systemName).toBe('Updated Name');
+      expect(config.save).toHaveBeenCalled();
+    });
+
     it('updates existing config and saves', async () => {
       const existingConfig: MockConfigDocument = {
         _id: 'config-1',

@@ -1105,6 +1105,9 @@ export class NotificationsService implements OnModuleInit {
     };
 
     for (const u of users) {
+      if (u.status === 'DISABLED') {
+        continue;
+      }
       const authUser: AuthUser = {
         id: u._id.toString(),
         institutionalCode: u.institutionalCode ?? '',
@@ -1113,6 +1116,9 @@ export class NotificationsService implements OnModuleInit {
         facultyCodes: u.facultyCodes ?? [],
         majorCodes: u.majorCodes ?? [],
         programIds: u.programIds ?? [],
+        directPermissions: u.directPermissions ?? [],
+        permissionGrants: u.permissionGrants ?? [],
+        permissionRevocations: u.permissionRevocations ?? [],
         roleCodes: u.role ? [u.role] : [],
         role: u.role,
         name: u.name ?? '',
@@ -1128,6 +1134,12 @@ export class NotificationsService implements OnModuleInit {
       if (hasAccess) {
         allowedUserIds.push(authUser.id);
       }
+    }
+
+    if (allowedUserIds.length === 0) {
+      this.logger.warn(
+        `findCoordinatorUserIds: no authorized coordinators found for cycle=${cycle._id}, program=${program.code ?? cycle.programId} (candidates=${users.length})`,
+      );
     }
 
     return [...new Set(allowedUserIds)];
@@ -1169,26 +1181,58 @@ export class NotificationsService implements OnModuleInit {
 
   // ─── Email dispatch ───────────────────────────────────────────────
 
+  private async resolveRecipientEmail(userId: string): Promise<string | undefined> {
+    let user: { email?: string; institutionalEmail?: string } | null = null;
+    try {
+      const query = this.authUserModel.findById(userId);
+      const selected =
+        typeof (query as any)?.select === 'function'
+          ? (query as any).select({ email: 1, institutionalEmail: 1 })
+          : query;
+      user =
+        typeof selected?.lean === 'function'
+          ? await selected.lean().exec()
+          : typeof (query as any)?.lean === 'function'
+            ? await (query as any).lean().exec()
+            : await query;
+    } catch {
+      // Fallback below when userId is an institutionalCode instead of an ObjectId
+    }
+
+    if (!user && typeof this.authUserModel.findOne === 'function') {
+      try {
+        const fallbackQuery = this.authUserModel.findOne({ institutionalCode: userId });
+        const selected =
+          typeof (fallbackQuery as any)?.select === 'function'
+            ? (fallbackQuery as any).select({ email: 1, institutionalEmail: 1 })
+            : fallbackQuery;
+        user =
+          typeof selected?.lean === 'function' ? await selected.lean().exec() : await fallbackQuery;
+      } catch {
+        // Ignore lookup error
+      }
+    }
+
+    const email = (user?.institutionalEmail ?? user?.email)?.trim();
+    return email || undefined;
+  }
+
   private async sendEmailNotification(
     notificationId: string | undefined,
     userId: string,
     input: CreateNotificationInput,
   ): Promise<void> {
-    const query = this.authUserModel.findById(userId);
-    const selected =
-      typeof (query as any)?.select === 'function'
-        ? (query as any).select({ email: 1, institutionalEmail: 1 })
-        : query;
-    const user =
-      typeof selected?.lean === 'function'
-        ? await selected.lean().exec()
-        : typeof (query as any)?.lean === 'function'
-          ? await (query as any).lean().exec()
-          : await query;
-    const email =
-      (user as unknown as { email?: string; institutionalEmail?: string })?.institutionalEmail ??
-      (user as unknown as { email?: string; institutionalEmail?: string })?.email;
+    const email = await this.resolveRecipientEmail(userId);
     if (!email) {
+      this.logger.warn(
+        `Skipping email delivery for notification ${notificationId ?? 'unknown'} (${input.type}): no email found for recipientUserId="${userId}"`,
+      );
+      if (notificationId && typeof this.notificationModel.updateOne === 'function') {
+        await this.notificationModel.updateOne(
+          { _id: notificationId },
+          { $set: { deliveryStatus: 'FAILED' } },
+        );
+      }
       return;
     }
 
