@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 
@@ -28,6 +28,7 @@ import { NotificationTemplates } from './lib/notification-templates';
 import { MailerService } from './mailer.service';
 import { type NotificationDocument, NotificationEntity } from './notification.schema';
 import type { CreateNotificationInput, NotificationResponse } from './notification.types';
+import { NotificationEmailQueueService } from './services/notification-email-queue.service';
 
 interface SseClient {
   userId: string;
@@ -57,6 +58,8 @@ export class NotificationsService implements OnModuleInit {
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly mailerService: MailerService,
     private readonly authEngine: AuthorizationEngineService,
+    @Optional()
+    private readonly emailQueueService?: NotificationEmailQueueService,
   ) {}
 
   onModuleInit() {
@@ -1189,11 +1192,26 @@ export class NotificationsService implements OnModuleInit {
       return;
     }
 
+    const html = this.buildEmailHtml(input);
+    const subject = input.title;
+    const text = input.message;
+
+    if (this.emailQueueService) {
+      await this.emailQueueService.enqueue({
+        html,
+        notificationId,
+        subject,
+        text,
+        to: email,
+      });
+      return;
+    }
+
     try {
       await this.mailerService.sendMail({
-        html: this.buildEmailHtml(input),
-        subject: input.title,
-        text: input.message,
+        html,
+        subject,
+        text,
         to: email,
       });
 

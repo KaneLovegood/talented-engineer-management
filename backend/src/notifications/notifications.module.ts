@@ -15,15 +15,20 @@ import {
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { SystemConfigModule } from '../system-config/system-config.module';
+import { MailerModule } from './mailer.module';
 import { MailerService } from './mailer.service';
 import { NotificationEntity, NotificationSchema } from './notification.schema';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import { NotificationEmailQueueService } from './services/notification-email-queue.service';
+import { NotificationStreamService } from './services/notification-stream.service';
+import { NotificationTargetingService } from './services/notification-targeting.service';
 
 @Module({
   imports: [
     AuthModule,
     SystemConfigModule,
+    MailerModule,
     MongooseModule.forFeature([
       { name: NotificationEntity.name, schema: NotificationSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
@@ -38,7 +43,12 @@ import { NotificationsService } from './notifications.service';
     ]),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, MailerService],
-  exports: [NotificationsService, MailerService],
+  providers: [
+    NotificationsService,
+    NotificationEmailQueueService,
+    NotificationStreamService,
+    NotificationTargetingService,
+  ],
+  exports: [NotificationsService, MailerModule, NotificationEmailQueueService],
 })
 export class NotificationsModule {}
