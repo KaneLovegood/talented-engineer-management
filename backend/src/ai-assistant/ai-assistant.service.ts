@@ -19,7 +19,10 @@ import {
   buildAssistantSystemPrompt,
   buildCompactSnapshotText,
   buildSystemFallbackReply,
+  compactConversationTurns,
+  isLivePersonalOrDataQuery,
   mapAiChatMessage,
+  mapConversationSummaryRow,
   mergePermittedActions,
 } from './ai-assistant-prompt.helper';
 import { AiCacheService } from './ai-cache.service';
@@ -76,7 +79,7 @@ export class AiAssistantService {
       .aggregate<{
         _id: string;
         firstUserMessage: string | null;
-        lastMessage: AiChatMessageEntity;
+        lastMessage: { content: string; createdAt: Date; role: string };
         messageCount: number;
       }>([
         { $match: { userId: user.id } },
@@ -89,7 +92,7 @@ export class AiAssistantService {
                 $cond: [{ $eq: ['$role', 'user'] }, '$content', null],
               },
             },
-            lastMessage: { $last: '$$ROOT' },
+            lastMessage: { $last: { content: '$content', createdAt: '$createdAt', role: '$role' } },
             messageCount: { $sum: 1 },
           },
         },
@@ -98,17 +101,7 @@ export class AiAssistantService {
       ])
       .exec();
 
-    return rows.map((row) => {
-      const src = (row.firstUserMessage ?? row.lastMessage.content).trim();
-      const preview = row.lastMessage.content.trim();
-      return {
-        conversationId: row._id,
-        lastMessagePreview: preview.length > 90 ? `${preview.slice(0, 90)}...` : preview,
-        messageCount: row.messageCount,
-        title: (src.length > 56 ? `${src.slice(0, 56)}...` : src) || 'Cuộc trò chuyện hỗ trợ',
-        updatedAt: row.lastMessage.createdAt.toISOString(),
-      };
-    });
+    return rows.map(mapConversationSummaryRow);
   }
 
   async getHistory(user: AuthUser, query: AiHistoryQueryDto): Promise<AiHistoryResponse> {
@@ -332,7 +325,21 @@ export class AiAssistantService {
       return buildSystemFallbackReply(violation.reply, 'kstn-security-guard');
     }
 
-    const config = await this.systemConfigService?.getConfig?.().catch(() => null);
+    const toolsUsed = new Set<string>();
+    const collectedActions: AiSuggestedAction[] = [];
+    let resolvedVisualGuide: AiVisualGuide | null = null;
+    const permittedHrefs = new Set(filterPermittedGuides(user).map((g) => g.href));
+    const audience: 'STUDENT' | 'STAFF' = user.roleCodes.includes('STUDENT') ? 'STUDENT' : 'STAFF';
+    const isCacheableStatic =
+      this.cacheService?.isStaticCacheableQuery(userMessage, history.length) ?? false;
+
+    const [config, cached] = await Promise.all([
+      this.systemConfigService?.getConfig?.().catch(() => null),
+      isCacheableStatic && this.cacheService
+        ? this.cacheService.getStaticQaResponse(audience, userMessage)
+        : Promise.resolve(null),
+    ]);
+
     if (config?.assistantConfig?.enabled === false) {
       const disabledMsg = buildSystemFallbackReply(
         'Trợ lý ảo hiện đang tạm thời tắt theo cấu hình hệ thống. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
@@ -352,33 +359,23 @@ export class AiAssistantService {
       return fb;
     }
 
-    const toolsUsed = new Set<string>();
-    const collectedActions: AiSuggestedAction[] = [];
-    let resolvedVisualGuide: AiVisualGuide | null = null;
-    const permittedHrefs = new Set(filterPermittedGuides(user).map((g) => g.href));
-    const audience: 'STUDENT' | 'STAFF' = user.roleCodes.includes('STUDENT') ? 'STUDENT' : 'STAFF';
-    const isCacheableStatic =
-      this.cacheService?.isStaticCacheableQuery(userMessage, history.length) ?? false;
-
-    if (isCacheableStatic && this.cacheService) {
-      const cached = await this.cacheService.getStaticQaResponse(audience, userMessage);
-      if (cached) {
-        mergePermittedActions(collectedActions, cached.suggestedActions, permittedHrefs);
-        onDelta?.(cached.content);
-        return {
-          ...cached,
-          suggestedActions: collectedActions.slice(0, 3),
-          toolsUsed: Array.from(new Set([...cached.toolsUsed, 'redis_qa_cache'])),
-        };
-      }
+    if (cached) {
+      mergePermittedActions(collectedActions, cached.suggestedActions, permittedHrefs);
+      onDelta?.(cached.content);
+      return {
+        ...cached,
+        suggestedActions: collectedActions.slice(0, 3),
+        toolsUsed: Array.from(new Set([...cached.toolsUsed, 'redis_qa_cache'])),
+      };
     }
 
     const systemPrompt = buildAssistantSystemPrompt(user, currentPath, config?.assistantConfig);
-    const toolDeclarations = this.toolsService.getDeclarations(user);
+    const toolDeclarations = this.toolsService.getScopedDeclarations(user, userMessage);
+    const compactHistory = compactConversationTurns(history);
 
     const llmResult = await this.providerClient.runWithFallback({
       customInstructions: config?.assistantConfig?.systemInstructions,
-      history,
+      history: compactHistory,
       modelOverride: config?.assistantConfig?.modelOverride,
       onDelta,
       onToolCall: async (name, args) => {
@@ -454,17 +451,20 @@ export class AiAssistantService {
     permittedHrefs: Set<string>,
   ): Promise<{ text: string; visualGuide: AiVisualGuide | null }> {
     const isStudent = user.roleCodes.includes('STUDENT');
+    const needsLiveStatus = isLivePersonalOrDataQuery(userMessage);
     const statusTool = isStudent ? 'get_student_status' : 'get_staff_workspace_overview';
     const [statusRes, guideRes, navRes, kbRes] = await Promise.all([
-      this.toolsService.executeTool(user, statusTool),
+      needsLiveStatus ? this.toolsService.executeTool(user, statusTool) : Promise.resolve(null),
       this.toolsService.executeTool(user, 'get_system_guide_and_rules'),
       this.toolsService.executeTool(user, 'get_app_navigation_guide', { topic: userMessage }),
       this.toolsService.executeTool(user, 'search_knowledge_base', { query: userMessage }),
     ]);
 
-    toolsUsed.add(statusTool);
+    if (statusRes) {
+      toolsUsed.add(statusTool);
+      mergePermittedActions(collectedActions, statusRes.suggestedActions, permittedHrefs);
+    }
     toolsUsed.add('get_app_navigation_guide');
-    mergePermittedActions(collectedActions, statusRes.suggestedActions, permittedHrefs);
 
     const navData = navRes.data as {
       guides?: Array<{ label: string; steps: string[] }>;
@@ -492,7 +492,7 @@ export class AiAssistantService {
         hasExactGuideMatch: Boolean(navData.hasExactMatch),
         kbHits,
         rules: guideData,
-        statusData: statusRes.data,
+        statusData: statusRes?.data,
       }),
       visualGuide: navData.hasExactMatch ? (navRes.visualGuide ?? null) : null,
     };

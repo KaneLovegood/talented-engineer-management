@@ -168,6 +168,42 @@ function splitMarkdownIntoChunks(
   return chunks;
 }
 
+const SYNONYM_MAP: Record<string, string[]> = {
+  'bo sung': ['sua', 'thieu', 'minh chung', 'cap nhat'],
+  'cham diem': ['tieu chi', 'tham dinh', 'danh gia', 'thang diem'],
+  'dang ky': ['nop ho so', 'xet tuyen', 'ung tuyen'],
+  dot: ['chu ky', 'xet tuyen', 'xet duyet'],
+  'ho so': ['ung tuyen', 'minh chung', 'thanh tich'],
+  lop: ['xep lop', 'chuong trinh', 'danh sach'],
+  'minh chung': ['tai lieu', 'file', 'dinh kem', 'thanh tich'],
+  'phe duyet': ['trinh duyet', 'trung tuyen', 'xet duyet'],
+};
+
+const ROUTE_BOOST_KEYWORDS: Array<{ match: string; keywords: string[] }> = [
+  { match: '/scoring', keywords: ['cham diem', 'tieu chi', 'tham dinh'] },
+  { match: '/admission-cycles', keywords: ['dot', 'xet tuyen', 'ho so'] },
+  { match: '/achievements', keywords: ['thanh tich', 'minh chung', 'khai bao'] },
+  { match: '/programs', keywords: ['chuong trinh', 'lop', 'xep lop'] },
+  { match: '/templates', keywords: ['bieu mau', 'thu vien mau', 'tieu chi'] },
+  { match: '/applications', keywords: ['ho so', 'bo sung', 'nop'] },
+];
+
+function expandQueryTokens(normalizedQuery: string, baseTokens: string[]): string[] {
+  const expanded = new Set(baseTokens);
+  for (const [phrase, synonyms] of Object.entries(SYNONYM_MAP)) {
+    if (normalizedQuery.includes(phrase)) {
+      for (const syn of synonyms) {
+        for (const part of syn.split(' ')) {
+          if (part.length >= 2) {
+            expanded.add(part);
+          }
+        }
+      }
+    }
+  }
+  return Array.from(expanded);
+}
+
 @Injectable()
 export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AiKnowledgeBaseService.name);
@@ -206,7 +242,12 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     await this.cacheService?.invalidateAll();
   }
 
-  async search(user: AuthUser, query: string, maxResults = 3): Promise<KnowledgeSearchHit[]> {
+  async search(
+    user: AuthUser,
+    query: string,
+    maxResults = 3,
+    currentPath?: string,
+  ): Promise<KnowledgeSearchHit[]> {
     const trimmed = query.trim();
     if (!trimmed) {
       return [];
@@ -214,21 +255,26 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
 
     const isStudent = user.roleCodes.includes('STUDENT');
     const chunks = await this.loadAllChunks();
-    const tokens = normalizeText(trimmed)
+    const baseTokens = normalizeText(trimmed)
       .split(/[^a-z0-9]+/)
       .filter((token) => token.length >= 2 && !STOP_WORDS.has(token));
 
-    if (tokens.length === 0) {
+    if (baseTokens.length === 0) {
       return [];
     }
 
-    const minScore = tokens.length >= 3 ? 3 : 2;
+    const minScore = baseTokens.length >= 3 ? 3 : 2;
     const normalizedQuery = normalizeText(trimmed);
+    const expandedTokens = expandQueryTokens(normalizedQuery, baseTokens);
+    const routeBoostKeywords = currentPath
+      ? (ROUTE_BOOST_KEYWORDS.find((r) => currentPath.includes(r.match))?.keywords ?? [])
+      : [];
+
     const scored = chunks
       .filter((chunk) => this.isChunkAllowed(chunk.audience, isStudent))
       .map((chunk) => ({
         chunk,
-        score: this.scoreChunk(chunk, normalizedQuery, tokens),
+        score: this.scoreChunk(chunk, normalizedQuery, expandedTokens, routeBoostKeywords),
       }))
       .filter((item) => item.score >= minScore)
       .sort((a, b) => b.score - a.score)
@@ -249,7 +295,12 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     return isStudent ? audience === 'STUDENT' : audience === 'STAFF';
   }
 
-  private scoreChunk(chunk: KnowledgeChunk, normalizedQuery: string, tokens: string[]): number {
+  private scoreChunk(
+    chunk: KnowledgeChunk,
+    normalizedQuery: string,
+    tokens: string[],
+    routeBoostKeywords: string[] = [],
+  ): number {
     const normalizedHeading = normalizeText(chunk.heading);
     const headingWords = new Set(normalizedHeading.split(/[^a-z0-9]+/).filter(Boolean));
     const bodyWords = new Set(chunk.normalizedSearchText.split(/[^a-z0-9]+/).filter(Boolean));
@@ -274,6 +325,10 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       } else if (bodyWords.has(token)) {
         score += 1;
       }
+    }
+
+    if (routeBoostKeywords.some((kw) => normalizedHeading.includes(kw))) {
+      score += 2;
     }
 
     return score;

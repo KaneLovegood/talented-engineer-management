@@ -34,6 +34,7 @@ export function AiAssistantComposer({
         <textarea
           ref={textareaRef}
           aria-label="Nhập câu hỏi cho Trợ lý ảo"
+          aria-busy={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
@@ -44,13 +45,13 @@ export function AiAssistantComposer({
           }}
           rows={2}
           maxLength={2000}
-          disabled={disabled}
+          readOnly={disabled}
           placeholder={
             isStudent
               ? 'Hỏi về đợt xét tuyển, hồ sơ, minh chứng, lớp KSTN...'
               : 'Hỏi về chấm điểm, bổ sung hồ sơ, mở đợt, xếp lớp...'
           }
-          className="text-fg placeholder:text-fg-subtle max-h-28 min-h-[2.25rem] min-w-0 flex-1 resize-none bg-transparent text-xs leading-relaxed outline-none disabled:opacity-60"
+          className={`text-fg placeholder:text-fg-subtle max-h-28 min-h-[2.25rem] min-w-0 flex-1 resize-none bg-transparent text-xs leading-relaxed outline-none ${disabled ? 'opacity-60' : ''}`}
         />
         <Button
           type="submit"
