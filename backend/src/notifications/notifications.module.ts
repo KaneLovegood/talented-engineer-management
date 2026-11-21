@@ -16,7 +16,6 @@ import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { SystemConfigModule } from '../system-config/system-config.module';
 import { MailerModule } from './mailer.module';
-import { MailerService } from './mailer.service';
 import { NotificationEntity, NotificationSchema } from './notification.schema';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';

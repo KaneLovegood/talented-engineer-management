@@ -2,11 +2,11 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { MailerModule } from '../notifications/mailer.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { StorageModule } from '../storage/storage.module';
-import { MailerModule } from '../notifications/mailer.module';
 import {
   SystemConfigEntity,
   SystemConfigSchema,

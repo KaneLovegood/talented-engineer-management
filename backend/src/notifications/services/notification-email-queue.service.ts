@@ -5,7 +5,7 @@ import { type Job, Queue, Worker } from 'bullmq';
 import type { Model } from 'mongoose';
 
 import { MailerService } from '../mailer.service';
-import { NotificationEntity, type NotificationDocument } from '../notification.schema';
+import { type NotificationDocument,NotificationEntity } from '../notification.schema';
 
 export interface EmailJobData {
   html: string;

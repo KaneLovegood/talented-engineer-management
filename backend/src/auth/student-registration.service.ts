@@ -17,13 +17,13 @@ import { compare, hash } from 'bcrypt';
 import type { Connection, Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 
+import { MailerService } from '../notifications/mailer.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import {
   type SystemConfigDocument,
   SystemConfigEntity,
 } from '../system-config/schemas/system-config.schema';
-import { MailerService } from '../notifications/mailer.service';
 import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-registration-otp.dto';
 import type { StudentRegisterDto } from './dto/student-register.dto';
 import type { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';

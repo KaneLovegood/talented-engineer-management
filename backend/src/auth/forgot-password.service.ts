@@ -16,11 +16,11 @@ import { compare, hash } from 'bcrypt';
 import type { Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 
+import { MailerService } from '../notifications/mailer.service';
 import {
   type SystemConfigDocument,
   SystemConfigEntity,
 } from '../system-config/schemas/system-config.schema';
-import { MailerService } from '../notifications/mailer.service';
 import type { ResendForgotPasswordOtpDto } from './dto/resend-forgot-password-otp.dto';
 import type { ResetForgotPasswordDto } from './dto/reset-forgot-password.dto';
 import type { VerifyForgotPasswordOtpDto } from './dto/verify-forgot-password-otp.dto';

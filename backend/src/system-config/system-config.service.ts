@@ -180,7 +180,7 @@ export class SystemConfigService {
     let user = config.smtpUser?.trim() || '';
     let pass = config.smtpPassword || '';
     let fromEmail = config.smtpFromEmail?.trim() || user || 'kstn.fit@iuh.edu.vn';
-    let fromName = config.smtpFromName?.trim() || config.shortName || 'KSTN IUH';
+    const fromName = config.smtpFromName?.trim() || config.shortName || 'KSTN IUH';
 
     if (!host) {
       const envSmtpUrl = this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL;
