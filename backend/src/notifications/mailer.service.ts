@@ -5,9 +5,11 @@ import nodemailer from 'nodemailer';
 import type { SystemConfigDocument } from '../system-config/schemas/system-config.schema';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buildIuhEmailLayout } from './lib/iuh-email-layout';
+import { type EffectiveSmtpConfig, resolveEffectiveSmtpConfig } from './lib/smtp-config.util';
 
 export interface SendMailOptions {
   html: string;
+  rawLayout?: boolean;
   subject: string;
   text: string;
   to: string;
@@ -15,8 +17,14 @@ export interface SendMailOptions {
 
 interface ResolvedSmtp {
   from: string;
+  host: string;
+  source: 'db' | 'env';
   transporter: nodemailer.Transporter;
 }
+
+const SMTP_CONNECTION_TIMEOUT_MS = 15_000;
+const SMTP_GREETING_TIMEOUT_MS = 15_000;
+const SMTP_SOCKET_TIMEOUT_MS = 30_000;
 
 @Injectable()
 export class MailerService {
@@ -33,6 +41,11 @@ export class MailerService {
   ) {
     this.smtpUrl = this.configService.get<string>('SMTP_URL');
     this.smtpFrom = this.configService.get<string>('SMTP_FROM') ?? 'KSTN IUH <kstn.fit@iuh.edu.vn>';
+    if (typeof this.systemConfigService?.registerUpdateListener === 'function') {
+      this.systemConfigService.registerUpdateListener(() => {
+        this.resetTransporter();
+      });
+    }
   }
 
   /**
@@ -64,97 +77,103 @@ export class MailerService {
     }
   }
 
-  private buildFromAddress(systemConfig: SystemConfigDocument): string {
-    const fromEmail = systemConfig.smtpFromEmail?.trim();
-    if (!fromEmail) {
-      return this.smtpFrom;
-    }
-    const fromName = systemConfig.smtpFromName?.trim();
-    return fromName ? `"${fromName}" <${fromEmail}>` : fromEmail;
-  }
-
-  private resolveDynamicSmtp(systemConfig: SystemConfigDocument): ResolvedSmtp {
-    const host = systemConfig.smtpHost.trim();
-    const port = systemConfig.smtpPort || 587;
-    const secure = Boolean(systemConfig.smtpSecure);
-    const user = systemConfig.smtpUser?.trim() ?? '';
-    const pass = systemConfig.smtpPassword ?? '';
-    const from = this.buildFromAddress(systemConfig);
-
-    const signature = `db:${host}:${port}:${secure}:${user}:${pass}`;
-
-    if (!this.transporter || this.currentSignature !== signature) {
-      this.resetTransporter();
-      this.logger.log(`Initializing dynamic SMTP transporter connecting to ${host}:${port}`);
-      this.transporter = nodemailer.createTransport({
-        auth: user ? { user, pass } : undefined,
-        host,
-        maxConnections: 5,
-        maxMessages: 100,
-        pool: true,
-        port,
-        secure,
-      });
-      this.currentSignature = signature;
-    }
-
-    return { from, transporter: this.transporter };
-  }
-
-  private resolveFallbackSmtp(): ResolvedSmtp {
-    if (!this.smtpUrl) {
-      this.logger.error('Neither dynamic SMTP nor SMTP_URL environment variable is configured.');
-      throw new ServiceUnavailableException('Dịch vụ gửi email chưa được cấu hình.');
-    }
-
-    const signature = `env:${this.smtpUrl}`;
-
-    if (!this.transporter || this.currentSignature !== signature) {
-      this.resetTransporter();
-      this.logger.log('Initializing fallback SMTP transporter using SMTP_URL');
-      this.transporter = nodemailer.createTransport(this.smtpUrl, {
-        maxConnections: 5,
-        maxMessages: 100,
-        pool: true,
-      });
-      this.currentSignature = signature;
-    }
-
-    return { from: this.smtpFrom, transporter: this.transporter };
+  private createPooledTransporter(config: EffectiveSmtpConfig): nodemailer.Transporter {
+    return nodemailer.createTransport({
+      auth: config.user ? { pass: config.pass, user: config.user } : undefined,
+      connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+      greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+      host: config.host,
+      maxConnections: 2,
+      maxMessages: 100,
+      pool: true,
+      port: config.port,
+      rateDelta: 2000,
+      rateLimit: 1,
+      secure: config.secure,
+      socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
+    });
   }
 
   /**
    * Resolves SMTP transporter and sender address.
    * Priority:
    * 1. Dynamic DB settings via SystemConfigService (if smtpHost is populated).
+   *    If DB has smtpHost/smtpUser without smtpPassword, heals password or falls back to SMTP_URL.
    * 2. Environment variables (SMTP_URL & SMTP_FROM).
    * Automatically recreates transporter if configuration signature changes.
    */
   private async resolveSmtp(): Promise<ResolvedSmtp> {
     const systemConfig = await this.fetchSystemConfig();
-    const hasDbSmtp = Boolean(systemConfig?.smtpHost && systemConfig.smtpHost.trim().length > 0);
+    const effective = resolveEffectiveSmtpConfig({
+      envSmtpFrom: this.smtpFrom,
+      envSmtpUrl: this.smtpUrl,
+      systemConfig,
+    });
 
-    if (hasDbSmtp && systemConfig) {
-      return this.resolveDynamicSmtp(systemConfig);
+    if (!effective) {
+      this.logger.error('Neither dynamic SMTP nor SMTP_URL environment variable is configured.');
+      throw new ServiceUnavailableException('Dịch vụ gửi email chưa được cấu hình.');
     }
 
-    return this.resolveFallbackSmtp();
+    if (effective.healedPasswordFromEnv) {
+      this.logger.warn(
+        `DB SMTP config for ${effective.host} had missing smtpPassword; healed credentials from SMTP_URL fallback (source=${effective.source}).`,
+      );
+    }
+
+    const signature = `${effective.source}:${effective.host}:${effective.port}:${effective.secure}:${effective.user}:${effective.pass}`;
+
+    if (!this.transporter || this.currentSignature !== signature) {
+      this.resetTransporter();
+      this.logger.log(
+        `Initializing ${effective.source === 'db' ? 'dynamic' : 'fallback'} SMTP transporter connecting to ${effective.host}:${effective.port} (secure=${effective.secure})`,
+      );
+      this.transporter = this.createPooledTransporter(effective);
+      this.currentSignature = signature;
+    }
+
+    return {
+      from: effective.from,
+      host: effective.host,
+      source: effective.source,
+      transporter: this.transporter,
+    };
+  }
+
+  private buildLayoutSafe(options: SendMailOptions): {
+    attachments: NonNullable<nodemailer.SendMailOptions['attachments']>;
+    html: string;
+  } {
+    if (options.rawLayout) {
+      return { attachments: [], html: options.html };
+    }
+    try {
+      return buildIuhEmailLayout(options.html);
+    } catch (error) {
+      this.logger.warn(
+        `Unable to load IUH email layout assets, falling back to raw HTML: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return { attachments: [], html: options.html };
+    }
   }
 
   async sendMail(options: SendMailOptions): Promise<void> {
-    const { from, transporter } = await this.resolveSmtp();
-    const emailLayout = buildIuhEmailLayout(options.html);
+    const { from, host, source, transporter } = await this.resolveSmtp();
+    const emailLayout = this.buildLayoutSafe(options);
 
     try {
-      await transporter.sendMail({
+      const info = await transporter.sendMail({
         from,
         ...options,
         attachments: emailLayout.attachments,
         html: emailLayout.html,
       });
+      this.logger.log(
+        `Email sent to ${options.to} via ${host} (source=${source}, messageId=${info?.messageId ?? 'unknown'})`,
+      );
     } catch (error) {
       this.logger.error(
-        `Failed to send email to ${options.to}`,
+        `Failed to send email to ${options.to} via ${host} (source=${source})`,
         error instanceof Error ? error.stack : String(error),
       );
       throw error;

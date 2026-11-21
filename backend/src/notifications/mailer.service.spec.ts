@@ -85,12 +85,17 @@ describe('MailerService', () => {
           pass: 'secretpassword',
           user: 'dynamic-user@iuh.edu.vn',
         },
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
         host: 'smtp.gmail.com',
-        maxConnections: 5,
+        maxConnections: 2,
         maxMessages: 100,
         pool: true,
         port: 465,
+        rateDelta: 2000,
+        rateLimit: 1,
         secure: true,
+        socketTimeout: 30000,
       });
 
       expect(mockTransporter.sendMail).toHaveBeenCalledWith({
@@ -146,18 +151,60 @@ describe('MailerService', () => {
           pass: 'pass2',
           user: 'user2',
         },
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
         host: 'smtp.host2.com',
-        maxConnections: 5,
+        maxConnections: 2,
         maxMessages: 100,
         pool: true,
         port: 465,
+        rateDelta: 2000,
+        rateLimit: 1,
         secure: true,
+        socketTimeout: 30000,
+      });
+    });
+
+    it('heals missing DB smtpPassword from matching SMTP_URL when admin saved form without re-entering password', async () => {
+      mockSystemConfigService.getConfig.mockResolvedValue({
+        smtpFromEmail: 'envuser',
+        smtpFromName: 'KSTN IUH',
+        smtpHost: 'smtp.env.com',
+        smtpPassword: '',
+        smtpPort: 587,
+        smtpSecure: true,
+        smtpUser: 'envuser',
+      });
+
+      await service.sendMail({
+        html: '<p>Healed</p>',
+        subject: 'Healed Subj',
+        text: 'Healed',
+        to: 'student@iuh.edu.vn',
+      });
+
+      expect(nodemailer.createTransport).toHaveBeenCalledWith({
+        auth: {
+          pass: 'envpass',
+          user: 'envuser',
+        },
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        host: 'smtp.env.com',
+        maxConnections: 2,
+        maxMessages: 100,
+        pool: true,
+        port: 587,
+        rateDelta: 2000,
+        rateLimit: 1,
+        secure: false,
+        socketTimeout: 30000,
       });
     });
   });
 
   describe('Fallback to Environment Variables', () => {
-    it('falls back to SMTP_URL and SMTP_FROM when DB smtpHost is empty', async () => {
+    it('falls back to parsed pooled SMTP_URL and SMTP_FROM when DB smtpHost is empty', async () => {
       mockSystemConfigService.getConfig.mockResolvedValue({
         smtpHost: '',
       });
@@ -169,14 +216,23 @@ describe('MailerService', () => {
         to: 'student@iuh.edu.vn',
       });
 
-      expect(nodemailer.createTransport).toHaveBeenCalledWith(
-        'smtp://envuser:envpass@smtp.env.com:587',
-        {
-          maxConnections: 5,
-          maxMessages: 100,
-          pool: true,
+      expect(nodemailer.createTransport).toHaveBeenCalledWith({
+        auth: {
+          pass: 'envpass',
+          user: 'envuser',
         },
-      );
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        host: 'smtp.env.com',
+        maxConnections: 2,
+        maxMessages: 100,
+        pool: true,
+        port: 587,
+        rateDelta: 2000,
+        rateLimit: 1,
+        secure: false,
+        socketTimeout: 30000,
+      });
 
       expect(mockTransporter.sendMail).toHaveBeenCalledWith({
         from: 'ENV Sender <env@iuh.edu.vn>',

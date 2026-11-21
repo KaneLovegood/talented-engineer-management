@@ -9,6 +9,7 @@ export interface StudentMajor {
 }
 
 export interface StudentRegistrationInput {
+  captchaToken?: string;
   cohort: string;
   confirmPassword: string;
   email?: string;

@@ -9,6 +9,7 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 
 import { TemplateDialog } from './template-dialog';
 import {
+  TemplateLibraryDetailModal,
   TemplateLibraryFilterCard,
   TemplateLibraryPageHeader,
   TemplateLibraryTable,
@@ -83,6 +84,18 @@ export function TemplateLibraryView() {
             vm.setShowCreate(false);
             router.push(`/dashboard/templates/new?type=${vm.selectedType}`);
           }}
+        />
+      )}
+
+      {vm.detailing && (
+        <TemplateLibraryDetailModal
+          template={vm.detailing}
+          canManage={vm.canManage}
+          canCopy={vm.scopes.length > 0}
+          onClose={() => vm.setDetailing(null)}
+          onCopy={vm.openCopy}
+          onArchive={vm.setArchiving}
+          onRestore={vm.setRestoring}
         />
       )}
 

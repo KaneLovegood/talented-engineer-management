@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 
@@ -28,6 +28,7 @@ import { NotificationTemplates } from './lib/notification-templates';
 import { MailerService } from './mailer.service';
 import { type NotificationDocument, NotificationEntity } from './notification.schema';
 import type { CreateNotificationInput, NotificationResponse } from './notification.types';
+import { NotificationEmailQueueService } from './services/notification-email-queue.service';
 
 interface SseClient {
   userId: string;
@@ -57,6 +58,8 @@ export class NotificationsService implements OnModuleInit {
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly mailerService: MailerService,
     private readonly authEngine: AuthorizationEngineService,
+    @Optional()
+    private readonly emailQueueService?: NotificationEmailQueueService,
   ) {}
 
   onModuleInit() {
@@ -1102,6 +1105,9 @@ export class NotificationsService implements OnModuleInit {
     };
 
     for (const u of users) {
+      if (u.status === 'DISABLED') {
+        continue;
+      }
       const authUser: AuthUser = {
         id: u._id.toString(),
         institutionalCode: u.institutionalCode ?? '',
@@ -1110,6 +1116,9 @@ export class NotificationsService implements OnModuleInit {
         facultyCodes: u.facultyCodes ?? [],
         majorCodes: u.majorCodes ?? [],
         programIds: u.programIds ?? [],
+        directPermissions: u.directPermissions ?? [],
+        permissionGrants: u.permissionGrants ?? [],
+        permissionRevocations: u.permissionRevocations ?? [],
         roleCodes: u.role ? [u.role] : [],
         role: u.role,
         name: u.name ?? '',
@@ -1125,6 +1134,12 @@ export class NotificationsService implements OnModuleInit {
       if (hasAccess) {
         allowedUserIds.push(authUser.id);
       }
+    }
+
+    if (allowedUserIds.length === 0) {
+      this.logger.warn(
+        `findCoordinatorUserIds: no authorized coordinators found for cycle=${cycle._id}, program=${program.code ?? cycle.programId} (candidates=${users.length})`,
+      );
     }
 
     return [...new Set(allowedUserIds)];
@@ -1166,34 +1181,81 @@ export class NotificationsService implements OnModuleInit {
 
   // ─── Email dispatch ───────────────────────────────────────────────
 
+  private async resolveRecipientEmail(userId: string): Promise<string | undefined> {
+    let user: { email?: string; institutionalEmail?: string } | null = null;
+    try {
+      const query = this.authUserModel.findById(userId);
+      const selected =
+        typeof (query as any)?.select === 'function'
+          ? (query as any).select({ email: 1, institutionalEmail: 1 })
+          : query;
+      user =
+        typeof selected?.lean === 'function'
+          ? await selected.lean().exec()
+          : typeof (query as any)?.lean === 'function'
+            ? await (query as any).lean().exec()
+            : await query;
+    } catch {
+      // Fallback below when userId is an institutionalCode instead of an ObjectId
+    }
+
+    if (!user && typeof this.authUserModel.findOne === 'function') {
+      try {
+        const fallbackQuery = this.authUserModel.findOne({ institutionalCode: userId });
+        const selected =
+          typeof (fallbackQuery as any)?.select === 'function'
+            ? (fallbackQuery as any).select({ email: 1, institutionalEmail: 1 })
+            : fallbackQuery;
+        user =
+          typeof selected?.lean === 'function' ? await selected.lean().exec() : await fallbackQuery;
+      } catch {
+        // Ignore lookup error
+      }
+    }
+
+    const email = (user?.institutionalEmail ?? user?.email)?.trim();
+    return email || undefined;
+  }
+
   private async sendEmailNotification(
     notificationId: string | undefined,
     userId: string,
     input: CreateNotificationInput,
   ): Promise<void> {
-    const query = this.authUserModel.findById(userId);
-    const selected =
-      typeof (query as any)?.select === 'function'
-        ? (query as any).select({ email: 1, institutionalEmail: 1 })
-        : query;
-    const user =
-      typeof selected?.lean === 'function'
-        ? await selected.lean().exec()
-        : typeof (query as any)?.lean === 'function'
-          ? await (query as any).lean().exec()
-          : await query;
-    const email =
-      (user as unknown as { email?: string; institutionalEmail?: string })?.institutionalEmail ??
-      (user as unknown as { email?: string; institutionalEmail?: string })?.email;
+    const email = await this.resolveRecipientEmail(userId);
     if (!email) {
+      this.logger.warn(
+        `Skipping email delivery for notification ${notificationId ?? 'unknown'} (${input.type}): no email found for recipientUserId="${userId}"`,
+      );
+      if (notificationId && typeof this.notificationModel.updateOne === 'function') {
+        await this.notificationModel.updateOne(
+          { _id: notificationId },
+          { $set: { deliveryStatus: 'FAILED' } },
+        );
+      }
+      return;
+    }
+
+    const html = this.buildEmailHtml(input);
+    const subject = input.title;
+    const text = input.message;
+
+    if (this.emailQueueService) {
+      await this.emailQueueService.enqueue({
+        html,
+        notificationId,
+        subject,
+        text,
+        to: email,
+      });
       return;
     }
 
     try {
       await this.mailerService.sendMail({
-        html: this.buildEmailHtml(input),
-        subject: input.title,
-        text: input.message,
+        html,
+        subject,
+        text,
         to: email,
       });
 

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { MailerModule } from '../notifications/mailer.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
@@ -34,12 +35,14 @@ import { StudentRegistrationController } from './student-registration.controller
 import { StudentRegistrationService } from './student-registration.service';
 import { StudentRegistrationStore } from './student-registration.store';
 import { TokenBlacklistService } from './token-blacklist.service';
+import { TurnstileService } from './turnstile.service';
 import { UserAppearanceController } from './user-appearance.controller';
 import { UserAppearanceService } from './user-appearance.service';
 
 @Module({
   imports: [
     StorageModule,
+    MailerModule,
     JwtModule.register({}),
     MongooseModule.forFeature([
       { name: SystemConfigEntity.name, schema: SystemConfigSchema },
@@ -72,6 +75,7 @@ import { UserAppearanceService } from './user-appearance.service';
     StudentRegistrationService,
     StudentRegistrationStore,
     TokenBlacklistService,
+    TurnstileService,
     UserAppearanceService,
     UsersRepository,
   ],
@@ -82,6 +86,7 @@ import { UserAppearanceService } from './user-appearance.service';
     UsersRepository,
     AuthSessionsRepository,
     TokenBlacklistService,
+    TurnstileService,
   ],
 })
 export class AuthModule {}

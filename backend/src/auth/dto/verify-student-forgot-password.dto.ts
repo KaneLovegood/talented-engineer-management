@@ -1,4 +1,4 @@
-import { IsEmail, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class VerifyStudentForgotPasswordDto {
   @IsString()
@@ -17,4 +17,8 @@ export class VerifyStudentForgotPasswordDto {
   })
   @MaxLength(254, { message: 'Email quá dài.' })
   email!: string;
+
+  @IsOptional()
+  @IsString()
+  captchaToken?: string;
 }

@@ -77,6 +77,7 @@ export function useTemplateLibraryView() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [selectedType, setSelectedType] = useState<TemplateLibraryType>('CRITERIA');
+  const [detailing, setDetailing] = useState<TemplateLibraryItem | null>(null);
   const [copying, setCopying] = useState<TemplateLibraryItem | null>(null);
   const [copyName, setCopyName] = useState('');
   const [copyScope, setCopyScope] = useState('');
@@ -256,6 +257,10 @@ export function useTemplateLibraryView() {
     setShowCreate(true);
   };
 
+  const openDetail = (template: TemplateLibraryItem) => {
+    setDetailing(template);
+  };
+
   const openCopy = (template: TemplateLibraryItem) => {
     setCopying(template);
     setCopyName(`${template.name} (bản sao)`);
@@ -292,6 +297,7 @@ export function useTemplateLibraryView() {
     copyMutation,
     copyName,
     copyScope,
+    detailing,
     error,
     handlePageSizeChange,
     handleResetFilters,
@@ -303,6 +309,7 @@ export function useTemplateLibraryView() {
     isLoading: templatesQuery.isPending,
     openCopy,
     openCreate,
+    openDetail,
     page,
     restoreMutation,
     restoring,
@@ -315,6 +322,7 @@ export function useTemplateLibraryView() {
     setCopying,
     setCopyName,
     setCopyScope,
+    setDetailing,
     setIncludeArchived,
     setPage,
     setRestoring,

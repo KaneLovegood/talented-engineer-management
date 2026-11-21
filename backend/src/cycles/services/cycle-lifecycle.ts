@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -32,6 +32,8 @@ const ROSTER_LOCK_STATUSES: readonly CycleStatus[] = ['IN_PROGRESS'];
 
 /** Vòng đời trạng thái đợt + roster + lịch, tách từ program-cycles.service.ts. */
 export class CycleLifecycle {
+  private readonly logger = new Logger(CycleLifecycle.name);
+
   constructor(
     private readonly connection: Connection,
     private readonly cycleModel: Model<EvaluationCycleDocument>,
@@ -150,7 +152,9 @@ export class CycleLifecycle {
     const wasInProgress = initialStatus === 'IN_PROGRESS';
     const isNowInProgress = status === 'IN_PROGRESS';
     if (!wasInProgress && isNowInProgress && this.notificationsService) {
-      void this.notificationsService.notifyCycleOpened(cycleId).catch(() => {});
+      void this.notificationsService
+        .notifyCycleOpened(cycleId)
+        .catch((err) => this.logger.error(`notifyCycleOpened failed for ${cycleId}`, err));
     }
     if (
       status === 'ENDED' &&
@@ -159,7 +163,7 @@ export class CycleLifecycle {
     ) {
       void this.notificationsService
         .notifyCycleClosedOutcomes(cycleId, closedRejectedNotifications)
-        .catch(() => {});
+        .catch((err) => this.logger.error(`notifyCycleClosedOutcomes failed for ${cycleId}`, err));
     }
     return mapCycle(updated!);
   }

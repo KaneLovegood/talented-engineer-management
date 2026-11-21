@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
@@ -25,9 +25,15 @@ import {
   type StudentInfoValues,
 } from './forgot-password-schemas';
 import { ForgotPasswordStepOtp } from './forgot-password-step-otp';
+import { TurnstileCaptcha, type TurnstileCaptchaRef } from './turnstile-captcha';
 
-export function ForgotPasswordFlow() {
+interface ForgotPasswordFlowProps {
+  turnstileSiteKey?: string;
+}
+
+export function ForgotPasswordFlow({ turnstileSiteKey }: ForgotPasswordFlowProps = {}) {
   const router = useRouter();
+  const captchaRef = useRef<TurnstileCaptchaRef>(null);
 
   // Step state: 1 = Check student, 2 = Verify OTP, 3 = Reset password
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -48,6 +54,7 @@ export function ForgotPasswordFlow() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   // Forms
   const {
@@ -100,9 +107,16 @@ export function ForgotPasswordFlow() {
   // Handle Step 1 submit: "Kiểm tra"
   const onCheckInfo = handleInfoSubmit(async (values) => {
     setServerError(null);
+
+    if (!captchaToken) {
+      setServerError('Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi tiếp tục.');
+      return;
+    }
+
     try {
       const cleanValues = {
         ...values,
+        captchaToken,
         fullName: sanitizeFullName(values.fullName),
       };
       const response = await verifyStudentForgotPassword(cleanValues);
@@ -118,6 +132,8 @@ export function ForgotPasswordFlow() {
           'Nếu thông tin chính xác, mã xác nhận OTP đã được gửi về email của bạn.',
       );
     } catch (error) {
+      setCaptchaToken(null);
+      captchaRef.current?.reset();
       setServerError(
         getApiErrorMessage(error, {
           fallback: 'Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại.',
@@ -286,16 +302,26 @@ export function ForgotPasswordFlow() {
             </p>
           ) : null}
 
+          <TurnstileCaptcha
+            ref={captchaRef}
+            siteKey={turnstileSiteKey}
+            onVerify={setCaptchaToken}
+            onExpire={() => setCaptchaToken(null)}
+            onError={() => setCaptchaToken(null)}
+          />
+
           <Button
             type="submit"
-            disabled={isCheckingInfo}
-            className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white shadow-sm"
+            disabled={isCheckingInfo || !captchaToken}
+            className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isCheckingInfo ? (
               <>
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
                 Đang kiểm tra...
               </>
+            ) : !captchaToken ? (
+              'Đang chờ xác thực CAPTCHA...'
             ) : (
               'Kiểm tra'
             )}

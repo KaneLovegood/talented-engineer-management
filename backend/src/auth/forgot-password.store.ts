@@ -37,6 +37,11 @@ export class ForgotPasswordStore implements OnModuleDestroy {
         client.on('error', (err) => {
           this.logger.debug(`Redis offline or unreachable: ${err.message}`);
         });
+        void client.connect().catch((err) => {
+          this.logger.debug(
+            `Redis initial connect failed, using in-memory store: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
         this.redis = client;
       } catch (err) {
         this.logger.warn(`Failed to initialize Redis client: ${err}`);

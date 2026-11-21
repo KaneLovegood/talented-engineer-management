@@ -158,6 +158,7 @@ jobs:
         working-directory: frontend
         env:
           NEXT_PUBLIC_APP_URL: https://kstn.fit.iuh.edu.vn
+          NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY: 0x4AAAAAAGKch0HFuc0GTc7p
 
   # ==========================================
   # STAGE 2: PREPARE RELEASE METADATA (FULL SHA)
@@ -234,6 +235,8 @@ jobs:
           context: ./frontend
           file: ./frontend/docker/Dockerfile
           push: true
+          build-args: |
+            NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=0x4AAAAAAGKch0HFuc0GTc7p
           tags: |
             ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-frontend:${{ needs.prepare.outputs.image_tag }}
           cache-from: type=gha
@@ -276,12 +279,28 @@ jobs:
             cd "$TARGET_DIR"
             echo "Working directory: $(pwd)"
 
-            # 2. Tải trực tiếp docker-compose.prod.yml mới nhất từ GitHub
-            echo "Updating docker-compose.prod.yml from GitHub..."
+            # 2. Tải trực tiếp docker-compose.prod.yml và proxy files mới nhất từ GitHub
+            echo "Updating deployment and proxy files from GitHub..."
             curl -sSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
               -H "Accept: application/vnd.github.v3.raw" \
               "https://api.github.com/repos/${{ github.repository }}/contents/deploy/docker-compose.prod.yml?ref=${{ github.sha }}" \
               -o docker-compose.prod.yml
+
+            mkdir -p proxy/conf.d
+            curl -sSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github.v3.raw" \
+              "https://api.github.com/repos/${{ github.repository }}/contents/deploy/proxy/nginx.conf?ref=${{ github.sha }}" \
+              -o proxy/nginx.conf
+
+            curl -sSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github.v3.raw" \
+              "https://api.github.com/repos/${{ github.repository }}/contents/deploy/proxy/upstream.blue.conf?ref=${{ github.sha }}" \
+              -o proxy/upstream.blue.conf
+
+            curl -sSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github.v3.raw" \
+              "https://api.github.com/repos/${{ github.repository }}/contents/deploy/proxy/upstream.green.conf?ref=${{ github.sha }}" \
+              -o proxy/upstream.green.conf
 
             # 3. Validate cấu hình docker compose trước khi thực hiện
             echo "Validating Docker Compose configuration..."
@@ -299,7 +318,7 @@ jobs:
 
             echo "Current Tag: ${OLD_TAG:-none} | Target Tag: $NEW_TAG"
 
-            # 6. Hàm pull image kèm cơ chế retry (3 lần, chờ 10s nếu rớt mạng)
+            # 6. Hàm pull image kèm cơ chế retry (3 lần, chờ 5s nếu rớt mạng)
             pull_with_retry() {
               local image="$1"
               for attempt in 1 2 3; do
@@ -309,8 +328,8 @@ jobs:
                   return 0
                 fi
                 if [ "$attempt" -lt 3 ]; then
-                  echo "⚠️ Pull failed. Retrying in 10 seconds..."
-                  sleep 10
+                  echo "⚠️ Pull failed. Retrying in 5 seconds..."
+                  sleep 5
                 fi
               done
               echo "❌ Failed to pull $image after 3 attempts"
@@ -320,7 +339,7 @@ jobs:
             BACKEND_IMAGE="ghcr.io/${IMAGE_OWNER}/${IMAGE_NAME}-backend:${NEW_TAG}"
             FRONTEND_IMAGE="ghcr.io/${IMAGE_OWNER}/${IMAGE_NAME}-frontend:${NEW_TAG}"
 
-            # 7. Pull image mới trước - nếu fail dừng ngay mà KHÔNG chạm vào .env hay container cũ
+            # 7. Pull image mới trước - nếu fail dừng ngay mà KHÔNG chạm vào container đang chạy
             echo "Pre-fetching container images with retry..."
             pull_with_retry "$BACKEND_IMAGE"
             pull_with_retry "$FRONTEND_IMAGE"
@@ -347,57 +366,124 @@ jobs:
               echo "IMAGE_NAME=$IMAGE_NAME" >> .env
             fi
 
-            # Đảm bảo BACKEND_URL trỏ đúng service nội bộ trong mạng Docker
-            if grep -q "^BACKEND_URL=" .env; then
-              sed -i "s|^BACKEND_URL=.*|BACKEND_URL=http://backend:3000|" .env
-            else
-              echo "BACKEND_URL=http://backend:3000" >> .env
+            # 10. Đảm bảo các hạ tầng cốt lõi (mongodb, redis, minio) đang chạy
+            docker compose -f docker-compose.prod.yml up -d mongodb redis minio
+
+            # 11. Xác định Slot triển khai (Blue / Green)
+            CURRENT_SLOT="blue"
+            if [ -f .active_slot ]; then
+              CURRENT_SLOT=$(cat .active_slot | tr -d '[:space:]')
             fi
 
-            # 10. Recreate container với downtime tối thiểu
-            echo "Recreating backend, frontend, and minio containers..."
-            docker compose -f docker-compose.prod.yml up -d minio backend frontend
+            if [ "$CURRENT_SLOT" = "blue" ]; then
+              TARGET_SLOT="green"
+              OLD_SLOT="blue"
+            else
+              TARGET_SLOT="blue"
+              OLD_SLOT="green"
+            fi
 
-            # 11. HEALTH CHECK PROBE LOOP
-            echo "Waiting for services to warm up..."
-            sleep 6
+            echo "Active Slot: $CURRENT_SLOT | Target Deployment Slot: $TARGET_SLOT"
 
+            # 12. Kiểm tra nếu đang có container legacy cũ (kstn-backend, kstn-frontend)
+            if docker ps --format '{{.Names}}' | grep -q '^kstn-backend$'; then
+              echo "Detected legacy single-container setup. Executing initial migration to Blue/Green..."
+              TARGET_SLOT="blue"
+              cp proxy/upstream.blue.conf proxy/conf.d/active_upstream.conf
+
+              docker compose -f docker-compose.prod.yml up -d backend-blue frontend-blue
+
+              echo "Waiting for backend-blue and frontend-blue..."
+              MIGRATION_HEALTHY=false
+              for i in $(seq 1 25); do
+                BE_STATUS=$(docker exec kstn-backend-blue curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/api/health || true)
+                FE_STATUS=$(docker exec kstn-frontend-blue curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:4000 || true)
+                echo "Migration Probe #$i: Backend HTTP $BE_STATUS | Frontend HTTP $FE_STATUS"
+                if [ "$BE_STATUS" = "200" ] && [ "$FE_STATUS" = "200" -o "$FE_STATUS" = "307" -o "$FE_STATUS" = "308" ]; then
+                  MIGRATION_HEALTHY=true
+                  break
+                fi
+                sleep 3
+              done
+
+              if [ "$MIGRATION_HEALTHY" = false ]; then
+                echo "❌ Initial migration failed healthcheck! Halting."
+                docker compose -f docker-compose.prod.yml logs --tail 50 backend-blue
+                docker compose -f docker-compose.prod.yml stop backend-blue frontend-blue || true
+                exit 1
+              fi
+
+              # Dừng container legacy để nhả port 4000 & 3000 cho kstn-proxy
+              echo "Stopping legacy containers and bringing up kstn-proxy..."
+              docker stop -t 3 kstn-backend kstn-frontend || true
+              docker rm -f kstn-backend kstn-frontend || true
+              docker compose -f docker-compose.prod.yml up -d proxy
+              echo "blue" > .active_slot
+              echo "✅ Initial migration to Blue/Green completed successfully!"
+              rm -f .env.backup
+              docker image prune -f
+              exit 0
+            fi
+
+            # 13. Đảm bảo kstn-proxy đang chạy
+            if ! docker ps --format '{{.Names}}' | grep -q '^kstn-proxy$'; then
+              if [ ! -f proxy/conf.d/active_upstream.conf ]; then
+                cp "proxy/upstream.${CURRENT_SLOT}.conf" proxy/conf.d/active_upstream.conf
+              fi
+              docker compose -f docker-compose.prod.yml up -d proxy
+            fi
+
+            # 14. KHỞI ĐỘNG TARGET SLOT TRONG NỀN (ZERO-DOWNTIME)
+            # Slot cũ ($OLD_SLOT) vẫn đang xử lý 100% traffic bình thường!
+            echo "Starting $TARGET_SLOT instances in background (Zero-Downtime)..."
+            docker compose -f docker-compose.prod.yml up -d "backend-${TARGET_SLOT}" "frontend-${TARGET_SLOT}"
+
+            # 15. HEALTH CHECK TARGET SLOT
+            echo "Probing Health Check on $TARGET_SLOT slot..."
             HEALTHY=false
-            echo "Probing Health Check endpoints..."
-            for i in $(seq 1 15); do
-              # Kiểm tra Backend /api/health (HTTP 200)
-              BE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/api/health || true)
-              # Kiểm tra Frontend port 4000 (HTTP 200 hoặc 307/308 redirect)
-              FE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:4000 || true)
+            for i in $(seq 1 25); do
+              BE_STATUS=$(docker exec "kstn-backend-${TARGET_SLOT}" curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/api/health || true)
+              FE_STATUS=$(docker exec "kstn-frontend-${TARGET_SLOT}" curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:4000 || true)
 
-              echo "Probe #$i: Backend HTTP $BE_STATUS | Frontend HTTP $FE_STATUS"
+              echo "Probe #$i: Target Backend HTTP $BE_STATUS | Target Frontend HTTP $FE_STATUS"
 
               if [ "$BE_STATUS" = "200" ] && [ "$FE_STATUS" = "200" -o "$FE_STATUS" = "307" -o "$FE_STATUS" = "308" ]; then
                 HEALTHY=true
                 break
               fi
-              sleep 4
+              sleep 3
             done
 
-            # 12. TỰ ĐỘNG ROLLBACK NẾU HEALTH CHECK THẤT BẠI
+            # 16. NẾU HEALTH CHECK THẤT BẠI: HỦY TARGET SLOT, GIỮ NGUYÊN SLOT CŨ
             if [ "$HEALTHY" = false ]; then
-              echo "❌ Health check failed! Dumping container logs before rollback..."
-              docker compose -f docker-compose.prod.yml ps
-              docker compose -f docker-compose.prod.yml logs --tail 100 backend
-              echo "Initiating AUTOMATIC ROLLBACK..."
-              if [ -f .env.backup ] && [ -n "$OLD_TAG" ]; then
-                echo "Restoring previous environment (Tag: $OLD_TAG)..."
+              echo "❌ Health check failed on $TARGET_SLOT slot!"
+              echo "Dumping container logs for debugging..."
+              docker compose -f docker-compose.prod.yml logs --tail 100 "backend-${TARGET_SLOT}"
+              docker compose -f docker-compose.prod.yml logs --tail 50 "frontend-${TARGET_SLOT}"
+              echo "Stopping failed $TARGET_SLOT containers (Old slot $OLD_SLOT is STILL SERVING unharmed)..."
+              docker compose -f docker-compose.prod.yml stop "backend-${TARGET_SLOT}" "frontend-${TARGET_SLOT}" || true
+              if [ -f .env.backup ]; then
                 cp .env.backup .env
-                docker compose -f docker-compose.prod.yml up -d backend frontend
-                echo "Rollback completed."
-              else
-                echo "No valid previous tag or backup found to rollback."
               fi
               exit 1
             fi
 
-            echo "✅ Deployment SUCCESSFUL! Service is running healthy on image tag: $NEW_TAG"
+            # 17. CHUYỂN TOÀN BỘ TRAFFIC SANG TARGET SLOT (TỨC THỜI, 0 MS DOWNTIME)
+            echo "✅ Target $TARGET_SLOT is fully healthy! Switching proxy traffic..."
+            cp "proxy/upstream.${TARGET_SLOT}.conf" proxy/conf.d/active_upstream.conf
+            docker exec kstn-proxy nginx -s reload
 
-            # 13. Dọn dẹp backup và image cũ không dùng
+            echo "$TARGET_SLOT" > .active_slot
+            echo "Traffic successfully switched to $TARGET_SLOT!"
+
+            # 18. DRAIN VÀ DỪNG SLOT CŨ SAU 5 GIÂY
+            echo "Draining existing connections on $OLD_SLOT for 5 seconds..."
+            sleep 5
+            echo "Stopping old $OLD_SLOT instances..."
+            docker compose -f docker-compose.prod.yml stop "backend-${OLD_SLOT}" "frontend-${OLD_SLOT}" || true
+
+            echo "✅ Zero-Downtime Deployment SUCCESSFUL! Service is running healthy on $TARGET_SLOT (Tag: $NEW_TAG)"
+
+            # 19. Dọn dẹp backup và image cũ không dùng
             rm -f .env.backup
             docker image prune -f

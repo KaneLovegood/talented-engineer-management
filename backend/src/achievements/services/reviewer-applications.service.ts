@@ -184,6 +184,7 @@ export class ReviewerApplicationsService {
       id: app._id,
       studentId: app.studentId,
       applicationForm: app.applicationForm ?? null,
+      studentProfileSnapshot: app.studentProfileSnapshot ?? null,
       studyPlan: app.studyPlan ?? null,
       applicationPdfFileId: app.applicationPdfFileId ?? null,
       studentName: student?.name ?? 'Sinh viên',

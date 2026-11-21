@@ -263,7 +263,7 @@ export class ScoringCommentsService {
         actionUrl: `/dashboard/scoring?id=${ruleSetId}&commentId=${comment._id}`,
         ruleSetId,
       },
-      channel: 'BOTH',
+      channel: 'IN_APP',
     });
 
     const ownerEmail = owner.institutionalEmail || (owner as { email?: string }).email;
