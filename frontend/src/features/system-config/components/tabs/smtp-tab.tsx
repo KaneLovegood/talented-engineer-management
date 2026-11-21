@@ -5,6 +5,7 @@ import { CheckCircle2, Eye, EyeOff, Loader2, Mail, Send, Server, XCircle } from 
 import React, { useState } from 'react';
 
 import { Switch } from '@/components/ui/switch';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
 import { testSmtpConnection } from '../../api/system-config.api';
@@ -35,22 +36,25 @@ export function SmtpTab({
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'Kết nối máy chủ SMTP thất bại. Vui lòng kiểm tra lại Host, Port hoặc Mật khẩu ứng dụng.';
+        getApiErrorMessage(err) ||
+        'Kết nối máy chủ SMTP thất bại. Vui lòng kiểm tra lại Host, Port hoặc Mật khẩu ứng dụng.';
       setTestResult({ message: msg, success: false });
-      toast.error('Kết nối SMTP thất bại');
+      toast.error(msg);
     },
   });
 
-  const handleTestSmtp = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleTestSmtp = () => {
     if (!formState.smtpHost?.trim()) {
       toast.warning('Vui lòng nhập địa chỉ máy chủ SMTP (Host) trước khi thử nghiệm');
       return;
     }
+    const targetEmail = testEmail.trim();
+    if (targetEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      toast.warning('Địa chỉ email nhận thử không hợp lệ');
+      return;
+    }
     setTestResult(null);
-    testMutation.mutate(testEmail.trim());
+    testMutation.mutate(targetEmail);
   };
 
   return (
@@ -196,19 +200,26 @@ export function SmtpTab({
           </div>
         </div>
 
-        <form onSubmit={handleTestSmtp} className="space-y-4">
+        <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="flex-1">
               <input
                 type="email"
                 value={testEmail}
                 onChange={(e) => setTestEmail(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleTestSmtp();
+                  }
+                }}
                 placeholder="Nhập email nhận thử (VD: your-email@gmail.com hoặc để trống để kiểm tra kết nối)"
                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
             </div>
             <button
-              type="submit"
+              type="button"
+              onClick={handleTestSmtp}
               disabled={testMutation.isPending}
               className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-50"
             >
@@ -245,7 +256,7 @@ export function SmtpTab({
               </div>
             </div>
           )}
-        </form>
+        </div>
       </div>
     </div>
   );
