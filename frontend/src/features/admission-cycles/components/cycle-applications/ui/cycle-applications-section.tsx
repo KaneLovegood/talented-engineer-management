@@ -21,6 +21,7 @@ import {
 import { useCycleEvaluation } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-evaluation';
 import { useCycleOutcome } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-outcome';
 import { useCyclePaperIntake } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-paper-intake';
+import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import type { CycleTab } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-header';
 import { CycleApplicationsModals } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-modals';
 import { CycleApplicationsTable } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-table';
@@ -44,6 +45,7 @@ interface CycleApplicationsSectionProps {
   hasReadPermission: boolean;
   hasUpdatePermission: boolean;
   isFullViewport?: boolean;
+  requestedAppTab?: { seq: number; tab: AppListTab } | null;
   tableScrollRef?: RefObject<HTMLDivElement | null>;
 }
 
@@ -55,6 +57,7 @@ export function CycleApplicationsSection({
   hasReadPermission,
   hasUpdatePermission,
   isFullViewport = false,
+  requestedAppTab = null,
   tableScrollRef,
 }: CycleApplicationsSectionProps) {
   const queryClient = useQueryClient();
@@ -66,15 +69,30 @@ export function CycleApplicationsSection({
   const [entryState] = useState(() =>
     resolveInitialApplicationsEntryState(cycleId, appTabParam, tabParam),
   );
-  const filters = useCycleApplicationsFilters(entryState.initialFilterState);
+  const filters = useCycleApplicationsFilters(
+    requestedAppTab
+      ? { ...(entryState.initialFilterState ?? {}), appListTab: requestedAppTab.tab, page: 1 }
+      : entryState.initialFilterState,
+  );
   const [selectedAppId, setSelectedAppId] = useState<string | null>(() => idFromUrl);
 
-  const [activeCycleTab, setActiveCycleTab] = useState<CycleTab>(
-    () => entryState.initialActiveCycleTab,
+  const [activeCycleTab, setActiveCycleTab] = useState<CycleTab>(() =>
+    requestedAppTab ? 'APPLICATIONS' : entryState.initialActiveCycleTab,
   );
   const [remindModalOpen, setRemindModalOpen] = useState(false);
   const [remindTargetApp, setRemindTargetApp] = useState<any | null>(null);
   const prevAppTabParamRef = useRef<string | null>(appTabParam);
+  const lastAppliedReqSeqRef = useRef<number>(requestedAppTab?.seq ?? 0);
+
+  useEffect(() => {
+    if (!requestedAppTab || requestedAppTab.seq === lastAppliedReqSeqRef.current) {
+      return;
+    }
+    lastAppliedReqSeqRef.current = requestedAppTab.seq;
+    setActiveCycleTab('APPLICATIONS');
+    filters.setAppListTab(requestedAppTab.tab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedAppTab]);
 
   useEffect(() => {
     const id = searchParams.get('id') ?? searchParams.get('appId');

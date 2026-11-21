@@ -909,11 +909,7 @@ export class AchievementsService implements OnModuleInit {
   async getReviewerApplicationStats(
     user: AuthUser,
     query: { programId?: string; cycleId?: string },
-  ): Promise<{
-    total: number;
-    byStatus: Record<string, number>;
-    byCycle: Array<{ cycleId: string; count: number }>;
-  }> {
+  ) {
     return this.reviewerScope.getReviewerApplicationStats(user, query);
   }
 

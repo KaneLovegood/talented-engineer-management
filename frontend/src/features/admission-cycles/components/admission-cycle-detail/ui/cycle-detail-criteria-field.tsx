@@ -76,14 +76,19 @@ export function CycleDetailCriteriaField({
       {!isEditing || cycle.status !== 'DRAFT' ? (
         <div
           className={cn(
-            'bg-drive-card flex flex-col gap-2.5 rounded-2xl sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:bg-neutral-800/80',
+            'flex flex-col gap-2.5 rounded-xl sm:flex-row sm:items-center sm:justify-between sm:gap-4',
             embeddedInProgramSection
-              ? 'hover:bg-drive-card-hover p-3.5 transition-colors sm:px-5 sm:py-4 dark:hover:bg-neutral-800'
-              : 'mt-1 p-3 sm:px-4',
+              ? 'border border-slate-200/75 bg-white p-3.5 shadow-2xs transition-colors hover:border-slate-300/80 sm:px-4.5 sm:py-3.5 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700'
+              : 'bg-drive-card mt-1 rounded-2xl p-3 sm:px-4 dark:bg-neutral-800/80',
           )}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <IconTile className="size-9 rounded-xl bg-white shadow-2xs dark:bg-neutral-800">
+            <IconTile
+              className={cn(
+                'size-9 rounded-xl',
+                !embeddedInProgramSection && 'bg-white shadow-2xs dark:bg-neutral-800',
+              )}
+            >
               <BookOpenCheck className="size-4.5" />
             </IconTile>
             <div className="min-w-0 flex-1">
@@ -102,8 +107,13 @@ export function CycleDetailCriteriaField({
           <Link
             href={scoringHref}
             className={cn(
-              buttonVariants({ variant: 'link', shape: 'pill' }),
-              'self-start px-2.5 text-xs font-semibold sm:self-center sm:text-sm',
+              buttonVariants({
+                variant: embeddedInProgramSection ? 'drive-tonal' : 'link',
+                shape: 'pill',
+              }),
+              embeddedInProgramSection
+                ? 'h-8 self-start px-3 text-xs font-semibold sm:self-center'
+                : 'self-start px-2.5 text-xs font-semibold sm:self-center sm:text-sm',
             )}
           >
             <span>Đi đến</span>
@@ -111,7 +121,7 @@ export function CycleDetailCriteriaField({
           </Link>
         </div>
       ) : (
-        <div className="mt-2 space-y-2.5">
+        <div className="space-y-2.5">
           {selectableScoringVersions.length > 2 && (
             <div className="relative">
               <Search className="absolute top-2.5 left-3.5 size-4 text-slate-400" />
@@ -120,12 +130,17 @@ export function CycleDetailCriteriaField({
                 value={criteriaSearch}
                 onChange={(e) => setCriteriaSearch(e.target.value)}
                 placeholder="Tìm kiếm bộ tiêu chí..."
-                className="focus:border-drive-blue focus:ring-drive-blue/15 h-9.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-10 text-xs text-slate-900 outline-none focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+                className="focus:border-drive-blue focus:ring-drive-blue/15 h-9.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-10 text-xs text-slate-900 outline-none focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
               />
             </div>
           )}
 
-          <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
+          <div
+            className={cn(
+              'max-h-60 overflow-y-auto pr-0.5',
+              filteredVersions.length > 1 ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'space-y-1.5',
+            )}
+          >
             {filteredVersions.map((version) => {
               const isSelected = scoringRuleSetVersionId === version.id;
               return (
@@ -141,15 +156,15 @@ export function CycleDetailCriteriaField({
                     }
                   }}
                   className={cn(
-                    'flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs transition-colors select-none sm:text-sm',
+                    'flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs transition-colors select-none sm:text-sm',
                     isSelected
-                      ? 'border-accent bg-accent-soft/40 dark:bg-neutral-800'
+                      ? 'border-drive-blue bg-drive-blue-container/35 dark:border-blue-500/80 dark:bg-blue-950/40'
                       : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800/70',
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     {isSelected ? (
-                      <CheckCircle2 className="text-accent size-4 shrink-0" />
+                      <CheckCircle2 className="text-drive-blue size-4 shrink-0" />
                     ) : (
                       <span className="size-4 shrink-0 rounded-full border border-slate-300 dark:border-neutral-600" />
                     )}
@@ -181,7 +196,7 @@ export function CycleDetailCriteriaField({
                 onChange={(e) => setReplacementReason(e.target.value)}
                 rows={2}
                 placeholder="Nhập lý do thay đổi phiên bản tiêu chí..."
-                className="focus:border-accent w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+                className="focus:border-drive-blue focus:ring-drive-blue/15 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
               />
             </div>
           )}

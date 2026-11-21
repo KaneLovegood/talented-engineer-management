@@ -1,171 +1,434 @@
 'use client';
 
-import { AlertCircle, CalendarPlus, LoaderCircle } from 'lucide-react';
+import { AlertCircle, LoaderCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
-import { BackButton } from '@/components/ui/back-button';
+import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
+import { DriveSheetMain } from '@/components/ui/drive-surface';
+import type {
+  AdmissionCycleType,
+  CycleCreationProgramItem,
+} from '@/features/admission-cycles/types/admission-cycle.types';
+import { toLocalDatetimeString } from '@/lib/utils';
 
 import { useAdmissionCycleCreate } from './admission-cycle-create/hooks/use-admission-cycle-create';
-import { CycleCreateBasicInfoCard } from './admission-cycle-create/ui/cycle-create-basic-info-card';
-import { CycleCreateSideCards } from './admission-cycle-create/ui/cycle-create-side-cards';
+import { CycleCreateConfirmSection } from './admission-cycle-create/ui/cycle-create-confirm-section';
+import { CycleCreateStepCriteria } from './admission-cycle-create/ui/cycle-create-step-criteria';
+import { CycleCreateStepDetails } from './admission-cycle-create/ui/cycle-create-step-details';
+import { CycleCreateStepProgram } from './admission-cycle-create/ui/cycle-create-step-program';
+import { CycleCreateStepSchedule } from './admission-cycle-create/ui/cycle-create-step-schedule';
+import { CycleCreateStepType } from './admission-cycle-create/ui/cycle-create-step-type';
 
+type CreateStep = 1 | 2 | 3 | 4 | 5 | 6;
+
+const CREATE_STEP_STORAGE_KEY = 'admission-cycle-create:unlocked-step-v2';
+
+function readSavedCreateStep(): CreateStep | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const raw = Number(window.sessionStorage.getItem(CREATE_STEP_STORAGE_KEY));
+  if (raw === 1 || raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6) {
+    return raw;
+  }
+  return null;
+}
+
+function writeSavedCreateStep(step: CreateStep | null) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  if (step === null) {
+    window.sessionStorage.removeItem(CREATE_STEP_STORAGE_KEY);
+    return;
+  }
+  window.sessionStorage.setItem(CREATE_STEP_STORAGE_KEY, String(step));
+}
+
+/**
+ * Clean Google Form-style progressive Create view:
+ * 5 focused single-question cards unfold one by one with smooth entrance animations,
+ * concluding with a live Confirm card rendering the exact Detail View layout.
+ */
 export function AdmissionCycleCreateView() {
-  const form = useAdmissionCycleCreate();
+  const [highestUnlockedStep, setHighestUnlockedStep] = useState<CreateStep>(1);
+  const [activeStep, setActiveStep] = useState<CreateStep>(1);
+  const [shouldLoadTemplates, setShouldLoadTemplates] = useState(false);
+
+  const form = useAdmissionCycleCreate({
+    loadCriteria: highestUnlockedStep >= 3,
+    loadSupplementary: highestUnlockedStep >= 2,
+    loadTemplates: shouldLoadTemplates,
+  });
+
+  const [hasConfirmedType, setHasConfirmedType] = useState(Boolean(form.sourceCycleId));
+  const hasRestoredStepRef = useRef(false);
+
+  const todayMin = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return toLocalDatetimeString(d);
+  }, []);
+
+  const isStartInPast = useMemo(() => {
+    if (!form.startDate) {
+      return false;
+    }
+    const startTime = new Date(form.startDate).getTime();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return !Number.isNaN(startTime) && startTime < today.getTime();
+  }, [form.startDate]);
+
+  const isEndBeforeStart = useMemo(() => {
+    if (!form.startDate || !form.endDate) {
+      return false;
+    }
+    const startTime = new Date(form.startDate).getTime();
+    const endTime = new Date(form.endDate).getTime();
+    return !Number.isNaN(startTime) && !Number.isNaN(endTime) && endTime <= startTime;
+  }, [form.startDate, form.endDate]);
+
+  const isStep1Complete = Boolean(form.programId);
+  const isStep2Complete = Boolean(
+    hasConfirmedType && (!form.sourceCycleId || form.rosterEnrollmentIds.length > 0),
+  );
+  const isStep3Complete = Boolean(form.scoringRuleSetVersionId);
+  const isStep4Valid = Boolean(
+    form.startDate && form.endDate && !isStartInPast && !isEndBeforeStart,
+  );
+  const isStep5Complete = Boolean(form.name.trim());
+
+  const scrollToStep = useCallback((step: CreateStep, block: ScrollLogicalPosition = 'nearest') => {
+    setActiveStep(step);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`create-step-${step}`);
+        el?.scrollIntoView({ behavior: 'smooth', block });
+      });
+    });
+  }, []);
+
+  const unlockAndReveal = useCallback(
+    (target: CreateStep, block: ScrollLogicalPosition = 'nearest', forceScroll = false) => {
+      const shouldReveal = highestUnlockedStep < target;
+      if (shouldReveal) {
+        setHighestUnlockedStep(target);
+      }
+      if (shouldReveal || forceScroll) {
+        scrollToStep(target, block);
+      }
+    },
+    [highestUnlockedStep, scrollToStep],
+  );
+
+  // Restore saved step once when draft or URL params already populated programId
+  useEffect(() => {
+    if (!isStep1Complete) {
+      return;
+    }
+    if (!hasRestoredStepRef.current) {
+      hasRestoredStepRef.current = true;
+      const saved = readSavedCreateStep();
+      let restored: CreateStep = 2;
+      if (saved && saved > restored) {
+        restored = saved;
+      }
+      if (isStep3Complete && restored < 4) {
+        restored = 4;
+      }
+      if (restored >= 3) {
+        setHasConfirmedType(true);
+      }
+      if (isStep3Complete && isStep4Valid && isStep5Complete && saved === 6) {
+        restored = 6;
+      }
+      setHighestUnlockedStep(restored);
+      setActiveStep(restored);
+    }
+  }, [isStep1Complete, isStep3Complete, isStep4Valid, isStep5Complete]);
+
+  // Persist unlocked step while creating; clear on success
+  useEffect(() => {
+    if (form.createMutation.isSuccess) {
+      writeSavedCreateStep(null);
+      return;
+    }
+    if (isStep1Complete) {
+      writeSavedCreateStep(highestUnlockedStep);
+    }
+  }, [form.createMutation.isSuccess, highestUnlockedStep, isStep1Complete]);
+
+  const handleProgramSelect = useCallback(
+    (program: CycleCreationProgramItem) => {
+      form.handleProgramChange(program.id, program);
+      hasRestoredStepRef.current = true;
+      unlockAndReveal(2, 'nearest');
+    },
+    [form, unlockAndReveal],
+  );
+
+  const handleTypeSelect = useCallback(
+    (nextType: AdmissionCycleType) => {
+      if (nextType !== form.type) {
+        form.handleTypeChange(nextType);
+      }
+      setHasConfirmedType(true);
+      if (!form.sourceCycleId) {
+        unlockAndReveal(3, 'nearest');
+      }
+    },
+    [form, unlockAndReveal],
+  );
+
+  const handleCriteriaSelect = useCallback(
+    (versionId: string) => {
+      form.setScoringRuleSetVersionId(versionId);
+      unlockAndReveal(4, 'nearest');
+    },
+    [form, unlockAndReveal],
+  );
+
+  const handleCancel = useCallback(() => {
+    writeSavedCreateStep(null);
+    form.handleCancel();
+  }, [form]);
+
+  const selectedCriteria = useMemo(
+    () => form.availableVersions.find((v) => v.id === form.scoringRuleSetVersionId),
+    [form.availableVersions, form.scoringRuleSetVersionId],
+  );
+
+  const canQuickSubmit = Boolean(
+    highestUnlockedStep >= 6 &&
+    isStep1Complete &&
+    isStep2Complete &&
+    isStep3Complete &&
+    isStep4Valid &&
+    isStep5Complete,
+  );
 
   if (!form.hasCreatePermission) {
     return <AccessDeniedView />;
   }
 
+  const progressLabel =
+    highestUnlockedStep >= 6 ? 'Xác nhận' : `Câu ${Math.min(highestUnlockedStep, 5)} / 5`;
+
   return (
-    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <PageHeader
-          backButton={<BackButton fallbackUrl="/dashboard/admission-cycles" />}
-          icon={CalendarPlus}
-          title="Tạo đợt xét tuyển mới"
-          subtitle="Thiết lập kế hoạch tuyển sinh, thời hạn nhận hồ sơ và tiêu chí xét tuyển"
-        />
+    <DriveSheetMain>
+      <div>
+        {/* Top Breadcrumb & Action Bar */}
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8 lg:pt-0">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 sm:gap-3 sm:pb-3.5 dark:border-neutral-800">
+            <BreadcrumbBack
+              href="/dashboard/admission-cycles"
+              parentLabel="Đợt xét tuyển"
+              currentLabel={form.sourceCycleId ? 'Tạo đợt bổ sung' : 'Tạo mới'}
+              backLabel="Quay lại danh sách đợt xét tuyển"
+            />
 
-        {/* Error Alert */}
-        {form.errorMessage && (
-          <div
-            role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 sm:text-sm"
-          >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span>{form.errorMessage}</span>
-          </div>
-        )}
-
-        {/* 2-Column Balanced Minimalist Form */}
-        <form id="create-cycle-form" onSubmit={form.handleSubmit} className="mt-5">
-          {form.sourceCycleId && (
-            <fieldset className="mb-6 rounded-xl bg-white p-5">
-              <legend className="text-lg font-semibold">Sinh viên xét bổ sung</legend>
-              <p className="mb-4 text-sm text-slate-600">
-                Chọn sinh viên không đạt ở đợt trước. Sinh viên đã đạt không được xét lại.
-              </p>
-              {form.sourceApplications.isPending && <p>Đang tải danh sách...</p>}
-              {form.sourceApplications.isError && (
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="bg-drive-bg hidden h-8 items-center rounded-full px-3 text-xs font-semibold text-slate-600 sm:inline-flex dark:bg-neutral-800 dark:text-neutral-300">
+                {progressLabel}
+              </span>
+              <Button
+                type="button"
+                variant="drive-outline"
+                shape="pill"
+                disabled={form.createMutation.isPending}
+                onClick={handleCancel}
+                className="h-9 px-3.5 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
+              >
+                Hủy
+              </Button>
+              {highestUnlockedStep >= 6 && (
                 <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void form.sourceApplications.refetch()}
+                  type="submit"
+                  form="create-cycle-form"
+                  variant="drive-primary"
+                  shape="pill"
+                  disabled={form.createMutation.isPending || !canQuickSubmit}
+                  className="h-9 px-4 text-xs font-medium shadow-xs sm:h-10 sm:px-6 sm:text-sm"
                 >
-                  Tải lại danh sách
+                  {form.createMutation.isPending && (
+                    <LoaderCircle className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4" />
+                  )}
+                  {form.createMutation.isPending ? 'Đang tạo...' : 'Tạo đợt xét duyệt'}
                 </Button>
               )}
-              {!form.sourceApplications.isPending &&
-                !form.sourceApplications.isError &&
-                !form.supplementaryCandidates.length && <p>Không có sinh viên cần xét bổ sung.</p>}
-              <div className="max-h-72 space-y-2 overflow-auto">
-                {form.supplementaryCandidates.map((app) => (
-                  <label
-                    key={app.id}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form.rosterEnrollmentIds.includes(app.enrollmentId!)}
-                      onChange={(event) =>
-                        form.setRosterEnrollmentIds((ids) =>
-                          event.target.checked
-                            ? [...ids, app.enrollmentId!]
-                            : ids.filter((id) => id !== app.enrollmentId),
-                        )
-                      }
-                    />
-                    <span>
-                      {app.studentCode} — {app.studentName}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            </div>
+          </div>
+        </div>
+
+        {/* Minimal Google Forms Vertical Column */}
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-16 sm:px-6 lg:px-8">
+          {form.errorMessage && (
+            <div
+              role="alert"
+              className="mx-auto mb-4 flex max-w-[680px] items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <span>{form.errorMessage}</span>
+            </div>
           )}
-          <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
-            {/* Left Column: Thông tin đợt (7 cols) */}
-            <CycleCreateBasicInfoCard
-              allowPaperSubmission={form.allowPaperSubmission}
-              admissionFormTemplates={form.admissionFormTemplates}
-              applicationFormTemplateId={form.applicationFormTemplateId}
-              studyPlanTemplates={form.studyPlanTemplates}
-              studyPlanTemplateId={form.studyPlanTemplateId}
-              description={form.description}
-              isLoadingOptions={form.isLoadingOptions}
-              isQuotaBelowProgram={form.isQuotaBelowProgram}
-              isRefreshing={form.isRefreshing}
-              isRosterCycle={form.isRosterCycle}
-              name={form.name}
-              onAllowPaperSubmissionChange={form.setAllowPaperSubmission}
-              onApplicationFormTemplateChange={form.setApplicationFormTemplateId}
-              onStudyPlanTemplateChange={form.setStudyPlanTemplateId}
-              onDescriptionChange={form.setDescription}
-              onNameChange={(value) => {
-                form.setName(value);
-                form.setIsNameCustomized(true);
-              }}
-              onProgramChange={form.handleProgramChange}
-              onQuotaChange={form.setQuota}
-              onTypeChange={form.handleTypeChange}
-              options={form.options}
-              programId={form.programId}
-              programQuota={form.programQuota}
-              quota={form.quota}
-              type={form.type}
-            />
 
-            {/* Right Column: Bộ tiêu chí & Khung thời gian (5 cols) */}
-            <CycleCreateSideCards
-              availableVersions={form.availableVersions}
-              criteriaSearch={form.criteriaSearch}
-              endDate={form.endDate}
-              filteredVersions={form.filteredVersions}
-              inspectingVersion={form.inspectingVersion}
-              isRefreshing={form.isRefreshing}
-              onCriteriaSearchChange={form.setCriteriaSearch}
-              onEndDateChange={form.setEndDate}
-              onInspectVersion={form.setInspectingVersion}
-              onRefreshOptions={() => void form.handleRefreshOptions()}
-              onSelectVersion={form.setScoringRuleSetVersionId}
-              scoringCreateHref={form.scoringCreateHref}
-              scoringRuleSetVersionId={form.scoringRuleSetVersionId}
-              selectedProgram={form.selectedProgram}
-              startDate={form.startDate}
-              type={form.type}
-              onStartDateChange={form.setStartDate}
-            />
-          </div>
+          <form id="create-cycle-form" onSubmit={form.handleSubmit} className="space-y-6">
+            <div className="mx-auto flex max-w-[680px] flex-col gap-3.5">
+              {/* Google Form Title Banner Card */}
+              <div className="border-t-drive-blue rounded-xl border border-t-[5px] border-slate-200/80 bg-white px-5 py-4 shadow-2xs sm:px-6 dark:border-neutral-800 dark:border-t-blue-500 dark:bg-neutral-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-neutral-100">
+                    {form.sourceCycleId ? 'Tạo đợt xét bổ sung' : 'Tạo đợt xét duyệt mới'}
+                  </h1>
+                  <span className="bg-drive-bg rounded-full px-2.5 py-0.5 text-xs font-semibold text-slate-600 tabular-nums dark:bg-neutral-800 dark:text-neutral-300">
+                    {form.academicYear}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
+                  Chọn lần lượt từng mục bên dưới.
+                </p>
+              </div>
 
-          {/* Bottom Action Bar (đồng bộ tạo chương trình) */}
-          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-200/80 pt-5 sm:flex-row sm:items-center sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={form.handleCancel}
-              disabled={form.createMutation.isPending}
-              className="h-10 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Hủy bỏ
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                form.createMutation.isPending || !form.programId || !form.scoringRuleSetVersionId
-              }
-              className="bg-accent hover:bg-accent-strong h-10 px-6 text-sm font-semibold text-white shadow-2xs transition-all"
-            >
-              {form.createMutation.isPending && (
-                <LoaderCircle className="mr-2 size-4 animate-spin" />
+              {/* Câu 1: Chương trình áp dụng (Server-side search + lọc Khóa + tự thu gọn) */}
+              <CycleCreateStepProgram
+                isActive={activeStep === 1}
+                isCompleted={isStep1Complete}
+                onSelectProgram={handleProgramSelect}
+                picker={form.programPicker}
+                programId={form.programId}
+                selectedSummary={form.selectedProgramDisplay}
+              />
+
+              {/* Câu 2: Loại đợt xét duyệt */}
+              {highestUnlockedStep >= 2 && (
+                <CycleCreateStepType
+                  hasConfirmedType={hasConfirmedType}
+                  isActive={activeStep === 2}
+                  isCompleted={isStep2Complete}
+                  isNextUnlocked={highestUnlockedStep >= 3}
+                  onContinueFromSupplementary={() => unlockAndReveal(3, 'nearest')}
+                  onRefetchSupplementary={() => void form.sourceApplications.refetch()}
+                  onRosterSelectionChange={form.setRosterEnrollmentIds}
+                  onSelectType={handleTypeSelect}
+                  rosterEnrollmentIds={form.rosterEnrollmentIds}
+                  sourceCycleId={form.sourceCycleId}
+                  supplementaryCandidates={form.supplementaryCandidates}
+                  supplementaryIsError={form.sourceApplications.isError}
+                  supplementaryIsPending={form.sourceApplications.isPending}
+                  type={form.type}
+                />
               )}
-              Tạo đợt xét duyệt
-            </Button>
-          </div>
-        </form>
+
+              {/* Câu 3: Bộ tiêu chí áp dụng */}
+              {highestUnlockedStep >= 3 && (
+                <CycleCreateStepCriteria
+                  availableVersions={form.availableVersions}
+                  criteriaSearch={form.criteriaSearch}
+                  errorMessage={form.optionsErrorMessage}
+                  filteredVersions={form.filteredVersions}
+                  isActive={activeStep === 3}
+                  isCompleted={isStep3Complete}
+                  isError={form.isOptionsError}
+                  isRefreshing={form.isRefreshing}
+                  isWarning={highestUnlockedStep >= 4 && !isStep3Complete}
+                  onCriteriaSearchChange={form.setCriteriaSearch}
+                  onRefreshOptions={() => void form.handleRefreshOptions()}
+                  onSelectVersion={handleCriteriaSelect}
+                  scoringCreateHref={form.scoringCreateHref}
+                  scoringRuleSetVersionId={form.scoringRuleSetVersionId}
+                  selectedProgram={form.selectedProgram}
+                  type={form.type}
+                />
+              )}
+
+              {/* Câu 4: Lịch nhận hồ sơ + Đồng hồ Casio M3 */}
+              {highestUnlockedStep >= 4 && (
+                <CycleCreateStepSchedule
+                  endDate={form.endDate}
+                  isActive={activeStep === 4}
+                  isCompleted={highestUnlockedStep >= 5 && isStep4Valid}
+                  isEndBeforeStart={isEndBeforeStart}
+                  isNextUnlocked={highestUnlockedStep >= 5}
+                  isStartInPast={isStartInPast}
+                  minStartDate={todayMin}
+                  onContinue={() => unlockAndReveal(5, 'nearest', true)}
+                  onEndDateChange={form.setEndDate}
+                  onStartDateChange={form.setStartDate}
+                  startDate={form.startDate}
+                />
+              )}
+
+              {/* Câu 5: Tên đợt & thông tin bổ sung */}
+              {highestUnlockedStep >= 5 && (
+                <CycleCreateStepDetails
+                  admissionFormTemplates={form.admissionFormTemplates}
+                  allowPaperSubmission={form.allowPaperSubmission}
+                  applicationFormTemplateId={form.applicationFormTemplateId}
+                  description={form.description}
+                  isActive={activeStep === 5}
+                  isCompleted={highestUnlockedStep >= 6 && isStep5Complete}
+                  isConfirmUnlocked={highestUnlockedStep >= 6}
+                  isLoadingTemplates={form.isLoadingTemplates}
+                  isQuotaBelowProgram={form.isQuotaBelowProgram}
+                  isRosterCycle={form.isRosterCycle}
+                  isTemplatesError={form.isTemplatesError}
+                  name={form.name}
+                  onAllowPaperSubmissionChange={form.setAllowPaperSubmission}
+                  onApplicationFormTemplateChange={form.setApplicationFormTemplateId}
+                  onDescriptionChange={form.setDescription}
+                  onExpandTemplates={() => setShouldLoadTemplates(true)}
+                  onNameChange={(value) => {
+                    form.setName(value);
+                    form.setIsNameCustomized(true);
+                  }}
+                  onQuotaChange={form.setQuota}
+                  onRetryTemplates={form.refetchTemplates}
+                  onShowConfirm={() => unlockAndReveal(6, 'start', true)}
+                  onStudyPlanTemplateChange={form.setStudyPlanTemplateId}
+                  programQuota={form.programQuota}
+                  quota={form.quota}
+                  studyPlanTemplateId={form.studyPlanTemplateId}
+                  studyPlanTemplates={form.studyPlanTemplates}
+                  templatesErrorMessage={form.templatesErrorMessage}
+                />
+              )}
+            </div>
+
+            {/* Bước cuối: Xác nhận (= Chính là Form Xem chi tiết!) */}
+            {highestUnlockedStep >= 6 && (
+              <div className="mx-auto max-w-[1280px]">
+                <CycleCreateConfirmSection
+                  academicYear={form.academicYear}
+                  admissionFormTemplates={form.admissionFormTemplates}
+                  allowPaperSubmission={form.allowPaperSubmission}
+                  applicationFormTemplateId={form.applicationFormTemplateId}
+                  description={form.description}
+                  endDate={form.endDate}
+                  isEndBeforeStart={isEndBeforeStart}
+                  isRosterCycle={form.isRosterCycle}
+                  isStartInPast={isStartInPast}
+                  isSubmitting={form.createMutation.isPending}
+                  name={form.name}
+                  onCancel={handleCancel}
+                  onJumpToStep={(step) => scrollToStep(step, 'start')}
+                  quota={form.quota}
+                  rosterCount={form.rosterEnrollmentIds.length}
+                  selectedCriteria={selectedCriteria}
+                  selectedProgram={form.selectedProgram}
+                  sourceCycleId={form.sourceCycleId}
+                  startDate={form.startDate}
+                  studyPlanTemplateId={form.studyPlanTemplateId}
+                  studyPlanTemplates={form.studyPlanTemplates}
+                  type={form.type}
+                />
+              </div>
+            )}
+          </form>
+        </div>
       </div>
-    </main>
+    </DriveSheetMain>
   );
 }

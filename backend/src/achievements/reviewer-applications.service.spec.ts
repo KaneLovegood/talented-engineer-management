@@ -135,6 +135,49 @@ describe('ReviewerApplicationsService', () => {
       });
     });
 
+    it('includes submission method and unsubmitted counts when cycleId is provided', async () => {
+      applicationModel.countDocuments = jest
+        .fn()
+        .mockReturnValueOnce({ exec: () => Promise.resolve(12) })
+        .mockReturnValueOnce({ exec: () => Promise.resolve(3) });
+      applicationModel.aggregate = jest
+        .fn()
+        .mockReturnValueOnce({
+          exec: () =>
+            Promise.resolve([
+              { _id: 'APPROVED', count: 7 },
+              { _id: 'PENDING', count: 5 },
+            ]),
+        })
+        .mockReturnValueOnce({
+          exec: () => Promise.resolve([{ _id: 'cycle-1', count: 12 }]),
+        })
+        .mockReturnValueOnce({
+          exec: () =>
+            Promise.resolve([
+              { _id: 'ONLINE', count: 10 },
+              { _id: 'PAPER', count: 2 },
+            ]),
+        });
+      const scope = new ReviewerScopeService(
+        mocks.evaluationCycleModel as never,
+        mocks.applicationModel as never,
+        mocks.programModel as never,
+        mocks.applicationAchievementModel as never,
+        mocks.criterionModel as never,
+      );
+
+      const result = await scope.getReviewerApplicationStats(systemAdmin, { cycleId: 'cycle-1' });
+
+      expect(result).toEqual({
+        byCycle: [{ count: 12, cycleId: 'cycle-1' }],
+        byStatus: { APPROVED: 7, PENDING: 5 },
+        bySubmissionMethod: { ONLINE: 10, PAPER: 2 },
+        total: 12,
+        unsubmittedCount: 3,
+      });
+    });
+
     it('rejects stats access without an admin role', async () => {
       const scope = new ReviewerScopeService(
         mocks.evaluationCycleModel as never,

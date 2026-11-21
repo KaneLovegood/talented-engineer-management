@@ -38,6 +38,7 @@ const apiMocks = vi.hoisted(() => ({
   getCycleEndSummary: vi.fn(),
   getCycleProposal: vi.fn(),
   getReviewerApplicationDetail: vi.fn(),
+  getReviewerApplicationStats: vi.fn(),
   getReviewerApplicationsPage: vi.fn(),
   listProgramClasses: vi.fn(),
   listPrograms: vi.fn(),
@@ -87,6 +88,7 @@ vi.mock('@/features/achievements/api/achievements.api', async (importOriginal) =
     ...actual,
     getCycleCriteriaAppraisal: apiMocks.getCycleCriteriaAppraisal,
     getReviewerApplicationDetails: apiMocks.getReviewerApplicationDetail,
+    getReviewerApplicationStats: apiMocks.getReviewerApplicationStats,
     getReviewerApplicationsPage: apiMocks.getReviewerApplicationsPage,
   };
 });
@@ -183,6 +185,13 @@ describe('AdmissionCycleDetailView navigation integration', () => {
       studentName: 'Bùi Thị Hằng',
       criteria: [],
       achievements: [],
+    });
+    apiMocks.getReviewerApplicationStats.mockResolvedValue({
+      byCycle: [{ count: 20, cycleId: 'cycle-1' }],
+      byStatus: { APPROVED: 9, CLASS_ASSIGNED: 2, NEEDS_SUPPLEMENT: 2, PENDING: 5, REJECTED: 2 },
+      bySubmissionMethod: { ONLINE: 16, PAPER: 4 },
+      total: 20,
+      unsubmittedCount: 0,
     });
     apiMocks.getReviewerApplicationsPage.mockImplementation(
       async (params: { decisionGroup?: string; limit?: number; cursor?: string; q?: string }) => {

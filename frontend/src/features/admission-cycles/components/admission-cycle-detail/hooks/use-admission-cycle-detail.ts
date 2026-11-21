@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
-import { getReviewerApplicationsPage } from '@/features/achievements/api/achievements.api';
+import {
+  getReviewerApplicationsPage,
+  getReviewerApplicationStats,
+} from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
   deleteAdmissionCycle,
@@ -57,6 +60,12 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     enabled: hasApplicationsReadPermission && Boolean(cycleId),
     queryFn: () => getReviewerApplicationsPage({ cycleId, limit: 1 }),
     queryKey: ['reviewer', 'applications', cycleId, 'count', 'all'],
+    retry: false,
+  });
+  const applicationStatsQuery = useQuery({
+    enabled: hasApplicationsReadPermission && Boolean(cycleId),
+    queryFn: () => getReviewerApplicationStats({ cycleId }),
+    queryKey: ['reviewer', 'applications', cycleId, 'stats'],
     retry: false,
   });
   const programsQuery = useQuery(programsQueryOptions());
@@ -373,6 +382,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     activeCriteriaVersion,
     allowPaperSubmission,
     applicationCount,
+    applicationStatsQuery,
     canDeleteCycle,
     canEditCycle,
     canManageCycle,

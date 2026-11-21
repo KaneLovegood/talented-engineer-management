@@ -100,6 +100,8 @@ export interface ReviewerApplicationStats {
   total: number;
   byStatus: Record<string, number>;
   byCycle: Array<{ cycleId: string; count: number }>;
+  bySubmissionMethod?: Record<string, number>;
+  unsubmittedCount?: number;
 }
 
 /**

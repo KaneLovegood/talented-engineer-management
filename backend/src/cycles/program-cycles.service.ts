@@ -56,6 +56,7 @@ import {
 import type { CycleStatus } from './cycle-status';
 import type { CreateCycleDto } from './dto/create-cycle.dto';
 import type { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query.dto';
+import type { CycleCreationProgramsQueryDto } from './dto/cycle-creation-programs-query.dto';
 import type {
   DecideCycleProposalDto,
   ForwardCycleProposalDto,
@@ -235,6 +236,10 @@ export class ProgramCyclesService {
 
   updateIntakePaused(user: AuthUser, cycleId: string, intakePaused: boolean) {
     return this.lifecycle.updateIntakePaused(user, cycleId, intakePaused);
+  }
+
+  getCreationPrograms(user: AuthUser, query: CycleCreationProgramsQueryDto = {}) {
+    return this.queries.getCreationPrograms(user, query);
   }
 
   getCreationOptions(user: AuthUser, query: CycleCreationOptionsQueryDto = {}) {

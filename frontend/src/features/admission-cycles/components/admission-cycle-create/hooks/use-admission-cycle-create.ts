@@ -15,13 +15,10 @@ import {
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   type AdmissionCycleType,
-  type CreateAdmissionCycleInput,
   type CycleCreationOption,
-  type CycleCriteriaVersionOption,
+  type CycleCreationProgramItem,
   isRosterCycleType,
-  REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
-import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '@/features/admission-cycles/types/application-form-template.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { listTemplates } from '@/features/template-library/api/template-library.api';
 import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
@@ -30,58 +27,56 @@ import { toLocalDatetimeString } from '@/lib/utils';
 
 import {
   buildAutoCycleName,
+  buildCreateCyclePayload,
+  buildScoringCreateHref,
+  filterTemplatesByProgramScope,
   getDefaultAcademicYear,
   getSmartEligibleYear,
 } from '../lib/cycle-create-utils';
+import { useCycleProgramPicker } from './use-cycle-program-picker';
 
 interface AdmissionCycleCreateDraft {
-  programId: string;
-  type: AdmissionCycleType;
-  scoringRuleSetVersionId: string;
-  name: string;
-  isNameCustomized: boolean;
-  quota: string;
-  description: string;
-  applicationFormTemplateId: string;
-  studyPlanTemplateId: string;
   allowPaperSubmission: boolean;
-  startDate: string;
+  applicationFormTemplateId: string;
+  description: string;
   endDate: string;
+  isNameCustomized: boolean;
+  name: string;
+  programId: string;
+  quota: string;
   rosterEnrollmentIds: string[];
+  scoringRuleSetVersionId: string;
+  startDate: string;
+  studyPlanTemplateId: string;
+  type: AdmissionCycleType;
 }
 
-export function useAdmissionCycleCreate() {
+export interface AdmissionCycleCreateStepGates {
+  loadCriteria?: boolean;
+  loadSupplementary?: boolean;
+  loadTemplates?: boolean;
+}
+
+export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {}) {
+  const { loadCriteria = true, loadSupplementary = true, loadTemplates = false } = gates;
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramProgramId = searchParams.get('programId') ?? '';
   const queryClient = useQueryClient();
   const { canCreate } = useRbac();
   const hasCreatePermission = canCreate('ADMISSION_CYCLE');
-  const admissionFormTemplatesQuery = useQuery({
-    queryKey: ['template-library', 'admission-forms'],
-    queryFn: () =>
-      listTemplates().then((items) =>
-        items.filter((item) => item.templateType === 'ADMISSION_FORM'),
-      ),
-    enabled: hasCreatePermission,
-  });
-  const studyPlanTemplatesQuery = useQuery({
-    queryKey: ['template-library', 'study-plans'],
-    queryFn: () =>
-      listTemplates().then((items) =>
-        items.filter((item) => item.templateType === 'STUDENT_DECLARATION'),
-      ),
-    enabled: hasCreatePermission,
-  });
+
+  const programPicker = useCycleProgramPicker(hasCreatePermission);
+
   const [applicationFormTemplateId, setApplicationFormTemplateId] = useState('');
   const [studyPlanTemplateId, setStudyPlanTemplateId] = useState('');
 
   const sourceCycleId = searchParams.get('sourceCycleId') ?? '';
   const [rosterEnrollmentIds, setRosterEnrollmentIds] = useState<string[]>([]);
   const sourceApplications = useQuery({
-    queryKey: ['admission-cycles', sourceCycleId, 'supplementary-candidates'],
+    enabled: Boolean(sourceCycleId) && hasCreatePermission && loadSupplementary,
     queryFn: () => listCycleApplications(sourceCycleId),
-    enabled: Boolean(sourceCycleId) && hasCreatePermission,
+    queryKey: ['admission-cycles', sourceCycleId, 'supplementary-candidates'],
   });
   const supplementaryCandidates = (sourceApplications.data ?? []).filter(
     (app) => app.status === 'REJECTED' && app.enrollmentId,
@@ -94,18 +89,48 @@ export function useAdmissionCycleCreate() {
         : 'ADMISSION',
   );
   const [academicYear] = useState(getDefaultAcademicYear);
+  const [programId, setProgramId] = useState(paramProgramId);
+  const [pickedProgramSummary, setPickedProgramSummary] = useState<CycleCreationProgramItem | null>(
+    null,
+  );
 
+  const isRosterCycle = isRosterCycleType(type);
+  const shouldFetchTemplates =
+    hasCreatePermission &&
+    !isRosterCycle &&
+    (loadTemplates || Boolean(applicationFormTemplateId) || Boolean(studyPlanTemplateId));
+
+  // Lazy single request for template library — only fetched when user expands "Đổi biểu mẫu"
+  const templatesQuery = useQuery({
+    enabled: shouldFetchTemplates,
+    queryFn: () => listTemplates(),
+    queryKey: ['template-library', 'cycle-create-all'],
+    staleTime: 60_000,
+  });
+
+  // Lazy Phase 2: fetch creation-options ONLY when reaching Step 3 (or deep-link needs program name)
+  const needsProgramMetadata = Boolean(
+    programId &&
+    !pickedProgramSummary &&
+    !programPicker.items.some((item) => item.id === programId),
+  );
   const {
-    data: options = [],
-    isLoading: isLoadingOptions,
+    data: selectedProgramOptions = [],
+    error: optionsErrorObj,
+    isError: isOptionsError,
     isFetching: isFetchingOptions,
+    isLoading: isLoadingOptions,
     refetch: refetchOptions,
-  } = useQuery(cycleCreationOptionsQueryOptions({ academicYear, type }, hasCreatePermission));
+  } = useQuery(
+    cycleCreationOptionsQueryOptions(
+      { academicYear, programId: programId || undefined, type },
+      hasCreatePermission && Boolean(programId) && (loadCriteria || needsProgramMetadata),
+    ),
+  );
 
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const isRefreshing = isFetchingOptions || isManualRefreshing;
 
-  const [programId, setProgramId] = useState(paramProgramId);
   const [scoringRuleSetVersionId, setScoringRuleSetVersionId] = useState('');
   const [name, setName] = useState('');
   const [isNameCustomized, setIsNameCustomized] = useState(false);
@@ -113,9 +138,6 @@ export function useAdmissionCycleCreate() {
   const [quota, setQuota] = useState<string>('');
   const [allowPaperSubmission, setAllowPaperSubmission] = useState(true);
   const [criteriaSearch, setCriteriaSearch] = useState('');
-  const [inspectingVersion, setInspectingVersion] = useState<CycleCriteriaVersionOption | null>(
-    null,
-  );
 
   // Default dates: đợt diễn ra trong 14 ngày
   const [startDate, setRawStartDate] = useState(() => toLocalDatetimeString(new Date()));
@@ -132,7 +154,7 @@ export function useAdmissionCycleCreate() {
     }
     const newStart = new Date(value).getTime();
     const currentEnd = new Date(endDate).getTime();
-    if (!isNaN(newStart) && !isNaN(currentEnd) && currentEnd <= newStart) {
+    if (!Number.isNaN(newStart) && !Number.isNaN(currentEnd) && currentEnd <= newStart) {
       const d = new Date(newStart);
       d.setDate(d.getDate() + 14);
       setEndDate(toLocalDatetimeString(d));
@@ -141,33 +163,40 @@ export function useAdmissionCycleCreate() {
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const selectedProgram = options.find((opt) => opt.id === programId);
-  const admissionFormTemplates = (admissionFormTemplatesQuery.data ?? []).filter((template) => {
-    if (template.publicationScope === 'SCHOOL_WIDE') {
-      return true;
+  const selectedProgram = selectedProgramOptions.find((opt) => opt.id === programId);
+  const selectedProgramDisplay = useMemo(() => {
+    if (selectedProgram) {
+      return {
+        entryCohortCode: selectedProgram.entryCohortCode,
+        facultyCode: selectedProgram.facultyCode,
+        id: selectedProgram.id,
+        majorCode: selectedProgram.majorCode,
+        name: selectedProgram.name,
+      };
     }
-    if (template.publicationScope === 'DEPARTMENT') {
-      return template.facultyCode === selectedProgram?.facultyCode;
+    if (pickedProgramSummary && pickedProgramSummary.id === programId) {
+      return pickedProgramSummary;
     }
-    return template.majorCode === selectedProgram?.majorCode;
-  });
+    return programPicker.items.find((item) => item.id === programId) ?? null;
+  }, [pickedProgramSummary, programId, programPicker.items, selectedProgram]);
+
+  const allTemplates = templatesQuery.data ?? [];
+  const admissionFormTemplates = filterTemplatesByProgramScope(
+    allTemplates.filter((item) => item.templateType === 'ADMISSION_FORM'),
+    selectedProgramDisplay,
+  );
   const applicationFormTemplate = admissionFormTemplates.find(
     (template) => template.id === applicationFormTemplateId,
   );
-  const studyPlanTemplates = (studyPlanTemplatesQuery.data ?? []).filter((template) => {
-    if (template.publicationScope === 'SCHOOL_WIDE') {
-      return true;
-    }
-    if (template.publicationScope === 'DEPARTMENT') {
-      return template.facultyCode === selectedProgram?.facultyCode;
-    }
-    return template.majorCode === selectedProgram?.majorCode;
-  });
+  const studyPlanTemplates = filterTemplatesByProgramScope(
+    allTemplates.filter((item) => item.templateType === 'STUDENT_DECLARATION'),
+    selectedProgramDisplay,
+  );
   const studyPlanTemplate = studyPlanTemplates.find(
     (template) => template.id === studyPlanTemplateId,
   );
+
   const availableVersions = selectedProgram?.scoringRuleSetVersions ?? [];
-  const isRosterCycle = isRosterCycleType(type);
   const programQuota = selectedProgram?.targetStudentCount ?? null;
   const isQuotaBelowProgram =
     programQuota !== null &&
@@ -186,24 +215,14 @@ export function useAdmissionCycleCreate() {
     );
   }, [availableVersions, criteriaSearch]);
 
-  const scoringCreateHref = useMemo(() => {
-    if (!selectedProgram) {
-      return '/dashboard/scoring';
-    }
-    return `/dashboard/scoring?${new URLSearchParams({
-      action: 'create',
-      templateKind: type,
-      facultyCode: selectedProgram.facultyCode,
-      majorCode: selectedProgram.majorCode,
-      cohort: selectedProgram.entryCohortCode?.replace(/^K/i, '') ?? '',
-      name: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type]} - ${selectedProgram.name}`,
-      description: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type].toLowerCase()} áp dụng cho ${selectedProgram.name}.`,
-    }).toString()}`;
-  }, [selectedProgram, type]);
+  const scoringCreateHref = useMemo(
+    () => buildScoringCreateHref(selectedProgramDisplay, type),
+    [selectedProgramDisplay, type],
+  );
 
   const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<AdmissionCycleCreateDraft>({
-    formKey: 'admission-cycle-create',
     enabled: hasCreatePermission,
+    formKey: 'admission-cycle-create',
     isDirty: Boolean(
       programId ||
       isNameCustomized ||
@@ -213,21 +232,6 @@ export function useAdmissionCycleCreate() {
       !allowPaperSubmission ||
       rosterEnrollmentIds.length > 0,
     ),
-    value: {
-      programId,
-      type,
-      scoringRuleSetVersionId,
-      name,
-      isNameCustomized,
-      quota,
-      description,
-      applicationFormTemplateId,
-      studyPlanTemplateId,
-      allowPaperSubmission,
-      startDate,
-      endDate,
-      rosterEnrollmentIds,
-    },
     onRestore: (draft) => {
       if (draft.type) {
         setType(draft.type);
@@ -266,6 +270,21 @@ export function useAdmissionCycleCreate() {
       if (Array.isArray(draft.rosterEnrollmentIds)) {
         setRosterEnrollmentIds(draft.rosterEnrollmentIds);
       }
+    },
+    value: {
+      allowPaperSubmission,
+      applicationFormTemplateId,
+      description,
+      endDate,
+      isNameCustomized,
+      name,
+      programId,
+      quota,
+      rosterEnrollmentIds,
+      scoringRuleSetVersionId,
+      startDate,
+      studyPlanTemplateId,
+      type,
     },
   });
 
@@ -312,6 +331,11 @@ export function useAdmissionCycleCreate() {
 
   const createMutation = useMutation({
     mutationFn: createAdmissionCycle,
+    onError: (error) => {
+      const msg = admissionCycleErrorMessage(error);
+      setErrorMessage(msg);
+      notification.error(msg);
+    },
     onSuccess: (created) => {
       clearDraft();
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
@@ -319,22 +343,20 @@ export function useAdmissionCycleCreate() {
       router.push(`/dashboard/admission-cycles/${created.id}`);
       router.refresh();
     },
-    onError: (error) => {
-      const msg = admissionCycleErrorMessage(error);
-      setErrorMessage(msg);
-      notification.error(msg);
-    },
   });
 
   const handleRefreshOptions = async () => {
+    if (!programId) {
+      return;
+    }
     setIsManualRefreshing(true);
     try {
       const [refetchResult] = await Promise.all([
         refetchOptions(),
         new Promise((resolve) => setTimeout(resolve, 600)),
       ]);
-
-      const updatedOptions = (refetchResult?.data as CycleCreationOption[] | undefined) ?? options;
+      const updatedOptions =
+        (refetchResult?.data as CycleCreationOption[] | undefined) ?? selectedProgramOptions;
       const currentProg = updatedOptions.find((opt) => opt.id === programId);
       const count = currentProg?.scoringRuleSetVersions?.length ?? 0;
 
@@ -360,96 +382,48 @@ export function useAdmissionCycleCreate() {
     setErrorMessage(null);
   }
 
-  function handleProgramChange(nextProgramId: string) {
+  function handleProgramChange(nextProgramId: string, summary?: CycleCreationProgramItem) {
     setProgramId(nextProgramId);
+    setPickedProgramSummary(summary ?? null);
     setScoringRuleSetVersionId('');
     setName('');
+    setQuota('');
     setIsNameCustomized(false);
     setCriteriaSearch('');
-    const prog = options.find((opt) => opt.id === nextProgramId);
-    if (prog) {
-      const configuredQuota = prog.targetStudentCount ?? null;
-      if (configuredQuota) {
-        setQuota(String(configuredQuota));
-      }
-    }
+    setErrorMessage(null);
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!programId) {
-      setErrorMessage('Vui lòng chọn chương trình học.');
-      return;
-    }
-    if (!scoringRuleSetVersionId) {
-      setErrorMessage('Vui lòng chọn bộ tiêu chí phù hợp với loại đợt xét duyệt.');
-      return;
-    }
-    if (!name.trim()) {
-      setErrorMessage('Vui lòng nhập tên đợt xét duyệt.');
-      return;
-    }
-
-    const start = new Date(startDate).getTime();
-    const end = new Date(endDate).getTime();
-
-    if (!startDate || !endDate || isNaN(start) || isNaN(end)) {
-      setErrorMessage('Vui lòng kiểm tra lại khung thời gian.');
-      return;
-    }
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    if (start < todayStart.getTime()) {
-      setErrorMessage('Thời gian bắt đầu không được ở trong quá khứ.');
-      notification.error('Thời gian bắt đầu không được ở trong quá khứ.');
-      return;
-    }
-    if (start >= end) {
-      setErrorMessage('Thời gian kết thúc không được trước hoặc trùng với thời gian bắt đầu.');
-      notification.error('Thời gian kết thúc không được trước hoặc trùng với thời gian bắt đầu.');
-      return;
-    }
-
-    if (sourceCycleId && !rosterEnrollmentIds.length) {
-      setErrorMessage('Vui lòng chọn sinh viên cần xét bổ sung.');
-      return;
-    }
-    const payload: CreateAdmissionCycleInput = {
-      ...(sourceCycleId ? { sourceCycleId, rosterEnrollmentIds } : {}),
-      academicYear: academicYear.trim(),
+    const validation = buildCreateCyclePayload({
+      academicYear,
       allowPaperSubmission,
-      ...(!isRosterCycle && (applicationFormTemplate || studyPlanTemplate)
-        ? {
-            applicationFormTemplate: {
-              ...DEFAULT_KSTN_TEMPLATE_CONFIG,
-              ...(applicationFormTemplate?.content ?? {}),
-              ...(studyPlanTemplate
-                ? { studyPlanTemplate: studyPlanTemplate.content.studyPlanTemplate }
-                : {}),
-            } as CreateAdmissionCycleInput['applicationFormTemplate'],
-          }
-        : {}),
-      applicationEndAt: new Date(endDate).toISOString(),
-      applicationStartAt: new Date(startDate).toISOString(),
-      description: description.trim() || undefined,
-      minimumRequiredScore: undefined,
-      name: name.trim(),
+      applicationFormTemplate,
+      description,
+      endDate,
+      name,
       programId,
-      reviewEndAt: new Date(endDate).toISOString(),
-      reviewStartAt: new Date(startDate).toISOString(),
+      quota,
+      rosterEnrollmentIds,
       scoringRuleSetVersionId,
+      selectedProgram,
+      sourceCycleId,
+      startDate,
+      studyPlanTemplate,
       type,
-      ...(isRosterCycle
-        ? {}
-        : {
-            eligibleUniversityYear: getSmartEligibleYear(selectedProgram),
-            quota: quota ? Number(quota) : undefined,
-          }),
-    };
+    });
 
-    createMutation.mutate(payload);
+    if (validation.error || !validation.payload) {
+      setErrorMessage(validation.error ?? 'Dữ liệu đợt xét tuyển chưa hợp lệ.');
+      if (validation.notifyError) {
+        notification.error(validation.error);
+      }
+      return;
+    }
+
+    createMutation.mutate(validation.payload);
   }
 
   const handleCancel = () => {
@@ -458,14 +432,9 @@ export function useAdmissionCycleCreate() {
   };
 
   return {
-    sourceCycleId,
-    sourceApplications,
-    supplementaryCandidates,
-    rosterEnrollmentIds,
-    setRosterEnrollmentIds,
     academicYear,
-    allowPaperSubmission,
     admissionFormTemplates,
+    allowPaperSubmission,
     applicationFormTemplateId,
     availableVersions,
     createMutation,
@@ -480,34 +449,46 @@ export function useAdmissionCycleCreate() {
     handleSubmit,
     handleTypeChange,
     hasCreatePermission,
-    inspectingVersion,
     isLoadingOptions,
+    isLoadingTemplates: templatesQuery.isLoading || templatesQuery.isFetching,
+    isOptionsError,
     isQuotaBelowProgram,
     isRefreshing,
     isRosterCycle,
+    isTemplatesError: templatesQuery.isError,
     name,
-    options,
+    optionsErrorMessage: isOptionsError ? admissionCycleErrorMessage(optionsErrorObj) : null,
     programId,
+    programPicker,
     programQuota,
     quota,
+    refetchTemplates: () => void templatesQuery.refetch(),
+    rosterEnrollmentIds,
     scoringCreateHref,
     scoringRuleSetVersionId,
-    studyPlanTemplates,
-    studyPlanTemplateId,
-    setStudyPlanTemplateId,
     selectedProgram,
+    selectedProgramDisplay,
+    templatesErrorMessage: templatesQuery.isError
+      ? admissionCycleErrorMessage(templatesQuery.error)
+      : null,
     setAllowPaperSubmission,
     setApplicationFormTemplateId,
     setCriteriaSearch,
     setDescription,
     setEndDate,
-    setInspectingVersion,
-    setName,
     setIsNameCustomized,
+    setName,
     setQuota,
+    setRosterEnrollmentIds,
     setScoringRuleSetVersionId,
     setStartDate,
+    setStudyPlanTemplateId,
+    sourceApplications,
+    sourceCycleId,
     startDate,
+    studyPlanTemplateId,
+    studyPlanTemplates,
+    supplementaryCandidates,
     type,
   };
 }

@@ -17,7 +17,10 @@ import { ReviewDecisionService } from './services/review-decision.service';
 import { ReviewScoreService } from './services/review-score.service';
 import { ReviewUndoService } from './services/review-undo.service';
 import { ReviewerApplicationsService } from './services/reviewer-applications.service';
-import { ReviewerScopeService } from './services/reviewer-scope.service';
+import {
+  type ReviewerApplicationStatsResult,
+  ReviewerScopeService,
+} from './services/reviewer-scope.service';
 
 @ApiTags('Reviewer Applications')
 @ApiBearerAuth('bearer-auth')
@@ -77,11 +80,7 @@ export class ReviewerApplicationsController {
     @CurrentUser() user: AuthUser,
     @Query('cycleId') cycleId?: string,
     @Query('programId') programId?: string,
-  ): Promise<{
-    total: number;
-    byStatus: Record<string, number>;
-    byCycle: Array<{ cycleId: string; count: number }>;
-  }> {
+  ): Promise<ReviewerApplicationStatsResult> {
     return this.reviewerScope.getReviewerApplicationStats(user, { cycleId, programId });
   }
 

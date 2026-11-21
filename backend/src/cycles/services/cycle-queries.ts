@@ -8,13 +8,47 @@ import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-
 import type { ScoringRuleSetDocument } from '../../scoring/schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../../scoring/schemas/scoring-set-version.schema';
 import type { CycleCreationOptionsQueryDto } from '../dto/cycle-creation-options-query.dto';
+import type { CycleCreationProgramsQueryDto } from '../dto/cycle-creation-programs-query.dto';
 import type { ListCyclesQueryDto } from '../dto/list-cycles-query.dto';
+import { BoundedTtlCache, buildScopeCacheKey } from './creation-programs-cache.util';
 import type { CycleAccess } from './cycle-access';
 import type { CycleCriteriaScope } from './cycle-criteria-scope';
 import { mapCycle } from './cycle-mapper';
+import {
+  buildVietnameseSearchFilter,
+  normalizeVietnameseSearchCacheKey,
+  sortCohortCodesDesc,
+} from './vietnamese-search.util';
+
+export interface CreationProgramsPageResult {
+  availableCohorts: string[];
+  items: Array<{
+    code: string;
+    entryCohortCode: string;
+    facultyCode: string;
+    id: string;
+    majorCode: string;
+    name: string;
+    talentedEngineerYear: number;
+  }>;
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+}
 
 /** Truy vấn đọc đợt xét tuyển, tách từ program-cycles.service.ts (không đổi logic). */
 export class CycleQueries {
+  private readonly creationProgramsCache = new BoundedTtlCache<CreationProgramsPageResult>(
+    30_000,
+    200,
+  );
+  private readonly creationCohortsCache = new BoundedTtlCache<string[]>(60_000, 100);
+
   constructor(
     private readonly connection: Connection,
     private readonly cycleModel: Model<EvaluationCycleDocument>,
@@ -26,6 +60,141 @@ export class CycleQueries {
     private readonly criteriaScope: CycleCriteriaScope,
     private readonly access: CycleAccess,
   ) {}
+
+  /**
+   * Lightweight server-side searchable & paginated program picker for Cycle Creation Step 1.
+   * Uses a single `$facet` aggregation + bounded TTL cache to avoid repeated multi-query overhead.
+   */
+  async getCreationPrograms(
+    user: AuthUser,
+    query: CycleCreationProgramsQueryDto = {},
+  ): Promise<CreationProgramsPageResult> {
+    const scopeFilter = this.programsService.buildScopeFilter(user);
+    const scopeKey = buildScopeCacheKey(scopeFilter);
+    const normalizedCohort = query.cohort?.trim().toUpperCase() ?? '';
+    const normalizedQ = normalizeVietnameseSearchCacheKey(query.q);
+    const page = Math.max(1, query.page ?? 1);
+    const limit = Math.min(50, Math.max(1, query.limit ?? 8));
+    const pageCacheKey = `${scopeKey}|${normalizedCohort}|${normalizedQ}|${page}|${limit}`;
+
+    const cachedPage = this.creationProgramsCache.get(pageCacheKey);
+    if (cachedPage) {
+      return cachedPage;
+    }
+
+    const andClauses: Array<Record<string, unknown>> = [];
+    if (Object.keys(scopeFilter).length > 0) {
+      andClauses.push(scopeFilter);
+    }
+
+    if (normalizedCohort && normalizedCohort !== 'ALL') {
+      const escapedCohort = normalizedCohort.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      andClauses.push({ entryCohortCode: { $regex: new RegExp(`^${escapedCohort}$`, 'i') } });
+    }
+
+    const searchClause = buildVietnameseSearchFilter(query.q, [
+      'name',
+      'code',
+      'entryCohortCode',
+      'majorCode',
+      'facultyCode',
+    ]);
+    if (searchClause) {
+      andClauses.push(searchClause);
+    }
+
+    const filter: Record<string, unknown> =
+      andClauses.length === 0 ? {} : andClauses.length === 1 ? andClauses[0] : { $and: andClauses };
+
+    const skip = (page - 1) * limit;
+    const cachedCohorts = this.creationCohortsCache.get(scopeKey);
+    const shouldFetchCohorts = !cachedCohorts && page === 1;
+
+    const [facetRows, rawCohorts] = await Promise.all([
+      this.programModel
+        .aggregate<{
+          items: Array<{
+            _id: string;
+            code: string;
+            entryCohortCode: string;
+            facultyCode: string;
+            majorCode: string;
+            name: string;
+            talentedEngineerYear?: number;
+          }>;
+          meta: Array<{ total: number }>;
+        }>([
+          { $match: filter },
+          {
+            $facet: {
+              items: [
+                { $sort: { entryYear: -1, name: 1 } },
+                { $skip: skip },
+                { $limit: limit },
+                {
+                  $project: {
+                    _id: 1,
+                    code: 1,
+                    entryCohortCode: 1,
+                    facultyCode: 1,
+                    majorCode: 1,
+                    name: 1,
+                    talentedEngineerYear: 1,
+                  },
+                },
+              ],
+              meta: [{ $count: 'total' }],
+            },
+          },
+        ])
+        .exec(),
+      shouldFetchCohorts
+        ? this.programModel.distinct('entryCohortCode', scopeFilter).exec()
+        : Promise.resolve<unknown[] | null>(null),
+    ]);
+
+    let availableCohorts = cachedCohorts ?? [];
+    if (rawCohorts !== null) {
+      availableCohorts = sortCohortCodesDesc(
+        rawCohorts.filter((value): value is string => typeof value === 'string'),
+      );
+      this.creationCohortsCache.set(scopeKey, availableCohorts);
+    }
+
+    const facet = facetRows[0];
+    const programs = facet?.items ?? [];
+    const total = facet?.meta?.[0]?.total ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    const result: CreationProgramsPageResult = {
+      availableCohorts,
+      items: programs.map((program) => ({
+        code: program.code,
+        entryCohortCode: program.entryCohortCode,
+        facultyCode: program.facultyCode,
+        id: program._id,
+        majorCode: program.majorCode,
+        name: program.name,
+        talentedEngineerYear:
+          typeof program.talentedEngineerYear === 'number' &&
+          Number.isInteger(program.talentedEngineerYear) &&
+          program.talentedEngineerYear >= 1
+            ? program.talentedEngineerYear
+            : 1,
+      })),
+      pagination: {
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+        limit,
+        page,
+        total,
+        totalPages,
+      },
+    };
+
+    this.creationProgramsCache.set(pageCacheKey, result);
+    return result;
+  }
 
   async getCreationOptions(user: AuthUser, query: CycleCreationOptionsQueryDto = {}) {
     const type = query.type ?? 'ADMISSION';

@@ -2,6 +2,7 @@
 
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { useCallback, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { CycleDetailHero } from '@/features/admission-cycles/components/admissio
 import { CycleDetailInfoSection } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-info-section';
 import { CycleDetailModals } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-modals';
 import { CycleDetailTabs } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-tabs';
+import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationsSection } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-section';
 import { cn } from '@/lib/utils';
 
@@ -38,6 +40,19 @@ export function AdmissionCycleDetailView({
   const vm = useAdmissionCycleDetail(initialEditMode);
   const { effectiveStage, hasVisitedApplications, overviewScrollRef, switchStage, tableScrollRef } =
     useCycleDetailStage(vm.cycleId, vm.isEditing, initialStage);
+  const [requestedAppTab, setRequestedAppTab] = useState<{ tab: AppListTab; seq: number } | null>(
+    null,
+  );
+
+  const handleOpenApplications = useCallback(
+    (targetTab?: AppListTab) => {
+      if (targetTab) {
+        setRequestedAppTab((prev) => ({ seq: (prev?.seq ?? 0) + 1, tab: targetTab }));
+      }
+      switchStage('applications');
+    },
+    [switchStage],
+  );
 
   if (!vm.hasReadPermission) {
     return <AccessDeniedView />;
@@ -46,7 +61,7 @@ export function AdmissionCycleDetailView({
   if (vm.cycleQuery.isLoading) {
     return (
       <DriveSheetMain>
-        <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
           <DetailSkeleton label="Đang tải thông tin đợt xét duyệt..." />
         </div>
       </DriveSheetMain>
@@ -56,7 +71,7 @@ export function AdmissionCycleDetailView({
   if (!vm.cycle) {
     return (
       <DriveSheetMain>
-        <div className="mx-auto w-full max-w-5xl px-4 py-10 text-center sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-10 text-center sm:px-6 lg:px-8">
           <AlertCircle className="mx-auto size-10 text-rose-500" />
           <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-neutral-100">
             Không tìm thấy đợt xét duyệt
@@ -91,8 +106,8 @@ export function AdmissionCycleDetailView({
           <CycleDetailHeader vm={vm} />
         </div>
 
-        {/* Khung nội dung căn giữa cân xứng cho Hero, Tabs & hai màn hình con */}
-        <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-10 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+        {/* Khung nội dung căn thẳng hàng với header (đồng bộ ProgramDetailView) */}
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-10 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
           {!vm.isEditing && (
             <div className="flex flex-col gap-4">
               <CycleDetailHero vm={vm} />
@@ -114,10 +129,10 @@ export function AdmissionCycleDetailView({
             role="tabpanel"
             aria-labelledby={vm.isEditing ? undefined : OVERVIEW_TAB_ID}
             hidden={isApplicationsStage}
-            className={cn(isApplicationsStage ? 'hidden' : 'pt-6')}
+            className={cn(isApplicationsStage ? 'hidden' : vm.isEditing ? '' : 'pt-5')}
           >
             {vm.proposalStatus === 'REJECTED' && vm.proposalDetail?.proposal?.rectorNotes && (
-              <div className="mb-6 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+              <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
                 <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <div>
                   <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
@@ -126,7 +141,11 @@ export function AdmissionCycleDetailView({
               </div>
             )}
 
-            <CycleDetailInfoSection vm={vm} hideHeroHeader={!vm.isEditing} />
+            <CycleDetailInfoSection
+              vm={vm}
+              hideHeroHeader={!vm.isEditing}
+              onOpenApplications={handleOpenApplications}
+            />
           </section>
 
           {/* Tab 2: Bảng danh sách hồ sơ xét tuyển */}
@@ -146,6 +165,7 @@ export function AdmissionCycleDetailView({
                 hasReadPermission={vm.hasReadPermission}
                 hasUpdatePermission={vm.hasUpdatePermission}
                 isFullViewport={false}
+                requestedAppTab={requestedAppTab}
                 tableScrollRef={tableScrollRef}
               />
             </section>
