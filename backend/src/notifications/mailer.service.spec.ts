@@ -86,10 +86,12 @@ describe('MailerService', () => {
           user: 'dynamic-user@iuh.edu.vn',
         },
         host: 'smtp.gmail.com',
-        maxConnections: 5,
+        maxConnections: 2,
         maxMessages: 100,
         pool: true,
         port: 465,
+        rateDelta: 2000,
+        rateLimit: 1,
         secure: true,
       });
 
@@ -147,10 +149,12 @@ describe('MailerService', () => {
           user: 'user2',
         },
         host: 'smtp.host2.com',
-        maxConnections: 5,
+        maxConnections: 2,
         maxMessages: 100,
         pool: true,
         port: 465,
+        rateDelta: 2000,
+        rateLimit: 1,
         secure: true,
       });
     });
@@ -172,9 +176,11 @@ describe('MailerService', () => {
       expect(nodemailer.createTransport).toHaveBeenCalledWith(
         'smtp://envuser:envpass@smtp.env.com:587',
         {
-          maxConnections: 5,
+          maxConnections: 2,
           maxMessages: 100,
           pool: true,
+          rateDelta: 2000,
+          rateLimit: 1,
         },
       );
 

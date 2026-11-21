@@ -8,6 +8,7 @@ import { buildIuhEmailLayout } from './lib/iuh-email-layout';
 
 export interface SendMailOptions {
   html: string;
+  rawLayout?: boolean;
   subject: string;
   text: string;
   to: string;
@@ -87,12 +88,14 @@ export class MailerService {
       this.resetTransporter();
       this.logger.log(`Initializing dynamic SMTP transporter connecting to ${host}:${port}`);
       this.transporter = nodemailer.createTransport({
-        auth: user ? { user, pass } : undefined,
+        auth: user ? { pass, user } : undefined,
         host,
-        maxConnections: 5,
+        maxConnections: 2,
         maxMessages: 100,
         pool: true,
         port,
+        rateDelta: 2000,
+        rateLimit: 1,
         secure,
       });
       this.currentSignature = signature;
@@ -113,9 +116,11 @@ export class MailerService {
       this.resetTransporter();
       this.logger.log('Initializing fallback SMTP transporter using SMTP_URL');
       this.transporter = nodemailer.createTransport(this.smtpUrl, {
-        maxConnections: 5,
+        maxConnections: 2,
         maxMessages: 100,
         pool: true,
+        rateDelta: 2000,
+        rateLimit: 1,
       });
       this.currentSignature = signature;
     }
@@ -143,7 +148,9 @@ export class MailerService {
 
   async sendMail(options: SendMailOptions): Promise<void> {
     const { from, transporter } = await this.resolveSmtp();
-    const emailLayout = buildIuhEmailLayout(options.html);
+    const emailLayout = options.rawLayout
+      ? { attachments: [], html: options.html }
+      : buildIuhEmailLayout(options.html);
 
     try {
       await transporter.sendMail({

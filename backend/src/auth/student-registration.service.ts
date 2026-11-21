@@ -23,6 +23,7 @@ import {
   type SystemConfigDocument,
   SystemConfigEntity,
 } from '../system-config/schemas/system-config.schema';
+import { MailerService } from '../notifications/mailer.service';
 import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-registration-otp.dto';
 import type { StudentRegisterDto } from './dto/student-register.dto';
 import type { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';
@@ -56,6 +57,8 @@ export class StudentRegistrationService {
     @Optional()
     @InjectModel(SystemConfigEntity.name)
     private readonly systemConfigModel?: Model<SystemConfigDocument>,
+    @Optional()
+    private readonly mailerService?: MailerService,
   ) {
     this.smtpUrl =
       this.configService.get<string>('SMTP_URL') ??
@@ -291,6 +294,17 @@ export class StudentRegistrationService {
     }
 
     try {
+      if (this.mailerService) {
+        await this.mailerService.sendMail({
+          html: `<p>Xin chào ${this.escapeHtml(registration.fullName)},</p><p>Mã OTP xác thực đăng ký tài khoản của bạn là:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${otp}</p><p>Mã có hiệu lực trong 5 phút. Nếu bạn không thực hiện đăng ký, vui lòng bỏ qua email này.</p>`,
+          subject: 'Mã OTP xác thực đăng ký tài khoản KSTN',
+          text: `Xin chào ${registration.fullName},\n\nMã OTP xác thực đăng ký tài khoản của bạn là: ${otp}\n\nMã có hiệu lực trong 5 phút.`,
+          to: registration.email,
+        });
+        await this.store.saveOtp(token, await hash(otp, 12));
+        return;
+      }
+
       const { from, transporter } = await this.getSmtpTransporter();
       await transporter.sendMail({
         from,
