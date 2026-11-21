@@ -101,7 +101,9 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
         );
       });
 
-      this.logger.log('Notification email queue & worker initialized (rate limit: 20/min, concurrency: 1).');
+      this.logger.log(
+        'Notification email queue & worker initialized (rate limit: 20/min, concurrency: 1).',
+      );
     } catch (error) {
       this.logger.error(
         `Failed to initialize email delivery queue: ${error instanceof Error ? error.message : String(error)}`,

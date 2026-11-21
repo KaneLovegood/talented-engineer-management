@@ -2,7 +2,13 @@ import { createReadStream, existsSync, promises as fsPromises } from 'node:fs';
 import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
 
-import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -17,15 +23,42 @@ import { type SystemConfigDocument, SystemConfigEntity } from './schemas/system-
 import { type UploadedAssetFile } from './system-config.types';
 
 const PUBLIC_CONFIG_FIELDS = [
-  'appearance', 'systemName', 'institutionName', 'facultyName', 'shortName',
-  'description', 'logoUrl', 'faviconUrl', 'contactEmail', 'admissionZaloGroupUrl',
-  'admissionFanpageUrl', 'admissionHandbookUrl', 'maxEvidenceFileSizeMb',
-  'allowedEvidenceExtensions', 'announcementBanner', 'announcementEnabled',
-  'maintenanceMode', 'contactPhone', 'address', 'copyrightText', 'metaTitle',
-  'metaDescription', 'metaKeywords', 'canonicalUrl', 'ogTitle', 'ogDescription',
-  'ogImageUrl', 'robotsIndexing', 'sitemapEnabled', 'sitemapChangeFreq',
-  'sitemapPriority', 'sitemapCustomUrls', 'googleAnalyticsId', 'studentGuide',
-  'staffGuide', 'assistantConfig',
+  'appearance',
+  'systemName',
+  'institutionName',
+  'facultyName',
+  'shortName',
+  'description',
+  'logoUrl',
+  'faviconUrl',
+  'contactEmail',
+  'admissionZaloGroupUrl',
+  'admissionFanpageUrl',
+  'admissionHandbookUrl',
+  'maxEvidenceFileSizeMb',
+  'allowedEvidenceExtensions',
+  'announcementBanner',
+  'announcementEnabled',
+  'maintenanceMode',
+  'contactPhone',
+  'address',
+  'copyrightText',
+  'metaTitle',
+  'metaDescription',
+  'metaKeywords',
+  'canonicalUrl',
+  'ogTitle',
+  'ogDescription',
+  'ogImageUrl',
+  'robotsIndexing',
+  'sitemapEnabled',
+  'sitemapChangeFreq',
+  'sitemapPriority',
+  'sitemapCustomUrls',
+  'googleAnalyticsId',
+  'studentGuide',
+  'staffGuide',
+  'assistantConfig',
 ] as const;
 
 type SafeConfigResponse = Record<string, unknown> & {
@@ -155,7 +188,11 @@ export class SystemConfigService {
         try {
           const parsed = new URL(envSmtpUrl);
           host = parsed.hostname;
-          port = parsed.port ? Number.parseInt(parsed.port, 10) : parsed.protocol === 'smtps:' ? 465 : 587;
+          port = parsed.port
+            ? Number.parseInt(parsed.port, 10)
+            : parsed.protocol === 'smtps:'
+              ? 465
+              : 587;
           secure = parsed.protocol === 'smtps:' || port === 465;
           user = decodeURIComponent(parsed.username || '');
           pass = decodeURIComponent(parsed.password || '');
@@ -408,8 +445,13 @@ export class SystemConfigService {
 
     const ext = extname(filename).toLowerCase();
     const mimeMap: Record<string, string> = {
-      '.gif': 'image/gif', '.ico': 'image/x-icon', '.jpeg': 'image/jpeg',
-      '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp',
+      '.gif': 'image/gif',
+      '.ico': 'image/x-icon',
+      '.jpeg': 'image/jpeg',
+      '.jpg': 'image/jpeg',
+      '.png': 'image/png',
+      '.svg': 'image/svg+xml',
+      '.webp': 'image/webp',
     };
     const mimeType = mimeMap[ext] ?? 'application/octet-stream';
     const storageKey = `system-assets/${filename}`;
@@ -447,10 +489,15 @@ export class SystemConfigService {
       try {
         const u = new URL(envSmtpUrl);
         safeConfig.smtpHost = u.hostname;
-        safeConfig.smtpPort = u.port ? Number.parseInt(u.port, 10) : u.protocol === 'smtps:' ? 465 : 587;
+        safeConfig.smtpPort = u.port
+          ? Number.parseInt(u.port, 10)
+          : u.protocol === 'smtps:'
+            ? 465
+            : 587;
         safeConfig.smtpSecure = u.protocol === 'smtps:' || safeConfig.smtpPort === 465;
         safeConfig.smtpUser = decodeURIComponent(u.username || '');
-        safeConfig.smtpFromEmail = safeConfig.smtpFromEmail || safeConfig.smtpUser || 'kstn.fit@iuh.edu.vn';
+        safeConfig.smtpFromEmail =
+          safeConfig.smtpFromEmail || safeConfig.smtpUser || 'kstn.fit@iuh.edu.vn';
         safeConfig.smtpFromName = safeConfig.smtpFromName || 'KSTN IUH';
         isConfigured = isConfigured || Boolean(u.password);
       } catch {
