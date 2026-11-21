@@ -1,7 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
-import { CalendarRangeQueryDto, CreateEventDto } from './calendar.dto';
+import { CalendarRangeQueryDto, CreateEventDto, UpdateEventDto } from './calendar.dto';
 import { ContactsQueryDto, CreateContactDto } from './contact.dto';
 import { CreateNoteDto, UpdateNoteDto } from './note.dto';
 import { CreateTaskDto, UpdateTaskDto } from './task.dto';
@@ -38,6 +38,11 @@ describe('Workspace DTOs', () => {
     expect(await invalidFields(UpdateTaskDto, { dueDate: null })).toEqual([]);
     expect(await invalidFields(UpdateTaskDto, { title: null })).toContain('title');
     expect(await invalidFields(UpdateTaskDto, { isCompleted: null })).toContain('isCompleted');
+    expect(await invalidFields(UpdateEventDto, { title: ' Họp mới ' })).toEqual([]);
+    expect(await invalidFields(UpdateEventDto, { location: null })).toEqual([]);
+    expect(await invalidFields(UpdateEventDto, { title: null })).toContain('title');
+    expect(await invalidFields(UpdateEventDto, { startTime: null })).toContain('startTime');
+    expect(await invalidFields(UpdateEventDto, { endTime: null })).toContain('endTime');
   });
 
   it('rejects whitespace-only task titles and invalid due dates', async () => {

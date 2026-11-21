@@ -271,6 +271,7 @@ function MessengerChatThread({ peer }: { peer: ChatPeer }) {
   const { query, send, read, userId } = useChatThread(peer.id);
   const [draft, setDraft] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const acknowledged = useRef<string | null>(null);
 
   const messages = [...(query.data?.pages ?? [])].reverse().flatMap((page) => page.messages);
@@ -308,6 +309,7 @@ function MessengerChatThread({ peer }: { peer: ChatPeer }) {
       clientMessageId: crypto.randomUUID(),
     });
     setDraft('');
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   return (
@@ -432,12 +434,15 @@ function MessengerChatThread({ peer }: { peer: ChatPeer }) {
           {/* Messenger Pill Input ("Aa") */}
           <div className="flex flex-1 items-center rounded-full bg-[#f0f2f5] px-3 py-1.5 focus-within:ring-1 focus-within:ring-[#0084ff] dark:bg-slate-800">
             <input
+              ref={inputRef}
               type="text"
               aria-label="Tin nhắn"
+              aria-busy={send.isPending}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Aa"
-              disabled={!canSend || send.isPending}
+              disabled={!canSend}
+              readOnly={send.isPending}
               className="w-full bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
             />
           </div>

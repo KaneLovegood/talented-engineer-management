@@ -154,6 +154,34 @@ export class AiAgentToolsService {
     return tools;
   }
 
+  getScopedDeclarations(user: AuthUser, userMessage: string): AiToolDeclaration[] {
+    const all = this.getDeclarations(user);
+    const normalized = userMessage
+      .replaceAll(/[Đđ]/g, 'd')
+      .normalize('NFD')
+      .replaceAll(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+    const coreNames = new Set(['get_app_navigation_guide', 'search_knowledge_base']);
+    if (/quyen|vai tro|pham vi|khoa|nganh|profile|tai khoan/.test(normalized)) {
+      coreNames.add('get_my_profile_and_permissions');
+    }
+    if (/quy dinh|file|minh chung|dung luong|dinh dang|lien he|email|hotline/.test(normalized)) {
+      coreNames.add('get_system_guide_and_rules');
+    }
+    if (
+      /cua toi|cua em|ho so|trang thai|thong ke|bao nhieu|dot|diem|lop|cho duyet|kiem tra/.test(
+        normalized,
+      )
+    ) {
+      coreNames.add(
+        user.roleCodes.includes('STUDENT') ? 'get_student_status' : 'get_staff_workspace_overview',
+      );
+    }
+
+    return all.filter((tool) => coreNames.has(tool.name));
+  }
+
   async executeTool(
     user: AuthUser,
     toolName: string,

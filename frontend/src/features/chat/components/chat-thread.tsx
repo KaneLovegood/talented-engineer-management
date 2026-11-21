@@ -18,6 +18,7 @@ export function ChatThread({ peer, onBack }: { peer: ChatPeer; onBack: () => voi
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const acknowledged = useRef<string | null>(null);
   const sending = useRef(false);
   const messages = [...(query.data?.pages ?? [])].reverse().flatMap((page) => page.messages);
@@ -84,6 +85,7 @@ export function ChatThread({ peer, onBack }: { peer: ChatPeer; onBack: () => voi
       );
     } finally {
       sending.current = false;
+      requestAnimationFrame(() => textareaRef.current?.focus());
     }
   };
 
@@ -226,7 +228,9 @@ export function ChatThread({ peer, onBack }: { peer: ChatPeer; onBack: () => voi
         </label>
         <div className="flex items-end gap-2">
           <textarea
+            ref={textareaRef}
             id="chat-message"
+            aria-busy={send.isPending}
             value={draft}
             onChange={(event) => {
               setDraft(event.target.value);
@@ -235,7 +239,8 @@ export function ChatThread({ peer, onBack }: { peer: ChatPeer; onBack: () => voi
             }}
             maxLength={4000}
             rows={2}
-            disabled={!canSend || send.isPending}
+            disabled={!canSend}
+            readOnly={send.isPending}
             placeholder="Nhập tin nhắn…"
             className="border-line text-fg focus-visible:ring-accent min-h-10 min-w-0 flex-1 resize-none rounded-xl border p-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-60"
             onKeyDown={(event) => {

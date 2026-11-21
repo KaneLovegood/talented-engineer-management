@@ -147,6 +147,10 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
+    path: '/dashboard/calendar',
+    roles: ['STUDENT', ...STAFF_ROLES],
+  },
+  {
     exact: true,
     path: '/dashboard',
   },
@@ -164,6 +168,7 @@ function matchesPage(pathname: string, { exact = false, path }: PagePermission):
 
 export const STUDENT_ALLOWED_PATHS: readonly string[] = [
   '/dashboard',
+  '/dashboard/calendar',
   '/dashboard/notifications',
   '/dashboard/cycles',
   '/dashboard/applications',

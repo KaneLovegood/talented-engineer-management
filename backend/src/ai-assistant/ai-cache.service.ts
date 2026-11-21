@@ -44,6 +44,45 @@ const PERSONAL_OR_LIVE_KEYWORDS = [
   'dieu phoi vien cua',
 ];
 
+const FOLLOW_UP_ANAPHORA = [
+  'cai do',
+  'viec do',
+  'buoc tren',
+  'vua roi',
+  'tiep theo',
+  'con lai',
+  'nhu vay',
+  'o tren',
+  'phan do',
+];
+
+const QA_KEY_STOP_WORDS = new Set([
+  'la',
+  'gi',
+  'the',
+  'nao',
+  'cho',
+  'hoi',
+  'cach',
+  'huong',
+  'dan',
+  'toi',
+  'em',
+  'minh',
+  'xin',
+  'duoc',
+  'khong',
+  'voi',
+  'nhu',
+  'va',
+  'cua',
+  'de',
+  'lam',
+  'sao',
+  'trong',
+  've',
+]);
+
 @Injectable()
 export class AiCacheService implements OnModuleDestroy {
   private readonly logger = new Logger(AiCacheService.name);
@@ -152,14 +191,17 @@ export class AiCacheService implements OnModuleDestroy {
     if (trimmed.length < 8 || trimmed.length > 500) {
       return false;
     }
+    const normalized = normalizeVietnameseText(trimmed);
+    if (PERSONAL_OR_LIVE_KEYWORDS.some((kw) => normalized.includes(kw))) {
+      return false;
+    }
     const isSelfContainedTourStep =
       trimmed.startsWith('Giải thích chi tiết cách làm đúng ở Bước ') ||
       trimmed.startsWith('Về Bước ');
     if (historyLength > 0 && !isSelfContainedTourStep) {
-      return false;
+      return !FOLLOW_UP_ANAPHORA.some((kw) => normalized.includes(kw));
     }
-    const normalized = normalizeVietnameseText(trimmed);
-    return !PERSONAL_OR_LIVE_KEYWORDS.some((kw) => normalized.includes(kw));
+    return true;
   }
 
   async getStaticQaResponse(
@@ -220,7 +262,13 @@ export class AiCacheService implements OnModuleDestroy {
 
   private buildQaKey(version: number, audience: 'STUDENT' | 'STAFF', userMessage: string): string {
     const normalized = normalizeVietnameseText(userMessage).replaceAll(/\s+/g, ' ').trim();
-    const digest = createHash('sha256').update(normalized).digest('hex').slice(0, 24);
+    const tokens = Array.from(
+      new Set(
+        normalized.split(/[^a-z0-9]+/).filter((t) => t.length >= 2 && !QA_KEY_STOP_WORDS.has(t)),
+      ),
+    ).sort();
+    const canonical = tokens.length >= 2 ? tokens.join(' ') : normalized;
+    const digest = createHash('sha256').update(canonical).digest('hex').slice(0, 24);
     return `ai:qa:v${String(version)}:${audience}:${digest}`;
   }
 
