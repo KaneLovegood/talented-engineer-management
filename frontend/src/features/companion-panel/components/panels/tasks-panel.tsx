@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -13,18 +14,42 @@ import { useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useCompanionTasks } from '@/features/companion-panel/hooks/use-companion-tasks';
+import { toLocalDateKey } from '@/features/companion-panel/lib/calendar-day';
 import type { CompanionTask } from '@/features/companion-panel/types/companion.types';
 
-export function TasksPanel() {
-  const { tasks, isLoading, createTask, toggleTask, deleteTask } = useCompanionTasks(true);
+function dueIsoToInputDate(dueDate: string | null): string {
+  if (!dueDate) {
+    return '';
+  }
+  const d = new Date(dueDate);
+  if (Number.isNaN(d.getTime())) {
+    return '';
+  }
+  return toLocalDateKey(d);
+}
 
-  // New task form state
+function inputDateToDueIso(value: string): string | null {
+  if (!value) {
+    return null;
+  }
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day, 23, 59, 59).toISOString();
+}
+
+export function TasksPanel() {
+  const { tasks, isLoading, createTask, updateTask, toggleTask, deleteTask } =
+    useCompanionTasks(true);
+
   const [isAdding, setIsAdding] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
 
-  // Show/hide completed accordion
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDueDate, setEditDueDate] = useState('');
+
   const [isCompletedOpen, setIsCompletedOpen] = useState(false);
+  const [nowMs] = useState(() => Date.now());
 
   const incompleteTasks = tasks.filter((t) => !t.isCompleted);
   const completedTasks = tasks.filter((t) => t.isCompleted);
@@ -35,16 +60,9 @@ export function TasksPanel() {
       return;
     }
 
-    let formattedDueDate: string | null = null;
-    if (newDueDate) {
-      // Input is YYYY-MM-DD -> convert to UTC ISO
-      const [year, month, day] = newDueDate.split('-').map(Number);
-      formattedDueDate = new Date(Date.UTC(year, month - 1, day, 23, 59, 59)).toISOString();
-    }
-
     await createTask({
       title: newTitle.trim(),
-      dueDate: formattedDueDate,
+      dueDate: inputDateToDueIso(newDueDate),
     });
 
     setNewTitle('');
@@ -52,23 +70,43 @@ export function TasksPanel() {
     setIsAdding(false);
   };
 
+  const startEdit = (task: CompanionTask) => {
+    setEditingId(task.id);
+    setEditTitle(task.title);
+    setEditDueDate(dueIsoToInputDate(task.dueDate));
+  };
+
+  const handleSaveEdit = async (id: string) => {
+    const trimmed = editTitle.trim();
+    if (!trimmed) {
+      setEditingId(null);
+      return;
+    }
+    setEditingId(null);
+    await updateTask({
+      id,
+      input: {
+        title: trimmed,
+        dueDate: inputDateToDueIso(editDueDate),
+      },
+    });
+  };
+
   const isOverdue = (dueDate: string | null) => {
     if (!dueDate) {
       return false;
     }
-    const now = new Date();
-    return new Date(dueDate).getTime() < now.getTime();
+    return new Date(dueDate).getTime() < nowMs;
   };
 
   const formatDueDate = (dueDate: string | null) => {
     if (!dueDate) {
       return null;
     }
-    const d = new Date(dueDate);
     return new Intl.DateTimeFormat('vi-VN', {
       day: '2-digit',
       month: '2-digit',
-    }).format(d);
+    }).format(new Date(dueDate));
   };
 
   return (
@@ -195,13 +233,65 @@ export function TasksPanel() {
 
   function renderTaskRow(task: CompanionTask, isDone: boolean) {
     const overdue = !isDone && isOverdue(task.dueDate);
+    const isEditing = editingId === task.id;
+
+    if (isEditing) {
+      return (
+        <div
+          key={task.id}
+          className="border-line bg-surface space-y-2 rounded-xl border p-2.5 shadow-2xs"
+        >
+          <input
+            autoFocus
+            type="text"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                void handleSaveEdit(task.id);
+              }
+              if (e.key === 'Escape') {
+                setEditingId(null);
+              }
+            }}
+            className="text-fg w-full bg-transparent text-sm outline-none"
+          />
+          <div className="border-line/50 flex items-center justify-between border-t pt-2">
+            <div className="flex items-center gap-1.5">
+              <CalendarIcon className="text-fg-subtle size-3.5" />
+              <input
+                type="date"
+                value={editDueDate}
+                onChange={(e) => setEditDueDate(e.target.value)}
+                className="text-fg-subtle cursor-pointer bg-transparent text-xs outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setEditingId(null)}
+                className="text-fg-subtle hover:text-fg cursor-pointer px-2 py-0.5 text-xs"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSaveEdit(task.id)}
+                className="bg-primary cursor-pointer rounded-full px-3 py-0.5 text-xs font-semibold text-white"
+              >
+                Lưu
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div
         key={task.id}
         className="group hover:border-line/60 hover:bg-surface-2 flex items-start gap-3 rounded-xl border border-transparent p-2 transition-colors"
       >
-        {/* Custom Round Checkbox */}
         <button
           type="button"
           onClick={() => void toggleTask(task)}
@@ -215,7 +305,6 @@ export function TasksPanel() {
           {isDone && <Check className="size-3 stroke-[3]" />}
         </button>
 
-        {/* Title and Due Date */}
         <div className="min-w-0 flex-1">
           <p
             className={`text-sm leading-snug break-words ${
@@ -241,16 +330,28 @@ export function TasksPanel() {
           )}
         </div>
 
-        {/* Delete Action Button */}
-        <SimpleTooltip side="left" content="Xóa nhiệm vụ">
-          <button
-            type="button"
-            onClick={() => void deleteTask(task.id)}
-            className="text-fg-subtle hover:text-danger opacity-0 transition-opacity group-hover:opacity-100"
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </SimpleTooltip>
+        <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+          <SimpleTooltip side="left" content="Sửa nhiệm vụ">
+            <button
+              type="button"
+              onClick={() => startEdit(task)}
+              aria-label="Sửa nhiệm vụ"
+              className="text-fg-subtle hover:text-drive-blue cursor-pointer p-0.5"
+            >
+              <Pencil className="size-3.5" />
+            </button>
+          </SimpleTooltip>
+          <SimpleTooltip side="left" content="Xóa nhiệm vụ">
+            <button
+              type="button"
+              onClick={() => void deleteTask(task.id)}
+              aria-label="Xóa nhiệm vụ"
+              className="text-fg-subtle hover:text-danger cursor-pointer p-0.5"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </SimpleTooltip>
+        </div>
       </div>
     );
   }

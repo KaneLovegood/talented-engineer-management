@@ -17,6 +17,7 @@ export function modelMock() {
   return {
     init: jest.fn().mockResolvedValue(undefined),
     find: jest.fn().mockReturnValue(query([])),
+    findOne: jest.fn().mockReturnValue(query(null)),
     countDocuments: jest.fn().mockReturnValue(query(0)),
     create: jest.fn(),
     findOneAndUpdate: jest.fn().mockReturnValue(query(null)),

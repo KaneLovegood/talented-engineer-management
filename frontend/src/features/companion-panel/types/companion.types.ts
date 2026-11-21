@@ -24,7 +24,10 @@ export interface CompanionTask {
   createdAt: string;
 }
 
-export type CalendarItemSource = 'PERSONAL' | 'CYCLE';
+export type CalendarItemSource = 'PERSONAL' | 'CYCLE' | 'TASK';
+
+export type CalendarMilestoneType =
+  'APPLICATION_START' | 'APPLICATION_END' | 'REVIEW_START' | 'REVIEW_END' | 'PUBLISHED';
 
 export interface CalendarItem {
   id: string;
@@ -34,6 +37,12 @@ export interface CalendarItem {
   endTime: string;
   location: string | null;
   cycleId: string | null;
+  programId: string | null;
+  programName: string | null;
+  taskId: string | null;
+  isCompleted: boolean | null;
+  milestoneType: CalendarMilestoneType | null;
+  cycleStatus: 'DRAFT' | 'IN_PROGRESS' | 'ENDED' | null;
 }
 
 export interface SystemContact {
@@ -83,6 +92,8 @@ export interface CreateEventInput {
   endTime: string;
   location?: string | null;
 }
+
+export type UpdateEventInput = Partial<CreateEventInput>;
 
 export interface CreateContactInput {
   name: string;

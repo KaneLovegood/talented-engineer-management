@@ -45,6 +45,7 @@ export function useCompanionTasks(enabled: boolean) {
     onSuccess: (newTask) => {
       queryClient.setQueryData<CompanionTask[]>(queryKey, (prev = []) => [...prev, newTask]);
       void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ['companion', userId, 'calendar'] });
       notification.success('Đã thêm nhiệm vụ');
     },
     onError: (err) => {
@@ -87,6 +88,7 @@ export function useCompanionTasks(enabled: boolean) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ['companion', userId, 'calendar'] });
     },
   });
 
@@ -97,6 +99,7 @@ export function useCompanionTasks(enabled: boolean) {
         prev.filter((t) => t.id !== id),
       );
       void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ['companion', userId, 'calendar'] });
       notification.success('Đã xóa nhiệm vụ');
     },
     onError: (err) => {

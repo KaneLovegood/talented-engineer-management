@@ -119,6 +119,7 @@ const EXACT_ROUTE_META: Record<string, WorkspaceRouteMeta> = {
   '/dashboard/profile': { title: 'Trang cá nhân', iconKey: 'user', formKey: null },
   '/dashboard/settings': { title: 'Trang cá nhân', iconKey: 'user', formKey: null },
   '/dashboard/notifications': { title: 'Thông báo', iconKey: 'bell', formKey: null },
+  '/dashboard/calendar': { title: 'Lịch', iconKey: 'calendar-days', formKey: null },
   '/dashboard/coordinators': { title: 'Điều phối viên', iconKey: 'user-check', formKey: null },
   '/dashboard/reviewer-assignments': {
     title: 'Phân công chấm duyệt',
