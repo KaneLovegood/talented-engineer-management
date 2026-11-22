@@ -30,7 +30,7 @@ interface ProgramsListModeProps {
   vm: ProgramsViewModel;
 }
 
-export function ProgramsListMode({ vm }: { vm: ProgramsViewModel }) {
+export function ProgramsListMode({ vm }: ProgramsListModeProps) {
   const router = useRouter();
   const [hoveredRowId, setHoveredRowId] = React.useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);

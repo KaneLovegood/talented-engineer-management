@@ -421,14 +421,7 @@ export class NotificationsService implements OnModuleInit {
     const programName = cycle ? await this.getProgramName(cycle.programId) : undefined;
 
     const preview = items.map((i) => i.criterionName).join(', ');
-    const detailLines = items.map((item) =>
-      item.comment ? `- ${item.criterionName}: ${item.comment}` : `- ${item.criterionName}`,
-    );
-    const message = [
-      `Hồ sơ của bạn cần bổ sung minh chứng cho ${items.length} tiêu chí:`,
-      ...detailLines,
-      'Vui lòng mở hồ sơ để xem bình luận của giảng viên và nộp lại.',
-    ].join('\n');
+    const template = NotificationTemplates.applicationNeedsSupplement(cycle?.name || '', preview);
 
     try {
       // Khâu duyệt không gửi mail cho sinh viên (chức năng thông báo riêng
@@ -446,10 +439,9 @@ export class NotificationsService implements OnModuleInit {
           })),
           supplementItems: items.map((item) => item.criterionName),
         },
-        message: NotificationTemplates.applicationNeedsSupplement(cycle?.name || '', preview)
-          .message,
+        message: template.message,
         recipientUserId: studentUser._id.toString(),
-        title: NotificationTemplates.applicationNeedsSupplement(cycle?.name || '', preview).title,
+        title: template.title,
         type: 'APPLICATION_NEEDS_SUPPLEMENT',
       });
     } catch (error) {
@@ -582,7 +574,11 @@ export class NotificationsService implements OnModuleInit {
     const classLabel = input.classCode
       ? `${input.className} (${input.classCode})`
       : input.className;
-    const reasonText = input.adminReason ? ` Ghi chú: ${input.adminReason}` : '';
+    const template = NotificationTemplates.studentAddedToClass(
+      classLabel,
+      input.programName,
+      input.adminReason,
+    );
 
     try {
       await this.createNotification({
@@ -595,17 +591,9 @@ export class NotificationsService implements OnModuleInit {
           programName: input.programName,
           reason: input.adminReason,
         },
-        message: NotificationTemplates.studentAddedToClass(
-          classLabel,
-          input.programName,
-          input.adminReason,
-        ).message,
+        message: template.message,
         recipientUserId: studentUser._id.toString(),
-        title: NotificationTemplates.studentAddedToClass(
-          classLabel,
-          input.programName,
-          input.adminReason,
-        ).title,
+        title: template.title,
         type: 'STUDENT_ADDED_TO_CLASS',
       });
     } catch (error) {
@@ -630,10 +618,10 @@ export class NotificationsService implements OnModuleInit {
       return;
     }
 
-    const classLabel = input.classCode
-      ? `${input.className} (${input.classCode})`
-      : input.className;
-    const reasonText = input.adminReason ? ` Lý do: ${input.adminReason}` : '';
+    const template = NotificationTemplates.studentRemovedFromClass(
+      input.className,
+      input.adminReason,
+    );
 
     try {
       await this.createNotification({
@@ -646,11 +634,9 @@ export class NotificationsService implements OnModuleInit {
           programName: input.programName,
           reason: input.adminReason,
         },
-        message: NotificationTemplates.studentRemovedFromClass(input.className, input.adminReason)
-          .message,
+        message: template.message,
         recipientUserId: studentUser._id.toString(),
-        title: NotificationTemplates.studentRemovedFromClass(input.className, input.adminReason)
-          .title,
+        title: template.title,
         type: 'STUDENT_REMOVED_FROM_CLASS',
       });
     } catch (error) {

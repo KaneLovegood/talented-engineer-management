@@ -19,6 +19,7 @@ import { RequireAnyPermission, RequirePermission } from '../auth/decorators/perm
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateCycleDto } from './dto/create-cycle.dto';
 import { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query.dto';
+import { CycleCreationProgramsQueryDto } from './dto/cycle-creation-programs-query.dto';
 import {
   DecideCycleProposalDto,
   ForwardCycleProposalDto,
@@ -42,6 +43,12 @@ import { ProgramCyclesService } from './program-cycles.service';
 @Roles(...ADMIN_ROLE_CODES)
 export class ProgramCyclesController {
   constructor(private readonly cyclesService: ProgramCyclesService) {}
+
+  @Get('creation-programs')
+  @RequirePermission('PROGRAM_CYCLE_READ')
+  creationPrograms(@CurrentUser() user: AuthUser, @Query() query: CycleCreationProgramsQueryDto) {
+    return this.cyclesService.getCreationPrograms(user, query);
+  }
 
   @Get('creation-options')
   @RequirePermission('PROGRAM_CYCLE_READ')

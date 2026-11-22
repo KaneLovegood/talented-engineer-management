@@ -66,6 +66,7 @@ export function PaperApplicationDialog({
   const recordMutation = useMutation({
     mutationFn: (input: RecordPaperApplicationInput) => recordPaperApplication(cycleId, input),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });

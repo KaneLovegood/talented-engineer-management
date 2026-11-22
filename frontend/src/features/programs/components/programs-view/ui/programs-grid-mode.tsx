@@ -12,7 +12,7 @@ interface ProgramsGridModeProps {
   vm: ProgramsViewModel;
 }
 
-export function ProgramsGridMode({ vm }: { vm: ProgramsViewModel }) {
+export function ProgramsGridMode({ vm }: ProgramsGridModeProps) {
   const router = useRouter();
   const { programs, viewMode } = vm;
 

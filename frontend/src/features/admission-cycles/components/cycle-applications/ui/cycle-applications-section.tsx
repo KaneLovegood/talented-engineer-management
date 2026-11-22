@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import { DriveAddButton } from '@/components/ui/drive-add-button';
 import {
@@ -13,9 +13,15 @@ import { ApplicationsFilterCard } from '@/features/admission-cycles/components/a
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { useCycleApplicationsFilters } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
 import { useCycleApplicationsList } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-list';
+import {
+  APP_TAB_BY_PARAM,
+  resolveInitialApplicationsEntryState,
+  useCycleApplicationsReturn,
+} from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-return';
 import { useCycleEvaluation } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-evaluation';
 import { useCycleOutcome } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-outcome';
 import { useCyclePaperIntake } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-paper-intake';
+import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import type { CycleTab } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-header';
 import { CycleApplicationsModals } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-modals';
 import { CycleApplicationsTable } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-table';
@@ -39,6 +45,7 @@ interface CycleApplicationsSectionProps {
   hasReadPermission: boolean;
   hasUpdatePermission: boolean;
   isFullViewport?: boolean;
+  requestedAppTab?: { seq: number; tab: AppListTab } | null;
   tableScrollRef?: RefObject<HTMLDivElement | null>;
 }
 
@@ -50,22 +57,42 @@ export function CycleApplicationsSection({
   hasReadPermission,
   hasUpdatePermission,
   isFullViewport = false,
+  requestedAppTab = null,
   tableScrollRef,
 }: CycleApplicationsSectionProps) {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
-  const filters = useCycleApplicationsFilters();
-
   const idFromUrl = searchParams.get('id') ?? searchParams.get('appId');
-  const [selectedAppId, setSelectedAppId] = useState<string | null>(() => idFromUrl);
   const tabParam = searchParams.get('tab');
   const appTabParam = searchParams.get('appTab');
 
+  const [entryState] = useState(() =>
+    resolveInitialApplicationsEntryState(cycleId, appTabParam, tabParam),
+  );
+  const filters = useCycleApplicationsFilters(
+    requestedAppTab
+      ? { ...(entryState.initialFilterState ?? {}), appListTab: requestedAppTab.tab, page: 1 }
+      : entryState.initialFilterState,
+  );
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(() => idFromUrl);
+
   const [activeCycleTab, setActiveCycleTab] = useState<CycleTab>(() =>
-    tabParam === 'criteria' ? 'CRITERIA_APPRAISAL' : 'APPLICATIONS',
+    requestedAppTab ? 'APPLICATIONS' : entryState.initialActiveCycleTab,
   );
   const [remindModalOpen, setRemindModalOpen] = useState(false);
   const [remindTargetApp, setRemindTargetApp] = useState<any | null>(null);
+  const prevAppTabParamRef = useRef<string | null>(appTabParam);
+  const lastAppliedReqSeqRef = useRef<number>(requestedAppTab?.seq ?? 0);
+
+  useEffect(() => {
+    if (!requestedAppTab || requestedAppTab.seq === lastAppliedReqSeqRef.current) {
+      return;
+    }
+    lastAppliedReqSeqRef.current = requestedAppTab.seq;
+    setActiveCycleTab('APPLICATIONS');
+    filters.setAppListTab(requestedAppTab.tab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedAppTab]);
 
   useEffect(() => {
     const id = searchParams.get('id') ?? searchParams.get('appId');
@@ -82,20 +109,14 @@ export function CycleApplicationsSection({
   }, [tabParam]);
 
   useEffect(() => {
-    const tabByParam: Record<string, 'PENDING' | 'DECIDED' | 'UNSUBMITTED'> = {
-      approved: 'DECIDED',
-      confirmed: 'DECIDED',
-      decided: 'DECIDED',
-      enrolled: 'DECIDED',
-      pending: 'PENDING',
-      rejected: 'DECIDED',
-      supplement: 'DECIDED',
-      unsubmitted: 'UNSUBMITTED',
-      valid: 'DECIDED',
-    };
-    if (appTabParam && tabByParam[appTabParam]) {
+    const prev = prevAppTabParamRef.current;
+    prevAppTabParamRef.current = appTabParam;
+    if (prev === appTabParam) {
+      return;
+    }
+    if (appTabParam && APP_TAB_BY_PARAM[appTabParam]) {
       setActiveCycleTab('APPLICATIONS');
-      filters.setAppListTab(tabByParam[appTabParam]);
+      filters.setAppListTab(APP_TAB_BY_PARAM[appTabParam]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appTabParam]);
@@ -123,6 +144,16 @@ export function CycleApplicationsSection({
     sortAttrKey: filters.sortAttrKey,
     sortDimension: filters.sortDimension,
     sortDirection: filters.sortDirection,
+  });
+
+  const handleBeforeOpenApplication = useCycleApplicationsReturn({
+    cycleId,
+    activeCycleTab,
+    filters,
+    initialScrollRestore: entryState.initialScrollRestore,
+    isPageLoading: list.isPageLoading,
+    visibleAppsLength: list.visibleApps.length,
+    tableScrollRef,
   });
 
   const outcome = useCycleOutcome(cycleId);
@@ -299,6 +330,7 @@ export function CycleApplicationsSection({
             loadingDocId={evaluation.loadingDocId}
             onBulkConfirmOpen={() => outcome.setIsBulkConfirmOpen(true)}
             onConfirmOutcome={outcome.setOutcomeApp}
+            onBeforeOpenApplication={handleBeforeOpenApplication}
             onOpenLetter={(app) => void evaluation.handleOpenLetter(app)}
             onOpenPaperDialog={paper.openPaperDialog}
             onOpenPlan={(app) => void evaluation.handleOpenPlan(app)}
@@ -349,7 +381,7 @@ export function CycleApplicationsSection({
           mandatoryCriteria={evaluation.mandatoryCriteria}
           onAdjust={() => evaluation.setIsAdjusting(true)}
           onAppStatusChange={evaluation.setAppStatus}
-          onClose={() => setSelectedAppId(null)}
+          onClose={handleCloseDetail}
           onConfirmOutcome={handleConfirmOutcomeFromOverlay}
           onDecisionReasonChange={evaluation.setDecisionReason}
           onRetry={() => void evaluation.refetchDetail()}

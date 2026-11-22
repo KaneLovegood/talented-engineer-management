@@ -98,10 +98,7 @@ export function DashboardHeader({
 
       {/* Right Controls */}
       <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-2 text-sm">
-        <div
-          data-header-utility
-          className="border-line/50 bg-surface flex items-center gap-0.5 rounded-full border p-0.5"
-        >
+        <div data-header-utility className="flex items-center gap-1 bg-transparent">
           <AiAssistantLauncher />
           <NotificationBell />
           <button

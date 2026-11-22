@@ -61,8 +61,6 @@ export function CriterionCard({
   onStatusChange,
   onToggleCollapse,
 }: CriterionCardProps) {
-  const isSupplementRequested = currentStatus === 'NEEDS_SUPPLEMENT';
-
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-200 hover:shadow-md">
       {/* Card Header (Clickable for Expand / Collapse) */}

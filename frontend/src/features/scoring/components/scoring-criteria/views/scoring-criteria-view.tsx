@@ -156,11 +156,8 @@ function EvaluationCriteriaManageView({
   }, [initialOpenShare]);
   const [isRequestAccessOpen, setIsRequestAccessOpen] = useState(false);
 
-  const { user, canCreate, canUpdate, canDelete, canRead } = useRbac();
+  const { user, canRead } = useRbac();
   const hasReadPermission = canRead('CRITERIA');
-  const canCreateCriteria = canCreate('CRITERIA');
-  const canUpdateCriteria = canUpdate('CRITERIA');
-  const canDeleteCriteria = canDelete('CRITERIA');
 
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions({ limit: 50 }, !isSystemTemplate));
   const ruleSetQuery = useQuery(
@@ -179,16 +176,6 @@ function EvaluationCriteriaManageView({
     }
     return listedRuleSets;
   }, [isSystemTemplate, systemTemplates, singleRuleSet, listedRuleSets]);
-  const uniqueRuleSets = useMemo(() => {
-    const seen = new Set<string>();
-    return ruleSets.filter((item) => {
-      if (seen.has(item.id)) {
-        return false;
-      }
-      seen.add(item.id);
-      return true;
-    });
-  }, [ruleSets]);
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
   const versionsData = versionsQuery.data;
   const versions = useMemo(() => versionsData ?? [], [versionsData]);
@@ -286,8 +273,6 @@ function EvaluationCriteriaManageView({
   const isDraft = selectedVersion?.status === 'DRAFT' && isManageable;
   const isEditable = isManageable && isVersionEditableInPlace(selectedVersion);
   const isPublishedAndEditable = isEditable && selectedVersion?.status === 'PUBLISHED';
-  const requiresNewVersion = isManageable && selectedVersion?.status === 'PUBLISHED' && !isEditable;
-  const isVersionUnused = selectedVersion?.usage?.isInUse === false;
   const saveMutation = useMutation({
     mutationFn: ({
       id,

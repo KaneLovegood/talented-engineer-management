@@ -1,20 +1,26 @@
 'use client';
 
-import { BookOpenCheck, CheckCircle2, ExternalLink, Search } from 'lucide-react';
+import { ClipboardList, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 
 import { buttonVariants } from '@/components/ui/button';
-import { IconTile } from '@/components/ui/drive-surface';
+import { EmptyState } from '@/components/ui/empty-state';
+import { getScopeLabel } from '@/features/admission-cycles/components/admission-cycle-create/lib/cycle-create-utils';
+import { CycleCriteriaRadioTable } from '@/features/admission-cycles/components/shared/cycle-criteria-radio-table';
 import { cn } from '@/lib/utils';
 
 import type { AdmissionCycleDetailVM } from '../hooks/use-admission-cycle-detail';
 
 interface CycleDetailCriteriaFieldProps {
   vm: AdmissionCycleDetailVM;
+  embeddedInProgramSection?: boolean;
 }
 
 /** Displays or edits the scoring criteria version attached to an admission cycle. */
-export function CycleDetailCriteriaField({ vm }: CycleDetailCriteriaFieldProps) {
+export function CycleDetailCriteriaField({
+  vm,
+  embeddedInProgramSection = false,
+}: CycleDetailCriteriaFieldProps) {
   const {
     activeCriteriaVersion,
     criteriaSearch,
@@ -43,116 +49,86 @@ export function CycleDetailCriteriaField({ vm }: CycleDetailCriteriaFieldProps) 
       : '/dashboard/scoring';
 
   const scopeText = activeCriteriaVersion?.publicationScope
-    ? activeCriteriaVersion.publicationScope === 'SECTOR'
-      ? 'Nội bộ ngành'
-      : activeCriteriaVersion.publicationScope === 'DEPARTMENT'
-        ? 'Khoa / Viện'
-        : 'Toàn trường'
+    ? getScopeLabel(activeCriteriaVersion.publicationScope)
     : null;
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
-          Bộ tiêu chí áp dụng
-        </p>
-        {isEditing && cycle.status === 'DRAFT' && (
-          <Link
-            href={scoringHref}
-            className="text-drive-blue inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-          >
-            <span>Đi đến</span>
-            <ExternalLink className="size-3" />
-          </Link>
-        )}
-      </div>
+      {!embeddedInProgramSection && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+            Bộ tiêu chí áp dụng
+          </p>
+          {isEditing && cycle.status === 'DRAFT' && (
+            <Link
+              href={scoringHref}
+              className="text-drive-blue inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+            >
+              <span>Đi đến</span>
+              <ExternalLink className="size-3" />
+            </Link>
+          )}
+        </div>
+      )}
 
       {!isEditing || cycle.status !== 'DRAFT' ? (
-        <div className="bg-drive-card mt-1.5 flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <IconTile className="size-10 rounded-xl bg-white shadow-2xs dark:bg-neutral-800">
-              <BookOpenCheck className="size-5" />
-            </IconTile>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-slate-900 sm:text-base dark:text-neutral-100">
-                {cycle.scoringRuleSetName || activeCriteriaVersion?.name || 'Bộ tiêu chí xét tuyển'}
-              </p>
-              <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
-                Phiên bản v
-                {cycle.scoringRuleSetVersionNumber ?? activeCriteriaVersion?.versionNumber ?? 1} ·{' '}
-                {cycle.criterionCount ?? activeCriteriaVersion?.criterionCount ?? '—'} tiêu chí
-                {scopeText ? ` · ${scopeText}` : ''}
-              </p>
-            </div>
+        <div
+          className={cn(
+            'flex flex-col gap-3 rounded-xl sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+            embeddedInProgramSection
+              ? 'bg-drive-card/75 border border-slate-200/70 p-3.5 sm:px-4 dark:border-neutral-800 dark:bg-neutral-800/60'
+              : 'bg-drive-card mt-1 rounded-2xl p-3 sm:px-4 dark:bg-neutral-800/80',
+          )}
+        >
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900 sm:text-base dark:text-neutral-100">
+              {cycle.scoringRuleSetName ?? activeCriteriaVersion?.name ?? 'Bộ tiêu chí xét tuyển'}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+              Phiên bản v
+              {cycle.scoringRuleSetVersionNumber ?? activeCriteriaVersion?.versionNumber ?? 1} ·{' '}
+              {cycle.criterionCount ?? activeCriteriaVersion?.criterionCount ?? '—'} tiêu chí
+              {scopeText ? ` · ${scopeText}` : ''}
+            </p>
           </div>
 
           <Link
             href={scoringHref}
             className={cn(
-              buttonVariants({ variant: 'link', shape: 'pill' }),
-              'self-start px-2.5 text-xs font-semibold sm:self-center sm:text-sm',
+              buttonVariants({
+                variant: embeddedInProgramSection ? 'drive-tonal' : 'link',
+                shape: 'pill',
+              }),
+              embeddedInProgramSection
+                ? 'min-h-8 self-start px-3 text-xs font-semibold sm:self-center'
+                : 'self-start px-2.5 text-xs font-semibold sm:self-center sm:text-sm',
             )}
           >
-            <span>Đi đến</span>
+            <span>Xem</span>
             <ExternalLink className="size-3.5" />
           </Link>
         </div>
       ) : (
-        <div className="mt-2 space-y-2.5">
-          {selectableScoringVersions.length > 2 && (
-            <div className="relative">
-              <Search className="absolute top-2.5 left-3.5 size-4 text-slate-400" />
-              <input
-                type="text"
-                value={criteriaSearch}
-                onChange={(e) => setCriteriaSearch(e.target.value)}
-                placeholder="Tìm kiếm bộ tiêu chí..."
-                className="focus:border-drive-blue focus:ring-drive-blue/15 h-9.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-10 text-xs text-slate-900 outline-none focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-              />
-            </div>
+        <div className="space-y-2.5">
+          {selectableScoringVersions.length === 0 ? (
+            <EmptyState
+              variant="dashed"
+              size="sm"
+              icon={<ClipboardList />}
+              title="Chưa có bộ tiêu chí phù hợp với cấu hình của bạn"
+              description="Chưa tìm thấy phiên bản bộ tiêu chí đã công bố phù hợp với đợt này."
+              className="w-full"
+            />
+          ) : (
+            <CycleCriteriaRadioTable
+              criteriaSearch={criteriaSearch}
+              onCriteriaSearchChange={setCriteriaSearch}
+              onSelectVersion={setScoringRuleSetVersionId}
+              selectedVersionId={scoringRuleSetVersionId}
+              totalCount={selectableScoringVersions.length}
+              versions={filteredVersions}
+            />
           )}
-
-          <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
-            {filteredVersions.map((version) => {
-              const isSelected = scoringRuleSetVersionId === version.id;
-              return (
-                <div
-                  key={version.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setScoringRuleSetVersionId(version.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setScoringRuleSetVersionId(version.id);
-                    }
-                  }}
-                  className={cn(
-                    'flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs transition-colors select-none sm:text-sm',
-                    isSelected
-                      ? 'border-accent bg-accent-soft/40 dark:bg-neutral-800'
-                      : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800/70',
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {isSelected ? (
-                      <CheckCircle2 className="text-accent size-4 shrink-0" />
-                    ) : (
-                      <span className="size-4 shrink-0 rounded-full border border-slate-300 dark:border-neutral-600" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-900 dark:text-neutral-100">
-                        {version.name}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-neutral-400">
-                        Phiên bản v{version.versionNumber} · {version.criterionCount} tiêu chí
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
 
           {scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId && (
             <div className="space-y-1.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/40">
@@ -168,7 +144,7 @@ export function CycleDetailCriteriaField({ vm }: CycleDetailCriteriaFieldProps) 
                 onChange={(e) => setReplacementReason(e.target.value)}
                 rows={2}
                 placeholder="Nhập lý do thay đổi phiên bản tiêu chí..."
-                className="focus:border-accent w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+                className="focus:border-drive-blue focus:ring-drive-blue/15 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
               />
             </div>
           )}

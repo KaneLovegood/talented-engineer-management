@@ -2,31 +2,57 @@
 
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { useCallback, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { useAdmissionCycleDetail } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
-import { useCycleDetailStage } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-cycle-detail-stage';
+import {
+  type CycleDetailStage,
+  useCycleDetailStage,
+} from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-cycle-detail-stage';
 import { CycleDetailHeader } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-header';
+import { CycleDetailHero } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-hero';
 import { CycleDetailInfoSection } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-info-section';
 import { CycleDetailModals } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-modals';
-import { CycleStagePageDots } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-stage-bars';
+import { CycleDetailTabs } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-tabs';
+import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationsSection } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-section';
 import { cn } from '@/lib/utils';
 
+const OVERVIEW_TAB_ID = 'cycle-detail-tab-overview';
+const APPLICATIONS_TAB_ID = 'cycle-detail-tab-applications';
+const OVERVIEW_PANEL_ID = 'cycle-detail-panel-overview';
+const APPLICATIONS_PANEL_ID = 'cycle-detail-panel-applications';
+
 interface AdmissionCycleDetailViewProps {
   initialEditMode?: boolean;
+  initialStage?: CycleDetailStage;
 }
 
-// Màn hình chi tiết đợt xét duyệt dạng 2 trang trượt dọc (lấy cảm hứng Control Center iOS)
+// Màn hình chi tiết đợt xét duyệt với hai tab Thông tin đợt & Hồ sơ xét tuyển
 export function AdmissionCycleDetailView({
   initialEditMode = false,
+  initialStage = 'overview',
 }: AdmissionCycleDetailViewProps = {}) {
   const vm = useAdmissionCycleDetail(initialEditMode);
-  const { effectiveStage, overviewScrollRef, stageRootRef, switchStage, tableScrollRef } =
-    useCycleDetailStage(vm.cycleId, vm.isEditing);
+  const { effectiveStage, hasVisitedApplications, overviewScrollRef, switchStage, tableScrollRef } =
+    useCycleDetailStage(vm.cycleId, vm.isEditing, initialStage);
+  const [requestedAppTab, setRequestedAppTab] = useState<{ tab: AppListTab; seq: number } | null>(
+    null,
+  );
+
+  const handleOpenApplications = useCallback(
+    (targetTab?: AppListTab) => {
+      if (targetTab) {
+        setRequestedAppTab((prev) => ({ seq: (prev?.seq ?? 0) + 1, tab: targetTab }));
+      }
+      switchStage('applications');
+    },
+    [switchStage],
+  );
 
   if (!vm.hasReadPermission) {
     return <AccessDeniedView />;
@@ -73,83 +99,78 @@ export function AdmissionCycleDetailView({
   const isApplicationsStage = effectiveStage === 'applications';
 
   return (
-    <DriveSheetMain scrollClassName="lg:flex lg:flex-col lg:overflow-hidden! lg:p-0!">
-      <div
-        ref={stageRootRef}
-        className="relative mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:flex lg:h-full lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden lg:px-0"
-      >
-        <div className="relative lg:min-h-0 lg:flex-1 lg:overflow-hidden">
-          {/* Trang 1: Thông tin chi tiết đợt (vừa khít khung nhìn chính) */}
-          <section
-            ref={overviewScrollRef}
-            aria-label="Thông tin chi tiết đợt xét duyệt"
-            aria-hidden={isApplicationsStage}
-            inert={isApplicationsStage ? true : undefined}
-            className={cn(
-              'transition-[top,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
-              'lg:no-scrollbar lg:absolute lg:inset-x-0 lg:h-full lg:overflow-y-auto lg:px-8 lg:pt-5 lg:pb-6',
-              isApplicationsStage
-                ? 'pointer-events-none hidden opacity-0 lg:-top-full lg:block'
-                : 'pointer-events-auto block opacity-100 lg:top-0',
-            )}
-          >
-            <div className="lg:flex lg:min-h-full lg:flex-col">
-              <CycleDetailHeader vm={vm} />
+    <DriveSheetMain>
+      <div ref={overviewScrollRef}>
+        {/* Thanh điều hướng & thao tác cố định toàn chiều rộng sheet (đồng bộ ProgramDetailView) */}
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8 lg:pt-0">
+          <CycleDetailHeader vm={vm} />
+        </div>
 
-              {vm.proposalStatus === 'REJECTED' && vm.proposalDetail?.proposal?.rectorNotes && (
-                <div className="mt-3 flex shrink-0 items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-                  <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                  <div>
-                    <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
-                    <span>&quot;{vm.proposalDetail.proposal.rectorNotes}&quot;</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-3 lg:flex lg:flex-1 lg:flex-col">
-                <CycleDetailInfoSection vm={vm} />
-              </div>
+        {/* Khung nội dung căn thẳng hàng với header (đồng bộ ProgramDetailView) */}
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-10 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+          {!vm.isEditing && (
+            <div className="flex flex-col gap-4">
+              <CycleDetailHero vm={vm} />
+              <CycleDetailTabs
+                activeStage={effectiveStage}
+                onSelectStage={switchStage}
+                applicationCount={vm.reliableApplicationCount}
+                overviewTabId={OVERVIEW_TAB_ID}
+                applicationsTabId={APPLICATIONS_TAB_ID}
+                overviewPanelId={OVERVIEW_PANEL_ID}
+                applicationsPanelId={APPLICATIONS_PANEL_ID}
+              />
             </div>
+          )}
+
+          {/* Tab 1: Thông tin chi tiết đợt */}
+          <section
+            id={OVERVIEW_PANEL_ID}
+            role="tabpanel"
+            aria-labelledby={vm.isEditing ? undefined : OVERVIEW_TAB_ID}
+            hidden={isApplicationsStage}
+            className={cn(isApplicationsStage ? 'hidden' : vm.isEditing ? '' : 'pt-5')}
+          >
+            {vm.proposalStatus === 'REJECTED' && vm.proposalDetail?.proposal?.rectorNotes && (
+              <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <div>
+                  <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
+                  <span>&quot;{vm.proposalDetail.proposal.rectorNotes}&quot;</span>
+                </div>
+              </div>
+            )}
+
+            <CycleDetailInfoSection
+              vm={vm}
+              hideHeroHeader={!vm.isEditing}
+              onOpenApplications={handleOpenApplications}
+            />
           </section>
 
-          {/* Trang 2: Bảng danh sách hồ sơ xét tuyển toàn khung nhìn */}
-          {!vm.isEditing && (
+          {/* Tab 2: Bảng danh sách hồ sơ xét tuyển */}
+          {!vm.isEditing && hasVisitedApplications && (
             <section
-              aria-label="Danh sách hồ sơ xét tuyển"
-              aria-hidden={!isApplicationsStage}
-              inert={!isApplicationsStage ? true : undefined}
-              className={cn(
-                'transition-[top,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
-                'lg:absolute lg:inset-x-0 lg:flex lg:h-full lg:flex-col lg:px-8 lg:pt-5 lg:pb-6',
-                isApplicationsStage
-                  ? 'pointer-events-auto flex flex-col opacity-100 lg:top-0'
-                  : 'pointer-events-none hidden opacity-0 lg:top-full lg:flex',
-              )}
+              id={APPLICATIONS_PANEL_ID}
+              role="tabpanel"
+              aria-labelledby={APPLICATIONS_TAB_ID}
+              hidden={!isApplicationsStage}
+              className={cn(!isApplicationsStage ? 'hidden' : 'pt-5')}
             >
-              <CycleDetailHeader
-                vm={vm}
-                stage="applications"
-                onBackToOverview={() => switchStage('overview')}
+              <CycleApplicationsSection
+                key={vm.cycleId}
+                cycle={vm.cycle}
+                cycleId={vm.cycleId}
+                hasApprovalPermission={vm.hasApprovalPermission}
+                hasReadPermission={vm.hasReadPermission}
+                hasUpdatePermission={vm.hasUpdatePermission}
+                isFullViewport={false}
+                requestedAppTab={requestedAppTab}
+                tableScrollRef={tableScrollRef}
               />
-
-              <div className="mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-                <CycleApplicationsSection
-                  cycle={vm.cycle}
-                  cycleId={vm.cycleId}
-                  hasApprovalPermission={vm.hasApprovalPermission}
-                  hasReadPermission={vm.hasReadPermission}
-                  hasUpdatePermission={vm.hasUpdatePermission}
-                  isFullViewport
-                  tableScrollRef={tableScrollRef}
-                />
-              </div>
             </section>
           )}
         </div>
-
-        {!vm.isEditing && (
-          <CycleStagePageDots activeStage={effectiveStage} onSelectStage={switchStage} />
-        )}
 
         <CycleDetailModals vm={vm} />
       </div>

@@ -207,20 +207,6 @@ export function useProgramCreate() {
     notification.success('Đã điền nhanh mô tả theo thông tin chương trình.');
   };
 
-  const handleFacultyChange = (newFacultyCode: string) => {
-    setFacultyCode(newFacultyCode);
-    const targetFaculty = faculties?.find((f) => f.code === newFacultyCode);
-    if (hasQuickFilledDescription && !isDescriptionCustomized) {
-      setDescription(
-        buildProgramAutoDescription({
-          cohortNumber: effectiveCohortNumber,
-          facultyName: targetFaculty?.name,
-          majorName: selectedMajor?.name,
-        }),
-      );
-    }
-  };
-
   const handleMajorChange = (newMajorCode: string) => {
     setMajorCode(newMajorCode);
     const targetMajor = majors?.find((m) => m.code === newMajorCode);

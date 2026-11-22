@@ -1,6 +1,9 @@
 'use client';
 
 import type { CriteriaAppraisalResponse } from '@/features/achievements/api/achievements.api';
+import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
+import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import type { CycleTab } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-header';
 
 // Pure helpers tách từ admission-cycle-applications-view.tsx (không đổi logic).
 
@@ -27,32 +30,163 @@ export interface ApplicationCriteriaSummary {
 
 const CYCLE_RETURN_STORAGE_PREFIX = 'cycle:returnApps:';
 
-export function markCycleApplicationsReturn(cycleId: string): void {
+export interface CycleApplicationsReturnState {
+  activeCycleTab?: CycleTab;
+  appListTab?: AppListTab;
+  criterionFilterCode?: string;
+  methodFilter?: string;
+  page?: number;
+  pageSize?: number;
+  searchQuery?: string;
+  sortAttrKey?: string | null;
+  sortDimension?: SortDimension;
+  sortDirection?: 'asc' | 'desc';
+  tableScrollTop?: number;
+  windowScrollY?: number;
+}
+
+const VALID_APP_LIST_TABS = new Set<AppListTab>(['PENDING', 'DECIDED', 'UNSUBMITTED']);
+const VALID_CYCLE_TABS = new Set<CycleTab>(['APPLICATIONS', 'CRITERIA_APPRAISAL']);
+const VALID_SORT_DIMENSIONS = new Set<Exclude<SortDimension, null>>([
+  'name',
+  'score',
+  'submittedAt',
+  'criterion',
+  'criterionAttr',
+]);
+
+function parseCycleApplicationsReturnState(raw: string): CycleApplicationsReturnState | null {
+  if (raw === '1') {
+    return {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const rec = parsed as Record<string, unknown>;
+    const state: CycleApplicationsReturnState = {};
+    if (
+      typeof rec.activeCycleTab === 'string' &&
+      VALID_CYCLE_TABS.has(rec.activeCycleTab as CycleTab)
+    ) {
+      state.activeCycleTab = rec.activeCycleTab as CycleTab;
+    }
+    if (
+      typeof rec.appListTab === 'string' &&
+      VALID_APP_LIST_TABS.has(rec.appListTab as AppListTab)
+    ) {
+      state.appListTab = rec.appListTab as AppListTab;
+    }
+    if (typeof rec.criterionFilterCode === 'string') {
+      state.criterionFilterCode = rec.criterionFilterCode;
+    }
+    if (typeof rec.methodFilter === 'string') {
+      state.methodFilter = rec.methodFilter;
+    }
+    if (typeof rec.searchQuery === 'string') {
+      state.searchQuery = rec.searchQuery;
+    }
+    if (typeof rec.page === 'number' && Number.isInteger(rec.page) && rec.page >= 1) {
+      state.page = rec.page;
+    }
+    if (typeof rec.pageSize === 'number' && Number.isInteger(rec.pageSize) && rec.pageSize >= 1) {
+      state.pageSize = rec.pageSize;
+    }
+    if (rec.sortAttrKey === null || typeof rec.sortAttrKey === 'string') {
+      state.sortAttrKey = rec.sortAttrKey;
+    }
+    if (
+      rec.sortDimension === null ||
+      (typeof rec.sortDimension === 'string' &&
+        VALID_SORT_DIMENSIONS.has(rec.sortDimension as Exclude<SortDimension, null>))
+    ) {
+      state.sortDimension = rec.sortDimension as SortDimension;
+    }
+    if (rec.sortDirection === 'asc' || rec.sortDirection === 'desc') {
+      state.sortDirection = rec.sortDirection;
+    }
+    if (
+      typeof rec.tableScrollTop === 'number' &&
+      Number.isFinite(rec.tableScrollTop) &&
+      rec.tableScrollTop >= 0
+    ) {
+      state.tableScrollTop = rec.tableScrollTop;
+    }
+    if (
+      typeof rec.windowScrollY === 'number' &&
+      Number.isFinite(rec.windowScrollY) &&
+      rec.windowScrollY >= 0
+    ) {
+      state.windowScrollY = rec.windowScrollY;
+    }
+    return state;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCycleApplicationsReturnState(
+  cycleId: string,
+  state: CycleApplicationsReturnState,
+): void {
   if (typeof window === 'undefined' || !cycleId) {
     return;
   }
   try {
-    window.sessionStorage.setItem(`${CYCLE_RETURN_STORAGE_PREFIX}${cycleId}`, '1');
+    window.sessionStorage.setItem(
+      `${CYCLE_RETURN_STORAGE_PREFIX}${cycleId}`,
+      JSON.stringify(state),
+    );
   } catch {
     // Ignore storage access errors in restricted browsing contexts.
   }
 }
 
-export function consumeCycleApplicationsReturn(cycleId: string): boolean {
+export function peekCycleApplicationsReturnState(
+  cycleId: string,
+): CycleApplicationsReturnState | null {
   if (typeof window === 'undefined' || !cycleId) {
-    return false;
+    return null;
   }
   try {
-    const key = `${CYCLE_RETURN_STORAGE_PREFIX}${cycleId}`;
-    const value = window.sessionStorage.getItem(key);
-    if (value === '1') {
-      window.sessionStorage.removeItem(key);
-      return true;
+    const raw = window.sessionStorage.getItem(`${CYCLE_RETURN_STORAGE_PREFIX}${cycleId}`);
+    if (!raw) {
+      return null;
     }
+    return parseCycleApplicationsReturnState(raw);
+  } catch {
+    // Ignore storage access errors.
+    return null;
+  }
+}
+
+export function clearCycleApplicationsReturnState(cycleId: string): void {
+  if (typeof window === 'undefined' || !cycleId) {
+    return;
+  }
+  try {
+    window.sessionStorage.removeItem(`${CYCLE_RETURN_STORAGE_PREFIX}${cycleId}`);
   } catch {
     // Ignore storage access errors.
   }
-  return false;
+}
+
+export function hasCycleApplicationsReturn(cycleId: string): boolean {
+  return peekCycleApplicationsReturnState(cycleId) !== null;
+}
+
+export function markCycleApplicationsReturn(cycleId: string): void {
+  saveCycleApplicationsReturnState(cycleId, {});
+}
+
+export function consumeCycleApplicationsReturn(cycleId: string): boolean {
+  const existing = peekCycleApplicationsReturnState(cycleId);
+  if (!existing) {
+    return false;
+  }
+  clearCycleApplicationsReturnState(cycleId);
+  return true;
 }
 
 export function buildCriteriaSummaryByAppId(

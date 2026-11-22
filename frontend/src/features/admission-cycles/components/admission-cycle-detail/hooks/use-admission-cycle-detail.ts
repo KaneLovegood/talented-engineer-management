@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
-import { getReviewerApplicationsPage } from '@/features/achievements/api/achievements.api';
+import {
+  getReviewerApplicationsPage,
+  getReviewerApplicationStats,
+} from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
   deleteAdmissionCycle,
@@ -42,7 +45,8 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
 
   const { canApprove: canApproveRbac, canRead, canUpdate, user, isSystemAdmin } = useRbac();
   const hasApprovalPermission = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
-  const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
+  const hasApplicationsReadPermission = canRead('PROGRAM_CYCLE');
+  const hasReadPermission = hasApplicationsReadPermission || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   // Đảm bảo cuộn dọc trang hoạt động tự nhiên khi điều hướng từ trang danh sách khóa viewport.
@@ -53,9 +57,16 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
 
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
   const reviewerAppsCountQuery = useQuery({
-    enabled: hasReadPermission && Boolean(cycleId),
+    enabled: hasApplicationsReadPermission && Boolean(cycleId),
     queryFn: () => getReviewerApplicationsPage({ cycleId, limit: 1 }),
     queryKey: ['reviewer', 'applications', cycleId, 'count', 'all'],
+    retry: false,
+  });
+  const applicationStatsQuery = useQuery({
+    enabled: hasApplicationsReadPermission && Boolean(cycleId),
+    queryFn: () => getReviewerApplicationStats({ cycleId }),
+    queryKey: ['reviewer', 'applications', cycleId, 'stats'],
+    retry: false,
   });
   const programsQuery = useQuery(programsQueryOptions());
 
@@ -88,7 +99,13 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     () => selectedProgramOption?.scoringRuleSetVersions ?? [],
     [selectedProgramOption],
   );
-  const applicationCount = reviewerAppsCountQuery.data?.total ?? 0;
+  const reliableApplicationCount =
+    reviewerAppsCountQuery.isSuccess &&
+    !reviewerAppsCountQuery.isError &&
+    typeof reviewerAppsCountQuery.data?.total === 'number'
+      ? reviewerAppsCountQuery.data.total
+      : null;
+  const applicationCount = reliableApplicationCount ?? 0;
 
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
   const isCoordinator = user?.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
@@ -365,6 +382,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     activeCriteriaVersion,
     allowPaperSubmission,
     applicationCount,
+    applicationStatsQuery,
     canDeleteCycle,
     canEditCycle,
     canManageCycle,
@@ -382,6 +400,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     filteredVersions,
     handleCancelEdit,
     handleSaveEdit,
+    hasApplicationsReadPermission,
     hasApprovalPermission,
     hasReadPermission,
     hasUpdatePermission,
@@ -399,6 +418,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     proposalDetail,
     proposalStatus,
     quota,
+    reliableApplicationCount,
     replacementReason,
     scoringRuleSetVersionId,
     selectableScoringVersions,

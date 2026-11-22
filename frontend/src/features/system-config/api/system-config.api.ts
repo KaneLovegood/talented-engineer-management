@@ -35,10 +35,15 @@ export function normalizeSystemConfig(raw: Partial<SystemConfig>): SystemConfig 
 export function sanitizeSystemConfigPayload(
   data: UpdateSystemConfigInput,
 ): Record<string, unknown> {
-  const { id, _id, createdAt, updatedAt, __v, smtpPasswordConfigured, ...rest } = data as Record<
-    string,
-    unknown
-  >;
+  const {
+    id: _idField,
+    _id,
+    createdAt: _createdAt,
+    updatedAt: _updatedAt,
+    __v,
+    smtpPasswordConfigured: _smtpPasswordConfigured,
+    ...rest
+  } = data as Record<string, unknown>;
   const payload: Record<string, unknown> = { ...rest };
 
   if (typeof payload.robotsIndexing === 'boolean') {

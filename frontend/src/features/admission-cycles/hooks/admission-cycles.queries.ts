@@ -3,6 +3,7 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import {
   getAdmissionCycle,
   getCycleCreationOptions,
+  getCycleCreationPrograms,
   getCycleEndSummary,
   getCycleRosterPreview,
   listAdmissionCycles,
@@ -11,6 +12,7 @@ import {
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import type {
   CycleCreationOptionsParams,
+  CycleCreationProgramsParams,
   ListAdmissionCyclesParams,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 
@@ -25,6 +27,17 @@ export const admissionCycleQueryKeys = {
         academicYear: params.academicYear ?? '',
         programId: params.programId ?? null,
         type: params.type ?? null,
+      },
+    ] as const,
+  creationPrograms: (params: CycleCreationProgramsParams = {}) =>
+    [
+      'admission-cycles',
+      'creation-programs',
+      {
+        cohort: params.cohort ?? '',
+        limit: params.limit ?? 8,
+        page: params.page ?? 1,
+        q: params.q ?? '',
       },
     ] as const,
   detail: (cycleId: string) => ['admission-cycles', 'detail', cycleId] as const,
@@ -59,6 +72,18 @@ export const admissionCycleQueryKeys = {
   publicationSummary: (cycleId: string) => ['admission-cycles', cycleId, 'end-summary'] as const,
   rosterPreview: (programId: string) => ['admission-cycles', 'roster-preview', programId] as const,
 };
+
+export const cycleCreationProgramsQueryOptions = (
+  params: CycleCreationProgramsParams = {},
+  enabled = true,
+) =>
+  queryOptions({
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: () => getCycleCreationPrograms(params),
+    queryKey: admissionCycleQueryKeys.creationPrograms(params),
+    staleTime: 30_000,
+  });
 
 export const cycleCreationOptionsQueryOptions = (
   params: CycleCreationOptionsParams = {},

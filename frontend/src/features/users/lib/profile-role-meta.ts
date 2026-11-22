@@ -53,3 +53,11 @@ export const ROLE_COLORS: Record<RoleCode, { bg: string; border: string; text: s
     text: 'text-rose-700 dark:text-rose-300',
   },
 };
+
+export const isUniversityLevelRole = (role: RoleCode) =>
+  role === 'SYSTEM_ADMINISTRATOR' ||
+  role === 'SCHOOL_LEADERSHIP' ||
+  role === 'ACADEMIC_AFFAIRS_REPRESENTATIVE';
+
+export const isFacultyLevelRole = (role: RoleCode) =>
+  role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE';

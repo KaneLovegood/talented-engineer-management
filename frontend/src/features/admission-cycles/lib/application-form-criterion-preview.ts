@@ -1,4 +1,4 @@
-import type { CriterionInputFieldLike } from '@/features/admission-cycles/types/application-form-template.types';
+import type { CriterionInputFieldLike } from '@/features/admission-cycles/types/application-form-template/placeholder-utils';
 
 export interface CriterionPreviewField {
   key: string;

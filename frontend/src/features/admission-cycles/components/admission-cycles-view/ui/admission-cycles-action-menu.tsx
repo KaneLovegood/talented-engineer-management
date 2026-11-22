@@ -10,6 +10,7 @@ import {
   PlusCircle,
   StopCircle,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React from 'react';
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
+import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 import type { AdmissionCycle } from '@/features/admission-cycles/types/admission-cycle.types';
 
 import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
@@ -227,11 +229,23 @@ export function AdmissionCyclesActionMenu({
         <DropdownMenuItem
           onClick={(e) => {
             e.stopPropagation();
+            clearCycleApplicationsReturnState(cycle.id);
             router.push(`/dashboard/admission-cycles/${cycle.id}`);
           }}
         >
           <Eye className="size-4 text-slate-500" aria-hidden="true" />
           <span>Xem chi tiết đợt</span>
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          onClick={(e) => {
+            e.stopPropagation();
+            clearCycleApplicationsReturnState(cycle.id);
+            router.push(`/dashboard/admission-cycles/${cycle.id}?view=applications`);
+          }}
+        >
+          <Users className="size-4 text-slate-500" aria-hidden="true" />
+          <span>Xem hồ sơ</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

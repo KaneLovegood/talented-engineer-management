@@ -37,14 +37,12 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
 export function AchievementsView() {
-  const { user, canRead, canCreate, canUpdate, canDelete } = useRbac();
+  const { user, canRead, canCreate } = useRbac();
   const queryClient = useQueryClient();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
 
   const hasReadPermission = canRead('ACHIEVEMENT');
   const canCreateAchievement = canCreate('ACHIEVEMENT');
-  const canUpdateAchievement = canUpdate('ACHIEVEMENT');
-  const canDeleteAchievement = canDelete('ACHIEVEMENT');
 
   const achievementTypesQuery = useQuery({
     ...achievementTypesQueryOptions(isStudent),

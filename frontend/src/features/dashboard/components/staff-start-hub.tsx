@@ -26,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { DriveSheetMain, IconTile } from '@/components/ui/drive-surface';
+import { clearCycleCreateDraft } from '@/features/admission-cycles/components/admission-cycle-create/hooks/use-cycle-create-draft';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { MAX_WORKSPACE_TABS } from '@/features/workspace-tabs/types';
@@ -370,6 +371,7 @@ export function StaffStartHub() {
                   <Link
                     key={action.id}
                     href={action.href}
+                    onClick={action.id === 'create-cycle' ? clearCycleCreateDraft : undefined}
                     className="hover:border-accent/40 hover:bg-accent-soft/40 hover:text-accent focus-visible:outline-accent inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-300/80 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors focus-visible:outline-2 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
                   >
                     <Icon className="text-accent size-3.5 shrink-0" aria-hidden="true" />

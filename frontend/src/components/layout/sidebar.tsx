@@ -150,7 +150,6 @@ export function DashboardSidebar({
   };
 
   const isStudent = roleCodes.includes('STUDENT');
-  const homeHref = '/dashboard';
 
   const permittedStudentItems = studentNavigationItems.filter((item) =>
     canAccessDashboardPath(roleCodes, item.href, permissions),

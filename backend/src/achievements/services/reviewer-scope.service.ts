@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 
 import { ADMIN_ROLE_CODES } from '../../auth/admin-roles.constants';
 import type { AuthUser } from '../../auth/auth.types';
+import { CLOSED_UNSUBMITTED_DECISION_REASONS } from '../../cycles/cycle-type';
 import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
 import { scoreCriterion } from '../../scoring/criterion-scoring';
 import {
@@ -16,6 +17,14 @@ import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../schemas/program-cycle.schema';
+
+export interface ReviewerApplicationStatsResult {
+  total: number;
+  byStatus: Record<string, number>;
+  byCycle: Array<{ cycleId: string; count: number }>;
+  bySubmissionMethod?: Record<string, number>;
+  unsubmittedCount?: number;
+}
 
 export interface CriterionCandidateEntry {
   attributes: Record<string, unknown>;
@@ -286,12 +295,8 @@ export class ReviewerScopeService {
   async getReviewerApplicationStats(
     user: AuthUser,
     query: { programId?: string; cycleId?: string },
-  ): Promise<{
-    total: number;
-    byStatus: Record<string, number>;
-    byCycle: Array<{ cycleId: string; count: number }>;
-  }> {
-    const empty = { byCycle: [], byStatus: {}, total: 0 };
+  ): Promise<ReviewerApplicationStatsResult> {
+    const empty: ReviewerApplicationStatsResult = { byCycle: [], byStatus: {}, total: 0 };
     const hasAdminRole = ADMIN_ROLE_CODES.some((r) => user.roleCodes.includes(r));
     if (!hasAdminRole) {
       throw new ForbiddenException('Bạn không có quyền xem thống kê hồ sơ.');
@@ -300,8 +305,16 @@ export class ReviewerScopeService {
     if (!scopedFilter) {
       return empty;
     }
-    const baseFilter: Record<string, any> = { ...scopedFilter, status: { $ne: 'DRAFT' } };
-    const [total, statusGroups, cycleGroups] = await Promise.all([
+    const unsubmittedClosedClause = {
+      submittedAt: null,
+      decisionReason: { $in: [...CLOSED_UNSUBMITTED_DECISION_REASONS] },
+    };
+    const includeCycleBreakdown = Boolean(query.cycleId);
+    const baseFilter: Record<string, any> = includeCycleBreakdown
+      ? { ...scopedFilter, status: { $ne: 'DRAFT' }, $nor: [unsubmittedClosedClause] }
+      : { ...scopedFilter, status: { $ne: 'DRAFT' } };
+
+    const [total, statusGroups, cycleGroups, methodGroups, unsubmittedCount] = await Promise.all([
       this.applicationModel.countDocuments(baseFilter).exec(),
       this.applicationModel
         .aggregate([{ $match: baseFilter }, { $group: { _id: '$status', count: { $sum: 1 } } }])
@@ -312,6 +325,22 @@ export class ReviewerScopeService {
           { $group: { _id: '$evaluationCycleId', count: { $sum: 1 } } },
         ])
         .exec(),
+      includeCycleBreakdown
+        ? this.applicationModel
+            .aggregate([
+              { $match: baseFilter },
+              { $group: { _id: '$submissionMethod', count: { $sum: 1 } } },
+            ])
+            .exec()
+        : Promise.resolve(null),
+      includeCycleBreakdown
+        ? this.applicationModel
+            .countDocuments({
+              ...scopedFilter,
+              $or: [{ status: 'DRAFT' }, { status: 'REJECTED', ...unsubmittedClosedClause }],
+            })
+            .exec()
+        : Promise.resolve(null),
     ]);
     const byStatus: Record<string, number> = {};
     for (const group of statusGroups as Array<{ _id: string; count: number }>) {
@@ -321,6 +350,21 @@ export class ReviewerScopeService {
       count: Number(group.count) || 0,
       cycleId: String(group._id),
     }));
-    return { byCycle, byStatus, total: Number(total) || 0 };
+    const result: ReviewerApplicationStatsResult = {
+      byCycle,
+      byStatus,
+      total: Number(total) || 0,
+    };
+    if (includeCycleBreakdown) {
+      const bySubmissionMethod: Record<string, number> = {};
+      for (const group of (methodGroups ?? []) as Array<{ _id: string | null; count: number }>) {
+        if (group._id) {
+          bySubmissionMethod[String(group._id)] = Number(group.count) || 0;
+        }
+      }
+      result.bySubmissionMethod = bySubmissionMethod;
+      result.unsubmittedCount = Number(unsubmittedCount) || 0;
+    }
+    return result;
   }
 }

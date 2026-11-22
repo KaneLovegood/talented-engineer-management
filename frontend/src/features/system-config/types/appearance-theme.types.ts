@@ -43,3 +43,23 @@ export interface AppearanceTheme {
   toastErrorText: string;
   toastErrorBorder: string;
 }
+
+export type ColorSectionId =
+  'brand' | 'button' | 'sidebar' | 'content' | 'surface' | 'table' | 'toast';
+
+export type ColorKey = Exclude<keyof AppearanceTheme, 'fontFamily' | 'baseFontSize'>;
+
+export interface ColorField {
+  description: string;
+  key: ColorKey;
+  label: string;
+}
+
+export interface ColorSectionConfig {
+  description: string;
+  fields: ColorField[];
+  id: ColorSectionId;
+  title: string;
+}
+
+export type ToastMode = 'error' | 'info' | 'success' | 'warning';

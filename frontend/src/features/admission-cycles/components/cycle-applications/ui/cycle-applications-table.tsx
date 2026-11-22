@@ -31,6 +31,7 @@ interface CycleApplicationsTableProps {
   loadingDocId: string | null;
   onBulkConfirmOpen: () => void;
   onConfirmOutcome: (app: any) => void;
+  onBeforeOpenApplication?: () => void;
   onOpenPaperDialog: (studentCode: string) => void;
   onQuickFinish?: (appId: string) => void;
   onQuickReopen?: (appId: string) => void;
@@ -80,6 +81,7 @@ export function CycleApplicationsTable({
   loadingDocId,
   onBulkConfirmOpen,
   onConfirmOutcome,
+  onBeforeOpenApplication,
   onOpenLetter,
   onOpenPaperDialog,
   onOpenPlan,
@@ -245,7 +247,7 @@ export function CycleApplicationsTable({
             className={
               isFullViewport
                 ? 'w-full overflow-x-auto rounded-t-2xl lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain'
-                : 'max-h-[65vh] w-full overflow-x-auto overflow-y-auto overscroll-contain rounded-t-2xl'
+                : 'w-full overflow-x-auto rounded-t-2xl'
             }
           >
             <table className="w-full min-w-[900px] border-collapse text-left text-xs sm:text-sm">
@@ -398,6 +400,7 @@ export function CycleApplicationsTable({
                     isCriterionMode={isCriterionMode}
                     loadingDocId={loadingDocId}
                     onConfirmOutcome={onConfirmOutcome}
+                    onBeforeOpenApplication={onBeforeOpenApplication}
                     onOpenLetter={onOpenLetter}
                     onOpenPaperDialog={onOpenPaperDialog}
                     onOpenPlan={onOpenPlan}

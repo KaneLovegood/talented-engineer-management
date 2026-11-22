@@ -4,6 +4,7 @@ import { Calendar, CalendarDays, Clock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React from 'react';
 
+import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 import { getReviewCycleTypeLabel } from '@/features/admission-cycles/types/admission-cycle.types';
 import { formatDateTime } from '@/lib/utils';
 
@@ -47,6 +48,7 @@ export function AdmissionCyclesGridMode({ vm }: AdmissionCyclesGridModeProps) {
                 ) {
                   return;
                 }
+                clearCycleApplicationsReturnState(cycle.id);
                 router.push(detailHref);
               }}
               onKeyDown={(e) => {
@@ -59,6 +61,7 @@ export function AdmissionCyclesGridMode({ vm }: AdmissionCyclesGridModeProps) {
                   ) {
                     return;
                   }
+                  clearCycleApplicationsReturnState(cycle.id);
                   router.push(detailHref);
                 }
               }}

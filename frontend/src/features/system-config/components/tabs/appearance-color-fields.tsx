@@ -6,26 +6,16 @@ import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 
 import { contrastRatio } from '../../lib/appearance-theme';
-import type { AppearanceTheme } from '../../types/appearance-theme.types';
-import type { ToastMode } from './appearance-preview';
+import type {
+  ColorField,
+  ColorKey,
+  ColorSectionConfig,
+  ColorSectionId,
+  ToastMode,
+} from '../../types/appearance-theme.types';
 import { SPECIALIZED_SECTIONS } from './appearance-specialized-fields';
 
-export type ColorSectionId =
-  'brand' | 'button' | 'sidebar' | 'content' | 'surface' | 'table' | 'toast';
-export type ColorKey = Exclude<keyof AppearanceTheme, 'fontFamily' | 'baseFontSize'>;
-
-export interface ColorField {
-  description: string;
-  key: ColorKey;
-  label: string;
-}
-
-export interface ColorSectionConfig {
-  description: string;
-  fields: ColorField[];
-  id: ColorSectionId;
-  title: string;
-}
+export type { ColorField, ColorKey, ColorSectionConfig, ColorSectionId };
 
 export const COLOR_SECTIONS: ColorSectionConfig[] = [
   {

@@ -478,7 +478,7 @@ export function AchievementForm({
   }, [achievement?.attributes, initialInput?.attributes, getFieldsForType, selectedInitialType]);
 
   const {
-    formState: { errors, isSubmitting, isValid },
+    formState: { errors, isSubmitting },
     handleSubmit,
     register,
     reset,
@@ -1074,23 +1074,5 @@ export function AchievementForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-function Field({
-  children,
-  error,
-  label,
-}: {
-  children: React.ReactNode;
-  error?: string;
-  label: string;
-}) {
-  return (
-    <label>
-      <span className={labelClassName}>{label}</span>
-      {children}
-      {error && <span className="text-danger mt-1 block text-xs">{error}</span>}
-    </label>
   );
 }

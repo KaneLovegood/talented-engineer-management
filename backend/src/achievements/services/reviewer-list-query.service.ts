@@ -254,7 +254,6 @@ export class ReviewerListQueryService {
       dir,
       filter,
       limit,
-      limitParam,
       order,
       paginated,
       sortAttrKey,

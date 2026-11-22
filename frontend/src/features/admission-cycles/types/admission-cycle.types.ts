@@ -110,6 +110,36 @@ export interface CycleCreationOptionsParams {
   type?: AdmissionCycleType;
 }
 
+export interface CycleCreationProgramItem {
+  code: string;
+  entryCohortCode: string;
+  facultyCode: string;
+  id: string;
+  majorCode: string;
+  name: string;
+  talentedEngineerYear: number;
+}
+
+export interface CycleCreationProgramsParams {
+  cohort?: string;
+  limit?: number;
+  page?: number;
+  q?: string;
+}
+
+export interface CycleCreationProgramsResponse {
+  availableCohorts: string[];
+  items: CycleCreationProgramItem[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 /** One ACTIVE student the mandatory roster of a promotion/completion cycle covers. */
 export interface CycleRosterEntry {
   classId: string | null;

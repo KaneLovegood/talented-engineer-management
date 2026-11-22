@@ -3,38 +3,14 @@ import type { ClientSession } from 'mongoose';
 
 import type { ApplicationDecisionEffect } from '../achievements/schemas/application.schema';
 import { EnrollmentsRepository } from './enrollments.repository';
+import type {
+  AdmissionOutcome,
+  CompletionOutcome,
+  PromotionOutcome,
+  PublishedOutcome,
+} from './enrollments.types';
 
-export interface AdmissionOutcome {
-  cycleId: string;
-  decidedByUserId: string;
-  effectiveAt: Date;
-  programId: string;
-  result: 'ADMITTED';
-  studentId: string;
-  type: 'ADMISSION';
-}
-
-export interface PromotionOutcome {
-  cycleId: string;
-  decidedByUserId: string;
-  effectiveAt: Date;
-  programId: string;
-  result: 'PROMOTED';
-  studentId: string;
-  type: 'PROMOTION';
-}
-
-export interface CompletionOutcome {
-  cycleId: string;
-  decidedByUserId: string;
-  effectiveAt: Date;
-  programId: string;
-  result: 'COMPLETED';
-  studentId: string;
-  type: 'COMPLETION';
-}
-
-export type PublishedOutcome = AdmissionOutcome | PromotionOutcome | CompletionOutcome;
+export type { AdmissionOutcome, CompletionOutcome, PromotionOutcome, PublishedOutcome };
 
 /**
  * Decision applied to a student already on a program roster. It targets the exact

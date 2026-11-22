@@ -82,30 +82,6 @@ export function KstnApplicationLetterPreview({
     return map;
   }, [achievements]);
 
-  // Đọc attribute không phân biệt hoa/thường (GPA, gpa, CREDITS_PASSED...)
-  // để luôn lấy đúng giá trị sinh viên đã nộp thay vì tên tiêu chí.
-  const pickAttr = (attrs: Record<string, any>, keys: string[]): any => {
-    for (const key of keys) {
-      const val = attrs[key];
-      if (val !== null && val !== undefined && val !== '') {
-        return val;
-      }
-    }
-    const upperMap = new Map<string, any>();
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v !== null && v !== undefined && v !== '') {
-        upperMap.set(k.toUpperCase(), v);
-      }
-    }
-    for (const key of keys) {
-      const val = upperMap.get(key.toUpperCase());
-      if (val !== null && val !== undefined && val !== '') {
-        return val;
-      }
-    }
-    return undefined;
-  };
-
   const pickAttrBySchemaOrRegex = (
     attrs: Record<string, any>,
     schema: Array<{ key: string; label: string }> | undefined,
@@ -1113,10 +1089,6 @@ export function KstnApplicationLetterPreview({
     );
 
     return processed;
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   return (

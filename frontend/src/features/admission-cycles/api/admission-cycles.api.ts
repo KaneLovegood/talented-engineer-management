@@ -8,6 +8,8 @@ import type {
   CycleApplicationSummary,
   CycleCreationOption,
   CycleCreationOptionsParams,
+  CycleCreationProgramsParams,
+  CycleCreationProgramsResponse,
   CycleEndSummary,
   CycleProposalDetail,
   CycleRosterEntry,
@@ -22,6 +24,21 @@ import type {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { getApiErrorMessage } from '@/lib/api-error';
+
+export async function getCycleCreationPrograms(
+  params: CycleCreationProgramsParams = {},
+): Promise<CycleCreationProgramsResponse> {
+  return (
+    await apiClient.get<CycleCreationProgramsResponse>('/program-cycles/creation-programs', {
+      params: {
+        cohort: params.cohort || undefined,
+        limit: params.limit ?? 8,
+        page: params.page ?? 1,
+        q: params.q?.trim() || undefined,
+      },
+    })
+  ).data;
+}
 
 export async function getCycleCreationOptions(
   params: CycleCreationOptionsParams = {},
