@@ -19,7 +19,7 @@ import React from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
-import { REVIEW_CYCLE_TYPE_LABELS } from '@/features/admission-cycles/types/admission-cycle.types';
+import { getReviewCycleTypeLabel } from '@/features/admission-cycles/types/admission-cycle.types';
 import { formatDateTime } from '@/lib/utils';
 
 import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
@@ -271,11 +271,11 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                     <SimpleTooltip
                       side="top"
                       align="start"
-                      content={`${REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type} • Đợt ${cycle.roundNumber}${isSupplementary ? ' (Bổ sung)' : ''}`}
+                      content={`${getReviewCycleTypeLabel(cycle.type)} • Đợt ${cycle.roundNumber}${isSupplementary ? ' (Bổ sung)' : ''}`}
                     >
                       <div className="inline-block max-w-full">
                         <div className="truncate text-xs font-semibold text-slate-900 sm:text-sm dark:text-neutral-100">
-                          {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
+                          {getReviewCycleTypeLabel(cycle.type)}
                         </div>
                         <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
                           Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}

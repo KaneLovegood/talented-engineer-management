@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
@@ -16,11 +17,12 @@ import type {
   ReviewRuleSetAccessRequestDto,
 } from '../dto/rule-set-access-request.dto';
 import type { UpdateRuleSetSharingDto } from '../dto/sharing-rule-set.dto';
-import { type ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
 import {
-  type ScoringRuleSetAccessRequestDocument,
-  ScoringRuleSetAccessRequestEntity,
-} from '../schemas/scoring-set-access-request.schema';
+  type EmbeddedAccessRequest,
+  type ScoringAccessRequestRecord,
+  type ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
 import { ScoringAccess } from './scoring-access';
 import {
   dispatchAccessRequestNotification,
@@ -49,13 +51,16 @@ export interface RuleSetSharingResponse {
   pendingRequestsCount: number;
 }
 
+function toPlainObject<T extends object>(value: T): T {
+  const maybeDoc = value as T & { toObject?: () => T };
+  return typeof maybeDoc.toObject === 'function' ? maybeDoc.toObject() : { ...value };
+}
+
 @Injectable()
 export class ScoringSharingService {
   constructor(
     @InjectModel(ScoringRuleSetEntity.name)
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
-    @InjectModel(ScoringRuleSetAccessRequestEntity.name)
-    private readonly accessRequestModel: Model<ScoringRuleSetAccessRequestDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
     private readonly notificationsService: NotificationsService,
@@ -153,10 +158,9 @@ export class ScoringSharingService {
       ...mapCollabs(viewerCodes, 'VIEWER'),
     ];
 
-    const pendingRequestsCount = await this.accessRequestModel.countDocuments({
-      ruleSetId,
-      status: 'PENDING',
-    });
+    const pendingRequestsCount = (ruleSet.accessRequests ?? []).filter(
+      (request) => request.status === 'PENDING',
+    ).length;
 
     return {
       ruleSetId,
@@ -258,27 +262,37 @@ export class ScoringSharingService {
 
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     const userId = this.getEffectiveUserId(user);
+    const existingRequests = ruleSet.accessRequests ?? [];
 
-    const existingPending = await this.accessRequestModel.findOne({
-      ruleSetId,
-      requesterId: userId,
-      status: 'PENDING',
-    });
-    if (existingPending) {
+    const hasExistingPending = existingRequests.some(
+      (item) => item.requesterId === userId && item.status === 'PENDING',
+    );
+    if (hasExistingPending) {
       throw new BadRequestException('Bạn đã gửi yêu cầu cho bộ tiêu chí này và đang chờ duyệt.');
     }
 
+    const now = new Date();
     const userEmail = user.institutionalEmail || user.email || '';
-    const request = await this.accessRequestModel.create({
-      ruleSetId,
+    const request: EmbeddedAccessRequest = {
+      _id: uuidv7(),
       requesterId: userId,
-      requesterCode: user.institutionalCode || '',
-      requesterEmail: userEmail,
-      requesterName: user.name || userEmail,
+      requesterCode: (user.institutionalCode || '').trim(),
+      requesterEmail: userEmail.trim().toLowerCase(),
+      requesterName: (user.name || userEmail).trim(),
       requestType: dto.requestType,
-      note: dto.note || '',
+      note: (dto.note || '').trim(),
       status: 'PENDING',
-    });
+      reviewedBy: null,
+      reviewedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    ruleSet.accessRequests = [...existingRequests, request];
+    if (typeof ruleSet.markModified === 'function') {
+      ruleSet.markModified('accessRequests');
+    }
+    await ruleSet.save();
 
     await dispatchAccessRequestNotification(
       ruleSet,
@@ -292,17 +306,23 @@ export class ScoringSharingService {
 
     return {
       message: 'Đã gửi yêu cầu quyền truy cập thành công.',
-      requestId: request._id ? request._id.toString() : (request as { id?: string }).id || '',
+      requestId: request._id,
     };
   }
 
   async listAccessRequests(
     ruleSetId: string,
     user: AuthUser,
-  ): Promise<ScoringRuleSetAccessRequestEntity[]> {
+  ): Promise<ScoringAccessRequestRecord[]> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.assertOwnerOrAdmin(user, ruleSet);
-    return this.accessRequestModel.find({ ruleSetId }).sort({ createdAt: -1 }).lean().exec();
+
+    return [...(ruleSet.accessRequests ?? [])]
+      .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime())
+      .map((item) => ({
+        ...toPlainObject(item),
+        ruleSetId,
+      }));
   }
 
   async reviewAccessRequest(
@@ -314,7 +334,7 @@ export class ScoringSharingService {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.assertOwnerOrAdmin(user, ruleSet);
 
-    const request = await this.accessRequestModel.findOne({ _id: requestId, ruleSetId });
+    const request = (ruleSet.accessRequests ?? []).find((item) => item._id === requestId);
     if (!request) {
       throw new NotFoundException('Yêu cầu truy cập không tồn tại.');
     }
@@ -322,11 +342,12 @@ export class ScoringSharingService {
       throw new BadRequestException('Yêu cầu này đã được xử lý trước đó.');
     }
 
+    const now = new Date();
     const userId = this.getEffectiveUserId(user);
     request.status = dto.action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
     request.reviewedBy = userId;
-    request.reviewedAt = new Date();
-    await request.save();
+    request.reviewedAt = now;
+    request.updatedAt = now;
 
     if (dto.action === 'APPROVE') {
       const requesterCode = (request.requesterCode || '').trim();
@@ -361,9 +382,13 @@ export class ScoringSharingService {
           }
           ruleSet.viewerCodes = (ruleSet.viewerCodes || []).filter((c) => c !== requesterCode);
         }
-        await ruleSet.save();
       }
     }
+
+    if (typeof ruleSet.markModified === 'function') {
+      ruleSet.markModified('accessRequests');
+    }
+    await ruleSet.save();
 
     await dispatchAccessReviewNotification(
       ruleSet,

@@ -4,7 +4,6 @@ export type UserStatus = 'ACTIVE' | 'DISABLED' | 'BUSY';
 
 export interface User {
   createdAt: string;
-  directPermissions: string[];
   permissionGrants: string[];
   permissionRevocations: string[];
   email: string;
@@ -53,7 +52,6 @@ export interface CreateUserInput {
 }
 
 export interface UpdateUserInput {
-  directPermissions?: string[];
   permissionGrants?: string[];
   permissionRevocations?: string[];
   facultyCodes?: string[];

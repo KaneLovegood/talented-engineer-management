@@ -50,7 +50,6 @@ interface StudentRecord {
 }
 
 interface ProfileRecord {
-  avatarStorageKey?: string;
   className?: string;
   cohort?: string;
   dateOfBirth?: Date;
@@ -710,9 +709,7 @@ export class ProgramClassesService {
     const published = new Set(profile?.publishedFields ?? []);
     const avatarUrl =
       item.user.avatarUrl ??
-      (item.user.avatarStorageKey || item.profile?.avatarStorageKey
-        ? `/api/auth/avatar/${item.user._id}`
-        : null);
+      (item.user.avatarStorageKey ? `/api/auth/avatar/${item.user._id}` : null);
     return {
       classId: item.enrollment.classId,
       currentKstnYear: (item.enrollment as any).currentKstnYear ?? 1,

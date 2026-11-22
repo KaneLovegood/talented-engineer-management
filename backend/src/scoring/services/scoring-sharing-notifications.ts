@@ -7,8 +7,7 @@ import { NotificationTemplates } from '../../notifications/lib/notification-temp
 import type { MailerService } from '../../notifications/mailer.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ReviewRuleSetAccessRequestDto } from '../dto/rule-set-access-request.dto';
-import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
-import type { ScoringRuleSetAccessRequestDocument } from '../schemas/scoring-set-access-request.schema';
+import type { EmbeddedAccessRequest, ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 
 const logger = new Logger('ScoringSharingNotifications');
 
@@ -68,7 +67,7 @@ export async function dispatchShareNotifications(
 
 export async function dispatchAccessRequestNotification(
   ruleSet: ScoringRuleSetDocument,
-  request: ScoringRuleSetAccessRequestDocument,
+  request: EmbeddedAccessRequest,
   user: AuthUser,
   note: string | undefined,
   notificationsService: NotificationsService,
@@ -130,7 +129,7 @@ export async function dispatchAccessRequestNotification(
 
 export async function dispatchAccessReviewNotification(
   ruleSet: ScoringRuleSetDocument,
-  request: ScoringRuleSetAccessRequestDocument,
+  request: EmbeddedAccessRequest,
   dto: ReviewRuleSetAccessRequestDto,
   notificationsService: NotificationsService,
   authUserModel: Model<AuthUserDocument>,

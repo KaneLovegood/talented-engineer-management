@@ -9,6 +9,7 @@ import type {
   CreateNoteInput,
   CreateTaskInput,
   PersonalContact,
+  UpdateEventInput,
   UpdateNoteInput,
   UpdateTaskInput,
 } from '@/features/companion-panel/types/companion.types';
@@ -61,6 +62,11 @@ export async function fetchCalendar(from: string, to: string): Promise<CalendarI
 
 export async function createEvent(input: CreateEventInput): Promise<CalendarItem> {
   const response = await apiClient.post<CalendarItem>('/user-workspace/events', input);
+  return response.data;
+}
+
+export async function updateEvent(id: string, input: UpdateEventInput): Promise<CalendarItem> {
+  const response = await apiClient.patch<CalendarItem>(`/user-workspace/events/${id}`, input);
   return response.data;
 }
 

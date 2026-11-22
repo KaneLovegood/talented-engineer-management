@@ -14,10 +14,12 @@ jest.mock('@nestjs/mongoose', () => ({
 
 describe('AchievementsService - review scoring', () => {
   let service: AchievementsService;
+  let applicationModel: any;
 
   beforeEach(() => {
     const harness = createFacadeHarness();
     service = harness.service;
+    applicationModel = harness.applicationModel;
   });
 
   afterEach(() => {
@@ -44,26 +46,33 @@ describe('AchievementsService - review scoring', () => {
       },
     };
 
+    const mockApplicationAttachments = (attachedAchievements: any[]) => {
+      applicationModel.findById = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({ attachedAchievements }),
+          }),
+        }),
+      });
+    };
+
     it.each(['PENDING', 'REJECTED', 'NEEDS_SUPPLEMENT', 'APPROVED'])(
       'includes %s evidence in PREVIEW scoring',
       async (reviewStatus) => {
-        const findCriteria = jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion]) }),
-        });
-        const findAchievements = jest.fn().mockReturnValue({
+        const findVersion = jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue([
-              {
-                criterionCode: 'GPA',
-                sourceAchievementId: 'achievement-gpa',
-                achievementSnapshot: { attributes: { GPA: 3.2 } },
-                reviewStatus,
-              },
-            ]),
+            exec: jest.fn().mockResolvedValue({ _id: 'version-1', criteria: [criterion] }),
           }),
         });
-        (service as any).criterionModel = { find: findCriteria };
-        (service as any).applicationAchievementModel = { find: findAchievements };
+        (service as any).ruleSetVersionModel = { findById: findVersion };
+        mockApplicationAttachments([
+          {
+            criterionCode: 'GPA',
+            sourceAchievementId: 'achievement-gpa',
+            achievementSnapshot: { attributes: { GPA: 3.2 } },
+            reviewStatus,
+          },
+        ]);
 
         const [score] = await (service as any).reviewScoring.calculateCriterionScores(
           'application-1',
@@ -71,7 +80,7 @@ describe('AchievementsService - review scoring', () => {
           'PREVIEW',
         );
 
-        expect(findAchievements).toHaveBeenCalledWith({ applicationId: 'application-1' });
+        expect(applicationModel.findById).toHaveBeenCalledWith('application-1');
         expect(score).toMatchObject({
           criterionCode: 'GPA',
           evidenceReviewStatus: reviewStatus,
@@ -82,15 +91,21 @@ describe('AchievementsService - review scoring', () => {
     );
 
     it('scores only approved evidence in FINAL without preview metadata', async () => {
-      const findAchievements = jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
-      });
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion]) }),
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({ _id: 'version-1', criteria: [criterion] }),
+          }),
         }),
       };
-      (service as any).applicationAchievementModel = { find: findAchievements };
+      mockApplicationAttachments([
+        {
+          criterionCode: 'GPA',
+          sourceAchievementId: 'achievement-gpa',
+          achievementSnapshot: { attributes: { GPA: 3.2 } },
+          reviewStatus: 'PENDING',
+        },
+      ]);
 
       const [score] = await (service as any).reviewScoring.calculateCriterionScores(
         'application-1',
@@ -98,40 +113,33 @@ describe('AchievementsService - review scoring', () => {
         'FINAL',
       );
 
-      expect(findAchievements).toHaveBeenCalledWith({
-        applicationId: 'application-1',
-        reviewStatus: 'APPROVED',
-      });
+      expect(applicationModel.findById).toHaveBeenCalledWith('application-1');
       expect(score.score).toBe(0);
       expect(score).not.toHaveProperty('evidenceReviewStatus');
     });
 
     it('uses the evidence selected for a preview score to expose its review status', async () => {
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion]) }),
-        }),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue({
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue([
-              {
-                criterionCode: 'GPA',
-                sourceAchievementId: 'achievement-pending',
-                achievementSnapshot: { attributes: { GPA: 3.2 } },
-                reviewStatus: 'PENDING',
-              },
-              {
-                criterionCode: 'GPA',
-                sourceAchievementId: 'achievement-approved',
-                achievementSnapshot: { attributes: { GPA: 3.4 } },
-                reviewStatus: 'APPROVED',
-              },
-            ]),
+            exec: jest.fn().mockResolvedValue({ _id: 'version-1', criteria: [criterion] }),
           }),
         }),
       };
+      mockApplicationAttachments([
+        {
+          criterionCode: 'GPA',
+          sourceAchievementId: 'achievement-pending',
+          achievementSnapshot: { attributes: { GPA: 3.2 } },
+          reviewStatus: 'PENDING',
+        },
+        {
+          criterionCode: 'GPA',
+          sourceAchievementId: 'achievement-approved',
+          achievementSnapshot: { attributes: { GPA: 3.4 } },
+          reviewStatus: 'APPROVED',
+        },
+      ]);
 
       const [score] = await (service as any).reviewScoring.calculateCriterionScores(
         'application-1',
@@ -156,33 +164,22 @@ describe('AchievementsService - review scoring', () => {
       (service as any).ruleSetVersionModel = {
         findById: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
-            exec: jest
-              .fn()
-              .mockResolvedValue({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' }),
+            exec: jest.fn().mockResolvedValue({
+              _id: 'version-1',
+              criteria: [criterion, criterion2],
+              scoringPolicy: 'SUBMITTED_ONLY',
+            }),
           }),
         }),
       };
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue({
-          lean: jest
-            .fn()
-            .mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion, criterion2]) }),
-        }),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue([
-              {
-                criterionCode: 'GPA',
-                sourceAchievementId: 'achievement-gpa',
-                achievementSnapshot: { attributes: { GPA: 3.2 } },
-                reviewStatus: 'PENDING',
-              },
-            ]),
-          }),
-        }),
-      };
+      mockApplicationAttachments([
+        {
+          criterionCode: 'GPA',
+          sourceAchievementId: 'achievement-gpa',
+          achievementSnapshot: { attributes: { GPA: 3.2 } },
+          reviewStatus: 'PENDING',
+        },
+      ]);
 
       const scores = await (service as any).reviewScoring.calculateCriterionScores(
         'application-1',
@@ -198,22 +195,22 @@ describe('AchievementsService - review scoring', () => {
       (service as any).ruleSetVersionModel = {
         findById: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
-            exec: jest
-              .fn()
-              .mockResolvedValue({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' }),
+            exec: jest.fn().mockResolvedValue({
+              _id: 'version-1',
+              criteria: [criterion],
+              scoringPolicy: 'SUBMITTED_ONLY',
+            }),
           }),
         }),
       };
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion]) }),
-        }),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
-        }),
-      };
+      mockApplicationAttachments([
+        {
+          criterionCode: 'GPA',
+          sourceAchievementId: 'achievement-gpa',
+          achievementSnapshot: { attributes: { GPA: 3.2 } },
+          reviewStatus: 'PENDING',
+        },
+      ]);
 
       const scores = await (service as any).reviewScoring.calculateCriterionScores(
         'application-1',

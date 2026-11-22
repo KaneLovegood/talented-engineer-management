@@ -13,16 +13,9 @@ import type { AchievementSourceFlow, StudentAchievementResponse } from '../achie
 import { CreateAchievementDto } from '../dto/create-achievement.dto';
 import { UpdateAchievementDto } from '../dto/update-achievement.dto';
 import { assertStudent } from '../lib/achievement-utils';
-import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../schemas/achievement-file.schema';
-import {
-  type AchievementHistoryDocument,
-  AchievementHistoryEntity,
-} from '../schemas/achievement-history.schema';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
 import {
+  getActiveAchievementFiles,
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from '../schemas/student-achievement.schema';
@@ -44,10 +37,6 @@ export class StudentAchievementWriteService {
   constructor(
     @InjectModel(StudentAchievementEntity.name)
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
-    @InjectModel(AchievementHistoryEntity.name)
-    private readonly achievementHistoryModel: Model<AchievementHistoryDocument>,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
     private readonly connection: Connection,
@@ -144,19 +133,17 @@ export class StudentAchievementWriteService {
               attributes: attrs,
               attributesSchemaVersion: schemaVersion,
               status: 'DRAFT',
-            },
-          ],
-          { session },
-        );
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId,
-              actorId: user.id,
-              action: 'CREATE',
-              previousStatus: null,
-              newStatus: 'DRAFT',
-              reason: null,
+              histories: [
+                {
+                  _id: uuidv7(),
+                  actorId: user.id,
+                  action: 'CREATE' as const,
+                  previousStatus: null,
+                  newStatus: 'DRAFT' as const,
+                  reason: null,
+                  timestamp: new Date(),
+                },
+              ],
             },
           ],
           { session },
@@ -282,32 +269,28 @@ export class StudentAchievementWriteService {
               submittedAt,
               textValue: resolvedText,
               title: resolvedTitle,
-            },
-          ],
-          { session },
-        );
-        await this.achievementFileModel.create(
-          [
-            {
-              _id: uuidv7(),
-              achievementId,
-              documentType: 'Minh chứng thành tích',
-              fileId: attachment._id,
-              slot: 0,
-              verificationStatus: 'PENDING',
-            },
-          ],
-          { session },
-        );
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId,
-              actorId: user.id,
-              action: 'CREATE',
-              newStatus: 'PENDING',
-              previousStatus: null,
-              reason: 'Sinh viên khai báo và nộp trực tiếp.',
+              files: [
+                {
+                  _id: uuidv7(),
+                  documentType: 'Minh chứng thành tích',
+                  fileId: attachment._id,
+                  slot: 0,
+                  verificationStatus: 'PENDING',
+                  deletedAt: null,
+                  createdAt: submittedAt,
+                },
+              ],
+              histories: [
+                {
+                  _id: uuidv7(),
+                  actorId: user.id,
+                  action: 'CREATE' as const,
+                  previousStatus: null,
+                  newStatus: 'PENDING' as const,
+                  reason: 'Sinh viên khai báo và nộp trực tiếp.',
+                  timestamp: submittedAt,
+                },
+              ],
             },
           ],
           { session },
@@ -376,18 +359,22 @@ export class StudentAchievementWriteService {
     try {
       await session.withTransaction(async () => {
         await this.studentAchievements.assertAchievementLinkedApplicationsWritable(id, session);
-        await this.studentAchievementModel.updateOne({ _id: id }, { $set: update }, { session });
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId: id,
-              actorId: user.id,
-              action: 'UPDATE',
-              previousStatus: current.status,
-              newStatus: current.status,
-              reason: 'Sinh viên cập nhật thông tin thành tích.',
+        await this.studentAchievementModel.updateOne(
+          { _id: id },
+          {
+            $set: update,
+            $push: {
+              histories: {
+                _id: uuidv7(),
+                actorId: user.id,
+                action: 'UPDATE' as const,
+                previousStatus: current.status,
+                newStatus: current.status,
+                reason: 'Sinh viên cập nhật thông tin thành tích.',
+                timestamp: new Date(),
+              },
             },
-          ],
+          },
           { session },
         );
       });
@@ -410,10 +397,7 @@ export class StudentAchievementWriteService {
         this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
       current.attributes,
     );
-    const evidenceCount = await this.achievementFileModel.countDocuments({
-      achievementId: id,
-      deletedAt: null,
-    });
+    const evidenceCount = getActiveAchievementFiles(current).length;
     if (evidenceCount === 0) {
       throw new BadRequestException('Vui lòng tải lên ít nhất một tệp minh chứng trước khi nộp.');
     }
@@ -422,27 +406,28 @@ export class StudentAchievementWriteService {
     try {
       await session.withTransaction(async () => {
         await this.studentAchievements.assertAchievementLinkedApplicationsWritable(id, session);
+        const submittedAt = new Date();
         const result = await this.studentAchievementModel.updateOne(
           { _id: id, studentId: user.id, status: current.status },
-          { $set: { status: 'PENDING', reviewerComment: null, submittedAt: new Date() } },
+          {
+            $set: { status: 'PENDING', reviewerComment: null, submittedAt },
+            $push: {
+              histories: {
+                _id: uuidv7(),
+                actorId: user.id,
+                action: 'SUBMIT' as const,
+                previousStatus: current.status,
+                newStatus: 'PENDING' as const,
+                reason: null,
+                timestamp: submittedAt,
+              },
+            },
+          },
           { session },
         );
         if (result.modifiedCount !== 1) {
           throw new ConflictException('Thành tích vừa được thay đổi. Vui lòng tải lại dữ liệu.');
         }
-        await this.achievementHistoryModel.create(
-          [
-            {
-              achievementId: id,
-              actorId: user.id,
-              action: 'SUBMIT',
-              previousStatus: current.status,
-              newStatus: 'PENDING',
-              reason: null,
-            },
-          ],
-          { session },
-        );
       });
     } finally {
       await session.endSession();

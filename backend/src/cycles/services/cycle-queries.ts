@@ -1,10 +1,9 @@
-import type { Connection, Model } from 'mongoose';
+import type { Model } from 'mongoose';
 
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { ProgramsService } from '../../programs/programs.service';
-import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
+import { getProgramClasses, type ProgramDocument } from '../../programs/schemas/program.schema';
 import type { ScoringRuleSetDocument } from '../../scoring/schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../../scoring/schemas/scoring-set-version.schema';
 import type { CycleCreationOptionsQueryDto } from '../dto/cycle-creation-options-query.dto';
@@ -50,12 +49,10 @@ export class CycleQueries {
   private readonly creationCohortsCache = new BoundedTtlCache<string[]>(60_000, 100);
 
   constructor(
-    private readonly connection: Connection,
     private readonly cycleModel: Model<EvaluationCycleDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly programsService: ProgramsService,
     private readonly criteriaScope: CycleCriteriaScope,
     private readonly access: CycleAccess,
@@ -224,22 +221,12 @@ export class CycleQueries {
       );
     }
 
-    const classCapacities = await this.connection
-      .collection('program_classes')
-      .aggregate([
-        { $match: { programId: { $in: programIds } } },
-        { $group: { _id: '$programId', capacities: { $push: { $ifNull: ['$capacity', null] } } } },
-      ])
-      .toArray();
-    const classCapacitiesByProgramId = new Map(
-      classCapacities.map((item) => [item._id.toString(), item.capacities as Array<number | null>]),
-    );
-
     return Promise.all(
       programs.map(async (program) => {
-        const targetStudentCount = (
-          classCapacitiesByProgramId.get(program._id.toString()) ?? []
-        ).reduce<number>((total, capacity) => total + (capacity ?? 0), 0);
+        const targetStudentCount = getProgramClasses(program).reduce<number>(
+          (total, cls) => total + (typeof cls.capacity === 'number' ? cls.capacity : 0),
+          0,
+        );
 
         return {
           entryCohortCode: program.entryCohortCode,
@@ -438,9 +425,7 @@ export class CycleQueries {
             ruleSetFormTemplate = candidate as Record<string, unknown>;
           }
         }
-        criterionCount = await this.criterionModel.countDocuments({
-          scoringRuleSetVersionId: version._id,
-        });
+        criterionCount = Array.isArray(version.criteria) ? version.criteria.length : 0;
       }
     }
 

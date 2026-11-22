@@ -45,10 +45,6 @@ describe('cycle-roster-progression', () => {
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
-    const progressionHistoryModel = {
-      create: jest.fn().mockResolvedValue([]),
-    } as any;
-
     const programModel = {
       updateOne: jest.fn().mockResolvedValue({}),
     } as any;
@@ -58,7 +54,6 @@ describe('cycle-roster-progression', () => {
       {
         applicationModel,
         enrollmentModel,
-        progressionHistoryModel,
         programModel,
       },
       {} as any,
@@ -67,18 +62,20 @@ describe('cycle-roster-progression', () => {
 
     expect(enrollmentModel.updateOne).toHaveBeenCalledWith(
       { _id: 'enroll-1', status: 'ACTIVE' },
-      { $set: { currentKstnYear: 2 } },
-      { session: {} },
-    );
-    expect(progressionHistoryModel.create).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          decision: 'PROMOTED',
-          enrollmentId: 'enroll-1',
-          fromKstnYear: 1,
-          toKstnYear: 2,
-        }),
-      ]),
+      {
+        $set: { currentKstnYear: 2 },
+        $push: {
+          progressionHistory: expect.objectContaining({
+            createdAt: expect.any(Date),
+            decidedByUserId: 'user-1',
+            decision: 'PROMOTED',
+            effectiveAt: expect.any(Date),
+            evaluationCycleId: 'cycle-1',
+            fromKstnYear: 1,
+            toKstnYear: 2,
+          }),
+        },
+      },
       { session: {} },
     );
     expect(programModel.updateOne).toHaveBeenCalledWith(
@@ -133,16 +130,11 @@ describe('cycle-roster-progression', () => {
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
-    const progressionHistoryModel = {
-      create: jest.fn().mockResolvedValue([]),
-    } as any;
-
     await completeApprovedRosterApplications(
       cycle,
       {
         applicationModel,
         enrollmentModel,
-        progressionHistoryModel,
       },
       {} as any,
       'user-1',
@@ -150,7 +142,20 @@ describe('cycle-roster-progression', () => {
 
     expect(enrollmentModel.updateOne).toHaveBeenCalledWith(
       { _id: 'enroll-2', status: 'ACTIVE' },
-      { $set: { status: 'COMPLETED' } },
+      {
+        $set: { status: 'COMPLETED' },
+        $push: {
+          progressionHistory: expect.objectContaining({
+            createdAt: expect.any(Date),
+            decidedByUserId: 'user-1',
+            decision: 'COMPLETED',
+            effectiveAt: expect.any(Date),
+            evaluationCycleId: 'cycle-2',
+            fromKstnYear: 4,
+            toKstnYear: null,
+          }),
+        },
+      },
       { session: {} },
     );
     expect(applicationModel.updateOne).toHaveBeenCalledWith(
@@ -179,6 +184,7 @@ describe('cycle-roster-progression', () => {
       classId: 'class-1',
       currentKstnYear: 1,
       programId: 'prog-1',
+      progressionHistory: [],
       status: 'ACTIVE',
       studentId: 'student-3',
     };
@@ -201,15 +207,92 @@ describe('cycle-roster-progression', () => {
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
-    const progressionHistoryModel = {
-      create: jest.fn().mockResolvedValue([]),
-      findOne: jest.fn().mockReturnValue({
-        session: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue(null),
+    await retainUnapprovedRosterApplications(
+      cycle,
+      {
+        applicationModel,
+        enrollmentModel,
+      },
+      {} as any,
+      'user-1',
+    );
+
+    expect(enrollmentModel.updateOne).toHaveBeenCalledWith(
+      {
+        _id: 'enroll-3',
+        progressionHistory: {
+          $not: { $elemMatch: { decision: 'RETAINED', evaluationCycleId: 'cycle-3' } },
+        },
+      },
+      {
+        $push: {
+          progressionHistory: expect.objectContaining({
+            createdAt: expect.any(Date),
+            decidedByUserId: 'user-1',
+            decision: 'RETAINED',
+            effectiveAt: expect.any(Date),
+            evaluationCycleId: 'cycle-3',
+            fromKstnYear: 1,
+            toKstnYear: 1,
           }),
+        },
+      },
+      { session: {} },
+    );
+    expect(enrollmentModel.updateOne.mock.calls[0][1]).not.toHaveProperty('$set');
+    expect(applicationModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('does not push duplicate RETAINED progression history entry for the same cycle', async () => {
+    const cycle = {
+      _id: 'cycle-3',
+      type: 'PROMOTION',
+      programId: 'prog-1',
+    } as any;
+
+    const mockUnapprovedApp = {
+      _id: 'app-3',
+      enrollmentId: 'enroll-3',
+      status: 'REJECTED',
+      studentId: 'student-3',
+    };
+
+    const mockEnrollment = {
+      _id: 'enroll-3',
+      classId: 'class-1',
+      currentKstnYear: 1,
+      programId: 'prog-1',
+      progressionHistory: [
+        {
+          _id: 'prog-existing',
+          decidedByUserId: 'user-1',
+          decision: 'RETAINED',
+          effectiveAt: new Date(),
+          evaluationCycleId: 'cycle-3',
+          fromKstnYear: 1,
+          toKstnYear: 1,
+        },
+      ],
+      status: 'ACTIVE',
+      studentId: 'student-3',
+    };
+
+    const applicationModel = {
+      find: jest.fn().mockReturnValue({
+        session: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([mockUnapprovedApp]),
         }),
       }),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+    } as any;
+
+    const enrollmentModel = {
+      findById: jest.fn().mockReturnValue({
+        session: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(mockEnrollment),
+        }),
+      }),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
     await retainUnapprovedRosterApplications(
@@ -217,26 +300,12 @@ describe('cycle-roster-progression', () => {
       {
         applicationModel,
         enrollmentModel,
-        progressionHistoryModel,
       },
       {} as any,
       'user-1',
     );
 
     expect(enrollmentModel.updateOne).not.toHaveBeenCalled();
-    expect(progressionHistoryModel.create).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          decision: 'RETAINED',
-          enrollmentId: 'enroll-3',
-          evaluationCycleId: 'cycle-3',
-          fromKstnYear: 1,
-          toKstnYear: 1,
-        }),
-      ]),
-      { session: {} },
-    );
-    expect(applicationModel.updateOne).not.toHaveBeenCalled();
   });
 
   it('promotes a previously retained student from year 1 to year 2 during a year 2 cycle', async () => {
@@ -282,16 +351,11 @@ describe('cycle-roster-progression', () => {
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     } as any;
 
-    const progressionHistoryModel = {
-      create: jest.fn().mockResolvedValue([]),
-    } as any;
-
     await promoteApprovedRosterApplications(
       cycle,
       {
         applicationModel,
         enrollmentModel,
-        progressionHistoryModel,
       },
       {} as any,
       'user-1',
@@ -299,18 +363,20 @@ describe('cycle-roster-progression', () => {
 
     expect(enrollmentModel.updateOne).toHaveBeenCalledWith(
       { _id: 'enroll-4', status: 'ACTIVE' },
-      { $set: { currentKstnYear: 2 } },
-      { session: {} },
-    );
-    expect(progressionHistoryModel.create).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          decision: 'PROMOTED',
-          enrollmentId: 'enroll-4',
-          fromKstnYear: 1,
-          toKstnYear: 2,
-        }),
-      ]),
+      {
+        $set: { currentKstnYear: 2 },
+        $push: {
+          progressionHistory: expect.objectContaining({
+            createdAt: expect.any(Date),
+            decidedByUserId: 'user-1',
+            decision: 'PROMOTED',
+            effectiveAt: expect.any(Date),
+            evaluationCycleId: 'cycle-4',
+            fromKstnYear: 1,
+            toKstnYear: 2,
+          }),
+        },
+      },
       { session: {} },
     );
   });

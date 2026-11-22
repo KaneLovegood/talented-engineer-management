@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto';
 
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import Redis from 'ioredis';
 
 import { RATE_LIMIT_POLICY } from '../config/rate-limit-policy';
 
@@ -11,17 +12,78 @@ interface FailedAttemptBucket {
 }
 
 @Injectable()
-export class LoginAttemptsService {
+export class LoginAttemptsService implements OnModuleDestroy {
+  private readonly logger = new Logger(LoginAttemptsService.name);
+  private readonly redis: Redis | null = null;
   private readonly buckets = new Map<string, FailedAttemptBucket>();
   private failuresSinceSweep = 0;
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly configService: ConfigService) {
+    const isTest = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
+    const redisUrl =
+      !isTest && typeof configService.get === 'function'
+        ? configService.get<string>('REDIS_URL')
+        : undefined;
+    if (redisUrl) {
+      try {
+        const client = new Redis(redisUrl, {
+          connectTimeout: 2000,
+          enableOfflineQueue: false,
+          lazyConnect: false,
+          maxRetriesPerRequest: 1,
+          retryStrategy: (times) => Math.min(times * 500, 10_000),
+        });
+        client.on('error', (err) => {
+          this.logger.debug(`Redis offline or unreachable for login attempts: ${err.message}`);
+        });
+        this.redis = client;
+      } catch (err) {
+        this.logger.warn(`Failed to initialize Redis client for login attempts: ${err}`);
+      }
+    }
+  }
 
-  assertAllowed(identifier: string): void {
-    const now = Date.now();
+  async onModuleDestroy(): Promise<void> {
+    if (this.redis) {
+      try {
+        await this.redis.quit();
+      } catch {
+        // ignore shutdown error
+      }
+    }
+  }
+
+  private blockKey(key: string): string {
+    return `auth:login:block:${key}`;
+  }
+
+  private failKey(key: string): string {
+    return `auth:login:fail:${key}`;
+  }
+
+  async assertAllowed(identifier: string): Promise<void> {
     const key = this.identifierKey(identifier);
-    const bucket = this.buckets.get(key);
 
+    if (this.redis?.status === 'ready') {
+      try {
+        const blocked = await this.redis.get(this.blockKey(key));
+        if (blocked !== null) {
+          throw new HttpException(
+            'Quá nhiều lần đăng nhập không thành công. Vui lòng thử lại sau.',
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        }
+        return;
+      } catch (err) {
+        if (err instanceof HttpException) {
+          throw err;
+        }
+        this.logger.warn(`Redis get failed in LoginAttemptsService: ${err}`);
+      }
+    }
+
+    const now = Date.now();
+    const bucket = this.buckets.get(key);
     if (!bucket) {
       return;
     }
@@ -34,22 +96,41 @@ export class LoginAttemptsService {
     }
 
     this.prune(bucket, now);
-
     if (bucket.failures.length === 0) {
       this.buckets.delete(key);
     }
   }
 
-  recordFailure(identifier: string): void {
+  async recordFailure(identifier: string): Promise<void> {
+    const key = this.identifierKey(identifier);
+    const { limit, ttl } = RATE_LIMIT_POLICY.loginIdentifierFailures;
+
+    if (this.redis?.status === 'ready') {
+      try {
+        const failKey = this.failKey(key);
+        const count = await this.redis.incr(failKey);
+        if (count === 1) {
+          await this.redis.pexpire(failKey, ttl);
+        }
+        if (count >= limit) {
+          await Promise.all([
+            this.redis.set(this.blockKey(key), '1', 'PX', ttl),
+            this.redis.del(failKey),
+          ]);
+        }
+        return;
+      } catch (err) {
+        this.logger.warn(`Redis incr failed in LoginAttemptsService: ${err}`);
+      }
+    }
+
     const now = Date.now();
     this.failuresSinceSweep += 1;
-
     if (this.failuresSinceSweep >= 100) {
       this.sweepExpiredBuckets(now);
       this.failuresSinceSweep = 0;
     }
 
-    const key = this.identifierKey(identifier);
     const bucket = this.buckets.get(key) ?? {
       blockedUntil: 0,
       failures: [],
@@ -58,15 +139,24 @@ export class LoginAttemptsService {
     this.prune(bucket, now);
     bucket.failures.push(now);
 
-    if (bucket.failures.length >= RATE_LIMIT_POLICY.loginIdentifierFailures.limit) {
-      bucket.blockedUntil = now + RATE_LIMIT_POLICY.loginIdentifierFailures.ttl;
+    if (bucket.failures.length >= limit) {
+      bucket.blockedUntil = now + ttl;
     }
 
     this.buckets.set(key, bucket);
   }
 
-  clear(identifier: string): void {
-    this.buckets.delete(this.identifierKey(identifier));
+  async clear(identifier: string): Promise<void> {
+    const key = this.identifierKey(identifier);
+    if (this.redis?.status === 'ready') {
+      try {
+        await this.redis.del(this.failKey(key), this.blockKey(key));
+        return;
+      } catch (err) {
+        this.logger.warn(`Redis del failed in LoginAttemptsService: ${err}`);
+      }
+    }
+    this.buckets.delete(key);
   }
 
   private prune(bucket: FailedAttemptBucket, now: number): void {

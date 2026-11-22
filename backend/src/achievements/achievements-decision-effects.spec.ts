@@ -156,11 +156,24 @@ describe('AchievementsService - decision effects', () => {
         save: jest.fn(),
       };
       const query = (result: unknown) => ({
+        select: jest.fn().mockReturnThis(),
         session: jest.fn().mockReturnThis(),
         lean: jest.fn().mockReturnThis(),
         exec: jest.fn().mockResolvedValue(result),
       });
-      applicationModel.findById.mockReturnValue(query(current));
+      applicationModel.findById
+        .mockReturnValueOnce(
+          query({
+            ...current,
+            attachedAchievements: [{ criterionCode: 'GPA', reviewStatus: 'APPROVED' }],
+          }),
+        )
+        .mockReturnValue(
+          query({
+            ...current,
+            attachedAchievements: [{ criterionCode: 'GPA', reviewStatus: 'REJECTED' }],
+          }),
+        );
       evaluationCycleModel.findById.mockReturnValue({
         exec: jest.fn().mockResolvedValue({
           _id: 'cycle-1',
@@ -171,14 +184,13 @@ describe('AchievementsService - decision effects', () => {
           scoringRuleSetVersionId: 'version-1',
         }),
       });
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue(query([{ code: 'GPA', name: 'GPA' }])),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest
-          .fn()
-          .mockReturnValueOnce(query([{ criterionCode: 'GPA', reviewStatus: 'APPROVED' }]))
-          .mockReturnValue(query([{ criterionCode: 'GPA', reviewStatus: 'REJECTED' }])),
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue(
+          query({
+            _id: 'version-1',
+            criteria: [{ code: 'GPA', isMandatory: true, name: 'GPA' }],
+          }),
+        ),
       };
       await expect(
         service.updateApplicationStatus(

@@ -9,27 +9,23 @@ import {
   ProgramEnrollmentEntity,
 } from '../../enrollments/schemas/program-enrollment.schema';
 import { type FacultyDocument, FacultyEntity } from '../../programs/schemas/faculty.schema';
-import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
-import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
+  getProgramClasses,
+  type ProgramDocument,
+  ProgramEntity,
+} from '../../programs/schemas/program.schema';
+import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,
 } from '../../scoring/schemas/scoring-set.schema';
 import {
+  getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
 import type { ActiveCycleResponse, StudentApplicationResponse } from '../achievement.types';
 import { hasSubmittedSuccessfully as hasSubmittedSuccessfullyFor } from '../application-workflow';
-import { isApplicationAchievementsMigrated } from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -44,8 +40,6 @@ import { ApplicationLookupService } from './application-lookup.service';
 @Injectable()
 export class ApplicationViewService {
   constructor(
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
@@ -56,8 +50,6 @@ export class ApplicationViewService {
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly applicationLookups: ApplicationLookupService,
@@ -67,24 +59,15 @@ export class ApplicationViewService {
     application: Record<string, any>,
     options?: { user?: AuthUser },
   ): Promise<StudentApplicationResponse> {
-    let links: any[];
-    if (isApplicationAchievementsMigrated(application)) {
-      links = [...(application.attachedAchievements ?? [])].sort((a: any, b: any) => {
-        const c = String(a.criterionCode).localeCompare(String(b.criterionCode));
-        if (c !== 0) {
-          return c;
-        }
-        const da = new Date(a.createdAt ?? 0).getTime();
-        const db = new Date(b.createdAt ?? 0).getTime();
-        return da - db;
-      });
-    } else {
-      links = await this.applicationAchievementModel
-        .find({ applicationId: application._id })
-        .sort({ criterionCode: 1, createdAt: 1 })
-        .lean()
-        .exec();
-    }
+    const links = [...(application.attachedAchievements ?? [])].sort((a: any, b: any) => {
+      const c = String(a.criterionCode).localeCompare(String(b.criterionCode));
+      if (c !== 0) {
+        return c;
+      }
+      const da = new Date(a.createdAt ?? 0).getTime();
+      const db = new Date(b.createdAt ?? 0).getTime();
+      return da - db;
+    });
     const grouped = new Map<string, any[]>();
     for (const link of links) {
       const items = grouped.get(link.criterionCode) ?? [];
@@ -150,19 +133,13 @@ export class ApplicationViewService {
     }
 
     const criteria = cycle?.scoringRuleSetVersionId
-      ? await this.criterionModel
-          .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-          .select({
-            code: 1,
-            name: 1,
-            description: 1,
-            isMandatory: 1,
-            gpaConfig: 1,
-            creditConfig: 1,
-            professionalTrainingConfig: 1,
-          })
-          .lean()
-          .exec()
+      ? getVersionCriteria(
+          await this.ruleSetVersionModel
+            .findById(cycle.scoringRuleSetVersionId)
+            .select({ criteria: 1 })
+            .lean()
+            .exec(),
+        )
       : [];
     const criterionMap = new Map(criteria.map((c: any) => [c.code, c]));
 
@@ -232,56 +209,60 @@ export class ApplicationViewService {
       };
     }
 
-    const enrollment =
+    let enrollment: {
+      id: string;
+      classId: string | null;
+      class: { id: string; code: string; name: string } | null;
+    } | null = null;
+    if (
       application.enrollmentId ||
       application.status === 'APPROVED' ||
       application.status === 'CLASS_ASSIGNED' ||
       application.status === 'CONTINUED' ||
       application.status === 'COMPLETED'
-        ? ((
-            await this.programEnrollmentModel.aggregate<{
-              id: string;
-              classId: string | null;
-              class: { id: string; code: string; name: string } | null;
-            }>([
-              {
-                $match: application.enrollmentId
-                  ? { _id: application.enrollmentId }
-                  : {
-                      entryCycleId: application.evaluationCycleId,
-                      studentId: application.studentId,
-                    },
+    ) {
+      const enrollmentDoc = await this.programEnrollmentModel
+        .findOne(
+          application.enrollmentId
+            ? { _id: application.enrollmentId }
+            : {
+                entryCycleId: application.evaluationCycleId,
+                studentId: application.studentId,
               },
-              { $limit: 1 },
-              {
-                $lookup: {
-                  from: 'program_classes',
-                  localField: 'classId',
-                  foreignField: '_id',
-                  as: 'classes',
-                },
-              },
-              {
-                $project: {
-                  _id: 0,
-                  id: '$_id',
-                  classId: 1,
-                  class: {
-                    $cond: [
-                      { $gt: [{ $size: '$classes' }, 0] },
-                      {
-                        id: { $arrayElemAt: ['$classes._id', 0] },
-                        code: { $arrayElemAt: ['$classes.code', 0] },
-                        name: { $arrayElemAt: ['$classes.name', 0] },
-                      },
-                      null,
-                    ],
-                  },
-                },
-              },
-            ])
-          )[0] ?? null)
-        : null;
+        )
+        .select({ _id: 1, programId: 1, classId: 1 })
+        .lean()
+        .exec();
+      if (enrollmentDoc) {
+        let matchedClass: { id: string; code: string; name: string } | null = null;
+        if (enrollmentDoc.classId) {
+          let classProgram =
+            program && String(program._id) === String(enrollmentDoc.programId) ? program : null;
+          if (!classProgram && enrollmentDoc.programId) {
+            classProgram = await this.programModel
+              .findById(enrollmentDoc.programId)
+              .select({ classes: 1 })
+              .lean()
+              .exec();
+          }
+          const foundClass = getProgramClasses(classProgram).find(
+            (cls) => cls._id === enrollmentDoc.classId,
+          );
+          if (foundClass) {
+            matchedClass = {
+              id: foundClass._id,
+              code: foundClass.code,
+              name: foundClass.name,
+            };
+          }
+        }
+        enrollment = {
+          id: String(enrollmentDoc._id),
+          classId: enrollmentDoc.classId ?? null,
+          class: matchedClass,
+        };
+      }
+    }
     const attemptNumber = application.attemptNumber ?? 1;
     return {
       id: application._id,

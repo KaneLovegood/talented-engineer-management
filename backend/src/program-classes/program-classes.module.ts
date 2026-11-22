@@ -11,7 +11,6 @@ import {
   EvaluationCycleSchema,
 } from '../achievements/schemas/program-cycle.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
-import { StudentEntity, StudentSchema } from '../auth/schemas/student.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
   ProgramEnrollmentEntity,
@@ -22,7 +21,6 @@ import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema
 import { ProgramClassesController } from './program-classes.controller';
 import { ProgramClassesRepository } from './program-classes.repository';
 import { ProgramClassesService } from './program-classes.service';
-import { ProgramClassEntity, ProgramClassSchema } from './schemas/program-class.schema';
 import { StudentClassController } from './student-class.controller';
 import { StudentProfilesController } from './student-profiles.controller';
 
@@ -39,10 +37,8 @@ import { StudentProfilesController } from './student-profiles.controller';
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
-      { name: ProgramClassEntity.name, schema: ProgramClassSchema },
       { name: ProgramEnrollmentEntity.name, schema: ProgramEnrollmentSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
-      { name: StudentEntity.name, schema: StudentSchema },
     ]),
   ],
   providers: [ProgramClassesRepository, ProgramClassesService],

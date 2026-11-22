@@ -5,15 +5,13 @@ import { AppController } from '../app.controller';
 import { RolesService } from '../roles/roles.service';
 import { assertReviewRevisionMatch } from './lib/review-guards';
 import { ApplicationLockService } from './services/application-lock.service';
-import { ApplicationMaintenanceService } from './services/application-maintenance.service';
 import { ReviewDecisionService } from './services/review-decision.service';
 
 describe('Stage 5 — Production Readiness, Concurrency & Observability', () => {
-  describe('1. RBAC Dual-Write Failure & Transaction Abort Safety', () => {
+  describe('1. RBAC Transaction & Standalone Fallback Safety', () => {
     let rolesService: RolesService;
     let mockRoleModel: any;
     let mockPermissionModel: any;
-    let mockRolePermissionModel: any;
     let mockUserModel: any;
     let mockConnection: any;
     let mockSession: any;
@@ -25,10 +23,6 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       };
       mockPermissionModel = {
         find: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
-      };
-      mockRolePermissionModel = {
-        deleteMany: jest.fn(),
-        insertMany: jest.fn(),
       };
       mockUserModel = {
         countDocuments: jest.fn().mockResolvedValue(0),
@@ -44,21 +38,19 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       rolesService = new RolesService(
         mockRoleModel,
         mockPermissionModel,
-        mockRolePermissionModel,
         mockUserModel,
         mockConnection,
       );
     });
 
-    it('aborts transaction and does not commit partial writes when secondary write fails', async () => {
+    it('aborts transaction and closes session when embedded role save fails', async () => {
       const mockRole = {
         code: 'TEST_ROLE',
         name: 'Test Role',
         isSystem: false,
         permissionsConfigured: true,
-        permissionsMigratedAt: new Date(),
         permissions: [],
-        save: jest.fn().mockResolvedValue(true),
+        save: jest.fn().mockRejectedValue(new Error('Database write failure during role save')),
       };
 
       const findOneChain = {
@@ -67,28 +59,13 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       };
       mockRoleModel.findOne.mockReturnValue(findOneChain);
 
-      mockPermissionModel.find.mockReturnValue({
-        lean: jest.fn().mockResolvedValue([{ code: 'PERM_1', defaultScope: 'ALL' }]),
-      });
-
-      // Simulate primary embedded write succeeds, but secondary legacy write fails midway
-      mockRolePermissionModel.deleteMany.mockResolvedValue({ deletedCount: 0 });
-      mockRolePermissionModel.insertMany.mockRejectedValue(
-        new Error('Database write failure during dual-write legacy replication'),
-      );
-
-      // Wrap in withTransaction where failure causes transaction abort
-      mockSession.withTransaction.mockImplementation(async (cb: () => Promise<void>) => {
-        await cb();
-      });
-
       await expect(
         rolesService.updateRolePermissions(
           'TEST_ROLE',
           { permissions: [{ permissionCode: 'PERM_1', scope: 'ALL' }] },
           { id: 'admin-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as any,
         ),
-      ).rejects.toThrow('Database write failure during dual-write legacy replication');
+      ).rejects.toThrow('Database write failure during role save');
 
       expect(mockSession.endSession).toHaveBeenCalled();
     });
@@ -108,7 +85,6 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       const standaloneRolesService = new RolesService(
         mockRoleModel,
         mockPermissionModel,
-        mockRolePermissionModel,
         mockUserModel,
         standaloneConnection as any,
       );
@@ -118,7 +94,6 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         name: 'Test Role',
         isSystem: false,
         permissionsConfigured: true,
-        permissionsMigratedAt: new Date(),
         permissions: [],
         save: jest.fn().mockResolvedValue(true),
       };
@@ -128,13 +103,6 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         then: (resolve: any) => resolve(mockRole),
       };
       mockRoleModel.findOne.mockReturnValue(findOneChain);
-
-      mockPermissionModel.find.mockReturnValue({
-        lean: jest.fn().mockResolvedValue([{ code: 'PERM_1', defaultScope: 'ALL' }]),
-      });
-
-      mockRolePermissionModel.deleteMany.mockResolvedValue({ deletedCount: 0 });
-      mockRolePermissionModel.insertMany.mockResolvedValue([]);
 
       const result = await standaloneRolesService.updateRolePermissions(
         'TEST_ROLE',
@@ -147,138 +115,10 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
     });
   });
 
-  describe('2. Reconciliation Invariants & Authoritative Source Rules', () => {
-    let mockAppModel: any;
-    let mockAppAchievementModel: any;
-    let mockConnection: any;
-    let achievementsService: any;
-
-    beforeEach(() => {
-      mockAppModel = { find: jest.fn() };
-      mockAppAchievementModel = {
-        find: jest.fn(),
-        deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
-        insertMany: jest.fn().mockResolvedValue([]),
-      };
-      mockConnection = {
-        startSession: jest.fn().mockResolvedValue({
-          withTransaction: jest.fn().mockImplementation(async (cb: () => Promise<void>) => cb()),
-          endSession: jest.fn().mockResolvedValue(undefined),
-        }),
-      };
-
-      achievementsService = new ApplicationMaintenanceService(
-        mockAppModel as never,
-        mockAppAchievementModel as never,
-        mockConnection as never,
-      );
-    });
-
-    it('dryRun reports authoritativeSource: EMBEDDED_APPLICATION_SNAPSHOT without mutating records', async () => {
-      const mockApp = {
-        _id: 'app-submitted-1',
-        evaluationCycleId: 'cycle-1',
-        attachedAchievements: [
-          {
-            _id: 'att-1',
-            sourceAchievementId: 'ach-1',
-            criterionCode: 'RESEARCH',
-            reviewStatus: 'APPROVED',
-          },
-        ],
-        attachedAchievementsMigratedAt: new Date(),
-      };
-
-      mockAppModel.find.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([mockApp]),
-        }),
-      });
-
-      // Legacy has drifted review status
-      mockAppAchievementModel.find.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([
-            {
-              _id: 'att-1',
-              applicationId: 'app-submitted-1',
-              criterionCode: 'RESEARCH',
-              reviewStatus: 'PENDING',
-            },
-          ]),
-        }),
-      });
-
-      const result = await achievementsService.reconcileApplicationAttachedAchievements({
-        dryRun: true,
-      });
-
-      expect(result.authoritativeSource).toBe('EMBEDDED_APPLICATION_SNAPSHOT');
-      expect(result.driftedCount).toBe(1);
-      expect(result.repairedCount).toBe(0);
-      expect(mockAppAchievementModel.deleteMany).not.toHaveBeenCalled();
-      expect(mockAppAchievementModel.insertMany).not.toHaveBeenCalled();
-    });
-
-    it('enforces snapshot immutability by repairing legacy from embedded snapshot rather than mutating submitted snapshot', async () => {
-      const submittedSnapshot = {
-        _id: 'att-submitted',
-        sourceAchievementId: 'ach-source',
-        criterionCode: 'MATH',
-        achievementSnapshot: { title: 'Math Olympiad Gold' },
-        reviewStatus: 'APPROVED',
-        reviewerComment: 'Verified original certificate',
-        createdAt: new Date('2026-01-01'),
-      };
-
-      const mockApp = {
-        _id: 'app-immutable',
-        status: 'APPROVED',
-        attachedAchievements: [submittedSnapshot],
-        attachedAchievementsMigratedAt: new Date(),
-      };
-
-      mockAppModel.find.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([mockApp]),
-        }),
-      });
-
-      // Legacy is completely empty (e.g. partial failure or legacy desync)
-      mockAppAchievementModel.find.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([]),
-        }),
-      });
-
-      const result = await achievementsService.reconcileApplicationAttachedAchievements({
-        dryRun: false,
-      });
-
-      expect(result.repairedCount).toBe(1);
-      // Legacy was reconciled to match the submitted snapshot
-      expect(mockAppAchievementModel.deleteMany).toHaveBeenCalledWith(
-        { applicationId: 'app-immutable' },
-        expect.any(Object),
-      );
-      expect(mockAppAchievementModel.insertMany).toHaveBeenCalledWith(
-        [
-          expect.objectContaining({
-            _id: 'att-submitted',
-            applicationId: 'app-immutable',
-            criterionCode: 'MATH',
-            reviewStatus: 'APPROVED',
-          }),
-        ],
-        expect.any(Object),
-      );
-    });
-  });
-
-  describe('3. Concurrency Serialization & Optimistic Locking', () => {
+  describe('2. Concurrency Serialization & Optimistic Locking', () => {
     let mockAppModel: any;
     let mockCycleModel: any;
-    let mockCriterionModel: any;
+    let mockRuleSetVersionModel: any;
     let mockConnection: any;
     let achievementsService: any;
 
@@ -291,12 +131,12 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         findById: jest.fn(),
         updateOne: jest.fn(),
       };
-      mockCriterionModel = {
-        find: jest.fn().mockReturnValue({
-          session: jest.fn().mockReturnValue({
-            lean: jest.fn().mockReturnValue({
-              exec: jest.fn().mockResolvedValue([]),
-            }),
+      mockRuleSetVersionModel = {
+        findById: jest.fn().mockReturnValue({
+          select: jest.fn().mockReturnThis(),
+          session: jest.fn().mockReturnThis(),
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({ criteria: [] }),
           }),
         }),
       };
@@ -312,15 +152,8 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         .mockResolvedValue({ id: 'app-id', status: 'APPROVED' });
       achievementsService = {
         applicationModel: mockAppModel,
-        applicationAchievementModel: {
-          find: jest.fn().mockReturnValue({
-            session: jest.fn().mockReturnThis(),
-            lean: jest.fn().mockReturnThis(),
-            exec: jest.fn().mockResolvedValue([]),
-          }),
-        },
         evaluationCycleModel: mockCycleModel,
-        criterionModel: mockCriterionModel,
+        ruleSetVersionModel: mockRuleSetVersionModel,
         connection: mockConnection,
         canReviewProgram: jest.fn().mockResolvedValue(true),
         assertReviewCanProceed: jest.fn(),
@@ -328,7 +161,6 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
         getApplicationDetails,
       };
 
-      // Bind private lockCycleReview and public updateApplicationStatus
       achievementsService.lockCycleReview = (
         ApplicationLockService.prototype as any
       ).lockCycleReview.bind(achievementsService);
@@ -336,9 +168,8 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       const calculateCriterionScores = jest.fn().mockResolvedValue([]);
       achievementsService.reviewDecisions = new ReviewDecisionService(
         mockAppModel as never,
-        achievementsService.applicationAchievementModel as never,
         mockCycleModel as never,
-        mockCriterionModel as never,
+        mockRuleSetVersionModel as never,
         mockConnection as never,
         {} as never,
         { canReviewProgram: jest.fn().mockResolvedValue(true) } as never,
@@ -398,7 +229,6 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       });
       mockCycleModel.updateOne.mockResolvedValue({ matchedCount: 1 });
 
-      // Application was already confirmed (CLASS_ASSIGNED) concurrently by another reviewer
       const currentApp = {
         _id: 'app-concurrent',
         evaluationCycleId: 'cycle-1',
@@ -412,7 +242,6 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       };
       mockAppModel.findById.mockReturnValue(chainableQuery);
 
-      // Reviewer attempts to modify conclusion of already confirmed application
       await expect(
         achievementsService.updateApplicationStatus(
           { id: 'reviewer-2', roleCodes: ['REVIEWER'] } as any,
@@ -447,21 +276,19 @@ describe('Stage 5 — Production Readiness, Concurrency & Observability', () => 
       };
       mockAppModel.findById.mockReturnValue(chainableQuery);
 
-      // Calling updateApplicationStatus with identical status and reason
       const result = await achievementsService.updateApplicationStatus(
         { id: 'reviewer-1', roleCodes: ['REVIEWER'] } as any,
         'app-duplicate-req',
         { status: 'APPROVED', reason: 'Meets all criteria' },
       );
 
-      // Verify no update was dispatched and score was not recalculated
       expect(achievementsService.calculateCriterionScores).not.toHaveBeenCalled();
       expect(result).toBeDefined();
       expect(achievementsService.getApplicationDetails).toHaveBeenCalled();
     });
   });
 
-  describe('4. Observability & DB Health Reporting', () => {
+  describe('3. Observability & DB Health Reporting', () => {
     it('AppController.getHealth reports database: connected when connection.readyState is 1', () => {
       const mockConnectedConnection = { readyState: 1 } as any;
       const controller = new AppController(mockConnectedConnection);

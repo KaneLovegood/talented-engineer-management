@@ -3,7 +3,6 @@ import type { ClientSession, Model } from 'mongoose';
 
 import type { FacultyDocument } from '../../programs/schemas/faculty.schema';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
 import {
   PublicationScope,
   type ScoringRuleSetDocument,
@@ -21,7 +20,6 @@ export class CycleCriteriaScope {
     private readonly facultyModel: Model<FacultyDocument>,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
   ) {}
 
   /**
@@ -86,17 +84,10 @@ export class CycleCriteriaScope {
     if (!versions.length) {
       return [];
     }
-    const criterionCounts = await this.criterionModel.aggregate<{ _id: string; count: number }>([
-      { $match: { scoringRuleSetVersionId: { $in: versions.map((version) => version._id) } } },
-      { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
-    ]);
-    const criterionCountByVersionId = new Map(
-      criterionCounts.map((item) => [item._id, item.count]),
-    );
     const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
     return versions.flatMap((version) => {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
-      const criterionCount = criterionCountByVersionId.get(version._id) ?? 0;
+      const criterionCount = Array.isArray(version.criteria) ? version.criteria.length : 0;
       if (!ruleSet) {
         return [];
       }
@@ -162,10 +153,7 @@ export class CycleCriteriaScope {
         templateKind: ruleSet.templateKind ?? null,
       });
     }
-    const criterionCount = await this.criterionModel
-      .countDocuments({ scoringRuleSetVersionId: versionId })
-      .session(session ?? null)
-      .exec();
+    const criterionCount = Array.isArray(version.criteria) ? version.criteria.length : 0;
     if (criterionCount === 0) {
       throw new ConflictException({
         code: 'CYCLE_CRITERIA_EMPTY',

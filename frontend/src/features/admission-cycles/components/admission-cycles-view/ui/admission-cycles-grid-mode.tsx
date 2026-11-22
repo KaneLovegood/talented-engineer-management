@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 
 import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
-import { REVIEW_CYCLE_TYPE_LABELS } from '@/features/admission-cycles/types/admission-cycle.types';
+import { getReviewCycleTypeLabel } from '@/features/admission-cycles/types/admission-cycle.types';
 import { formatDateTime } from '@/lib/utils';
 
 import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
@@ -104,7 +104,7 @@ export function AdmissionCyclesGridMode({ vm }: AdmissionCyclesGridModeProps) {
                   <div className="flex items-center gap-1.5">
                     <Calendar className="size-3.5 shrink-0 opacity-70" />
                     <span className="truncate">
-                      {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type} • Đợt {cycle.roundNumber}{' '}
+                      {getReviewCycleTypeLabel(cycle.type)} • Đợt {cycle.roundNumber}{' '}
                       {isSupplementary ? '(Bổ sung)' : ''}
                     </span>
                   </div>

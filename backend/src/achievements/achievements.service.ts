@@ -2,14 +2,13 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
-import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, Connection, Model } from 'mongoose';
 
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
-import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { EnrollmentsService } from '../enrollments/enrollments.service';
 import {
@@ -18,12 +17,7 @@ import {
 } from '../enrollments/schemas/program-enrollment.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
-import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
-import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../scoring/schemas/scoring-criteria.schema';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,
@@ -60,22 +54,10 @@ import type {
 import { assertStudent } from './lib/achievement-utils';
 import { assertReviewCanProceed, assertReviewRevisionMatch } from './lib/review-guards';
 import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from './schemas/achievement-file.schema';
-import {
-  type AchievementHistoryDocument,
-  AchievementHistoryEntity,
-} from './schemas/achievement-history.schema';
-import {
   type AchievementTypeDocument,
   AchievementTypeEntity,
 } from './schemas/achievement-type.schema';
 import { type ApplicationDocument, ApplicationEntity } from './schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from './schemas/application-achievement.schema';
 import {
   type ApplicationStatusTransitionDocument,
   ApplicationStatusTransitionEntity,
@@ -94,10 +76,6 @@ import {
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from './schemas/student-achievement.schema';
-import {
-  type StudentSubmissionLockDocument,
-  StudentSubmissionLockEntity,
-} from './schemas/student-submission-lock.schema';
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
 import { AchievementEvidenceService } from './services/achievement-evidence.service';
@@ -110,7 +88,6 @@ import {
   type SubmissionLockOperation,
 } from './services/application-lock.service';
 import { ApplicationLookupService } from './services/application-lookup.service';
-import { ApplicationMaintenanceService } from './services/application-maintenance.service';
 import { ApplicationReapplyService } from './services/application-reapply.service';
 import { ApplicationSubmitService } from './services/application-submit.service';
 import { ApplicationTransitionHistoryService } from './services/application-transition-history.service';
@@ -161,17 +138,14 @@ export class AchievementsService implements OnModuleInit {
       this.configService,
       this.minioStorageService,
       this.fileModel,
-      this.achievementFileModel,
+      this.studentAchievementModel,
       this.applicationModel,
-      this.applicationAchievementModel,
     );
   }
 
   private get studentAchievements(): StudentAchievementService {
     return new StudentAchievementService(
       this.studentAchievementModel,
-      this.achievementFileModel,
-      this.applicationAchievementModel,
       this.applicationModel,
       this.fileModel,
       this.achievementTypeModel,
@@ -182,8 +156,6 @@ export class AchievementsService implements OnModuleInit {
   private get achievementWrites(): StudentAchievementWriteService {
     return new StudentAchievementWriteService(
       this.studentAchievementModel,
-      this.achievementFileModel,
-      this.achievementHistoryModel,
       this.fileModel,
       this.connection,
       this.attributesValidator,
@@ -193,7 +165,7 @@ export class AchievementsService implements OnModuleInit {
       this.fileStorage,
       new AchievementWarehouseService(
         this.studentAchievementModel,
-        this.studentSubmissionLockModel,
+        this.authUserModel,
         this.connection,
         this.studentAchievements,
       ),
@@ -206,9 +178,7 @@ export class AchievementsService implements OnModuleInit {
       this.connection,
       this.editPolicy,
       this.fileModel,
-      this.achievementFileModel,
       this.studentAchievementModel,
-      this.applicationAchievementModel,
       this.applicationModel,
       this.evaluationCycleModel,
       this.programModel,
@@ -220,7 +190,7 @@ export class AchievementsService implements OnModuleInit {
   }
 
   private get applicationLocks(): ApplicationLockService {
-    return new ApplicationLockService(this.studentSubmissionLockModel, this.evaluationCycleModel);
+    return new ApplicationLockService(this.authUserModel, this.evaluationCycleModel);
   }
 
   private get applicationLookups(): ApplicationLookupService {
@@ -229,21 +199,19 @@ export class AchievementsService implements OnModuleInit {
       this.applicationModel,
       this.programModel,
       this.programEnrollmentModel,
-      this.criterionModel,
+      this.ruleSetVersionModel,
       this.connection,
-      this.studentModel,
+      this.authUserModel,
     );
   }
 
   private get applicationViews(): ApplicationViewService {
     return new ApplicationViewService(
-      this.applicationAchievementModel,
       this.evaluationCycleModel,
       this.ruleSetVersionModel,
       this.ruleSetModel,
       this.programModel,
       this.facultyModel,
-      this.criterionModel,
       this.programEnrollmentModel,
       this.applicationLookups,
     );
@@ -254,13 +222,12 @@ export class AchievementsService implements OnModuleInit {
       this.applicationModel,
       this.evaluationCycleModel,
       this.programModel,
-      this.majorModel,
       this.facultyModel,
+      this.authUserModel,
       this.studentAchievementModel,
       this.achievementTypeModel,
       this.ruleSetModel,
       this.ruleSetVersionModel,
-      this.connection,
       this.applicationLookups,
       this.applicationViews,
     );
@@ -271,9 +238,8 @@ export class AchievementsService implements OnModuleInit {
       this.applicationModel,
       this.evaluationCycleModel,
       this.studentAchievementModel,
-      this.applicationAchievementModel,
-      this.achievementFileModel,
       this.fileModel,
+      this.authUserModel,
       this.connection,
       this.applicationLookups,
       this.applicationLocks,
@@ -282,30 +248,20 @@ export class AchievementsService implements OnModuleInit {
   }
 
   private get submissionLines(): SubmissionLinesService {
-    return new SubmissionLinesService(
-      this.studentAchievementModel,
-      this.achievementFileModel,
-      this.fileModel,
-      this.applicationAchievementModel,
-    );
+    return new SubmissionLinesService(this.studentAchievementModel, this.fileModel);
   }
 
   private get submissionValidation(): SubmissionValidationService {
-    return new SubmissionValidationService(this.achievementFileModel, this.fileModel);
+    return new SubmissionValidationService(this.studentAchievementModel, this.fileModel);
   }
 
   private get submissionContent(): SubmissionContentService {
-    return new SubmissionContentService(
-      this.applicationAchievementModel,
-      this.applicationModel,
-      this.applicationSubmissionModel,
-    );
+    return new SubmissionContentService(this.applicationModel, this.applicationSubmissionModel);
   }
 
   private get applicationSubmits(): ApplicationSubmitService {
     return new ApplicationSubmitService(
       this.applicationModel,
-      this.applicationAchievementModel,
       this.evaluationCycleModel,
       this.ruleSetVersionModel,
       this.connection,
@@ -322,7 +278,6 @@ export class AchievementsService implements OnModuleInit {
   private get applicationReapplies(): ApplicationReapplyService {
     return new ApplicationReapplyService(
       this.applicationModel,
-      this.applicationAchievementModel,
       this.connection,
       this.applicationLookups,
       this.applicationLocks,
@@ -335,18 +290,12 @@ export class AchievementsService implements OnModuleInit {
       this.evaluationCycleModel,
       this.applicationModel,
       this.programModel,
-      this.applicationAchievementModel,
-      this.criterionModel,
+      this.ruleSetVersionModel,
     );
   }
 
   private get reviewScoring(): ReviewScoringService {
-    return new ReviewScoringService(
-      this.ruleSetVersionModel,
-      this.criterionModel,
-      this.applicationModel,
-      this.applicationAchievementModel,
-    );
+    return new ReviewScoringService(this.ruleSetVersionModel, this.applicationModel);
   }
 
   private get transitionHistory(): ApplicationTransitionHistoryService {
@@ -370,19 +319,17 @@ export class AchievementsService implements OnModuleInit {
       this.evaluationCycleModel,
       this.programModel,
       this.facultyModel,
-      this.applicationAchievementModel,
       this.programEnrollmentModel,
-      this.criterionModel,
+      this.ruleSetVersionModel,
     );
   }
 
   private get reviewerApplications(): ReviewerApplicationsService {
     return new ReviewerApplicationsService(
       this.applicationModel,
-      this.applicationAchievementModel,
       this.evaluationCycleModel,
       this.authUserModel,
-      this.criterionModel,
+      this.ruleSetVersionModel,
       this.achievementTypeModel,
       this.reviewerScope,
       this.reviewerListQuery,
@@ -403,10 +350,8 @@ export class AchievementsService implements OnModuleInit {
   private get criteriaAppraisal(): CriteriaAppraisalService {
     return new CriteriaAppraisalService(
       this.applicationModel,
-      this.applicationAchievementModel,
       this.evaluationCycleModel,
       this.authUserModel,
-      this.criterionModel,
       this.achievementTypeModel,
       this.ruleSetVersionModel,
       this.reviewerScope,
@@ -419,7 +364,7 @@ export class AchievementsService implements OnModuleInit {
     return new ReviewScoreService(
       this.applicationModel,
       this.evaluationCycleModel,
-      this.criterionModel,
+      this.ruleSetVersionModel,
       this.connection,
       this.reviewerScope,
       this.reviewScoring,
@@ -430,7 +375,6 @@ export class AchievementsService implements OnModuleInit {
   private get reviewAchievements(): ReviewAchievementService {
     return new ReviewAchievementService(
       this.applicationModel,
-      this.applicationAchievementModel,
       this.evaluationCycleModel,
       this.connection,
       this.reviewerScope,
@@ -442,9 +386,8 @@ export class AchievementsService implements OnModuleInit {
   private get reviewDecisions(): ReviewDecisionService {
     return new ReviewDecisionService(
       this.applicationModel,
-      this.applicationAchievementModel,
       this.evaluationCycleModel,
-      this.criterionModel,
+      this.ruleSetVersionModel,
       this.connection,
       this.notificationsService,
       this.reviewerScope,
@@ -496,14 +439,6 @@ export class AchievementsService implements OnModuleInit {
     );
   }
 
-  private get maintenance(): ApplicationMaintenanceService {
-    return new ApplicationMaintenanceService(
-      this.applicationModel,
-      this.applicationAchievementModel,
-      this.connection,
-    );
-  }
-
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(AchievementTypeEntity.name)
@@ -512,26 +447,16 @@ export class AchievementsService implements OnModuleInit {
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
-    @InjectModel(AchievementHistoryEntity.name)
-    private readonly achievementHistoryModel: Model<AchievementHistoryDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(ApplicationSubmissionEntity.name)
     private readonly applicationSubmissionModel: Model<ApplicationSubmissionDocument>,
-    @InjectModel(StudentSubmissionLockEntity.name)
-    private readonly studentSubmissionLockModel: Model<StudentSubmissionLockDocument>,
     @InjectModel(ApplicationStatusTransitionEntity.name)
     private readonly applicationTransitionModel: Model<ApplicationStatusTransitionDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ScoringRuleSetEntity.name)
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
@@ -544,17 +469,12 @@ export class AchievementsService implements OnModuleInit {
     private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly notificationsService: NotificationsService,
     private readonly enrollmentsService: EnrollmentsService,
-    @Optional()
-    @InjectModel(StudentEntity.name)
-    private readonly studentModel?: Model<StudentDocument>,
   ) {
     this.uploadDirectory =
       this.configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -566,7 +486,6 @@ export class AchievementsService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     await mkdir(this.uploadDirectory, { recursive: true });
     await this.achievementTypes.seedDefaultTypes();
-    await this.maintenance.onModuleInit();
   }
 
   async listTypes(user: AuthUser): Promise<AchievementTypeResponse[]> {
@@ -1162,31 +1081,5 @@ export class AchievementsService implements OnModuleInit {
     session?: ClientSession,
   ): Promise<void> {
     return this.transitionHistory.createSystemAdminReviewAudit(user, input, session);
-  }
-
-  /**
-   * Reconciles embedded applications.attachedAchievements with legacy application_achievements collection.
-   * Delegates to ApplicationMaintenanceService (authoritative implementation).
-   */
-  async reconcileApplicationAttachedAchievements(
-    options: {
-      cycleId?: string;
-      dryRun?: boolean;
-      limit?: number;
-    } = { dryRun: true },
-  ): Promise<{
-    authoritativeSource: string;
-    totalApplicationsChecked: number;
-    inSyncCount: number;
-    driftedCount: number;
-    repairedCount: number;
-    discrepancies: Array<{
-      applicationId: string;
-      issue: string;
-      attachedCount: number;
-      legacyCount: number;
-    }>;
-  }> {
-    return this.maintenance.reconcileApplicationAttachedAchievements(options);
   }
 }

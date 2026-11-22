@@ -14,7 +14,6 @@ import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
-import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { CriterionTemplateController } from './criterion-template.controller';
 import { CriterionTemplateService } from './criterion-template.service';
@@ -22,20 +21,7 @@ import {
   CriterionTemplateEntity,
   CriterionTemplateSchema,
 } from './schemas/criterion-template.schema';
-import {
-  ScoringRuleSetCommentEntity,
-  ScoringRuleSetCommentSchema,
-} from './schemas/scoring-comment.schema';
-import {
-  EvaluationCriterionEntity,
-  EvaluationCriterionSchema,
-} from './schemas/scoring-criteria.schema';
-import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-set.schema';
-import {
-  ScoringRuleSetAccessRequestEntity,
-  ScoringRuleSetAccessRequestSchema,
-} from './schemas/scoring-set-access-request.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
@@ -53,19 +39,11 @@ import { ScoringSharingService } from './services/scoring-sharing.service';
     NotificationsModule,
     MongooseModule.forFeature([
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
-      {
-        name: ScoringRuleSetAccessRequestEntity.name,
-        schema: ScoringRuleSetAccessRequestSchema,
-      },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
-      { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: CriterionTemplateEntity.name, schema: CriterionTemplateSchema },
-      { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
-      { name: ScoringRuleSetCommentEntity.name, schema: ScoringRuleSetCommentSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
-      { name: MajorEntity.name, schema: MajorSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: ApplicationEntity.name, schema: ApplicationSchema },
       { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },

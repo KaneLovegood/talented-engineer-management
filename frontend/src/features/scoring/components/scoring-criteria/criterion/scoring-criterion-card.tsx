@@ -32,11 +32,13 @@ import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/crit
 import { formatMatrixAxisLabel } from '@/features/scoring/utils/format-matrix-axis';
 
 const FIELD_TYPE_LABELS: Record<string, string> = {
+  boolean: 'Đúng / Sai',
+  date: 'Ngày tháng',
+  file: 'Tệp minh chứng',
+  number: 'Kiểu số',
+  select: 'Danh sách chọn',
   text: 'Văn bản ngắn',
   textarea: 'Văn bản dài',
-  number: 'Kiểu số',
-  date: 'Ngày tháng',
-  select: 'Danh sách chọn',
 };
 
 const getMethodLabel = (method: ScoringMethod): string => {

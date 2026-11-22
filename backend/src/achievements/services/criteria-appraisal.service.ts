@@ -7,10 +7,7 @@ import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
-import {
+  getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
@@ -19,15 +16,7 @@ import {
   type AchievementTypeDocument,
   AchievementTypeEntity,
 } from '../schemas/achievement-type.schema';
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-  isApplicationAchievementsMigrated,
-} from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -49,14 +38,10 @@ export class CriteriaAppraisalService {
   constructor(
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(AchievementTypeEntity.name)
     private readonly achievementTypeModel: Model<AchievementTypeDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
@@ -89,11 +74,12 @@ export class CriteriaAppraisalService {
 
     let criteria: any[] = [];
     if (cycle.scoringRuleSetVersionId) {
-      criteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-        .sort({ code: 1 })
+      const version = await this.ruleSetVersionModel
+        .findById(cycle.scoringRuleSetVersionId)
+        .select({ criteria: 1 })
         .lean()
         .exec();
+      criteria = getVersionCriteria(version).sort((a, b) => a.code.localeCompare(b.code));
     }
 
     // Chế độ phân trang server-side cho bảng thẩm định: frontend gửi
@@ -160,25 +146,13 @@ export class CriteriaAppraisalService {
     const studentMap = new Map(students.map((s) => [s._id.toString(), s]));
 
     const allAchievements: any[] = [];
-    const unmigratedAppIds: string[] = [];
     for (const a of applications) {
-      if (isApplicationAchievementsMigrated(a)) {
-        for (const item of (a as any).attachedAchievements ?? []) {
-          allAchievements.push({
-            ...((item as any).toObject ? (item as any).toObject() : item),
-            applicationId: (a as any)._id,
-          });
-        }
-      } else {
-        unmigratedAppIds.push((a as any)._id);
+      for (const item of (a as any).attachedAchievements ?? []) {
+        allAchievements.push({
+          ...((item as any).toObject ? (item as any).toObject() : item),
+          applicationId: (a as any)._id,
+        });
       }
-    }
-    if (unmigratedAppIds.length > 0) {
-      const legacyItems = await this.applicationAchievementModel
-        .find({ applicationId: { $in: unmigratedAppIds } })
-        .lean()
-        .exec();
-      allAchievements.push(...legacyItems);
     }
 
     const achTypeIds = allAchievements

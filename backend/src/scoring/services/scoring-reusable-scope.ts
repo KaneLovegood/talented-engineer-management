@@ -7,12 +7,14 @@ import {
 import type { Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
-import type { FacultyDocument } from '../../programs/schemas/faculty.schema';
-import type { MajorDocument } from '../../programs/schemas/major.schema';
+import { type FacultyDocument, flattenFacultyMajors } from '../../programs/schemas/faculty.schema';
 import type { CreateRuleSetDto } from '../dto/create-rule-set.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
 import { PublicationScope, type ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
-import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
+import type {
+  EmbeddedEvaluationCriterion,
+  ScoringRuleSetVersionDocument,
+  VersionCriterionRecord,
+} from '../schemas/scoring-set-version.schema';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 
@@ -21,9 +23,7 @@ export class ScoringReusableScope {
   constructor(
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly facultyModel: Model<FacultyDocument>,
-    private readonly majorModel: Model<MajorDocument>,
     private readonly access: ScoringAccess,
     private readonly accessScope: ScoringAccessScope,
   ) {}
@@ -97,13 +97,21 @@ export class ScoringReusableScope {
     return source;
   }
 
-  async requireOwnedCriterion(user: AuthUser, id: string): Promise<EvaluationCriterionDocument> {
-    const criterion = await this.criterionModel.findById(id).exec();
-    if (!criterion) {
+  async requireOwnedCriterion(user: AuthUser, id: string): Promise<VersionCriterionRecord> {
+    const version = await this.versionModel.findOne({ 'criteria._id': id }).exec();
+    const criterion = version?.criteria?.find((item) => item._id === id);
+    if (!version || !criterion) {
       throw new NotFoundException('Không tìm thấy tiêu chí.');
     }
-    await this.accessScope.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
-    return criterion;
+    await this.accessScope.requireOwnedVersion(user, version._id);
+    const plainCriterion =
+      typeof (criterion as { toObject?: () => unknown }).toObject === 'function'
+        ? (criterion as unknown as { toObject: () => EmbeddedEvaluationCriterion }).toObject()
+        : criterion;
+    return {
+      ...plainCriterion,
+      scoringRuleSetVersionId: version._id,
+    };
   }
 
   criterionDefinitionScopeFilter(user: AuthUser): Record<string, unknown> {
@@ -127,11 +135,11 @@ export class ScoringReusableScope {
     majorCode?: string;
   }> {
     const publicationScope = dto.publicationScope ?? PublicationScope.DEPARTMENT;
-    const [userScope, faculties, majors] = await Promise.all([
+    const [userScope, faculties] = await Promise.all([
       this.accessScope.getUserOrganizationScope(user),
       this.facultyModel.find({ isActive: true }).lean().exec(),
-      this.majorModel.find({ isActive: true }).lean().exec(),
     ]);
+    const majors = flattenFacultyMajors(faculties).filter((item) => item.isActive);
     const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const requestedDepartment = dto.managingDepartment?.trim();
     let faculty = requestedDepartment

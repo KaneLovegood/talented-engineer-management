@@ -6,10 +6,36 @@ import { AchievementEvidenceService } from './achievement-evidence.service';
 const student = { id: 'student', roleCodes: ['STUDENT'] } as AuthUser;
 
 describe('shared evidence unlink', () => {
-  const original = { _id: 'original-link', achievementId: 'original', fileId: 'file' };
-  const declaration = { _id: 'declaration-link', achievementId: 'declaration', fileId: 'file' };
+  const original = {
+    _id: 'original',
+    studentId: 'student',
+    files: [
+      {
+        _id: 'original-link',
+        fileId: 'file',
+        documentType: 'EVIDENCE',
+        slot: 0,
+        verificationStatus: 'PENDING',
+        deletedAt: null,
+      },
+    ],
+  };
+  const declaration = {
+    _id: 'declaration',
+    studentId: 'student',
+    files: [
+      {
+        _id: 'declaration-link',
+        fileId: 'file',
+        documentType: 'EVIDENCE',
+        slot: 0,
+        verificationStatus: 'PENDING',
+        deletedAt: null,
+      },
+    ],
+  };
   let service: AchievementEvidenceService;
-  let links: any;
+  let achievements: any;
   let policy: any;
   let storage: any;
   let writable: any;
@@ -21,13 +47,15 @@ describe('shared evidence unlink', () => {
       withTransaction: async (work: () => Promise<void>) => work(),
       endSession: jest.fn(),
     };
-    links = {
+    achievements = {
       find: jest.fn((query) => ({
         limit: () => ({
-          exec: async () => (query.achievementId ? [declaration] : [original, declaration]),
+          lean: () => ({
+            exec: async () => (query._id ? [declaration] : [original, declaration]),
+          }),
         }),
       })),
-      findOne: jest.fn(() => ({ exec: async () => original })),
+      findOne: jest.fn(() => ({ lean: () => ({ exec: async () => original }) })),
       updateOne: jest.fn(),
     };
     policy = { assertAchievementEditable: jest.fn() };
@@ -35,7 +63,7 @@ describe('shared evidence unlink', () => {
     writable = { assertAchievementLinkedApplicationsWritable: jest.fn() };
     locks = { lockStudentSubmission: jest.fn() };
     Object.assign(service, {
-      achievementFileModel: links,
+      studentAchievementModel: achievements,
       editPolicy: policy,
       fileStorage: storage,
       studentAchievements: writable,
@@ -46,31 +74,33 @@ describe('shared evidence unlink', () => {
 
   it('requires an achievement context when a file has several live links', async () => {
     await expect(service.deleteEvidence(student, 'file')).rejects.toThrow(ConflictException);
-    expect(links.updateOne).not.toHaveBeenCalled();
+    expect(achievements.updateOne).not.toHaveBeenCalled();
     expect(storage.removeUnreferencedFile).not.toHaveBeenCalled();
   });
 
   it('unlinks only the selected owned declaration and preserves shared storage', async () => {
     await service.deleteEvidence(student, 'file', 'declaration');
-    expect(links.find).toHaveBeenCalledWith({
-      fileId: 'file',
-      achievementId: 'declaration',
-      deletedAt: null,
+    expect(achievements.find).toHaveBeenCalledWith({
+      _id: 'declaration',
+      files: { $elemMatch: { fileId: 'file', deletedAt: null } },
     });
     expect(policy.assertAchievementEditable).toHaveBeenCalledWith('declaration', 'student');
     expect(writable.assertAchievementLinkedApplicationsWritable).toHaveBeenCalledWith(
       'declaration',
       expect.anything(),
     );
-    expect(links.updateOne).toHaveBeenCalledWith(
-      { _id: 'declaration-link', deletedAt: null },
-      { $set: { deletedAt: expect.any(Date) } },
+    expect(achievements.updateOne).toHaveBeenCalledWith(
+      {
+        _id: 'declaration',
+        files: { $elemMatch: { _id: 'declaration-link', deletedAt: null } },
+      },
+      { $set: { 'files.$.deletedAt': expect.any(Date) } },
       expect.anything(),
     );
     expect(storage.removeUnreferencedFile).toHaveBeenCalledWith('file');
     expect(locks.lockStudentSubmission).toHaveBeenCalledTimes(2);
     expect(locks.lockStudentSubmission.mock.invocationCallOrder[0]).toBeLessThan(
-      links.updateOne.mock.invocationCallOrder[0],
+      achievements.updateOne.mock.invocationCallOrder[0],
     );
     expect(locks.lockStudentSubmission.mock.invocationCallOrder[1]).toBeLessThan(
       storage.removeUnreferencedFile.mock.invocationCallOrder[0],
@@ -82,44 +112,42 @@ describe('shared evidence unlink', () => {
     await expect(service.deleteEvidence(student, 'file', 'declaration')).rejects.toThrow(
       NotFoundException,
     );
-    expect(links.updateOne).not.toHaveBeenCalled();
+    expect(achievements.updateOne).not.toHaveBeenCalled();
   });
 
   it('keeps legacy unlink working when there is exactly one live link', async () => {
-    links.find.mockReturnValue({ limit: () => ({ exec: async () => [original] }) });
+    achievements.find.mockReturnValue({
+      limit: () => ({ lean: () => ({ exec: async () => [original] }) }),
+    });
     await service.deleteEvidence(student, 'file');
-    expect(links.updateOne).toHaveBeenCalledWith(
-      { _id: 'original-link', deletedAt: null },
-      expect.anything(),
+    expect(achievements.updateOne).toHaveBeenCalledWith(
+      {
+        _id: 'original',
+        files: { $elemMatch: { _id: 'original-link', deletedAt: null } },
+      },
+      { $set: { 'files.$.deletedAt': expect.any(Date) } },
       expect.anything(),
     );
   });
 
-  it('authorizes a reviewer through a reused file in a legacy application snapshot', async () => {
+  it('authorizes a reviewer through a reused file in an application snapshot', async () => {
     const chain = (value: unknown) => ({
       select: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue(value),
     });
-    const legacyApplications = {
-      find: jest.fn((query) =>
-        chain(
-          query.$or.some(
-            (clause: Record<string, unknown>) =>
-              clause['achievementSnapshot.files.fileId'] === 'file',
-          )
-            ? [{ applicationId: 'app' }]
-            : [],
-        ),
-      ),
-    };
-    links.findOne.mockReturnValue(chain(original));
+    achievements.findOne.mockReturnValue(chain(original));
     Object.assign(service, {
-      studentAchievementModel: { findById: () => chain({ _id: 'original', studentId: 'student' }) },
-      applicationAchievementModel: legacyApplications,
       applicationModel: {
         find: jest.fn((query) =>
-          chain(query._id?.$in?.includes('app') ? [{ evaluationCycleId: 'cycle' }] : []),
+          chain(
+            query.$or?.some(
+              (clause: Record<string, unknown>) =>
+                clause['attachedAchievements.achievementSnapshot.files.fileId'] === 'file',
+            )
+              ? [{ evaluationCycleId: 'cycle' }]
+              : [],
+          ),
         ),
       },
       evaluationCycleModel: {

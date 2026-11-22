@@ -4,6 +4,9 @@ import { Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { AiAssistantPanel } from '@/features/ai-assistant/components/ai-assistant-panel';
+import { AssistantRobotIcon } from '@/features/ai-assistant/components/assistant-robot-icon';
+import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
@@ -14,10 +17,13 @@ import { ChatThread } from './chat-thread';
 
 export function ChatPanel() {
   const peer = useChatStore((state) => state.peer);
-  const [tab, setTab] = useState<'inbox' | 'contacts'>('inbox');
+  const [tab, setTab] = useState<'inbox' | 'contacts' | 'ai'>('inbox');
   const [search, setSearch] = useState('');
   const [isAddingContact, setIsAddingContact] = useState(false);
   const user = useAuthSessionStore((state) => state.user);
+  const { config: systemConfig } = useSystemConfig();
+  const isAiEnabled = systemConfig?.assistantConfig?.enabled !== false;
+  const activeTab = !isAiEnabled && tab === 'ai' ? 'inbox' : tab;
   const inbox = useConversations();
   const unreadTotal = (inbox.data ?? []).reduce((sum, item) => sum + item.unreadCount, 0);
 
@@ -30,7 +36,8 @@ export function ChatPanel() {
   const matches = (name: string, email: string) =>
     `${name} ${email}`.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'));
 
-  const badgeClassName = tab === 'inbox' ? 'bg-white/25 text-current' : 'bg-accent text-white';
+  const badgeClassName =
+    activeTab === 'inbox' ? 'bg-white/25 text-current' : 'bg-accent text-white';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -42,13 +49,13 @@ export function ChatPanel() {
         >
           <Button
             size="sm"
-            variant={tab === 'inbox' ? 'default' : 'ghost'}
+            variant={activeTab === 'inbox' ? 'default' : 'ghost'}
             onClick={() => {
               setTab('inbox');
               setIsAddingContact(false);
             }}
-            className="flex-1 rounded-full"
-            aria-pressed={tab === 'inbox'}
+            className="flex-1 rounded-full px-2 text-xs"
+            aria-pressed={activeTab === 'inbox'}
           >
             <span>Hội thoại</span>
             {unreadTotal > 0 && (
@@ -62,37 +69,56 @@ export function ChatPanel() {
           </Button>
           <Button
             size="sm"
-            variant={tab === 'contacts' ? 'default' : 'ghost'}
+            variant={activeTab === 'contacts' ? 'default' : 'ghost'}
             onClick={() => setTab('contacts')}
-            className="flex-1 rounded-full"
-            aria-pressed={tab === 'contacts'}
+            className="flex-1 rounded-full px-2 text-xs"
+            aria-pressed={activeTab === 'contacts'}
           >
             Liên hệ
           </Button>
-        </div>
-
-        <div className="border-line bg-surface focus-within:border-primary focus-within:ring-primary/20 flex items-center gap-2 rounded-full border px-3 focus-within:ring-2">
-          <Search className="text-fg-subtle size-4 shrink-0" />
-          <input
-            aria-label="Tìm người nhắn tin"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={tab === 'inbox' ? 'Tìm cuộc trò chuyện...' : 'Tìm theo tên hoặc email...'}
-            className="text-fg h-9 min-w-0 flex-1 bg-transparent text-xs outline-none"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Xóa tìm kiếm"
-              className="text-fg-subtle hover:text-fg focus-visible:ring-accent flex size-6 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2"
+          {isAiEnabled && (
+            <Button
+              size="sm"
+              variant={activeTab === 'ai' ? 'default' : 'ghost'}
+              onClick={() => {
+                setTab('ai');
+                setIsAddingContact(false);
+              }}
+              className="flex-1 gap-1 rounded-full px-2 text-xs"
+              aria-pressed={activeTab === 'ai'}
             >
-              <X className="size-3.5" />
-            </button>
+              <AssistantRobotIcon className="size-3.5 shrink-0" />
+              <span>Trợ lý AI</span>
+            </Button>
           )}
         </div>
 
-        {tab === 'contacts' && (
+        {activeTab !== 'ai' && (
+          <div className="border-line bg-surface focus-within:border-primary focus-within:ring-primary/20 flex items-center gap-2 rounded-full border px-3 focus-within:ring-2">
+            <Search className="text-fg-subtle size-4 shrink-0" />
+            <input
+              aria-label="Tìm người nhắn tin"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={
+                activeTab === 'inbox' ? 'Tìm cuộc trò chuyện...' : 'Tìm theo tên hoặc email...'
+              }
+              className="text-fg h-9 min-w-0 flex-1 bg-transparent text-xs outline-none"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Xóa tìm kiếm"
+                className="text-fg-subtle hover:text-fg focus-visible:ring-accent flex size-6 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'contacts' && (
           <button
             type="button"
             onClick={() => setIsAddingContact((prev) => !prev)}
@@ -105,7 +131,9 @@ export function ChatPanel() {
         )}
       </div>
 
-      {tab === 'contacts' ? (
+      {activeTab === 'ai' ? (
+        <AiAssistantPanel embedded />
+      ) : activeTab === 'contacts' ? (
         <ChatContactsTab
           isAdding={isAddingContact}
           onCloseAdding={() => setIsAddingContact(false)}

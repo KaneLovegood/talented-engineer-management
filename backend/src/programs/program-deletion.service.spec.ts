@@ -21,7 +21,7 @@ function query(result: unknown) {
 }
 
 describe('ProgramDeletionService deletion', () => {
-  it('cascades deletable cycles, applications, and empty classes in the Program transaction', async () => {
+  it('cascades deletable cycles, applications, and enrollments in the Program transaction', async () => {
     const programId = '01991f90-5f6b-7000-8000-000000000001';
     const cycleId = '01991f90-5f6b-7000-8000-000000000002';
     const applicationId = '01991f90-5f6b-7000-8000-000000000003';
@@ -40,14 +40,9 @@ describe('ProgramDeletionService deletion', () => {
       deleteMany: jest.fn().mockResolvedValue(undefined),
       find: jest.fn().mockReturnValue(query([{ _id: applicationId, paperFormFileId: null }])),
     };
-    const classModel = { deleteMany: jest.fn().mockResolvedValue(undefined) };
-    const applicationAchievementModel = { deleteMany: jest.fn().mockResolvedValue(undefined) };
     const enrollmentModel = {
-      countDocuments: jest.fn().mockReturnValue(query(0)),
       deleteMany: jest.fn().mockResolvedValue(undefined),
-      find: jest.fn().mockReturnValue({ distinct: jest.fn().mockReturnValue(query([])) }),
     };
-    const progressionHistoryModel = { deleteMany: jest.fn().mockResolvedValue(undefined) };
     const repository = new ProgramDeletionService(
       { startSession: jest.fn().mockResolvedValue(session) } as never,
       auditModel as never,
@@ -55,10 +50,7 @@ describe('ProgramDeletionService deletion', () => {
       programModel as never,
       cycleModel as never,
       applicationModel as never,
-      classModel as never,
-      applicationAchievementModel as never,
       enrollmentModel as never,
-      progressionHistoryModel as never,
     );
 
     await repository.deleteProgram(programId, {
@@ -71,16 +63,12 @@ describe('ProgramDeletionService deletion', () => {
       { $pull: { programIds: programId } },
       { session },
     );
-    expect(applicationAchievementModel.deleteMany).toHaveBeenCalledWith(
-      { applicationId: { $in: [applicationId] } },
-      { session },
-    );
     expect(applicationModel.deleteMany).toHaveBeenCalledWith(
       { evaluationCycleId: { $in: [cycleId] } },
       { session },
     );
+    expect(enrollmentModel.deleteMany).toHaveBeenCalledWith({ programId }, { session });
     expect(cycleModel.deleteMany).toHaveBeenCalledWith({ _id: { $in: [cycleId] } }, { session });
-    expect(classModel.deleteMany).toHaveBeenCalledWith({ programId }, { session });
     expect(programModel.findByIdAndDelete).toHaveBeenCalledWith(programId, { session });
     expect(auditModel.create).toHaveBeenCalledWith(
       expect.arrayContaining([
@@ -125,12 +113,6 @@ describe('ProgramDeletionService deletion', () => {
         find: jest.fn().mockReturnValue(query([])),
       },
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
-      { deleteMany: jest.fn().mockResolvedValue(undefined) },
-      {
-        find: jest.fn().mockReturnValue({ distinct: jest.fn().mockReturnValue(query([])) }),
-        deleteMany: jest.fn(),
-      },
-      { deleteMany: jest.fn() },
     );
 
     await repository.deleteProgram(programId, {
@@ -140,44 +122,55 @@ describe('ProgramDeletionService deletion', () => {
     expect(programModel.findByIdAndDelete).toHaveBeenCalled();
   });
 
-  it('deletes enrollments with the Program', async () => {
+  it('counts embedded classes and embedded progression history in getDeletionImpact', async () => {
     const programId = '01991f90-5f6b-7000-8000-000000000001';
-    const session = {
-      endSession: jest.fn(),
-      withTransaction: jest.fn(async (work: () => Promise<void>) => work()),
+    const cycleModel = {
+      find: jest.fn().mockReturnValue(
+        query([
+          {
+            _id: 'cycle-1',
+            applicationEndAt: new Date('2020-01-01T00:00:00.000Z'),
+            scoringRuleSetVersionId: 'ver-1',
+            status: 'ENDED',
+          },
+        ]),
+      ),
     };
-    const programModel = { findByIdAndDelete: jest.fn().mockResolvedValue(undefined) };
-    const Repository = ProgramDeletionService as unknown as new (
-      ...args: unknown[]
-    ) => ProgramDeletionService;
-    const repository = new Repository(
-      { startSession: jest.fn().mockResolvedValue(session) },
-      { create: jest.fn().mockResolvedValue(undefined) },
-      { updateMany: jest.fn().mockResolvedValue(undefined) },
-      programModel,
-      {
-        deleteMany: jest.fn().mockResolvedValue(undefined),
-        find: jest.fn().mockReturnValue(query([])),
-      },
-      {
-        deleteMany: jest.fn().mockResolvedValue(undefined),
-        find: jest.fn().mockReturnValue(query([])),
-      },
-      { deleteMany: jest.fn().mockResolvedValue(undefined) },
-      { deleteMany: jest.fn().mockResolvedValue(undefined) },
-      {
-        find: jest
-          .fn()
-          .mockReturnValue({ distinct: jest.fn().mockReturnValue(query(['enrollment-1'])) }),
-        deleteMany: jest.fn(),
-      },
-      { deleteMany: jest.fn() },
+    const applicationModel = { countDocuments: jest.fn().mockResolvedValue(4) };
+    const enrollmentModel = {
+      find: jest.fn().mockReturnValue(
+        query([
+          { _id: 'enr-1', progressionHistory: [{ _id: 'p1' }, { _id: 'p2' }] },
+          { _id: 'enr-2', progressionHistory: [] },
+        ]),
+      ),
+    };
+    const service = new ProgramDeletionService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      cycleModel as never,
+      applicationModel as never,
+      enrollmentModel as never,
     );
 
-    await repository.deleteProgram(programId, {
-      id: 'major-head-1',
-      roleCodes: ['MAJOR_HEAD'],
-    } as never);
-    expect(programModel.findByIdAndDelete).toHaveBeenCalled();
+    await expect(
+      service.getDeletionImpact({
+        _id: programId,
+        classes: [
+          { _id: 'c1', capacity: 25, code: 'A', name: 'A' },
+          { _id: 'c2', capacity: 30, code: 'B', name: 'B' },
+        ],
+        code: 'SE_K18',
+        name: 'SE K18',
+        status: 'INACTIVE',
+      } as never),
+    ).resolves.toMatchObject({
+      applicationCount: 4,
+      classCount: 2,
+      enrollmentCount: 2,
+      progressionHistoryCount: 2,
+    });
   });
 });

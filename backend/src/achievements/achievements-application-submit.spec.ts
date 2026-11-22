@@ -222,11 +222,10 @@ describe('AchievementsService - application submission', () => {
         session: jest.fn().mockReturnThis(),
         sort: jest.fn().mockReturnThis(),
       });
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue(makeChain([])),
+      (service as any).ruleSetVersionModel = {
+        findById: jest
+          .fn()
+          .mockReturnValue(makeChain({ _id: 'version-1', criteria: [mandatoryCriterion] })),
       };
       (service as any).studentAchievementModel = {
         find: jest.fn().mockReturnValue(makeChain([])),
@@ -248,8 +247,10 @@ describe('AchievementsService - application submission', () => {
         session: jest.fn().mockReturnThis(),
         sort: jest.fn().mockReturnThis(),
       });
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
+      (service as any).ruleSetVersionModel = {
+        findById: jest
+          .fn()
+          .mockReturnValue(makeChain({ _id: 'version-1', criteria: [mandatoryCriterion] })),
       };
 
       await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
@@ -261,27 +262,26 @@ describe('AchievementsService - application submission', () => {
 
     it('rejects submission if required declaration attribute is missing', async () => {
       applicationModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockApp),
-        session: jest.fn().mockReturnThis(),
-        sort: jest.fn().mockReturnThis(),
-      });
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
-      };
-      (service as any).ruleSetVersionModel = {
-        findById: jest
-          .fn()
-          .mockReturnValue(makeChain({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' })),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue(
-          makeChain([
+        exec: jest.fn().mockResolvedValue({
+          ...mockApp,
+          attachedAchievements: [
             {
               criterionCode: 'GPA',
               sourceAchievementId: 'ach-1',
               achievementSnapshot: { attributes: {} },
             },
-          ]),
+          ],
+        }),
+        session: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+      });
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue(
+          makeChain({
+            _id: 'version-1',
+            criteria: [mandatoryCriterion],
+            scoringPolicy: 'SUBMITTED_ONLY',
+          }),
         ),
       };
       (service as any).studentAchievementModel = {
@@ -311,36 +311,36 @@ describe('AchievementsService - application submission', () => {
 
     it('rejects submission if declaration has no valid evidence file owned by student', async () => {
       applicationModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockApp),
-        session: jest.fn().mockReturnThis(),
-        sort: jest.fn().mockReturnThis(),
-      });
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
-      };
-      (service as any).ruleSetVersionModel = {
-        findById: jest
-          .fn()
-          .mockReturnValue(makeChain({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' })),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue(
-          makeChain([
+        exec: jest.fn().mockResolvedValue({
+          ...mockApp,
+          attachedAchievements: [
             {
               criterionCode: 'GPA',
               sourceAchievementId: 'ach-1',
               achievementSnapshot: { attributes: { gpa: 3.5 } },
             },
-          ]),
+          ],
+        }),
+        session: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+      });
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue(
+          makeChain({
+            _id: 'version-1',
+            criteria: [mandatoryCriterion],
+            scoringPolicy: 'SUBMITTED_ONLY',
+          }),
         ),
       };
       (service as any).studentAchievementModel = {
-        find: jest.fn().mockReturnValue(makeChain([])),
+        find: jest.fn().mockReturnValue(makeChain([{ _id: 'ach-1', files: [] }])),
         findOne: jest.fn().mockReturnValue(
           makeChain({
             _id: 'ach-1',
             achievementTypeId: 'type-gpa',
             attributes: { gpa: 3.5 },
+            files: [],
             issuedDate: '2024-01-01',
             issuer: 'IUH',
             level: null,
@@ -350,9 +350,6 @@ describe('AchievementsService - application submission', () => {
             title: 'Bảng điểm',
           }),
         ),
-      };
-      (service as any).achievementFileModel = {
-        find: jest.fn().mockReturnValue(makeChain([])),
       };
 
       await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
@@ -364,36 +361,46 @@ describe('AchievementsService - application submission', () => {
 
     it('rejects submission if declaration matches no scoring rule when policy is SUBMITTED_ONLY', async () => {
       applicationModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockApp),
-        session: jest.fn().mockReturnThis(),
-        sort: jest.fn().mockReturnThis(),
-      });
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
-      };
-      (service as any).ruleSetVersionModel = {
-        findById: jest
-          .fn()
-          .mockReturnValue(makeChain({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' })),
-      };
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue(
-          makeChain([
+        exec: jest.fn().mockResolvedValue({
+          ...mockApp,
+          attachedAchievements: [
             {
               criterionCode: 'GPA',
               sourceAchievementId: 'ach-1',
               achievementSnapshot: { attributes: { gpa: 1.0 } },
             },
-          ]),
+          ],
+        }),
+        session: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+      });
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue(
+          makeChain({
+            _id: 'version-1',
+            criteria: [mandatoryCriterion],
+            scoringPolicy: 'SUBMITTED_ONLY',
+          }),
         ),
       };
+      const embeddedFiles = [
+        {
+          _id: 'af-1',
+          fileId: 'file-1',
+          documentType: 'EVIDENCE',
+          slot: 0,
+          verificationStatus: 'PENDING',
+          deletedAt: null,
+        },
+      ];
       (service as any).studentAchievementModel = {
-        find: jest.fn().mockReturnValue(makeChain([])),
+        find: jest.fn().mockReturnValue(makeChain([{ _id: 'ach-1', files: embeddedFiles }])),
         findOne: jest.fn().mockReturnValue(
           makeChain({
             _id: 'ach-1',
             achievementTypeId: 'type-gpa',
             attributes: { gpa: 1.0 },
+            files: embeddedFiles,
             issuedDate: '2024-01-01',
             issuer: 'IUH',
             level: null,
@@ -403,9 +410,6 @@ describe('AchievementsService - application submission', () => {
             title: 'Bảng điểm',
           }),
         ),
-      };
-      (service as any).achievementFileModel = {
-        find: jest.fn().mockReturnValue(makeChain([{ fileId: 'file-1' }])),
       };
       (service as any).fileModel = {
         find: jest.fn().mockReturnValue(makeChain([{ _id: 'file-1', uploadedBy: 'student-1' }])),

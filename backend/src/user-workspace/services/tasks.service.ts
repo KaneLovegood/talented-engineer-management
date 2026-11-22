@@ -1,76 +1,108 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
 import { NotFoundDomainError } from '../../common/errors/domain.error';
 import { ErrorCode } from '../../common/errors/error-code';
 import type { CreateTaskDto, UpdateTaskDto } from '../dto/task.dto';
-import { UserTaskEntity } from '../schemas/user-task.schema';
+import { type EmbeddedUserTask, UserWorkspaceEntity } from '../schemas/user-workspace.schema';
 import { type TaskResponse, WORKSPACE_LIMITS } from '../user-workspace.types';
-import { createWithinQuota } from './workspace-quota';
+import { appendWorkspaceItem, removeWorkspaceItem } from './workspace-store';
 
-function toTaskResponse(doc: UserTaskEntity): TaskResponse {
+function toTaskResponse(doc: EmbeddedUserTask): TaskResponse {
   return {
     id: doc._id,
     title: doc.title,
-    dueDate: doc.dueDate?.toISOString() ?? null,
+    dueDate: doc.dueDate ? new Date(doc.dueDate).toISOString() : null,
     isCompleted: doc.isCompleted,
-    completedAt: doc.completedAt?.toISOString() ?? null,
-    createdAt: doc.createdAt.toISOString(),
+    completedAt: doc.completedAt ? new Date(doc.completedAt).toISOString() : null,
+    createdAt: new Date(doc.createdAt).toISOString(),
   };
+}
+
+function compareTasks(a: EmbeddedUserTask, b: EmbeddedUserTask): number {
+  if (a.isCompleted !== b.isCompleted) {
+    return Number(a.isCompleted) - Number(b.isCompleted);
+  }
+  const aDue = a.dueDate ? new Date(a.dueDate).getTime() : -Infinity;
+  const bDue = b.dueDate ? new Date(b.dueDate).getTime() : -Infinity;
+  if (aDue !== bDue) {
+    return aDue - bDue;
+  }
+  return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 }
 
 @Injectable()
 export class TasksService {
-  constructor(@InjectModel(UserTaskEntity.name) private readonly tasks: Model<UserTaskEntity>) {}
+  constructor(
+    @InjectModel(UserWorkspaceEntity.name)
+    private readonly workspaces: Model<UserWorkspaceEntity>,
+  ) {}
 
   async list(user: AuthUser): Promise<TaskResponse[]> {
-    const docs = await this.tasks
-      .find({ userId: user.id })
-      .sort({ isCompleted: 1, dueDate: 1, createdAt: 1 })
-      .limit(WORKSPACE_LIMITS.tasks)
+    const workspace = await this.workspaces
+      .findOne({ userId: user.id })
+      .select('tasks')
       .lean()
       .exec();
-    return docs.map(toTaskResponse);
+
+    return [...(workspace?.tasks ?? [])]
+      .sort(compareTasks)
+      .slice(0, WORKSPACE_LIMITS.tasks)
+      .map(toTaskResponse);
   }
 
   async create(user: AuthUser, dto: CreateTaskDto): Promise<TaskResponse> {
-    const doc = await createWithinQuota(
-      this.tasks,
+    const now = new Date();
+    const item: EmbeddedUserTask = {
+      _id: uuidv7(),
+      title: dto.title.trim(),
+      dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+      isCompleted: false,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await appendWorkspaceItem(
+      this.workspaces,
       user.id,
+      'tasks',
       WORKSPACE_LIMITS.tasks,
       'Chỉ lưu tối đa 500 nhiệm vụ.',
-      {
-        title: dto.title,
-        dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
-        isCompleted: false,
-        completedAt: null,
-      },
+      item,
     );
-    return toTaskResponse(doc);
+
+    return toTaskResponse(item);
   }
 
   async update(user: AuthUser, id: string, dto: UpdateTaskDto): Promise<TaskResponse> {
-    const changes: Partial<UserTaskEntity> = {};
+    const changes: Record<string, unknown> = {
+      'tasks.$.updatedAt': new Date(),
+    };
     if (dto.title !== undefined) {
-      changes.title = dto.title;
+      changes['tasks.$.title'] = dto.title.trim();
     }
     if (dto.dueDate !== undefined) {
-      changes.dueDate = dto.dueDate === null ? null : new Date(dto.dueDate);
+      changes['tasks.$.dueDate'] = dto.dueDate === null ? null : new Date(dto.dueDate);
     }
     if (dto.isCompleted !== undefined) {
-      changes.isCompleted = dto.isCompleted;
-      changes.completedAt = dto.isCompleted ? new Date() : null;
+      changes['tasks.$.isCompleted'] = dto.isCompleted;
+      changes['tasks.$.completedAt'] = dto.isCompleted ? new Date() : null;
     }
-    const doc = await this.tasks
+
+    const workspace = await this.workspaces
       .findOneAndUpdate(
-        { _id: id, userId: user.id },
+        { userId: user.id, 'tasks._id': id },
         { $set: changes },
-        { new: true, runValidators: true },
+        { new: true, projection: { tasks: { $elemMatch: { _id: id } } }, runValidators: true },
       )
       .lean()
       .exec();
+
+    const doc = workspace?.tasks?.[0];
     if (!doc) {
       throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy nhiệm vụ.');
     }
@@ -78,9 +110,6 @@ export class TasksService {
   }
 
   async remove(user: AuthUser, id: string): Promise<void> {
-    const result = await this.tasks.deleteOne({ _id: id, userId: user.id }).exec();
-    if (!result.deletedCount) {
-      throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy nhiệm vụ.');
-    }
+    await removeWorkspaceItem(this.workspaces, user.id, 'tasks', id, 'Không tìm thấy nhiệm vụ.');
   }
 }

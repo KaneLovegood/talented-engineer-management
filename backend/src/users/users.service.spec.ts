@@ -37,10 +37,10 @@ function createService(activeProgramCount = 1) {
     findById: jest.fn(),
     updateUser: jest.fn(),
   };
-  const rolePermissionModel = {
-    findOne: jest.fn().mockReturnValue({
+  const roleModel = {
+    find: jest.fn().mockReturnValue({
       lean: jest.fn().mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
+        exec: jest.fn().mockResolvedValue([]),
       }),
     }),
   };
@@ -76,7 +76,7 @@ function createService(activeProgramCount = 1) {
   const service = new UsersService(
     connection as never,
     authUserModel as never,
-    rolePermissionModel as never,
+    roleModel as never,
     auditModel as never,
     usersRepository as never,
     programsService as never,
@@ -110,7 +110,7 @@ describe('UsersService Program assignments', () => {
     };
     const account = {
       createdAt: new Date(),
-      directPermissions: [],
+      permissionGrants: [],
       email: 'lecturer@iuh.edu.vn',
       facultyCodes: ['FIT'],
       id: 'lecturer-1',
@@ -125,20 +125,20 @@ describe('UsersService Program assignments', () => {
     usersRepository.findById.mockResolvedValue(account);
     usersRepository.updateUser.mockResolvedValue({
       ...account,
-      directPermissions: ['PROGRAM_READ'],
+      permissionGrants: ['PROGRAM_READ'],
     });
 
     await service.updateUser(facultyAdministrator, account.id, {
-      directPermissions: ['PROGRAM_READ'],
+      permissionGrants: ['PROGRAM_READ'],
     });
 
     expect(usersRepository.updateUser).toHaveBeenCalledWith(
       account.id,
-      expect.objectContaining({ directPermissions: ['PROGRAM_READ'] }),
+      expect.objectContaining({ permissionGrants: ['PROGRAM_READ'] }),
     );
     await expect(
       service.updateUser(facultyAdministrator, account.id, {
-        directPermissions: ['PROGRAM_CREATE'],
+        permissionGrants: ['PROGRAM_CREATE'],
       }),
     ).rejects.toBeInstanceOf(ForbiddenDomainError);
   });

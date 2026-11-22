@@ -15,29 +15,33 @@ import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../achievements/schemas/program-cycle.schema';
-import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
-import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
+import {
+  type AuthUserDocument,
+  AuthUserEntity,
+  type EmbeddedStudentProfile,
+} from '../auth/schemas/auth-user.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
-import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
-import { type ProgramClassDocument, ProgramClassEntity } from './schemas/program-class.schema';
+import {
+  type EmbeddedProgramClass,
+  getProgramClasses,
+  type ProgramClassRecord,
+  type ProgramDocument,
+  ProgramEntity,
+} from '../programs/schemas/program.schema';
 
 @Injectable()
 export class ProgramClassesRepository {
   constructor(
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(ProgramClassEntity.name)
-    private readonly classModel: Model<ProgramClassDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly userModel: Model<AuthUserDocument>,
-    @InjectModel(StudentEntity.name)
-    private readonly studentModel: Model<StudentDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     @InjectConnection()
@@ -53,7 +57,13 @@ export class ProgramClassesRepository {
     private readonly cycleModel?: Model<EvaluationCycleDocument>,
   ) {}
 
-  private async withAllocation<T>(programId: string, work: (session: ClientSession) => Promise<T>) {
+  private async withAllocation<T>(
+    programId: string,
+    work: (
+      session: ClientSession,
+      program: { _id: string; classes?: EmbeddedProgramClass[] | null },
+    ) => Promise<T>,
+  ) {
     const session = await this.connection.startSession();
     try {
       return await session.withTransaction(async () => {
@@ -63,23 +73,48 @@ export class ProgramClassesRepository {
             { $inc: { allocationRevision: 1 } },
             { returnDocument: 'after', session },
           )
+          .lean()
           .exec();
         if (!program) {
           throw new ConflictException('Chương trình không tồn tại.');
         }
-        return work(session);
+        return work(session, program);
       });
     } finally {
       await session.endSession();
     }
   }
 
+  private mapEmbeddedProfile(accountId: string, profile?: EmbeddedStudentProfile | null) {
+    if (!profile) {
+      return null;
+    }
+    return {
+      accountId,
+      className: profile.className,
+      cohort: profile.cohort,
+      dateOfBirth: profile.dateOfBirth,
+      phone: profile.phone,
+      placeOfBirth: profile.placeOfBirth,
+      publishedFields: profile.publishedFields ?? [],
+      specialization: profile.specialization,
+    };
+  }
+
   findProgram(programId: string) {
     return this.programModel.findById(programId).exec();
   }
 
-  findClass(classId: string) {
-    return this.classModel.findById(classId).exec();
+  async findClass(classId: string): Promise<ProgramClassRecord | null> {
+    const program = await this.programModel
+      .findOne({ 'classes._id': classId })
+      .select('_id classes')
+      .lean()
+      .exec();
+    if (!program) {
+      return null;
+    }
+    return getProgramClasses(program).find((cls) => cls._id === classId) ?? null;
   }
 
   findEnrollment(enrollmentId: string) {
@@ -104,13 +139,9 @@ export class ProgramClassesRepository {
     programId: string,
     unassign?: { actorUserId: string | null },
   ) {
-    return this.withAllocation(programId, async (session) => {
+    return this.withAllocation(programId, async (session, program) => {
       if (classId && classId !== expectedClassId) {
-        const target = await this.classModel
-          .findOne({ _id: classId, programId })
-          .session(session)
-          .lean()
-          .exec();
+        const target = getProgramClasses(program).find((cls) => cls._id === classId);
         if (!target || !Number.isInteger(target.capacity) || target.capacity < 1) {
           throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_CONFIGURED' });
         }
@@ -267,12 +298,27 @@ export class ProgramClassesRepository {
   }
 
   createClass(programId: string, code: string, name: string, capacity: number) {
-    return this.withAllocation(programId, async (session) => {
-      const [created] = await this.classModel.create(
-        [{ _id: uuidv7(), capacity, code, name, programId }],
-        { session },
-      );
-      return created;
+    return this.withAllocation(programId, async (session, program) => {
+      const normalizedCode = code.trim().toUpperCase();
+      const existingClasses = getProgramClasses(program);
+      if (existingClasses.some((cls) => cls.code.toUpperCase() === normalizedCode)) {
+        throw new ConflictException('Mã lớp đã tồn tại trong chương trình này.');
+      }
+      const now = new Date();
+      const newClass: EmbeddedProgramClass = {
+        _id: uuidv7(),
+        announcedAt: null,
+        capacity,
+        code: normalizedCode,
+        createdAt: now,
+        isAnnounced: false,
+        name,
+        updatedAt: now,
+      };
+      await this.programModel
+        .updateOne({ _id: programId }, { $push: { classes: newClass } }, { session })
+        .exec();
+      return { ...newClass, programId };
     });
   }
 
@@ -287,7 +333,12 @@ export class ProgramClassesRepository {
     },
     programId: string,
   ) {
-    return this.withAllocation(programId, async (session) => {
+    return this.withAllocation(programId, async (session, program) => {
+      const existingClasses = getProgramClasses(program);
+      const existing = existingClasses.find((cls) => cls._id === classId);
+      if (!existing) {
+        return null;
+      }
       if (input.capacity !== undefined) {
         const memberCount = await this.enrollmentModel
           .countDocuments({ classId, status: 'ACTIVE' })
@@ -301,18 +352,49 @@ export class ProgramClassesRepository {
           });
         }
       }
-      return this.classModel
-        .findOneAndUpdate(
-          { _id: classId, programId },
-          { $set: input },
-          { returnDocument: 'after', session },
-        )
+      if (input.code !== undefined) {
+        const normalizedCode = input.code.trim().toUpperCase();
+        if (
+          existingClasses.some(
+            (cls) => cls._id !== classId && cls.code.toUpperCase() === normalizedCode,
+          )
+        ) {
+          throw new ConflictException('Mã lớp đã tồn tại trong chương trình này.');
+        }
+      }
+      const now = new Date();
+      const setFields: Record<string, unknown> = { 'classes.$.updatedAt': now };
+      const updatedRecord: ProgramClassRecord = { ...existing, updatedAt: now };
+      if (input.capacity !== undefined) {
+        setFields['classes.$.capacity'] = input.capacity;
+        updatedRecord.capacity = input.capacity;
+      }
+      if (input.code !== undefined) {
+        const normalizedCode = input.code.trim().toUpperCase();
+        setFields['classes.$.code'] = normalizedCode;
+        updatedRecord.code = normalizedCode;
+      }
+      if (input.name !== undefined) {
+        setFields['classes.$.name'] = input.name;
+        updatedRecord.name = input.name;
+      }
+      if (input.isAnnounced !== undefined) {
+        setFields['classes.$.isAnnounced'] = input.isAnnounced;
+        updatedRecord.isAnnounced = input.isAnnounced;
+      }
+      if (input.announcedAt !== undefined) {
+        setFields['classes.$.announcedAt'] = input.announcedAt;
+        updatedRecord.announcedAt = input.announcedAt;
+      }
+      const result = await this.programModel
+        .updateOne({ _id: programId, 'classes._id': classId }, { $set: setFields }, { session })
         .exec();
+      return result.matchedCount === 1 ? updatedRecord : null;
     });
   }
 
   deleteClass(classId: string, programId: string) {
-    return this.withAllocation(programId, async (session) => {
+    return this.withAllocation(programId, async (session, program) => {
       if (
         await this.enrollmentModel
           .countDocuments({ classId, status: 'ACTIVE' })
@@ -321,7 +403,14 @@ export class ProgramClassesRepository {
       ) {
         throw new ConflictException('Chỉ có thể xóa lớp khi không còn sinh viên đang hoạt động.');
       }
-      return this.classModel.findOneAndDelete({ _id: classId, programId }, { session }).exec();
+      const existing = getProgramClasses(program).find((cls) => cls._id === classId) ?? null;
+      if (!existing) {
+        return null;
+      }
+      await this.programModel
+        .updateOne({ _id: programId }, { $pull: { classes: { _id: classId } } }, { session })
+        .exec();
+      return existing;
     });
   }
 
@@ -337,14 +426,13 @@ export class ProgramClassesRepository {
       .exec();
   }
 
-  findProfile(studentId: string) {
-    return this.studentModel
-      .findOne({ accountId: studentId })
-      .select(
-        '+avatarStorageKey className cohort dateOfBirth phone placeOfBirth publishedFields specialization accountId',
-      )
+  async findProfile(studentId: string) {
+    const user = await this.userModel
+      .findById(studentId)
+      .select('_id studentProfile')
       .lean()
       .exec();
+    return user ? this.mapEmbeddedProfile(String(user._id), user.studentProfile) : null;
   }
 
   findActiveEnrollment(studentId: string) {
@@ -464,21 +552,22 @@ export class ProgramClassesRepository {
   ) {
     const { name, ...profile } = input;
     const tasks: Array<Promise<unknown>> = [];
+    const profileSet: Record<string, unknown> = {};
     if (name !== undefined) {
       tasks.push(this.userModel.updateOne({ _id: studentId }, { $set: { name } }).exec());
+      profileSet['studentProfile.fullName'] = name;
     }
-    const cleanProfile: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(profile)) {
       if (value !== undefined) {
-        cleanProfile[key] = value;
+        profileSet[`studentProfile.${key}`] = value;
       }
     }
-    if (Object.keys(cleanProfile).length) {
+    if (Object.keys(profileSet).length) {
       tasks.push(
-        this.studentModel
+        this.userModel
           .findOneAndUpdate(
-            { accountId: studentId },
-            { $set: cleanProfile },
+            { _id: studentId, studentProfile: { $ne: null } },
+            { $set: profileSet },
             { returnDocument: 'after' },
           )
           .exec(),
@@ -507,7 +596,8 @@ export class ProgramClassesRepository {
   }
 
   async listClasses(programId: string) {
-    const classes = await this.classModel.find({ programId }).sort({ code: 1 }).lean().exec();
+    const program = await this.programModel.findById(programId).select('_id classes').lean().exec();
+    const classes = getProgramClasses(program).sort((a, b) => a.code.localeCompare(b.code));
     const counts = await this.enrollmentModel.aggregate<{ _id: string; memberCount: number }>([
       { $match: { classId: { $in: classes.map((item) => item._id) }, status: 'ACTIVE' } },
       { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
@@ -541,18 +631,13 @@ export class ProgramClassesRepository {
       .exec();
     const users = await this.userModel
       .find({ _id: { $in: enrollments.map((item) => item.studentId) } })
-      .select('+avatarStorageKey avatarUrl institutionalCode institutionalEmail name')
+      .select(
+        '+avatarStorageKey avatarUrl institutionalCode institutionalEmail name studentProfile',
+      )
       .lean()
       .exec();
     const usersById = new Map(users.map((item) => [item._id.toString(), item]));
     const visibleEnrollments = enrollments.filter((item) => usersById.has(item.studentId));
-    const profiles = await this.studentModel
-      .find({ accountId: { $in: visibleEnrollments.map((item) => item.studentId) } })
-      .select(
-        '+avatarStorageKey className cohort dateOfBirth phone placeOfBirth publishedFields specialization accountId',
-      )
-      .lean()
-      .exec();
 
     const programId = visibleEnrollments[0]?.programId;
     const evaluationStatusByEnrollmentId = new Map<
@@ -598,12 +683,15 @@ export class ProgramClassesRepository {
     }
 
     return {
-      items: visibleEnrollments.map((enrollment) => ({
-        enrollment,
-        evaluationStatus: evaluationStatusByEnrollmentId.get(String(enrollment._id)) ?? null,
-        profile: profiles.find((item) => item.accountId === enrollment.studentId) ?? null,
-        user: usersById.get(enrollment.studentId)!,
-      })),
+      items: visibleEnrollments.map((enrollment) => {
+        const user = usersById.get(enrollment.studentId)!;
+        return {
+          enrollment,
+          evaluationStatus: evaluationStatusByEnrollmentId.get(String(enrollment._id)) ?? null,
+          profile: this.mapEmbeddedProfile(String(user._id), user.studentProfile),
+          user,
+        };
+      }),
       total,
     };
   }

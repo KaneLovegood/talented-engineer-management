@@ -13,10 +13,6 @@ import {
   ProgramEnrollmentSchema,
 } from '../enrollments/schemas/program-enrollment.schema';
 import { ProgramClassesRepository } from '../program-classes/program-classes.repository';
-import {
-  type ProgramClassDocument,
-  ProgramClassSchema,
-} from '../program-classes/schemas/program-class.schema';
 import { ProgramsRepository } from './programs.repository';
 import { type ProgramDocument, ProgramSchema } from './schemas/program.schema';
 
@@ -30,40 +26,26 @@ async function check() {
   }).asPromise();
   try {
     const programs = connection.model<ProgramDocument>('ProgramEntity', ProgramSchema);
-    const classes = connection.model<ProgramClassDocument>(
-      'ProgramClassEntity',
-      ProgramClassSchema,
-    );
     const enrollments = connection.model<ProgramEnrollmentDocument>(
       'ProgramEnrollmentEntity',
       ProgramEnrollmentSchema,
     );
     const audits = connection.model<AuditLogDocument>('AuditLogEntity', AuditLogSchema);
-    await Promise.all([programs.init(), classes.init(), enrollments.init(), audits.init()]);
+    await Promise.all([programs.init(), enrollments.init(), audits.init()]);
     const user = { id: 'major-head', roleCodes: ['MAJOR_HEAD'] } as never;
     const repository = new ProgramsRepository(
       connection,
       {} as never,
-      {} as never,
       audits,
       {} as never,
       programs,
-      classes,
       enrollments,
     );
-    const enrollmentRepository = new EnrollmentsRepository(
-      enrollments,
-      {} as never,
-      programs,
-      classes,
-      connection,
-    );
+    const enrollmentRepository = new EnrollmentsRepository(enrollments, programs, connection);
     const service = new EnrollmentsService(enrollmentRepository);
     const classRepository = new ProgramClassesRepository(
       programs,
-      classes,
       enrollments,
-      {} as never,
       {} as never,
       audits,
       connection,
@@ -113,11 +95,18 @@ async function check() {
     const audit = await audits.findOne({ action: 'UPDATE_PROGRAM_STATUS' }).lean();
     assert.deepEqual(audit?.beforeState, { status: 'DRAFT' });
     assert.deepEqual(audit?.afterState, { status: 'ACTIVE' });
-    await classes.create([
-      { _id: 'a', programId: 'program', code: 'A', name: 'A', capacity: 1 },
-      { _id: 'b', programId: 'program', code: 'B', name: 'B', capacity: 25 },
-      { _id: 'c', programId: 'program', code: 'C', name: 'C', capacity: 75 },
-    ]);
+    await programs.updateOne(
+      { _id: 'program' },
+      {
+        $set: {
+          classes: [
+            { _id: 'a', code: 'A', name: 'A', capacity: 1 },
+            { _id: 'b', code: 'B', name: 'B', capacity: 25 },
+            { _id: 'c', code: 'C', name: 'C', capacity: 75 },
+          ],
+        },
+      },
+    );
     await enrollments.create({
       studentId: 'existing',
       programId: 'program',
@@ -153,14 +142,13 @@ async function check() {
     await assert.rejects(service.applyAdmissionOutcomes([admission('overflow')]), { status: 409 });
     assert.equal(await enrollments.countDocuments(), 101);
 
-    await Promise.all([classes.deleteMany({}), enrollments.deleteMany({})]);
-    await classes.create({
-      _id: 'target',
-      programId: 'program',
-      code: 'A',
-      name: 'A',
-      capacity: 1,
-    });
+    await Promise.all([
+      programs.updateOne(
+        { _id: 'program' },
+        { $set: { classes: [{ _id: 'target', code: 'A', name: 'A', capacity: 1 }] } },
+      ),
+      enrollments.deleteMany({}),
+    ]);
     await enrollments.create({
       _id: 'moving',
       studentId: 'moving',
@@ -189,17 +177,6 @@ async function check() {
     const { ApplicationViewService } =
       await import('../achievements/services/application-view.service.js');
     const mapper = Object.assign(Object.create(ApplicationViewService.prototype), {
-      applicationAchievementModel: {
-        find: () => ({
-          sort() {
-            return this;
-          },
-          lean() {
-            return this;
-          },
-          exec: async () => [],
-        }),
-      },
       evaluationCycleModel: {
         findById: () => ({ exec: async () => ({ name: 'Review', programId: 'program' }) }),
       },
@@ -218,7 +195,11 @@ async function check() {
     assert.equal(detail.enrollment.classId, 'target');
     await programs.updateOne({ _id: 'program' }, { $set: { status: 'INACTIVE' } });
     await classRepository.createClass('program', 'NEW', 'New', 30);
-    assert.equal(await classes.countDocuments({ code: 'NEW' }), 1);
+    assert.equal(
+      (await programs.findById('program').lean())?.classes.filter((cls) => cls.code === 'NEW')
+        .length,
+      1,
+    );
     console.log(
       'Passed: draft cohort persistence, uniqueness, status audit, 100-student batch, idempotency, overflow rollback, last-seat concurrency, deleted class history.',
     );

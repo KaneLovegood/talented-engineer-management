@@ -27,9 +27,6 @@ describe('ScoringService Program authorization', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
     );
     jest.spyOn(service as any, 'requireOwnedRuleSet').mockResolvedValue({
       templateKind: 'ADMISSION',
@@ -71,9 +68,6 @@ describe('ScoringService Program authorization', () => {
       {} as never,
       {} as never,
       versionModel as never,
-      {} as never,
-      {} as never,
-      {} as never,
       {} as never,
       {} as never,
       {} as never,

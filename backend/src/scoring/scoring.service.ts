@@ -14,7 +14,6 @@ import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
-import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import type { CopyCriteriaOptions } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
@@ -29,11 +28,6 @@ import { ListReusableCriteriaQueryDto } from './dto/list-reusable-criteria-query
 import { ListReusableSourcesQueryDto } from './dto/list-reusable-sources-query.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
-import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from './schemas/scoring-criteria.schema';
-import { type ScoringRuleDocument, ScoringRuleEntity } from './schemas/scoring-rule.schema';
 import { type ScoringRuleSetDocument, ScoringRuleSetEntity } from './schemas/scoring-set.schema';
 import {
   type ScoringRuleSetVersionDocument,
@@ -96,18 +90,12 @@ export class ScoringService {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
-    @InjectModel(ScoringRuleEntity.name)
-    private readonly ruleModel: Model<ScoringRuleDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ApplicationEntity.name)
@@ -121,14 +109,11 @@ export class ScoringService {
       auditModel,
       authUserModel,
       connection,
-      criterionModel,
       evaluationCycleModel,
       facultyModel,
-      majorModel,
       programModel,
       // Late-bound để test/spec spy `requireOwnedRuleSet` trên facade vẫn chặn được.
       requireOwnedRuleSet: (user, id) => this.requireOwnedRuleSet(user, id),
-      ruleModel,
       ruleSetModel,
       validator,
       versionModel,

@@ -39,11 +39,11 @@ export class EvaluationCycleEntity {
   @Prop({ default: null, min: 1, type: Number })
   eligibleUniversityYear!: number | null;
 
-  /** @deprecated Historical data only. KSTN years are no longer part of the business flow. */
+  /** Source KSTN year captured when opening a PROMOTION/COMPLETION roster cycle. */
   @Prop({ default: null, min: 1, type: Number })
   sourceKstnYear!: number | null;
 
-  /** @deprecated Historical data only. KSTN years are no longer part of the business flow. */
+  /** Target KSTN year for PROMOTION roster cycles (sourceKstnYear + 1). */
   @Prop({ default: null, min: 1, type: Number })
   targetKstnYear!: number | null;
 

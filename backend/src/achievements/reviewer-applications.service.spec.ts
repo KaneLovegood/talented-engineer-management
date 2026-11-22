@@ -52,8 +52,7 @@ describe('ReviewerApplicationsService', () => {
       mocks.evaluationCycleModel as never,
       mocks.applicationModel as never,
       mocks.programModel as never,
-      mocks.applicationAchievementModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
     );
     const listQuery = new ReviewerListQueryService(
       mocks.authUserModel as never,
@@ -65,15 +64,12 @@ describe('ReviewerApplicationsService', () => {
       mocks.evaluationCycleModel as never,
       mocks.programModel as never,
       mocks.facultyModel as never,
-      mocks.applicationAchievementModel as never,
       mocks.programEnrollmentModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
     );
     const scoring = new ReviewScoringService(
       mocks.ruleSetVersionModel as never,
-      mocks.criterionModel as never,
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
     );
     const transitions = new ApplicationTransitionHistoryService(
       mocks.applicationTransitionModel as never,
@@ -81,10 +77,9 @@ describe('ReviewerApplicationsService', () => {
     );
     service = new ReviewerApplicationsService(
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
       mocks.evaluationCycleModel as never,
       mocks.authUserModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
       mocks.achievementTypeModel as never,
       scope,
       listQuery,
@@ -119,8 +114,7 @@ describe('ReviewerApplicationsService', () => {
         mocks.evaluationCycleModel as never,
         mocks.applicationModel as never,
         mocks.programModel as never,
-        mocks.applicationAchievementModel as never,
-        mocks.criterionModel as never,
+        mocks.ruleSetVersionModel as never,
       );
 
       const result = await scope.getReviewerApplicationStats(systemAdmin, {});
@@ -183,8 +177,7 @@ describe('ReviewerApplicationsService', () => {
         mocks.evaluationCycleModel as never,
         mocks.applicationModel as never,
         mocks.programModel as never,
-        mocks.applicationAchievementModel as never,
-        mocks.criterionModel as never,
+        mocks.ruleSetVersionModel as never,
       );
       await expect(
         scope.getReviewerApplicationStats({ ...systemAdmin, roleCodes: ['STUDENT'] }, {}),
@@ -220,12 +213,9 @@ describe('ReviewerApplicationsService', () => {
       authUserModel.findById = jest
         .fn()
         .mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
-      mocks.applicationAchievementModel.find = jest.fn().mockReturnValue({
-        exec: jest.fn().mockResolvedValue([]),
-      });
-      mocks.criterionModel.find = jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+      mocks.ruleSetVersionModel.findById = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ criteria: [] }) }),
         }),
       });
       mocks.achievementTypeModel.find = jest.fn().mockReturnValue({

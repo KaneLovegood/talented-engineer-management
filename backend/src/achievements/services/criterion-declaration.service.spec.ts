@@ -30,13 +30,11 @@ describe('criterion declarations', () => {
   let lookups: any;
   let warehouse: any;
   let session: any;
-  let links: any;
 
   beforeEach(() => {
     session = { withTransaction: jest.fn(async (work) => work()), endSession: jest.fn() };
     achievements = { findOne: jest.fn(() => chain(source)), create: jest.fn() };
     files = { find: jest.fn(() => chain([])) };
-    links = { find: jest.fn(() => chain([])), create: jest.fn() };
     lookups = {
       loadCycleForStudent: jest
         .fn()
@@ -48,9 +46,7 @@ describe('criterion declarations', () => {
     warehouse = { assertCapacity: jest.fn() };
     service = new CriterionDeclarationService(
       achievements,
-      links,
       files,
-      { create: jest.fn() } as never,
       { startSession: async () => session } as never,
       lookups,
       { lockStudentSubmission: jest.fn(), lockCycleSubmission: jest.fn() } as never,
@@ -182,23 +178,37 @@ describe('criterion declarations', () => {
       mimeType: 'application/pdf',
       sizeBytes: 100,
     }));
-    links.find.mockReturnValue(
-      chain(evidence.map((file) => ({ fileId: file._id, documentType: 'EVIDENCE' }))),
+    achievements.findOne.mockReturnValue(
+      chain({
+        ...source,
+        files: evidence.map((file, slot) => ({
+          _id: `link-${slot}`,
+          fileId: file._id,
+          documentType: 'EVIDENCE',
+          slot,
+          verificationStatus: 'PENDING',
+          deletedAt: null,
+        })),
+      }),
     );
     files.find.mockReturnValue(chain(evidence));
     await service.create(user, 'cycle', 'ENG', {
       expectedCriteriaVersionId: 'version',
       sourceAchievementId: 'source',
     });
-    expect(links.create).toHaveBeenCalledWith(
-      expect.arrayContaining(
-        evidence.map((file) =>
-          expect.objectContaining({
-            fileId: file._id,
-            verificationStatus: 'PENDING',
-          }),
-        ),
-      ),
+    expect(achievements.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          files: expect.arrayContaining(
+            evidence.map((file) =>
+              expect.objectContaining({
+                fileId: file._id,
+                verificationStatus: 'PENDING',
+              }),
+            ),
+          ),
+        }),
+      ],
       { session },
     );
     expect(achievements.create.mock.calls[0][0][0]._id).not.toBe('source');
@@ -240,10 +250,14 @@ describe('criterion declarations', () => {
       fileIds: ['pdf', 'image'],
       fileBindings: { PDF: ['pdf'], PHOTO: ['image'] },
     });
-    expect(links.create).toHaveBeenCalledWith(
+    expect(achievements.create).toHaveBeenCalledWith(
       [
-        expect.objectContaining({ fileId: 'pdf', documentType: 'PDF' }),
-        expect.objectContaining({ fileId: 'image', documentType: 'PHOTO' }),
+        expect.objectContaining({
+          files: [
+            expect.objectContaining({ fileId: 'pdf', documentType: 'PDF' }),
+            expect.objectContaining({ fileId: 'image', documentType: 'PHOTO' }),
+          ],
+        }),
       ],
       { session },
     );

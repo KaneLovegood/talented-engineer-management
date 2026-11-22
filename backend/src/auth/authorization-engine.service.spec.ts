@@ -3,37 +3,17 @@ import { AuthorizationEngineService } from './authorization-engine.service';
 
 describe('AuthorizationEngineService', () => {
   let service: AuthorizationEngineService;
-  let mockDelegationModel: any;
-  let mockRoleAssignmentModel: any;
-  let mockRolePermissionModel: any;
   let mockRoleModel: any;
   let mockProgramModel: any;
-  let mockMajorModel: any;
+  let mockFacultyModel: any;
 
   beforeEach(() => {
-    mockDelegationModel = {
-      findOne: jest.fn(),
-    };
-    mockRoleAssignmentModel = {
-      find: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([]),
-        }),
-      }),
-      findOne: jest.fn(),
-    };
-    mockRolePermissionModel = {
-      find: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([]),
-        }),
-      }),
-    };
     mockProgramModel = {
       findOne: jest.fn().mockReturnValue({
         lean: jest.fn().mockReturnValue({
           exec: jest.fn().mockImplementation(() =>
             Promise.resolve({
+              _id: 'FIT_SE_K18',
               code: 'FIT_SE_K18',
               majorCode: 'SE',
               facultyCode: 'FIT',
@@ -58,13 +38,27 @@ describe('AuthorizationEngineService', () => {
         }),
       }),
     };
-    mockMajorModel = {
+    mockFacultyModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([
+              {
+                code: 'FIT',
+                name: 'Công nghệ Thông tin',
+                majors: [{ _id: 'maj-se', code: 'SE', name: 'Kỹ thuật Phần mềm', isActive: true }],
+              },
+            ]),
+          }),
+        }),
+      }),
       findOne: jest.fn().mockReturnValue({
         lean: jest.fn().mockReturnValue({
           exec: jest.fn().mockImplementation(() =>
             Promise.resolve({
-              code: 'SE',
-              facultyCode: 'FIT',
+              code: 'FIT',
+              name: 'Công nghệ Thông tin',
+              majors: [{ _id: 'maj-se', code: 'SE', name: 'Kỹ thuật Phần mềm', isActive: true }],
             }),
           ),
         }),
@@ -88,14 +82,7 @@ describe('AuthorizationEngineService', () => {
       }),
     };
 
-    service = new AuthorizationEngineService(
-      mockDelegationModel,
-      mockRoleAssignmentModel,
-      mockRolePermissionModel,
-      mockRoleModel,
-      mockProgramModel,
-      mockMajorModel,
-    );
+    service = new AuthorizationEngineService(mockRoleModel, mockProgramModel, mockFacultyModel);
   });
 
   it('should ALLOW SYSTEM_ADMINISTRATOR unconditionally', async () => {
@@ -156,7 +143,7 @@ describe('AuthorizationEngineService', () => {
       facultyCodes: ['FIT'],
       majorCodes: [],
       programIds: [],
-      directPermissions: ['PROGRAM_CREATE'],
+      permissionGrants: ['PROGRAM_CREATE'],
       createdAt: null,
     };
 
@@ -178,7 +165,6 @@ describe('AuthorizationEngineService', () => {
             code: 'FACULTY_ADMINISTRATOR',
             isSystem: false,
             permissionsConfigured: true,
-            permissionsMigratedAt: new Date(),
             permissions: [{ permissionCode: 'USER_READ' }, { permissionCode: 'USER_UPDATE' }],
           },
         ],
@@ -264,7 +250,7 @@ describe('AuthorizationEngineService', () => {
     expect(res.reason).toContain('ngoài phạm vi phân cấp');
   });
 
-  it('should enforce Intersection Rule on Coordinator Delegation', async () => {
+  it('should enforce Coordinator direct assignment and base permissions', async () => {
     const coordinator: AuthUser = {
       id: 'coord-1',
       name: 'Coordinator',
@@ -276,19 +262,6 @@ describe('AuthorizationEngineService', () => {
       programIds: ['FIT_SE_K18'],
       createdAt: null,
     };
-
-    // Delegation has PROGRAM_CYCLE_APPROVE
-    mockDelegationModel.findOne.mockReturnValue({
-      lean: jest.fn().mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          userId: 'coord-1',
-          resourceType: 'PROGRAM',
-          resourceId: 'FIT_SE_K18',
-          permissions: ['PROGRAM_CYCLE_APPROVE'],
-          status: 'ACTIVE',
-        }),
-      }),
-    });
 
     const res = await service.evaluate({
       user: coordinator,
@@ -302,19 +275,7 @@ describe('AuthorizationEngineService', () => {
 
     expect(res.allowed).toBe(true);
 
-    // If delegation fraudulently contained CRITERIA_PUBLISH (which is NOT in Coordinator Base Permissions)
-    mockDelegationModel.findOne.mockReturnValue({
-      lean: jest.fn().mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          userId: 'coord-1',
-          resourceType: 'PROGRAM',
-          resourceId: 'FIT_SE_K18',
-          permissions: ['CRITERIA_PUBLISH'],
-          status: 'ACTIVE',
-        }),
-      }),
-    });
-
+    // Permission not in Coordinator Base Permissions must be denied
     const publishRes = await service.evaluate({
       user: coordinator,
       permissionCode: 'CRITERIA_PUBLISH',
@@ -426,7 +387,7 @@ describe('AuthorizationEngineService', () => {
   });
 
   describe('resolveBasePermissions with embedded permissions', () => {
-    it('returns embedded permissions directly for migrated roles without querying role_permissions', async () => {
+    it('returns embedded permissions directly for configured roles', async () => {
       const user: AuthUser = {
         id: 'user-1',
         name: 'Staff Member',
@@ -445,7 +406,6 @@ describe('AuthorizationEngineService', () => {
             {
               code: 'FACULTY_ADMINISTRATOR',
               permissionsConfigured: true,
-              permissionsMigratedAt: new Date(),
               permissions: [{ permissionCode: 'USER_READ', scope: 'ALL', scopes: ['ALL'] }],
             },
           ]),
@@ -455,10 +415,9 @@ describe('AuthorizationEngineService', () => {
       const perms = await service.resolveBasePermissions(user);
 
       expect(perms).toEqual(['USER_READ']);
-      expect(mockRolePermissionModel.find).not.toHaveBeenCalled();
     });
 
-    it('never falls back to legacy or static defaults when migrated role has permissions: [] (revocation preserved)', async () => {
+    it('never falls back to static defaults when configured role has permissions: [] (revocation preserved)', async () => {
       const user: AuthUser = {
         id: 'mh-user',
         name: 'Major Head Revoked',
@@ -477,7 +436,6 @@ describe('AuthorizationEngineService', () => {
             {
               code: 'MAJOR_HEAD',
               permissionsConfigured: true,
-              permissionsMigratedAt: new Date(),
               permissions: [], // explicitly empty/revoked
             },
           ]),
@@ -486,55 +444,8 @@ describe('AuthorizationEngineService', () => {
 
       const perms = await service.resolveBasePermissions(user);
 
-      // Must be empty: no static default fallback, no legacy query
+      // Must be empty: no static default fallback
       expect(perms).toEqual([]);
-      expect(mockRolePermissionModel.find).not.toHaveBeenCalled();
-    });
-
-    it('falls back to legacy rolePermissionModel when role is unmigrated (permissionsMigratedAt is null)', async () => {
-      const user: AuthUser = {
-        id: 'legacy-user',
-        name: 'Legacy User',
-        email: 'legacy@iuh.edu.vn',
-        institutionalCode: 'LG01',
-        roleCodes: ['FACULTY_LEADERSHIP_REPRESENTATIVE'],
-        facultyCodes: ['FIT'],
-        majorCodes: [],
-        programIds: [],
-        createdAt: null,
-      };
-
-      mockRoleModel.find.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([
-            {
-              code: 'FACULTY_LEADERSHIP_REPRESENTATIVE',
-              permissionsConfigured: true,
-              permissionsMigratedAt: null,
-              permissions: undefined,
-            },
-          ]),
-        }),
-      });
-
-      mockRolePermissionModel.find.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([
-            {
-              roleCode: 'FACULTY_LEADERSHIP_REPRESENTATIVE',
-              permissionCode: 'LEGACY_ACTION',
-              scope: 'ALL',
-            },
-          ]),
-        }),
-      });
-
-      const perms = await service.resolveBasePermissions(user);
-
-      expect(perms).toEqual(['LEGACY_ACTION']);
-      expect(mockRolePermissionModel.find).toHaveBeenCalledWith({
-        roleCode: 'FACULTY_LEADERSHIP_REPRESENTATIVE',
-      });
     });
 
     it('aggregates embedded permissions from multiple assigned roles', async () => {
@@ -556,13 +467,11 @@ describe('AuthorizationEngineService', () => {
             {
               code: 'ACADEMIC_AFFAIRS_REPRESENTATIVE',
               permissionsConfigured: true,
-              permissionsMigratedAt: new Date(),
               permissions: [{ permissionCode: 'PERM_1', scope: 'ALL', scopes: ['ALL'] }],
             },
             {
               code: 'SCHOOL_LEADERSHIP',
               permissionsConfigured: true,
-              permissionsMigratedAt: new Date(),
               permissions: [{ permissionCode: 'PERM_2', scope: 'FACULTY', scopes: ['FACULTY'] }],
             },
           ]),
@@ -573,7 +482,6 @@ describe('AuthorizationEngineService', () => {
 
       expect(perms).toContain('PERM_1');
       expect(perms).toContain('PERM_2');
-      expect(mockRolePermissionModel.find).not.toHaveBeenCalled();
     });
 
     it('always includes base permissions for SYSTEM_ADMINISTRATOR', async () => {
@@ -621,7 +529,6 @@ describe('AuthorizationEngineService', () => {
               code: 'KSTN_PROGRAM_COORDINATOR',
               isSystem: true,
               permissionsConfigured: true,
-              permissionsMigratedAt: new Date(),
               permissions: [{ permissionCode: 'PROGRAM_READ', scope: 'MAJOR', scopes: ['MAJOR'] }],
             },
           ]),
@@ -656,7 +563,6 @@ describe('AuthorizationEngineService', () => {
               code: 'KSTN_PROGRAM_COORDINATOR',
               isSystem: true,
               permissionsConfigured: false,
-              permissionsMigratedAt: new Date(),
               permissions: [],
             },
           ]),
@@ -671,11 +577,11 @@ describe('AuthorizationEngineService', () => {
       expect(perms).toContain('CRITERIA_DELETE');
     });
 
-    it('filters out disabled and expired secondary role assignments in resolveBasePermissions', async () => {
+    it('resolves base permissions directly from user.roleCodes', async () => {
       const user: AuthUser = {
-        id: 'user-with-assignments',
-        name: 'User With Assignments',
-        email: 'user@iuh.edu.vn',
+        id: 'student-user',
+        name: 'Student User',
+        email: 'student@iuh.edu.vn',
         institutionalCode: 'UWA01',
         roleCodes: ['STUDENT'],
         facultyCodes: [],
@@ -684,26 +590,10 @@ describe('AuthorizationEngineService', () => {
         createdAt: null,
       };
 
-      mockRoleAssignmentModel.find.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([]),
-        }),
-      });
+      const perms = await service.resolveBasePermissions(user);
 
-      await service.resolveBasePermissions(user);
-
-      expect(mockRoleAssignmentModel.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-with-assignments',
-          status: 'ACTIVE',
-          validFrom: expect.objectContaining({ $lte: expect.any(Date) }),
-          $or: expect.arrayContaining([
-            { validTo: null },
-            { validTo: { $exists: false } },
-            { validTo: { $gte: expect.any(Date) } },
-          ]),
-        }),
-      );
+      expect(perms).toContain('ACHIEVEMENT_READ');
+      expect(mockRoleModel.find).toHaveBeenCalledWith({ code: { $in: ['STUDENT'] } });
     });
 
     it('returns empty scopes (fail-closed) when role requires FACULTY scope but user has no facultyCodes', async () => {

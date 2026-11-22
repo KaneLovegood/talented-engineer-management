@@ -53,6 +53,7 @@ const TEMPLATE_KIND_LABELS: Record<string, string> = {
   ADMISSION: 'Xét tuyển đầu vào',
   PROMOTION: 'Xét lên lớp',
   COMPLETION: 'Xét hoàn thành',
+  SUPPLEMENTARY_RECRUITMENT: 'Tuyển bổ sung',
 };
 
 function extractCriteria(content: Record<string, unknown>): EvaluationCriterion[] {

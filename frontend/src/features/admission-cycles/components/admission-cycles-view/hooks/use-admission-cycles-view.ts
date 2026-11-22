@@ -20,7 +20,7 @@ import {
   type AdmissionCycle,
   type AdmissionCycleStatus,
   type AdmissionCycleType,
-  REVIEW_CYCLE_TYPE_LABELS,
+  getReviewCycleTypeLabel,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -198,10 +198,7 @@ export function useAdmissionCyclesView() {
       } else if (sortField === 'name') {
         cmp = a.name.localeCompare(b.name, 'vi');
       } else if (sortField === 'type') {
-        cmp = (REVIEW_CYCLE_TYPE_LABELS[a.type] || a.type).localeCompare(
-          REVIEW_CYCLE_TYPE_LABELS[b.type] || b.type,
-          'vi',
-        );
+        cmp = getReviewCycleTypeLabel(a.type).localeCompare(getReviewCycleTypeLabel(b.type), 'vi');
       } else if (sortField === 'cohort') {
         const cA = programMap.get(a.programId)?.entryCohortCode ?? '';
         const cB = programMap.get(b.programId)?.entryCohortCode ?? '';

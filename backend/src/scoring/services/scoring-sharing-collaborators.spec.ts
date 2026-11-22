@@ -5,17 +5,17 @@ import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { MailerService } from '../../notifications/mailer.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { UpdateRuleSetSharingDto } from '../dto/sharing-rule-set.dto';
-import type { ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
-import type { ScoringRuleSetAccessRequestDocument } from '../schemas/scoring-set-access-request.schema';
+import type {
+  EmbeddedAccessRequest,
+  ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
 import { ScoringAccess } from './scoring-access';
 import { ScoringSharingService } from './scoring-sharing.service';
 
 describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => {
   let service: ScoringSharingService;
   let ruleSetModel: Partial<Record<keyof Model<ScoringRuleSetDocument>, jest.Mock>>;
-  let accessRequestModel: Partial<
-    Record<keyof Model<ScoringRuleSetAccessRequestDocument>, jest.Mock>
-  >;
   let authUserModel: Partial<Record<keyof Model<AuthUserDocument>, jest.Mock>>;
   let notificationsService: Partial<Record<keyof NotificationsService, jest.Mock>>;
   let mailerService: Partial<Record<keyof MailerService, jest.Mock>>;
@@ -49,18 +49,14 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
       viewerCodes: [],
       canAnyoneEdit: false,
       canAnyoneComment: false,
+      accessRequests: [],
       save: jest.fn().mockResolvedValue(true),
+      markModified: jest.fn(),
       ...overrides,
     }) as unknown as ScoringRuleSetDocument;
 
   beforeEach(() => {
     ruleSetModel = { findOne: jest.fn() };
-    accessRequestModel = {
-      countDocuments: jest.fn().mockResolvedValue(0),
-      create: jest.fn(),
-      find: jest.fn(),
-      findOne: jest.fn(),
-    };
     authUserModel = {
       findById: mockLeanExec({
         _id: 'owner-id',
@@ -95,7 +91,6 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
 
     service = new ScoringSharingService(
       ruleSetModel as unknown as Model<ScoringRuleSetDocument>,
-      accessRequestModel as unknown as Model<ScoringRuleSetAccessRequestDocument>,
       authUserModel as unknown as Model<AuthUserDocument>,
       notificationsService as unknown as NotificationsService,
       mailerService as unknown as MailerService,
@@ -162,23 +157,27 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
     expect(res.collaborators).toHaveLength(3);
   });
 
-  it('updates allowedCoordinatorIds with role 3 when approving EDIT request', async () => {
-    const ruleSet = createTestRuleSet({
-      allowedCoordinatorIds: [{ code: 'GV_OLD', role: 1 }],
-      editorCodes: [],
-    });
-    ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-    const mockRequest = {
+  it('updates allowedCoordinatorIds with role 3 when approving embedded EDIT request', async () => {
+    const embeddedRequest: EmbeddedAccessRequest = {
       _id: 'req-01',
       status: 'PENDING',
       requestType: 'EDIT',
       requesterCode: 'GV_NEW_ED',
       requesterId: 'user-new-ed',
       requesterEmail: 'newed@iuh.edu.vn',
-      save: jest.fn().mockResolvedValue(true),
+      requesterName: 'GV New Ed',
+      note: '',
+      reviewedBy: null,
+      reviewedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
-    accessRequestModel.findOne!.mockReturnValue(mockRequest);
+    const ruleSet = createTestRuleSet({
+      allowedCoordinatorIds: [{ code: 'GV_OLD', role: 1 }],
+      editorCodes: [],
+      accessRequests: [embeddedRequest],
+    });
+    ruleSetModel.findOne!.mockReturnValue(ruleSet);
     const owner = createTestUser();
 
     await service.reviewAccessRequest('rs-001', 'req-01', { action: 'APPROVE' }, owner);
@@ -188,6 +187,7 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
       { code: 'GV_NEW_ED', role: 3 },
     ]);
     expect(ruleSet.editorCodes).toContain('GV_NEW_ED');
-    expect(ruleSet.save).toHaveBeenCalled();
+    expect(embeddedRequest.status).toBe('APPROVED');
+    expect(ruleSet.save).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,11 +1,15 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { useCalendarRange } from '@/features/companion-panel/hooks/use-companion-calendar';
 import {
+  buildDayDotMap,
   getMonthCalendarDays,
+  getMonthRange,
   isSameCalendarDay,
+  toLocalDateKey,
 } from '@/features/companion-panel/lib/calendar-day';
 
 const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
@@ -25,8 +29,22 @@ export function MiniCalendarPopover({ selectedDate, onSelectDate }: MiniCalendar
     setViewMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
   }, [selectedDate]);
 
-  const today = new Date();
-  const days = getMonthCalendarDays(viewMonth.getFullYear(), viewMonth.getMonth());
+  const [today] = useState(() => new Date());
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+
+  const days = useMemo(() => getMonthCalendarDays(year, month), [year, month]);
+  const { from, to } = useMemo(() => getMonthRange(year, month, false), [year, month]);
+  const { items } = useCalendarRange(from, to, true);
+  const dotMap = useMemo(
+    () =>
+      buildDayDotMap(
+        items,
+        days.map((d) => d.date),
+      ),
+    [items, days],
+  );
+
   const monthLabel = new Intl.DateTimeFormat('vi-VN', {
     month: 'long',
     year: 'numeric',
@@ -79,10 +97,11 @@ export function MiniCalendarPopover({ selectedDate, onSelectDate }: MiniCalendar
       </div>
 
       {/* 6x7 Day Grid */}
-      <div className="grid grid-cols-7 gap-0.5 text-center">
+      <div className="grid grid-cols-7 gap-y-0.5 text-center">
         {days.map((day) => {
           const isSelected = isSameCalendarDay(day.date, selectedDate);
           const isToday = isSameCalendarDay(day.date, today);
+          const dots = dotMap.get(toLocalDateKey(day.date));
 
           return (
             <button
@@ -93,7 +112,7 @@ export function MiniCalendarPopover({ selectedDate, onSelectDate }: MiniCalendar
                 dateStyle: 'full',
               }).format(day.date)}
               aria-pressed={isSelected}
-              className={`mx-auto flex size-8 cursor-pointer items-center justify-center rounded-full text-xs transition-colors ${
+              className={`mx-auto flex h-9 w-8 cursor-pointer flex-col items-center justify-center rounded-full text-xs transition-colors ${
                 isSelected
                   ? 'bg-[#c2e7ff] font-semibold text-[#041e49] dark:bg-blue-900/80 dark:text-blue-100'
                   : isToday
@@ -103,7 +122,18 @@ export function MiniCalendarPopover({ selectedDate, onSelectDate }: MiniCalendar
                       : 'text-fg-subtle/45 hover:bg-surface-2'
               }`}
             >
-              {day.date.getDate()}
+              <span className="leading-none">{day.date.getDate()}</span>
+              <span className="mt-0.5 flex h-1.5 items-center justify-center gap-0.5">
+                {dots?.hasCycle && (
+                  <span aria-hidden="true" className="bg-drive-blue size-1 rounded-full" />
+                )}
+                {dots?.hasPersonal && (
+                  <span aria-hidden="true" className="size-1 rounded-full bg-emerald-500" />
+                )}
+                {dots?.hasTask && (
+                  <span aria-hidden="true" className="size-1 rounded-full bg-amber-500" />
+                )}
+              </span>
             </button>
           );
         })}

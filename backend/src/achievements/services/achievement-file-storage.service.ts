@@ -20,16 +20,12 @@ import type { AuthUser } from '../../auth/auth.types';
 import { MinioStorageService } from '../../storage/minio-storage.service';
 import type { AchievementAttachmentResponse, UploadedFile } from '../achievement.types';
 import { decodeFilename, extensionForMime } from '../lib/achievement-utils';
-import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../schemas/achievement-file.schema';
 import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
+import {
+  type StudentAchievementDocument,
+  StudentAchievementEntity,
+} from '../schemas/student-achievement.schema';
 
 /**
  * Lưu trữ vật lý tệp minh chứng (local disk / Minio): đọc stream, sniff
@@ -47,12 +43,10 @@ export class AchievementFileStorageService {
     private readonly minioStorageService: MinioStorageService,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
+    @InjectModel(StudentAchievementEntity.name)
+    private readonly studentAchievementModel: Model<StudentAchievementDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -169,15 +163,13 @@ export class AchievementFileStorageService {
       achievementReferenceCount,
       paperFormReferenceCount,
       appPdfReferenceCount,
-      appAchievementRefCount,
       appAttachedRefCount,
     ] = await Promise.all([
-      this.achievementFileModel.countDocuments({ fileId, deletedAt: null }),
+      this.studentAchievementModel.countDocuments({
+        files: { $elemMatch: { fileId, deletedAt: null } },
+      }),
       this.applicationModel.countDocuments({ paperFormFileId: fileId }),
       this.applicationModel.countDocuments({ applicationPdfFileId: fileId }),
-      this.applicationAchievementModel.countDocuments({
-        'achievementSnapshot.files.fileId': fileId,
-      }),
       this.applicationModel.countDocuments({
         'attachedAchievements.achievementSnapshot.files.fileId': fileId,
       }),
@@ -186,7 +178,6 @@ export class AchievementFileStorageService {
       achievementReferenceCount > 0 ||
       paperFormReferenceCount > 0 ||
       appPdfReferenceCount > 0 ||
-      appAchievementRefCount > 0 ||
       appAttachedRefCount > 0
     ) {
       return;

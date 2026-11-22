@@ -34,8 +34,7 @@ import { LoginAttemptsService } from './login-attempts.service';
 import { ROLE_BASE_PERMISSIONS } from './rbac.types';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
-import { isRolePermissionsMigrated, RoleDocument, RoleEntity } from './schemas/role.schema';
-import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
+import { RoleDocument, RoleEntity } from './schemas/role.schema';
 import { TokenBlacklistService } from './token-blacklist.service';
 
 const ACCESS_COOKIE = 'access_token';
@@ -59,8 +58,6 @@ export class AuthService {
     private readonly authSessionsRepository: AuthSessionsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly loginAttemptsService: LoginAttemptsService,
-    @InjectModel(RolePermissionEntity.name)
-    private readonly rolePermissionModel: Model<RolePermissionDocument>,
     @InjectModel(RoleEntity.name)
     private readonly roleModel: Model<RoleDocument>,
     private readonly minioStorageService: MinioStorageService,
@@ -69,7 +66,7 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
-    this.loginAttemptsService.assertAllowed(dto.identifier);
+    await this.loginAttemptsService.assertAllowed(dto.identifier);
     const record = await this.usersRepository.findByIdentifier(dto.identifier);
     const passwordMatches = await this.passwordMatches(
       dto.password,
@@ -83,13 +80,13 @@ export class AuthService {
     }
 
     if (!record || !passwordMatches || record.status !== 'ACTIVE') {
-      this.loginAttemptsService.recordFailure(dto.identifier);
+      await this.loginAttemptsService.recordFailure(dto.identifier);
       throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
     }
 
     const permissions = await this.resolvePermissions(record);
     const user = this.sanitizeUser(record, permissions);
-    this.loginAttemptsService.clear(dto.identifier);
+    await this.loginAttemptsService.clear(dto.identifier);
 
     if (this.tokenBlacklistService) {
       await this.tokenBlacklistService.unblacklistUser(record.id);
@@ -433,7 +430,6 @@ export class AuthService {
       avatarUrl: record.avatarUrl ?? null,
       createdAt: record.createdAt ?? null,
       displayName: record.displayName ?? record.name,
-      directPermissions: record.directPermissions ?? [],
       permissionGrants: record.permissionGrants ?? [],
       permissionRevocations: record.permissionRevocations ?? [],
       email: record.email.trim().toLowerCase(),
@@ -452,10 +448,7 @@ export class AuthService {
 
   private async resolvePermissions(record: AuthUserRecord): Promise<string[]> {
     const roleCodes = [this.resolveRole(record.role)];
-    const permissions = new Set<string>();
-    [...(record.directPermissions ?? []), ...(record.permissionGrants ?? [])].forEach(
-      (permission) => permissions.add(permission),
-    );
+    const permissions = new Set<string>(record.permissionGrants ?? []);
     if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) => permissions.add(p));
     }
@@ -463,42 +456,12 @@ export class AuthService {
     const roleDocs = await this.roleModel.find({ code: { $in: roleCodes } }).lean();
     const roleDocMap = new Map(roleDocs.map((r) => [r.code, r]));
 
-    const unmigratedRoleCodes: string[] = [];
-
     for (const code of roleCodes) {
       const roleDoc = roleDocMap.get(code);
-      if (isRolePermissionsMigrated(roleDoc)) {
-        if (roleDoc!.permissions!.length > 0) {
-          roleDoc!.permissions!.forEach((p) => permissions.add(p.permissionCode));
-        }
-        if (!roleDoc?.permissionsConfigured && code !== 'SYSTEM_ADMINISTRATOR') {
-          const perms = ROLE_BASE_PERMISSIONS[code] ?? [];
-          perms.forEach((p) => permissions.add(p));
-        }
-      } else {
-        unmigratedRoleCodes.push(code);
-      }
-    }
-
-    if (unmigratedRoleCodes.length > 0) {
-      const assignments = await this.rolePermissionModel.find({
-        roleCode: { $in: unmigratedRoleCodes },
-      });
-      assignments.forEach((a) => permissions.add(a.permissionCode));
-
-      const rolesWithAssignments = new Set(assignments.map((a) => a.roleCode));
-      const unassignedRoles = unmigratedRoleCodes.filter(
-        (r) => !rolesWithAssignments.has(r) && r !== 'SYSTEM_ADMINISTRATOR',
-      );
-
-      if (unassignedRoles.length > 0) {
-        for (const r of unassignedRoles) {
-          const roleDoc = roleDocMap.get(r);
-          if (!roleDoc?.permissionsConfigured) {
-            const perms = ROLE_BASE_PERMISSIONS[r] ?? [];
-            perms.forEach((p) => permissions.add(p));
-          }
-        }
+      (roleDoc?.permissions ?? []).forEach((p) => permissions.add(p.permissionCode));
+      if (!roleDoc?.permissionsConfigured && code !== 'SYSTEM_ADMINISTRATOR') {
+        const perms = ROLE_BASE_PERMISSIONS[code] ?? [];
+        perms.forEach((p) => permissions.add(p));
       }
     }
 

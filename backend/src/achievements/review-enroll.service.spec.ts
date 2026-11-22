@@ -53,10 +53,7 @@ describe('ReviewEnrollService', () => {
       mocks.connection as never,
       mocks.enrollmentsService as never,
       { canReviewProgram: jest.fn().mockResolvedValue(true) } as never,
-      new ApplicationLockService(
-        mocks.studentSubmissionLockModel as never,
-        mocks.evaluationCycleModel as never,
-      ),
+      new ApplicationLockService(mocks.authUserModel as never, mocks.evaluationCycleModel as never),
       {
         createSystemAdminReviewAudit: jest.fn().mockResolvedValue(undefined),
       } as unknown as ApplicationTransitionHistoryService,

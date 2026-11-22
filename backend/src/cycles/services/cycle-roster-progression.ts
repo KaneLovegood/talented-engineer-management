@@ -4,14 +4,15 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
-import type { EnrollmentProgressionHistoryDocument } from '../../enrollments/schemas/enrollment-progression-history.schema';
-import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
+import {
+  getEnrollmentProgressionHistory,
+  type ProgramEnrollmentDocument,
+} from '../../enrollments/schemas/program-enrollment.schema';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 
 interface Models {
   applicationModel: Model<ApplicationDocument>;
   enrollmentModel: Model<ProgramEnrollmentDocument>;
-  progressionHistoryModel?: Model<EnrollmentProgressionHistoryDocument>;
   programModel?: Model<ProgramDocument>;
 }
 
@@ -86,45 +87,44 @@ async function applyOutcomes(
     }
     // Nguyên tắc xét lên lớp: SV không đạt/không nộp KHÔNG bị đuổi khỏi lớp,
     // giữ nguyên status ACTIVE, classId và năm hiện tại (chỉ không lên lớp).
+    const now = new Date();
+    const progressionEntry = {
+      _id: uuidv7(),
+      createdAt: now,
+      decidedByUserId: actorUserId,
+      decision,
+      effectiveAt: now,
+      evaluationCycleId: cycle._id,
+      fromKstnYear: fromYear,
+      toKstnYear: decision === 'PROMOTED' ? toYear : decision === 'RETAINED' ? fromYear : null,
+    };
+    const alreadyRecorded = getEnrollmentProgressionHistory(enrollment).some(
+      (entry) => entry.evaluationCycleId === cycle._id && entry.decision === decision,
+    );
     if (decision !== 'RETAINED') {
       const changes =
         decision === 'PROMOTED' ? { currentKstnYear: toYear } : { status: 'COMPLETED' };
+      const updateDoc: Record<string, unknown> = { $set: changes };
+      if (!alreadyRecorded) {
+        updateDoc.$push = { progressionHistory: progressionEntry };
+      }
       const updated = await models.enrollmentModel.updateOne(
         { _id: enrollment._id, status: 'ACTIVE' },
-        { $set: changes },
+        updateDoc,
         { session },
       );
       if (updated.matchedCount !== 1) {
         throw new ConflictException({ code: 'ENROLLMENT_STATUS_CONFLICT' });
       }
-    }
-    const existingProgression =
-      typeof models.progressionHistoryModel?.findOne === 'function'
-        ? await models.progressionHistoryModel
-            .findOne({
-              decision,
-              enrollmentId: String(enrollment._id),
-              evaluationCycleId: cycle._id,
-            })
-            .session(session)
-            .lean()
-            .exec()
-        : null;
-    if (!existingProgression) {
-      await models.progressionHistoryModel?.create(
-        [
-          {
-            _id: uuidv7(),
-            decidedByUserId: actorUserId,
-            decision,
-            effectiveAt: new Date(),
-            enrollmentId: String(enrollment._id),
-            evaluationCycleId: cycle._id,
-            fromKstnYear: fromYear,
-            toKstnYear:
-              decision === 'PROMOTED' ? toYear : decision === 'RETAINED' ? fromYear : null,
+    } else if (!alreadyRecorded) {
+      await models.enrollmentModel.updateOne(
+        {
+          _id: enrollment._id,
+          progressionHistory: {
+            $not: { $elemMatch: { decision, evaluationCycleId: cycle._id } },
           },
-        ],
+        },
+        { $push: { progressionHistory: progressionEntry } },
         { session },
       );
     }

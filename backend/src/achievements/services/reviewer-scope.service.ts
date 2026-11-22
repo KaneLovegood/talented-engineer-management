@@ -8,18 +8,11 @@ import { CLOSED_UNSUBMITTED_DECISION_REASONS } from '../../cycles/cycle-type';
 import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
 import { scoreCriterion } from '../../scoring/criterion-scoring';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-  isApplicationAchievementsMigrated,
-} from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../../scoring/schemas/scoring-set-version.schema';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -58,10 +51,8 @@ export class ReviewerScopeService {
     private readonly applicationModel: Model<ApplicationDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
   ) {}
 
   /**
@@ -193,7 +184,6 @@ export class ReviewerScopeService {
         submittedAt: 1,
         scoreBreakdown: 1,
         attachedAchievements: 1,
-        attachedAchievementsMigratedAt: 1,
       })
       .lean()
       .exec();
@@ -201,36 +191,14 @@ export class ReviewerScopeService {
       return { entries, scoreByAppId };
     }
     const linksByApplication = new Map<string, any[]>();
-    const unmigratedCandidateIds: string[] = [];
-
     for (const candidate of candidates as any[]) {
-      if (isApplicationAchievementsMigrated(candidate)) {
-        const matchingItems = ((candidate.attachedAchievements ?? []) as any[])
-          .filter((item) => item.criterionCode === criterionCode)
-          .map((item) => ({
-            ...item,
-            applicationId: candidate._id,
-          }));
-        linksByApplication.set(String(candidate._id), matchingItems);
-      } else {
-        unmigratedCandidateIds.push(candidate._id);
-      }
-    }
-
-    if (unmigratedCandidateIds.length > 0) {
-      const links = await this.applicationAchievementModel
-        .find({ applicationId: { $in: unmigratedCandidateIds }, criterionCode })
-        .lean()
-        .exec();
-      for (const link of links) {
-        const key = String((link as any).applicationId);
-        const bucket = linksByApplication.get(key);
-        if (bucket) {
-          bucket.push(link);
-        } else {
-          linksByApplication.set(key, [link]);
-        }
-      }
+      const matchingItems = ((candidate.attachedAchievements ?? []) as any[])
+        .filter((item) => item.criterionCode === criterionCode)
+        .map((item) => ({
+          ...item,
+          applicationId: candidate._id,
+        }));
+      linksByApplication.set(String(candidate._id), matchingItems);
     }
     // scoringRuleSetVersionId nằm trên cycle, không nằm trên application nên
     // resolve qua cycles của candidates (1 query $in duy nhất).
@@ -254,16 +222,23 @@ export class ReviewerScopeService {
     const resolvedVersionIds = [...new Set([...versionByCycle.values()])].filter(
       (id) => id.length > 0,
     );
-    const criterionDocs =
+    const versions =
       resolvedVersionIds.length > 0
-        ? await this.criterionModel
-            .find({ scoringRuleSetVersionId: { $in: resolvedVersionIds }, code: criterionCode })
+        ? await this.ruleSetVersionModel
+            .find({ _id: { $in: resolvedVersionIds } })
+            .select({ _id: 1, criteria: 1 })
             .lean()
             .exec()
         : [];
-    const criterionByVersion = new Map<string, any>(
-      criterionDocs.map((criterion: any) => [String(criterion.scoringRuleSetVersionId), criterion]),
-    );
+    const criterionByVersion = new Map<string, any>();
+    for (const version of versions) {
+      const match = getVersionCriteria(version).find(
+        (criterion) => criterion.code === criterionCode,
+      );
+      if (match) {
+        criterionByVersion.set(String(version._id), match);
+      }
+    }
 
     for (const candidate of candidates as any[]) {
       const appLinks = linksByApplication.get(String(candidate._id)) ?? [];

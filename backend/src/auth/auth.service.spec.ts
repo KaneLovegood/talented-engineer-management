@@ -74,12 +74,9 @@ function createSubject() {
     updateUser: jest.fn().mockResolvedValue(databaseUser),
   };
   const loginAttemptsService = {
-    assertAllowed: jest.fn(),
-    clear: jest.fn(),
-    recordFailure: jest.fn(),
-  };
-  const rolePermissionModel = {
-    find: jest.fn().mockResolvedValue([]),
+    assertAllowed: jest.fn().mockResolvedValue(undefined),
+    clear: jest.fn().mockResolvedValue(undefined),
+    recordFailure: jest.fn().mockResolvedValue(undefined),
   };
   const roleModel = {
     find: jest.fn().mockReturnValue({
@@ -108,7 +105,6 @@ function createSubject() {
     authSessionsRepository as unknown as AuthSessionsRepository,
     usersRepository as unknown as UsersRepository,
     loginAttemptsService as unknown as LoginAttemptsService,
-    rolePermissionModel as any,
     roleModel as any,
     minioStorageService as any,
     tokenBlacklistService as any,

@@ -5,7 +5,7 @@ import { v7 as uuidv7 } from 'uuid';
 import type { AchievementAttributeField } from '../../achievements/achievement.types';
 import { type CriterionTypeDefinition, findCriterionType } from '../criterion-catalog';
 import type { CriterionDto } from '../dto/criterion.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
+import type { EmbeddedEvaluationCriterion } from '../schemas/scoring-set-version.schema';
 import type { ScoringValidationRules } from './scoring-validation-rules';
 
 /** Validate input/schema/định nghĩa (kể cả helper cũ chưa ai gọi), tách từ scoring.service.ts. */
@@ -95,7 +95,7 @@ export class ScoringValidationCore {
   }
 
   resolveDefinitionForUpdate(
-    criterion: EvaluationCriterionDocument,
+    criterion: Pick<EmbeddedEvaluationCriterion, 'criterionTypeCode'>,
     dto: CriterionDto,
   ): CriterionTypeDefinition | undefined {
     const requestedTypeCode = dto.criterionTypeCode?.trim().toUpperCase();

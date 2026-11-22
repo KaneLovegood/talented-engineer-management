@@ -6,9 +6,7 @@ import type { EvaluationCycleDocument } from '../../achievements/schemas/program
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { FacultyDocument } from '../../programs/schemas/faculty.schema';
-import type { MajorDocument } from '../../programs/schemas/major.schema';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
 import { PublicationScope, type ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type { ScoringAccess } from './scoring-access';
@@ -19,10 +17,8 @@ export class ScoringAccessScope {
   constructor(
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly facultyModel: Model<FacultyDocument>,
-    private readonly majorModel: Model<MajorDocument>,
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
     private readonly authUserModel: Model<AuthUserDocument>,

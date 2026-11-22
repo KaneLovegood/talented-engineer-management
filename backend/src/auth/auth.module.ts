@@ -4,7 +4,6 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { MailerModule } from '../notifications/mailer.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
-import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { StorageModule } from '../storage/storage.module';
 import {
@@ -23,14 +22,7 @@ import { AuthSessionsRepository } from './repositories/auth-sessions.repository'
 import { UsersRepository } from './repositories/users.repository';
 import { AuthSessionEntity, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
-import { DelegationEntity, DelegationSchema } from './schemas/delegation.schema';
 import { RoleEntity, RoleSchema } from './schemas/role.schema';
-import { RolePermissionEntity, RolePermissionSchema } from './schemas/role-permission.schema';
-import { StudentEntity, StudentSchema } from './schemas/student.schema';
-import {
-  UserRoleAssignmentEntity,
-  UserRoleAssignmentSchema,
-} from './schemas/user-role-assignment.schema';
 import { StudentRegistrationController } from './student-registration.controller';
 import { StudentRegistrationService } from './student-registration.service';
 import { StudentRegistrationStore } from './student-registration.store';
@@ -48,13 +40,8 @@ import { UserAppearanceService } from './user-appearance.service';
       { name: SystemConfigEntity.name, schema: SystemConfigSchema },
       { name: AuthSessionEntity.name, schema: AuthSessionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
-      { name: StudentEntity.name, schema: StudentSchema },
       { name: RoleEntity.name, schema: RoleSchema },
-      { name: RolePermissionEntity.name, schema: RolePermissionSchema },
-      { name: DelegationEntity.name, schema: DelegationSchema },
-      { name: UserRoleAssignmentEntity.name, schema: UserRoleAssignmentSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
-      { name: MajorEntity.name, schema: MajorSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
     ]),
   ],

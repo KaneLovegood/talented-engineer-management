@@ -7,7 +7,7 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { CycleEndSummaryPanel } from '@/features/admission-cycles/components/cycle-end-summary-panel';
 import {
   type AdmissionCycle,
-  REVIEW_CYCLE_TYPE_LABELS,
+  getReviewCycleTypeLabel,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { notification } from '@/lib/notification';
@@ -34,7 +34,7 @@ function CycleDialogSummaryCard({
   statusBadge,
 }: CycleDialogSummaryCardProps) {
   const cohortLabel = formatCohortLabel(program?.entryCohortCode);
-  const typeLabel = REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type;
+  const typeLabel = getReviewCycleTypeLabel(cycle.type);
   const isSupplementary = cycle.roundNumber > 1;
 
   return (

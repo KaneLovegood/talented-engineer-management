@@ -22,7 +22,6 @@ import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
-import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import { NotificationTemplates } from './lib/notification-templates';
 import { MailerService } from './mailer.service';
@@ -52,8 +51,6 @@ export class NotificationsService implements OnModuleInit {
     private readonly cycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly mailerService: MailerService,
@@ -1116,7 +1113,6 @@ export class NotificationsService implements OnModuleInit {
         facultyCodes: u.facultyCodes ?? [],
         majorCodes: u.majorCodes ?? [],
         programIds: u.programIds ?? [],
-        directPermissions: u.directPermissions ?? [],
         permissionGrants: u.permissionGrants ?? [],
         permissionRevocations: u.permissionRevocations ?? [],
         roleCodes: u.role ? [u.role] : [],

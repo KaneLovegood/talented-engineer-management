@@ -54,8 +54,8 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
   );
 
   const [initialOverrides] = useState(() => ({
-    grants: new Set([...lecturer.directPermissions, ...lecturer.permissionGrants]),
-    revocations: new Set(lecturer.permissionRevocations),
+    grants: new Set(lecturer.permissionGrants ?? []),
+    revocations: new Set(lecturer.permissionRevocations ?? []),
   }));
 
   const [grants, setGrants] = useState(() => new Set(initialOverrides.grants));
@@ -107,7 +107,6 @@ export function AccountPermissionsDialog({ lecturer, onClose }: AccountPermissio
   const updateMutation = useMutation({
     mutationFn: () =>
       updateUser(lecturer.id, {
-        directPermissions: [],
         permissionGrants: [...grants],
         permissionRevocations: [...revocations],
       }),

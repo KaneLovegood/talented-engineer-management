@@ -19,7 +19,6 @@ jest.mock('@nestjs/mongoose', () => ({
 
 describe('AchievementsService - re-application', () => {
   let service: AchievementsService;
-  let applicationAchievementModel: any;
   let evaluationCycleModel: any;
   let applicationModel: any;
   let session: any;
@@ -27,7 +26,6 @@ describe('AchievementsService - re-application', () => {
   beforeEach(() => {
     const harness = createFacadeHarness();
     service = harness.service;
-    applicationAchievementModel = harness.applicationAchievementModel;
     evaluationCycleModel = harness.evaluationCycleModel;
     applicationModel = harness.applicationModel;
     session = harness.session;
@@ -70,8 +68,6 @@ describe('AchievementsService - re-application', () => {
   });
 
   const stubResponseMapping = () => {
-    (service as any).applicationAchievementModel.find = jest.fn().mockReturnValue(queryChain([]));
-    (service as any).criterionModel = { find: jest.fn().mockReturnValue(queryChain([])) };
     (service as any).ruleSetVersionModel = {
       findById: jest.fn().mockReturnValue(queryChain(null)),
     };
@@ -104,32 +100,26 @@ describe('AchievementsService - re-application', () => {
     applicationModel.findOne.mockReturnValue(
       queryChain({ _id: 'app-2', attemptNumber: 2, status: 'DRAFT' }),
     );
-    const deleteMany = jest.fn().mockResolvedValue({});
     const deleteOne = jest.fn().mockResolvedValue({ deletedCount: 1 });
-    applicationAchievementModel.deleteMany = deleteMany;
     applicationModel.deleteOne = deleteOne;
 
     await service.withdrawApplication(student, 'cycle-1');
 
-    expect(deleteMany).toHaveBeenCalledWith({ applicationId: 'app-2' }, { session });
     expect(deleteOne).toHaveBeenCalledWith(
       { _id: 'app-2', status: 'DRAFT', studentId: 'student-1' },
       { session },
     );
   });
 
-  it('does not delete evidence when the draft status changes before the conditional delete', async () => {
+  it('throws status conflict when the draft status changes before the conditional delete', async () => {
     applicationModel.findOne.mockReturnValue(
       queryChain({ _id: 'app-2', attemptNumber: 2, status: 'DRAFT' }),
     );
-    const deleteMany = jest.fn().mockResolvedValue({ deletedCount: 0 });
-    applicationAchievementModel.deleteMany = deleteMany;
     applicationModel.deleteOne = jest.fn().mockResolvedValue({ deletedCount: 0 });
 
     await expect(service.withdrawApplication(student, 'cycle-1')).rejects.toMatchObject({
       response: { code: 'APPLICATION_STATUS_CONFLICT' },
     });
-    expect(deleteMany).not.toHaveBeenCalled();
   });
 
   it('refuses to withdraw a record that already reached intake', async () => {
@@ -151,18 +141,15 @@ describe('AchievementsService - re-application', () => {
     'CONTINUED',
     'COMPLETED',
   ])('never withdraws the submitted status %s as a draft', async (status) => {
-    const deleteMany = jest.fn().mockResolvedValue({ deletedCount: 0 });
     const deleteOne = jest.fn().mockResolvedValue({ deletedCount: 0 });
     applicationModel.findOne.mockReturnValue(
       queryChain({ _id: 'app-1', attemptNumber: 1, status }),
     );
-    applicationAchievementModel.deleteMany = deleteMany;
     applicationModel.deleteOne = deleteOne;
 
     await expect(service.withdrawApplication(student, 'cycle-1')).rejects.toThrow(
       ConflictException,
     );
-    expect(deleteMany).not.toHaveBeenCalled();
     expect(deleteOne).not.toHaveBeenCalled();
   });
 
@@ -293,6 +280,7 @@ describe('AchievementsService - re-application', () => {
       evaluationCycleId: 'cycle-1',
       applicationForm: validForm,
       draftApplicationForm: validForm,
+      attachedAchievements: submittedLinks,
       // Bản nháp sửa nội dung dòng A (gpa đổi) và thêm dòng C.
       draftSelections: [
         { criterionCode: 'GPA', achievementIds: ['ach-a'] },
@@ -320,6 +308,16 @@ describe('AchievementsService - re-application', () => {
         attributesSchemaVersion: 1,
         achievementTypeId: 'type-gpa',
         status: 'PENDING',
+        files: [
+          {
+            _id: 'af-a',
+            fileId: 'file-a',
+            documentType: 'EVIDENCE',
+            slot: 0,
+            verificationStatus: 'PENDING',
+            deletedAt: null,
+          },
+        ],
       },
       'ach-b': {
         _id: 'ach-b',
@@ -333,6 +331,16 @@ describe('AchievementsService - re-application', () => {
         attributesSchemaVersion: 1,
         achievementTypeId: 'type-eng',
         status: 'PENDING',
+        files: [
+          {
+            _id: 'af-b',
+            fileId: 'file-b',
+            documentType: 'EVIDENCE',
+            slot: 0,
+            verificationStatus: 'PENDING',
+            deletedAt: null,
+          },
+        ],
       },
       'ach-c': {
         _id: 'ach-c',
@@ -346,39 +354,34 @@ describe('AchievementsService - re-application', () => {
         attributesSchemaVersion: 1,
         achievementTypeId: 'type-res',
         status: 'PENDING',
+        files: [
+          {
+            _id: 'af-c',
+            fileId: 'file-c',
+            documentType: 'EVIDENCE',
+            slot: 0,
+            verificationStatus: 'PENDING',
+            deletedAt: null,
+          },
+        ],
       },
     };
     applicationModel.findOne.mockReturnValue(queryChain(lockedApp));
-    (service as any).applicationAchievementModel.find = jest
-      .fn()
-      .mockReturnValue(queryChain(submittedLinks));
-    const deleteMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
-    (service as any).applicationAchievementModel.deleteMany = deleteMany;
-    const inserted: Array<Record<string, any>> = [];
-    (service as any).applicationAchievementModel.insertMany = jest
-      .fn()
-      .mockImplementation(async (rows: Array<Record<string, unknown>>) => {
-        inserted.push(...rows);
-        return rows;
-      });
+    const updateOne = jest.fn().mockResolvedValue({ matchedCount: 1 });
+    applicationModel.updateOne = updateOne;
     (service as any).studentAchievementModel = {
       countDocuments: jest.fn(),
+      find: jest.fn((filter: { _id?: { $in?: string[] } }) =>
+        queryChain(
+          (filter._id?.$in ?? []).map((id: string) => draftAchievements[id]).filter(Boolean),
+        ),
+      ),
       findOne: jest.fn((filter: { _id: string }) => queryChain(draftAchievements[filter._id])),
-    };
-    const filesByAchievement: Record<string, Array<Record<string, unknown>>> = {
-      'ach-a': [{ fileId: 'file-a' }],
-      'ach-b': [{ fileId: 'file-b' }],
-      'ach-c': [{ fileId: 'file-c' }],
     };
     const fileDocs: Record<string, Record<string, unknown>> = {
       'file-a': { _id: 'file-a', checksum: 'aaa', uploadedByUserId: 'student-1' },
       'file-b': { _id: 'file-b', checksum: 'bbb', uploadedByUserId: 'student-1' },
       'file-c': { _id: 'file-c', checksum: 'ccc', uploadedByUserId: 'student-1' },
-    };
-    (service as any).achievementFileModel = {
-      find: jest.fn((filter: { achievementId: string }) =>
-        queryChain(filesByAchievement[filter.achievementId] ?? []),
-      ),
     };
     (service as any).fileModel = {
       find: jest.fn((filter: { _id: { $in: string[] } }) =>
@@ -408,6 +411,14 @@ describe('AchievementsService - re-application', () => {
 
     await service.submitApplication(student, 'cycle-1', { acknowledgeInvalidation: true });
 
+    expect(updateOne).toHaveBeenCalledWith(
+      { _id: 'app-1' },
+      { $set: { attachedAchievements: expect.any(Array) } },
+      { session },
+    );
+    const inserted = updateOne.mock.calls[0][1].$set.attachedAchievements as Array<
+      Record<string, any>
+    >;
     // Dòng A đổi nội dung: reset PENDING + nhãn Nộp lại, giữ ID dòng.
     const lineA = inserted.find((row) => row.sourceAchievementId === 'ach-a');
     expect(lineA).toMatchObject({
@@ -422,7 +433,6 @@ describe('AchievementsService - re-application', () => {
     // Dòng C mới: PENDING.
     const lineC = inserted.find((row) => row.sourceAchievementId === 'ach-c');
     expect(lineC).toMatchObject({ reviewStatus: 'PENDING', isResubmitted: true });
-    expect(deleteMany).toHaveBeenCalledWith({ applicationId: 'app-1' }, { session });
     const [, update] = findOneAndUpdate.mock.calls[0] as [
       unknown,
       { $set: Record<string, unknown>; $inc: Record<string, number> },

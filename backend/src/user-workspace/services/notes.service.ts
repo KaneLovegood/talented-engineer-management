@@ -1,79 +1,103 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
 import { NotFoundDomainError } from '../../common/errors/domain.error';
 import { ErrorCode } from '../../common/errors/error-code';
 import type { CreateNoteDto, UpdateNoteDto } from '../dto/note.dto';
-import { UserNoteEntity } from '../schemas/user-note.schema';
+import { type EmbeddedUserNote, UserWorkspaceEntity } from '../schemas/user-workspace.schema';
 import { type NoteResponse, WORKSPACE_LIMITS } from '../user-workspace.types';
-import { createWithinQuota } from './workspace-quota';
+import { appendWorkspaceItem, removeWorkspaceItem } from './workspace-store';
 
-function toNoteResponse(doc: UserNoteEntity): NoteResponse {
+function toNoteResponse(doc: EmbeddedUserNote): NoteResponse {
   return {
     id: doc._id,
     title: doc.title,
     content: doc.content,
     color: doc.color,
     isPinned: doc.isPinned,
-    createdAt: doc.createdAt.toISOString(),
-    updatedAt: doc.updatedAt.toISOString(),
+    createdAt: new Date(doc.createdAt).toISOString(),
+    updatedAt: new Date(doc.updatedAt).toISOString(),
   };
 }
 
 @Injectable()
 export class NotesService {
-  constructor(@InjectModel(UserNoteEntity.name) private readonly notes: Model<UserNoteEntity>) {}
+  constructor(
+    @InjectModel(UserWorkspaceEntity.name)
+    private readonly workspaces: Model<UserWorkspaceEntity>,
+  ) {}
 
   async list(user: AuthUser): Promise<NoteResponse[]> {
-    const docs = await this.notes
-      .find({ userId: user.id })
-      .sort({ isPinned: -1, updatedAt: -1 })
-      .limit(WORKSPACE_LIMITS.notes)
+    const workspace = await this.workspaces
+      .findOne({ userId: user.id })
+      .select('notes')
       .lean()
       .exec();
-    return docs.map(toNoteResponse);
+
+    return [...(workspace?.notes ?? [])]
+      .sort(
+        (a, b) =>
+          Number(b.isPinned) - Number(a.isPinned) ||
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      )
+      .slice(0, WORKSPACE_LIMITS.notes)
+      .map(toNoteResponse);
   }
 
   async create(user: AuthUser, dto: CreateNoteDto): Promise<NoteResponse> {
-    const doc = await createWithinQuota(
-      this.notes,
+    const now = new Date();
+    const item: EmbeddedUserNote = {
+      _id: uuidv7(),
+      title: (dto.title ?? '').trim(),
+      content: dto.content.trim(),
+      color: dto.color ?? 'default',
+      isPinned: dto.isPinned ?? false,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await appendWorkspaceItem(
+      this.workspaces,
       user.id,
+      'notes',
       WORKSPACE_LIMITS.notes,
       'Chỉ lưu tối đa 200 ghi chú.',
-      {
-        title: dto.title ?? '',
-        content: dto.content,
-        color: dto.color ?? 'default',
-        isPinned: dto.isPinned ?? false,
-      },
+      item,
     );
-    return toNoteResponse(doc);
+
+    return toNoteResponse(item);
   }
 
   async update(user: AuthUser, id: string, dto: UpdateNoteDto): Promise<NoteResponse> {
-    const changes: Partial<UserNoteEntity> = {};
+    const changes: Record<string, unknown> = {
+      'notes.$.updatedAt': new Date(),
+    };
     if (dto.title !== undefined) {
-      changes.title = dto.title;
+      changes['notes.$.title'] = dto.title.trim();
     }
     if (dto.content !== undefined) {
-      changes.content = dto.content;
+      changes['notes.$.content'] = dto.content.trim();
     }
     if (dto.color !== undefined) {
-      changes.color = dto.color;
+      changes['notes.$.color'] = dto.color;
     }
     if (dto.isPinned !== undefined) {
-      changes.isPinned = dto.isPinned;
+      changes['notes.$.isPinned'] = dto.isPinned;
     }
-    const doc = await this.notes
+
+    const workspace = await this.workspaces
       .findOneAndUpdate(
-        { _id: id, userId: user.id },
+        { userId: user.id, 'notes._id': id },
         { $set: changes },
-        { new: true, runValidators: true },
+        { new: true, projection: { notes: { $elemMatch: { _id: id } } }, runValidators: true },
       )
       .lean()
       .exec();
+
+    const doc = workspace?.notes?.[0];
     if (!doc) {
       throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy ghi chú.');
     }
@@ -81,9 +105,6 @@ export class NotesService {
   }
 
   async remove(user: AuthUser, id: string): Promise<void> {
-    const result = await this.notes.deleteOne({ _id: id, userId: user.id }).exec();
-    if (!result.deletedCount) {
-      throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy ghi chú.');
-    }
+    await removeWorkspaceItem(this.workspaces, user.id, 'notes', id, 'Không tìm thấy ghi chú.');
   }
 }

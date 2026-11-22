@@ -14,7 +14,6 @@ describe('warehouse quota on legacy creation routes', () => {
         endSession: jest.fn(),
       };
       const rows = { create: jest.fn() };
-      const history = { create: jest.fn() };
       const fileQuery = { lean: () => ({ exec: async () => ({ _id: 'file' }) }) };
       const warehouse = {
         assertCapacity: jest
@@ -25,8 +24,6 @@ describe('warehouse quota on legacy creation routes', () => {
       };
       const args = [
         rows,
-        { create: jest.fn() },
-        history,
         { findOne: () => fileQuery },
         { startSession: async () => session },
         { validate: jest.fn(), schemaFor: () => [] },
@@ -49,7 +46,6 @@ describe('warehouse quota on legacy creation routes', () => {
       await expect(promise).rejects.toBeInstanceOf(ConflictException);
       expect(warehouse.assertCapacity).toHaveBeenCalledWith(user.id, session);
       expect(rows.create).not.toHaveBeenCalled();
-      expect(history.create).not.toHaveBeenCalled();
       expect(session.endSession).toHaveBeenCalled();
     },
   );
@@ -67,6 +63,16 @@ describe('editing saved criterion declarations', () => {
       declarationInputSchema: schema,
       attributes: { CYCLE_SCORE: 7 },
       status: 'DRAFT',
+      files: [
+        {
+          _id: 'af-1',
+          fileId: 'file-1',
+          documentType: 'EVIDENCE',
+          slot: 0,
+          verificationStatus: 'PENDING',
+          deletedAt: null,
+        },
+      ],
     };
     const session = {
       withTransaction: async (work: () => Promise<void>) => work(),
@@ -80,8 +86,6 @@ describe('editing saved criterion declarations', () => {
     const types = { requireType: jest.fn(async () => ({ _id: 'type' })) };
     const args = [
       rows,
-      { countDocuments: jest.fn().mockResolvedValue(1) },
-      { create: jest.fn() },
       {},
       { startSession: async () => session },
       validator,

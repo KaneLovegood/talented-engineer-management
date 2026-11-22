@@ -4,8 +4,6 @@ import type { Connection, Model } from 'mongoose';
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
-import type { ScoringRuleDocument } from '../schemas/scoring-rule.schema';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import { RuleSetLifecycle, type ScoringRuleSetResponse } from '../scoring.types';
@@ -20,8 +18,6 @@ export class RuleSetsLifecycle {
     private readonly connection: Connection,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
-    private readonly ruleModel: Model<ScoringRuleDocument>,
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
     private readonly access: ScoringAccess,
@@ -150,19 +146,12 @@ export class RuleSetsLifecycle {
 
         const versions = await this.versionModel
           .find({ scoringRuleSetId: ruleSet._id })
+          .select({ _id: 1, 'criteria._id': 1 })
           .session(session)
           .lean()
           .exec();
         const targetVersionIds = versions.map((v) => v._id);
-
-        const criteria = targetVersionIds.length
-          ? await this.criterionModel
-              .find({ scoringRuleSetVersionId: { $in: targetVersionIds } })
-              .session(session)
-              .lean()
-              .exec()
-          : [];
-        const targetCriterionIds = criteria.map((c) => c._id);
+        const targetCriterionIds = versions.flatMap((v) => (v.criteria ?? []).map((c) => c._id));
 
         const evaluationCycleCount = targetVersionIds.length
           ? await this.evaluationCycleModel
@@ -180,10 +169,10 @@ export class RuleSetsLifecycle {
               .session(session)
           : 0;
         const externalRuleSourceReferenceCount = targetCriterionIds.length
-          ? await this.criterionModel
+          ? await this.versionModel
               .countDocuments({
-                rulesSourceCriterionId: { $in: targetCriterionIds },
-                scoringRuleSetVersionId: { $nin: targetVersionIds },
+                _id: { $nin: targetVersionIds },
+                'criteria.rulesSourceCriterionId': { $in: targetCriterionIds },
               })
               .session(session)
           : 0;
@@ -207,18 +196,6 @@ export class RuleSetsLifecycle {
           });
         }
 
-        if (targetCriterionIds.length) {
-          await this.ruleModel.deleteMany(
-            { evaluationCriterionId: { $in: targetCriterionIds } },
-            { session },
-          );
-        }
-        if (targetVersionIds.length) {
-          await this.criterionModel.deleteMany(
-            { scoringRuleSetVersionId: { $in: targetVersionIds } },
-            { session },
-          );
-        }
         await this.versionModel.deleteMany({ scoringRuleSetId: ruleSet._id }, { session });
         await this.ruleSetModel.deleteOne({ _id: ruleSet._id }, { session });
         await this.audit.createAudit(
