@@ -78,13 +78,10 @@ describe('AchievementsService - review details', () => {
       exec: jest.fn().mockResolvedValue({ scoringRuleSetVersionId: 'version-1' }),
     });
     authUserModel.findById = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
-    (service as any).applicationAchievementModel = {
-      find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
-    };
-    (service as any).criterionModel = {
-      find: jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+    (service as any).ruleSetVersionModel = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ criteria: [] }) }),
         }),
       }),
     };
@@ -210,9 +207,10 @@ describe('AchievementsService - review details', () => {
       .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
       .mockResolvedValue({});
     // Đợt không có tiêu chí bắt buộc: REJECTED vẫn được phép.
-    (service as any).criterionModel = {
-      find: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+    (service as any).ruleSetVersionModel = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ criteria: [] }) }),
         session: jest.fn().mockReturnThis(),
       }),
     };
@@ -260,9 +258,10 @@ describe('AchievementsService - review details', () => {
       .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
       .mockResolvedValue({});
     // Đợt không có tiêu chí bắt buộc: REJECTED vẫn được phép.
-    (service as any).criterionModel = {
-      find: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+    (service as any).ruleSetVersionModel = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ criteria: [] }) }),
         session: jest.fn().mockReturnThis(),
       }),
     };

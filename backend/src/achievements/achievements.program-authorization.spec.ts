@@ -25,14 +25,8 @@ function query(result: unknown) {
 }
 
 function createService(cycleProgramId: string) {
-  const achievementFileModel = {
-    findOne: jest.fn().mockReturnValue(query({ achievementId: 'achievement-1' })),
-  };
   const studentAchievementModel = {
-    findById: jest.fn().mockReturnValue(query({ _id: 'achievement-1', studentId: 'student-1' })),
-  };
-  const applicationAchievementModel = {
-    find: jest.fn().mockReturnValue(query([{ applicationId: 'application-1' }])),
+    findOne: jest.fn().mockReturnValue(query({ _id: 'achievement-1', studentId: 'student-1' })),
   };
   const applicationModel = {
     find: jest.fn().mockReturnValue(query([{ evaluationCycleId: 'cycle-1' }])),
@@ -58,11 +52,7 @@ function createService(cycleProgramId: string) {
     {} as never,
     studentAchievementModel as never,
     fileModel as never,
-    achievementFileModel as never,
-    {} as never,
     applicationModel as never,
-    applicationAchievementModel as never,
-    {} as never,
     {} as never,
     {} as never,
     evaluationCycleModel as never,
@@ -71,10 +61,8 @@ function createService(cycleProgramId: string) {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
     minioStorageService as never,
     { get: jest.fn().mockReturnValue('C:\\tmp') } as never,
-    {} as never,
     {} as never,
     {} as never,
     {} as never,

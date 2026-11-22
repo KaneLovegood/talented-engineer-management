@@ -40,11 +40,8 @@ export class RoleEntity {
   @Prop({ default: 'ACTIVE', enum: ['ACTIVE', 'INACTIVE'], required: true, type: String })
   status!: 'ACTIVE' | 'INACTIVE';
 
-  @Prop({ type: [RoleEmbeddedPermissionSchema], default: undefined })
-  permissions?: RoleEmbeddedPermission[];
-
-  @Prop({ type: Date, default: null })
-  permissionsMigratedAt?: Date | null;
+  @Prop({ type: [RoleEmbeddedPermissionSchema], default: [] })
+  permissions!: RoleEmbeddedPermission[];
 
   createdAt!: Date;
   updatedAt!: Date;
@@ -53,19 +50,13 @@ export class RoleEntity {
 export type RoleDocument = HydratedDocument<RoleEntity>;
 export const RoleSchema = SchemaFactory.createForClass(RoleEntity);
 
-/**
- * Checks whether a role has been explicitly migrated to embedded permissions.
- * Differentiates unmigrated roles from roles with an intentional empty permissions array.
- */
-export function isRolePermissionsMigrated(
-  role?: {
-    permissionsMigratedAt?: Date | null;
-    permissions?: unknown;
-  } | null,
-): boolean {
-  return Boolean(
-    role?.permissionsMigratedAt !== null &&
-    role?.permissionsMigratedAt !== undefined &&
-    Array.isArray(role?.permissions),
-  );
+/** Resolve the effective scope list for an embedded role-permission entry */
+export function resolveEffectiveScopes(rp: {
+  scope?: RbacScope;
+  scopes?: RbacScope[];
+}): RbacScope[] {
+  if (rp.scopes && rp.scopes.length > 0) {
+    return rp.scopes;
+  }
+  return [rp.scope ?? 'ALL'];
 }

@@ -6,7 +6,6 @@ import type { ApplicationDocument } from '../../achievements/schemas/application
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
-import type { EnrollmentProgressionHistoryDocument } from '../../enrollments/schemas/enrollment-progression-history.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
@@ -44,7 +43,6 @@ export class CycleLifecycle {
     private readonly access: CycleAccess,
     private readonly audit: CycleAudit,
     private readonly notificationsService?: NotificationsService,
-    private readonly progressionHistoryModel?: Model<EnrollmentProgressionHistoryDocument>,
   ) {}
 
   async endExpiredCycles(): Promise<void> {
@@ -354,7 +352,6 @@ export class CycleLifecycle {
         studentId: enrollment.studentId,
         submissionMethod: 'ONLINE',
         attachedAchievements: [],
-        attachedAchievementsMigratedAt: new Date(),
       })),
       { ordered: true, session },
     );
@@ -407,7 +404,6 @@ export class CycleLifecycle {
     const models = {
       applicationModel: this.applicationModel,
       enrollmentModel: this.enrollmentModel,
-      progressionHistoryModel: this.progressionHistoryModel,
       programModel: this.programModel,
     };
     if (cycle.type === 'PROMOTION') {

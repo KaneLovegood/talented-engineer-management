@@ -39,18 +39,16 @@ describe('StudentApplicationQueryService', () => {
       mocks.applicationModel as never,
       mocks.programModel as never,
       mocks.programEnrollmentModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
       mocks.connection as never,
-      mocks.studentModel as never,
+      mocks.authUserModel as never,
     );
     const views = new ApplicationViewService(
-      mocks.applicationAchievementModel as never,
       mocks.evaluationCycleModel as never,
       mocks.ruleSetVersionModel as never,
       mocks.ruleSetModel as never,
       mocks.programModel as never,
       mocks.facultyModel as never,
-      mocks.criterionModel as never,
       mocks.programEnrollmentModel as never,
       lookups,
     );
@@ -58,13 +56,12 @@ describe('StudentApplicationQueryService', () => {
       mocks.applicationModel as never,
       mocks.evaluationCycleModel as never,
       mocks.programModel as never,
-      mocks.majorModel as never,
       mocks.facultyModel as never,
+      mocks.authUserModel as never,
       mocks.studentAchievementModel as never,
       mocks.achievementTypeModel as never,
       mocks.ruleSetModel as never,
       mocks.ruleSetVersionModel as never,
-      mocks.connection as never,
       lookups,
       views,
     );
@@ -280,18 +277,23 @@ describe('StudentApplicationQueryService', () => {
         .spyOn(ApplicationLookupService.prototype, 'loadCycleForStudent')
         .mockResolvedValue(cycleDoc as never);
       programModel.findById = jest.fn().mockReturnValue(queryChain(programDoc));
-      mocks.majorModel.findOne = jest
-        .fn()
-        .mockReturnValue(queryChain({ code: 'KTPM', name: 'Công nghệ thông tin' }));
-      mocks.facultyModel.findOne = jest
-        .fn()
-        .mockReturnValue(queryChain({ code: 'FIT', name: 'Khoa Công nghệ Thông tin' }));
+      mocks.facultyModel.findOne = jest.fn().mockReturnValue(
+        queryChain({
+          code: 'FIT',
+          name: 'Khoa Công nghệ Thông tin',
+          majors: [
+            { _id: 'major-ktpm', code: 'KTPM', name: 'Công nghệ thông tin', isActive: true },
+          ],
+        }),
+      );
     });
 
     function mockStudentProfile(profile: Record<string, unknown> | null) {
-      mocks.connection.collection.mockReturnValue({
-        findOne: jest.fn().mockResolvedValue(profile),
-      });
+      mocks.authUserModel.findById = jest
+        .fn()
+        .mockReturnValue(
+          queryChain(profile ? { _id: 'student-9', studentProfile: profile } : null),
+        );
     }
 
     it('falls back to the students record when the users record and program cohort are blank', async () => {

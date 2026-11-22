@@ -2,19 +2,11 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, Model } from 'mongoose';
 
-import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
+import type { VersionCriterionRecord } from '../../scoring/schemas/scoring-set-version.schema';
 import { fingerprintAchievementLine } from '../application-submission';
-import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../schemas/achievement-file.schema';
-import { isApplicationAchievementsMigrated } from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
 import {
+  getActiveAchievementFiles,
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from '../schemas/student-achievement.schema';
@@ -36,12 +28,8 @@ export class SubmissionLinesService {
   constructor(
     @InjectModel(StudentAchievementEntity.name)
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
   ) {}
 
   /**
@@ -51,13 +39,7 @@ export class SubmissionLinesService {
   async linkSelectionsOf(
     application: Record<string, any>,
   ): Promise<Array<{ achievementIds: string[]; criterionCode: string }>> {
-    const links = isApplicationAchievementsMigrated(application)
-      ? ((application.attachedAchievements ?? []) as any[])
-      : await this.applicationAchievementModel
-          .find({ applicationId: application._id })
-          .select({ criterionCode: 1, sourceAchievementId: 1 })
-          .lean()
-          .exec();
+    const links = (application.attachedAchievements ?? []) as any[];
     const grouped = new Map<string, string[]>();
     for (const link of links ?? []) {
       const items = grouped.get(link.criterionCode) ?? [];
@@ -77,7 +59,7 @@ export class SubmissionLinesService {
    */
   async buildSubmissionLines(
     studentId: string,
-    profile: EvaluationCriterionDocument[],
+    profile: VersionCriterionRecord[],
     selections: Array<{ achievementIds: string[]; criterionCode: string }>,
     session: ClientSession,
     cycleId?: string,
@@ -107,16 +89,14 @@ export class SubmissionLinesService {
             message: 'Khai báo không thuộc đợt và tiêu chí đang nộp.',
           });
         }
-        const links = await this.achievementFileModel
-          .find({ achievementId, deletedAt: null })
-          .session(session)
-          .lean()
-          .exec();
-        const files = await this.fileModel
-          .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
-          .session(session)
-          .lean()
-          .exec();
+        const links = getActiveAchievementFiles(achievement);
+        const files = links.length
+          ? await this.fileModel
+              .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
+              .session(session)
+              .lean()
+              .exec()
+          : [];
         const achievementSnapshot = {
           title: achievement.title,
           issuer: achievement.issuer,

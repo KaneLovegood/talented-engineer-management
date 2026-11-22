@@ -7,18 +7,6 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
   describe('AuthorizationEngineService: evaluate() query count', () => {
     it('measures DB queries during permission evaluation', async () => {
       let roleFindCalls = 0;
-      let roleAssignmentCalls = 0;
-
-      const mockRoleAssignmentModel = {
-        find: jest.fn().mockImplementation(() => {
-          roleAssignmentCalls++;
-          return {
-            lean: () => ({
-              exec: () => Promise.resolve([]),
-            }),
-          };
-        }),
-      };
 
       const mockRoleModel = {
         find: jest.fn().mockImplementation(() => {
@@ -31,7 +19,6 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
                     code: 'MAJOR_HEAD',
                     scopeType: 'MAJOR',
                     permissions: [{ permissionCode: 'PROGRAM_VIEW', scope: 'MAJOR' }],
-                    permissionsMigratedAt: new Date(),
                     permissionsConfigured: true,
                   },
                 ]),
@@ -43,6 +30,7 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
                     {
                       code: 'MAJOR_HEAD',
                       scopeType: 'MAJOR',
+                      permissions: [{ permissionCode: 'PROGRAM_VIEW', scope: 'MAJOR' }],
                     },
                   ]),
               }),
@@ -74,13 +62,25 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         }),
       };
 
+      const mockFacultyModel = {
+        find: jest.fn().mockReturnValue({
+          sort: () => ({
+            lean: () => ({
+              exec: () => Promise.resolve([]),
+            }),
+          }),
+        }),
+        findOne: jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve(null),
+          }),
+        }),
+      };
+
       const authService = new AuthorizationEngineService(
-        {} as any,
-        mockRoleAssignmentModel as any,
-        {} as any,
         mockRoleModel as any,
         mockProgramModel as any,
-        {} as any,
+        mockFacultyModel as any,
       );
 
       const user: AuthUser = {
@@ -96,8 +96,6 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
       };
 
       const iterations = 50;
-      const startTime = performance.now();
-
       for (let i = 0; i < iterations; i++) {
         await authService.evaluate({
           user,
@@ -108,23 +106,14 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         });
       }
 
-      const durationMs = performance.now() - startTime;
-      const avgLatencyMs = durationMs / iterations;
       const roleQueriesPerEval = roleFindCalls / iterations;
-
-      // Report baseline measurements
-      // In baseline: roleModel.find was called twice per evaluation (once in resolveBasePermissions, once in resolveUserScopes)
-      // With optimization: roleModel.find will be called once per evaluation.
-      expect(roleAssignmentCalls).toBe(iterations);
-      // Optimized: roleDocs loaded in resolveBasePermissions are reused in resolveUserScopes!
       expect(roleQueriesPerEval).toBe(1);
     });
   });
 
   describe('AchievementsService: calculateCriterionScores query reduction', () => {
-    it('eliminates 3 queries when caller passes preloaded criteria, policy, and app', async () => {
+    it('eliminates 2 queries when caller passes preloaded criteria, policy, and app', async () => {
       let ruleSetQueries = 0;
-      let criteriaQueries = 0;
       let appQueries = 0;
 
       const mockRuleSetVersionModel = {
@@ -132,26 +121,18 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
           ruleSetQueries++;
           return {
             lean: () => ({
-              exec: () => Promise.resolve({ scoringPolicy: 'SUBMITTED_ONLY' }),
-            }),
-          };
-        }),
-      };
-
-      const mockCriterionModel = {
-        find: jest.fn().mockImplementation(() => {
-          criteriaQueries++;
-          return {
-            lean: () => ({
               exec: () =>
-                Promise.resolve([
-                  {
-                    code: 'CRIT_1',
-                    maxScore: 10,
-                    weight: 1,
-                    scoring: { groups: [] },
-                  },
-                ]),
+                Promise.resolve({
+                  scoringPolicy: 'SUBMITTED_ONLY',
+                  criteria: [
+                    {
+                      code: 'CRIT_1',
+                      maxScore: 10,
+                      weight: 1,
+                      scoring: { groups: [] },
+                    },
+                  ],
+                }),
             }),
           };
         }),
@@ -165,7 +146,6 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
               lean: () => ({
                 exec: () =>
                   Promise.resolve({
-                    attachedAchievementsMigratedAt: new Date(),
                     attachedAchievements: [],
                   }),
               }),
@@ -183,41 +163,30 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         {} as any, // 1: achievementTypeModel
         {} as any, // 2: studentAchievementModel
         {} as any, // 3: fileModel
-        {} as any, // 4: achievementFileModel
-        {} as any, // 5: achievementHistoryModel
-        mockApplicationModel as any, // 6: applicationModel
-        {} as any, // 7: applicationAchievementModel
-        {} as any, // 8: applicationSubmissionModel
-        {} as any, // 9: studentSubmissionLockModel
-        {} as any, // 10: applicationTransitionModel
-        {} as any, // 11: evaluationCycleModel
-        {} as any, // 12: programModel
-        mockCriterionModel as any, // 13: criterionModel
-        {} as any, // 14: ruleSetModel
-        mockRuleSetVersionModel as any, // 15: ruleSetVersionModel
-        {} as any, // 16: attributesValidator
-        {} as any, // 17: editPolicy
-        {} as any, // 18: minioStorageService
-        mockConfigService as any, // 19: configService
-        {} as any, // 20: authUserModel
-        {} as any, // 21: facultyModel
-        {} as any, // 22: majorModel
-        {} as any, // 23: auditModel
-        {} as any, // 24: programEnrollmentModel
-        {} as any, // 25: notificationsService
-        {} as any, // 26: enrollmentsService
-        {} as any, // 27: studentModel
+        mockApplicationModel as any, // 4: applicationModel
+        {} as any, // 5: applicationSubmissionModel
+        {} as any, // 6: applicationTransitionModel
+        {} as any, // 7: evaluationCycleModel
+        {} as any, // 8: programModel
+        {} as any, // 9: ruleSetModel
+        mockRuleSetVersionModel as any, // 10: ruleSetVersionModel
+        {} as any, // 11: attributesValidator
+        {} as any, // 12: editPolicy
+        {} as any, // 13: minioStorageService
+        mockConfigService as any, // 14: configService
+        {} as any, // 15: authUserModel
+        {} as any, // 16: facultyModel
+        {} as any, // 17: auditModel
+        {} as any, // 18: programEnrollmentModel
+        {} as any, // 19: notificationsService
+        {} as any, // 20: enrollmentsService
       );
 
-      // 1. Without preloaded options (Baseline): 3 queries
       await (service as any).calculateCriterionScores('app-1', 'ver-1', 'PREVIEW');
       expect(ruleSetQueries).toBe(1);
-      expect(criteriaQueries).toBe(1);
       expect(appQueries).toBe(1);
 
-      // 2. With preloaded options (Optimized): 0 queries!
       const preloadedApp = {
-        attachedAchievementsMigratedAt: new Date(),
         attachedAchievements: [],
       };
       const preloadedCriteria = [
@@ -229,15 +198,13 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         policy: 'SUBMITTED_ONLY',
       });
 
-      // Query counts must remain at 1 (zero new queries executed)
       expect(ruleSetQueries).toBe(1);
-      expect(criteriaQueries).toBe(1);
       expect(appQueries).toBe(1);
     });
   });
 
-  describe('AchievementsService: hydrateAchievements empty link query elimination', () => {
-    it('avoids second applicationModel query when applicationLinks is empty', async () => {
+  describe('AchievementsService: hydrateAchievements single embedded query', () => {
+    it('executes only 1 applicationModel query against embedded attachedAchievements', async () => {
       let appQueries = 0;
       const mockApplicationModel = {
         find: jest.fn().mockImplementation(() => {
@@ -251,26 +218,10 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
           };
         }),
       };
-      const mockAppAchModel = {
-        find: jest.fn().mockReturnValue({
-          select: () => ({
-            lean: () => ({
-              exec: () => Promise.resolve([]), // No legacy links!
-            }),
-          }),
-        }),
-      };
       const mockAchTypeModel = {
         find: jest.fn().mockReturnValue({
           lean: () => ({
             exec: () => Promise.resolve([{ _id: 'type-1', code: 'T1', name: 'Type 1' }]),
-          }),
-        }),
-      };
-      const mockAchFileModel = {
-        find: jest.fn().mockReturnValue({
-          lean: () => ({
-            exec: () => Promise.resolve([]),
           }),
         }),
       };
@@ -282,14 +233,8 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         }),
       };
 
-      const mockConfigService = {
-        get: jest.fn().mockReturnValue(null),
-      };
-
       const service = new StudentAchievementService(
         {} as any, // studentAchievementModel
-        mockAchFileModel as any, // achievementFileModel
-        mockAppAchModel as any, // applicationAchievementModel
         mockApplicationModel as any, // applicationModel
         mockFileModel as any, // fileModel
         mockAchTypeModel as any, // achievementTypeModel
@@ -315,9 +260,6 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
       ];
 
       await (service as any).hydrateAchievements(achievements);
-
-      // Only the first query (looking up attachedAchievements.sourceAchievementId) is run.
-      // The second query looking up candidateAppIds was skipped because candidateAppIds was empty!
       expect(appQueries).toBe(1);
     });
   });
@@ -375,7 +317,6 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
                     studentId: 'stud-1',
                     evaluationCycleId: 'cycle-1',
                     status: 'SUBMITTED',
-                    attachedAchievementsMigratedAt: new Date(),
                     attachedAchievements: [],
                     totalScore: { toString: () => '0' },
                     scoreBreakdown: [],
@@ -385,7 +326,6 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
                     studentId: 'stud-2',
                     evaluationCycleId: 'cycle-2',
                     status: 'SUBMITTED',
-                    attachedAchievementsMigratedAt: new Date(),
                     attachedAchievements: [],
                     totalScore: { toString: () => '0' },
                     scoreBreakdown: [],
@@ -421,30 +361,23 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
         {} as any, // 1: achievementTypeModel
         {} as any, // 2: studentAchievementModel
         {} as any, // 3: fileModel
-        {} as any, // 4: achievementFileModel
-        {} as any, // 5: achievementHistoryModel
-        mockApplicationModel as any, // 6: applicationModel
-        {} as any, // 7: applicationAchievementModel
-        {} as any, // 8: applicationSubmissionModel
-        {} as any, // 9: studentSubmissionLockModel
-        {} as any, // 10: applicationTransitionModel
-        mockEvaluationCycleModel as any, // 11: evaluationCycleModel
-        mockProgramModel as any, // 12: programModel
-        {} as any, // 13: criterionModel
-        {} as any, // 14: ruleSetModel
-        {} as any, // 15: ruleSetVersionModel
-        {} as any, // 16: attributesValidator
-        {} as any, // 17: editPolicy
-        {} as any, // 18: minioStorageService
-        mockConfigService as any, // 19: configService
-        mockAuthUserModel as any, // 20: authUserModel
-        {} as any, // 21: facultyModel
-        {} as any, // 22: majorModel
-        {} as any, // 23: auditModel
-        mockProgramEnrollmentModel as any, // 24: programEnrollmentModel
-        {} as any, // 25: notificationsService
-        {} as any, // 26: enrollmentsService
-        {} as any, // 27: studentModel
+        mockApplicationModel as any, // 4: applicationModel
+        {} as any, // 5: applicationSubmissionModel
+        {} as any, // 6: applicationTransitionModel
+        mockEvaluationCycleModel as any, // 7: evaluationCycleModel
+        mockProgramModel as any, // 8: programModel
+        {} as any, // 9: ruleSetModel
+        {} as any, // 10: ruleSetVersionModel
+        {} as any, // 11: attributesValidator
+        {} as any, // 12: editPolicy
+        {} as any, // 13: minioStorageService
+        mockConfigService as any, // 14: configService
+        mockAuthUserModel as any, // 15: authUserModel
+        {} as any, // 16: facultyModel
+        {} as any, // 17: auditModel
+        mockProgramEnrollmentModel as any, // 18: programEnrollmentModel
+        {} as any, // 19: notificationsService
+        {} as any, // 20: enrollmentsService
       );
 
       const reviewerUser: AuthUser = {
@@ -461,10 +394,7 @@ describe('Stage 3 — MongoDB Query & Index Benchmark', () => {
 
       await service.listApplicationsForReviewer(reviewerUser, { cycleId: 'cycle-1' });
 
-      // 1. evaluationCycleModel.find was called ONCE during pre-warm and reused from cyclesCache!
       expect(cycleFindQueries).toBe(1);
-
-      // 2. programEnrollmentModel.find was called ONCE with batched $or condition for both prog-1 and prog-2!
       expect(enrollmentFindQueries).toBe(1);
     });
   });

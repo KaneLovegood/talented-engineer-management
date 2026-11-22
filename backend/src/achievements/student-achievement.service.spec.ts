@@ -19,17 +19,14 @@ jest.mock('@nestjs/mongoose', () => ({
 describe('StudentAchievementService', () => {
   let service: StudentAchievementService;
   let mocks: AchievementsTestMocks;
-  let applicationAchievementModel: any;
   let applicationModel: any;
   let session: any;
 
   beforeEach(() => {
     mocks = createAchievementsMocks();
-    ({ applicationAchievementModel, applicationModel, session } = mocks);
+    ({ applicationModel, session } = mocks);
     service = new StudentAchievementService(
       mocks.studentAchievementModel as never,
-      mocks.achievementFileModel as never,
-      applicationAchievementModel as never,
       applicationModel as never,
       mocks.fileModel as never,
       mocks.achievementTypeModel as never,
@@ -43,20 +40,16 @@ describe('StudentAchievementService', () => {
 
   describe('review write protection', () => {
     it('does not change a source achievement approved in a submitted application', async () => {
-      applicationAchievementModel.find.mockReturnValue(
-        chain([
-          {
-            applicationId: 'app-1',
-            reviewStatus: 'APPROVED',
-            sourceAchievementId: 'achievement-1',
-          },
-        ]),
-      );
       applicationModel.find.mockReturnValue(
         chain([
           {
             _id: 'app-1',
-            attachedAchievements: [],
+            attachedAchievements: [
+              {
+                reviewStatus: 'APPROVED',
+                sourceAchievementId: 'achievement-1',
+              },
+            ],
             status: 'PENDING',
           },
         ]),

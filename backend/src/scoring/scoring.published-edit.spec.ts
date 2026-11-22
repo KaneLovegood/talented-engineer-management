@@ -46,8 +46,29 @@ function createFixture({
   const criterion = {
     _id: 'criterion-1',
     code: 'GPA',
+    rules: [],
     rulesSourceCriterionId: null,
-    scoringRuleSetVersionId: 'version-1',
+  };
+  const versionDoc = {
+    _id: 'version-1',
+    archivedAt: null,
+    createdAt: now,
+    criteria: isOnlyCriterion
+      ? [{ ...criterion }]
+      : [
+          { ...criterion },
+          {
+            _id: 'criterion-2',
+            code: 'ENGLISH',
+            rules: [],
+            rulesSourceCriterionId: null,
+          },
+        ],
+    publishedAt: status === 'PUBLISHED' ? now : null,
+    scoringRuleSetId: 'rule-set-1',
+    status,
+    updatedAt: now,
+    versionNumber: 1,
   };
   const session = {
     endSession: jest.fn(),
@@ -66,32 +87,16 @@ function createFixture({
     ),
   };
   const versionModel = {
-    findById: jest.fn().mockReturnValue(
-      chainQuery(() => ({
-        _id: 'version-1',
-        archivedAt: null,
-        createdAt: now,
-        publishedAt: status === 'PUBLISHED' ? now : null,
-        scoringRuleSetId: 'rule-set-1',
-        status,
-        updatedAt: now,
-        versionNumber: 1,
-      })),
+    find: jest.fn((filter: Record<string, unknown>) =>
+      chainQuery(() => ('_id' in filter || 'criteria._id' in filter ? [versionDoc] : [])),
     ),
+    findById: jest.fn().mockReturnValue(chainQuery(() => versionDoc)),
+    findOne: jest.fn((filter: Record<string, unknown>) =>
+      chainQuery(() => ('criteria._id' in filter ? versionDoc : null)),
+    ),
+    updateMany: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
-  const criterionModel = {
-    deleteMany: jest.fn().mockResolvedValue({ deletedCount: 1 }),
-    exists: jest.fn().mockReturnValue({
-      exec: jest.fn(async () => (isOnlyCriterion ? null : { _id: 'criterion-2' })),
-    }),
-    find: jest.fn((filter: Record<string, unknown>) =>
-      chainQuery(() => ('scoringRuleSetVersionId' in filter ? [{ ...criterion }] : [])),
-    ),
-    findById: jest.fn().mockReturnValue(chainQuery(() => ({ ...criterion }))),
-    findOne: jest.fn().mockReturnValue(chainQuery(() => null)),
-  };
-  const ruleModel = { deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }) };
   const groupedCount = (count: number) => (count > 0 ? [{ _id: 'version-1', count }] : []);
   const evaluationCycleModel = {
     find: jest
@@ -115,10 +120,7 @@ function createFixture({
     connection as never,
     ruleSetModel as never,
     versionModel as never,
-    criterionModel as never,
-    ruleModel as never,
     auditModel as never,
-    {} as never,
     {} as never,
     {} as never,
     evaluationCycleModel as never,
@@ -126,7 +128,7 @@ function createFixture({
     authUserModel as never,
     {} as never,
   );
-  return { auditModel, criterionModel, service, versionModel };
+  return { auditModel, service, versionModel };
 }
 
 describe('ScoringService published version editing', () => {
@@ -135,8 +137,9 @@ describe('ScoringService published version editing', () => {
 
     await fixture.service.deleteCriterion(user, 'criterion-1');
 
-    expect(fixture.criterionModel.deleteMany).toHaveBeenCalledWith(
-      { _id: { $in: ['criterion-1'] } },
+    expect(fixture.versionModel.updateMany).toHaveBeenCalledWith(
+      { 'criteria._id': { $in: ['criterion-1'] } },
+      { $pull: { criteria: { _id: { $in: ['criterion-1'] } } } },
       { session: expect.any(Object) },
     );
     expect(fixture.auditModel.create).toHaveBeenCalledWith(
@@ -166,7 +169,7 @@ describe('ScoringService published version editing', () => {
         code: 'SCORING_RULE_SET_VERSION_EDIT_BLOCKED',
       });
     }
-    expect(fixture.criterionModel.deleteMany).not.toHaveBeenCalled();
+    expect(fixture.versionModel.updateMany).not.toHaveBeenCalled();
     expect(fixture.auditModel.create).not.toHaveBeenCalled();
   });
 
@@ -176,7 +179,7 @@ describe('ScoringService published version editing', () => {
     await expect(fixture.service.deleteCriterion(user, 'criterion-1')).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(fixture.criterionModel.deleteMany).not.toHaveBeenCalled();
+    expect(fixture.versionModel.updateMany).not.toHaveBeenCalled();
   });
 
   it('keeps an archived version immutable', async () => {
@@ -185,6 +188,6 @@ describe('ScoringService published version editing', () => {
     await expect(fixture.service.deleteCriterion(user, 'criterion-1')).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(fixture.criterionModel.deleteMany).not.toHaveBeenCalled();
+    expect(fixture.versionModel.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -6,14 +6,16 @@ import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { MailerService } from '../../notifications/mailer.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { CreateScoringCommentDto, ReplyScoringCommentDto } from '../dto/scoring-comment.dto';
-import type { ScoringRuleSetCommentDocument } from '../schemas/scoring-comment.schema';
-import type { ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
+import type {
+  EmbeddedScoringComment,
+  ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
 import { ScoringAccess } from './scoring-access';
 import { ScoringCommentsService } from './scoring-comments.service';
 
 describe('ScoringCommentsService', () => {
   let service: ScoringCommentsService;
-  let commentModel: Partial<Record<keyof Model<ScoringRuleSetCommentDocument>, jest.Mock>>;
   let ruleSetModel: Partial<Record<keyof Model<ScoringRuleSetDocument>, jest.Mock>>;
   let authUserModel: Partial<Record<keyof Model<AuthUserDocument>, jest.Mock>>;
   let notificationsService: Partial<Record<keyof NotificationsService, jest.Mock>>;
@@ -50,16 +52,13 @@ describe('ScoringCommentsService', () => {
       commenterCodes: ['GV002'],
       canAnyoneEdit: false,
       canAnyoneComment: false,
+      comments: [],
+      save: jest.fn().mockResolvedValue(true),
+      markModified: jest.fn(),
       ...overrides,
     }) as unknown as ScoringRuleSetDocument;
 
   beforeEach(() => {
-    commentModel = {
-      create: jest.fn(),
-      find: mockLeanExec([]),
-      findOne: jest.fn(),
-      deleteOne: jest.fn().mockResolvedValue({ deletedCount: 1 }),
-    };
     ruleSetModel = { findOne: jest.fn() };
     authUserModel = {
       findById: mockLeanExec({
@@ -73,7 +72,6 @@ describe('ScoringCommentsService', () => {
     scoringAccess = new ScoringAccess();
 
     service = new ScoringCommentsService(
-      commentModel as unknown as Model<ScoringRuleSetCommentDocument>,
       ruleSetModel as unknown as Model<ScoringRuleSetDocument>,
       authUserModel as unknown as Model<AuthUserDocument>,
       notificationsService as unknown as NotificationsService,
@@ -96,10 +94,32 @@ describe('ScoringCommentsService', () => {
       await expect(service.listComments('rs-001', {}, student)).rejects.toThrow(ForbiddenException);
     });
 
-    it('returns comments for authorized viewer with filter parameters', async () => {
-      const mockComments = [{ _id: 'c1', content: 'Bình luận 1', targetId: 'crit-1' }];
-      commentModel.find = mockLeanExec(mockComments);
-      ruleSetModel.findOne!.mockReturnValue(createTestRuleSet());
+    it('returns filtered embedded comments for authorized viewer', async () => {
+      const matchingComment: EmbeddedScoringComment = {
+        _id: 'c1',
+        content: 'Bình luận 1',
+        targetId: 'crit-1',
+        targetType: 'CRITERION',
+        author: { id: 'user-002', name: 'GV' },
+        replies: [],
+        isResolved: false,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        updatedAt: new Date('2026-01-01T00:00:00Z'),
+      };
+      const otherComment: EmbeddedScoringComment = {
+        _id: 'c2',
+        content: 'Bình luận khác',
+        targetId: 'crit-2',
+        targetType: 'GENERAL',
+        author: { id: 'user-002', name: 'GV' },
+        replies: [],
+        isResolved: false,
+        createdAt: new Date('2026-01-02T00:00:00Z'),
+        updatedAt: new Date('2026-01-02T00:00:00Z'),
+      };
+      ruleSetModel.findOne!.mockReturnValue(
+        createTestRuleSet({ comments: [otherComment, matchingComment] }),
+      );
 
       const res = await service.listComments(
         'rs-001',
@@ -107,12 +127,7 @@ describe('ScoringCommentsService', () => {
         createTestUser(),
       );
 
-      expect(commentModel.find).toHaveBeenCalledWith({
-        ruleSetId: 'rs-001',
-        targetId: 'crit-1',
-        targetType: 'CRITERION',
-      });
-      expect(res).toEqual(mockComments);
+      expect(res).toEqual([expect.objectContaining({ _id: 'c1', ruleSetId: 'rs-001' })]);
     });
   });
 
@@ -129,23 +144,9 @@ describe('ScoringCommentsService', () => {
       );
     });
 
-    it('creates comment and dispatches notification to owner if author is not owner', async () => {
+    it('embeds comment on ruleSet and dispatches notification to owner if author is not owner', async () => {
       const ruleSet = createTestRuleSet({ commenterCodes: ['GV002'] });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockCreated = {
-        _id: 'new-comment-id',
-        ruleSetId: 'rs-001',
-        content: 'Tiêu chí 1 cần cập nhật điểm',
-        targetId: 'crit-01',
-        targetType: 'CRITERION',
-        targetLabel: 'Tiêu chí 1: Điểm GPA',
-        author: { id: 'user-002', name: 'Giảng Viên Commenter', email: 'commenter@iuh.edu.vn' },
-        replies: [],
-        isResolved: false,
-        toObject: () => mockCreated,
-      };
-      commentModel.create!.mockResolvedValue(mockCreated);
 
       const user = createTestUser();
       const dto: CreateScoringCommentDto = {
@@ -157,7 +158,9 @@ describe('ScoringCommentsService', () => {
 
       const result = await service.createComment('rs-001', dto, user);
 
-      expect(commentModel.create).toHaveBeenCalledWith(
+      expect(ruleSet.comments).toHaveLength(1);
+      expect(ruleSet.save).toHaveBeenCalled();
+      expect(result).toEqual(
         expect.objectContaining({
           ruleSetId: 'rs-001',
           content: 'Tiêu chí 1 cần cập nhật điểm',
@@ -165,7 +168,6 @@ describe('ScoringCommentsService', () => {
           isResolved: false,
         }),
       );
-      expect(result._id).toBe('new-comment-id');
       expect(notificationsService.createNotification).toHaveBeenCalled();
       expect(mailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({ to: 'owner@iuh.edu.vn' }),
@@ -174,30 +176,27 @@ describe('ScoringCommentsService', () => {
   });
 
   describe('replyComment', () => {
-    it('adds reply to comment and notifies comment author', async () => {
-      const ruleSet = createTestRuleSet({ canAnyoneComment: true });
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockCommentDoc = {
+    it('adds reply to embedded comment and notifies comment author', async () => {
+      const embeddedComment: EmbeddedScoringComment = {
         _id: 'comment-123',
-        ruleSetId: 'rs-001',
+        targetType: 'GENERAL',
         content: 'Thắc mắc về điểm',
-        author: { id: 'author-original', name: 'Tác GiẢ Gốc' },
-        replies: [] as unknown[],
-        save: jest.fn().mockResolvedValue(true),
-        toObject() {
-          return this;
-        },
+        author: { id: 'author-original', name: 'Tác Giả Gốc' },
+        replies: [],
+        isResolved: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
-      commentModel.findOne!.mockReturnValue(mockCommentDoc);
+      const ruleSet = createTestRuleSet({ canAnyoneComment: true, comments: [embeddedComment] });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const replier = createTestUser({ id: 'replier-01', name: 'Người Trả Lời' });
       const dto: ReplyScoringCommentDto = { content: 'Đã giải thích xong.' };
 
       const res = await service.replyComment('rs-001', 'comment-123', dto, replier);
 
-      expect(mockCommentDoc.replies).toHaveLength(1);
-      expect(mockCommentDoc.save).toHaveBeenCalled();
+      expect(embeddedComment.replies).toHaveLength(1);
+      expect(ruleSet.save).toHaveBeenCalled();
       expect(notificationsService.createNotification).toHaveBeenCalledWith(
         expect.objectContaining({ recipientUserId: 'author-original' }),
       );
@@ -206,20 +205,22 @@ describe('ScoringCommentsService', () => {
   });
 
   describe('toggleResolveComment', () => {
-    it('updates isResolved property of comment', async () => {
-      const ruleSet = createTestRuleSet({ commenterCodes: ['GV002'] });
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockCommentDoc = {
+    it('updates isResolved property of embedded comment', async () => {
+      const embeddedComment: EmbeddedScoringComment = {
         _id: 'comment-123',
-        ruleSetId: 'rs-001',
+        targetType: 'GENERAL',
+        content: 'Cần xem lại',
+        author: { id: 'user-002', name: 'GV' },
+        replies: [],
         isResolved: false,
-        save: jest.fn().mockResolvedValue(true),
-        toObject() {
-          return this;
-        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
-      commentModel.findOne!.mockReturnValue(mockCommentDoc);
+      const ruleSet = createTestRuleSet({
+        commenterCodes: ['GV002'],
+        comments: [embeddedComment],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const res = await service.toggleResolveComment(
         'rs-001',
@@ -228,41 +229,51 @@ describe('ScoringCommentsService', () => {
         createTestUser(),
       );
 
-      expect(mockCommentDoc.isResolved).toBe(true);
-      expect(mockCommentDoc.save).toHaveBeenCalled();
+      expect(embeddedComment.isResolved).toBe(true);
+      expect(ruleSet.save).toHaveBeenCalled();
       expect(res.isResolved).toBe(true);
     });
   });
 
   describe('deleteComment', () => {
     it('allows author of comment to delete', async () => {
-      const ruleSet = createTestRuleSet();
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockCommentDoc = {
+      const embeddedComment: EmbeddedScoringComment = {
         _id: 'comment-123',
-        ruleSetId: 'rs-001',
-        author: { id: 'user-002' },
+        targetType: 'GENERAL',
+        content: 'Xóa giúp tôi',
+        author: { id: 'user-002', name: 'GV' },
+        replies: [],
+        isResolved: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
-      commentModel.findOne!.mockReturnValue(mockCommentDoc);
+      const ruleSet = createTestRuleSet({ comments: [embeddedComment] });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const author = createTestUser({ id: 'user-002' });
       const res = await service.deleteComment('rs-001', 'comment-123', author);
 
-      expect(commentModel.deleteOne).toHaveBeenCalledWith({ _id: 'comment-123' });
+      expect(ruleSet.comments).toHaveLength(0);
+      expect(ruleSet.save).toHaveBeenCalled();
       expect(res.message).toBe('Đã xóa bình luận thành công.');
     });
 
     it('rejects non-author non-owner with ForbiddenException', async () => {
-      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id' });
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockCommentDoc = {
+      const embeddedComment: EmbeddedScoringComment = {
         _id: 'comment-123',
-        ruleSetId: 'rs-001',
-        author: { id: 'different-author' },
+        targetType: 'GENERAL',
+        content: 'Nội dung',
+        author: { id: 'different-author', name: 'Other' },
+        replies: [],
+        isResolved: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
-      commentModel.findOne!.mockReturnValue(mockCommentDoc);
+      const ruleSet = createTestRuleSet({
+        ownerMajorHeadId: 'owner-id',
+        comments: [embeddedComment],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const stranger = createTestUser({ id: 'stranger-id', roleCodes: ['FACULTY_ADMINISTRATOR'] });
 
@@ -274,26 +285,37 @@ describe('ScoringCommentsService', () => {
 
   describe('deleteReply', () => {
     it('allows reply author to delete their reply', async () => {
-      const ruleSet = createTestRuleSet();
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockCommentDoc = {
+      const embeddedComment: EmbeddedScoringComment = {
         _id: 'comment-123',
-        ruleSetId: 'rs-001',
-        author: { id: 'comment-author' },
+        targetType: 'GENERAL',
+        content: 'Bình luận gốc',
+        author: { id: 'comment-author', name: 'Root' },
         replies: [
-          { _id: 'reply-1', author: { id: 'reply-author' } },
-          { _id: 'reply-2', author: { id: 'other' } },
+          {
+            _id: 'reply-1',
+            author: { id: 'reply-author', name: 'Replier' },
+            content: 'Reply 1',
+            createdAt: new Date(),
+          },
+          {
+            _id: 'reply-2',
+            author: { id: 'other', name: 'Other' },
+            content: 'Reply 2',
+            createdAt: new Date(),
+          },
         ],
-        save: jest.fn().mockResolvedValue(true),
+        isResolved: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
-      commentModel.findOne!.mockReturnValue(mockCommentDoc);
+      const ruleSet = createTestRuleSet({ comments: [embeddedComment] });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const replyAuthor = createTestUser({ id: 'reply-author' });
       const res = await service.deleteReply('rs-001', 'comment-123', 'reply-1', replyAuthor);
 
-      expect(mockCommentDoc.replies).toHaveLength(1);
-      expect(mockCommentDoc.save).toHaveBeenCalled();
+      expect(embeddedComment.replies).toHaveLength(1);
+      expect(ruleSet.save).toHaveBeenCalled();
       expect(res.message).toBe('Đã xóa phản hồi thành công.');
     });
   });

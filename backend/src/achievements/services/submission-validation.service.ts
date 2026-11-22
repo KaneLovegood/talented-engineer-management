@@ -3,16 +3,17 @@ import { InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, Model } from 'mongoose';
 
 import { scoreAchievement } from '../../scoring/criterion-scoring';
-import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
+import type { VersionCriterionRecord } from '../../scoring/schemas/scoring-set-version.schema';
 import {
   type CompatibilityEvidence,
   evaluateCriterionCompatibility,
 } from '../lib/criterion-achievement-compatibility';
-import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../schemas/achievement-file.schema';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
+import {
+  getActiveAchievementFiles,
+  type StudentAchievementDocument,
+  StudentAchievementEntity,
+} from '../schemas/student-achievement.schema';
 
 export interface SubmissionLineInput {
   achievementSnapshot: Record<string, unknown>;
@@ -29,15 +30,15 @@ export interface SubmissionLineInput {
 @Injectable()
 export class SubmissionValidationService {
   constructor(
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
+    @InjectModel(StudentAchievementEntity.name)
+    private readonly studentAchievementModel: Model<StudentAchievementDocument>,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
   ) {}
 
   async validateSubmissionLines(input: {
     policy: string;
-    profile: EvaluationCriterionDocument[];
+    profile: VersionCriterionRecord[];
     session: ClientSession;
     submissionLines: SubmissionLineInput[];
     submissionMethod: string;
@@ -52,7 +53,7 @@ export class SubmissionValidationService {
     const validFileIdSet = new Set<string>();
     const ownedEvidence = new Map<string, CompatibilityEvidence>();
 
-    if (submissionMethod === 'ONLINE' && typeof this.achievementFileModel?.find === 'function') {
+    if (submissionMethod === 'ONLINE' && typeof this.studentAchievementModel?.find === 'function') {
       const allSourceIds = [
         ...new Set(
           submissionLines
@@ -61,19 +62,23 @@ export class SubmissionValidationService {
         ),
       ];
       if (allSourceIds.length > 0) {
-        const allLinkFiles = await this.achievementFileModel
-          .find({ achievementId: { $in: allSourceIds }, deletedAt: null })
+        const achievementsWithFiles = await this.studentAchievementModel
+          .find({ _id: { $in: allSourceIds } })
+          .select({ _id: 1, files: 1 })
           .session(session)
           .lean()
           .exec();
 
-        for (const lf of allLinkFiles || []) {
-          const list = linkAchievementFilesBySourceId.get(lf.achievementId) || [];
-          list.push(lf as any);
-          linkAchievementFilesBySourceId.set(lf.achievementId, list);
+        const allFileIdsSet = new Set<string>();
+        for (const achievement of achievementsWithFiles || []) {
+          const activeFiles = getActiveAchievementFiles(achievement);
+          linkAchievementFilesBySourceId.set(achievement._id, activeFiles);
+          for (const lf of activeFiles) {
+            allFileIdsSet.add(lf.fileId);
+          }
         }
 
-        const allFileIds = [...new Set((allLinkFiles || []).map((lf: any) => lf.fileId))];
+        const allFileIds = [...allFileIdsSet];
         if (allFileIds.length > 0) {
           const validFiles = await this.fileModel
             .find({
@@ -192,11 +197,13 @@ export class SubmissionValidationService {
       if (submissionMethod === 'ONLINE') {
         let linkFiles = linkAchievementFilesBySourceId.get(link.sourceAchievementId);
         if (!linkFiles) {
-          linkFiles = await this.achievementFileModel
-            .find({ achievementId: link.sourceAchievementId, deletedAt: null })
+          const achievement = await this.studentAchievementModel
+            .findById(link.sourceAchievementId)
+            .select({ files: 1 })
             .session(session)
             .lean()
             .exec();
+          linkFiles = getActiveAchievementFiles(achievement);
         }
         if (!linkFiles?.length) {
           throw new BadRequestException({

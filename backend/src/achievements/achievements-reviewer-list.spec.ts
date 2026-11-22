@@ -127,11 +127,6 @@ describe('AchievementsService - reviewer list', () => {
             lean: () => ({ exec: () => Promise.resolve([]) }),
           }),
         };
-        (service as any).applicationAchievementModel = {
-          find: jest.fn().mockReturnValue({
-            lean: () => ({ exec: () => Promise.resolve([]) }),
-          }),
-        };
         return captured;
       };
 

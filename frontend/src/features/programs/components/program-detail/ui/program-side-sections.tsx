@@ -30,7 +30,7 @@ import { getCycleStatusMeta } from '@/features/admission-cycles/components/admis
 import {
   type AdmissionCycleStatus,
   type AdmissionCycleType,
-  REVIEW_CYCLE_TYPE_LABELS,
+  getReviewCycleTypeLabel,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { ProgramClassesView } from '@/features/programs/components/program-detail/ui/program-classes-view';
 import { ScrollDownHint } from '@/features/programs/components/program-detail/ui/scroll-down-hint';
@@ -366,7 +366,7 @@ export function ProgramSideSections({
                     );
                     const isSupplementary = (cycle.roundNumber ?? 1) > 1;
                     const typeLabel = cycle.type
-                      ? REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type
+                      ? getReviewCycleTypeLabel(cycle.type)
                       : 'Tuyển đầu vào';
                     const formattedDeadline = cycle.applicationEndAt
                       ? formatDateTime(cycle.applicationEndAt)

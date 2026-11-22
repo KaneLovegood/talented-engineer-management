@@ -75,9 +75,8 @@ describe('supplementing selected criteria and adding undeclared criteria', () =>
   );
 
   it('keeps the approved result and sends only new or replaced content to review', async () => {
-    const rows = { deleteMany: jest.fn(), insertMany: jest.fn() };
     const applications = { updateOne: jest.fn() };
-    const service = new SubmissionContentService(rows as never, applications as never, {} as never);
+    const service = new SubmissionContentService(applications as never, {} as never);
     const diff = computeResubmissionDiff(input);
     await service.replaceSubmittedContent({
       ...diff,
@@ -87,21 +86,26 @@ describe('supplementing selected criteria and adding undeclared criteria', () =>
       session: {} as never,
       submissionLines,
     });
-    expect(rows.insertMany).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          _id: 'approved-line',
-          reviewStatus: 'APPROVED',
-          reviewerComment: 'Đạt',
-          reviewedSubmissionRevision: 1,
-        }),
-        expect.objectContaining({
-          sourceAchievementId: 'replacement',
-          reviewStatus: 'PENDING',
-          isResubmitted: true,
-        }),
-        expect.objectContaining({ sourceAchievementId: 'new', reviewStatus: 'PENDING' }),
-      ],
+    expect(applications.updateOne).toHaveBeenCalledWith(
+      { _id: 'application' },
+      {
+        $set: {
+          attachedAchievements: [
+            expect.objectContaining({
+              _id: 'approved-line',
+              reviewStatus: 'APPROVED',
+              reviewerComment: 'Đạt',
+              reviewedSubmissionRevision: 1,
+            }),
+            expect.objectContaining({
+              sourceAchievementId: 'replacement',
+              reviewStatus: 'PENDING',
+              isResubmitted: true,
+            }),
+            expect.objectContaining({ sourceAchievementId: 'new', reviewStatus: 'PENDING' }),
+          ],
+        },
+      },
       expect.anything(),
     );
   });

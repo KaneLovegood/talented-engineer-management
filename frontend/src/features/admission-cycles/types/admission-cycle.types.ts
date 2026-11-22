@@ -4,14 +4,28 @@ export type AdmissionCycleStatus = 'DRAFT' | 'IN_PROGRESS' | 'ENDED' | 'PUBLISHE
 
 export type AdmissionCycleType = 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 
+export type ReviewCycleTypeCode = AdmissionCycleType | 'SUPPLEMENTARY_RECRUITMENT';
+
 export const REVIEW_CYCLE_TYPE_LABELS: Record<AdmissionCycleType, string> = {
   ADMISSION: 'Tuyển đầu vào',
   COMPLETION: 'Hoàn thành chương trình',
   PROMOTION: 'Xét lên lớp',
 };
 
+export const ALL_CYCLE_TYPE_LABELS: Record<string, string> = {
+  ...REVIEW_CYCLE_TYPE_LABELS,
+  SUPPLEMENTARY_RECRUITMENT: 'Tuyển bổ sung',
+};
+
+export function getReviewCycleTypeLabel(type: string | null | undefined): string {
+  if (!type) {
+    return '';
+  }
+  return ALL_CYCLE_TYPE_LABELS[type] ?? type;
+}
+
 /** Promotion and completion cycles review a fixed roster instead of applicants. */
-export function isRosterCycleType(type: AdmissionCycleType): boolean {
+export function isRosterCycleType(type: string): boolean {
   return type === 'PROMOTION' || type === 'COMPLETION';
 }
 

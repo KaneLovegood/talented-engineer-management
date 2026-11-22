@@ -1,4 +1,4 @@
-import type { ScoringRuleDocument, ScoringRuleEntity } from '../schemas/scoring-rule.schema';
+import type { EmbeddedScoringRule } from '../schemas/scoring-set-version.schema';
 import type {
   CriterionDefinitionResponse,
   EvaluationCriterionResponse,
@@ -72,8 +72,9 @@ export function mapReusableSource(
 export function mapReusableCriterion(
   criterion: Record<string, any>,
   ruleCount: number,
+  versionId?: string,
 ): ReusableCriterionSummary {
-  const { rules: _, ...summary } = mapCriterion(criterion, []);
+  const { rules: _, ...summary } = mapCriterion(criterion, [], versionId);
   return { ...summary, ruleCount };
 }
 
@@ -130,10 +131,11 @@ export function mapCreditConfigForResponse(
 export function mapCriterion(
   criterion: Record<string, any>,
   rules: ScoringRuleResponse[],
+  versionId?: string,
 ): EvaluationCriterionResponse {
   return {
     id: criterion._id,
-    versionId: criterion.scoringRuleSetVersionId,
+    versionId: versionId ?? criterion.scoringRuleSetVersionId,
     code: criterion.code,
     categoryCode: criterion.categoryCode ?? null,
     criterionTypeCode: criterion.criterionTypeCode ?? null,
@@ -158,7 +160,7 @@ export function mapCriterion(
 }
 
 export function mapRule(
-  rule: ScoringRuleDocument | ScoringRuleEntity | (Record<string, unknown> & { _id?: unknown }),
+  rule: EmbeddedScoringRule | (Record<string, unknown> & { _id?: unknown }),
 ): ScoringRuleResponse {
   const raw = rule as Record<string, unknown>;
   return {

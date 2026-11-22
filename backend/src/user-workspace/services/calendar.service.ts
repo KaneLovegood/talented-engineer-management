@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 import { ApplicationEntity } from '../../achievements/schemas/application.schema';
 import { EvaluationCycleEntity } from '../../achievements/schemas/program-cycle.schema';
@@ -10,15 +11,18 @@ import { ErrorCode } from '../../common/errors/error-code';
 import { ProgramEnrollmentEntity } from '../../enrollments/schemas/program-enrollment.schema';
 import { ProgramEntity } from '../../programs/schemas/program.schema';
 import type { CreateEventDto, UpdateEventDto } from '../dto/calendar.dto';
-import { UserEventEntity } from '../schemas/user-event.schema';
-import { UserTaskEntity } from '../schemas/user-task.schema';
+import {
+  type EmbeddedUserEvent,
+  type EmbeddedUserTask,
+  UserWorkspaceEntity,
+} from '../schemas/user-workspace.schema';
 import {
   type CalendarItemResponse,
   type CalendarMilestoneType,
   WORKSPACE_LIMITS,
 } from '../user-workspace.types';
 import { resolveUserCycleFilter } from './calendar-scope';
-import { createWithinQuota } from './workspace-quota';
+import { appendWorkspaceItem, removeWorkspaceItem } from './workspace-store';
 
 const MILESTONES: ReadonlyArray<
   readonly [
@@ -34,13 +38,13 @@ const MILESTONES: ReadonlyArray<
   ['publishedAt', 'Công bố kết quả', 'PUBLISHED'],
 ];
 
-function toEventResponse(doc: UserEventEntity): CalendarItemResponse {
+function toEventResponse(doc: EmbeddedUserEvent): CalendarItemResponse {
   return {
     id: doc._id,
     source: 'PERSONAL',
     title: doc.title,
-    startTime: doc.startTime.toISOString(),
-    endTime: doc.endTime.toISOString(),
+    startTime: new Date(doc.startTime).toISOString(),
+    endTime: new Date(doc.endTime).toISOString(),
     location: doc.location ?? null,
     cycleId: null,
     programId: null,
@@ -52,11 +56,11 @@ function toEventResponse(doc: UserEventEntity): CalendarItemResponse {
   };
 }
 
-function toTaskCalendarResponse(doc: UserTaskEntity): CalendarItemResponse | null {
+function toTaskCalendarResponse(doc: EmbeddedUserTask): CalendarItemResponse | null {
   if (!doc.dueDate) {
     return null;
   }
-  const dueIso = doc.dueDate.toISOString();
+  const dueIso = new Date(doc.dueDate).toISOString();
   return {
     id: `task:${doc._id}`,
     source: 'TASK',
@@ -77,10 +81,12 @@ function toTaskCalendarResponse(doc: UserTaskEntity): CalendarItemResponse | nul
 @Injectable()
 export class CalendarService {
   constructor(
-    @InjectModel(UserEventEntity.name) private readonly events: Model<UserEventEntity>,
-    @InjectModel(EvaluationCycleEntity.name) private readonly cycles: Model<EvaluationCycleEntity>,
-    @InjectModel(UserTaskEntity.name) private readonly tasks: Model<UserTaskEntity>,
-    @InjectModel(ProgramEntity.name) private readonly programs: Model<ProgramEntity>,
+    @InjectModel(UserWorkspaceEntity.name)
+    private readonly workspaces: Model<UserWorkspaceEntity>,
+    @InjectModel(EvaluationCycleEntity.name)
+    private readonly cycles: Model<EvaluationCycleEntity>,
+    @InjectModel(ProgramEntity.name)
+    private readonly programs: Model<ProgramEntity>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollments: Model<ProgramEnrollmentEntity>,
     @InjectModel(ApplicationEntity.name)
@@ -99,23 +105,37 @@ export class CalendarService {
       throw new ValidationDomainError(ErrorCode.VALIDATION_FAILED, 'Chỉ xem tối đa 62 ngày.');
     }
 
-    const [events, tasks, milestones] = await Promise.all([
-      this.events
-        .find({ userId: user.id, startTime: { $lt: to }, endTime: { $gte: from } })
-        .sort({ startTime: 1 })
-        .limit(WORKSPACE_LIMITS.events)
-        .lean()
-        .exec(),
-      this.tasks
-        .find({ userId: user.id, dueDate: { $gte: from, $lte: to } })
-        .sort({ dueDate: 1, createdAt: 1 })
-        .limit(WORKSPACE_LIMITS.tasks)
-        .lean()
-        .exec(),
+    const [workspace, milestones] = await Promise.all([
+      this.workspaces.findOne({ userId: user.id }).select('events tasks').lean().exec(),
       this.listCycleMilestones(user, from, to),
     ]);
 
-    const taskItems = tasks
+    const fromMs = from.getTime();
+    const toMs = to.getTime();
+
+    const events = (workspace?.events ?? [])
+      .filter((event) => {
+        const startMs = new Date(event.startTime).getTime();
+        const endMs = new Date(event.endTime).getTime();
+        return startMs < toMs && endMs >= fromMs;
+      })
+      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+      .slice(0, WORKSPACE_LIMITS.events);
+
+    const taskItems = (workspace?.tasks ?? [])
+      .filter((task) => {
+        if (!task.dueDate) {
+          return false;
+        }
+        const dueMs = new Date(task.dueDate).getTime();
+        return dueMs >= fromMs && dueMs <= toMs;
+      })
+      .sort(
+        (a, b) =>
+          new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime() ||
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      )
+      .slice(0, WORKSPACE_LIMITS.tasks)
       .map(toTaskCalendarResponse)
       .filter((item): item is CalendarItemResponse => item !== null);
 
@@ -218,19 +238,28 @@ export class CalendarService {
         'Thời gian kết thúc phải sau thời gian bắt đầu.',
       );
     }
-    const doc = await createWithinQuota(
-      this.events,
+
+    const now = new Date();
+    const item: EmbeddedUserEvent = {
+      _id: uuidv7(),
+      title: dto.title.trim(),
+      startTime,
+      endTime,
+      location: dto.location?.trim() ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await appendWorkspaceItem(
+      this.workspaces,
       user.id,
+      'events',
       WORKSPACE_LIMITS.events,
       'Chỉ lưu tối đa 500 sự kiện.',
-      {
-        title: dto.title,
-        startTime,
-        endTime,
-        location: dto.location ?? null,
-      },
+      item,
     );
-    return toEventResponse(doc);
+
+    return toEventResponse(item);
   }
 
   async updateEvent(
@@ -238,13 +267,18 @@ export class CalendarService {
     id: string,
     dto: UpdateEventDto,
   ): Promise<CalendarItemResponse> {
-    const existing = await this.events.findOne({ _id: id, userId: user.id }).lean().exec();
+    const existingWorkspace = await this.workspaces
+      .findOne({ userId: user.id, 'events._id': id }, { events: { $elemMatch: { _id: id } } })
+      .lean()
+      .exec();
+    const existing = existingWorkspace?.events?.[0];
     if (!existing) {
       throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy sự kiện.');
     }
 
-    const nextStart = dto.startTime !== undefined ? new Date(dto.startTime) : existing.startTime;
-    const nextEnd = dto.endTime !== undefined ? new Date(dto.endTime) : existing.endTime;
+    const nextStart =
+      dto.startTime !== undefined ? new Date(dto.startTime) : new Date(existing.startTime);
+    const nextEnd = dto.endTime !== undefined ? new Date(dto.endTime) : new Date(existing.endTime);
 
     if (!Number.isFinite(nextStart.getTime()) || !Number.isFinite(nextEnd.getTime())) {
       throw new ValidationDomainError(
@@ -259,29 +293,32 @@ export class CalendarService {
       );
     }
 
-    const changes: Partial<UserEventEntity> = {};
+    const changes: Record<string, unknown> = {
+      'events.$.updatedAt': new Date(),
+    };
     if (dto.title !== undefined) {
-      changes.title = dto.title;
+      changes['events.$.title'] = dto.title.trim();
     }
     if (dto.startTime !== undefined) {
-      changes.startTime = nextStart;
+      changes['events.$.startTime'] = nextStart;
     }
     if (dto.endTime !== undefined) {
-      changes.endTime = nextEnd;
+      changes['events.$.endTime'] = nextEnd;
     }
     if (dto.location !== undefined) {
-      changes.location = dto.location ?? null;
+      changes['events.$.location'] = dto.location === null ? null : dto.location.trim();
     }
 
-    const updated = await this.events
+    const updatedWorkspace = await this.workspaces
       .findOneAndUpdate(
-        { _id: id, userId: user.id },
+        { userId: user.id, 'events._id': id },
         { $set: changes },
-        { new: true, runValidators: true },
+        { new: true, projection: { events: { $elemMatch: { _id: id } } }, runValidators: true },
       )
       .lean()
       .exec();
 
+    const updated = updatedWorkspace?.events?.[0];
     if (!updated) {
       throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy sự kiện.');
     }
@@ -289,9 +326,6 @@ export class CalendarService {
   }
 
   async removeEvent(user: AuthUser, id: string): Promise<void> {
-    const result = await this.events.deleteOne({ _id: id, userId: user.id }).exec();
-    if (!result.deletedCount) {
-      throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy sự kiện.');
-    }
+    await removeWorkspaceItem(this.workspaces, user.id, 'events', id, 'Không tìm thấy sự kiện.');
   }
 }

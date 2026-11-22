@@ -5,18 +5,18 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { ApplicationDecisionEffect } from '../achievements/schemas/application.schema';
 import {
-  type ProgramClassDocument,
-  ProgramClassEntity,
-} from '../program-classes/schemas/program-class.schema';
-import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+  getProgramClasses,
+  type ProgramDocument,
+  ProgramEntity,
+} from '../programs/schemas/program.schema';
 import type { AdmissionOutcome } from './enrollments.service';
 import {
-  type EnrollmentProgressionHistoryDocument,
-  EnrollmentProgressionHistoryEntity,
-} from './schemas/enrollment-progression-history.schema';
-import {
+  type EmbeddedEnrollmentProgression,
+  type EnrollmentProgressionRecord,
+  getEnrollmentProgressionHistory,
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
+  type ProgressionDecision,
 } from './schemas/program-enrollment.schema';
 
 @Injectable()
@@ -24,15 +24,31 @@ export class EnrollmentsRepository {
   constructor(
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
-    @InjectModel(EnrollmentProgressionHistoryEntity.name)
-    private readonly progressionModel: Model<EnrollmentProgressionHistoryDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(ProgramClassEntity.name)
-    private readonly programClassModel: Model<ProgramClassDocument>,
     @InjectConnection()
     private readonly connection: Connection,
   ) {}
+
+  private readProgressionHistory(
+    enrollment:
+      | {
+          _id?: string;
+          progressionHistory?: EmbeddedEnrollmentProgression[] | null;
+          toObject?: () => {
+            _id?: string;
+            progressionHistory?: EmbeddedEnrollmentProgression[] | null;
+          };
+        }
+      | null
+      | undefined,
+  ): EnrollmentProgressionRecord[] {
+    if (!enrollment) {
+      return [];
+    }
+    const plain = typeof enrollment.toObject === 'function' ? enrollment.toObject() : enrollment;
+    return getEnrollmentProgressionHistory(plain);
+  }
 
   async withTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
     const session = await this.connection.startSession();
@@ -82,14 +98,12 @@ export class EnrollmentsRepository {
   }
 
   async findAdmissionClass(programId: string, session?: ClientSession) {
-    const classesQuery = this.programClassModel
-      .find({ programId })
-      .sort({ code: 1 })
-      .select('_id capacity');
+    const programQuery = this.programModel.findById(programId).select('_id classes');
     if (session) {
-      classesQuery.session(session);
+      programQuery.session(session);
     }
-    const classes = await classesQuery.lean().exec();
+    const program = await programQuery.lean().exec();
+    const classes = getProgramClasses(program).sort((a, b) => a.code.localeCompare(b.code));
     const countsQuery = this.enrollmentModel.aggregate<{ _id: string; memberCount: number }>([
       {
         $match: { programId, status: 'ACTIVE', classId: { $in: classes.map((item) => item._id) } },
@@ -133,13 +147,15 @@ export class EnrollmentsRepository {
         enrollmentId: effect.enrollmentId,
       });
     }
-    const later = await this.progressionModel
-      .exists({
-        enrollmentId: effect.enrollmentId,
-        evaluationCycleId: { $ne: applicationCycleId },
-        effectiveAt: { $gte: effect.appliedAt },
-      })
-      .session(session);
+    const appliedAtMs =
+      effect.appliedAt instanceof Date
+        ? effect.appliedAt.getTime()
+        : new Date(effect.appliedAt).getTime();
+    const later = this.readProgressionHistory(enrollment).some(
+      (entry) =>
+        entry.evaluationCycleId !== applicationCycleId &&
+        new Date(entry.effectiveAt).getTime() >= appliedAtMs,
+    );
     if (later) {
       throw new ConflictException({ code: 'DECISION_HAS_DEPENDENT_PROGRESSION' });
     }
@@ -178,23 +194,22 @@ export class EnrollmentsRepository {
         }
       }
     }
+    const updateDoc: Record<string, unknown> = { $set: { status: effect.beforeStatus } };
+    if (effect.progressionDecision) {
+      updateDoc.$pull = {
+        progressionHistory: {
+          decision: effect.progressionDecision,
+          evaluationCycleId: applicationCycleId,
+        },
+      };
+    }
     const restored = await this.enrollmentModel.updateOne(
       { _id: effect.enrollmentId, status: effect.afterStatus },
-      { $set: { status: effect.beforeStatus } },
+      updateDoc,
       { session },
     );
     if (restored.matchedCount !== 1) {
       throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
-    }
-    if (effect.progressionDecision) {
-      await this.progressionModel.deleteOne(
-        {
-          decision: effect.progressionDecision,
-          enrollmentId: effect.enrollmentId,
-          evaluationCycleId: applicationCycleId,
-        },
-        { session },
-      );
     }
   }
 
@@ -313,21 +328,22 @@ export class EnrollmentsRepository {
     return enrollment;
   }
 
-  findProgression(
+  async findProgression(
     enrollmentId: string,
     cycleId: string,
-    result: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED',
+    result: ProgressionDecision,
     session?: ClientSession,
-  ) {
-    const query = this.progressionModel.findOne({
-      decision: result,
-      enrollmentId,
-      evaluationCycleId: cycleId,
-    });
+  ): Promise<EnrollmentProgressionRecord | null> {
+    const query = this.enrollmentModel.findById(enrollmentId).select('_id progressionHistory');
     if (session) {
       query.session(session);
     }
-    return query.exec();
+    const enrollment = await query.lean().exec();
+    return (
+      getEnrollmentProgressionHistory(enrollment).find(
+        (item) => item.evaluationCycleId === cycleId && item.decision === result,
+      ) ?? null
+    );
   }
 
   async createProgression(
@@ -337,27 +353,28 @@ export class EnrollmentsRepository {
       effectiveAt: Date;
       enrollment: ProgramEnrollmentDocument;
       fromKstnYear?: number | null;
-      result: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED';
+      result: ProgressionDecision;
       toKstnYear?: number | null;
     },
     session?: ClientSession,
   ) {
-    const enrollment = input.enrollment;
-    await this.progressionModel.create(
-      [
-        {
-          _id: uuidv7(),
-          decidedByUserId: input.decidedByUserId,
-          decision: input.result,
-          effectiveAt: input.effectiveAt,
-          enrollmentId: enrollment._id,
-          evaluationCycleId: input.cycleId,
-          fromKstnYear: input.fromKstnYear ?? null,
-          toKstnYear: input.toKstnYear ?? null,
-        },
-      ],
-      { session },
-    );
+    const entry: EmbeddedEnrollmentProgression = {
+      _id: uuidv7(),
+      createdAt: new Date(),
+      decidedByUserId: input.decidedByUserId,
+      decision: input.result,
+      effectiveAt: input.effectiveAt,
+      evaluationCycleId: input.cycleId,
+      fromKstnYear: input.fromKstnYear ?? null,
+      toKstnYear: input.toKstnYear ?? null,
+    };
+    await this.enrollmentModel
+      .updateOne(
+        { _id: input.enrollment._id },
+        { $push: { progressionHistory: entry } },
+        { session },
+      )
+      .exec();
   }
 
   /** Gán liên kết hồ sơ xét tuyển nguồn cho enrollment vừa tạo khi xác nhận. */
@@ -479,14 +496,20 @@ export class EnrollmentsRepository {
   async deleteProgression(
     enrollmentId: string,
     cycleId: string,
-    decision: 'PROMOTED' | 'RETAINED' | 'COMPLETED' | 'REMOVED',
+    decision: ProgressionDecision,
     session: ClientSession,
   ): Promise<void> {
-    const deleted = await this.progressionModel
-      .deleteOne({ decision, enrollmentId, evaluationCycleId: cycleId })
-      .session(session)
+    const updated = await this.enrollmentModel
+      .updateOne(
+        {
+          _id: enrollmentId,
+          progressionHistory: { $elemMatch: { decision, evaluationCycleId: cycleId } },
+        },
+        { $pull: { progressionHistory: { decision, evaluationCycleId: cycleId } } },
+        { session },
+      )
       .exec();
-    if (deleted.deletedCount !== 1) {
+    if (updated.modifiedCount !== 1) {
       throw new ConflictException({ code: 'DECISION_EFFECT_CHANGED' });
     }
   }

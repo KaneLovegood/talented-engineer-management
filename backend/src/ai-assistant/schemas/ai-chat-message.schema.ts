@@ -9,7 +9,7 @@ export class AiChatMessageEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, required: true, type: String })
+  @Prop({ required: true, type: String })
   userId!: string;
 
   @Prop({ index: true, required: true, type: String })
@@ -59,3 +59,5 @@ AiChatMessageSchema.index(
     unique: true,
   },
 );
+// Auto-expire AI chat history after 180 days to bound collection growth
+AiChatMessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: 180 * 24 * 60 * 60 });

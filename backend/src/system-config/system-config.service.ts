@@ -15,6 +15,10 @@ import { Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 import { v7 as uuidv7 } from 'uuid';
 
+import {
+  REFERENCE_CACHE_KEYS,
+  ReferenceCacheService,
+} from '../common/cache/reference-cache.service';
 import { assertFileMagicBytes } from '../common/utils/file-signature.util';
 import {
   isEchoedEnvSmtpHost,
@@ -81,6 +85,8 @@ export class SystemConfigService {
     private readonly minioStorageService: MinioStorageService,
     @Optional()
     private readonly configService?: ConfigService,
+    @Optional()
+    private readonly referenceCache?: ReferenceCacheService,
   ) {}
 
   registerUpdateListener(listener: () => void): () => void {
@@ -91,6 +97,7 @@ export class SystemConfigService {
   }
 
   private notifyUpdateListeners(): void {
+    void this.referenceCache?.invalidate(REFERENCE_CACHE_KEYS.SYSTEM_CONFIG_PUBLIC);
     for (const listener of this.updateListeners) {
       try {
         listener();
@@ -116,15 +123,22 @@ export class SystemConfigService {
   }
 
   async getPublicConfig(): Promise<SafeConfigResponse> {
-    const config = await this.getConfig();
-    const plain = this.toPlainConfig(config);
+    const loader = async (): Promise<SafeConfigResponse> => {
+      const config = await this.getConfig();
+      const plain = this.toPlainConfig(config);
 
-    return Object.fromEntries(
-      PUBLIC_CONFIG_FIELDS.filter((field) => plain[field] !== undefined).map((field) => [
-        field,
-        field === 'appearance' ? DEFAULT_APPEARANCE_THEME : plain[field],
-      ]),
-    );
+      return Object.fromEntries(
+        PUBLIC_CONFIG_FIELDS.filter((field) => plain[field] !== undefined).map((field) => [
+          field,
+          field === 'appearance' ? DEFAULT_APPEARANCE_THEME : plain[field],
+        ]),
+      );
+    };
+
+    if (this.referenceCache) {
+      return this.referenceCache.getOrSet(REFERENCE_CACHE_KEYS.SYSTEM_CONFIG_PUBLIC, loader);
+    }
+    return loader();
   }
 
   async getAdminConfig(): Promise<SafeConfigResponse> {

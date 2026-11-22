@@ -1,20 +1,20 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { Model } from 'mongoose';
 
-import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
+import type { VersionCriterionRecord } from '../../scoring/schemas/scoring-set-version.schema';
 import type { SaveApplicationDraftDto } from '../dto/save-application-draft.dto';
 import type { EvaluationCycleDocument } from '../schemas/program-cycle.schema';
 import type { StudentAchievementDocument } from '../schemas/student-achievement.schema';
 
 export interface ValidatedSelectionsResult {
-  profile: EvaluationCriterionDocument[];
+  profile: VersionCriterionRecord[];
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
 }
 
 export async function validateDraftSelections(input: {
   cycle: EvaluationCycleDocument;
   dto: SaveApplicationDraftDto;
-  profile: EvaluationCriterionDocument[] | null;
+  profile: VersionCriterionRecord[] | null;
   studentAchievementModel: Model<StudentAchievementDocument>;
   studentId: string;
 }): Promise<ValidatedSelectionsResult> {

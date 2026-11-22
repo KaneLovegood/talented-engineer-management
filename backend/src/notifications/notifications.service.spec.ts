@@ -31,10 +31,6 @@ const mockProgramModel = () => ({
   findById: jest.fn(),
 });
 
-const mockMajorModel = () => ({
-  find: jest.fn(),
-});
-
 const mockEnrollmentModel = () => ({
   find: jest.fn(),
 });
@@ -53,7 +49,6 @@ function createService(mocks?: {
   applications?: ReturnType<typeof mockApplicationModel>;
   cycles?: ReturnType<typeof mockCycleModel>;
   programs?: ReturnType<typeof mockProgramModel>;
-  majors?: ReturnType<typeof mockMajorModel>;
   enrollments?: ReturnType<typeof mockEnrollmentModel>;
   mailer?: ReturnType<typeof mockMailerService>;
   authEngine?: ReturnType<typeof mockAuthEngine>;
@@ -63,7 +58,6 @@ function createService(mocks?: {
   const applications = mocks?.applications ?? mockApplicationModel();
   const cycles = mocks?.cycles ?? mockCycleModel();
   const programs = mocks?.programs ?? mockProgramModel();
-  const majors = mocks?.majors ?? mockMajorModel();
   const enrollments = mocks?.enrollments ?? mockEnrollmentModel();
   const mailer = mocks?.mailer ?? mockMailerService();
   const authEngine = mocks?.authEngine ?? mockAuthEngine();
@@ -74,7 +68,6 @@ function createService(mocks?: {
     applications as never,
     cycles as never,
     programs as never,
-    majors as never,
     enrollments as never,
     mailer as never,
     authEngine as never,
@@ -87,7 +80,6 @@ function createService(mocks?: {
     applications,
     cycles,
     programs,
-    majors,
     enrollments,
     mailer,
     authEngine,

@@ -9,25 +9,22 @@ describe('CalendarService', () => {
   const from = new Date('2026-11-16T00:00:00Z');
   const to = new Date('2026-11-23T00:00:00Z');
   const milestone = new Date('2026-11-20T10:00:00Z');
-  let events: ReturnType<typeof modelMock>;
+  let workspaces: ReturnType<typeof modelMock>;
   let cycles: ReturnType<typeof modelMock>;
-  let tasks: ReturnType<typeof modelMock>;
   let programs: ReturnType<typeof modelMock>;
   let enrollments: ReturnType<typeof modelMock>;
   let applications: ReturnType<typeof modelMock>;
   let service: CalendarService;
 
   beforeEach(() => {
-    events = modelMock();
+    workspaces = modelMock();
     cycles = modelMock();
-    tasks = modelMock();
     programs = modelMock();
     enrollments = modelMock();
     applications = modelMock();
     service = new CalendarService(
-      events as never,
+      workspaces as never,
       cycles as never,
-      tasks as never,
       programs as never,
       enrollments as never,
       applications as never,
@@ -87,26 +84,40 @@ describe('CalendarService', () => {
 
   it('merges personal events, task deadlines, and milestones sorted by startTime', async () => {
     const taskDue = new Date('2026-11-18T17:00:00.000Z');
-    events.find.mockReturnValue(
-      query([
-        {
-          _id: 'e1',
-          title: 'Họp',
-          startTime: now,
-          endTime: now,
-          location: null,
-        },
-      ]),
-    );
-    tasks.find.mockReturnValue(
-      query([
-        {
-          _id: 't1',
-          title: 'Nộp minh chứng IELTS',
-          dueDate: taskDue,
-          isCompleted: false,
-        },
-      ]),
+    workspaces.findOne.mockReturnValue(
+      query({
+        events: [
+          {
+            _id: 'e1',
+            title: 'Họp',
+            startTime: now,
+            endTime: now,
+            location: null,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            _id: 'e-outside',
+            title: 'Ngoài vùng',
+            startTime: new Date('2026-10-01T00:00:00Z'),
+            endTime: new Date('2026-10-01T01:00:00Z'),
+            location: null,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+        tasks: [
+          {
+            _id: 't1',
+            title: 'Nộp minh chứng IELTS',
+            dueDate: taskDue,
+            isCompleted: false,
+            completedAt: null,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      }),
     );
     cycles.find.mockReturnValue(
       query([
@@ -127,15 +138,7 @@ describe('CalendarService', () => {
       taskId: 't1',
       isCompleted: false,
     });
-    expect(events.find).toHaveBeenCalledWith({
-      userId: 'u1',
-      startTime: { $lt: to },
-      endTime: { $gte: from },
-    });
-    expect(tasks.find).toHaveBeenCalledWith({
-      userId: 'u1',
-      dueDate: { $gte: from, $lte: to },
-    });
+    expect(workspaces.findOne).toHaveBeenCalledWith({ userId: 'u1' });
   });
 
   it('scopes cycles for MAJOR_HEAD by majorCodes and allows DRAFT status', async () => {
@@ -213,7 +216,7 @@ describe('CalendarService', () => {
 
   it.each([from, new Date('2026-11-15')])('rejects a range where to <= from (%s)', async (end) => {
     await expect(service.listRange(user, from, end)).rejects.toBeInstanceOf(ValidationDomainError);
-    expect(events.find).not.toHaveBeenCalled();
+    expect(workspaces.findOne).not.toHaveBeenCalled();
   });
 
   it('rejects invalid dates and a range longer than 62 days', async () => {
@@ -239,73 +242,81 @@ describe('CalendarService', () => {
         endTime: from.toISOString(),
       }),
     ).rejects.toBeInstanceOf(ValidationDomainError);
-    expect(events.create).not.toHaveBeenCalled();
+    expect(workspaces.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it('creates a zero-duration personal event owned by the caller', async () => {
-    events.create.mockResolvedValue({
-      _id: 'e1',
-      title: 'x',
-      startTime: now,
-      endTime: now,
-      location: null,
-    });
+    workspaces.findOneAndUpdate.mockReturnValue(query({ _id: 'w1' }));
     expect(
       await service.createEvent(user, {
         title: 'x',
         startTime: now.toISOString(),
         endTime: now.toISOString(),
       }),
-    ).toMatchObject({ id: 'e1', source: 'PERSONAL', cycleId: null });
-    expect(events.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1' }));
+    ).toMatchObject({ id: 'workspace-id', source: 'PERSONAL', cycleId: null });
+    expect(workspaces.findOneAndUpdate).toHaveBeenCalledWith(
+      { userId: 'u1', 'events.499': { $exists: false } },
+      { $push: { events: expect.objectContaining({ title: 'x' }) } },
+      { new: true, projection: { _id: 1 }, runValidators: true },
+    );
   });
 
   it('updates a personal event partially and rejects invalid times or missing owner', async () => {
-    events.findOne.mockReturnValueOnce(
+    workspaces.findOne.mockReturnValueOnce(
       query({
-        _id: 'e1',
-        userId: 'u1',
-        title: 'Cũ',
-        startTime: from,
-        endTime: to,
-        location: 'Phòng A',
+        events: [
+          {
+            _id: 'e1',
+            title: 'Cũ',
+            startTime: from,
+            endTime: to,
+            location: 'Phòng A',
+          },
+        ],
       }),
     );
-    events.findOneAndUpdate.mockReturnValueOnce(
+    workspaces.findOneAndUpdate.mockReturnValueOnce(
       query({
-        _id: 'e1',
-        title: 'Mới',
-        startTime: from,
-        endTime: to,
-        location: null,
+        events: [
+          {
+            _id: 'e1',
+            title: 'Mới',
+            startTime: from,
+            endTime: to,
+            location: null,
+          },
+        ],
       }),
     );
 
     const updated = await service.updateEvent(user, 'e1', { title: 'Mới', location: null });
     expect(updated).toMatchObject({ id: 'e1', title: 'Mới', location: null });
 
-    events.findOne.mockReturnValueOnce(
+    workspaces.findOne.mockReturnValueOnce(
       query({
-        _id: 'e1',
-        userId: 'u1',
-        title: 'Cũ',
-        startTime: to,
-        endTime: to,
-        location: null,
+        events: [
+          {
+            _id: 'e1',
+            title: 'Cũ',
+            startTime: to,
+            endTime: to,
+            location: null,
+          },
+        ],
       }),
     );
     await expect(
       service.updateEvent(user, 'e1', { endTime: from.toISOString() }),
     ).rejects.toBeInstanceOf(ValidationDomainError);
 
-    events.findOne.mockReturnValueOnce(query(null));
+    workspaces.findOne.mockReturnValueOnce(query(null));
     await expect(service.updateEvent(user, 'other', { title: 'x' })).rejects.toBeInstanceOf(
       NotFoundDomainError,
     );
   });
 
   it('rejects creating beyond 500 events', async () => {
-    events.countDocuments.mockReturnValue(query(500));
+    workspaces.findOneAndUpdate.mockReturnValue(query(null));
     await expect(
       service.createEvent(user, {
         title: 'x',
@@ -317,6 +328,9 @@ describe('CalendarService', () => {
 
   it("rejects deleting other user's event", async () => {
     await expect(service.removeEvent(user, 'e1')).rejects.toBeInstanceOf(NotFoundDomainError);
-    expect(events.deleteOne).toHaveBeenCalledWith({ _id: 'e1', userId: 'u1' });
+    expect(workspaces.updateOne).toHaveBeenCalledWith(
+      { userId: 'u1', 'events._id': 'e1' },
+      { $pull: { events: { _id: 'e1' } } },
+    );
   });
 });

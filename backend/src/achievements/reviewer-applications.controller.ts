@@ -9,7 +9,6 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { ReviewAchievementDto } from './dto/review-achievement.dto';
 import { UndoApplicationTransitionDto } from './dto/undo-application-transition.dto';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
-import { ApplicationMaintenanceService } from './services/application-maintenance.service';
 import { CriteriaAppraisalService } from './services/criteria-appraisal.service';
 import { ReviewAchievementService } from './services/review-achievement.service';
 import { ReviewConfirmService } from './services/review-confirm.service';
@@ -33,7 +32,6 @@ export class ReviewerApplicationsController {
     private readonly reviewDecisions: ReviewDecisionService,
     private readonly reviewConfirms: ReviewConfirmService,
     private readonly reviewUndos: ReviewUndoService,
-    private readonly maintenance: ApplicationMaintenanceService,
   ) {}
 
   @Get()
@@ -170,18 +168,6 @@ export class ReviewerApplicationsController {
     @Body() dto: UpdateApplicationDecisionDto,
   ): Promise<any> {
     return this.reviewDecisions.updateApplicationStatus(user, id, dto);
-  }
-
-  @Post('reconcile')
-  @Roles('SYSTEM_ADMINISTRATOR')
-  @RequirePermission('PROGRAM_CYCLE_APPROVE')
-  reconcileApplicationAttachedAchievements(
-    @Body() dto?: { dryRun?: boolean; limit?: number },
-  ): Promise<any> {
-    return this.maintenance.reconcileApplicationAttachedAchievements({
-      dryRun: dto?.dryRun ?? true,
-      limit: dto?.limit,
-    });
   }
 
   @Post(':id/enroll')

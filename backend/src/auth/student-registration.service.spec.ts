@@ -11,15 +11,7 @@ describe('StudentRegistrationService - Cohort calculation', () => {
       get: jest.fn().mockReturnValue('smtp://localhost:25'),
       getOrThrow: jest.fn().mockReturnValue('noreply@iuh.edu.vn'),
     };
-    service = new StudentRegistrationService(
-      {} as any,
-      configService as any,
-      {} as any,
-      {} as any,
-      {} as any,
-      {} as any,
-      {} as any,
-    );
+    service = new StudentRegistrationService({} as any, configService as any, {} as any, {} as any);
   });
 
   const calculateCohort = (studentCode: string): string => {

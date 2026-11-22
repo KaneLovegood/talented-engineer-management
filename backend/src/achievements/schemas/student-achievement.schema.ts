@@ -8,6 +8,71 @@ import {
   type AchievementStatus,
 } from '../achievement.types';
 
+@Schema({ _id: false })
+export class StudentAchievementFile {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ ref: 'FileEntity', required: true, type: String })
+  fileId!: string;
+
+  @Prop({ required: true, trim: true, type: String })
+  documentType!: string;
+
+  @Prop({ default: null, max: 4, min: 0, type: Number })
+  slot!: number | null;
+
+  @Prop({
+    default: 'PENDING',
+    enum: ['PENDING', 'VERIFIED', 'REJECTED'],
+    required: true,
+    type: String,
+  })
+  verificationStatus!: 'PENDING' | 'VERIFIED' | 'REJECTED';
+
+  @Prop({ default: null, type: Date })
+  deletedAt!: Date | null;
+
+  @Prop({ default: () => new Date(), type: Date })
+  createdAt?: Date;
+}
+
+export const StudentAchievementFileSchema = SchemaFactory.createForClass(StudentAchievementFile);
+
+@Schema({ _id: false })
+export class EmbeddedAchievementHistory {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ required: true, type: String })
+  actorId!: string;
+
+  @Prop({ enum: ['CREATE', 'UPDATE', 'SUBMIT', 'DELETE', 'REVIEW'], required: true, type: String })
+  action!: 'CREATE' | 'UPDATE' | 'SUBMIT' | 'DELETE' | 'REVIEW';
+
+  @Prop({ default: null, enum: [...ACHIEVEMENT_STATUSES, null], type: String })
+  previousStatus!: AchievementStatus | null;
+
+  @Prop({ default: null, enum: [...ACHIEVEMENT_STATUSES, null], type: String })
+  newStatus!: AchievementStatus | null;
+
+  @Prop({ default: null, trim: true, type: String })
+  reason!: string | null;
+
+  @Prop({ default: () => new Date(), required: true, type: Date })
+  timestamp!: Date;
+}
+
+export const EmbeddedAchievementHistorySchema = SchemaFactory.createForClass(
+  EmbeddedAchievementHistory,
+);
+
+export function getActiveAchievementFiles(
+  achievement: { files?: StudentAchievementFile[] | null } | null | undefined,
+): StudentAchievementFile[] {
+  return (achievement?.files ?? []).filter((file) => !file.deletedAt);
+}
+
 @Schema({
   collection: 'student_achievements',
   timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },
@@ -75,7 +140,6 @@ export class StudentAchievementEntity {
   @Prop({
     default: 'MANUAL',
     enum: ['MANUAL'],
-    index: true,
     required: true,
     type: String,
   })
@@ -90,6 +154,14 @@ export class StudentAchievementEntity {
   @Prop({ default: null, trim: true, type: String })
   reviewerComment!: string | null;
 
+  /** Embedded evidence file links (max 5 active slots 0..4 per achievement). */
+  @Prop({ default: [], type: [StudentAchievementFileSchema] })
+  files!: StudentAchievementFile[];
+
+  /** Embedded lifecycle audit history (replaces `achievement_histories` collection). */
+  @Prop({ default: [], type: [EmbeddedAchievementHistorySchema] })
+  histories!: EmbeddedAchievementHistory[];
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -98,3 +170,4 @@ export type StudentAchievementDocument = HydratedDocument<StudentAchievementEnti
 export const StudentAchievementSchema = SchemaFactory.createForClass(StudentAchievementEntity);
 StudentAchievementSchema.index({ studentId: 1, updatedAt: -1 });
 StudentAchievementSchema.index({ studentId: 1, inWarehouse: 1 });
+StudentAchievementSchema.index({ 'files.fileId': 1 });

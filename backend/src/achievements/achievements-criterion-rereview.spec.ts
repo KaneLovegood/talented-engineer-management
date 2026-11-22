@@ -22,7 +22,7 @@ const reviewer: AuthUser = {
   roleCodes: ['SYSTEM_ADMINISTRATOR'],
 };
 
-function setup(embedded: boolean) {
+function setup() {
   const harness = createFacadeHarness();
   const achievement = {
     _id: 'link-1',
@@ -38,12 +38,9 @@ function setup(embedded: boolean) {
     status: 'PENDING',
     submissionRevision: 2,
     reviewRevision: 3,
-    ...(embedded
-      ? { attachedAchievements: [achievement], attachedAchievementsMigratedAt: new Date() }
-      : {}),
+    attachedAchievements: [achievement],
   };
   harness.applicationModel.findById.mockReturnValue(chain(application));
-  harness.applicationAchievementModel.find.mockReturnValue(chain([achievement]));
   harness.evaluationCycleModel.findById.mockReturnValue(
     chain({ _id: 'cycle-1', programId: 'program-1', status: 'IN_PROGRESS' }),
   );
@@ -54,12 +51,11 @@ function setup(embedded: boolean) {
 
 afterEach(() => jest.restoreAllMocks());
 
-describe.each([true, false])('criterion re-review (embedded=%s)', (embedded) => {
+describe('criterion re-review', () => {
   it.each(['REJECTED', 'NEEDS_SUPPLEMENT', 'APPROVED'] as const)(
     'changes an approved criterion to %s and records the prior decision',
     async (status) => {
-      const { service, applicationModel, applicationAchievementModel, auditModel, session } =
-        setup(embedded);
+      const { service, applicationModel, auditModel, session } = setup();
 
       const result = await service.updateAchievementReviewStatus(reviewer, 'app-1', 'source-1', {
         status,
@@ -69,10 +65,20 @@ describe.each([true, false])('criterion re-review (embedded=%s)', (embedded) => 
       });
 
       expect(result).toMatchObject({ status, comment: 'Corrected review', updatedCount: 1 });
-      expect(applicationAchievementModel.updateMany).toHaveBeenCalledWith(
-        { applicationId: 'app-1', $or: [{ _id: 'source-1' }, { sourceAchievementId: 'source-1' }] },
-        { $set: { reviewStatus: status, reviewerComment: 'Corrected review' } },
-        { session },
+      expect(applicationModel.updateOne).toHaveBeenCalledWith(
+        { _id: 'app-1' },
+        {
+          $set: {
+            'attachedAchievements.$[elem].reviewStatus': status,
+            'attachedAchievements.$[elem].reviewerComment': 'Corrected review',
+          },
+        },
+        {
+          arrayFilters: [
+            { $or: [{ 'elem._id': 'source-1' }, { 'elem.sourceAchievementId': 'source-1' }] },
+          ],
+          session,
+        },
       );
       expect(applicationModel.updateOne).toHaveBeenCalledWith(
         { _id: 'app-1', submissionRevision: 2, reviewRevision: 3 },
@@ -94,7 +100,7 @@ describe.each([true, false])('criterion re-review (embedded=%s)', (embedded) => 
   );
 
   it.each(['REJECTED', 'NEEDS_SUPPLEMENT'] as const)('requires a reason for %s', async (status) => {
-    const { service, applicationModel } = setup(embedded);
+    const { service, applicationModel } = setup();
 
     await expect(
       service.updateAchievementReviewStatus(reviewer, 'app-1', 'source-1', {
@@ -106,7 +112,7 @@ describe.each([true, false])('criterion re-review (embedded=%s)', (embedded) => 
   });
 
   it('rejects a review based on a stale revision', async () => {
-    const { service, applicationModel } = setup(embedded);
+    const { service, applicationModel } = setup();
 
     await expect(
       service.updateAchievementReviewStatus(reviewer, 'app-1', 'source-1', {
@@ -119,7 +125,7 @@ describe.each([true, false])('criterion re-review (embedded=%s)', (embedded) => 
   });
 
   it('does not change a criterion after the application is finalized', async () => {
-    const { service, application, applicationModel } = setup(embedded);
+    const { service, application, applicationModel } = setup();
     application.status = 'APPROVED';
 
     await expect(

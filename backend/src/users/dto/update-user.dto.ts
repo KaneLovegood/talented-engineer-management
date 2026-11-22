@@ -29,12 +29,6 @@ export class UpdateUserDto {
   @IsArray()
   @IsString({ each: true })
   @ArrayUnique()
-  directPermissions?: string[];
-
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  @ArrayUnique()
   permissionGrants?: string[];
 
   @IsOptional()

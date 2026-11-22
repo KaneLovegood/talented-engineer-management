@@ -9,17 +9,22 @@ import { InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, Connection, Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
-import { type StudentDocument, StudentEntity } from '../../auth/schemas/student.schema';
+import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import { isRosterCycleType } from '../../cycles/cycle-type';
 import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../../enrollments/schemas/program-enrollment.schema';
-import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
+  getProgramClasses,
+  type ProgramDocument,
+  ProgramEntity,
+} from '../../programs/schemas/program.schema';
+import {
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../../scoring/schemas/scoring-set-version.schema';
 import {
   type EligibilityBlockedReasonCode,
   isAdmissionCycleType,
@@ -54,10 +59,12 @@ export class ApplicationLookupService {
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly connection: Connection,
-    @Optional() private readonly studentModel?: Model<StudentDocument>,
+    @Optional()
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel?: Model<AuthUserDocument>,
   ) {}
 
   private normalizeCohort(cohort: string | null | undefined): string | null {
@@ -71,17 +78,18 @@ export class ApplicationLookupService {
 
   async resolveStudentCohort(user: AuthUser): Promise<string | null> {
     try {
-      const studentModel =
-        this.studentModel ??
-        (this.connection?.models?.[StudentEntity.name] as Model<StudentDocument> | undefined);
-      if (studentModel) {
-        const student = await studentModel
-          .findOne({ accountId: user.id })
-          .select({ cohort: 1 })
+      const authUserModel =
+        this.authUserModel ??
+        (this.connection?.models?.[AuthUserEntity.name] as Model<AuthUserDocument> | undefined);
+      if (authUserModel) {
+        const authUser = await authUserModel
+          .findById(user.id)
+          .select({ 'studentProfile.cohort': 1 })
           .lean()
           .exec();
-        if (student?.cohort) {
-          const norm = this.normalizeCohort(student.cohort);
+        const cohort = authUser?.studentProfile?.cohort;
+        if (cohort) {
+          const norm = this.normalizeCohort(cohort);
           if (norm) {
             return norm;
           }
@@ -274,12 +282,15 @@ export class ApplicationLookupService {
   }
 
   async getCycleCriteria(cycle: EvaluationCycleDocument) {
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-      .sort({ code: 1 })
+    if (!cycle.scoringRuleSetVersionId) {
+      return [];
+    }
+    const version = await this.ruleSetVersionModel
+      .findById(cycle.scoringRuleSetVersionId)
+      .select({ criteria: 1 })
       .lean()
       .exec();
-    return criteria;
+    return getVersionCriteria(version).sort((a, b) => a.code.localeCompare(b.code));
   }
 
   /**
@@ -346,10 +357,13 @@ export class ApplicationLookupService {
       if (!classId) {
         continue;
       }
-      const programClass = await this.connection
-        .collection('program_classes')
-        .findOne({ _id: classId } as never);
-      if (programClass) {
+      const programQuery = this.programModel.findById(enrollment.programId).select({ classes: 1 });
+      if (session) {
+        programQuery.session(session);
+      }
+      const program = await programQuery.lean().exec();
+      const hasProgramClass = getProgramClasses(program).some((cls) => cls._id === classId);
+      if (hasProgramClass) {
         return {
           classId,
           enrollmentId: String(enrollment._id),

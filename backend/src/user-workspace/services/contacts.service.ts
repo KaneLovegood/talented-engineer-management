@@ -1,19 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
 import { AuthUserEntity } from '../../auth/schemas/auth-user.schema';
-import { NotFoundDomainError } from '../../common/errors/domain.error';
-import { ErrorCode } from '../../common/errors/error-code';
 import type { CreateContactDto } from '../dto/contact.dto';
-import { UserContactEntity } from '../schemas/user-contact.schema';
+import { type EmbeddedUserContact, UserWorkspaceEntity } from '../schemas/user-workspace.schema';
 import {
   type ContactsResponse,
   type PersonalContactResponse,
   WORKSPACE_LIMITS,
 } from '../user-workspace.types';
-import { createWithinQuota } from './workspace-quota';
+import { appendWorkspaceItem, removeWorkspaceItem } from './workspace-store';
 
 export const SYSTEM_CONTACT_ROLES = [
   'KSTN_PROGRAM_COORDINATOR',
@@ -22,7 +21,7 @@ export const SYSTEM_CONTACT_ROLES = [
   'MAJOR_HEAD',
 ] as const;
 
-function toContactResponse(doc: UserContactEntity): PersonalContactResponse {
+function toContactResponse(doc: EmbeddedUserContact): PersonalContactResponse {
   return {
     id: doc._id,
     name: doc.name,
@@ -36,14 +35,16 @@ function toContactResponse(doc: UserContactEntity): PersonalContactResponse {
 @Injectable()
 export class ContactsService {
   constructor(
-    @InjectModel(UserContactEntity.name) private readonly contacts: Model<UserContactEntity>,
-    @InjectModel(AuthUserEntity.name) private readonly users: Model<AuthUserEntity>,
+    @InjectModel(UserWorkspaceEntity.name)
+    private readonly workspaces: Model<UserWorkspaceEntity>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly users: Model<AuthUserEntity>,
   ) {}
 
   async list(user: AuthUser, q?: string): Promise<ContactsResponse> {
     const term = q?.trim();
     const rx = term ? new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
-    const [system, personal] = await Promise.all([
+    const [system, workspace] = await Promise.all([
       this.users
         .find({
           _id: { $ne: user.id },
@@ -56,16 +57,17 @@ export class ContactsService {
         .limit(50)
         .lean()
         .exec(),
-      this.contacts
-        .find({
-          userId: user.id,
-          ...(rx ? { $or: [{ name: rx }, { email: rx }] } : {}),
-        })
-        .sort({ name: 1 })
-        .limit(WORKSPACE_LIMITS.contacts)
-        .lean()
-        .exec(),
+      this.workspaces.findOne({ userId: user.id }).select('contacts').lean().exec(),
     ]);
+
+    const personal = (workspace?.contacts ?? [])
+      .filter(
+        (contact) =>
+          !rx || rx.test(contact.name) || Boolean(contact.email && rx.test(contact.email)),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, WORKSPACE_LIMITS.contacts);
+
     return {
       system: system.map((doc) => ({
         id: doc._id.toString(),
@@ -78,26 +80,31 @@ export class ContactsService {
   }
 
   async create(user: AuthUser, dto: CreateContactDto): Promise<PersonalContactResponse> {
-    const doc = await createWithinQuota(
-      this.contacts,
+    const now = new Date();
+    const item: EmbeddedUserContact = {
+      _id: uuidv7(),
+      name: dto.name.trim(),
+      email: dto.email?.trim() ?? null,
+      phone: dto.phone?.trim() ?? null,
+      role: dto.role?.trim() ?? null,
+      department: dto.department?.trim() ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await appendWorkspaceItem(
+      this.workspaces,
       user.id,
+      'contacts',
       WORKSPACE_LIMITS.contacts,
       'Chỉ lưu tối đa 200 liên hệ.',
-      {
-        name: dto.name,
-        email: dto.email ?? null,
-        phone: dto.phone ?? null,
-        role: dto.role ?? null,
-        department: dto.department ?? null,
-      },
+      item,
     );
-    return toContactResponse(doc);
+
+    return toContactResponse(item);
   }
 
   async remove(user: AuthUser, id: string): Promise<void> {
-    const result = await this.contacts.deleteOne({ _id: id, userId: user.id }).exec();
-    if (!result.deletedCount) {
-      throw new NotFoundDomainError(ErrorCode.NOT_FOUND, 'Không tìm thấy liên hệ.');
-    }
+    await removeWorkspaceItem(this.workspaces, user.id, 'contacts', id, 'Không tìm thấy liên hệ.');
   }
 }

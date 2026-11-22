@@ -6,10 +6,7 @@ import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { AuditLogDocument } from '../../database/schemas/audit-log.schema';
 import type { FacultyDocument } from '../../programs/schemas/faculty.schema';
-import type { MajorDocument } from '../../programs/schemas/major.schema';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
-import type { ScoringRuleDocument } from '../schemas/scoring-rule.schema';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type { ScoringValidatorService } from '../scoring-validator.service';
@@ -36,13 +33,10 @@ export interface ScoringCollaboratorsInput {
   auditModel: Model<AuditLogDocument>;
   authUserModel: Model<AuthUserDocument>;
   connection: Connection;
-  criterionModel: Model<EvaluationCriterionDocument>;
   evaluationCycleModel: Model<EvaluationCycleDocument>;
   facultyModel: Model<FacultyDocument>;
-  majorModel: Model<MajorDocument>;
   programModel: Model<ProgramDocument>;
   requireOwnedRuleSet: (user: AuthUser, id: string) => Promise<ScoringRuleSetDocument>;
-  ruleModel: Model<ScoringRuleDocument>;
   ruleSetModel: Model<ScoringRuleSetDocument>;
   validator: ScoringValidatorService;
   versionModel: Model<ScoringRuleSetVersionDocument>;
@@ -78,13 +72,10 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     auditModel,
     authUserModel,
     connection,
-    criterionModel,
     evaluationCycleModel,
     facultyModel,
-    majorModel,
     programModel,
     requireOwnedRuleSet,
-    ruleModel,
     ruleSetModel,
     validator,
     versionModel,
@@ -92,15 +83,13 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
 
   const scoringAccess = new ScoringAccess();
   const scoringAudit = new ScoringAudit(auditModel);
-  const versionUsage = new VersionUsage(criterionModel, evaluationCycleModel, applicationModel);
-  const snapshot = new CriterionSnapshot(criterionModel, ruleModel);
+  const versionUsage = new VersionUsage(versionModel, evaluationCycleModel, applicationModel);
+  const snapshot = new CriterionSnapshot(versionModel);
   const accessScope = new ScoringAccessScope(
     ruleSetModel,
     versionModel,
-    criterionModel,
     programModel,
     facultyModel,
-    majorModel,
     evaluationCycleModel,
     applicationModel,
     authUserModel,
@@ -110,27 +99,22 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
   const reusableScope = new ScoringReusableScope(
     ruleSetModel,
     versionModel,
-    criterionModel,
     facultyModel,
-    majorModel,
     scoringAccess,
     accessScope,
   );
   const ruleSetsRead = new RuleSetsRead(
     ruleSetModel,
     versionModel,
-    criterionModel,
     scoringAccess,
     accessScope,
     versionUsage,
   );
-  const validationRules = new ScoringValidationRules(criterionModel);
+  const validationRules = new ScoringValidationRules(versionModel);
   const versionRemoval = new VersionRemoval(
     connection,
     versionModel,
-    criterionModel,
     ruleSetModel,
-    ruleModel,
     programModel,
     evaluationCycleModel,
     applicationModel,
@@ -143,7 +127,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     connection,
     ruleSetModel,
     versionModel,
-    criterionModel,
     scoringAccess,
     reusableScope,
     snapshot,
@@ -155,8 +138,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     connection,
     ruleSetModel,
     versionModel,
-    criterionModel,
-    ruleModel,
     evaluationCycleModel,
     applicationModel,
     scoringAccess,
@@ -176,9 +157,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
   const versions = new ScoringVersions(
     connection,
     versionModel,
-    criterionModel,
     ruleSetModel,
-    ruleModel,
     programModel,
     evaluationCycleModel,
     applicationModel,
@@ -194,7 +173,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
   const criterionInput = new CriterionInput(connection, reusableScope);
   const criteriaWrite = new CriteriaWrite(
     connection,
-    criterionModel,
+    versionModel,
     accessScope,
     validator,
     criterionInput,
@@ -208,7 +187,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     connection,
     ruleSetModel,
     versionModel,
-    criterionModel,
     scoringAccess,
     scoringAudit,
     versionUsage,
@@ -217,8 +195,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
   const reusable = new ScoringReusable(
     ruleSetModel,
     versionModel,
-    criterionModel,
-    ruleModel,
     programModel,
     scoringAccess,
     accessScope,

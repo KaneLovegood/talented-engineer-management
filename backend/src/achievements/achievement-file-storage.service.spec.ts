@@ -15,20 +15,19 @@ jest.mock('@nestjs/mongoose', () => ({
 describe('AchievementFileStorageService', () => {
   let service: AchievementFileStorageService;
   let mocks: AchievementsTestMocks;
-  let achievementFileModel: any;
+  let studentAchievementModel: any;
   let applicationModel: any;
   let fileModel: any;
 
   beforeEach(() => {
     mocks = createAchievementsMocks();
-    ({ achievementFileModel, applicationModel, fileModel } = mocks);
+    ({ studentAchievementModel, applicationModel, fileModel } = mocks);
     service = new AchievementFileStorageService(
       mocks.configService as never,
       mocks.minioStorageService as never,
       mocks.fileModel as never,
-      mocks.achievementFileModel as never,
+      mocks.studentAchievementModel as never,
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
     );
   });
 
@@ -38,7 +37,7 @@ describe('AchievementFileStorageService', () => {
 
   describe('removeUnreferencedFiles', () => {
     it('keeps a paper file still linked by an application', async () => {
-      achievementFileModel.countDocuments.mockResolvedValue(0);
+      studentAchievementModel.countDocuments.mockResolvedValue(0);
       applicationModel.countDocuments.mockResolvedValue(1);
       await service.removeUnreferencedFiles(['file-1']);
 

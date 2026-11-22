@@ -8,14 +8,11 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { type AuthUser, type AuthUserRecord, type RoleCode } from '../auth/auth.types';
 import { BCRYPT_COST } from '../auth/demo-users.data';
+import { type RbacScope, ROLE_BASE_PERMISSIONS, ROLE_DEFAULT_SCOPES } from '../auth/rbac.types';
 import { AuthSessionsRepository } from '../auth/repositories/auth-sessions.repository';
 import { UsersRepository } from '../auth/repositories/users.repository';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
-import {
-  resolveEffectiveScopes,
-  type RolePermissionDocument,
-  RolePermissionEntity,
-} from '../auth/schemas/role-permission.schema';
+import { resolveEffectiveScopes, type RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
 import { SYSTEM_PERMISSIONS } from '../auth/system-permissions.data';
 import { TokenBlacklistService } from '../auth/token-blacklist.service';
 import {
@@ -62,7 +59,6 @@ export interface PaginatedCoordinatorResponse {
 
 export interface UserResponse {
   createdAt: string;
-  directPermissions: string[];
   permissionGrants: string[];
   permissionRevocations: string[];
   email: string;
@@ -88,8 +84,8 @@ export class UsersService {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
-    @InjectModel(RolePermissionEntity.name)
-    private readonly rolePermissionModel: Model<RolePermissionDocument>,
+    @InjectModel(RoleEntity.name)
+    private readonly roleModel: Model<RoleDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly usersRepository: UsersRepository,
@@ -251,23 +247,40 @@ export class UsersService {
     }
   }
 
+  private async resolveRolePermissionScopes(
+    roleCodes: string[],
+    permissionCode: string,
+  ): Promise<RbacScope[] | null> {
+    if (!this.roleModel?.find || roleCodes.length === 0) {
+      return null;
+    }
+    const query = this.roleModel.find({ code: { $in: roleCodes } });
+    const roles: RoleEntity[] = query?.lean ? await query.lean().exec() : await query;
+    const scopes = new Set<RbacScope>();
+    for (const role of roles ?? []) {
+      const perm = (role.permissions ?? []).find((p) => p.permissionCode === permissionCode);
+      if (perm) {
+        resolveEffectiveScopes(perm).forEach((s) => scopes.add(s));
+      } else if (
+        !role.permissionsConfigured &&
+        (ROLE_BASE_PERMISSIONS[role.code] ?? []).includes(permissionCode)
+      ) {
+        const defaultScope =
+          ROLE_DEFAULT_SCOPES[role.code] === 'PROGRAM'
+            ? 'MAJOR'
+            : ((ROLE_DEFAULT_SCOPES[role.code] as RbacScope | undefined) ?? 'ALL');
+        scopes.add(defaultScope);
+      }
+    }
+    return scopes.size > 0 ? Array.from(scopes) : null;
+  }
+
   private async hasAllScope(user: AuthUser, permissionCode: string): Promise<boolean> {
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       return true;
     }
-    if (!this.rolePermissionModel?.findOne) {
-      return false;
-    }
-    const query = this.rolePermissionModel.findOne({
-      roleCode: { $in: user.roleCodes },
-      permissionCode,
-    });
-    const rolePerm = query?.lean ? await query.lean().exec() : await query;
-    if (!rolePerm) {
-      return false;
-    }
-    const scopes = resolveEffectiveScopes(rolePerm);
-    return scopes.includes('ALL');
+    const scopes = await this.resolveRolePermissionScopes(user.roleCodes, permissionCode);
+    return scopes ? scopes.includes('ALL') : false;
   }
 
   async listUsers(user: AuthUser, query: ListUsersQueryDto) {
@@ -290,15 +303,10 @@ export class UsersService {
     const andConditions: Array<Record<string, unknown>> = [];
 
     if (!isAllScope) {
-      // Resolve effective scopes for USER_READ from DB (supports multi-scope)
-      const userReadPerm = await this.rolePermissionModel
-        .findOne({ roleCode: { $in: user.roleCodes }, permissionCode: 'USER_READ' })
-        .lean()
-        .exec();
-
-      const effectiveScopes = userReadPerm
-        ? resolveEffectiveScopes(userReadPerm)
-        : ['FACULTY', 'MAJOR']; // fallback: same as FACULTY + MAJOR
+      const effectiveScopes = (await this.resolveRolePermissionScopes(
+        user.roleCodes,
+        'USER_READ',
+      )) ?? ['FACULTY', 'MAJOR'];
 
       if (!effectiveScopes.includes('ALL')) {
         const scopeConditions: Array<Record<string, unknown>> = [];
@@ -511,10 +519,8 @@ export class UsersService {
       this.assertPermissionOverridesAllowed(
         user,
         existing.role ?? 'STUDENT',
-        dto.directPermissions,
         dto.permissionGrants,
         dto.permissionRevocations,
-        existing.directPermissions ?? [],
         existing.permissionGrants ?? [],
       );
       const isSelf = existing.id === user.id;
@@ -563,7 +569,6 @@ export class UsersService {
 
     const updated = await this.usersRepository.updateUser(id, {
       facultyCodes: dto.facultyCodes?.map((c) => c.trim().toUpperCase()),
-      directPermissions: dto.directPermissions,
       permissionGrants: dto.permissionGrants,
       permissionRevocations: dto.permissionRevocations,
       institutionalEmail: dto.institutionalEmail?.trim().toLowerCase(),
@@ -1170,7 +1175,6 @@ export class UsersService {
   private sanitizeUser(user: AuthUserRecord): UserResponse {
     return {
       createdAt: user.createdAt ?? new Date().toISOString(),
-      directPermissions: user.directPermissions ?? [],
       permissionGrants: user.permissionGrants ?? [],
       permissionRevocations: user.permissionRevocations ?? [],
       email: user.email,
@@ -1235,14 +1239,12 @@ export class UsersService {
   private assertPermissionOverridesAllowed(
     user: AuthUser,
     targetRole: string,
-    legacyPermissions: string[] | undefined,
     grants: string[] | undefined,
     revocations: string[] | undefined,
-    existingLegacyPermissions: string[],
     existingGrants: string[],
   ): void {
     if (
-      (legacyPermissions === undefined && grants === undefined && revocations === undefined) ||
+      (grants === undefined && revocations === undefined) ||
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
     ) {
       return;
@@ -1250,7 +1252,7 @@ export class UsersService {
 
     const ownPermissions = new Set(user.permissions ?? []);
     const knownPermissions = new Set(SYSTEM_PERMISSIONS.map((permission) => permission.code));
-    const existing = new Set([...existingLegacyPermissions, ...existingGrants]);
+    const existing = new Set(existingGrants);
     const actorAuthority = user.roleCodes.reduce(
       (highest, roleCode) => Math.max(highest, ROLE_ASSIGNMENT_AUTHORITY[roleCode] ?? -1),
       -1,
@@ -1263,7 +1265,7 @@ export class UsersService {
       );
     }
 
-    const requestedGrants = grants ?? legacyPermissions ?? [...existing];
+    const requestedGrants = grants ?? [...existing];
     const hasInvalidGrant = requestedGrants.some(
       (permission) =>
         !knownPermissions.has(permission) ||

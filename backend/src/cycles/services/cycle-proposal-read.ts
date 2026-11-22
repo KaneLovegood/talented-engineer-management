@@ -1,27 +1,24 @@
 import { NotFoundException } from '@nestjs/common';
-import type { Connection, Model } from 'mongoose';
+import type { Model } from 'mongoose';
 
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
-import type { ApplicationAchievementDocument } from '../../achievements/schemas/application-achievement.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
 import type { FacultyDocument } from '../../programs/schemas/faculty.schema';
-import type { ProgramDocument } from '../../programs/schemas/program.schema';
+import { getProgramClasses, type ProgramDocument } from '../../programs/schemas/program.schema';
 import type { CycleAccess } from './cycle-access';
 import { currentAttemptsOf } from './cycle-mapper';
 
 /** Đọc đề xuất trúng tuyển + ứng viên, tách từ program-cycles.service.ts (không đổi logic). */
 export class CycleProposalRead {
   constructor(
-    private readonly connection: Connection,
     private readonly cycleModel: Model<EvaluationCycleDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly facultyModel: Model<FacultyDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
     private readonly authUserModel: Model<AuthUserDocument>,
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly access: CycleAccess,
   ) {}
@@ -89,40 +86,8 @@ export class CycleProposalRead {
             .exec()
         : [];
     const enrollmentMap = new Map(activeEnrollments.map((e) => [String(e.studentId), e]));
-    const classIds = Array.from(
-      new Set(activeEnrollments.map((e) => String(e.classId)).filter(Boolean)),
-    );
-    const classes =
-      classIds.length > 0 && typeof this.connection?.collection === 'function'
-        ? await (typeof this.connection.collection('program_classes')?.find === 'function'
-            ? this.connection
-                .collection('program_classes')
-                .find({ _id: { $in: classIds } } as any)
-                .toArray()
-            : [])
-        : [];
-    const classMap = new Map(classes.map((c: any) => [String(c._id), c]));
-
-    // Batch fetch legacy achievements for applications without embedded attachedAchievements
-    const appIdsNeedingLegacy = currentAttempts
-      .filter(
-        (app: any) =>
-          !Array.isArray(app.attachedAchievements) || app.attachedAchievements.length === 0,
-      )
-      .map((app) => app._id);
-    const legacyAchievements =
-      appIdsNeedingLegacy.length > 0 && typeof this.applicationAchievementModel?.find === 'function'
-        ? await this.applicationAchievementModel
-            .find({ applicationId: { $in: appIdsNeedingLegacy } })
-            .lean()
-            .exec()
-        : [];
-    const legacyByAppId = new Map<string, any[]>();
-    for (const ach of legacyAchievements) {
-      const list = legacyByAppId.get(ach.applicationId) ?? [];
-      list.push(ach);
-      legacyByAppId.set(ach.applicationId, list);
-    }
+    const classes = getProgramClasses(program);
+    const classMap = new Map(classes.map((c) => [String(c._id), c]));
 
     const candidates = currentAttempts.map((app) => {
       const student = studentMap.get(String(app.studentId));
@@ -145,12 +110,10 @@ export class CycleProposalRead {
       }
       score = Math.round(score * 100) / 100;
 
-      // Extract achievements and proofs from attachedAchievements or legacy applicationAchievementModel
       const appAny = app as any;
-      const attached =
-        Array.isArray(appAny.attachedAchievements) && appAny.attachedAchievements.length > 0
-          ? appAny.attachedAchievements
-          : (legacyByAppId.get(app._id) ?? []);
+      const attached = Array.isArray(appAny.attachedAchievements)
+        ? appAny.attachedAchievements
+        : [];
 
       const candidateAchievements: Array<{
         category: 'ACADEMIC' | 'TRAINING' | 'LANGUAGE' | 'RESEARCH' | 'OTHER';

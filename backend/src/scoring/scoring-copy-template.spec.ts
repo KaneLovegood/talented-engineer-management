@@ -13,9 +13,11 @@ function fixture(template: Record<string, unknown> | null = { blocks: [{ content
   const source = { _id: 'source-set', applicationFormTemplate: template };
   function query(value: unknown) {
     return {
-      distinct: () => query([]),
       exec: async () => value,
       lean() {
+        return this;
+      },
+      select() {
         return this;
       },
       session() {
@@ -39,7 +41,7 @@ function fixture(template: Record<string, unknown> | null = { blocks: [{ content
   const access = {
     requireEditableVersion: jest
       .fn()
-      .mockResolvedValue({ _id: 'target-version', scoringRuleSetId: 'target-set' }),
+      .mockResolvedValue({ _id: 'target-version', criteria: [], scoringRuleSetId: 'target-set' }),
   };
   const reusable = {
     requireReusableSourceVersion: jest
@@ -51,14 +53,21 @@ function fixture(template: Record<string, unknown> | null = { blocks: [{ content
   const service: CriteriaWrite = Reflect.construct(CriteriaWrite, [
     { startSession: async () => session },
     {
-      find: (filter: { _id?: { $in: string[] }; scoringRuleSetVersionId?: string }) =>
+      find: (filter: { 'criteria._id'?: { $in: string[] } }) =>
         query(
-          filter.scoringRuleSetVersionId === 'source-version'
-            ? sourceCriteria
-            : filter._id
-              ? sourceCriteria.filter((item) => filter._id!.$in.includes(item._id))
-              : [],
+          filter['criteria._id']
+            ? [
+                {
+                  _id: 'source-version',
+                  criteria: sourceCriteria.filter((item) =>
+                    filter['criteria._id']!.$in.includes(item._id),
+                  ),
+                },
+              ]
+            : [],
         ),
+      findById: (id: string) =>
+        query(id === 'source-version' ? { _id: 'source-version', criteria: sourceCriteria } : null),
     },
     access,
     {},

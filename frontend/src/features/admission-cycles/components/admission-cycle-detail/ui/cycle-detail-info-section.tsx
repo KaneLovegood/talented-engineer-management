@@ -8,7 +8,7 @@ import { DriveSurface } from '@/components/ui/drive-surface';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
 import {
   type AdmissionCycleStatus,
-  REVIEW_CYCLE_TYPE_LABELS,
+  getReviewCycleTypeLabel,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { formatDateTime, toLocalDatetimeString } from '@/lib/utils';
 
@@ -204,7 +204,7 @@ export function CycleDetailInfoSection({ vm }: CycleDetailInfoSectionProps) {
               Loại đợt xét duyệt
             </p>
             <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
-              {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
+              {getReviewCycleTypeLabel(cycle.type)}
             </p>
             <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
               Đợt {cycle.roundNumber}

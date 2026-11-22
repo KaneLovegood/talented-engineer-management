@@ -3,7 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AuthModule } from '../auth/auth.module';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
-import { RolePermissionEntity, RolePermissionSchema } from '../auth/schemas/role-permission.schema';
+import { RoleEntity, RoleSchema } from '../auth/schemas/role.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProgramsModule } from '../programs/programs.module';
@@ -19,7 +19,7 @@ import { UsersService } from './users.service';
     forwardRef(() => ScoringModule),
     MongooseModule.forFeature([
       { name: AuthUserEntity.name, schema: AuthUserSchema },
-      { name: RolePermissionEntity.name, schema: RolePermissionSchema },
+      { name: RoleEntity.name, schema: RoleSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
     ]),
   ],

@@ -2,13 +2,13 @@ import type { ClientSession, Model } from 'mongoose';
 
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
+import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type { RuleSetVersionUsage } from '../scoring.types';
 
 /** Đếm liên kết khiến version bất biến, tách từ scoring.service.ts (không đổi logic). */
 export class VersionUsage {
   constructor(
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
   ) {}
@@ -39,17 +39,20 @@ export class VersionUsage {
     }
     const aggregateOptions = session ? { session } : {};
 
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: { $in: versionIds } })
-      .select({ _id: 1, scoringRuleSetVersionId: 1 })
+    const versions = await this.versionModel
+      .find({ _id: { $in: versionIds } })
+      .select({ _id: 1, 'criteria._id': 1 })
       .session(session ?? null)
       .lean()
       .exec();
-    const versionByCriterionId = new Map(
-      criteria.map((criterion) => [criterion._id, criterion.scoringRuleSetVersionId]),
-    );
+    const versionByCriterionId = new Map<string, string>();
+    for (const version of versions) {
+      for (const criterion of version.criteria ?? []) {
+        versionByCriterionId.set(criterion._id, version._id);
+      }
+    }
 
-    const [cycles, applicationCounts, inheritingCriteria] = await Promise.all([
+    const [cycles, applicationCounts, inheritingVersions] = await Promise.all([
       this.evaluationCycleModel
         .find({
           $or: [
@@ -71,9 +74,11 @@ export class VersionUsage {
         )
         .exec(),
       versionByCriterionId.size
-        ? this.criterionModel
-            .find({ rulesSourceCriterionId: { $in: [...versionByCriterionId.keys()] } })
-            .select({ rulesSourceCriterionId: 1, scoringRuleSetVersionId: 1 })
+        ? this.versionModel
+            .find({
+              'criteria.rulesSourceCriterionId': { $in: [...versionByCriterionId.keys()] },
+            })
+            .select({ _id: 1, 'criteria.rulesSourceCriterionId': 1 })
             .session(session ?? null)
             .lean()
             .exec()
@@ -98,14 +103,19 @@ export class VersionUsage {
         usage.applicationCount += row.count;
       }
     }
-    for (const criterion of inheritingCriteria) {
-      const sourceVersionId = versionByCriterionId.get(criterion.rulesSourceCriterionId!);
-      if (!sourceVersionId || sourceVersionId === criterion.scoringRuleSetVersionId) {
-        continue;
-      }
-      const usage = usageByVersion.get(sourceVersionId);
-      if (usage) {
-        usage.externalRuleSourceReferenceCount += 1;
+    for (const version of inheritingVersions) {
+      for (const criterion of version.criteria ?? []) {
+        if (!criterion.rulesSourceCriterionId) {
+          continue;
+        }
+        const sourceVersionId = versionByCriterionId.get(criterion.rulesSourceCriterionId);
+        if (!sourceVersionId || sourceVersionId === version._id) {
+          continue;
+        }
+        const usage = usageByVersion.get(sourceVersionId);
+        if (usage) {
+          usage.externalRuleSourceReferenceCount += 1;
+        }
       }
     }
     for (const usage of usageByVersion.values()) {

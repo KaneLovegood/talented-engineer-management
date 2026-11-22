@@ -1,7 +1,6 @@
 import type { ApplicationStatus as ApplicationSchemaStatus } from '../achievements/schemas/application.schema';
 import type { EvaluationCycleEntity } from '../achievements/schemas/program-cycle.schema';
 import type { AuthUserEntity } from '../auth/schemas/auth-user.schema';
-import type { DelegationEntity } from '../auth/schemas/delegation.schema';
 import type { RoleEntity } from '../auth/schemas/role.schema';
 import type { ProgramEnrollmentStatus } from '../enrollments/enrollments.types';
 import type { ProgramStatus as ProgramSchemaStatus } from '../programs/schemas/program.schema';
@@ -36,6 +35,3 @@ export type AccountStatus = AuthUserEntity['status'];
 
 /** Role lifecycle (roles collection). */
 export type RoleStatus = RoleEntity['status'];
-
-/** Delegation lifecycle (delegations collection). */
-export type DelegationStatus = DelegationEntity['status'];

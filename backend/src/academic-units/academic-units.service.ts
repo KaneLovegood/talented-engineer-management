@@ -4,17 +4,31 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { hash } from 'bcrypt';
 import { Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
-import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
-import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
+import {
+  type AuthUserDocument,
+  AuthUserEntity,
+  type EmbeddedStudentProfile,
+} from '../auth/schemas/auth-user.schema';
 import { generateStudentEmail } from '../auth/student-email.util';
-import { FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
-import { MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
+import {
+  REFERENCE_CACHE_KEYS,
+  ReferenceCacheService,
+} from '../common/cache/reference-cache.service';
+import {
+  type EmbeddedMajor,
+  FacultyDocument,
+  FacultyEntity,
+  flattenFacultyMajors,
+  type MajorRecord,
+} from '../programs/schemas/faculty.schema';
 import { AcademicUnitsExcelService } from './academic-units-excel.service';
 import type { CreateFacultyDto, UpdateFacultyDto } from './dto/faculty.dto';
 import type { ListLecturersQueryDto, ListStudentsQueryDto } from './dto/list-query.dto';
@@ -61,21 +75,25 @@ function resolveStudentCohort(
   return '';
 }
 
+function sortMajors(majors: MajorRecord[]): MajorRecord[] {
+  return majors.sort(
+    (a, b) => a.facultyCode.localeCompare(b.facultyCode) || a.code.localeCompare(b.code),
+  );
+}
+
 @Injectable()
 export class AcademicUnitsService {
   constructor(
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
-    @InjectModel(StudentEntity.name)
-    private readonly studentModel: Model<StudentDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
     private readonly excelService: AcademicUnitsExcelService,
+    @Optional()
+    private readonly referenceCache?: ReferenceCacheService,
   ) {}
 
-  // ---------------- Scope Helpers ----------------
+  // ---------------- Scope & Cache Helpers ----------------
   private isAllScope(user: AuthUser): boolean {
     const allRoles = [
       'SYSTEM_ADMINISTRATOR',
@@ -90,8 +108,35 @@ export class AcademicUnitsService {
     return user.roleCodes.some((r) => facultyRoles.includes(r));
   }
 
-  private async assertMajorInScope(user: AuthUser, majorCode: string): Promise<MajorDocument> {
-    const major = await this.majorModel.findOne({ code: majorCode.toUpperCase() }).exec();
+  private async loadAllFaculties(): Promise<FacultyEntity[]> {
+    const loader = () => this.facultyModel.find().sort({ code: 1 }).lean().exec();
+    if (this.referenceCache) {
+      return this.referenceCache.getOrSet(REFERENCE_CACHE_KEYS.FACULTIES_ALL, loader);
+    }
+    return loader();
+  }
+
+  private async loadAllMajors(): Promise<MajorRecord[]> {
+    const loader = async () => sortMajors(flattenFacultyMajors(await this.loadAllFaculties()));
+    if (this.referenceCache) {
+      return this.referenceCache.getOrSet(REFERENCE_CACHE_KEYS.MAJORS_ALL, loader);
+    }
+    return loader();
+  }
+
+  private async invalidateCaches(): Promise<void> {
+    await this.referenceCache?.invalidate(
+      REFERENCE_CACHE_KEYS.FACULTIES_ALL,
+      REFERENCE_CACHE_KEYS.MAJORS_ALL,
+    );
+  }
+
+  private async assertMajorInScope(user: AuthUser, majorCode: string): Promise<MajorRecord> {
+    const normalized = majorCode.toUpperCase();
+    const faculty = await this.facultyModel.findOne({ 'majors.code': normalized }).lean().exec();
+    const major = faculty
+      ? flattenFacultyMajors([faculty]).find((m) => m.code.toUpperCase() === normalized)
+      : undefined;
     if (!major) {
       throw new NotFoundException(`Không tìm thấy ngành có mã ${majorCode}.`);
     }
@@ -114,22 +159,48 @@ export class AcademicUnitsService {
     return major;
   }
 
+  private toStudentResponse(accountId: string, profile: EmbeddedStudentProfile) {
+    return {
+      _id: accountId,
+      accountId,
+      className: profile.className,
+      cohort: profile.cohort,
+      dateOfBirth: profile.dateOfBirth,
+      fullName: profile.fullName,
+      gender: profile.gender,
+      majorId: profile.majorId,
+      phone: profile.phone,
+      placeOfBirth: profile.placeOfBirth,
+      publishedFields: profile.publishedFields ?? [],
+      specialization: profile.specialization,
+      studentCode: profile.studentCode,
+    };
+  }
+
+  private parseOptionalDate(raw?: string): Date | undefined {
+    if (!raw) {
+      return undefined;
+    }
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  }
+
   // ---------------- Faculties (Khoa) ----------------
   async getFaculties(user: AuthUser): Promise<FacultyEntity[]> {
     if (this.isAllScope(user)) {
-      return this.facultyModel.find().sort({ code: 1 }).exec();
+      return this.loadAllFaculties();
     }
     if (this.isFacultyScope(user)) {
       return this.facultyModel
         .find({ code: { $in: user.facultyCodes } })
         .sort({ code: 1 })
+        .lean()
         .exec();
     }
-    const majors = await this.majorModel.find({ code: { $in: user.majorCodes } }).exec();
-    const facultyCodes = Array.from(new Set(majors.map((m) => m.facultyCode)));
     return this.facultyModel
-      .find({ code: { $in: facultyCodes } })
+      .find({ 'majors.code': { $in: user.majorCodes } })
       .sort({ code: 1 })
+      .lean()
       .exec();
   }
 
@@ -142,11 +213,14 @@ export class AcademicUnitsService {
     if (existing) {
       throw new ConflictException(`Mã khoa ${code} đã tồn tại.`);
     }
-    return this.facultyModel.create({
+    const created = await this.facultyModel.create({
       code,
       isActive: true,
+      majors: [],
       name: dto.name.trim(),
     });
+    await this.invalidateCaches();
+    return created;
   }
 
   async updateFaculty(user: AuthUser, code: string, dto: UpdateFacultyDto): Promise<FacultyEntity> {
@@ -163,6 +237,7 @@ export class AcademicUnitsService {
     if (!faculty) {
       throw new NotFoundException(`Không tìm thấy khoa ${code}.`);
     }
+    await this.invalidateCaches();
     return faculty;
   }
 
@@ -171,40 +246,49 @@ export class AcademicUnitsService {
       throw new ForbiddenException('Chỉ quản trị viên cấp trường mới có quyền xóa Khoa.');
     }
     const normalizedCode = code.toUpperCase();
-    const majorsCount = await this.majorModel
-      .countDocuments({ facultyCode: normalizedCode })
-      .exec();
+    const faculty = await this.facultyModel.findOne({ code: normalizedCode }).lean().exec();
+    const majorsCount = faculty?.majors?.length ?? 0;
     if (majorsCount > 0) {
       throw new BadRequestException(`Không thể xóa khoa vì còn ${majorsCount} ngành.`);
     }
     await this.facultyModel.deleteOne({ code: normalizedCode }).exec();
+    await this.invalidateCaches();
     return { success: true };
   }
 
   // ---------------- Majors (Ngành) ----------------
-  async getMajors(user: AuthUser, facultyCode?: string): Promise<MajorEntity[]> {
-    const filter: Record<string, unknown> = {};
-
-    if (facultyCode) {
-      filter.facultyCode = facultyCode.toUpperCase();
-    }
+  async getMajors(user: AuthUser, facultyCode?: string): Promise<MajorRecord[]> {
+    const upperFaculty = facultyCode?.toUpperCase();
 
     if (this.isAllScope(user)) {
-      return this.majorModel.find(filter).sort({ facultyCode: 1, code: 1 }).exec();
+      if (!upperFaculty) {
+        return this.loadAllMajors();
+      }
+      const faculties = await this.facultyModel.find({ code: upperFaculty }).lean().exec();
+      return sortMajors(flattenFacultyMajors(faculties));
     }
 
     if (this.isFacultyScope(user)) {
-      filter.facultyCode = facultyCode
-        ? { $in: user.facultyCodes.filter((f) => f === facultyCode.toUpperCase()) }
-        : { $in: user.facultyCodes };
-      return this.majorModel.find(filter).sort({ facultyCode: 1, code: 1 }).exec();
+      const allowedFaculties = upperFaculty
+        ? user.facultyCodes.filter((f) => f === upperFaculty)
+        : user.facultyCodes;
+      const faculties = await this.facultyModel
+        .find({ code: { $in: allowedFaculties } })
+        .lean()
+        .exec();
+      return sortMajors(flattenFacultyMajors(faculties));
     }
 
-    filter.code = { $in: user.majorCodes };
-    return this.majorModel.find(filter).sort({ facultyCode: 1, code: 1 }).exec();
+    const filter: Record<string, unknown> = { 'majors.code': { $in: user.majorCodes } };
+    if (upperFaculty) {
+      filter.code = upperFaculty;
+    }
+    const faculties = await this.facultyModel.find(filter).lean().exec();
+    const majorSet = new Set(user.majorCodes);
+    return sortMajors(flattenFacultyMajors(faculties).filter((m) => majorSet.has(m.code)));
   }
 
-  async createMajor(user: AuthUser, dto: CreateMajorDto): Promise<MajorEntity> {
+  async createMajor(user: AuthUser, dto: CreateMajorDto): Promise<MajorRecord> {
     const targetFaculty = dto.facultyCode.trim().toUpperCase();
     if (!this.isAllScope(user)) {
       if (!this.isFacultyScope(user) || !user.facultyCodes.includes(targetFaculty)) {
@@ -212,44 +296,74 @@ export class AcademicUnitsService {
       }
     }
     const code = dto.code.trim().toUpperCase();
-    const existing = await this.majorModel.findOne({ code }).exec();
+    const existing = await this.facultyModel
+      .findOne({ 'majors.code': code })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
     if (existing) {
       throw new ConflictException(`Mã ngành ${code} đã tồn tại.`);
     }
-    return this.majorModel.create({
+
+    const newMajor: EmbeddedMajor = {
+      _id: uuidv7(),
       code,
-      facultyCode: targetFaculty,
       isActive: true,
       name: dto.name.trim(),
-    });
+    };
+    const updateResult = await this.facultyModel
+      .updateOne({ code: targetFaculty }, { $push: { majors: newMajor } })
+      .exec();
+    if (updateResult.matchedCount === 0) {
+      throw new NotFoundException(`Không tìm thấy khoa ${targetFaculty}.`);
+    }
+
+    await this.invalidateCaches();
+    return {
+      _id: newMajor._id,
+      code: newMajor.code,
+      facultyCode: targetFaculty,
+      isActive: newMajor.isActive,
+      name: newMajor.name,
+    };
   }
 
-  async updateMajor(user: AuthUser, code: string, dto: UpdateMajorDto): Promise<MajorEntity> {
+  async updateMajor(user: AuthUser, code: string, dto: UpdateMajorDto): Promise<MajorRecord> {
     await this.assertMajorInScope(user, code);
-    const major = await this.majorModel
+    const normalizedCode = code.toUpperCase();
+    const updatedFaculty = await this.facultyModel
       .findOneAndUpdate(
-        { code: code.toUpperCase() },
-        { $set: { name: dto.name.trim() } },
+        { 'majors.code': normalizedCode },
+        { $set: { 'majors.$.name': dto.name.trim() } },
         { new: true },
       )
+      .lean()
       .exec();
+    const major = updatedFaculty
+      ? flattenFacultyMajors([updatedFaculty]).find((m) => m.code.toUpperCase() === normalizedCode)
+      : undefined;
     if (!major) {
       throw new NotFoundException(`Không tìm thấy ngành ${code}.`);
     }
+    await this.invalidateCaches();
     return major;
   }
 
   async deleteMajor(user: AuthUser, code: string): Promise<{ success: boolean }> {
     const major = await this.assertMajorInScope(user, code);
-    const studentCount = await this.studentModel
+    const studentCount = await this.authUserModel
       .countDocuments({
-        $or: [{ majorId: major._id.toString() }, { majorId: major.code }],
+        role: 'STUDENT',
+        $or: [{ 'studentProfile.majorId': major._id }, { 'studentProfile.majorId': major.code }],
       })
       .exec();
     if (studentCount > 0) {
       throw new BadRequestException(`Không thể xóa ngành vì đang có ${studentCount} sinh viên.`);
     }
-    await this.majorModel.deleteOne({ code: major.code }).exec();
+    await this.facultyModel
+      .updateOne({ code: major.facultyCode }, { $pull: { majors: { code: major.code } } })
+      .exec();
+    await this.invalidateCaches();
     return { success: true };
   }
 
@@ -260,11 +374,9 @@ export class AcademicUnitsService {
     };
 
     if (this.isAllScope(user)) {
-      if (query.facultyCode) {
-        filter.facultyCodes = query.facultyCode.toUpperCase();
-      } else {
-        filter.facultyCodes = { $exists: true, $not: { $size: 0 } };
-      }
+      filter.facultyCodes = query.facultyCode
+        ? query.facultyCode.toUpperCase()
+        : { $exists: true, $not: { $size: 0 } };
       if (query.majorCode) {
         filter.majorCodes = query.majorCode.toUpperCase();
       }
@@ -298,7 +410,7 @@ export class AcademicUnitsService {
         .skip(skip)
         .limit(limit)
         .select(
-          'institutionalCode name institutionalEmail facultyCodes majorCodes role status directPermissions permissionGrants permissionRevocations',
+          'institutionalCode name institutionalEmail facultyCodes majorCodes role status permissionGrants permissionRevocations',
         )
         .exec(),
     ]);
@@ -306,14 +418,13 @@ export class AcademicUnitsService {
     return {
       items: lecturers.map((lecturer) => ({
         email: lecturer.institutionalEmail,
-        directPermissions: lecturer.directPermissions ?? [],
-        permissionGrants: lecturer.permissionGrants ?? [],
-        permissionRevocations: lecturer.permissionRevocations ?? [],
         facultyCodes: lecturer.facultyCodes,
         id: lecturer._id.toString(),
         institutionalCode: lecturer.institutionalCode,
         majorCodes: lecturer.majorCodes,
         name: lecturer.name,
+        permissionGrants: lecturer.permissionGrants ?? [],
+        permissionRevocations: lecturer.permissionRevocations ?? [],
         role: lecturer.role,
         status: lecturer.status,
       })),
@@ -330,107 +441,93 @@ export class AcademicUnitsService {
 
   // ---------------- Students (Sinh viên) ----------------
   async getStudents(user: AuthUser, query: ListStudentsQueryDto) {
-    let allowedMajorCodes: string[] | undefined;
+    const allMajors = await this.loadAllMajors();
+    const upperMajor = query.majorCode?.toUpperCase();
+    const upperFaculty = query.facultyCode?.toUpperCase();
 
+    let majorsInScope: MajorRecord[];
     if (this.isAllScope(user)) {
-      if (query.majorCode) {
-        allowedMajorCodes = [query.majorCode.toUpperCase()];
-      } else if (query.facultyCode) {
-        const majors = await this.majorModel
-          .find({ facultyCode: query.facultyCode.toUpperCase() })
-          .exec();
-        allowedMajorCodes = majors.map((m) => m.code);
-      }
+      majorsInScope = allMajors.filter(
+        (m) =>
+          (!upperMajor || m.code === upperMajor) &&
+          (!upperFaculty || m.facultyCode === upperFaculty),
+      );
     } else if (this.isFacultyScope(user)) {
-      const allowedFaculties = query.facultyCode
-        ? user.facultyCodes.filter((f) => f === query.facultyCode?.toUpperCase())
-        : user.facultyCodes;
-      const majors = await this.majorModel.find({ facultyCode: { $in: allowedFaculties } }).exec();
-      const codes = majors.map((m) => m.code);
-      allowedMajorCodes = query.majorCode
-        ? codes.filter((c) => c === query.majorCode?.toUpperCase())
-        : codes;
+      const allowedFaculties = new Set(
+        upperFaculty ? user.facultyCodes.filter((f) => f === upperFaculty) : user.facultyCodes,
+      );
+      majorsInScope = allMajors.filter(
+        (m) => allowedFaculties.has(m.facultyCode) && (!upperMajor || m.code === upperMajor),
+      );
     } else {
-      allowedMajorCodes = query.majorCode
-        ? user.majorCodes.filter((c) => c === query.majorCode?.toUpperCase())
-        : user.majorCodes;
+      const allowedMajors = new Set(
+        upperMajor ? user.majorCodes.filter((c) => c === upperMajor) : user.majorCodes,
+      );
+      majorsInScope = allMajors.filter((m) => allowedMajors.has(m.code));
     }
 
-    const majorsInScope = allowedMajorCodes
-      ? await this.majorModel.find({ code: { $in: allowedMajorCodes } }).exec()
-      : await this.majorModel.find().exec();
-
     const majorIdsAndCodes = new Set<string>();
+    const majorMap = new Map<string, MajorRecord>();
     majorsInScope.forEach((m) => {
       majorIdsAndCodes.add(m.code);
-      majorIdsAndCodes.add(m._id.toString());
+      majorIdsAndCodes.add(m._id);
+      majorMap.set(m.code, m);
+      majorMap.set(m._id, m);
     });
 
     const conditions: Array<Record<string, unknown>> = [
-      { majorId: { $in: Array.from(majorIdsAndCodes) } },
+      { role: 'STUDENT', studentProfile: { $ne: null } },
+      { 'studentProfile.majorId': { $in: Array.from(majorIdsAndCodes) } },
     ];
 
     if (query.cohort?.trim()) {
       const trimmedCohort = query.cohort.trim();
       const numPart = trimmedCohort.replace(/^K/i, '');
-      const cohortRegex = new RegExp(`^${trimmedCohort}$`, 'i');
-      const numRegex = new RegExp(`^${numPart}$`, 'i');
-      const classRegex = new RegExp(`(?:DH)?[A-Z]+${numPart}`, 'i');
-
       const yr = parseInt(numPart, 10);
-      // Quy ước IUH: Khóa K{yr} nhập học năm (yr + 2004), tiền tố MSSV là (yr + 4).
-      // Ví dụ: K18 nhập học 2022 -> MSSV bắt đầu bằng 22. K22 nhập học 2026 -> MSSV bắt đầu bằng 26.
-      // MSSV không bao giờ bắt đầu bằng số thứ tự khóa (numPart).
-      const yrCodeRegex =
-        Number.isInteger(yr) && yr >= 14 && yr <= 35 ? new RegExp(`^${yr + 4}`) : undefined;
-      const legacyBuggyCohortRegex =
-        Number.isInteger(yr) && yr >= 14 && yr <= 35
-          ? new RegExp(`^(?:K)?${yr + 4}$`, 'i')
-          : undefined;
-
       const cohortOrConditions: Array<Record<string, unknown>> = [
-        { cohort: cohortRegex },
-        { cohort: numRegex },
-        { className: classRegex },
+        { 'studentProfile.cohort': new RegExp(`^${trimmedCohort}$`, 'i') },
+        { 'studentProfile.cohort': new RegExp(`^${numPart}$`, 'i') },
+        { 'studentProfile.className': new RegExp(`(?:DH)?[A-Z]+${numPart}`, 'i') },
       ];
-      if (yrCodeRegex) {
-        cohortOrConditions.push({ studentCode: yrCodeRegex });
+      // Quy ước IUH: Khóa K{yr} nhập học năm (yr + 2004), tiền tố MSSV là (yr + 4).
+      if (Number.isInteger(yr) && yr >= 14 && yr <= 35) {
+        cohortOrConditions.push({ 'studentProfile.studentCode': new RegExp(`^${yr + 4}`) });
+        cohortOrConditions.push({ 'studentProfile.cohort': new RegExp(`^(?:K)?${yr + 4}$`, 'i') });
       }
-      if (legacyBuggyCohortRegex) {
-        cohortOrConditions.push({ cohort: legacyBuggyCohortRegex });
-      }
-
       conditions.push({ $or: cohortOrConditions });
     }
 
     if (query.search?.trim()) {
       const regex = new RegExp(query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       conditions.push({
-        $or: [{ studentCode: regex }, { fullName: regex }, { className: regex }],
+        $or: [
+          { 'studentProfile.studentCode': regex },
+          { 'studentProfile.fullName': regex },
+          { 'studentProfile.className': regex },
+        ],
       });
     }
 
-    const filter: Record<string, unknown> =
-      conditions.length === 1 ? conditions[0] : { $and: conditions };
-
+    const filter: Record<string, unknown> = { $and: conditions };
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const skip = (page - 1) * limit;
 
-    const [total, students] = await Promise.all([
-      this.studentModel.countDocuments(filter).exec(),
-      this.studentModel.find(filter).sort({ studentCode: 1 }).skip(skip).limit(limit).exec(),
+    const [total, studentUsers] = await Promise.all([
+      this.authUserModel.countDocuments(filter).exec(),
+      this.authUserModel
+        .find(filter)
+        .sort({ 'studentProfile.studentCode': 1 })
+        .skip(skip)
+        .limit(limit)
+        .exec(),
     ]);
 
-    const majorMap = new Map<string, MajorEntity>();
-    majorsInScope.forEach((m) => {
-      majorMap.set(m.code, m);
-      majorMap.set(m._id.toString(), m);
-    });
-
-    const items = students.map((s, index) => {
+    const items = studentUsers.map((u, index) => {
+      const s = u.studentProfile!;
       const major = majorMap.get(s.majorId);
-      const dobStr = s.dateOfBirth ? s.dateOfBirth.toISOString().split('T')[0] : undefined;
+      const dob = s.dateOfBirth ?? u.dateOfBirth;
+      const dobStr = dob ? new Date(dob).toISOString().split('T')[0] : undefined;
 
       return {
         className: s.className ?? '',
@@ -438,10 +535,10 @@ export class AcademicUnitsService {
         dateOfBirth: dobStr ?? '',
         fullName: s.fullName,
         gender: s.gender ?? '',
-        id: s._id.toString(),
+        id: u._id.toString(),
         majorCode: major?.code ?? s.majorId,
         majorName: major?.name ?? '',
-        phone: s.phone ?? '',
+        phone: s.phone ?? u.phone ?? '',
         placeOfBirth: s.placeOfBirth ?? '',
         stt: skip + index + 1,
         studentCode: s.studentCode,
@@ -465,58 +562,70 @@ export class AcademicUnitsService {
     const major = await this.assertMajorInScope(user, majorCode);
     const studentCode = dto.studentCode.trim().toUpperCase();
 
-    const existingStudent = await this.studentModel.findOne({ studentCode }).exec();
-    if (existingStudent) {
-      throw new ConflictException(`Sinh viên có MSSV ${studentCode} đã tồn tại.`);
-    }
-
-    let account = await this.authUserModel
-      .findOne({ institutionalCode: studentCode.toLowerCase() })
+    const existing = await this.authUserModel
+      .findOne({
+        $or: [
+          { 'studentProfile.studentCode': studentCode },
+          { institutionalCode: studentCode.toLowerCase() },
+        ],
+      })
       .exec();
-    if (!account) {
-      let email: string;
-      try {
-        email = generateStudentEmail(studentCode, dto.fullName);
-      } catch {
-        email = `${studentCode.toLowerCase()}@student.iuh.edu.vn`;
-      }
-
-      const defaultPasswordHash = await hash(studentCode, DEFAULT_HASH_ROUNDS);
-      account = await this.authUserModel.create({
-        facultyCodes: [major.facultyCode],
-        institutionalCode: studentCode.toLowerCase(),
-        institutionalEmail: email,
-        majorCodes: [major.code],
-        name: dto.fullName.trim(),
-        passwordHash: defaultPasswordHash,
-        role: 'STUDENT',
-        status: 'ACTIVE',
-      });
+    if (existing?.studentProfile) {
+      throw new ConflictException(`Sinh viên có MSSV ${studentCode} đã tồn tại.`);
     }
 
     const cohort =
       resolveStudentCohort(dto.cohort, dto.className, studentCode) || `K${studentCode.slice(0, 2)}`;
-    let dateOfBirth: Date | undefined;
-    if (dto.dateOfBirth) {
-      const parsed = new Date(dto.dateOfBirth);
-      if (!Number.isNaN(parsed.getTime())) {
-        dateOfBirth = parsed;
-      }
-    }
+    const dateOfBirth = this.parseOptionalDate(dto.dateOfBirth);
+    const fullName = dto.fullName.trim();
+    const phone = dto.phone?.trim();
 
-    return this.studentModel.create({
-      accountId: account._id.toString(),
+    const studentProfile: EmbeddedStudentProfile = {
       className: dto.className?.trim(),
       cohort,
       dateOfBirth,
-      fullName: dto.fullName.trim(),
+      fullName,
       gender: dto.gender?.trim(),
-      majorId: major._id.toString(),
-      phone: dto.phone?.trim(),
+      majorId: major._id,
+      phone,
       placeOfBirth: dto.placeOfBirth?.trim(),
       publishedFields: [],
       studentCode,
+    };
+
+    if (existing) {
+      existing.facultyCodes = [major.facultyCode];
+      existing.majorCodes = [major.code];
+      existing.name = fullName;
+      existing.phone = phone ?? existing.phone;
+      existing.dateOfBirth = dateOfBirth ?? existing.dateOfBirth;
+      existing.studentProfile = studentProfile;
+      await existing.save();
+      return this.toStudentResponse(existing._id.toString(), studentProfile);
+    }
+
+    let email: string;
+    try {
+      email = generateStudentEmail(studentCode, fullName);
+    } catch {
+      email = `${studentCode.toLowerCase()}@student.iuh.edu.vn`;
+    }
+    const defaultPasswordHash = await hash(studentCode, DEFAULT_HASH_ROUNDS);
+    const account = await this.authUserModel.create({
+      dateOfBirth,
+      facultyCodes: [major.facultyCode],
+      institutionalCode: studentCode.toLowerCase(),
+      institutionalEmail: email,
+      majorCodes: [major.code],
+      name: fullName,
+      passwordHash: defaultPasswordHash,
+      phone,
+      role: 'STUDENT',
+      status: 'ACTIVE',
+      studentProfile,
     });
+
+    return this.toStudentResponse(account._id.toString(), studentProfile);
   }
 
   async updateStudent(
@@ -528,70 +637,72 @@ export class AcademicUnitsService {
     const major = await this.assertMajorInScope(user, majorCode);
     const normalizedCode = studentCode.trim().toUpperCase();
 
-    const student = await this.studentModel
+    const account = await this.authUserModel
       .findOne({
-        majorId: { $in: [major._id.toString(), major.code] },
-        studentCode: normalizedCode,
+        role: 'STUDENT',
+        'studentProfile.majorId': { $in: [major._id, major.code] },
+        'studentProfile.studentCode': normalizedCode,
       })
       .exec();
 
-    if (!student) {
+    if (!account?.studentProfile) {
       throw new NotFoundException(
         `Không tìm thấy sinh viên ${studentCode} trong ngành ${majorCode}.`,
       );
     }
 
+    const profile = account.studentProfile;
     if (dto.fullName) {
-      student.fullName = dto.fullName.trim();
-      await this.authUserModel
-        .updateOne({ _id: student.accountId }, { $set: { name: student.fullName } })
-        .exec();
+      const trimmed = dto.fullName.trim();
+      profile.fullName = trimmed;
+      account.name = trimmed;
     }
     if (dto.className !== undefined) {
-      student.className = dto.className.trim();
+      profile.className = dto.className.trim();
     }
     if (dto.dateOfBirth !== undefined) {
-      const parsed = new Date(dto.dateOfBirth);
-      student.dateOfBirth = Number.isNaN(parsed.getTime()) ? undefined : parsed;
+      const nextDob = this.parseOptionalDate(dto.dateOfBirth);
+      profile.dateOfBirth = nextDob;
+      account.dateOfBirth = nextDob;
     }
     if (dto.gender !== undefined) {
-      student.gender = dto.gender.trim();
+      profile.gender = dto.gender.trim();
     }
     if (dto.placeOfBirth !== undefined) {
-      student.placeOfBirth = dto.placeOfBirth.trim();
+      profile.placeOfBirth = dto.placeOfBirth.trim();
     }
     if (dto.phone !== undefined) {
-      student.phone = dto.phone.trim();
+      const trimmedPhone = dto.phone.trim();
+      profile.phone = trimmedPhone;
+      account.phone = trimmedPhone;
     }
     if (dto.cohort !== undefined) {
-      student.cohort = dto.cohort.trim();
+      profile.cohort = dto.cohort.trim();
     }
 
-    return student.save();
+    await account.save();
+    return this.toStudentResponse(account._id.toString(), profile);
   }
 
   async deleteStudent(user: AuthUser, majorCode: string, studentCode: string) {
     const major = await this.assertMajorInScope(user, majorCode);
     const normalizedCode = studentCode.trim().toUpperCase();
 
-    const student = await this.studentModel
+    const account = await this.authUserModel
       .findOne({
-        majorId: { $in: [major._id.toString(), major.code] },
-        studentCode: normalizedCode,
+        role: 'STUDENT',
+        'studentProfile.majorId': { $in: [major._id, major.code] },
+        'studentProfile.studentCode': normalizedCode,
       })
       .exec();
 
-    if (!student) {
+    if (!account?.studentProfile) {
       throw new NotFoundException(
         `Không tìm thấy sinh viên ${studentCode} trong ngành ${majorCode}.`,
       );
     }
 
-    await Promise.all([
-      this.studentModel.deleteOne({ _id: student._id }).exec(),
-      this.authUserModel.deleteOne({ _id: student.accountId }).exec(),
-    ]);
-
+    await this.authUserModel.deleteOne({ _id: account._id }).exec();
     return { success: true };
   }
 
@@ -604,63 +715,78 @@ export class AcademicUnitsService {
     for (const row of rows) {
       try {
         const studentCode = row.studentCode.trim().toUpperCase();
-        let dateOfBirth: Date | undefined;
-        if (row.dateOfBirth) {
-          const parsed = new Date(row.dateOfBirth);
-          if (!Number.isNaN(parsed.getTime())) {
-            dateOfBirth = parsed;
-          }
-        }
+        const dateOfBirth = this.parseOptionalDate(row.dateOfBirth);
+        const fullName = row.fullName.trim();
 
-        const existing = await this.studentModel.findOne({ studentCode }).exec();
+        const existing = await this.authUserModel
+          .findOne({
+            $or: [
+              { 'studentProfile.studentCode': studentCode },
+              { institutionalCode: studentCode.toLowerCase() },
+            ],
+          })
+          .exec();
+
         if (existing) {
-          existing.fullName = row.fullName.trim();
-          existing.className = row.className?.trim() ?? existing.className;
-          existing.dateOfBirth = dateOfBirth ?? existing.dateOfBirth;
-          existing.gender = row.gender?.trim() ?? existing.gender;
-          existing.placeOfBirth = row.placeOfBirth?.trim() ?? existing.placeOfBirth;
-          existing.phone = row.phone?.trim() ?? existing.phone;
-          existing.majorId = major._id.toString();
+          const prev = existing.studentProfile;
+          const nextDob = dateOfBirth ?? prev?.dateOfBirth ?? existing.dateOfBirth;
+          const nextPhone = row.phone?.trim() ?? prev?.phone ?? existing.phone;
+          existing.name = fullName;
+          existing.facultyCodes = [major.facultyCode];
+          existing.majorCodes = [major.code];
+          existing.dateOfBirth = nextDob;
+          existing.phone = nextPhone;
+          existing.studentProfile = {
+            className: row.className?.trim() ?? prev?.className,
+            cohort:
+              prev?.cohort ??
+              (resolveStudentCohort(row.cohort, row.className, studentCode) ||
+                `K${studentCode.slice(0, 2)}`),
+            dateOfBirth: nextDob,
+            fullName,
+            gender: row.gender?.trim() ?? prev?.gender,
+            majorId: major._id,
+            phone: nextPhone,
+            placeOfBirth: row.placeOfBirth?.trim() ?? prev?.placeOfBirth,
+            publishedFields: prev?.publishedFields ?? [],
+            specialization: prev?.specialization,
+            studentCode,
+          };
           await existing.save();
-          await this.authUserModel
-            .updateOne(
-              { _id: existing.accountId },
-              { $set: { majorCodes: [major.code], name: existing.fullName } },
-            )
-            .exec();
         } else {
           let email: string;
           try {
-            email = generateStudentEmail(studentCode, row.fullName);
+            email = generateStudentEmail(studentCode, fullName);
           } catch {
             email = `${studentCode.toLowerCase()}@student.iuh.edu.vn`;
           }
           const defaultPasswordHash = await hash(studentCode, DEFAULT_HASH_ROUNDS);
-          const account = await this.authUserModel.create({
+          const phone = row.phone?.trim();
+          await this.authUserModel.create({
+            dateOfBirth,
             facultyCodes: [major.facultyCode],
             institutionalCode: studentCode.toLowerCase(),
             institutionalEmail: email,
             majorCodes: [major.code],
-            name: row.fullName.trim(),
+            name: fullName,
             passwordHash: defaultPasswordHash,
+            phone,
             role: 'STUDENT',
             status: 'ACTIVE',
-          });
-
-          await this.studentModel.create({
-            accountId: account._id.toString(),
-            className: row.className?.trim(),
-            cohort:
-              resolveStudentCohort(row.cohort, row.className, studentCode) ||
-              `K${studentCode.slice(0, 2)}`,
-            dateOfBirth,
-            fullName: row.fullName.trim(),
-            gender: row.gender?.trim(),
-            majorId: major._id.toString(),
-            phone: row.phone?.trim(),
-            placeOfBirth: row.placeOfBirth?.trim(),
-            publishedFields: [],
-            studentCode,
+            studentProfile: {
+              className: row.className?.trim(),
+              cohort:
+                resolveStudentCohort(row.cohort, row.className, studentCode) ||
+                `K${studentCode.slice(0, 2)}`,
+              dateOfBirth,
+              fullName,
+              gender: row.gender?.trim(),
+              majorId: major._id,
+              phone,
+              placeOfBirth: row.placeOfBirth?.trim(),
+              publishedFields: [],
+              studentCode,
+            },
           });
         }
         importedCount++;
@@ -674,21 +800,29 @@ export class AcademicUnitsService {
 
   async exportStudents(user: AuthUser, majorCode: string) {
     const major = await this.assertMajorInScope(user, majorCode);
-    const students = await this.studentModel
-      .find({ majorId: { $in: [major._id.toString(), major.code] } })
-      .sort({ studentCode: 1 })
+    const studentUsers = await this.authUserModel
+      .find({
+        role: 'STUDENT',
+        studentProfile: { $ne: null },
+        'studentProfile.majorId': { $in: [major._id, major.code] },
+      })
+      .sort({ 'studentProfile.studentCode': 1 })
       .exec();
 
-    const exportRows = students.map((s) => ({
-      className: s.className,
-      cohort: resolveStudentCohort(s.cohort, s.className, s.studentCode),
-      dateOfBirth: s.dateOfBirth ? s.dateOfBirth.toISOString().split('T')[0] : '',
-      fullName: s.fullName,
-      gender: s.gender,
-      phone: s.phone,
-      placeOfBirth: s.placeOfBirth,
-      studentCode: s.studentCode,
-    }));
+    const exportRows = studentUsers.map((u) => {
+      const s = u.studentProfile!;
+      const dob = s.dateOfBirth ?? u.dateOfBirth;
+      return {
+        className: s.className,
+        cohort: resolveStudentCohort(s.cohort, s.className, s.studentCode),
+        dateOfBirth: dob ? new Date(dob).toISOString().split('T')[0] : '',
+        fullName: s.fullName,
+        gender: s.gender,
+        phone: s.phone ?? u.phone,
+        placeOfBirth: s.placeOfBirth,
+        studentCode: s.studentCode,
+      };
+    });
 
     return this.excelService.generateStudentExport(exportRows, major.name);
   }

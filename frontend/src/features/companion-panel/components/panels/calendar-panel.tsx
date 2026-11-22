@@ -16,7 +16,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useCompanionCalendar } from '@/features/companion-panel/hooks/use-companion-calendar';
 import { useCompanionTasks } from '@/features/companion-panel/hooks/use-companion-tasks';
-import { computeOverlapColumns, toLocalDateKey } from '@/features/companion-panel/lib/calendar-day';
+import {
+  computeOverlapColumns,
+  parseLocalDateKey,
+  toLocalDateKey,
+} from '@/features/companion-panel/lib/calendar-day';
 import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
 import type { CalendarItem } from '@/features/companion-panel/types/companion.types';
 import { useAuthSessionStore } from '@/stores/auth.store';
@@ -34,9 +38,21 @@ export function CalendarPanel() {
   const user = useAuthSessionStore((state) => state.user);
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const closeDrawer = useCompanionPanelStore((state) => state.closeDrawer);
+  const calendarFocusDate = useCompanionPanelStore((state) => state.calendarFocusDate);
+  const setCalendarReturnHref = useCompanionPanelStore((state) => state.setCalendarReturnHref);
+  const setCalendarFocusDate = useCompanionPanelStore((state) => state.setCalendarFocusDate);
 
   const [todayDate] = useState(() => new Date());
-  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [currentDate, setCurrentDate] = useState(() => {
+    const parsed = calendarFocusDate ? parseLocalDateKey(calendarFocusDate) : null;
+    return parsed ?? new Date();
+  });
+
+  useEffect(() => {
+    if (calendarFocusDate) {
+      setCalendarFocusDate(null);
+    }
+  }, [calendarFocusDate, setCalendarFocusDate]);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarItem | null>(null);
@@ -171,6 +187,12 @@ export function CalendarPanel() {
   };
 
   const handleExpandFull = () => {
+    if (typeof window !== 'undefined') {
+      const currentHref = `${window.location.pathname}${window.location.search}`;
+      if (!window.location.pathname.startsWith('/dashboard/calendar')) {
+        setCalendarReturnHref(currentHref);
+      }
+    }
     closeDrawer();
     router.push(`/dashboard/calendar?date=${toLocalDateKey(currentDate)}`);
   };

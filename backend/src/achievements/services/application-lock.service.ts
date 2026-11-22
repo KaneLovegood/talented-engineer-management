@@ -2,14 +2,11 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, Model } from 'mongoose';
 
+import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../schemas/program-cycle.schema';
-import {
-  type StudentSubmissionLockDocument,
-  StudentSubmissionLockEntity,
-} from '../schemas/student-submission-lock.schema';
 
 export type SubmissionLockOperation = 'SAVE_DRAFT' | 'SUBMIT' | 'REAPPLY';
 
@@ -22,20 +19,18 @@ export type SubmissionLockOperation = 'SAVE_DRAFT' | 'SUBMIT' | 'REAPPLY';
 @Injectable()
 export class ApplicationLockService {
   constructor(
-    @InjectModel(StudentSubmissionLockEntity.name)
-    private readonly studentSubmissionLockModel: Model<StudentSubmissionLockDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
   ) {}
 
   async lockStudentSubmission(studentId: string, session: ClientSession): Promise<void> {
-    await this.studentSubmissionLockModel
-      .findOneAndUpdate(
-        { _id: studentId },
-        { $inc: { revision: 1 }, $setOnInsert: { _id: studentId } },
-        { session, upsert: true },
-      )
-      .exec();
+    await this.authUserModel.updateOne(
+      { _id: studentId },
+      { $inc: { submissionLockRevision: 1 } },
+      { session },
+    );
   }
 
   /**

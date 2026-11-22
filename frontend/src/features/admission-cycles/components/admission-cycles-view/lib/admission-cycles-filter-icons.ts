@@ -7,16 +7,15 @@ import {
   UserPlus,
 } from 'lucide-react';
 
-import type { AdmissionCycleType } from '@/features/admission-cycles/types/admission-cycle.types';
-
 export interface FilterIconConfig {
   color: string;
   icon: LucideIcon;
 }
 
 export function getCycleTypeIconConfig(type: string): FilterIconConfig {
-  switch (type as AdmissionCycleType) {
+  switch (type) {
     case 'ADMISSION':
+    case 'SUPPLEMENTARY_RECRUITMENT':
       return { color: 'text-blue-500', icon: UserPlus };
     case 'PROMOTION':
       return { color: 'text-emerald-500', icon: TrendingUp };

@@ -11,15 +11,14 @@ import { ApplicationLockService } from './services/application-lock.service';
 export interface AchievementsFacadeHarness {
   service: AchievementsService;
   authUserModel: any;
-  achievementFileModel: any;
-  applicationAchievementModel: any;
+  studentAchievementModel: any;
   evaluationCycleModel: any;
   fileModel: any;
   applicationModel: any;
   applicationTransitionModel: any;
   programModel: any;
   programEnrollmentModel: any;
-  studentSubmissionLockModel: any;
+  ruleSetVersionModel: any;
   applicationSubmissionModel: any;
   session: any;
 }
@@ -34,7 +33,9 @@ export const chain = (value: unknown) => ({
 
 export function createFacadeHarness(): AchievementsFacadeHarness {
   const authUserModel: any = {
-    findOne: jest.fn(),
+    findOne: jest.fn().mockReturnValue(chain(null)),
+    findById: jest.fn().mockReturnValue(chain(null)),
+    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
   const evaluationCycleModel: any = {
     findById: jest.fn(),
@@ -48,11 +49,6 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
     updateOne: jest
       .fn()
       .mockReturnValue({ exec: jest.fn().mockResolvedValue({ matchedCount: 1 }) }),
-  };
-  const studentSubmissionLockModel: any = {
-    findOneAndUpdate: jest.fn().mockReturnValue({
-      exec: jest.fn().mockResolvedValue({ _id: 'student-1', revision: 1 }),
-    }),
   };
   const applicationSubmissionModel: any = {
     create: jest.fn().mockResolvedValue([]),
@@ -76,14 +72,6 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
     findOneAndUpdate: jest.fn().mockReturnValue(chain(null)),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
-  const applicationAchievementModel: any = {
-    countDocuments: jest.fn().mockResolvedValue(0),
-    deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
-    find: jest.fn().mockReturnValue(chain([])),
-    insertMany: jest.fn().mockResolvedValue([]),
-    updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
-    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
-  };
   const applicationTransitionModel: any = {
     create: jest.fn().mockResolvedValue([{ _id: 'transition-1' }]),
     findById: jest.fn().mockReturnValue({
@@ -98,10 +86,13 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
       exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     }),
   };
-  const achievementFileModel: any = {
-    countDocuments: jest.fn(),
+  const studentAchievementModel: any = {
+    countDocuments: jest.fn().mockResolvedValue(0),
     exists: jest.fn().mockReturnValue({ session: jest.fn().mockResolvedValue(true) }),
     find: jest.fn().mockReturnValue(chain([])),
+    findById: jest.fn().mockReturnValue(chain(null)),
+    findOne: jest.fn().mockReturnValue(chain(null)),
+    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
   const programModel: any = {
     findById: jest.fn(),
@@ -109,6 +100,10 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
   const fileModel: any = {
     find: jest.fn().mockReturnValue(chain([])),
     findById: jest.fn(),
+  };
+  const ruleSetVersionModel: any = {
+    find: jest.fn().mockReturnValue(chain([])),
+    findById: jest.fn().mockReturnValue(chain(null)),
   };
 
   const configService = {
@@ -129,20 +124,15 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
   const service = new AchievementsService(
     connection as never,
     {} as never,
-    {} as never,
+    studentAchievementModel as never,
     fileModel as never,
-    achievementFileModel as never,
-    {} as never,
     applicationModel as never,
-    applicationAchievementModel as never,
     applicationSubmissionModel as never,
-    studentSubmissionLockModel as never,
     applicationTransitionModel as never,
     evaluationCycleModel as never,
     programModel as never,
     {} as never,
-    {} as never,
-    {} as never,
+    ruleSetVersionModel as never,
     {} as never,
     {} as never,
     {
@@ -153,7 +143,6 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
     } as never,
     configService as never,
     authUserModel as never,
-    {} as never,
     {} as never,
     {} as never,
     programEnrollmentModel as never,
@@ -180,15 +169,14 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
   return {
     service,
     authUserModel,
-    achievementFileModel,
-    applicationAchievementModel,
+    studentAchievementModel,
     evaluationCycleModel,
     fileModel,
     applicationModel,
     applicationTransitionModel,
     programModel,
     programEnrollmentModel,
-    studentSubmissionLockModel,
+    ruleSetVersionModel,
     applicationSubmissionModel,
     session,
   };

@@ -5,6 +5,9 @@ import {
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   X,
@@ -35,6 +38,9 @@ interface CalendarToolbarProps {
   anchorDate: Date;
   visibleDays: Date[];
   isFetching: boolean;
+  isSidebarOpen: boolean;
+  onToggleSidebar: () => void;
+  onMinimize: () => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   sourceFilters: CalendarSourceFilterState;
@@ -82,6 +88,9 @@ export function CalendarToolbar({
   anchorDate,
   visibleDays,
   isFetching,
+  isSidebarOpen,
+  onToggleSidebar,
+  onMinimize,
   searchQuery,
   onSearchChange,
   sourceFilters,
@@ -99,6 +108,26 @@ export function CalendarToolbar({
         {/* Left: Brand Title + Date Navigation */}
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-2">
+            <SimpleTooltip
+              side="bottom"
+              content={isSidebarOpen ? 'Thu gọn thanh bên' : 'Mở rộng thanh bên'}
+            >
+              <Button
+                type="button"
+                variant="drive-ghost"
+                size="icon"
+                onClick={onToggleSidebar}
+                aria-expanded={isSidebarOpen}
+                aria-label={isSidebarOpen ? 'Thu gọn thanh bên lịch' : 'Mở rộng thanh bên lịch'}
+                className="hidden rounded-full xl:inline-flex"
+              >
+                {isSidebarOpen ? (
+                  <PanelLeftClose className="size-4.5" />
+                ) : (
+                  <PanelLeftOpen className="size-4.5" />
+                )}
+              </Button>
+            </SimpleTooltip>
             <span
               aria-hidden="true"
               className="text-drive-blue dark:bg-drive-blue-container flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-50"
@@ -224,6 +253,19 @@ export function CalendarToolbar({
             <Plus className="size-4" />
             <span>Tạo sự kiện</span>
           </Button>
+
+          <SimpleTooltip side="bottom" content="Thu nhỏ về thanh tiện ích">
+            <Button
+              type="button"
+              variant="drive-ghost"
+              size="icon"
+              onClick={onMinimize}
+              aria-label="Thu nhỏ lịch về thanh tiện ích"
+              className="hidden rounded-full lg:inline-flex"
+            >
+              <Minimize2 className="size-4" />
+            </Button>
+          </SimpleTooltip>
         </div>
       </div>
 

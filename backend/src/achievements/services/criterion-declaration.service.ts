@@ -17,16 +17,9 @@ import type {
 } from '../dto/criterion-declaration.dto';
 import { assertStudent } from '../lib/achievement-utils';
 import { evaluateCriterionCompatibility } from '../lib/criterion-achievement-compatibility';
-import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../schemas/achievement-file.schema';
-import {
-  type AchievementHistoryDocument,
-  AchievementHistoryEntity,
-} from '../schemas/achievement-history.schema';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
 import {
+  getActiveAchievementFiles,
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from '../schemas/student-achievement.schema';
@@ -41,10 +34,7 @@ export class CriterionDeclarationService {
   constructor(
     @InjectModel(StudentAchievementEntity.name)
     private readonly achievements: Model<StudentAchievementDocument>,
-    @InjectModel(AchievementFileEntity.name) private readonly links: Model<AchievementFileDocument>,
     @InjectModel(FileEntity.name) private readonly files: Model<FileDocument>,
-    @InjectModel(AchievementHistoryEntity.name)
-    private readonly history: Model<AchievementHistoryDocument>,
     @InjectConnection() private readonly connection: Connection,
     private readonly lookups: ApplicationLookupService,
     private readonly locks: ApplicationLockService,
@@ -254,33 +244,26 @@ export class CriterionDeclarationService {
               declarationCycleId: cycleId,
               declarationCriterionCode: criterion.code,
               declarationInputSchema: criterion.inputSchema ?? [],
-            },
-          ],
-          { session },
-        );
-        if (fileIds.length) {
-          await this.links.create(
-            fileIds.map((fileId, slot) => ({
-              _id: uuidv7(),
-              achievementId: id,
-              fileId,
-              documentType: fieldByFile.get(fileId) ?? 'EVIDENCE',
-              slot,
-              verificationStatus: 'PENDING',
-              deletedAt: null,
-            })),
-            { session },
-          );
-        }
-        await this.history.create(
-          [
-            {
-              achievementId: id,
-              actorId: user.id,
-              action: 'CREATE',
-              previousStatus: null,
-              newStatus: 'DRAFT',
-              reason: `Khai báo tiêu chí ${criterion.code} cho đợt ${cycleId}.`,
+              files: fileIds.map((fileId, slot) => ({
+                _id: uuidv7(),
+                fileId,
+                documentType: fieldByFile.get(fileId) ?? 'EVIDENCE',
+                slot,
+                verificationStatus: 'PENDING' as const,
+                deletedAt: null,
+                createdAt: new Date(),
+              })),
+              histories: [
+                {
+                  _id: uuidv7(),
+                  actorId: user.id,
+                  action: 'CREATE' as const,
+                  previousStatus: null,
+                  newStatus: 'DRAFT' as const,
+                  reason: `Khai báo tiêu chí ${criterion.code} cho đợt ${cycleId}.`,
+                  timestamp: new Date(),
+                },
+              ],
             },
           ],
           { session },
@@ -324,11 +307,7 @@ export class CriterionDeclarationService {
         message: 'Không tìm thấy thành tích trong kho cá nhân.',
       });
     }
-    const links = await this.links
-      .find({ achievementId: id, deletedAt: null })
-      .session(session ?? null)
-      .lean()
-      .exec();
+    const links = getActiveAchievementFiles(source);
     const evidence = await this.ownedFiles(
       studentId,
       links.map((link) => link.fileId),

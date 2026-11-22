@@ -45,7 +45,7 @@ export function AssistantGeneralTab({ config, onChange }: AssistantGeneralTabPro
           <h3 className="text-fg text-sm font-semibold">Định danh & Lời chào khởi tạo</h3>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
           <div className="space-y-1.5">
             <label
               htmlFor="assistant-name"
@@ -66,7 +66,7 @@ export function AssistantGeneralTab({ config, onChange }: AssistantGeneralTabPro
             </p>
           </div>
 
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className="space-y-1.5">
             <label
               htmlFor="welcome-greeting"
               className="text-fg flex items-center gap-1 text-xs font-medium"

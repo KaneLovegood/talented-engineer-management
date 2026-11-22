@@ -4,13 +4,12 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
 import type { CreateSystemTemplateDto } from '../dto/create-system-template.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
 import { PublicationScope, type ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type { EvaluationCriterionResponse, SystemScoringTemplateResponse } from '../scoring.types';
 import { DEFAULT_ROLE_LABELS, type ScoringAccess } from './scoring-access';
 import type { ScoringAudit } from './scoring-audit';
-import { mapCriterion, mapVersion } from './scoring-mappers';
+import { mapCriterion, mapRule, mapVersion } from './scoring-mappers';
 import type { RuleSetsRead } from './scoring-rule-sets-read';
 import type { VersionUsage } from './scoring-version-usage';
 
@@ -20,7 +19,6 @@ export class ScoringTemplates {
     private readonly connection: Connection,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly access: ScoringAccess,
     private readonly audit: ScoringAudit,
     private readonly usage: VersionUsage,
@@ -53,15 +51,6 @@ export class ScoringTemplates {
       }
     }
     const latestVersionIds = [...latestBySet.values()].map((version) => version._id);
-    const counts = latestVersionIds.length
-      ? await this.criterionModel
-          .aggregate<{ _id: string; count: number }>([
-            { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
-            { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
-          ])
-          .exec()
-      : [];
-    const countByVersion = new Map(counts.map((item) => [item._id, item.count]));
     const usageByVersion = await this.usage.collectVersionUsage(latestVersionIds);
 
     return templates.flatMap((template) => {
@@ -86,7 +75,7 @@ export class ScoringTemplates {
           updatedAt: new Date(template.updatedAt).toISOString(),
           archivedAt: template.deletedAt ? new Date(template.deletedAt).toISOString() : null,
           latestVersion: mapVersion(latestVersion, usageByVersion.get(latestVersion._id)),
-          criterionCount: countByVersion.get(latestVersion._id) ?? 0,
+          criterionCount: latestVersion.criteria?.length ?? 0,
           templateCode: template.templateCode,
           templateKind: template.templateKind,
         },
@@ -307,11 +296,15 @@ export class ScoringTemplates {
     if (!version) {
       throw new NotFoundException('Bộ tiêu chí mẫu chưa có phiên bản đã công bố.');
     }
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: version._id })
-      .sort({ createdAt: 1 })
-      .lean()
-      .exec();
-    return criteria.map((criterion) => mapCriterion(criterion, []));
+    const criteria = [...(version.criteria ?? [])].sort(
+      (a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime(),
+    );
+    return criteria.map((criterion) =>
+      mapCriterion(
+        criterion,
+        (criterion.rules ?? []).map((rule) => mapRule(rule)),
+        version._id,
+      ),
+    );
   }
 }

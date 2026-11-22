@@ -82,10 +82,8 @@ function harness(count = 0) {
       },
     ),
   };
-  const locks = {
-    findOneAndUpdate: jest.fn((_filter, _update, options) => ({
-      exec: () => options.session.acquire(),
-    })),
+  const authUsers = {
+    updateOne: jest.fn((_filter, _update, options) => options.session.acquire()),
   };
   const connection = { startSession: jest.fn(async () => newSession()) };
   const responses = {
@@ -98,11 +96,11 @@ function harness(count = 0) {
   };
   const service = new AchievementWarehouseService(
     achievements as never,
-    locks as never,
+    authUsers as never,
     connection as never,
     responses as never,
   );
-  return { service, achievements, locks, items, responses, connection, newSession, sessions };
+  return { service, achievements, authUsers, items, responses, connection, newSession, sessions };
 }
 
 describe('AchievementWarehouseService', () => {
@@ -136,10 +134,11 @@ describe('AchievementWarehouseService', () => {
     await session.withTransaction(() =>
       h.service.assertCapacity(user.id, session as unknown as ClientSession),
     );
-    expect(h.locks.findOneAndUpdate).toHaveBeenCalledWith({ _id: user.id }, expect.anything(), {
-      session,
-      upsert: true,
-    });
+    expect(h.authUsers.updateOne).toHaveBeenCalledWith(
+      { _id: user.id },
+      { $inc: { submissionLockRevision: 1 } },
+      { session },
+    );
   });
 
   it('serializes two competing inserts for the last available place', async () => {

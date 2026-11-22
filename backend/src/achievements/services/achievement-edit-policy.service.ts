@@ -4,10 +4,6 @@ import type { ClientSession, Model } from 'mongoose';
 
 import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
-import {
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from '../schemas/student-achievement.schema';
@@ -17,8 +13,6 @@ export class AchievementEditPolicyService {
   constructor(
     @InjectModel(StudentAchievementEntity.name)
     private readonly achievements: Model<StudentAchievementDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievements: Model<ApplicationAchievementDocument>,
     @InjectModel(ApplicationEntity.name) private readonly applications: Model<ApplicationDocument>,
   ) {}
 

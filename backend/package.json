@@ -32,6 +32,7 @@
     "migrate:remove-program-archived-at": "tsx src/migrations/remove-program-archived-at.ts",
     "migrate:backfill-role-embedded-permissions": "tsx src/migrations/backfill-role-embedded-permissions.ts",
     "migrate:backfill-application-attached-achievements": "tsx src/migrations/backfill-application-attached-achievements.ts",
+    "migrate:clean-database": "tsx src/migrations/migrate-clean-database.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --cache",
     "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit",

@@ -10,17 +10,17 @@ import type {
   ReviewRuleSetAccessRequestDto,
 } from '../dto/rule-set-access-request.dto';
 import type { UpdateRuleSetSharingDto } from '../dto/sharing-rule-set.dto';
-import type { ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
-import type { ScoringRuleSetAccessRequestDocument } from '../schemas/scoring-set-access-request.schema';
+import type {
+  EmbeddedAccessRequest,
+  ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
 import { ScoringAccess } from './scoring-access';
 import { ScoringSharingService } from './scoring-sharing.service';
 
 describe('ScoringSharingService', () => {
   let service: ScoringSharingService;
   let ruleSetModel: Partial<Record<keyof Model<ScoringRuleSetDocument>, jest.Mock>>;
-  let accessRequestModel: Partial<
-    Record<keyof Model<ScoringRuleSetAccessRequestDocument>, jest.Mock>
-  >;
   let authUserModel: Partial<Record<keyof Model<AuthUserDocument>, jest.Mock>>;
   let notificationsService: Partial<Record<keyof NotificationsService, jest.Mock>>;
   let mailerService: Partial<Record<keyof MailerService, jest.Mock>>;
@@ -43,6 +43,24 @@ describe('ScoringSharingService', () => {
   const mockLeanExec = (val: unknown = null) =>
     jest.fn().mockReturnValue({ lean: () => ({ exec: jest.fn().mockResolvedValue(val) }) });
 
+  const createEmbeddedRequest = (
+    overrides?: Partial<EmbeddedAccessRequest>,
+  ): EmbeddedAccessRequest => ({
+    _id: 'req-1',
+    requesterId: 'req-user-id',
+    requesterCode: 'GV099',
+    requesterEmail: 'gv099@iuh.edu.vn',
+    requesterName: 'Giảng viên',
+    requestType: 'EDIT',
+    note: '',
+    status: 'PENDING',
+    reviewedBy: null,
+    reviewedAt: null,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    updatedAt: new Date('2026-01-01T00:00:00Z'),
+    ...overrides,
+  });
+
   const createTestRuleSet = (overrides?: Partial<ScoringRuleSetEntity>): ScoringRuleSetDocument =>
     ({
       _id: 'rs-001',
@@ -52,18 +70,14 @@ describe('ScoringSharingService', () => {
       commenterCodes: ['GV003'],
       canAnyoneEdit: false,
       canAnyoneComment: false,
+      accessRequests: [],
       save: jest.fn().mockResolvedValue(true),
+      markModified: jest.fn(),
       ...overrides,
     }) as unknown as ScoringRuleSetDocument;
 
   beforeEach(() => {
     ruleSetModel = { findOne: jest.fn() };
-    accessRequestModel = {
-      countDocuments: jest.fn().mockResolvedValue(0),
-      create: jest.fn(),
-      find: jest.fn(),
-      findOne: jest.fn(),
-    };
     authUserModel = {
       findById: mockLeanExec(),
       find: jest.fn(),
@@ -75,7 +89,6 @@ describe('ScoringSharingService', () => {
 
     service = new ScoringSharingService(
       ruleSetModel as unknown as Model<ScoringRuleSetDocument>,
-      accessRequestModel as unknown as Model<ScoringRuleSetAccessRequestDocument>,
       authUserModel as unknown as Model<AuthUserDocument>,
       notificationsService as unknown as NotificationsService,
       mailerService as unknown as MailerService,
@@ -99,11 +112,16 @@ describe('ScoringSharingService', () => {
       await expect(service.getSharing(ruleSet._id, student)).rejects.toThrow(ForbiddenException);
     });
 
-    it('returns sharing details with mapped collaborators and owner', async () => {
+    it('returns sharing details with mapped collaborators, owner, and pendingRequestsCount', async () => {
       const ruleSet = createTestRuleSet({
         editorCodes: ['GV002'],
         commenterCodes: ['GV003'],
         canAnyoneEdit: true,
+        accessRequests: [
+          createEmbeddedRequest({ _id: 'r1', status: 'PENDING' }),
+          createEmbeddedRequest({ _id: 'r2', status: 'PENDING' }),
+          createEmbeddedRequest({ _id: 'r3', status: 'APPROVED' }),
+        ],
       });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
@@ -136,8 +154,6 @@ describe('ScoringSharingService', () => {
           ]),
         }),
       });
-
-      accessRequestModel.countDocuments!.mockResolvedValue(2);
 
       const user = createTestUser();
       const result = await service.getSharing(ruleSet._id, user);
@@ -248,10 +264,16 @@ describe('ScoringSharingService', () => {
     });
 
     it('throws BadRequestException if user already has a PENDING request', async () => {
-      const ruleSet = createTestRuleSet();
+      const ruleSet = createTestRuleSet({
+        accessRequests: [
+          createEmbeddedRequest({
+            _id: 'req-existing',
+            requesterId: 'requester-id',
+            status: 'PENDING',
+          }),
+        ],
+      });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      accessRequestModel.findOne!.mockReturnValue({ _id: 'req-existing', status: 'PENDING' });
 
       const user = createTestUser({ id: 'requester-id' });
       const dto: CreateRuleSetAccessRequestDto = { requestType: 'EDIT' };
@@ -261,13 +283,9 @@ describe('ScoringSharingService', () => {
       );
     });
 
-    it('creates PENDING request and sends notifications to owner', async () => {
-      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id' });
+    it('embeds PENDING request on ruleSet and sends notifications to owner', async () => {
+      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id', accessRequests: [] });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-      accessRequestModel.findOne!.mockReturnValue(null);
-
-      const createdReq = { _id: 'req-new', status: 'PENDING' };
-      accessRequestModel.create!.mockResolvedValue(createdReq);
 
       authUserModel.findById!.mockReturnValue({
         lean: () => ({
@@ -289,16 +307,17 @@ describe('ScoringSharingService', () => {
       const res = await service.createAccessRequest(ruleSet._id, dto, user);
 
       expect(res.message).toBe('Đã gửi yêu cầu quyền truy cập thành công.');
-      expect(res.requestId).toBe('req-new');
-      expect(accessRequestModel.create).toHaveBeenCalledWith(
+      expect(res.requestId).toBeTruthy();
+      expect(ruleSet.accessRequests).toHaveLength(1);
+      expect(ruleSet.accessRequests?.[0]).toEqual(
         expect.objectContaining({
-          ruleSetId: ruleSet._id,
           requesterId: 'requester-id',
           requesterCode: 'GV099',
           requestType: 'EDIT',
           status: 'PENDING',
         }),
       );
+      expect(ruleSet.save).toHaveBeenCalled();
       expect(notificationsService.createNotification).toHaveBeenCalledWith(
         expect.objectContaining({
           recipientUserId: 'owner-id',
@@ -331,32 +350,33 @@ describe('ScoringSharingService', () => {
       );
     });
 
-    it('returns access requests list sorted descending by createdAt', async () => {
-      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id' });
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockRequests = [{ _id: 'req-1' }, { _id: 'req-2' }];
-      accessRequestModel.find!.mockReturnValue({
-        sort: () => ({
-          lean: () => ({
-            exec: jest.fn().mockResolvedValue(mockRequests),
-          }),
-        }),
+    it('returns embedded access requests sorted descending by createdAt', async () => {
+      const older = createEmbeddedRequest({
+        _id: 'req-1',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
       });
+      const newer = createEmbeddedRequest({
+        _id: 'req-2',
+        createdAt: new Date('2026-01-02T00:00:00Z'),
+      });
+      const ruleSet = createTestRuleSet({
+        ownerMajorHeadId: 'owner-id',
+        accessRequests: [older, newer],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const owner = createTestUser({ id: 'owner-id' });
       const result = await service.listAccessRequests(ruleSet._id, owner);
 
-      expect(result).toEqual(mockRequests);
-      expect(accessRequestModel.find).toHaveBeenCalledWith({ ruleSetId: ruleSet._id });
+      expect(result.map((r) => r._id)).toEqual(['req-2', 'req-1']);
+      expect(result[0].ruleSetId).toBe(ruleSet._id);
     });
   });
 
   describe('reviewAccessRequest', () => {
     it('throws NotFoundException if request does not exist', async () => {
-      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id' });
+      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id', accessRequests: [] });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-      accessRequestModel.findOne!.mockReturnValue(null);
 
       const owner = createTestUser({ id: 'owner-id' });
       const dto: ReviewRuleSetAccessRequestDto = { action: 'APPROVE' };
@@ -367,14 +387,11 @@ describe('ScoringSharingService', () => {
     });
 
     it('throws BadRequestException if request is already processed', async () => {
-      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id' });
+      const ruleSet = createTestRuleSet({
+        ownerMajorHeadId: 'owner-id',
+        accessRequests: [createEmbeddedRequest({ _id: 'req-1', status: 'APPROVED' })],
+      });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockRequest = {
-        _id: 'req-1',
-        status: 'APPROVED',
-      };
-      accessRequestModel.findOne!.mockReturnValue(mockRequest);
 
       const owner = createTestUser({ id: 'owner-id' });
       const dto: ReviewRuleSetAccessRequestDto = { action: 'APPROVE' };
@@ -384,24 +401,22 @@ describe('ScoringSharingService', () => {
       );
     });
 
-    it('approves EDIT request: adds to editorCodes and saves', async () => {
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'owner-id',
-        editorCodes: [],
-        commenterCodes: ['GV099'],
-      });
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockRequest = {
+    it('approves EDIT request atomically: updates request and editorCodes in a single save', async () => {
+      const embeddedReq = createEmbeddedRequest({
         _id: 'req-1',
         status: 'PENDING',
         requestType: 'EDIT',
         requesterCode: 'GV099',
         requesterId: 'req-user-id',
         requesterEmail: 'gv099@iuh.edu.vn',
-        save: jest.fn().mockResolvedValue(true),
-      };
-      accessRequestModel.findOne!.mockReturnValue(mockRequest);
+      });
+      const ruleSet = createTestRuleSet({
+        ownerMajorHeadId: 'owner-id',
+        editorCodes: [],
+        commenterCodes: ['GV099'],
+        accessRequests: [embeddedReq],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const owner = createTestUser({ id: 'owner-id' });
       const dto: ReviewRuleSetAccessRequestDto = { action: 'APPROVE', note: 'Đã duyệt cho thầy' };
@@ -411,33 +426,30 @@ describe('ScoringSharingService', () => {
       expect(res.message).toBe(
         'Đã phê duyệt yêu cầu và gửi email kèm thông báo hệ thống tới người được cấp quyền.',
       );
-      expect(mockRequest.status).toBe('APPROVED');
-      expect(mockRequest.save).toHaveBeenCalled();
+      expect(embeddedReq.status).toBe('APPROVED');
       expect(ruleSet.editorCodes).toContain('GV099');
       expect(ruleSet.commenterCodes).not.toContain('GV099');
-      expect(ruleSet.save).toHaveBeenCalled();
+      expect(ruleSet.save).toHaveBeenCalledTimes(1);
       expect(notificationsService.createNotification).toHaveBeenCalled();
       expect(mailerService.sendMail).toHaveBeenCalled();
     });
 
     it('approves COMMENT request: adds to commenterCodes', async () => {
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'owner-id',
-        editorCodes: [],
-        commenterCodes: ['GV001'],
-      });
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockRequest = {
+      const embeddedReq = createEmbeddedRequest({
         _id: 'req-2',
         status: 'PENDING',
         requestType: 'COMMENT',
         requesterCode: 'GV050',
         requesterId: 'req-user-50',
         requesterEmail: '',
-        save: jest.fn().mockResolvedValue(true),
-      };
-      accessRequestModel.findOne!.mockReturnValue(mockRequest);
+      });
+      const ruleSet = createTestRuleSet({
+        ownerMajorHeadId: 'owner-id',
+        editorCodes: [],
+        commenterCodes: ['GV001'],
+        accessRequests: [embeddedReq],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
       authUserModel.findById = mockLeanExec({ institutionalEmail: 'gv050@iuh.edu.vn' });
 
       const owner = createTestUser({ id: 'owner-id' });
@@ -449,30 +461,28 @@ describe('ScoringSharingService', () => {
         'Đã phê duyệt yêu cầu và gửi email kèm thông báo hệ thống tới người được cấp quyền.',
       );
       expect(ruleSet.commenterCodes).toContain('GV050');
-      expect(ruleSet.save).toHaveBeenCalled();
+      expect(ruleSet.save).toHaveBeenCalledTimes(1);
       expect(mailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({ to: 'gv050@iuh.edu.vn' }),
       );
     });
 
     it('rejects request: sets status to REJECTED and does not modify ruleSet codes', async () => {
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'owner-id',
-        editorCodes: ['GV001'],
-        commenterCodes: [],
-      });
-      ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      const mockRequest = {
+      const embeddedReq = createEmbeddedRequest({
         _id: 'req-3',
         status: 'PENDING',
         requestType: 'EDIT',
         requesterCode: 'GV077',
         requesterId: 'req-user-77',
         requesterEmail: 'gv077@iuh.edu.vn',
-        save: jest.fn().mockResolvedValue(true),
-      };
-      accessRequestModel.findOne!.mockReturnValue(mockRequest);
+      });
+      const ruleSet = createTestRuleSet({
+        ownerMajorHeadId: 'owner-id',
+        editorCodes: ['GV001'],
+        commenterCodes: [],
+        accessRequests: [embeddedReq],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
       const owner = createTestUser({ id: 'owner-id' });
       const dto: ReviewRuleSetAccessRequestDto = { action: 'REJECT', note: 'Không phù hợp' };
@@ -480,10 +490,9 @@ describe('ScoringSharingService', () => {
       const res = await service.reviewAccessRequest(ruleSet._id, 'req-3', dto, owner);
 
       expect(res.message).toBe('Đã từ chối yêu cầu.');
-      expect(mockRequest.status).toBe('REJECTED');
-      expect(mockRequest.save).toHaveBeenCalled();
+      expect(embeddedReq.status).toBe('REJECTED');
       expect(ruleSet.editorCodes).not.toContain('GV077');
-      expect(ruleSet.save).not.toHaveBeenCalled();
+      expect(ruleSet.save).toHaveBeenCalledTimes(1);
       expect(notificationsService.createNotification).toHaveBeenCalled();
     });
   });

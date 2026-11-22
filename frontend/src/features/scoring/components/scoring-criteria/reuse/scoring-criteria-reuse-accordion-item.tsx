@@ -28,6 +28,10 @@ const TEMPLATE_KIND_LABELS: Record<string, { label: string; className: string }>
     label: 'Xét tốt nghiệp',
     className: 'bg-sky-50 text-sky-700',
   },
+  SUPPLEMENTARY_RECRUITMENT: {
+    label: 'Tuyển bổ sung',
+    className: 'bg-sky-50 text-sky-700',
+  },
 };
 
 interface ScoringCriteriaReuseAccordionItemProps {

@@ -7,17 +7,18 @@ import type { EvaluationCycleDocument } from '../../achievements/schemas/program
 import type { AuthUser } from '../../auth/auth.types';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { findCriterionType } from '../criterion-catalog';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
-import type { ScoringRuleDocument } from '../schemas/scoring-rule.schema';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
-import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
+import type {
+  EmbeddedEvaluationCriterion,
+  ScoringRuleSetVersionDocument,
+} from '../schemas/scoring-set-version.schema';
 import type { EvaluationCriterionResponse, RuleSetVersionResponse } from '../scoring.types';
 import type { ScoringValidatorService } from '../scoring-validator.service';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
 import type { CriterionSnapshot } from './scoring-criterion-snapshot';
-import { mapCriterion, mapVersion } from './scoring-mappers';
+import { mapCriterion, mapRule, mapVersion } from './scoring-mappers';
 import type { ScoringValidationRules } from './scoring-validation-rules';
 import type { VersionRemoval } from './scoring-version-removal';
 import type { VersionUsage } from './scoring-version-usage';
@@ -27,9 +28,7 @@ export class ScoringVersions {
   constructor(
     private readonly connection: Connection,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
-    private readonly ruleModel: Model<ScoringRuleDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
@@ -90,6 +89,10 @@ export class ScoringVersions {
         newVersionId = uuidv7();
         const latestVersionNumber = versions[0]?.versionNumber ?? source.versionNumber;
         const nextVersionNumber = (Math.round(latestVersionNumber * 10) + 1) / 10;
+        const clonedCriteria: EmbeddedEvaluationCriterion[] = [];
+        for (const criterion of source.criteria ?? []) {
+          clonedCriteria.push(await this.snapshot.buildCriterionSnapshot(criterion, session));
+        }
         await this.versionModel.create(
           [
             {
@@ -99,18 +102,11 @@ export class ScoringVersions {
               status: 'DRAFT',
               isActive: true,
               scoringPolicy: 'SUBMITTED_ONLY',
+              criteria: clonedCriteria,
             },
           ],
           { session },
         );
-        const criteria = await this.criterionModel
-          .find({ scoringRuleSetVersionId: source._id })
-          .session(session)
-          .lean()
-          .exec();
-        for (const criterion of criteria) {
-          await this.snapshot.createCriterionSnapshot(criterion, newVersionId, session);
-        }
         await this.audit.createAudit(
           user,
           'CLONE',
@@ -266,12 +262,21 @@ export class ScoringVersions {
   }
 
   async loadCriteria(versionId: string): Promise<EvaluationCriterionResponse[]> {
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: versionId })
-      .sort({ createdAt: 1 })
+    const version = await this.versionModel
+      .findById(versionId)
+      .select({ criteria: 1 })
       .lean()
       .exec();
-    return criteria.map((criterion) => mapCriterion(criterion, []));
+    const criteria = [...(version?.criteria ?? [])].sort(
+      (a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime(),
+    );
+    return criteria.map((criterion) =>
+      mapCriterion(
+        criterion,
+        (criterion.rules ?? []).map((rule) => mapRule(rule)),
+        versionId,
+      ),
+    );
   }
 
   async touchVersion(id: string, session: ClientSession): Promise<void> {

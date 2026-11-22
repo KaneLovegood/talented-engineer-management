@@ -5,9 +5,12 @@ import { v7 as uuidv7 } from 'uuid';
 import type { AuthUser } from '../../auth/auth.types';
 import type { CreateRuleSetDto } from '../dto/create-rule-set.dto';
 import type { UpdateRuleSetDto } from '../dto/update-rule-set.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
-import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
+import {
+  type EmbeddedEvaluationCriterion,
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+} from '../schemas/scoring-set-version.schema';
 import type { RuleSetFormTemplateResponse, ScoringRuleSetResponse } from '../scoring.types';
 import { DEFAULT_ROLE_LABELS, type ScoringAccess } from './scoring-access';
 import type { ScoringAudit } from './scoring-audit';
@@ -31,7 +34,6 @@ export class RuleSetsWrite {
     private readonly connection: Connection,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly access: ScoringAccess,
     private readonly reusableScope: ScoringReusableScope,
     private readonly snapshot: CriterionSnapshot,
@@ -58,12 +60,23 @@ export class RuleSetsWrite {
         'Chỉ được chọn một nguồn tiêu chí: bộ tiêu chí cá nhân hoặc mẫu hệ thống.',
       );
     }
-    const sourceCriteria = reuseCriterionIds.length
-      ? await this.criterionModel
-          .find({ _id: { $in: reuseCriterionIds } })
+    const sourceVersions = reuseCriterionIds.length
+      ? await this.versionModel
+          .find({ 'criteria._id': { $in: reuseCriterionIds } })
+          .select({ _id: 1, criteria: 1 })
           .lean()
           .exec()
       : [];
+    const requestedIdSet = new Set(reuseCriterionIds);
+    const sourceCriteriaById = new Map(
+      sourceVersions
+        .flatMap((version) => getVersionCriteria(version))
+        .filter((criterion) => requestedIdSet.has(criterion._id))
+        .map((criterion) => [criterion._id, criterion]),
+    );
+    const sourceCriteria = reuseCriterionIds
+      .map((id) => sourceCriteriaById.get(id))
+      .filter((criterion): criterion is NonNullable<typeof criterion> => Boolean(criterion));
     if (sourceCriteria.length !== reuseCriterionIds.length) {
       throw new NotFoundException('Một hoặc nhiều tiêu chí dùng lại không còn tồn tại.');
     }
@@ -127,6 +140,40 @@ export class RuleSetsWrite {
           ],
           { session },
         );
+        const embeddedCriteria: EmbeddedEvaluationCriterion[] = [];
+        for (const sourceCriterion of sourceCriteria) {
+          embeddedCriteria.push(
+            await this.snapshot.buildCriterionSnapshot(sourceCriterion, session),
+          );
+        }
+        const now = new Date();
+        for (const systemItem of systemItems) {
+          embeddedCriteria.push({
+            _id: uuidv7(),
+            code: systemItem.code,
+            categoryCode: null,
+            criterionTypeCode: null,
+            achievementTypeId: null,
+            inputSchema: [],
+            scoring: { groups: [] },
+            formLayout: null,
+            templateCode: null,
+            name: systemItem.name,
+            description: this.snapshot.systemCriterionDescription(systemItem),
+            maxScore: Types.Decimal128.fromString('0'),
+            weight: Types.Decimal128.fromString('1'),
+            isMandatory: false,
+            allowMultipleEvidence: false,
+            gpaConfig: null,
+            creditConfig: null,
+            professionalTrainingConfig: null,
+            rulesContentHash: null,
+            rulesSourceCriterionId: null,
+            rules: [],
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
         await this.versionModel.create(
           [
             {
@@ -135,29 +182,11 @@ export class RuleSetsWrite {
               versionNumber: 1,
               status: 'DRAFT',
               scoringPolicy: 'SUBMITTED_ONLY',
+              criteria: embeddedCriteria,
             },
           ],
           { session },
         );
-        for (const sourceCriterion of sourceCriteria) {
-          await this.snapshot.createCriterionSnapshot(sourceCriterion, versionId, session);
-        }
-        for (const systemItem of systemItems) {
-          await this.criterionModel.create(
-            [
-              {
-                _id: uuidv7(),
-                scoringRuleSetVersionId: versionId,
-                code: systemItem.code,
-                name: systemItem.name,
-                description: this.snapshot.systemCriterionDescription(systemItem),
-                maxScore: Types.Decimal128.fromString('0'),
-                weight: Types.Decimal128.fromString('1'),
-              },
-            ],
-            { session },
-          );
-        }
         await this.audit.createAudit(
           user,
           'CREATE',

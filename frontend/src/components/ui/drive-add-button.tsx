@@ -65,17 +65,21 @@ export function DriveAddButton({
     onClick?.(e);
   };
 
+  const resolvedRender = render ?? (href && !disabled ? <Link href={href} /> : undefined);
+  const isNonNativeButton = Boolean(resolvedRender && resolvedRender.type !== 'button');
+
   const buttonElement = (
     <Button
       variant="drive-primary"
       shape="pill"
-      type={href ? undefined : type}
+      type={isNonNativeButton ? undefined : type}
+      nativeButton={isNonNativeButton ? false : undefined}
       onClick={handleClick}
       disabled={disabled}
       title={effectiveTitle}
       aria-label={effectiveAriaLabel}
       aria-disabled={disabled}
-      render={render ?? (href && !disabled ? <Link href={href} /> : undefined)}
+      render={resolvedRender}
       className={cn(
         // Mobile: tròn hoàn toàn 32x32px, chỉ hiện icon Plus ở giữa
         'flex size-8 shrink-0 items-center justify-center p-0 shadow-xs transition-all',

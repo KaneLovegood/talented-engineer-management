@@ -6,8 +6,13 @@ import type { AchievementAttributeField } from '../../achievements/achievement.t
 import type { AuthUser } from '../../auth/auth.types';
 import type { CopyCriteriaOptions } from '../dto/copy-criteria.dto';
 import type { CriterionDto, PatchCriterionDto } from '../dto/criterion.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
+import {
+  type EmbeddedEvaluationCriterion,
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+  type VersionCriterionRecord,
+} from '../schemas/scoring-set-version.schema';
 import type { EvaluationCriterionResponse } from '../scoring.types';
 import type { ScoringValidatorService } from '../scoring-validator.service';
 import type { ScoringAccessScope } from './scoring-access-scope';
@@ -21,7 +26,7 @@ import type { ScoringVersions } from './scoring-versions';
 export class CriteriaWrite {
   constructor(
     private readonly connection: Connection,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly accessScope: ScoringAccessScope,
     private readonly validator: ScoringValidatorService,
     private readonly criterionInput: CriterionInput,
@@ -43,31 +48,52 @@ export class CriteriaWrite {
     }
     this.validator.validateCriterion(dto);
     const criterionId = uuidv7();
+    const criterionTypeCode = dto.criterionTypeCode?.trim().toUpperCase() ?? null;
+    const existingCriteria = version.criteria ?? [];
+    if (existingCriteria.some((item) => item.code === criterionId)) {
+      throw new ConflictException('Mã tiêu chí đã tồn tại trong phiên bản.');
+    }
+    if (
+      criterionTypeCode &&
+      existingCriteria.some((item) => item.criterionTypeCode === criterionTypeCode)
+    ) {
+      throw new ConflictException('Loại tiêu chí này đã được thêm vào phiên bản hiện tại.');
+    }
+    const now = new Date();
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
         const input = await this.criterionInput.resolveLocalCriterionInput(user, dto, session);
-        await this.criterionModel.create(
-          [
-            {
-              _id: criterionId,
-              scoringRuleSetVersionId: versionId,
-              code: criterionId,
-              name: dto.name.trim(),
-              description: dto.description.trim(),
-              maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
-              weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-              isMandatory: dto.isMandatory ?? false,
-              allowMultipleEvidence:
-                dto.allowMultipleEvidence ?? dto.inputDefinition?.allowMultipleEvidence ?? false,
-              achievementTypeId: input.achievementTypeId,
-              inputSchema: input.schema,
-              scoring: dto.scoring,
-              formLayout: dto.formLayout ?? null,
-              templateCode: dto.templateCode?.trim().toUpperCase() ?? null,
-            },
-          ],
-          { ordered: true, session },
+        const embeddedCriterion: EmbeddedEvaluationCriterion = {
+          _id: criterionId,
+          code: criterionId,
+          categoryCode: dto.categoryCode?.trim().toUpperCase() ?? null,
+          criterionTypeCode,
+          achievementTypeId: input.achievementTypeId,
+          inputSchema: input.schema,
+          scoring: dto.scoring!,
+          formLayout: (dto.formLayout as EmbeddedEvaluationCriterion['formLayout']) ?? null,
+          templateCode: dto.templateCode?.trim().toUpperCase() ?? null,
+          name: dto.name.trim(),
+          description: dto.description.trim(),
+          maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
+          weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
+          isMandatory: dto.isMandatory ?? false,
+          allowMultipleEvidence:
+            dto.allowMultipleEvidence ?? dto.inputDefinition?.allowMultipleEvidence ?? false,
+          gpaConfig: null,
+          creditConfig: null,
+          professionalTrainingConfig: null,
+          rulesContentHash: null,
+          rulesSourceCriterionId: null,
+          rules: [],
+          createdAt: now,
+          updatedAt: now,
+        };
+        await this.versionModel.updateOne(
+          { _id: versionId },
+          { $push: { criteria: embeddedCriterion } },
+          { session },
         );
         await this.versions.touchVersion(version._id, session);
         await this.audit.createAudit(
@@ -124,14 +150,25 @@ export class CriteriaWrite {
     } else if (!criterionIds.length) {
       throw new BadRequestException('Cần chọn ít nhất một tiêu chí để sao chép.');
     }
-    const sourceCriteria = await this.criterionModel
-      .find(
-        options.copyFormTemplate
-          ? { scoringRuleSetVersionId: options.sourceVersionId }
-          : { _id: { $in: criterionIds } },
-      )
-      .lean()
-      .exec();
+    let sourceCriteria: VersionCriterionRecord[];
+    if (options.copyFormTemplate) {
+      const sourceVersionDoc = await this.versionModel
+        .findById(options.sourceVersionId)
+        .select({ _id: 1, criteria: 1 })
+        .lean()
+        .exec();
+      sourceCriteria = getVersionCriteria(sourceVersionDoc);
+    } else {
+      const sourceVersions = await this.versionModel
+        .find({ 'criteria._id': { $in: criterionIds } })
+        .select({ _id: 1, criteria: 1 })
+        .lean()
+        .exec();
+      const requestedIdSet = new Set(criterionIds);
+      sourceCriteria = sourceVersions
+        .flatMap((version) => getVersionCriteria(version))
+        .filter((criterion) => requestedIdSet.has(criterion._id));
+    }
     if (
       !sourceCriteria.length ||
       (!options.copyFormTemplate && sourceCriteria.length !== criterionIds.length)
@@ -144,24 +181,16 @@ export class CriteriaWrite {
       }
     }
 
-    const existingCodes = await this.criterionModel
-      .find({
-        scoringRuleSetVersionId: targetVersionId,
-        code: { $in: sourceCriteria.map((criterion) => criterion.code) },
-      })
-      .distinct('code')
-      .exec();
-    if (existingCodes.length) {
+    const targetCriteriaList = targetVersion.criteria ?? [];
+    const targetCodeSet = new Set(targetCriteriaList.map((item) => item.code));
+    const dupByCode = sourceCriteria.filter((c) => targetCodeSet.has(c.code));
+    if (dupByCode.length) {
+      const names = dupByCode
+        .map((c) => c.name?.trim())
+        .filter(Boolean)
+        .join(', ');
       throw new ConflictException(
-        `Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích${
-          sourceCriteria.some((c) => existingCodes.includes(c.code))
-            ? `: ${sourceCriteria
-                .filter((c) => existingCodes.includes(c.code))
-                .map((c) => c.name?.trim())
-                .filter(Boolean)
-                .join(', ')}`
-            : ''
-        }.`,
+        `Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích${names ? `: ${names}` : ''}.`,
       );
     }
     const sourceTypeCodes = sourceCriteria
@@ -170,30 +199,21 @@ export class CriteriaWrite {
     if (new Set(sourceTypeCodes).size !== sourceTypeCodes.length) {
       throw new ConflictException('Danh sách sao chép có loại tiêu chí bị trùng.');
     }
-    const existingTypeCodes = sourceTypeCodes.length
-      ? await this.criterionModel
-          .find({
-            scoringRuleSetVersionId: targetVersionId,
-            criterionTypeCode: { $in: sourceTypeCodes },
-          })
-          .distinct('criterionTypeCode')
-          .exec()
-      : [];
-    if (existingTypeCodes.length) {
+    const targetTypeCodeSet = new Set(
+      targetCriteriaList
+        .map((item) => item.criterionTypeCode)
+        .filter((code): code is string => Boolean(code)),
+    );
+    const dupByType = sourceCriteria.filter(
+      (c) => c.criterionTypeCode && targetTypeCodeSet.has(c.criterionTypeCode),
+    );
+    if (dupByType.length) {
+      const names = dupByType
+        .map((c) => c.name?.trim())
+        .filter(Boolean)
+        .join(', ');
       throw new ConflictException(
-        `Một hoặc nhiều loại tiêu chí đã tồn tại trong bộ tiêu chí đích${
-          sourceCriteria.some(
-            (c) => c.criterionTypeCode && existingTypeCodes.includes(c.criterionTypeCode),
-          )
-            ? `: ${sourceCriteria
-                .filter(
-                  (c) => c.criterionTypeCode && existingTypeCodes.includes(c.criterionTypeCode),
-                )
-                .map((c) => c.name?.trim())
-                .filter(Boolean)
-                .join(', ')}`
-            : ''
-        }.`,
+        `Một hoặc nhiều loại tiêu chí đã tồn tại trong bộ tiêu chí đích${names ? `: ${names}` : ''}.`,
       );
     }
 
@@ -276,27 +296,28 @@ export class CriteriaWrite {
           criterion.inputSchema,
         );
 
-        await this.criterionModel.updateOne(
-          { _id: criterionId },
+        await this.versionModel.updateOne(
+          { _id: criterion.scoringRuleSetVersionId, 'criteria._id': criterionId },
           {
             $set: {
-              code: criterion.code,
-              name: dto.name.trim(),
-              description: dto.description.trim(),
-              maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
-              weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-              isMandatory: dto.isMandatory ?? criterion.isMandatory,
-              allowMultipleEvidence:
+              'criteria.$.code': criterion.code,
+              'criteria.$.name': dto.name.trim(),
+              'criteria.$.description': dto.description.trim(),
+              'criteria.$.maxScore': Types.Decimal128.fromString(String(dto.maxScore)),
+              'criteria.$.weight': Types.Decimal128.fromString(String(dto.weight ?? 1)),
+              'criteria.$.isMandatory': dto.isMandatory ?? criterion.isMandatory,
+              'criteria.$.allowMultipleEvidence':
                 dto.allowMultipleEvidence ??
                 dto.inputDefinition?.allowMultipleEvidence ??
                 criterion.allowMultipleEvidence ??
                 false,
-              achievementTypeId: input.achievementTypeId,
-              inputSchema: input.schema,
-              scoring: dto.scoring,
-              formLayout:
+              'criteria.$.achievementTypeId': input.achievementTypeId,
+              'criteria.$.inputSchema': input.schema,
+              'criteria.$.scoring': dto.scoring,
+              'criteria.$.formLayout':
                 dto.formLayout !== undefined ? dto.formLayout : (criterion.formLayout ?? null),
-              templateCode: dto.templateCode?.trim().toUpperCase() ?? null,
+              'criteria.$.templateCode': dto.templateCode?.trim().toUpperCase() ?? null,
+              'criteria.$.updatedAt': new Date(),
             },
           },
           { session },
@@ -307,9 +328,7 @@ export class CriteriaWrite {
           'UPDATE',
           'EvaluationCriterion',
           criterionId,
-          {
-            isMandatory: dto.isMandatory ?? criterion.isMandatory,
-          },
+          { isMandatory: dto.isMandatory ?? criterion.isMandatory },
           session,
         );
       });
@@ -389,45 +408,41 @@ export class CriteriaWrite {
           );
         }
 
-        const updateFields: Record<string, unknown> = {};
-        if (dto.name !== undefined) {
-          updateFields.name = dto.name.trim();
-        }
-        if (dto.description !== undefined) {
-          updateFields.description = dto.description.trim();
-        }
-        if (dto.maxScore !== undefined) {
-          updateFields.maxScore = Types.Decimal128.fromString(String(dto.maxScore));
-        }
-        if (dto.weight !== undefined) {
-          updateFields.weight = Types.Decimal128.fromString(String(dto.weight));
-        }
-        if (dto.isMandatory !== undefined) {
-          updateFields.isMandatory = dto.isMandatory;
-        }
-        if (dto.allowMultipleEvidence !== undefined) {
-          updateFields.allowMultipleEvidence = dto.allowMultipleEvidence;
-        } else if (dto.inputDefinition?.allowMultipleEvidence !== undefined) {
-          updateFields.allowMultipleEvidence = dto.inputDefinition.allowMultipleEvidence;
-        }
-        if (dto.templateCode !== undefined) {
-          updateFields.templateCode = dto.templateCode?.trim().toUpperCase() ?? null;
-        }
-        if (dto.formLayout !== undefined) {
-          updateFields.formLayout = dto.formLayout;
-        }
-        if (dto.scoring !== undefined) {
-          updateFields.scoring = dto.scoring;
-        }
-        if (dto.inputDefinition !== undefined) {
-          updateFields.achievementTypeId = input.achievementTypeId;
-          updateFields.inputSchema = input.schema;
-        }
+        const updateFields: Record<string, unknown> = {
+          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          ...(dto.description !== undefined ? { description: dto.description.trim() } : {}),
+          ...(dto.maxScore !== undefined
+            ? { maxScore: Types.Decimal128.fromString(String(dto.maxScore)) }
+            : {}),
+          ...(dto.weight !== undefined
+            ? { weight: Types.Decimal128.fromString(String(dto.weight)) }
+            : {}),
+          ...(dto.isMandatory !== undefined ? { isMandatory: dto.isMandatory } : {}),
+          ...(dto.allowMultipleEvidence !== undefined
+            ? { allowMultipleEvidence: dto.allowMultipleEvidence }
+            : dto.inputDefinition?.allowMultipleEvidence !== undefined
+              ? { allowMultipleEvidence: dto.inputDefinition.allowMultipleEvidence }
+              : {}),
+          ...(dto.templateCode !== undefined
+            ? { templateCode: dto.templateCode?.trim().toUpperCase() ?? null }
+            : {}),
+          ...(dto.formLayout !== undefined ? { formLayout: dto.formLayout } : {}),
+          ...(dto.scoring !== undefined ? { scoring: dto.scoring } : {}),
+          ...(dto.inputDefinition !== undefined
+            ? { achievementTypeId: input.achievementTypeId, inputSchema: input.schema }
+            : {}),
+        };
 
         if (Object.keys(updateFields).length > 0) {
-          await this.criterionModel.updateOne(
-            { _id: criterionId },
-            { $set: updateFields },
+          const embeddedUpdateFields: Record<string, unknown> = {
+            'criteria.$.updatedAt': new Date(),
+            ...Object.fromEntries(
+              Object.entries(updateFields).map(([key, value]) => [`criteria.$.${key}`, value]),
+            ),
+          };
+          await this.versionModel.updateOne(
+            { _id: criterion.scoringRuleSetVersionId, 'criteria._id': criterionId },
+            { $set: embeddedUpdateFields },
             { session },
           );
           await this.versions.touchVersion(criterion.scoringRuleSetVersionId, session);
@@ -464,9 +479,7 @@ export class CriteriaWrite {
       criterion.scoringRuleSetVersionId,
     );
     if (version.status === 'PUBLISHED') {
-      const remainingCriterion = await this.criterionModel
-        .exists({ _id: { $ne: criterionId }, scoringRuleSetVersionId: version._id })
-        .exec();
+      const remainingCriterion = (version.criteria ?? []).some((item) => item._id !== criterionId);
       if (!remainingCriterion) {
         throw new ConflictException(
           'Phiên bản đã công bố cần ít nhất một tiêu chí. Hãy xóa cả phiên bản nếu không còn dùng đến.',

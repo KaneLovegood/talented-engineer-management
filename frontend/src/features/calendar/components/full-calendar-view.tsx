@@ -1,9 +1,14 @@
 'use client';
 
 import { AlertCircle } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import { DriveSheetMain } from '@/components/ui/drive-surface';
+import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { useFullCalendar } from '@/features/calendar/hooks/use-full-calendar';
+import { toLocalDateKey } from '@/features/companion-panel/lib/calendar-day';
+import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
 
 import { CalendarAgendaView } from './ui/calendar-agenda-view';
 import { CalendarItemDetailModal } from './ui/calendar-item-detail-modal';
@@ -14,7 +19,30 @@ import { CalendarWeekDayView } from './ui/calendar-week-day-view';
 import { EventEditorModal } from './ui/event-editor-modal';
 
 export function FullCalendarView() {
+  const router = useRouter();
   const cal = useFullCalendar();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const activateTool = useCompanionPanelStore((state) => state.activateTool);
+  const calendarReturnHref = useCompanionPanelStore((state) => state.calendarReturnHref);
+  const setCalendarReturnHref = useCompanionPanelStore((state) => state.setCalendarReturnHref);
+  const setCalendarFocusDate = useCompanionPanelStore((state) => state.setCalendarFocusDate);
+
+  const handleMinimizeToDrawer = () => {
+    closeAiAssistant();
+    setCalendarFocusDate(toLocalDateKey(cal.anchorDate));
+    activateTool('calendar');
+    const targetHref = calendarReturnHref;
+    setCalendarReturnHref(null);
+    if (targetHref && !targetHref.startsWith('/dashboard/calendar')) {
+      router.push(targetHref);
+      return;
+    }
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push('/dashboard');
+  };
 
   const editorKey = cal.editorState
     ? `${cal.editorState.mode}-${cal.editorState.event?.id ?? cal.editorState.initialDate?.toISOString() ?? 'new'}-${cal.editorState.initialHour ?? ''}`
@@ -29,6 +57,9 @@ export function FullCalendarView() {
           anchorDate={cal.anchorDate}
           visibleDays={cal.visibleDays}
           isFetching={cal.isFetching}
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
+          onMinimize={handleMinimizeToDrawer}
           searchQuery={cal.searchQuery}
           onSearchChange={cal.setSearchQuery}
           sourceFilters={cal.sourceFilters}
@@ -40,18 +71,20 @@ export function FullCalendarView() {
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <CalendarSidebar
-            anchorDate={cal.anchorDate}
-            sidebarMonth={cal.sidebarMonth}
-            onChangeSidebarMonth={cal.setSidebarMonth}
-            onSelectDate={cal.setAnchorDate}
-            miniMonthItems={cal.miniMonthItems}
-            sourceFilters={cal.sourceFilters}
-            onToggleSource={cal.toggleSourceFilter}
-            sourceCounts={cal.sourceCounts}
-            showCompletedTasks={cal.showCompletedTasks}
-            onToggleCompletedTasks={cal.setShowCompletedTasks}
-          />
+          {isSidebarOpen && (
+            <CalendarSidebar
+              anchorDate={cal.anchorDate}
+              sidebarMonth={cal.sidebarMonth}
+              onChangeSidebarMonth={cal.setSidebarMonth}
+              onSelectDate={cal.setAnchorDate}
+              miniMonthItems={cal.miniMonthItems}
+              sourceFilters={cal.sourceFilters}
+              onToggleSource={cal.toggleSourceFilter}
+              sourceCounts={cal.sourceCounts}
+              showCompletedTasks={cal.showCompletedTasks}
+              onToggleCompletedTasks={cal.setShowCompletedTasks}
+            />
+          )}
 
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             {cal.error && (

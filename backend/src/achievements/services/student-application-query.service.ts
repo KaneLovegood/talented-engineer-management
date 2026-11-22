@@ -1,10 +1,14 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Connection, Model } from 'mongoose';
+import { Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
-import { type FacultyDocument, FacultyEntity } from '../../programs/schemas/faculty.schema';
-import { type MajorDocument, MajorEntity } from '../../programs/schemas/major.schema';
+import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
+import {
+  type FacultyDocument,
+  FacultyEntity,
+  flattenFacultyMajors,
+} from '../../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
 import {
   type ScoringRuleSetDocument,
@@ -46,10 +50,10 @@ export class StudentApplicationQueryService {
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(StudentAchievementEntity.name)
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
     @InjectModel(AchievementTypeEntity.name)
@@ -58,7 +62,6 @@ export class StudentApplicationQueryService {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly connection: Connection,
     private readonly applicationLookups: ApplicationLookupService,
     private readonly applicationViews: ApplicationViewService,
   ) {}
@@ -277,8 +280,7 @@ export class StudentApplicationQueryService {
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình.');
     }
-    const [major, faculty, achievements, types, profile] = await Promise.all([
-      this.majorModel.findOne({ code: program.majorCode }).lean().exec(),
+    const [faculty, achievements, types, userDoc] = await Promise.all([
       this.facultyModel.findOne({ code: program.facultyCode }).lean().exec(),
       this.studentAchievementModel
         .find({ studentId: user.id })
@@ -286,8 +288,26 @@ export class StudentApplicationQueryService {
         .lean()
         .exec(),
       this.achievementTypeModel.find().select({ _id: 1, code: 1 }).lean().exec(),
-      this.connection.collection('students').findOne({ accountId: user.id }),
+      this.authUserModel
+        .findById(user.id)
+        .select({ phone: 1, dateOfBirth: 1, studentProfile: 1 })
+        .lean()
+        .exec(),
     ]);
+    let major = flattenFacultyMajors(faculty ? [faculty] : []).find(
+      (item) => item.code === program.majorCode,
+    );
+    if (!major && program.majorCode) {
+      const majorFaculty = await this.facultyModel
+        .findOne({ 'majors.code': program.majorCode })
+        .select({ code: 1, majors: 1 })
+        .lean()
+        .exec();
+      major = flattenFacultyMajors(majorFaculty ? [majorFaculty] : []).find(
+        (item) => item.code === program.majorCode,
+      );
+    }
+    const profile = userDoc?.studentProfile ?? null;
     const typeById = new Map(types.map((type) => [type._id, type.code]));
     const byType = (code: string) =>
       achievements.find((achievement) => typeById.get(achievement.achievementTypeId) === code);
@@ -306,10 +326,9 @@ export class StudentApplicationQueryService {
       source: value === null || value === undefined || value === '' ? null : source,
     });
 
-    const profileDob = profile?.dateOfBirth
-      ? new Date(profile.dateOfBirth).toISOString().slice(0, 10)
-      : null;
-    const profilePhone = (profile?.phone as string) || null;
+    const rawDob = profile?.dateOfBirth ?? userDoc?.dateOfBirth;
+    const profileDob = rawDob ? new Date(rawDob).toISOString().slice(0, 10) : null;
+    const profilePhone = (profile?.phone as string) || (userDoc?.phone as string) || null;
     const profilePlaceOfBirth = (profile?.placeOfBirth as string) || null;
     const profileClassName = (profile?.className as string) || null;
     const profileSpecialization = (profile?.specialization as string) || null;

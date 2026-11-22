@@ -7,8 +7,6 @@ import { CRITERION_CATALOG } from '../criterion-catalog';
 import type { UpdateCriterionDefinitionDto } from '../dto/criterion.dto';
 import type { ListReusableCriteriaQueryDto } from '../dto/list-reusable-criteria-query.dto';
 import type { ListReusableSourcesQueryDto } from '../dto/list-reusable-sources-query.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
-import type { ScoringRuleDocument } from '../schemas/scoring-rule.schema';
 import { PublicationScope, type ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type {
@@ -39,8 +37,6 @@ export class ScoringReusable {
   constructor(
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
-    private readonly ruleModel: Model<ScoringRuleDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly access: ScoringAccess,
     private readonly accessScope: ScoringAccessScope,
@@ -181,13 +177,6 @@ export class ScoringReusable {
         .exec(),
       this.accessScope.getProgramLinkedRuleSetIds(user),
     ]);
-    const criterionCountByVersionId = new Map<string, number>();
-    for (const version of versions) {
-      const count = await this.criterionModel
-        .countDocuments({ scoringRuleSetVersionId: version._id })
-        .exec();
-      criterionCountByVersionId.set(String(version._id), count);
-    }
     const versionsBySource = new Map<string, Array<(typeof versions)[number]>>();
     for (const version of versions) {
       const items = versionsBySource.get(version.scoringRuleSetId) ?? [];
@@ -210,7 +199,7 @@ export class ScoringReusable {
         : sourceVersions.filter((version) => canManage || version.status === 'PUBLISHED');
       if (reusableVersions.length) {
         const criterionCount = reusableVersions.reduce(
-          (sum, version) => sum + (criterionCountByVersionId.get(String(version._id)) ?? 0),
+          (sum, version) => sum + (version.criteria?.length ?? 0),
           0,
         );
         if (criterionCount <= 0) {
@@ -256,39 +245,19 @@ export class ScoringReusable {
     versionId: string,
     query: ListReusableCriteriaQueryDto,
   ): Promise<ReusableCriteriaListResponse> {
-    await this.reusableScope.requireReusableDiscoveryVersion(user, versionId);
+    const version = await this.reusableScope.requireReusableDiscoveryVersion(user, versionId);
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const skip = (page - 1) * limit;
-    const filter = { scoringRuleSetVersionId: versionId };
-    const [criteria, total] = await Promise.all([
-      this.criterionModel
-        .find(filter)
-        .sort({ createdAt: 1, _id: 1 })
-        .skip(skip)
-        .limit(limit)
-        .lean()
-        .exec(),
-      this.criterionModel.countDocuments(filter).exec(),
-    ]);
-    const sourceIds = [
-      ...new Set(criteria.map((criterion) => criterion.rulesSourceCriterionId ?? criterion._id)),
-    ];
-    const counts = sourceIds.length
-      ? await this.ruleModel
-          .aggregate<{ _id: string; count: number }>([
-            { $match: { evaluationCriterionId: { $in: sourceIds } } },
-            { $group: { _id: '$evaluationCriterionId', count: { $sum: 1 } } },
-          ])
-          .exec()
-      : [];
-    const countsBySource = new Map(counts.map((count) => [count._id, count.count]));
+    const allCriteria = [...(version.criteria ?? [])].sort((a, b) => {
+      const timeDiff = new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime();
+      return timeDiff !== 0 ? timeDiff : a._id.localeCompare(b._id);
+    });
+    const total = allCriteria.length;
+    const criteria = allCriteria.slice(skip, skip + limit);
     return {
       items: criteria.map((criterion) =>
-        mapReusableCriterion(
-          criterion,
-          countsBySource.get(criterion.rulesSourceCriterionId ?? criterion._id) ?? 0,
-        ),
+        mapReusableCriterion(criterion, (criterion.rules ?? []).length, version._id),
       ),
       pagination: pagination(page, limit, total),
     };
@@ -299,23 +268,33 @@ export class ScoringReusable {
     criterionId: string,
   ): Promise<EvaluationCriterionResponse> {
     this.access.assertCriteriaManager(user);
-    const criterion = await this.criterionModel.findById(criterionId).lean().exec();
-    if (!criterion) {
-      throw new NotFoundException('KhÃ´ng tÃ¬m tháº¥y tiÃªu chÃ­ nguá»“n.');
+    const version = await this.versionModel.findOne({ 'criteria._id': criterionId }).lean().exec();
+    const criterion = version?.criteria?.find((item) => item._id === criterionId);
+    if (!version || !criterion) {
+      throw new NotFoundException('Không tìm thấy tiêu chí nguồn.');
     }
-    await this.reusableScope.requireReusableDiscoveryVersion(
-      user,
-      criterion.scoringRuleSetVersionId,
+    await this.reusableScope.requireReusableDiscoveryVersion(user, version._id);
+    let sourceRules = criterion.rules ?? [];
+    if (criterion.rulesSourceCriterionId) {
+      const sourceVersion = await this.versionModel
+        .findOne({ 'criteria._id': criterion.rulesSourceCriterionId })
+        .select({ criteria: 1 })
+        .lean()
+        .exec();
+      const sourceCriterion = sourceVersion?.criteria?.find(
+        (item) => item._id === criterion.rulesSourceCriterionId,
+      );
+      if (sourceCriterion) {
+        sourceRules = sourceCriterion.rules ?? [];
+      }
+    }
+    const sortedRules = [...sourceRules].sort(
+      (a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime(),
     );
-    const sourceCriterionId = criterion.rulesSourceCriterionId ?? criterion._id;
-    const rules = await this.ruleModel
-      .find({ evaluationCriterionId: sourceCriterionId })
-      .sort({ createdAt: 1 })
-      .lean()
-      .exec();
     return mapCriterion(
       criterion,
-      rules.map((rule) => mapRule(rule)),
+      sortedRules.map((rule) => mapRule(rule)),
+      version._id,
     );
   }
 }
