@@ -50,6 +50,7 @@ function createFixture({ applicationCount = 0, evaluationCycleCount = 0, publish
       _id: 'version-selected',
       archivedAt: null,
       createdAt: now,
+      criteria: [],
       isActive: true,
       publishedAt: published ? now : null,
       scoringRuleSetId: 'rule-set-1',
@@ -61,6 +62,7 @@ function createFixture({ applicationCount = 0, evaluationCycleCount = 0, publish
       _id: 'version-sibling',
       archivedAt: null,
       createdAt: now,
+      criteria: [],
       publishedAt: null,
       scoringRuleSetId: 'rule-set-1',
       status: 'DRAFT',
@@ -86,6 +88,9 @@ function createFixture({ applicationCount = 0, evaluationCycleCount = 0, publish
   };
   const versionModel = {
     exists: jest.fn().mockReturnValue({ session: jest.fn().mockResolvedValue(true) }),
+    find: jest.fn((filter: Record<string, unknown>) =>
+      chainQuery(() => ('_id' in filter ? versions : [])),
+    ),
     findById: jest.fn((id: string) =>
       query(() => {
         const version = versions.find((item) => item._id === id);
@@ -116,11 +121,6 @@ function createFixture({ applicationCount = 0, evaluationCycleCount = 0, publish
   const programModel = {
     find: jest.fn().mockReturnValue(chainQuery(() => [{ _id: 'program-1', name: 'SE K18' }])),
   };
-  const criterionModel = {
-    deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
-    find: jest.fn().mockReturnValue(chainQuery(() => [])),
-  };
-  const ruleModel = { deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }) };
   const linkedDocs = (count: number, docs: () => unknown[]) => (count > 0 ? docs() : []);
   const groupedCount = (count: number) => (count > 0 ? [{ _id: 'version-selected', count }] : []);
   const evaluationCycleModel = {
@@ -162,11 +162,8 @@ function createFixture({ applicationCount = 0, evaluationCycleCount = 0, publish
     connection as never,
     ruleSetModel as never,
     versionModel as never,
-    criterionModel as never,
-    ruleModel as never,
     auditModel as never,
     programModel as never,
-    {} as never,
     {} as never,
     evaluationCycleModel as never,
     applicationModel as never,
@@ -176,9 +173,7 @@ function createFixture({ applicationCount = 0, evaluationCycleCount = 0, publish
   return {
     applicationModel,
     auditModel,
-    criterionModel,
     evaluationCycleModel,
-    ruleModel,
     ruleSetModel,
     service,
     versionModel,

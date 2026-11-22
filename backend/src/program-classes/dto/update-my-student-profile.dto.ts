@@ -8,7 +8,10 @@ import {
   MaxLength,
 } from 'class-validator';
 
-import { STUDENT_PROFILE_PUBLISHABLE_FIELDS } from '../../auth/schemas/student.schema';
+import {
+  STUDENT_PROFILE_PUBLISHABLE_FIELDS,
+  type StudentProfilePublishableField,
+} from '../../auth/schemas/auth-user.schema';
 
 export class UpdateMyStudentProfileDto {
   @IsOptional()
@@ -37,5 +40,5 @@ export class UpdateMyStudentProfileDto {
   @IsOptional()
   @IsArray()
   @IsIn(STUDENT_PROFILE_PUBLISHABLE_FIELDS, { each: true })
-  publishedFields?: string[];
+  publishedFields?: StudentProfilePublishableField[];
 }

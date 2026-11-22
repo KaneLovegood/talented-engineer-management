@@ -12,7 +12,7 @@ export class AuditLogEntity {
   _id!: string;
 
   /** Canonical actor field (*UserId convention) for audit_logs. */
-  @Prop({ index: true, required: true, type: String })
+  @Prop({ required: true, type: String })
   actorUserId!: string;
 
   @Prop({ required: true, trim: true, type: String })
@@ -21,7 +21,7 @@ export class AuditLogEntity {
   @Prop({ required: true, trim: true, type: String })
   action!: string;
 
-  @Prop({ index: true, required: true, trim: true, type: String })
+  @Prop({ required: true, trim: true, type: String })
   entityType!: string;
 
   @Prop({ index: true, required: true, type: String })

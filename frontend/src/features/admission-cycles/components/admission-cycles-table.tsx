@@ -11,7 +11,7 @@ import { AdmissionCycleRowActions } from '@/features/admission-cycles/components
 import {
   type AdmissionCycle,
   type AdmissionCycleStatus,
-  REVIEW_CYCLE_TYPE_LABELS,
+  getReviewCycleTypeLabel,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { formatDateTime } from '@/lib/utils';
@@ -271,7 +271,7 @@ export function AdmissionCyclesTable({
                     {/* Loại đợt */}
                     <td className="px-4 py-3.5">
                       <div className="font-medium text-slate-900">
-                        {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
+                        {getReviewCycleTypeLabel(cycle.type)}
                       </div>
                       <div className="text-[11px] text-slate-500">
                         Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}

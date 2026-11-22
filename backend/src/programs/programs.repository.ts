@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { compare } from 'bcrypt';
 import { Connection, Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
@@ -11,12 +12,17 @@ import {
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
 import {
-  ProgramClassDocument,
-  ProgramClassEntity,
-} from '../program-classes/schemas/program-class.schema';
-import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
-import { MajorDocument, MajorEntity } from './schemas/major.schema';
-import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/program.schema';
+  FacultyDocument,
+  FacultyEntity,
+  flattenFacultyMajors,
+  type MajorRecord,
+} from './schemas/faculty.schema';
+import {
+  getProgramClasses,
+  ProgramDocument,
+  ProgramEntity,
+  type ProgramStatus,
+} from './schemas/program.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -60,16 +66,12 @@ export class ProgramsRepository {
     private readonly connection: Connection,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(ProgramClassEntity.name)
-    private readonly programClassModel: Model<ProgramClassDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel?: Model<ProgramEnrollmentDocument>,
   ) {}
@@ -144,12 +146,19 @@ export class ProgramsRepository {
           return;
         }
         if (input.majorCode !== undefined || input.facultyCode !== undefined) {
-          const major = await this.majorModel
-            .findOne({ code: input.majorCode ?? before.majorCode, isActive: true })
+          const targetMajorCode = input.majorCode ?? before.majorCode;
+          const targetFacultyCode = input.facultyCode ?? before.facultyCode;
+          const faculty = await this.facultyModel
+            .findOne({ 'majors.code': targetMajorCode })
             .session(session)
             .lean()
             .exec();
-          if (!major || major.facultyCode !== (input.facultyCode ?? before.facultyCode)) {
+          const major = faculty
+            ? flattenFacultyMajors([faculty]).find(
+                (item) => item.code === targetMajorCode && item.isActive,
+              )
+            : undefined;
+          if (!major || major.facultyCode !== targetFacultyCode) {
             throw new ConflictException('Khoa hoặc ngành đã thay đổi. Vui lòng tải lại.');
           }
         }
@@ -321,34 +330,39 @@ export class ProgramsRepository {
       .exec();
   }
 
-  findActiveMajors(facultyCodes?: string[]): Promise<MajorDocument[]> {
-    return this.majorModel
-      .find({
-        isActive: true,
-        ...(facultyCodes ? { facultyCode: { $in: facultyCodes } } : {}),
-      })
-      .sort({ facultyCode: 1, name: 1 })
+  async findActiveMajors(facultyCodes?: string[]): Promise<MajorRecord[]> {
+    const faculties = await this.facultyModel
+      .find(facultyCodes ? { code: { $in: facultyCodes } } : {})
+      .lean()
       .exec();
+    return flattenFacultyMajors(faculties)
+      .filter((major) => major.isActive)
+      .sort((a, b) => a.facultyCode.localeCompare(b.facultyCode) || a.name.localeCompare(b.name));
   }
 
-  findActiveMajorInScope(
+  async findActiveMajorInScope(
     code: string,
     scope?: { facultyCodes: string[]; majorCodes: string[] },
-  ): Promise<MajorDocument | null> {
+  ): Promise<MajorRecord | null> {
     const hasMajorScope = Boolean(scope?.majorCodes && scope.majorCodes.length > 0);
     const hasFacultyScope = Boolean(scope?.facultyCodes && scope.facultyCodes.length > 0);
+    if (hasMajorScope && !scope!.majorCodes.includes(code)) {
+      return null;
+    }
 
-    return this.majorModel
+    const faculty = await this.facultyModel
       .findOne({
-        code: hasMajorScope ? { $eq: code, $in: scope!.majorCodes } : code,
-        isActive: true,
-        ...(hasFacultyScope
-          ? {
-              facultyCode: { $in: scope!.facultyCodes },
-            }
-          : {}),
+        'majors.code': code,
+        ...(hasFacultyScope ? { code: { $in: scope!.facultyCodes } } : {}),
       })
+      .lean()
       .exec();
+    if (!faculty) {
+      return null;
+    }
+    return (
+      flattenFacultyMajors([faculty]).find((major) => major.code === code && major.isActive) ?? null
+    );
   }
 
   findPrograms(filter: ProgramScopeFilter): Promise<ProgramDocument[]> {
@@ -375,11 +389,21 @@ export class ProgramsRepository {
     return this.programModel.countDocuments(filter as never).exec();
   }
 
-  findClassCapacitiesByProgramIds(programIds: string[]) {
-    return this.programClassModel.aggregate<{ _id: string; capacities: Array<number | null> }>([
-      { $match: { programId: { $in: programIds } } },
-      { $group: { _id: '$programId', capacities: { $push: { $ifNull: ['$capacity', null] } } } },
-    ]);
+  async findClassCapacitiesByProgramIds(
+    programIds: string[],
+  ): Promise<Array<{ _id: string; capacities: Array<number | null> }>> {
+    if (!programIds.length) {
+      return [];
+    }
+    const programs = await this.programModel
+      .find({ _id: { $in: programIds } })
+      .select('_id classes')
+      .lean()
+      .exec();
+    return programs.map((program) => ({
+      _id: String(program._id),
+      capacities: getProgramClasses(program).map((cls) => cls.capacity ?? null),
+    }));
   }
 
   async createProgram(input: CreateProgramPersistenceInput): Promise<{
@@ -390,9 +414,20 @@ export class ProgramsRepository {
 
     try {
       await session.withTransaction(async () => {
+        const now = new Date();
         const [program] = await this.programModel.create(
           [
             {
+              classes: input.initialClasses.map((programClass) => ({
+                _id: uuidv7(),
+                announcedAt: null,
+                capacity: programClass.capacity,
+                code: programClass.code,
+                createdAt: now,
+                isAnnounced: false,
+                name: programClass.name,
+                updatedAt: now,
+              })),
               code: input.code,
               createdByUserId: input.actorUserId,
               description: input.description,
@@ -405,14 +440,6 @@ export class ProgramsRepository {
             },
           ],
           { session },
-        );
-
-        await this.programClassModel.create(
-          input.initialClasses.map((programClass) => ({
-            ...programClass,
-            programId: program._id,
-          })),
-          { ordered: true, session },
         );
         await this.auditModel.create(
           [

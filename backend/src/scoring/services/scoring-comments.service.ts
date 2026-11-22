@@ -1,4 +1,10 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -15,19 +21,29 @@ import type {
   ToggleResolveCommentDto,
 } from '../dto/scoring-comment.dto';
 import {
-  type ScoringRuleSetCommentDocument,
-  ScoringRuleSetCommentEntity,
-} from '../schemas/scoring-comment.schema';
-import { type ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
+  type EmbeddedScoringComment,
+  type ScoringCommentRecord,
+  type ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
 import { ScoringAccess } from './scoring-access';
+
+const MAX_COMMENTS_PER_RULE_SET = 200;
+
+function toPlainComment(ruleSetId: string, comment: EmbeddedScoringComment): ScoringCommentRecord {
+  const maybeDoc = comment as EmbeddedScoringComment & { toObject?: () => EmbeddedScoringComment };
+  const raw = typeof maybeDoc.toObject === 'function' ? maybeDoc.toObject() : { ...comment };
+  return {
+    ...raw,
+    ruleSetId,
+  };
+}
 
 @Injectable()
 export class ScoringCommentsService {
   private readonly logger = new Logger(ScoringCommentsService.name);
 
   constructor(
-    @InjectModel(ScoringRuleSetCommentEntity.name)
-    private readonly commentModel: Model<ScoringRuleSetCommentDocument>,
     @InjectModel(ScoringRuleSetEntity.name)
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(AuthUserEntity.name)
@@ -53,39 +69,50 @@ export class ScoringCommentsService {
     ruleSetId: string,
     query: ListScoringCommentsQueryDto,
     user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity[]> {
-    await this.findRuleSetOrThrow(ruleSetId);
+  ): Promise<ScoringCommentRecord[]> {
+    const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.access.assertRuleSetViewer(user);
 
-    const filter: Record<string, unknown> = { ruleSetId };
-    if (query.versionId) {
-      filter.versionId = query.versionId;
-    }
-    if (query.targetId) {
-      filter.targetId = query.targetId;
-    }
-    if (query.targetType) {
-      filter.targetType = query.targetType;
-    }
-
-    return this.commentModel.find(filter).sort({ createdAt: 1 }).lean().exec();
+    return [...(ruleSet.comments ?? [])]
+      .filter((comment) => {
+        if (query.versionId && comment.versionId !== query.versionId) {
+          return false;
+        }
+        if (query.targetId && comment.targetId !== query.targetId) {
+          return false;
+        }
+        if (query.targetType && comment.targetType !== query.targetType) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime())
+      .map((comment) => toPlainComment(ruleSetId, comment));
   }
 
   async createComment(
     ruleSetId: string,
     dto: CreateScoringCommentDto,
     user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity> {
+  ): Promise<ScoringCommentRecord> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.access.assertRuleSetCommenter(user, ruleSet);
+
+    const existingComments = ruleSet.comments ?? [];
+    if (existingComments.length >= MAX_COMMENTS_PER_RULE_SET) {
+      throw new BadRequestException(
+        `Bộ tiêu chí đã đạt giới hạn tối đa ${MAX_COMMENTS_PER_RULE_SET} bình luận.`,
+      );
+    }
 
     const userId = this.getEffectiveUserId(user);
     const authorName = user.name || user.institutionalEmail || user.email || 'Người dùng';
     const authorEmail = user.institutionalEmail || user.email || '';
     const authorRole = user.roleCodes?.[0] || 'LECTURER';
+    const now = new Date();
 
-    const comment = await this.commentModel.create({
-      ruleSetId,
+    const comment: EmbeddedScoringComment = {
+      _id: uuidv7(),
       versionId: dto.versionId ?? null,
       targetType: dto.targetType ?? 'GENERAL',
       targetId: dto.targetId ?? null,
@@ -99,7 +126,15 @@ export class ScoringCommentsService {
       },
       replies: [],
       isResolved: false,
-    });
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    ruleSet.comments = [...existingComments, comment];
+    if (typeof ruleSet.markModified === 'function') {
+      ruleSet.markModified('comments');
+    }
+    await ruleSet.save();
 
     if (userId !== ruleSet.ownerMajorHeadId) {
       try {
@@ -109,7 +144,7 @@ export class ScoringCommentsService {
       }
     }
 
-    return comment.toObject();
+    return toPlainComment(ruleSetId, comment);
   }
 
   async replyComment(
@@ -117,11 +152,11 @@ export class ScoringCommentsService {
     commentId: string,
     dto: ReplyScoringCommentDto,
     user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity> {
+  ): Promise<ScoringCommentRecord> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.access.assertRuleSetCommenter(user, ruleSet);
 
-    const comment = await this.commentModel.findOne({ _id: commentId, ruleSetId });
+    const comment = (ruleSet.comments ?? []).find((item) => item._id === commentId);
     if (!comment) {
       throw new NotFoundException('Bình luận không tồn tại.');
     }
@@ -130,6 +165,7 @@ export class ScoringCommentsService {
     const authorName = user.name || user.institutionalEmail || user.email || 'Người dùng';
     const authorEmail = user.institutionalEmail || user.email || '';
     const authorRole = user.roleCodes?.[0] || 'LECTURER';
+    const now = new Date();
 
     const reply = {
       _id: uuidv7(),
@@ -140,11 +176,15 @@ export class ScoringCommentsService {
         roleName: authorRole,
       },
       content: dto.content.trim(),
-      createdAt: new Date(),
+      createdAt: now,
     };
 
-    comment.replies.push(reply);
-    await comment.save();
+    comment.replies = [...(comment.replies ?? []), reply];
+    comment.updatedAt = now;
+    if (typeof ruleSet.markModified === 'function') {
+      ruleSet.markModified('comments');
+    }
+    await ruleSet.save();
 
     if (comment.author?.id && comment.author.id !== userId) {
       try {
@@ -154,7 +194,7 @@ export class ScoringCommentsService {
       }
     }
 
-    return comment.toObject();
+    return toPlainComment(ruleSetId, comment);
   }
 
   async toggleResolveComment(
@@ -162,19 +202,23 @@ export class ScoringCommentsService {
     commentId: string,
     dto: ToggleResolveCommentDto,
     user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity> {
+  ): Promise<ScoringCommentRecord> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
     this.access.assertRuleSetCommenter(user, ruleSet);
 
-    const comment = await this.commentModel.findOne({ _id: commentId, ruleSetId });
+    const comment = (ruleSet.comments ?? []).find((item) => item._id === commentId);
     if (!comment) {
       throw new NotFoundException('Bình luận không tồn tại.');
     }
 
     comment.isResolved = dto.isResolved;
-    await comment.save();
+    comment.updatedAt = new Date();
+    if (typeof ruleSet.markModified === 'function') {
+      ruleSet.markModified('comments');
+    }
+    await ruleSet.save();
 
-    return comment.toObject();
+    return toPlainComment(ruleSetId, comment);
   }
 
   async deleteComment(
@@ -183,7 +227,8 @@ export class ScoringCommentsService {
     user: AuthUser,
   ): Promise<{ message: string }> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
-    const comment = await this.commentModel.findOne({ _id: commentId, ruleSetId });
+    const comments = ruleSet.comments ?? [];
+    const comment = comments.find((item) => item._id === commentId);
     if (!comment) {
       throw new NotFoundException('Bình luận không tồn tại.');
     }
@@ -197,7 +242,11 @@ export class ScoringCommentsService {
       throw new ForbiddenException('Chỉ tác giả hoặc chủ sở hữu mới có quyền xóa bình luận.');
     }
 
-    await this.commentModel.deleteOne({ _id: commentId });
+    ruleSet.comments = comments.filter((item) => item._id !== commentId);
+    if (typeof ruleSet.markModified === 'function') {
+      ruleSet.markModified('comments');
+    }
+    await ruleSet.save();
     return { message: 'Đã xóa bình luận thành công.' };
   }
 
@@ -208,12 +257,12 @@ export class ScoringCommentsService {
     user: AuthUser,
   ): Promise<{ message: string }> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
-    const comment = await this.commentModel.findOne({ _id: commentId, ruleSetId });
+    const comment = (ruleSet.comments ?? []).find((item) => item._id === commentId);
     if (!comment) {
       throw new NotFoundException('Bình luận không tồn tại.');
     }
 
-    const reply = comment.replies.find((r) => r._id === replyId);
+    const reply = (comment.replies ?? []).find((r) => r._id === replyId);
     if (!reply) {
       throw new NotFoundException('Phản hồi không tồn tại.');
     }
@@ -228,15 +277,19 @@ export class ScoringCommentsService {
       throw new ForbiddenException('Chỉ tác giả phản hồi hoặc chủ sở hữu mới có quyền xóa.');
     }
 
-    comment.replies = comment.replies.filter((r) => r._id !== replyId);
-    await comment.save();
+    comment.replies = (comment.replies ?? []).filter((r) => r._id !== replyId);
+    comment.updatedAt = new Date();
+    if (typeof ruleSet.markModified === 'function') {
+      ruleSet.markModified('comments');
+    }
+    await ruleSet.save();
 
     return { message: 'Đã xóa phản hồi thành công.' };
   }
 
   private async dispatchCommentCreatedNotification(
     ruleSet: ScoringRuleSetDocument,
-    comment: ScoringRuleSetCommentDocument,
+    comment: EmbeddedScoringComment,
     commenterName: string,
   ): Promise<void> {
     const owner = await this.authUserModel.findById(ruleSet.ownerMajorHeadId).lean().exec();
@@ -279,7 +332,7 @@ export class ScoringCommentsService {
 
   private async dispatchCommentRepliedNotification(
     ruleSet: ScoringRuleSetDocument,
-    comment: ScoringRuleSetCommentDocument,
+    comment: EmbeddedScoringComment,
     replierName: string,
     replyContent: string,
   ): Promise<void> {

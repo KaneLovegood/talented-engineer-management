@@ -9,7 +9,11 @@ import type { Model, QueryFilter } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser, RoleCode } from '../auth/auth.types';
-import { MajorEntity } from '../programs/schemas/major.schema';
+import {
+  type FacultyDocument,
+  FacultyEntity,
+  flattenFacultyMajors,
+} from '../programs/schemas/faculty.schema';
 import {
   CopyTemplateLibraryDto,
   CreateTemplateLibraryDto,
@@ -32,7 +36,7 @@ export class TemplateLibraryService {
   constructor(
     @InjectModel(TemplateLibraryEntity.name)
     private readonly templateModel: Model<TemplateLibraryDocument>,
-    @InjectModel(MajorEntity.name) private readonly majorModel: Model<MajorEntity>,
+    @InjectModel(FacultyEntity.name) private readonly facultyModel: Model<FacultyDocument>,
   ) {}
 
   async list(user: AuthUser, includeArchived = false) {
@@ -126,9 +130,24 @@ export class TemplateLibraryService {
     if (this.isSystemAdmin(user)) {
       return {};
     }
-    const childFacultyCodes = user.majorCodes.length
-      ? await this.majorModel.distinct('facultyCode', { code: { $in: user.majorCodes } }).exec()
-      : [];
+    let childFacultyCodes: string[] = [];
+    if (user.majorCodes.length) {
+      const normalizedMajorCodes = new Set(
+        user.majorCodes.map((code) => code.trim().toUpperCase()),
+      );
+      const matchingFaculties = await this.facultyModel
+        .find({ 'majors.code': { $in: [...normalizedMajorCodes] } })
+        .select({ code: 1, majors: 1 })
+        .lean()
+        .exec();
+      childFacultyCodes = [
+        ...new Set(
+          flattenFacultyMajors(matchingFaculties)
+            .filter((major) => normalizedMajorCodes.has(major.code))
+            .map((major) => major.facultyCode),
+        ),
+      ];
+    }
     const facultyCodes = [...new Set([...user.facultyCodes, ...childFacultyCodes])];
     return {
       $or: [

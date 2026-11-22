@@ -284,31 +284,21 @@ describe('ProgramClassesService', () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 
-  it('returns each class capacity without loading a Program fallback', async () => {
-    const classModel = {
-      find: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnThis(),
-        sort: jest.fn().mockReturnThis(),
-        exec: jest
-          .fn()
-          .mockResolvedValue([
-            { _id: 'class-1', capacity: 25, code: 'SE18A', programId: 'program-1' },
-          ]),
-      }),
-    };
+  it('returns each embedded class capacity from Program.classes without a separate collection', async () => {
     const enrollmentModel = { aggregate: jest.fn().mockResolvedValue([]) };
     const programModel = {
       findById: jest.fn().mockReturnValue({
         lean: jest.fn().mockReturnThis(),
         select: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue({ studentsPerClass: 30 }),
+        exec: jest.fn().mockResolvedValue({
+          _id: 'program-1',
+          classes: [{ _id: 'class-1', capacity: 25, code: 'SE18A' }],
+        }),
       }),
     };
     const repository = new ProgramClassesRepository(
       programModel as never,
-      classModel as never,
       enrollmentModel as never,
-      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -317,6 +307,114 @@ describe('ProgramClassesService', () => {
     await expect(repository.listClasses('program-1')).resolves.toEqual([
       { _id: 'class-1', capacity: 25, code: 'SE18A', memberCount: 0, programId: 'program-1' },
     ]);
+  });
+
+  it('finds, creates, updates, deletes embedded classes and reads/updates embedded studentProfile', async () => {
+    const session = {
+      endSession: jest.fn(),
+      withTransaction: jest.fn(async (work: () => Promise<unknown>) => work()),
+    };
+    const programDoc = {
+      _id: 'program-1',
+      classes: [
+        { _id: 'class-1', capacity: 25, code: 'SE18A', isAnnounced: false, name: 'Lớp SE18A' },
+      ],
+    };
+    const programModel = {
+      findOne: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(programDoc),
+      }),
+      findOneAndUpdate: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(programDoc),
+      }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1, modifiedCount: 1 }),
+      }),
+    };
+    const enrollmentModel = {
+      countDocuments: jest.fn().mockReturnValue({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(0),
+      }),
+    };
+    const userModel = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue({
+          _id: 'student-1',
+          studentProfile: {
+            className: 'DHKTPM18A',
+            cohort: 'K18',
+            phone: '0900000001',
+            publishedFields: ['phone'],
+          },
+        }),
+      }),
+      findOneAndUpdate: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({}) }),
+      updateOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({}) }),
+    };
+    const repository = new ProgramClassesRepository(
+      programModel as never,
+      enrollmentModel as never,
+      userModel as never,
+      {} as never,
+      { startSession: jest.fn().mockResolvedValue(session) } as never,
+    );
+
+    await expect(repository.findClass('class-1')).resolves.toMatchObject({
+      _id: 'class-1',
+      code: 'SE18A',
+      programId: 'program-1',
+    });
+    await expect(repository.createClass('program-1', 'SE18A', 'Dup', 20)).rejects.toMatchObject({
+      status: 409,
+    });
+
+    const created = await repository.createClass('program-1', 'se18b', 'Lớp SE18B', 30);
+    expect(created).toMatchObject({ capacity: 30, code: 'SE18B', programId: 'program-1' });
+    expect(programModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'program-1' },
+      { $push: { classes: expect.objectContaining({ capacity: 30, code: 'SE18B' }) } },
+      { session },
+    );
+
+    const updated = await repository.updateClass('class-1', { isAnnounced: true }, 'program-1');
+    expect(updated).toMatchObject({ _id: 'class-1', isAnnounced: true, programId: 'program-1' });
+    expect(programModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'program-1', 'classes._id': 'class-1' },
+      { $set: expect.objectContaining({ 'classes.$.isAnnounced': true }) },
+      { session },
+    );
+
+    await expect(repository.deleteClass('class-1', 'program-1')).resolves.toMatchObject({
+      _id: 'class-1',
+      programId: 'program-1',
+    });
+    expect(programModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'program-1' },
+      { $pull: { classes: { _id: 'class-1' } } },
+      { session },
+    );
+
+    await expect(repository.findProfile('student-1')).resolves.toMatchObject({
+      accountId: 'student-1',
+      className: 'DHKTPM18A',
+      phone: '0900000001',
+    });
+    await repository.updateStudent('student-1', { name: 'New Name', phone: '0911111111' });
+    expect(userModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'student-1' },
+      { $set: { name: 'New Name' } },
+    );
+    expect(userModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: 'student-1', studentProfile: { $ne: null } },
+      { $set: { 'studentProfile.fullName': 'New Name', 'studentProfile.phone': '0911111111' } },
+      { returnDocument: 'after' },
+    );
   });
 
   it('creates a class with capacity and audits that capacity', async () => {

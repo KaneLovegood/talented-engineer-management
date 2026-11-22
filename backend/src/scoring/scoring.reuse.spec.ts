@@ -52,16 +52,6 @@ function createFixture() {
     updatedAt: now,
   };
   const unavailableSource = { ...source, _id: 'source-unavailable', name: 'Archived set' };
-  const version = {
-    _id: 'version-published',
-    archivedAt: null,
-    createdAt: now,
-    publishedAt: now,
-    scoringRuleSetId: source._id,
-    status: 'PUBLISHED',
-    updatedAt: now,
-    versionNumber: 1,
-  };
   const criterion = {
     _id: 'criterion-1',
     categoryCode: null,
@@ -74,10 +64,21 @@ function createFixture() {
     isMandatory: true,
     maxScore: { toString: () => '10' },
     professionalTrainingConfig: null,
+    rules: [],
     rulesSourceCriterionId: null,
-    scoringRuleSetVersionId: version._id,
     updatedAt: now,
     weight: { toString: () => '1' },
+  };
+  const version = {
+    _id: 'version-published',
+    archivedAt: null,
+    createdAt: now,
+    criteria: [criterion],
+    publishedAt: now,
+    scoringRuleSetId: source._id,
+    status: 'PUBLISHED',
+    updatedAt: now,
+    versionNumber: 1,
   };
   const ruleSetModel = {
     find: jest.fn().mockReturnValue(query([source, unavailableSource])),
@@ -90,34 +91,17 @@ function createFixture() {
     findById: jest
       .fn()
       .mockImplementation((id: string) => query(id === version._id ? version : null)),
-  };
-  const criterionModel = {
-    countDocuments: jest.fn().mockReturnValue(query(1)),
-    find: jest
+    findOne: jest
       .fn()
-      .mockImplementation((filter: { _id?: string; scoringRuleSetVersionId?: string }) =>
-        query(
-          filter._id === criterion._id || filter.scoringRuleSetVersionId === version._id
-            ? [criterion]
-            : [],
-        ),
+      .mockImplementation((filter: Record<string, unknown>) =>
+        query(filter['criteria._id'] === criterion._id ? version : null),
       ),
-    findById: jest
-      .fn()
-      .mockImplementation((id: string) => query(id === criterion._id ? criterion : null)),
-  };
-  const ruleModel = {
-    aggregate: jest.fn().mockReturnValue(query([])),
-    find: jest.fn().mockReturnValue(query([])),
   };
   const service = new ScoringService(
     {} as never,
     ruleSetModel as never,
     versionModel as never,
-    criterionModel as never,
-    ruleModel as never,
     {} as never,
-    { find: jest.fn().mockReturnValue(query([])) } as never,
     { find: jest.fn().mockReturnValue(query([])) } as never,
     { find: jest.fn().mockReturnValue(query([])) } as never,
     {} as never,
@@ -125,7 +109,7 @@ function createFixture() {
     { findById: jest.fn().mockReturnValue(query(null)) } as never,
     {} as never,
   );
-  return { criterion, criterionModel, ruleModel, ruleSetModel, service, source, version };
+  return { criterion, ruleSetModel, service, source, version, versionModel };
 }
 
 describe('ScoringService reuse discovery', () => {
@@ -166,12 +150,17 @@ describe('ScoringService reuse discovery', () => {
       limit: 10,
       page: 1,
     });
-    await fixture.service.getReusableCriterion(user, fixture.criterion._id);
+    const detail = await fixture.service.getReusableCriterion(user, fixture.criterion._id);
 
     expect(summary.items[0]).not.toHaveProperty('rules');
     expect(summary.items[0]).toMatchObject({ id: fixture.criterion._id, ruleCount: 0 });
-    expect(fixture.ruleModel.find).toHaveBeenCalledWith({
-      evaluationCriterionId: fixture.criterion._id,
+    expect(detail).toMatchObject({
+      id: fixture.criterion._id,
+      rules: [],
+      versionId: fixture.version._id,
+    });
+    expect(fixture.versionModel.findOne).toHaveBeenCalledWith({
+      'criteria._id': fixture.criterion._id,
     });
   });
 

@@ -214,7 +214,7 @@ export class ApplicationEntity {
   draftRevision!: number;
 
   /**
-   * Selection nháp độc lập với bản đã nộp. `application_achievements` giữ bản
+   * Selection nháp độc lập với bản đã nộp. `attachedAchievements` giữ bản
    * đã nộp hiện hành để lưu nháp không hủy quyết định và không thay đổi dữ
    * liệu giảng viên đang xem.
    */
@@ -227,11 +227,8 @@ export class ApplicationEntity {
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;
 
-  @Prop({ type: [AttachedAchievementSchema], default: undefined })
-  attachedAchievements?: AttachedAchievement[];
-
-  @Prop({ type: Date, default: null })
-  attachedAchievementsMigratedAt?: Date | null;
+  @Prop({ type: [AttachedAchievementSchema], default: [] })
+  attachedAchievements!: AttachedAchievement[];
 
   createdAt!: Date;
   updatedAt!: Date;
@@ -270,20 +267,3 @@ ApplicationSchema.index({
 });
 ApplicationSchema.index({ evaluationCycleId: 1, studentId: 1, status: 1 });
 ApplicationSchema.index({ 'attachedAchievements.sourceAchievementId': 1, status: 1 });
-
-/**
- * Checks whether an application has been explicitly migrated to embedded attachedAchievements.
- * Differentiates unmigrated applications from applications with an intentional empty attachedAchievements array.
- */
-export function isApplicationAchievementsMigrated(
-  app?: {
-    attachedAchievementsMigratedAt?: Date | null;
-    attachedAchievements?: unknown;
-  } | null,
-): boolean {
-  return Boolean(
-    app?.attachedAchievementsMigratedAt !== null &&
-    app?.attachedAchievementsMigratedAt !== undefined &&
-    Array.isArray(app?.attachedAchievements),
-  );
-}

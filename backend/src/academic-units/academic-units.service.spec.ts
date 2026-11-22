@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { AcademicUnitsService } from './academic-units.service';
@@ -15,23 +15,7 @@ describe('AcademicUnitsService', () => {
     find: jest.fn(),
     findOne: jest.fn(),
     findOneAndUpdate: jest.fn(),
-  };
-
-  const mockMajorModel: any = {
-    countDocuments: jest.fn(),
-    create: jest.fn(),
-    deleteOne: jest.fn(),
-    find: jest.fn(),
-    findOne: jest.fn(),
-    findOneAndUpdate: jest.fn(),
-  };
-
-  const mockStudentModel: any = {
-    countDocuments: jest.fn(),
-    create: jest.fn(),
-    deleteOne: jest.fn(),
-    find: jest.fn(),
-    findOne: jest.fn(),
+    updateOne: jest.fn(),
   };
 
   const mockAuthUserModel: any = {
@@ -79,23 +63,29 @@ describe('AcademicUnitsService', () => {
     roleCodes: ['MAJOR_HEAD'],
   };
 
+  const fitFacultyWithMajors = {
+    code: 'FIT',
+    isActive: true,
+    majors: [
+      { _id: 'maj-se', code: 'SE', isActive: true, name: 'Kỹ thuật Phần mềm' },
+      { _id: 'maj-cs', code: 'CS', isActive: true, name: 'Khoa học Máy tính' },
+    ],
+    name: 'Công nghệ thông tin',
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     excelService = new AcademicUnitsExcelService();
-    service = new AcademicUnitsService(
-      mockFacultyModel,
-      mockMajorModel,
-      mockStudentModel,
-      mockAuthUserModel,
-      excelService,
-    );
+    service = new AcademicUnitsService(mockFacultyModel, mockAuthUserModel, excelService);
   });
 
-  describe('Faculties scoping', () => {
+  describe('Faculties scoping & CRUD', () => {
     it('returns all faculties for SYSTEM_ADMINISTRATOR', async () => {
       mockFacultyModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([{ code: 'FIT', name: 'Công nghệ thông tin' }]),
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([fitFacultyWithMajors]),
+          }),
         }),
       });
 
@@ -107,13 +97,26 @@ describe('AcademicUnitsService', () => {
     it('returns only user faculty for FACULTY_ADMINISTRATOR', async () => {
       mockFacultyModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([{ code: 'FIT', name: 'Công nghệ thông tin' }]),
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([fitFacultyWithMajors]),
+          }),
         }),
       });
 
       const result = await service.getFaculties(facultyUser);
       expect(result).toHaveLength(1);
       expect(mockFacultyModel.find).toHaveBeenCalledWith({ code: { $in: ['FIT'] } });
+    });
+
+    it('prevents deleting faculty when embedded majors exist', async () => {
+      mockFacultyModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(fitFacultyWithMajors),
+        }),
+      });
+
+      await expect(service.deleteFaculty(adminUser, 'FIT')).rejects.toThrow(BadRequestException);
+      expect(mockFacultyModel.deleteOne).not.toHaveBeenCalled();
     });
   });
 
@@ -177,54 +180,113 @@ describe('AcademicUnitsService', () => {
     });
   });
 
-  describe('Majors scoping', () => {
-    it('returns all majors for SYSTEM_ADMINISTRATOR', async () => {
-      mockMajorModel.find.mockReturnValue({
+  describe('Majors scoping & embedded CRUD', () => {
+    it('returns all flattened majors for SYSTEM_ADMINISTRATOR', async () => {
+      mockFacultyModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest
-            .fn()
-            .mockResolvedValue([{ code: 'SE', facultyCode: 'FIT', name: 'Kỹ thuật Phần mềm' }]),
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([fitFacultyWithMajors]),
+          }),
         }),
       });
 
       const result = await service.getMajors(adminUser);
-      expect(result).toHaveLength(1);
-      expect(mockMajorModel.find).toHaveBeenCalledWith({});
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual(expect.objectContaining({ code: 'CS', facultyCode: 'FIT' }));
+      expect(result[1]).toEqual(expect.objectContaining({ code: 'SE', facultyCode: 'FIT' }));
     });
 
     it('returns only majors in faculty for FACULTY_ADMINISTRATOR', async () => {
-      mockMajorModel.find.mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          exec: jest
-            .fn()
-            .mockResolvedValue([{ code: 'SE', facultyCode: 'FIT', name: 'Kỹ thuật Phần mềm' }]),
+      mockFacultyModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([fitFacultyWithMajors]),
         }),
       });
 
       const result = await service.getMajors(facultyUser);
-      expect(result).toHaveLength(1);
-      expect(mockMajorModel.find).toHaveBeenCalledWith({ facultyCode: { $in: ['FIT'] } });
+      expect(result).toHaveLength(2);
+      expect(mockFacultyModel.find).toHaveBeenCalledWith({ code: { $in: ['FIT'] } });
     });
 
     it('returns only user major for MAJOR_HEAD', async () => {
-      mockMajorModel.find.mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          exec: jest
-            .fn()
-            .mockResolvedValue([{ code: 'SE', facultyCode: 'FIT', name: 'Kỹ thuật Phần mềm' }]),
+      mockFacultyModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([fitFacultyWithMajors]),
         }),
       });
 
       const result = await service.getMajors(majorUser);
       expect(result).toHaveLength(1);
-      expect(mockMajorModel.find).toHaveBeenCalledWith({ code: { $in: ['SE'] } });
+      expect(result[0].code).toBe('SE');
+      expect(mockFacultyModel.find).toHaveBeenCalledWith({ 'majors.code': { $in: ['SE'] } });
+    });
+
+    it('creates embedded major on target faculty via $push', async () => {
+      mockFacultyModel.findOne.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue(null),
+          }),
+        }),
+      });
+      mockFacultyModel.updateOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      });
+
+      const created = await service.createMajor(facultyUser, {
+        code: 'IS',
+        facultyCode: 'FIT',
+        name: 'Hệ thống Thông tin',
+      });
+
+      expect(created.code).toBe('IS');
+      expect(created.facultyCode).toBe('FIT');
+      expect(mockFacultyModel.updateOne).toHaveBeenCalledWith(
+        { code: 'FIT' },
+        {
+          $push: {
+            majors: expect.objectContaining({
+              code: 'IS',
+              isActive: true,
+              name: 'Hệ thống Thông tin',
+            }),
+          },
+        },
+      );
+    });
+
+    it('deletes embedded major via $pull after checking embedded student count', async () => {
+      mockFacultyModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(fitFacultyWithMajors),
+        }),
+      });
+      mockAuthUserModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(0),
+      });
+      mockFacultyModel.updateOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+      });
+
+      const res = await service.deleteMajor(adminUser, 'SE');
+      expect(res).toEqual({ success: true });
+      expect(mockAuthUserModel.countDocuments).toHaveBeenCalledWith({
+        role: 'STUDENT',
+        $or: [{ 'studentProfile.majorId': 'maj-se' }, { 'studentProfile.majorId': 'SE' }],
+      });
+      expect(mockFacultyModel.updateOne).toHaveBeenCalledWith(
+        { code: 'FIT' },
+        { $pull: { majors: { code: 'SE' } } },
+      );
     });
   });
 
-  describe('Student management', () => {
+  describe('Student management (embedded on authUserModel)', () => {
     it('rejects creating a student if user does not own major', async () => {
-      mockMajorModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ _id: 'maj-cs', code: 'CS', facultyCode: 'FIT' }),
+      mockFacultyModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(fitFacultyWithMajors),
+        }),
       });
 
       await expect(
@@ -235,22 +297,16 @@ describe('AcademicUnitsService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('successfully creates student when in scope', async () => {
-      mockMajorModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ _id: 'maj-se', code: 'SE', facultyCode: 'FIT' }),
-      });
-      mockStudentModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
+    it('successfully creates student with embedded studentProfile when in scope', async () => {
+      mockFacultyModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(fitFacultyWithMajors),
+        }),
       });
       mockAuthUserModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(null),
       });
       mockAuthUserModel.create.mockResolvedValue({ _id: 'auth-user-1' });
-      mockStudentModel.create.mockResolvedValue({
-        _id: 'student-1',
-        fullName: 'Nguyen Van A',
-        studentCode: '20012345',
-      });
 
       const result = await service.createStudent(majorUser, 'SE', {
         className: 'DHKTPM18A',
@@ -259,14 +315,29 @@ describe('AcademicUnitsService', () => {
       });
 
       expect(result).toBeDefined();
-      expect(mockStudentModel.create).toHaveBeenCalled();
+      expect(result.studentCode).toBe('20012345');
+      expect(mockAuthUserModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          role: 'STUDENT',
+          studentProfile: expect.objectContaining({
+            className: 'DHKTPM18A',
+            fullName: 'Nguyen Van A',
+            majorId: 'maj-se',
+            studentCode: '20012345',
+          }),
+        }),
+      );
     });
 
     it('filters students by cohort K18 with correct IUH MSSV prefix 22', async () => {
-      mockMajorModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([{ _id: 'maj-se', code: 'SE' }]),
+      mockFacultyModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([fitFacultyWithMajors]),
+          }),
+        }),
       });
-      mockStudentModel.find.mockReturnValue({
+      mockAuthUserModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
           skip: jest.fn().mockReturnValue({
             limit: jest.fn().mockReturnValue({
@@ -275,7 +346,7 @@ describe('AcademicUnitsService', () => {
           }),
         }),
       });
-      mockStudentModel.countDocuments.mockReturnValue({
+      mockAuthUserModel.countDocuments.mockReturnValue({
         exec: jest.fn().mockResolvedValue(0),
       });
 
@@ -286,15 +357,16 @@ describe('AcademicUnitsService', () => {
         page: 1,
       });
 
-      expect(mockStudentModel.find).toHaveBeenCalledWith(
+      expect(mockAuthUserModel.find).toHaveBeenCalledWith(
         expect.objectContaining({
           $and: expect.arrayContaining([
+            { role: 'STUDENT', studentProfile: { $ne: null } },
             expect.objectContaining({
               $or: expect.arrayContaining([
-                { cohort: /^K18$/i },
-                { cohort: /^18$/i },
-                { className: /(?:DH)?[A-Z]+18/i },
-                { studentCode: /^22/ },
+                { 'studentProfile.cohort': /^K18$/i },
+                { 'studentProfile.cohort': /^18$/i },
+                { 'studentProfile.className': /(?:DH)?[A-Z]+18/i },
+                { 'studentProfile.studentCode': /^22/ },
               ]),
             }),
           ]),
@@ -303,10 +375,14 @@ describe('AcademicUnitsService', () => {
     });
 
     it('filters students by cohort K22 without matching MSSV prefix 22', async () => {
-      mockMajorModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([{ _id: 'maj-se', code: 'SE' }]),
+      mockFacultyModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([fitFacultyWithMajors]),
+          }),
+        }),
       });
-      mockStudentModel.find.mockReturnValue({
+      mockAuthUserModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
           skip: jest.fn().mockReturnValue({
             limit: jest.fn().mockReturnValue({
@@ -315,7 +391,7 @@ describe('AcademicUnitsService', () => {
           }),
         }),
       });
-      mockStudentModel.countDocuments.mockReturnValue({
+      mockAuthUserModel.countDocuments.mockReturnValue({
         exec: jest.fn().mockResolvedValue(0),
       });
 
@@ -326,10 +402,10 @@ describe('AcademicUnitsService', () => {
         page: 1,
       });
 
-      const findCall = mockStudentModel.find.mock.calls[0][0];
-      const orConditions = findCall.$and[1].$or;
-      expect(orConditions).not.toContainEqual({ studentCode: /^22/i });
-      expect(orConditions).toContainEqual({ studentCode: /^26/ });
+      const findCall = mockAuthUserModel.find.mock.calls[0][0];
+      const orConditions = findCall.$and[2].$or;
+      expect(orConditions).not.toContainEqual({ 'studentProfile.studentCode': /^22/i });
+      expect(orConditions).toContainEqual({ 'studentProfile.studentCode': /^26/ });
     });
   });
 

@@ -2,7 +2,6 @@ import type { Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
 import type { ListRuleSetsQueryDto } from '../dto/list-rule-sets-query.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
 import { PublicationScope, type ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import {
@@ -22,7 +21,6 @@ export class RuleSetsRead {
   constructor(
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly access: ScoringAccess,
     private readonly accessScope: ScoringAccessScope,
     private readonly usage: VersionUsage,
@@ -314,15 +312,6 @@ export class RuleSetsRead {
       }
     }
     const latestVersionIds = [...latestBySet.values()].map((version) => version._id);
-    const counts = latestVersionIds.length
-      ? await this.criterionModel
-          .aggregate<{ _id: string; count: number }>([
-            { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
-            { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
-          ])
-          .exec()
-      : [];
-    const countByVersion = new Map(counts.map((item) => [item._id, item.count]));
     const usageByVersion = await this.usage.collectVersionUsage(latestVersionIds);
 
     return templates.flatMap((template) => {
@@ -347,7 +336,7 @@ export class RuleSetsRead {
           updatedAt: new Date(template.updatedAt).toISOString(),
           archivedAt: template.deletedAt ? new Date(template.deletedAt).toISOString() : null,
           latestVersion: mapVersion(latestVersion, usageByVersion.get(latestVersion._id)),
-          criterionCount: countByVersion.get(latestVersion._id) ?? 0,
+          criterionCount: latestVersion.criteria?.length ?? 0,
           templateCode: template.templateCode,
           templateKind: template.templateKind,
         },

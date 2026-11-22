@@ -13,9 +13,10 @@ import type { AuthUser } from '../../auth/auth.types';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { normalizeScoreInput, toDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../../scoring/schemas/scoring-set-version.schema';
 import type { CriterionScoreBreakdownRow } from '../../scoring/scoring.types';
 import { APPLICATION_REVIEW_CHANGED } from '../application-submission';
 import { allowedDecisionsFrom, isConfirmedApplicationStatus } from '../application-transitions';
@@ -29,15 +30,7 @@ import {
   assertReviewRevisionMatch,
   readCycleMinimumScore,
 } from '../lib/review-guards';
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-  isApplicationAchievementsMigrated,
-} from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -60,12 +53,10 @@ export class ReviewDecisionService {
   constructor(
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly connection: Connection,
     private readonly notificationsService: NotificationsService,
     private readonly reviewerScope: ReviewerScopeService,
@@ -351,16 +342,14 @@ export class ReviewDecisionService {
     if (dto.status === 'NEEDS_SUPPLEMENT') {
       return;
     }
-    const mandatoryQuery = cycle.scoringRuleSetVersionId
-      ? this.criterionModel.find({
-          scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-          isMandatory: true,
-        })
+    const versionQuery = cycle.scoringRuleSetVersionId
+      ? this.ruleSetVersionModel.findById(cycle.scoringRuleSetVersionId).select({ criteria: 1 })
       : null;
-    if (mandatoryQuery && session) {
-      mandatoryQuery.session(session);
+    if (versionQuery && session) {
+      versionQuery.session(session);
     }
-    const mandatoryCriteria = mandatoryQuery ? await mandatoryQuery.lean().exec() : [];
+    const version = versionQuery ? await versionQuery.lean().exec() : null;
+    const mandatoryCriteria = getVersionCriteria(version).filter((c) => c.isMandatory);
     const needsScore =
       minScore !== null &&
       (dto.status === 'APPROVED' ||
@@ -384,19 +373,10 @@ export class ReviewDecisionService {
 
   private async readAchievements(
     app: ApplicationDocument,
-    session?: ClientSession,
-    fallbackApplicationId?: string,
+    _session?: ClientSession,
+    _fallbackApplicationId?: string,
   ): Promise<any[]> {
-    if (isApplicationAchievementsMigrated(app)) {
-      return (app.attachedAchievements ?? []) as any[];
-    }
-    const query = this.applicationAchievementModel.find({
-      applicationId: app._id ?? fallbackApplicationId,
-    });
-    if (session) {
-      query.session(session);
-    }
-    return query.lean().exec();
+    return (app.attachedAchievements ?? []) as any[];
   }
 
   private async computeScores(
@@ -442,40 +422,29 @@ export class ReviewDecisionService {
   ): Promise<void> {
     const appQuery = this.applicationModel?.findById?.(applicationId);
     const app = appQuery?.select
-      ? await appQuery
-          .select({ attachedAchievements: 1, attachedAchievementsMigratedAt: 1 })
-          .lean()
-          .exec()
-      : null;
-    let supplementAchievements: Array<{ criterionCode: string; reviewerComment?: string | null }>;
-    if (isApplicationAchievementsMigrated(app)) {
-      supplementAchievements = ((app?.attachedAchievements ?? []) as any[])
-        .filter((item) => item.reviewStatus === 'NEEDS_SUPPLEMENT')
-        .map((item) => ({
-          criterionCode: item.criterionCode,
-          reviewerComment: item.reviewerComment,
-        }));
-    } else {
-      supplementAchievements = await this.applicationAchievementModel
-        .find({ applicationId, reviewStatus: 'NEEDS_SUPPLEMENT' })
-        .select({ criterionCode: 1, reviewerComment: 1 })
-        .lean()
-        .exec();
-    }
+      ? await appQuery.select({ attachedAchievements: 1 }).lean().exec()
+      : await appQuery?.exec?.();
+    const supplementAchievements: Array<{
+      criterionCode: string;
+      reviewerComment?: string | null;
+    }> = ((app?.attachedAchievements ?? []) as any[])
+      .filter((item) => item.reviewStatus === 'NEEDS_SUPPLEMENT')
+      .map((item) => ({
+        criterionCode: item.criterionCode,
+        reviewerComment: item.reviewerComment,
+      }));
     const nameByCode = new Map<string, string>();
     if (ruleSetVersionId && supplementAchievements.length > 0) {
-      const criteria = await this.criterionModel
-        .find({
-          code: {
-            $in: [...new Set(supplementAchievements.map((item) => item.criterionCode))],
-          },
-          scoringRuleSetVersionId: ruleSetVersionId,
-        })
-        .select({ code: 1, name: 1 })
+      const version = await this.ruleSetVersionModel
+        .findById(ruleSetVersionId)
+        .select({ 'criteria.code': 1, 'criteria.name': 1 })
         .lean()
         .exec();
-      for (const criterion of criteria) {
-        nameByCode.set(criterion.code, criterion.name);
+      const neededCodes = new Set(supplementAchievements.map((item) => item.criterionCode));
+      for (const criterion of getVersionCriteria(version)) {
+        if (neededCodes.has(criterion.code)) {
+          nameByCode.set(criterion.code, criterion.name);
+        }
       }
     }
     await this.notificationsService.notifyApplicationNeedsSupplement(

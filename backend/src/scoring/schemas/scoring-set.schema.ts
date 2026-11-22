@@ -16,6 +16,136 @@ export class CollaboratorPermission {
   role!: 1 | 2 | 3;
 }
 
+export type ScoringAccessRequestType = 'EDIT' | 'COMMENT';
+export type ScoringAccessRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type ScoringCommentTargetType = 'RULE_SET' | 'CRITERION' | 'FORM_FIELD' | 'GENERAL';
+
+@Schema({ _id: false })
+export class EmbeddedAccessRequest {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ required: true, type: String })
+  requesterId!: string;
+
+  @Prop({ required: true, trim: true, type: String })
+  requesterCode!: string;
+
+  @Prop({ lowercase: true, required: true, trim: true, type: String })
+  requesterEmail!: string;
+
+  @Prop({ required: true, trim: true, type: String })
+  requesterName!: string;
+
+  @Prop({ enum: ['EDIT', 'COMMENT'], required: true, type: String })
+  requestType!: ScoringAccessRequestType;
+
+  @Prop({ default: '', trim: true, type: String })
+  note!: string;
+
+  @Prop({ default: 'PENDING', enum: ['PENDING', 'APPROVED', 'REJECTED'], type: String })
+  status!: ScoringAccessRequestStatus;
+
+  @Prop({ default: null, type: String })
+  reviewedBy!: string | null;
+
+  @Prop({ default: null, type: Date })
+  reviewedAt!: Date | null;
+
+  @Prop({ default: Date.now, type: Date })
+  createdAt!: Date;
+
+  @Prop({ default: Date.now, type: Date })
+  updatedAt!: Date;
+}
+
+export const EmbeddedAccessRequestSchema = SchemaFactory.createForClass(EmbeddedAccessRequest);
+
+export interface ScoringAccessRequestRecord extends EmbeddedAccessRequest {
+  ruleSetId: string;
+}
+
+@Schema({ _id: false })
+export class CommentAuthorInfo {
+  @Prop({ required: true, type: String })
+  id!: string;
+
+  @Prop({ required: true, trim: true, type: String })
+  name!: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  email?: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  roleName?: string;
+}
+
+export const CommentAuthorInfoSchema = SchemaFactory.createForClass(CommentAuthorInfo);
+
+@Schema({ _id: false })
+export class ScoringCommentReply {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ required: true, type: CommentAuthorInfoSchema })
+  author!: CommentAuthorInfo;
+
+  @Prop({ required: true, trim: true, type: String })
+  content!: string;
+
+  @Prop({ default: Date.now, type: Date })
+  createdAt!: Date;
+}
+
+export const ScoringCommentReplySchema = SchemaFactory.createForClass(ScoringCommentReply);
+
+@Schema({ _id: false })
+export class EmbeddedScoringComment {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ default: null, type: String })
+  versionId?: string | null;
+
+  @Prop({
+    default: 'GENERAL',
+    enum: ['RULE_SET', 'CRITERION', 'FORM_FIELD', 'GENERAL'],
+    required: true,
+    type: String,
+  })
+  targetType!: ScoringCommentTargetType;
+
+  @Prop({ default: null, type: String })
+  targetId?: string | null;
+
+  @Prop({ default: null, trim: true, type: String })
+  targetLabel?: string | null;
+
+  @Prop({ required: true, trim: true, type: String })
+  content!: string;
+
+  @Prop({ required: true, type: CommentAuthorInfoSchema })
+  author!: CommentAuthorInfo;
+
+  @Prop({ default: [], type: [ScoringCommentReplySchema] })
+  replies!: ScoringCommentReply[];
+
+  @Prop({ default: false, type: Boolean })
+  isResolved!: boolean;
+
+  @Prop({ default: Date.now, type: Date })
+  createdAt!: Date;
+
+  @Prop({ default: Date.now, type: Date })
+  updatedAt!: Date;
+}
+
+export const EmbeddedScoringCommentSchema = SchemaFactory.createForClass(EmbeddedScoringComment);
+
+export interface ScoringCommentRecord extends EmbeddedScoringComment {
+  ruleSetId: string;
+}
+
 @Schema({ collection: 'scoring_sets', timestamps: true, versionKey: false })
 export class ScoringRuleSetEntity {
   @Prop({ default: uuidv7, type: String })
@@ -97,6 +227,14 @@ export class ScoringRuleSetEntity {
 
   @Prop({ default: null, type: Object })
   applicationFormTemplate!: Record<string, unknown> | null;
+
+  /** Embedded access requests (replaces `scoring_set_access_requests` collection). */
+  @Prop({ default: [], type: [EmbeddedAccessRequestSchema] })
+  accessRequests?: EmbeddedAccessRequest[];
+
+  /** Embedded review comment threads (replaces `scoring_comments` collection). */
+  @Prop({ default: [], type: [EmbeddedScoringCommentSchema] })
+  comments?: EmbeddedScoringComment[];
 
   createdAt!: Date;
   updatedAt!: Date;

@@ -22,8 +22,8 @@ jest.mock('@nestjs/mongoose', () => ({
 
 describe('AchievementsService Logic', () => {
   let service: AchievementsService;
-  let achievementFileModel: any;
-  let applicationAchievementModel: any;
+  let authUserModel: any;
+  let studentAchievementModel: any;
   let evaluationCycleModel: any;
   let fileModel: any;
   let applicationModel: any;
@@ -33,8 +33,8 @@ describe('AchievementsService Logic', () => {
   beforeEach(() => {
     const harness = createFacadeHarness();
     service = harness.service;
-    achievementFileModel = harness.achievementFileModel;
-    applicationAchievementModel = harness.applicationAchievementModel;
+    authUserModel = harness.authUserModel;
+    studentAchievementModel = harness.studentAchievementModel;
     evaluationCycleModel = harness.evaluationCycleModel;
     fileModel = harness.fileModel;
     applicationModel = harness.applicationModel;
@@ -56,20 +56,16 @@ describe('AchievementsService Logic', () => {
 
   describe('review write protection', () => {
     it('does not change a source achievement approved in a submitted application', async () => {
-      applicationAchievementModel.find.mockReturnValue(
-        chain([
-          {
-            applicationId: 'app-1',
-            reviewStatus: 'APPROVED',
-            sourceAchievementId: 'achievement-1',
-          },
-        ]),
-      );
       applicationModel.find.mockReturnValue(
         chain([
           {
             _id: 'app-1',
-            attachedAchievements: [],
+            attachedAchievements: [
+              {
+                reviewStatus: 'APPROVED',
+                sourceAchievementId: 'achievement-1',
+              },
+            ],
             status: 'PENDING',
           },
         ]),
@@ -253,7 +249,7 @@ describe('AchievementsService Logic', () => {
 
   describe('removeUnreferencedFiles', () => {
     it('keeps a paper file still linked by an application', async () => {
-      achievementFileModel.countDocuments.mockResolvedValue(0);
+      studentAchievementModel.countDocuments.mockResolvedValue(0);
       applicationModel.countDocuments.mockResolvedValue(1);
       await service.removeUnreferencedFiles(['file-1']);
 
@@ -333,14 +329,16 @@ describe('AchievementsService Logic', () => {
   });
 
   it('throws BadRequestException when student profile is incomplete while saving draft', async () => {
-    (service as any).connection.collection = jest.fn().mockReturnValue({
-      findOne: jest.fn().mockResolvedValue({
-        accountId: 'student-1',
-        phone: '',
-        dateOfBirth: null,
-        className: '',
+    authUserModel.findById.mockReturnValue(
+      chain({
+        _id: 'student-1',
+        studentProfile: {
+          phone: '',
+          dateOfBirth: null,
+          className: '',
+        },
       }),
-    });
+    );
 
     await expect(
       service.saveApplicationDraft(

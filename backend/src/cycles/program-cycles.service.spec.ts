@@ -67,10 +67,9 @@ function createService(options?: {
   cycleStatus?: string;
   currentCycleStatus?: string;
   cycleType?: string;
-  creationClassCapacities?: Array<{ _id: string; capacities: Array<number | undefined> }>;
-  creationCriterionCounts?: Array<{ _id: string; count: number }>;
   creationPrograms?: Array<{
     _id: string;
+    classes?: Array<{ _id?: string; capacity?: number; code?: string; name?: string }>;
     entryCohortCode: string;
     facultyCode: string;
     majorCode: string;
@@ -88,6 +87,7 @@ function createService(options?: {
   }>;
   creationVersions?: Array<{
     _id: string;
+    criteria?: Array<Record<string, unknown>>;
     isActive?: boolean;
     scoringRuleSetId: string;
     status: string;
@@ -248,9 +248,16 @@ function createService(options?: {
       return Promise.resolve({ matchedCount: apps.length, modifiedCount: apps.length });
     }),
   };
-  const applicationAchievementModel = { deleteMany: jest.fn().mockResolvedValue({}) };
   const enrollmentModel = {
-    countDocuments: jest.fn().mockReturnValue(query(options?.enrollmentCount ?? 0)),
+    countDocuments: jest
+      .fn()
+      .mockImplementation((filter: Record<string, unknown>) =>
+        query(
+          'progressionHistory.evaluationCycleId' in (filter ?? {})
+            ? (options?.progressionCount ?? 0)
+            : (options?.enrollmentCount ?? 0),
+        ),
+      ),
     find: jest.fn().mockReturnValue(query(options?.activeEnrollments ?? [])),
     findById: jest.fn().mockImplementation((id: string) => {
       const enrollment = options?.activeEnrollments?.find((item) => item._id === id);
@@ -269,6 +276,7 @@ function createService(options?: {
             : null),
       );
     }),
+    updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
   const auditModel = { create: jest.fn().mockResolvedValue([]) };
@@ -294,37 +302,24 @@ function createService(options?: {
     loadCycleForStudent: jest.fn().mockResolvedValue(cycle),
     removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined),
   };
-  const progressionHistoryModel = {
-    countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)),
-    create: jest.fn().mockResolvedValue([]),
-    findOne: jest.fn().mockReturnValue(query(null)),
-  };
   const service = new ProgramCyclesService(
     {
-      collection: jest.fn().mockReturnValue({
-        aggregate: jest.fn().mockReturnValue({
-          toArray: jest.fn().mockResolvedValue(options?.creationClassCapacities ?? []),
-        }),
-      }),
       startSession: jest.fn().mockResolvedValue(transactionSession),
     } as never,
     cycleModel as never,
     applicationModel as never,
-    applicationAchievementModel as never,
     { countDocuments: jest.fn().mockResolvedValue(0) } as never,
-    {} as never,
     {} as never,
     programModel as never,
     facultyModel as never,
     ruleSetModel as never,
     {
       find: jest.fn().mockReturnValue(query(options?.creationVersions ?? [])),
-      findById: jest.fn().mockReturnValue(query({ status: options?.versionStatus ?? 'PUBLISHED' })),
-    } as never,
-    {
-      aggregate: jest.fn().mockResolvedValue(options?.creationCriterionCounts ?? []),
-      countDocuments: jest.fn().mockReturnValue(query(1)),
-      find: jest.fn().mockReturnValue(query([])),
+      findById: jest
+        .fn()
+        .mockReturnValue(
+          query({ criteria: [{ code: 'GPA' }], status: options?.versionStatus ?? 'PUBLISHED' }),
+        ),
     } as never,
     authUserModel as never,
     auditModel as never,
@@ -332,12 +327,10 @@ function createService(options?: {
     achievementsService as never,
     {} as never,
     enrollmentModel as never,
-    progressionHistoryModel as never,
     options?.notificationsService as never,
   );
   return Object.assign(service, {
     testModels: {
-      applicationAchievementModel,
       applicationModel,
       authUserModel,
       achievementsService,
@@ -346,7 +339,6 @@ function createService(options?: {
       enrollmentModel,
       auditModel,
       notificationsService: options?.notificationsService,
-      progressionHistoryModel,
     },
   });
 }
@@ -375,10 +367,13 @@ describe('ProgramCyclesService', () => {
 
   it('suggests an admission quota from the sum of individual class capacities', async () => {
     const options = await createService({
-      creationClassCapacities: [{ _id: programId, capacities: [25, 32] }],
       creationPrograms: [
         {
           _id: programId,
+          classes: [
+            { _id: 'class-1', capacity: 25, code: 'K18-1', name: 'Lớp 1' },
+            { _id: 'class-2', capacity: 32, code: 'K18-2', name: 'Lớp 2' },
+          ],
           entryCohortCode: 'K18',
           facultyCode: 'FIT',
           majorCode: 'SE',
@@ -394,10 +389,13 @@ describe('ProgramCyclesService', () => {
 
   it('does not use the removed Program capacity', async () => {
     const options = await createService({
-      creationClassCapacities: [{ _id: programId, capacities: [25, undefined] }],
       creationPrograms: [
         {
           _id: programId,
+          classes: [
+            { _id: 'class-1', capacity: 25, code: 'K18-1', name: 'Lớp 1' },
+            { _id: 'class-2', capacity: undefined, code: 'K18-2', name: 'Lớp 2' },
+          ],
           entryCohortCode: 'K18',
           facultyCode: 'FIT',
           majorCode: 'SE',
@@ -1095,20 +1093,31 @@ describe('ProgramCyclesService', () => {
       decisionReason: 'Không nộp hồ sơ trong thời hạn của đợt xét duyệt',
       status: 'REJECTED',
     });
-    expect(service.testModels.enrollmentModel.updateOne).not.toHaveBeenCalled();
-    expect(service.testModels.progressionHistoryModel.create).toHaveBeenCalledTimes(2);
-    expect(service.testModels.progressionHistoryModel.create).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          decision: 'RETAINED',
-          enrollmentId: 'enrollment-1',
-          evaluationCycleId: cycleId,
-          fromKstnYear: 1,
-          toKstnYear: 1,
-        }),
-      ],
+    expect(service.testModels.enrollmentModel.updateOne).toHaveBeenCalledTimes(2);
+    expect(service.testModels.enrollmentModel.updateOne).toHaveBeenCalledWith(
+      {
+        _id: 'enrollment-1',
+        progressionHistory: {
+          $not: { $elemMatch: { decision: 'RETAINED', evaluationCycleId: cycleId } },
+        },
+      },
+      {
+        $push: {
+          progressionHistory: expect.objectContaining({
+            createdAt: expect.any(Date),
+            decision: 'RETAINED',
+            effectiveAt: expect.any(Date),
+            evaluationCycleId: cycleId,
+            fromKstnYear: 1,
+            toKstnYear: 1,
+          }),
+        },
+      },
       expect.objectContaining({ session: expect.anything() }),
     );
+    for (const call of service.testModels.enrollmentModel.updateOne.mock.calls) {
+      expect(call[1]).not.toHaveProperty('$set');
+    }
     expect(notifyCycleClosedOutcomes).toHaveBeenCalledWith(cycleId, [
       expect.objectContaining({
         applicationId: 'app-draft',
@@ -1278,7 +1287,6 @@ describe('ProgramCyclesService', () => {
 
   it('exposes draft or empty criteria versions as unselectable with reasons', async () => {
     const options = await createService({
-      creationCriterionCounts: [{ _id: 'version-published', count: 6 }],
       creationPrograms: [
         {
           _id: programId,
@@ -1302,6 +1310,7 @@ describe('ProgramCyclesService', () => {
       creationVersions: [
         {
           _id: 'version-published',
+          criteria: Array.from({ length: 6 }, (_, index) => ({ code: `CRIT_${index + 1}` })),
           isActive: true,
           scoringRuleSetId: 'rule-set-1',
           status: 'PUBLISHED',
@@ -1309,6 +1318,7 @@ describe('ProgramCyclesService', () => {
         },
         {
           _id: 'version-draft',
+          criteria: [],
           isActive: true,
           scoringRuleSetId: 'rule-set-1',
           status: 'DRAFT',
@@ -1316,6 +1326,7 @@ describe('ProgramCyclesService', () => {
         },
         {
           _id: 'version-empty',
+          criteria: [],
           isActive: true,
           scoringRuleSetId: 'rule-set-1',
           status: 'PUBLISHED',

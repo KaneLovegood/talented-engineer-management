@@ -1,6 +1,6 @@
 import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
-import type { ScoringCommentTargetType } from '../schemas/scoring-comment.schema';
+import type { ScoringCommentTargetType } from '../schemas/scoring-set.schema';
 
 export class CreateScoringCommentDto {
   @IsOptional()

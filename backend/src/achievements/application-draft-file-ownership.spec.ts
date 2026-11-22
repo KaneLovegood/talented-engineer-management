@@ -42,14 +42,21 @@ describe('ApplicationDraftService - applicationPdfFileId ownership validation', 
     draftService = (service as any).applicationDrafts;
 
     // Mock student profile lookup
-    draftService.connection = {
-      collection: jest.fn().mockReturnValue({
-        findOne: jest.fn().mockResolvedValue({
-          phone: '0901234567',
-          dateOfBirth: new Date(),
-          className: 'DHKTPM18A',
+    draftService.authUserModel = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue({
+          _id: studentUser.id,
+          studentProfile: {
+            phone: '0901234567',
+            dateOfBirth: new Date(),
+            className: 'DHKTPM18A',
+          },
         }),
       }),
+    };
+    draftService.connection = {
       startSession: jest.fn().mockReturnValue({
         startTransaction: jest.fn(),
         commitTransaction: jest.fn(),

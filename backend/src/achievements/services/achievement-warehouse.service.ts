@@ -3,16 +3,13 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, Connection, Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
+import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import type { StudentAchievementResponse } from '../achievement.types';
 import { assertStudent } from '../lib/achievement-utils';
 import {
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from '../schemas/student-achievement.schema';
-import {
-  type StudentSubmissionLockDocument,
-  StudentSubmissionLockEntity,
-} from '../schemas/student-submission-lock.schema';
 import { StudentAchievementService } from './student-achievement.service';
 
 export const ACHIEVEMENT_WAREHOUSE_LIMIT = 20;
@@ -22,8 +19,8 @@ export class AchievementWarehouseService {
   constructor(
     @InjectModel(StudentAchievementEntity.name)
     private readonly achievements: Model<StudentAchievementDocument>,
-    @InjectModel(StudentSubmissionLockEntity.name)
-    private readonly studentLocks: Model<StudentSubmissionLockDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUsers: Model<AuthUserDocument>,
     @InjectConnection() private readonly connection: Connection,
     private readonly studentAchievements: StudentAchievementService,
   ) {}
@@ -99,13 +96,11 @@ export class AchievementWarehouseService {
   }
 
   private async lockStudent(studentId: string, session: ClientSession): Promise<void> {
-    await this.studentLocks
-      .findOneAndUpdate(
-        { _id: studentId },
-        { $inc: { revision: 1 }, $setOnInsert: { _id: studentId } },
-        { session, upsert: true },
-      )
-      .exec();
+    await this.authUsers.updateOne(
+      { _id: studentId },
+      { $inc: { submissionLockRevision: 1 } },
+      { session },
+    );
   }
 
   private async checkCapacity(studentId: string, session: ClientSession): Promise<void> {

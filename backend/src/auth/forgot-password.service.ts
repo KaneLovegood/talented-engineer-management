@@ -28,7 +28,6 @@ import type { VerifyStudentForgotPasswordDto } from './dto/verify-student-forgot
 import { ForgotPasswordStore, type PendingForgotPassword } from './forgot-password.store';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { type AuthUserDocument, AuthUserEntity } from './schemas/auth-user.schema';
-import { type StudentDocument, StudentEntity } from './schemas/student.schema';
 
 const OTP_ATTEMPT_LIMIT = 5;
 const NEUTRAL_FORGOT_PASSWORD_MESSAGE =
@@ -43,7 +42,6 @@ export class ForgotPasswordService {
     private readonly configService: ConfigService,
     private readonly authSessionsRepository: AuthSessionsRepository,
     @InjectModel(AuthUserEntity.name) private readonly authUserModel: Model<AuthUserDocument>,
-    @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
     @Optional()
     @InjectModel(SystemConfigEntity.name)
     private readonly systemConfigModel?: Model<SystemConfigDocument>,
@@ -58,32 +56,25 @@ export class ForgotPasswordService {
     const normalizedCode = rawStudentCode.toLowerCase();
     const normalizedEmail = dto.email.trim().toLowerCase();
     const inputName = this.normalizeName(dto.fullName);
+    const escapedCode = rawStudentCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    let user = await this.authUserModel
-      .findOne({ institutionalCode: normalizedCode })
+    const user = await this.authUserModel
+      .findOne({
+        $or: [
+          { institutionalCode: normalizedCode },
+          { 'studentProfile.studentCode': { $regex: new RegExp(`^${escapedCode}$`, 'i') } },
+        ],
+      })
       .select('+passwordHash')
       .exec();
 
-    let studentProfile: StudentDocument | null = null;
-
-    if (!user) {
-      studentProfile = await this.studentModel
-        .findOne({ studentCode: { $regex: new RegExp(`^${rawStudentCode}$`, 'i') } })
-        .exec();
-
-      if (studentProfile) {
-        user = await this.authUserModel
-          .findById(studentProfile.accountId)
-          .select('+passwordHash')
-          .exec();
-      }
-    } else {
-      studentProfile = await this.studentModel.findOne({ accountId: user._id.toString() }).exec();
-    }
-
     const userName = user ? this.normalizeName(user.name) : '';
-    const profileName = studentProfile ? this.normalizeName(studentProfile.fullName) : '';
-    const nameMatches = userName === inputName || profileName === inputName;
+    const profileName = user?.studentProfile?.fullName
+      ? this.normalizeName(user.studentProfile.fullName)
+      : '';
+    const nameMatches = Boolean(
+      userName === inputName || (profileName && profileName === inputName),
+    );
     const emailMatches = user && user.institutionalEmail.trim().toLowerCase() === normalizedEmail;
     const isValid = Boolean(user && user.status !== 'DISABLED' && emailMatches && nameMatches);
 

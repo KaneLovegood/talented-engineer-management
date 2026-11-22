@@ -22,7 +22,7 @@ import {
   ReplyScoringCommentDto,
   ToggleResolveCommentDto,
 } from './dto/scoring-comment.dto';
-import type { ScoringRuleSetCommentEntity } from './schemas/scoring-comment.schema';
+import type { ScoringCommentRecord } from './schemas/scoring-set.schema';
 import { ScoringCommentsService } from './services/scoring-comments.service';
 
 const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
@@ -40,7 +40,7 @@ export class ScoringCommentsController {
     @Param('ruleSetId', UUID_V7_PIPE) ruleSetId: string,
     @Query() query: ListScoringCommentsQueryDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity[]> {
+  ): Promise<ScoringCommentRecord[]> {
     return this.commentsService.listComments(ruleSetId, query, user);
   }
 
@@ -50,7 +50,7 @@ export class ScoringCommentsController {
     @Param('ruleSetId', UUID_V7_PIPE) ruleSetId: string,
     @Body() dto: CreateScoringCommentDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity> {
+  ): Promise<ScoringCommentRecord> {
     return this.commentsService.createComment(ruleSetId, dto, user);
   }
 
@@ -61,7 +61,7 @@ export class ScoringCommentsController {
     @Param('commentId', UUID_V7_PIPE) commentId: string,
     @Body() dto: ReplyScoringCommentDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity> {
+  ): Promise<ScoringCommentRecord> {
     return this.commentsService.replyComment(ruleSetId, commentId, dto, user);
   }
 
@@ -72,7 +72,7 @@ export class ScoringCommentsController {
     @Param('commentId', UUID_V7_PIPE) commentId: string,
     @Body() dto: ToggleResolveCommentDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<ScoringRuleSetCommentEntity> {
+  ): Promise<ScoringCommentRecord> {
     return this.commentsService.toggleResolveComment(ruleSetId, commentId, dto, user);
   }
 

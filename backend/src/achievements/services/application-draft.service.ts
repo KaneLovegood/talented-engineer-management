@@ -10,8 +10,9 @@ import { type ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
+import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import { isRosterCycleType } from '../../cycles/cycle-type';
-import { type EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
+import { type VersionCriterionRecord } from '../../scoring/schemas/scoring-set-version.schema';
 import type { StudentApplicationResponse } from '../achievement.types';
 import { isAdmissionCycleType } from '../application-eligibility';
 import { APPLICATION_SUBMISSION_CHANGED } from '../application-submission';
@@ -26,25 +27,18 @@ import {
   type ValidatedSelectionsResult,
 } from '../lib/application-draft-validation';
 import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../schemas/achievement-file.schema';
-import {
   type ApplicationDocument,
   ApplicationEntity,
   type ApplicationStatus,
   type AttachedAchievement,
 } from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../schemas/program-cycle.schema';
 import {
+  getActiveAchievementFiles,
   type StudentAchievementDocument,
   StudentAchievementEntity,
 } from '../schemas/student-achievement.schema';
@@ -66,12 +60,10 @@ export class ApplicationDraftService {
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(StudentAchievementEntity.name)
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
     private readonly connection: Connection,
     private readonly applicationLookups: ApplicationLookupService,
     private readonly applicationLocks: ApplicationLockService,
@@ -84,14 +76,18 @@ export class ApplicationDraftService {
     dto: SaveApplicationDraftDto,
   ): Promise<StudentApplicationResponse> {
     assertStudent(user);
-    const student =
-      typeof this.connection.collection === 'function'
-        ? await this.connection.collection('students').findOne({ accountId: user.id })
+    const userQuery =
+      typeof this.authUserModel?.findById === 'function'
+        ? this.authUserModel.findById(user.id)
         : null;
+    const userDoc = userQuery
+      ? await userQuery.select({ phone: 1, dateOfBirth: 1, studentProfile: 1 }).lean().exec()
+      : null;
+    const student = userDoc?.studentProfile ?? null;
     if (student) {
-      const hasPhone = Boolean((student.phone as string | undefined)?.trim());
-      const hasDob = Boolean(student.dateOfBirth);
-      const hasClass = Boolean((student.className as string | undefined)?.trim());
+      const hasPhone = Boolean((student.phone ?? userDoc?.phone)?.trim());
+      const hasDob = Boolean(student.dateOfBirth ?? userDoc?.dateOfBirth);
+      const hasClass = Boolean(student.className?.trim());
       if (!hasPhone || !hasDob || !hasClass) {
         throw new BadRequestException({
           code: 'STUDENT_PROFILE_INCOMPLETE',
@@ -203,14 +199,13 @@ export class ApplicationDraftService {
                 status: draftStatus,
                 submissionMethod,
                 attachedAchievements: [],
-                attachedAchievementsMigratedAt: new Date(),
               },
             ],
             { session },
           );
         }
         // Lưu nháp tách khỏi bản nộp: chỉ ghi selection nháp + form nháp trên
-        // application và tăng draftRevision. application_achievements giữ bản
+        // application và tăng draftRevision. attachedAchievements giữ bản
         // đã nộp hiện hành nên lưu nháp không hủy quyết định và không thay
         // đổi dữ liệu giảng viên đang xem.
         const draftUpdate = await this.applicationModel.updateOne(
@@ -266,7 +261,7 @@ export class ApplicationDraftService {
   async replaceApplicationSelections(
     applicationId: string,
     studentId: string,
-    profile: EvaluationCriterionDocument[],
+    profile: VersionCriterionRecord[],
     selections: Array<{ criterionCode: string; achievementIds: string[] }>,
     session: ClientSession,
   ): Promise<void> {
@@ -281,7 +276,6 @@ export class ApplicationDraftService {
       existingById.set(`${item.criterionCode}_${item.sourceAchievementId}`, item);
     }
 
-    const rows: Array<Record<string, unknown>> = [];
     const attachedRows: AttachedAchievement[] = [];
     const criterionByCode = new Map(profile.map((criterion) => [criterion.code, criterion]));
 
@@ -290,31 +284,23 @@ export class ApplicationDraftService {
       ...new Set(selections.flatMap((s) => s.achievementIds).filter(Boolean)),
     ];
     let achievementMap = new Map<string, any>();
-    const linksByAchievementId = new Map<string, any[]>();
     let fileMap = new Map<string, any>();
 
     if (allAchievementIds.length > 0 && typeof this.studentAchievementModel.find === 'function') {
-      const [achievements, allLinks] = await Promise.all([
-        this.studentAchievementModel
-          .find({ _id: { $in: allAchievementIds }, studentId })
-          .session(session)
-          .lean()
-          .exec(),
-        this.achievementFileModel
-          .find({ achievementId: { $in: allAchievementIds } })
-          .session(session)
-          .lean()
-          .exec(),
-      ]);
+      const achievements = await this.studentAchievementModel
+        .find({ _id: { $in: allAchievementIds }, studentId })
+        .session(session)
+        .lean()
+        .exec();
 
       achievementMap = new Map((achievements || []).map((a: any) => [a._id, a]));
-      for (const link of allLinks || []) {
-        const list = linksByAchievementId.get(link.achievementId) || [];
-        list.push(link);
-        linksByAchievementId.set(link.achievementId, list);
-      }
-
-      const allFileIds = [...new Set((allLinks || []).map((l: any) => l.fileId))];
+      const allFileIds = [
+        ...new Set(
+          (achievements || []).flatMap((a: any) =>
+            getActiveAchievementFiles(a).map((l) => l.fileId),
+          ),
+        ),
+      ];
       const files = allFileIds.length
         ? await this.fileModel
             .find({ _id: { $in: allFileIds }, deletedAt: null })
@@ -341,15 +327,8 @@ export class ApplicationDraftService {
           throw new ConflictException('Thành tích vừa bị thay đổi.');
         }
 
-        let links = linksByAchievementId.get(achievementId);
-        if (!links) {
-          links = await this.achievementFileModel
-            .find({ achievementId })
-            .session(session)
-            .lean()
-            .exec();
-        }
-        const fileIds = (links || []).map((link: any) => link.fileId);
+        const links = getActiveAchievementFiles(achievement);
+        const fileIds = links.map((link) => link.fileId);
         let files = fileIds.map((fId: string) => fileMap.get(fId)).filter(Boolean);
         if (files.length === 0 && fileIds.length > 0) {
           files = await this.fileModel
@@ -398,20 +377,13 @@ export class ApplicationDraftService {
           lastChangedSubmissionRevision: null,
           reviewedSubmissionRevision: null,
         });
-        rows.push({ ...baseRow, applicationId });
       }
-    }
-
-    // Dual-write to applicationAchievementModel for backward compatibility
-    await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
-    if (rows.length) {
-      await this.applicationAchievementModel.insertMany(rows, { session });
     }
 
     // Embed directly in application document
     await this.applicationModel.updateOne(
       { _id: applicationId },
-      { $set: { attachedAchievements: attachedRows, attachedAchievementsMigratedAt: new Date() } },
+      { $set: { attachedAchievements: attachedRows } },
       { session },
     );
   }

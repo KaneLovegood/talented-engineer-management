@@ -44,14 +44,11 @@ describe('CriteriaAppraisalService', () => {
       mocks.evaluationCycleModel as never,
       mocks.applicationModel as never,
       mocks.programModel as never,
-      mocks.applicationAchievementModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
     );
     const scoring = new ReviewScoringService(
       mocks.ruleSetVersionModel as never,
-      mocks.criterionModel as never,
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
     );
     const page = new CriteriaAppraisalPageService(
       mocks.authUserModel as never,
@@ -60,10 +57,8 @@ describe('CriteriaAppraisalService', () => {
     );
     service = new CriteriaAppraisalService(
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
       mocks.evaluationCycleModel as never,
       mocks.authUserModel as never,
-      mocks.criterionModel as never,
       mocks.achievementTypeModel as never,
       mocks.ruleSetVersionModel as never,
       scope,
@@ -97,7 +92,7 @@ describe('CriteriaAppraisalService', () => {
       },
     };
 
-    const mockAppraisalModels = (pageDocs: any[], candidates: any[], links: any[]) => {
+    const mockAppraisalModels = (pageDocs: any[], candidates: any[]) => {
       evaluationCycleModel.findById = jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValue({
           _id: 'cycle-1',
@@ -110,10 +105,24 @@ describe('CriteriaAppraisalService', () => {
           status: 'IN_PROGRESS',
         }),
       });
-      mocks.criterionModel.find = jest.fn().mockReturnValue({
-        lean: () => ({ exec: () => Promise.resolve([gpaCriterion]) }),
-        sort: jest.fn().mockReturnValue({
-          lean: () => ({ exec: () => Promise.resolve([gpaCriterion]) }),
+      mocks.ruleSetVersionModel.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve([{ _id: 'version-1', criteria: [gpaCriterion] }]),
+          }),
+        }),
+        lean: () => ({
+          exec: () => Promise.resolve([{ _id: 'version-1', criteria: [gpaCriterion] }]),
+        }),
+      });
+      mocks.ruleSetVersionModel.findById = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve({ _id: 'version-1', criteria: [gpaCriterion] }),
+          }),
+        }),
+        lean: () => ({
+          exec: () => Promise.resolve({ _id: 'version-1', criteria: [gpaCriterion] }),
         }),
       });
       applicationModel.find = jest.fn().mockImplementation(() => ({
@@ -125,9 +134,6 @@ describe('CriteriaAppraisalService', () => {
       applicationModel.countDocuments = jest
         .fn()
         .mockReturnValue({ exec: () => Promise.resolve(2) });
-      mocks.applicationAchievementModel.find = jest.fn().mockReturnValue({
-        lean: () => ({ exec: () => Promise.resolve(links) }),
-      });
       evaluationCycleModel.find = jest.fn().mockReturnValue({
         lean: () => ({ exec: () => Promise.resolve([]) }),
         select: jest.fn().mockReturnValue({
@@ -168,9 +174,10 @@ describe('CriteriaAppraisalService', () => {
         .mockResolvedValue([]);
     };
 
-    const fullAppDoc = (id: string, studentId: string) => ({
+    const fullAppDoc = (id: string, studentId: string, attachedAchievements: any[] = []) => ({
       _id: id,
       applicationForm: {},
+      attachedAchievements,
       evaluationCycleId: 'cycle-1',
       scoreBreakdown: [],
       status: 'PENDING',
@@ -183,9 +190,26 @@ describe('CriteriaAppraisalService', () => {
     });
 
     it('scores only the requested page instead of the whole cycle', async () => {
+      const app1Attachments = [
+        {
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: { GPA: 3.2 } },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      ];
+      const app2Attachments = [
+        {
+          criterionCode: 'GPA',
+          reviewStatus: 'PENDING',
+          achievementSnapshot: { attributes: { GPA: 3.4 } },
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      ];
       const candidates = [
         {
           _id: 'app-1',
+          attachedAchievements: app1Attachments,
           evaluationCycleId: 'cycle-1',
           scoreBreakdown: [],
           studentId: 'student-1',
@@ -193,20 +217,14 @@ describe('CriteriaAppraisalService', () => {
         },
         {
           _id: 'app-2',
+          attachedAchievements: app2Attachments,
           evaluationCycleId: 'cycle-1',
           scoreBreakdown: [],
           studentId: 'student-2',
           submittedAt: null,
         },
       ];
-      const links = candidates.map((candidate, index) => ({
-        applicationId: candidate._id,
-        criterionCode: 'GPA',
-        reviewStatus: 'PENDING',
-        achievementSnapshot: { attributes: { GPA: index === 0 ? 3.2 : 3.4 } },
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      }));
-      mockAppraisalModels([fullAppDoc('app-2', 'student-2')], candidates, links);
+      mockAppraisalModels([fullAppDoc('app-2', 'student-2', app2Attachments)], candidates);
       const calculateSpy = jest.spyOn(
         ReviewScoringService.prototype as any,
         'calculateCriterionScores',
@@ -246,9 +264,11 @@ describe('CriteriaAppraisalService', () => {
           status: 'IN_PROGRESS',
         }),
       });
-      mocks.criterionModel.find = jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+      mocks.ruleSetVersionModel.findById = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({ _id: 'version-1', criteria: [] }),
+          }),
         }),
       });
       await expect(

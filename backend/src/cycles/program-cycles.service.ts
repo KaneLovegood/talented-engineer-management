@@ -4,17 +4,9 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import type { ClientSession, Connection, Model } from 'mongoose';
 
 import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../achievements/schemas/achievement-file.schema';
-import {
   type ApplicationDocument,
   ApplicationEntity,
 } from '../achievements/schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../achievements/schemas/application-achievement.schema';
 import { type FileDocument, FileEntity } from '../achievements/schemas/file.schema';
 import {
   type EvaluationCycleDocument,
@@ -30,10 +22,6 @@ import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
-  type EnrollmentProgressionHistoryDocument,
-  EnrollmentProgressionHistoryEntity,
-} from '../enrollments/schemas/enrollment-progression-history.schema';
-import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
@@ -41,10 +29,6 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ProgramsService } from '../programs/programs.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
-import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../scoring/schemas/scoring-criteria.schema';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,
@@ -104,12 +88,8 @@ export class ProgramCyclesService {
     private readonly cycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(StudentAchievementEntity.name)
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
     @InjectModel(ProgramEntity.name)
@@ -120,8 +100,6 @@ export class ProgramCyclesService {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(AuditLogEntity.name)
@@ -131,19 +109,12 @@ export class ProgramCyclesService {
     private readonly fileStorage: AchievementFileStorageService,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
-    @InjectModel(EnrollmentProgressionHistoryEntity.name)
-    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
     @Optional()
     private readonly notificationsService?: NotificationsService,
   ) {
     this.audit = new CycleAudit(auditModel);
     this.access = new CycleAccess(cycleModel, programModel);
-    this.criteriaScope = new CycleCriteriaScope(
-      facultyModel,
-      ruleSetModel,
-      ruleSetVersionModel,
-      criterionModel,
-    );
+    this.criteriaScope = new CycleCriteriaScope(facultyModel, ruleSetModel, ruleSetVersionModel);
     this.lifecycle = new CycleLifecycle(
       connection,
       cycleModel,
@@ -154,15 +125,12 @@ export class ProgramCyclesService {
       this.access,
       this.audit,
       notificationsService,
-      progressionHistoryModel,
     );
     this.queries = new CycleQueries(
-      connection,
       cycleModel,
       programModel,
       ruleSetModel,
       ruleSetVersionModel,
-      criterionModel,
       programsService,
       this.criteriaScope,
       this.access,
@@ -172,9 +140,7 @@ export class ProgramCyclesService {
       cycleModel,
       programModel,
       applicationModel,
-      applicationAchievementModel,
       enrollmentModel,
-      progressionHistoryModel,
       fileStorage,
       this.access,
       this.audit,
@@ -196,24 +162,20 @@ export class ProgramCyclesService {
       cycleModel,
       programModel,
       applicationModel,
-      applicationAchievementModel,
       studentAchievementModel,
-      achievementFileModel,
       fileModel,
-      criterionModel,
+      ruleSetVersionModel,
       authUserModel,
       applicationLookups,
       this.access,
       this.audit,
     );
     this.proposalRead = new CycleProposalRead(
-      connection,
       cycleModel,
       programModel,
       facultyModel,
       applicationModel,
       authUserModel,
-      applicationAchievementModel,
       enrollmentModel,
       this.access,
     );

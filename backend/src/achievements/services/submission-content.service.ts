@@ -8,25 +8,19 @@ import { isDuplicateKeyError } from '../lib/achievement-utils';
 import { fingerprintOfPreviousLink, submissionLineKey } from '../lib/resubmission-diff';
 import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
-import {
   type ApplicationSubmissionDocument,
   ApplicationSubmissionEntity,
 } from '../schemas/application-submission.schema';
 import type { SubmissionLine } from './submission-lines.service';
 
 /**
- * Persist bản nộp trong transaction: snapshot revision bất biến, thay dòng
- * nộp (giữ ID dòng không đổi) và dual-write attachedAchievements. Được
+ * Persist bản nộp trong transaction: snapshot revision bất biến và thay dòng
+ * nộp nhúng trên `attachedAchievements` (giữ ID dòng không đổi). Được
  * ApplicationSubmitService gọi.
  */
 @Injectable()
 export class SubmissionContentService {
   constructor(
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
     @InjectModel(ApplicationSubmissionEntity.name)
@@ -118,49 +112,45 @@ export class SubmissionContentService {
       session,
       submissionLines,
     } = input;
-    await this.applicationAchievementModel.deleteMany(
-      { applicationId: lockedApplication._id },
-      { session },
-    );
-    const nextRows = submissionLines.map((line) => {
+    const attachedRows = submissionLines.map((line) => {
       const key = submissionLineKey(line.criterionCode, line.sourceAchievementId);
       const previous = previousByKey.get(key);
+      const createdAt = previous?.createdAt instanceof Date ? previous.createdAt : new Date();
       const resetForReview = !previous || changedKeys.has(key) || explicitKeys.has(key);
       if (!previous) {
         return {
           _id: uuidv7(),
-          applicationId: lockedApplication._id,
           sourceAchievementId: line.sourceAchievementId,
           criterionCode: line.criterionCode,
           achievementSnapshot: line.achievementSnapshot,
           contentFingerprint: line.contentFingerprint,
-          reviewStatus: 'PENDING',
+          reviewStatus: 'PENDING' as const,
           reviewerComment: null,
           isResubmitted: lockedAlreadySubmitted,
           lastChangedSubmissionRevision: lockedAlreadySubmitted ? nextRevision : null,
           reviewedSubmissionRevision: null,
+          createdAt,
         };
       }
       if (resetForReview) {
         return {
           _id: previous._id,
-          applicationId: lockedApplication._id,
           sourceAchievementId: line.sourceAchievementId,
           criterionCode: line.criterionCode,
           achievementSnapshot: line.achievementSnapshot,
           contentFingerprint: line.contentFingerprint,
-          reviewStatus: 'PENDING',
+          reviewStatus: 'PENDING' as const,
           reviewerComment: null,
           isResubmitted: lockedAlreadySubmitted ? true : (previous as any).isResubmitted === true,
           lastChangedSubmissionRevision: lockedAlreadySubmitted
             ? nextRevision
             : ((previous as any).lastChangedSubmissionRevision ?? null),
           reviewedSubmissionRevision: null,
+          createdAt,
         };
       }
       return {
         _id: previous._id,
-        applicationId: lockedApplication._id,
         sourceAchievementId: line.sourceAchievementId,
         criterionCode: line.criterionCode,
         achievementSnapshot: line.achievementSnapshot,
@@ -173,38 +163,13 @@ export class SubmissionContentService {
           previous.reviewStatus !== 'PENDING'
             ? ((previous as any).reviewedSubmissionRevision ?? currentRevision)
             : ((previous as any).reviewedSubmissionRevision ?? null),
+        createdAt,
       };
     });
-    if (nextRows.length) {
-      await this.applicationAchievementModel.insertMany(nextRows, { session });
-    }
-    // Dual-write biểu diễn nhúng (dev): đồng bộ attachedAchievements để
-    // các đường đọc migrated thấy đúng bản vừa nộp; backfill luôn cho hồ
-    // sơ chưa migrate để hai biểu diễn hội tụ (nội dung đồng nhất).
-    {
-      const attachedRows = nextRows.map((row) => {
-        const { applicationId: _applicationId, ...rest } = row as Record<string, unknown>;
-        const key = submissionLineKey(
-          String((rest as any).criterionCode),
-          String((rest as any).sourceAchievementId),
-        );
-        const previous = previousByKey.get(key) as { createdAt?: unknown } | undefined;
-        return {
-          ...rest,
-          createdAt: previous?.createdAt instanceof Date ? previous.createdAt : new Date(),
-        };
-      });
-      await this.applicationModel.updateOne(
-        { _id: lockedApplication._id },
-        {
-          $set: {
-            attachedAchievements: attachedRows,
-            attachedAchievementsMigratedAt:
-              (lockedApplication as any).attachedAchievementsMigratedAt ?? new Date(),
-          },
-        },
-        { session },
-      );
-    }
+    await this.applicationModel.updateOne(
+      { _id: lockedApplication._id },
+      { $set: { attachedAchievements: attachedRows } },
+      { session },
+    );
   }
 }

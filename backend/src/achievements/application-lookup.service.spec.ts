@@ -30,9 +30,9 @@ describe('ApplicationLookupService', () => {
       mocks.applicationModel as never,
       mocks.programModel as never,
       mocks.programEnrollmentModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
       mocks.connection as never,
-      mocks.studentModel as never,
+      mocks.authUserModel as never,
     );
   });
 

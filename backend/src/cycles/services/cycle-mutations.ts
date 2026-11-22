@@ -9,11 +9,9 @@ import type { Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
-import type { ApplicationAchievementDocument } from '../../achievements/schemas/application-achievement.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AchievementFileStorageService } from '../../achievements/services/achievement-file-storage.service';
 import type { AuthUser } from '../../auth/auth.types';
-import type { EnrollmentProgressionHistoryDocument } from '../../enrollments/schemas/enrollment-progression-history.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
@@ -36,9 +34,7 @@ export class CycleMutations {
     private readonly cycleModel: Model<EvaluationCycleDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
-    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
     private readonly fileStorage: AchievementFileStorageService,
     private readonly access: CycleAccess,
     private readonly audit: CycleAudit,
@@ -382,8 +378,8 @@ export class CycleMutations {
 
         const [enrollmentCount, progressionCount] = await Promise.all([
           this.enrollmentModel.countDocuments({ entryCycleId: cycleId }).session(session).exec(),
-          this.progressionHistoryModel
-            .countDocuments({ evaluationCycleId: cycleId })
+          this.enrollmentModel
+            .countDocuments({ 'progressionHistory.evaluationCycleId': cycleId })
             .session(session)
             .exec(),
         ]);
@@ -409,15 +405,15 @@ export class CycleMutations {
             status: currentCycle.status,
           });
         }
-        const applicationIds = applications.map((application) => application._id);
         paperFormFileIds = applications.flatMap((application) =>
           application.paperFormFileId ? [application.paperFormFileId] : [],
         );
-        await this.applicationAchievementModel.deleteMany(
-          { applicationId: { $in: applicationIds } },
+        await this.applicationModel.deleteMany({ evaluationCycleId: cycleId }, { session });
+        await this.enrollmentModel.updateMany(
+          { 'progressionHistory.evaluationCycleId': cycleId },
+          { $pull: { progressionHistory: { evaluationCycleId: cycleId } } },
           { session },
         );
-        await this.applicationModel.deleteMany({ evaluationCycleId: cycleId }, { session });
         await this.cycleModel.findByIdAndDelete(cycleId, { session });
         await this.audit.createAudit(
           user,

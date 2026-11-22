@@ -15,7 +15,6 @@ export interface AuthUser {
   avatarUrl?: string | null;
   createdAt: string | null;
   email: string;
-  directPermissions?: string[];
   permissionGrants?: string[];
   permissionRevocations?: string[];
   facultyCodes: string[];

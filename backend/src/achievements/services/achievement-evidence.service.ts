@@ -26,23 +26,17 @@ import {
   extensionForMime,
   mapEvidence,
 } from '../lib/achievement-utils';
-import {
-  type AchievementFileDocument,
-  AchievementFileEntity,
-} from '../schemas/achievement-file.schema';
 import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../schemas/program-cycle.schema';
 import {
+  getActiveAchievementFiles,
   type StudentAchievementDocument,
   StudentAchievementEntity,
+  type StudentAchievementFile,
 } from '../schemas/student-achievement.schema';
 import { AchievementEditPolicyService } from './achievement-edit-policy.service';
 import { AchievementFileStorageService } from './achievement-file-storage.service';
@@ -65,12 +59,8 @@ export class AchievementEvidenceService {
     private readonly editPolicy: AchievementEditPolicyService,
     @InjectModel(FileEntity.name)
     private readonly fileModel: Model<FileDocument>,
-    @InjectModel(AchievementFileEntity.name)
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
     @InjectModel(StudentAchievementEntity.name)
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
     @InjectModel(EvaluationCycleEntity.name)
@@ -187,25 +177,30 @@ export class AchievementEvidenceService {
         }
       }
 
-      const existingLink = await this.achievementFileModel
-        .findOne({ achievementId, fileId: file!._id })
-        .lean()
-        .exec();
+      const currentFiles = (current as { files?: StudentAchievementFile[] }).files ?? [];
+      const existingLink = currentFiles.find((item) => item.fileId === file!._id);
       if (existingLink && !existingLink.deletedAt) {
         throw new ConflictException('Tệp minh chứng này đã được đính kèm vào thành tích.');
       }
       const session = await this.connection.startSession();
-      let link: AchievementFileDocument | undefined;
+      let link: StudentAchievementFile | undefined;
       try {
         await session.withTransaction(async () => {
           await this.studentAchievements.assertAchievementLinkedApplicationsWritable(
             achievementId,
             session,
           );
-          const activeLinks = await this.achievementFileModel
-            .find({ achievementId, deletedAt: null })
-            .select({ slot: 1 })
-            .session(session);
+          const freshAchievement = await this.studentAchievementModel
+            .findById(achievementId)
+            .select({ files: 1 })
+            .session(session)
+            .lean()
+            .exec();
+          const allEmbeddedFiles = freshAchievement?.files ?? currentFiles;
+          const activeLinks = getActiveAchievementFiles({ files: allEmbeddedFiles });
+          if (activeLinks.some((item) => item.fileId === file!._id)) {
+            throw new ConflictException('Tệp minh chứng này đã được đính kèm vào thành tích.');
+          }
           if (activeLinks.length >= 5) {
             throw new BadRequestException({
               code: 'EVIDENCE_LIMIT_EXCEEDED',
@@ -222,40 +217,52 @@ export class AchievementEvidenceService {
               message: 'Danh sách minh chứng vừa thay đổi. Vui lòng thử lại.',
             });
           }
-          if (existingLink) {
-            link =
-              (await this.achievementFileModel.findOneAndUpdate(
-                { _id: existingLink._id, deletedAt: { $ne: null } },
-                {
-                  $set: {
-                    deletedAt: null,
-                    documentType: documentType.trim(),
-                    slot,
-                    verificationStatus: 'PENDING',
-                  },
+          const deletedExisting = allEmbeddedFiles.find(
+            (item) => item.fileId === file!._id && item.deletedAt !== null,
+          );
+          if (deletedExisting) {
+            const restored: StudentAchievementFile = {
+              ...deletedExisting,
+              deletedAt: null,
+              documentType: documentType.trim(),
+              slot,
+              verificationStatus: 'PENDING',
+            };
+            await this.studentAchievementModel.updateOne(
+              { _id: achievementId, 'files._id': deletedExisting._id },
+              {
+                $set: {
+                  'files.$.deletedAt': null,
+                  'files.$.documentType': restored.documentType,
+                  'files.$.slot': slot,
+                  'files.$.verificationStatus': 'PENDING',
                 },
-                { returnDocument: 'after', session },
-              )) ?? undefined;
-          } else {
-            [link] = await this.achievementFileModel.create(
-              [
-                {
-                  _id: uuidv7(),
-                  achievementId,
-                  fileId: file!._id,
-                  documentType: documentType.trim(),
-                  slot,
-                  verificationStatus: 'PENDING',
-                },
-              ],
+              },
               { session },
             );
+            link = restored;
+          } else {
+            const createdLink: StudentAchievementFile = {
+              _id: uuidv7(),
+              fileId: file!._id,
+              documentType: documentType.trim(),
+              slot,
+              verificationStatus: 'PENDING',
+              deletedAt: null,
+              createdAt: new Date(),
+            };
+            await this.studentAchievementModel.updateOne(
+              { _id: achievementId },
+              { $push: { files: createdLink } },
+              { session },
+            );
+            link = createdLink;
           }
         });
       } finally {
         await session.endSession();
       }
-      return mapEvidence(link!.toObject(), file!);
+      return mapEvidence(link!, file!);
     } catch (error) {
       await this.fileStorage.safeUnlink(uploadedFile.path);
       throw error;
@@ -292,32 +299,42 @@ export class AchievementEvidenceService {
 
   async deleteEvidence(user: AuthUser, fileId: string, achievementId?: string): Promise<null> {
     assertStudent(user);
-    const links = await this.achievementFileModel
-      .find({ fileId, deletedAt: null, ...(achievementId ? { achievementId } : {}) })
+    const matchedAchievements = await this.studentAchievementModel
+      .find({
+        ...(achievementId ? { _id: achievementId } : {}),
+        files: { $elemMatch: { fileId, deletedAt: null } },
+      })
       .limit(2)
+      .lean()
       .exec();
-    if (links.length > 1) {
+    if (matchedAchievements.length > 1) {
       throw new ConflictException({
         code: 'ACHIEVEMENT_EVIDENCE_CONTEXT_REQUIRED',
         message: 'Tệp được sử dụng trong nhiều thành tích. Vui lòng chọn thành tích cần gỡ tệp.',
       });
     }
-    const [link] = links;
-    if (!link) {
+    const [targetAchievement] = matchedAchievements;
+    const link = targetAchievement
+      ? getActiveAchievementFiles(targetAchievement).find((item) => item.fileId === fileId)
+      : undefined;
+    if (!targetAchievement || !link) {
       throw new NotFoundException('Không tìm thấy tệp minh chứng.');
     }
-    await this.editPolicy.assertAchievementEditable(link.achievementId, user.id);
+    await this.editPolicy.assertAchievementEditable(targetAchievement._id, user.id);
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
         await this.applicationLocks.lockStudentSubmission(user.id, session);
         await this.studentAchievements.assertAchievementLinkedApplicationsWritable(
-          link.achievementId,
+          targetAchievement._id,
           session,
         );
-        await this.achievementFileModel.updateOne(
-          { _id: link._id, deletedAt: null },
-          { $set: { deletedAt: new Date() } },
+        await this.studentAchievementModel.updateOne(
+          {
+            _id: targetAchievement._id,
+            files: { $elemMatch: { _id: link._id, deletedAt: null } },
+          },
+          { $set: { 'files.$.deletedAt': new Date() } },
           { session },
         );
       });
@@ -333,17 +350,13 @@ export class AchievementEvidenceService {
   }
 
   async getEvidenceDownload(user: AuthUser, fileId: string): Promise<EvidenceDownload> {
-    const link = await this.achievementFileModel.findOne({ fileId, deletedAt: null }).lean().exec();
+    const achievement = await this.studentAchievementModel
+      .findOne({ files: { $elemMatch: { fileId, deletedAt: null } } })
+      .lean()
+      .exec();
     let authorized = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
-    if (link) {
-      const achievement = await this.studentAchievementModel
-        .findById(link.achievementId)
-        .lean()
-        .exec();
-      if (!achievement) {
-        throw new NotFoundException('Không tìm thấy thành tích của tệp minh chứng.');
-      }
+    if (achievement) {
       if (achievement.studentId === user.id) {
         authorized = true;
       }
@@ -356,36 +369,13 @@ export class AchievementEvidenceService {
             role === 'FACULTY_ADMINISTRATOR',
         )
       ) {
-        const [links, embeddedApps] = await Promise.all([
-          this.applicationAchievementModel
-            .find({
-              $or: [
-                { sourceAchievementId: achievement._id },
-                { 'achievementSnapshot.files.fileId': fileId },
-              ],
-            })
-            .select({ applicationId: 1 })
-            .lean()
-            .exec(),
-          this.applicationModel
-            .find({
-              $or: [
-                { 'attachedAchievements.sourceAchievementId': achievement._id },
-                { 'attachedAchievements.achievementSnapshot.files.fileId': fileId },
-              ],
-            })
-            .select({ _id: 1 })
-            .lean()
-            .exec(),
-        ]);
-        const matchedAppIds = [
-          ...new Set([
-            ...links.map((item) => item.applicationId),
-            ...embeddedApps.map((item) => String(item._id)),
-          ]),
-        ];
         const applications = await this.applicationModel
-          .find({ _id: { $in: matchedAppIds } })
+          .find({
+            $or: [
+              { 'attachedAchievements.sourceAchievementId': achievement._id },
+              { 'attachedAchievements.achievementSnapshot.files.fileId': fileId },
+            ],
+          })
           .select({ evaluationCycleId: 1 })
           .lean()
           .exec();

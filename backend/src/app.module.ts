@@ -14,6 +14,7 @@ import { CsrfGuard } from './auth/guards/csrf.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { ChatModule } from './chat/chat.module';
+import { ReferenceCacheModule } from './common/cache/reference-cache.module';
 import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { CyclesModule } from './cycles/cycles.module';
@@ -49,6 +50,7 @@ import { UsersModule } from './users/users.module';
       },
     ]),
     ScheduleModule.forRoot(),
+    ReferenceCacheModule,
     DatabaseModule,
     AcademicUnitsModule,
     AuthModule,

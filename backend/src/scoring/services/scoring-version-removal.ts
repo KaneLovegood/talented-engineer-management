@@ -5,8 +5,6 @@ import type { ApplicationDocument } from '../../achievements/schemas/application
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
-import type { ScoringRuleDocument } from '../schemas/scoring-rule.schema';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type { RuleSetVersionResponse } from '../scoring.types';
@@ -21,9 +19,7 @@ export class VersionRemoval {
   constructor(
     private readonly connection: Connection,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
-    private readonly ruleModel: Model<ScoringRuleDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
@@ -166,32 +162,12 @@ export class VersionRemoval {
           });
         }
 
-        const criteria = await this.criterionModel
-          .find({ scoringRuleSetVersionId: versionId })
-          .session(session)
-          .lean()
-          .exec();
-        const criterionIds = criteria.map((criterion) => criterion._id);
-
-        let deletedRuleCount = 0;
-        if (criterionIds.length) {
-          const deletedRules = await this.ruleModel.deleteMany(
-            { evaluationCriterionId: { $in: criterionIds } },
-            { session },
-          );
-          deletedRuleCount = deletedRules.deletedCount;
-          const deletedCriteria = await this.criterionModel.deleteMany(
-            { scoringRuleSetVersionId: versionId },
-            { session },
-          );
-          if (deletedCriteria.deletedCount !== criterionIds.length) {
-            throw new ConflictException({
-              statusCode: 409,
-              code: 'SCORING_VERSION_CONFLICT',
-              message: 'Dữ liệu phiên bản đã thay đổi trong lúc xóa.',
-            });
-          }
-        }
+        const embeddedCriteria = currentVersion.criteria ?? [];
+        const deletedCriterionCount = embeddedCriteria.length;
+        const deletedRuleCount = embeddedCriteria.reduce(
+          (sum, criterion) => sum + (criterion.rules?.length ?? 0),
+          0,
+        );
         const deletedVersion = await this.versionModel.deleteOne(
           {
             _id: versionId,
@@ -213,7 +189,7 @@ export class VersionRemoval {
           'ScoringRuleSetVersion',
           versionId,
           {
-            deletedCriterionCount: criterionIds.length,
+            deletedCriterionCount,
             deletedRuleCount,
             previousStatus: currentVersion.status,
           },

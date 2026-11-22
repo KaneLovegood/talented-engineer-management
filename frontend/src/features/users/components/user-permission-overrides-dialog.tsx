@@ -33,7 +33,7 @@ export function UserPermissionOverridesDialog({
   const roleQuery = useQuery(roleDetailQueryOptions(user.role));
   const [search, setSearch] = useState('');
   const [initialOverrides] = useState(() => ({
-    grants: new Set([...(user.permissionGrants ?? []), ...(user.directPermissions ?? [])]),
+    grants: new Set(user.permissionGrants ?? []),
     revocations: new Set(user.permissionRevocations ?? []),
   }));
   const [grants, setGrants] = useState(() => new Set(initialOverrides.grants));
@@ -57,7 +57,6 @@ export function UserPermissionOverridesDialog({
   const saveMutation = useMutation({
     mutationFn: () =>
       updateUser(user.id, {
-        directPermissions: [],
         permissionGrants: [...grants],
         permissionRevocations: [...revocations],
       }),

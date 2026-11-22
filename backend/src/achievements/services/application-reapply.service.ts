@@ -17,15 +17,7 @@ import {
   MAX_APPLICATION_ATTEMPTS_PER_CYCLE,
 } from '../application-workflow';
 import { assertStudent, isDuplicateKeyError } from '../lib/achievement-utils';
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-  isApplicationAchievementsMigrated,
-} from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import { ApplicationLockService } from './application-lock.service';
 import { ApplicationLookupService } from './application-lookup.service';
 import { ApplicationViewService } from './application-view.service';
@@ -40,8 +32,6 @@ export class ApplicationReapplyService {
   constructor(
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     private readonly connection: Connection,
     private readonly applicationLookups: ApplicationLookupService,
     private readonly applicationLocks: ApplicationLockService,
@@ -71,12 +61,6 @@ export class ApplicationReapplyService {
         if (deleted.deletedCount !== 1) {
           throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
         }
-        // Only the current draft and its own links go away; a rejected earlier
-        // attempt stays readable and becomes current again.
-        await this.applicationAchievementModel.deleteMany(
-          { applicationId: application._id },
-          { session },
-        );
       });
     } finally {
       await session.endSession();
@@ -163,24 +147,18 @@ export class ApplicationReapplyService {
         }
 
         const currentCodes = new Set(criteria.map((criterion) => criterion.code));
-        const sourceLinks = isApplicationAchievementsMigrated(source)
-          ? ((source.attachedAchievements ?? []) as any[])
-          : await this.applicationAchievementModel
-              .find({ applicationId: source._id })
-              .session(session)
-              .lean()
-              .exec();
-        const clonedLinks = sourceLinks
+        const sourceLinks = (source.attachedAchievements ?? []) as any[];
+        const attachedAchievements = sourceLinks
           .filter((link: any) => currentCodes.has(link.criterionCode))
           .map(({ _id, applicationId: _previousId, ...link }: any) => ({
             ...link,
             _id: uuidv7(),
-            applicationId,
             reviewStatus: 'PENDING' as const,
             reviewerComment: null,
             isResubmitted: false,
             lastChangedSubmissionRevision: null,
             reviewedSubmissionRevision: null,
+            createdAt: new Date(),
           }));
 
         await this.applicationModel.create(
@@ -206,19 +184,11 @@ export class ApplicationReapplyService {
               studyPlan: source.studyPlan ?? null,
               submissionMethod: source.submissionMethod ?? 'ONLINE',
               submittedAt: null,
-              attachedAchievements: clonedLinks.map(({ applicationId: _appId, ...item }: any) => ({
-                ...item,
-                createdAt: new Date(),
-              })),
-              attachedAchievementsMigratedAt: new Date(),
+              attachedAchievements,
             },
           ],
           { session },
         );
-
-        if (clonedLinks.length) {
-          await this.applicationAchievementModel.insertMany(clonedLinks, { session });
-        }
       });
     } catch (error) {
       // Two concurrent re-applications race on the unique attempt index; the loser

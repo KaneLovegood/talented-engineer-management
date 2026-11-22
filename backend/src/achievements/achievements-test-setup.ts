@@ -30,33 +30,27 @@ export interface AchievementsTestMocks {
   attributesValidator: any;
   editPolicy: any;
   authUserModel: any;
-  studentModel: any;
   facultyModel: any;
-  majorModel: any;
   auditModel: any;
   programModel: any;
   programEnrollmentModel: any;
   evaluationCycleModel: any;
-  criterionModel: any;
   ruleSetModel: any;
   ruleSetVersionModel: any;
   applicationModel: any;
-  applicationAchievementModel: any;
   applicationSubmissionModel: any;
   applicationTransitionModel: any;
-  studentSubmissionLockModel: any;
   studentAchievementModel: any;
-  achievementFileModel: any;
-  achievementHistoryModel: any;
   achievementTypeModel: any;
   fileModel: any;
 }
 
 export function createAchievementsMocks(): AchievementsTestMocks {
   const authUserModel = {
-    findOne: jest.fn(),
+    findOne: jest.fn().mockReturnValue(chain(null)),
     find: jest.fn().mockReturnValue(chain([])),
-    findById: jest.fn(),
+    findById: jest.fn().mockReturnValue(chain(null)),
+    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
   const evaluationCycleModel = {
     findById: jest.fn(),
@@ -71,11 +65,6 @@ export function createAchievementsMocks(): AchievementsTestMocks {
     updateOne: jest
       .fn()
       .mockReturnValue({ exec: jest.fn().mockResolvedValue({ matchedCount: 1 }) }),
-  };
-  const studentSubmissionLockModel = {
-    findOneAndUpdate: jest.fn().mockReturnValue({
-      exec: jest.fn().mockResolvedValue({ _id: 'student-1', revision: 1 }),
-    }),
   };
   const applicationSubmissionModel = {
     create: jest.fn().mockResolvedValue([]),
@@ -99,14 +88,6 @@ export function createAchievementsMocks(): AchievementsTestMocks {
     findOneAndUpdate: jest.fn().mockReturnValue(chain(null)),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
-  const applicationAchievementModel = {
-    countDocuments: jest.fn().mockResolvedValue(0),
-    deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
-    find: jest.fn().mockReturnValue(chain([])),
-    insertMany: jest.fn().mockResolvedValue([]),
-    updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
-    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
-  };
   const applicationTransitionModel = {
     create: jest.fn().mockResolvedValue([{ _id: 'transition-1' }]),
     findById: jest.fn().mockReturnValue({
@@ -121,15 +102,6 @@ export function createAchievementsMocks(): AchievementsTestMocks {
       exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     }),
   };
-  const achievementFileModel = {
-    countDocuments: jest.fn(),
-    exists: jest.fn().mockReturnValue({ session: jest.fn().mockResolvedValue(true) }),
-    find: jest.fn().mockReturnValue(chain([])),
-    findOne: jest.fn(),
-    deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
-    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
-    create: jest.fn().mockResolvedValue([]),
-  };
   const programModel = {
     findById: jest.fn(),
     find: jest.fn().mockReturnValue(chain([])),
@@ -138,9 +110,6 @@ export function createAchievementsMocks(): AchievementsTestMocks {
     findById: jest.fn(),
     findOne: jest.fn(),
     find: jest.fn().mockReturnValue(chain([])),
-  };
-  const majorModel = {
-    findOne: jest.fn(),
   };
   const fileModel = {
     find: jest.fn().mockReturnValue(chain([])),
@@ -158,9 +127,6 @@ export function createAchievementsMocks(): AchievementsTestMocks {
     countDocuments: jest.fn().mockResolvedValue(0),
     exists: jest.fn().mockResolvedValue(false),
   };
-  const achievementHistoryModel = {
-    create: jest.fn().mockResolvedValue([]),
-  };
   const achievementTypeModel = {
     findById: jest.fn(),
     findOne: jest.fn(),
@@ -170,21 +136,15 @@ export function createAchievementsMocks(): AchievementsTestMocks {
     exists: jest.fn().mockResolvedValue(false),
     bulkWrite: jest.fn().mockResolvedValue({}),
   };
-  const criterionModel = {
-    find: jest.fn().mockReturnValue(chain([])),
-    findById: jest.fn(),
-  };
   const ruleSetModel = {
     findById: jest.fn().mockReturnValue(chain(null)),
   };
   const ruleSetVersionModel = {
+    find: jest.fn().mockReturnValue(chain([])),
     findById: jest.fn().mockReturnValue(chain(null)),
   };
   const auditModel = {
     create: jest.fn().mockResolvedValue(undefined),
-  };
-  const studentModel = {
-    findOne: jest.fn(),
   };
 
   const configService = {
@@ -247,24 +207,17 @@ export function createAchievementsMocks(): AchievementsTestMocks {
     attributesValidator,
     editPolicy,
     authUserModel,
-    studentModel,
     facultyModel,
-    majorModel,
     auditModel,
     programModel,
     programEnrollmentModel,
     evaluationCycleModel,
-    criterionModel,
     ruleSetModel,
     ruleSetVersionModel,
     applicationModel,
-    applicationAchievementModel,
     applicationSubmissionModel,
     applicationTransitionModel,
-    studentSubmissionLockModel,
     studentAchievementModel,
-    achievementFileModel,
-    achievementHistoryModel,
     achievementTypeModel,
     fileModel,
   };

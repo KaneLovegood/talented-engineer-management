@@ -7,9 +7,10 @@ import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../../scoring/schemas/scoring-set-version.schema';
 import {
   allowedActionsForApplication,
   type ApplicationAllowedAction,
@@ -18,15 +19,7 @@ import {
   type AchievementTypeDocument,
   AchievementTypeEntity,
 } from '../schemas/achievement-type.schema';
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-  isApplicationAchievementsMigrated,
-} from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -47,14 +40,12 @@ export class ReviewerApplicationsService {
   constructor(
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     @InjectModel(AchievementTypeEntity.name)
     private readonly achievementTypeModel: Model<AchievementTypeDocument>,
     private readonly reviewerScope: ReviewerScopeService,
@@ -124,18 +115,17 @@ export class ReviewerApplicationsService {
     }
 
     const student = await this.authUserModel.findById(app.studentId).exec();
-    const achievements = isApplicationAchievementsMigrated(app)
-      ? ([...(app.attachedAchievements ?? [])] as any[])
-      : await this.applicationAchievementModel.find({ applicationId: id }).exec();
+    const achievements = [...(app.attachedAchievements ?? [])] as any[];
     const cycle =
       scopedCycle ?? (await this.evaluationCycleModel.findById(app.evaluationCycleId).exec());
     let criteria: any[] = [];
     if (cycle?.scoringRuleSetVersionId) {
-      criteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-        .sort({ code: 1 })
+      const version = await this.ruleSetVersionModel
+        .findById(cycle.scoringRuleSetVersionId)
+        .select({ criteria: 1 })
         .lean()
         .exec();
+      criteria = getVersionCriteria(version).sort((a, b) => a.code.localeCompare(b.code));
     }
     const achievementTypeIds = achievements
       .map((achievement) => (achievement.achievementSnapshot as any)?.achievementTypeId)

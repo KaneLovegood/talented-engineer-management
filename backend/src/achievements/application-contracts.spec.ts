@@ -1,29 +1,28 @@
 import { validateSync } from 'class-validator';
 
+import { AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { NOTIFICATION_TYPES } from '../notifications/notification.schema';
 import { ReviewAchievementDto } from './dto/review-achievement.dto';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 import { SubmitApplicationDto } from './dto/submit-application.dto';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
 import { ApplicationSubmissionSchema } from './schemas/application-submission.schema';
-import { StudentSubmissionLockSchema } from './schemas/student-submission-lock.schema';
 
 /**
  * Probe hợp đồng cho DTO/schema mới của luồng nộp lại (B5): validation runtime
  * cho revision payload, đăng ký schema, type thông báo nộp lại.
  */
 describe('application resubmission contracts', () => {
-  it('registers the submission snapshot and student lock schemas', () => {
+  it('registers the submission snapshot and user submission lock revision schemas', () => {
     expect(ApplicationSubmissionSchema.path('applicationId')).toBeDefined();
     expect(ApplicationSubmissionSchema.path('submissionRevision')).toBeDefined();
-    expect(StudentSubmissionLockSchema.path('_id')).toBeDefined();
+    expect(AuthUserSchema.path('submissionLockRevision')).toBeDefined();
   });
 
-  it('uses the default MongoDB index for student submission lock ids', () => {
-    const idPath = StudentSubmissionLockSchema.path('_id');
-    expect(idPath.instance).toBe('String');
-    expect(idPath.options.required).toBe(true);
-    expect(StudentSubmissionLockSchema.indexes()).toEqual([]);
+  it('stores submissionLockRevision as a numeric counter on AuthUserSchema', () => {
+    const lockPath = AuthUserSchema.path('submissionLockRevision');
+    expect(lockPath.instance).toBe('Number');
+    expect(lockPath.options.default).toBe(0);
   });
 
   it('accepts revision payloads on draft save and submit', () => {

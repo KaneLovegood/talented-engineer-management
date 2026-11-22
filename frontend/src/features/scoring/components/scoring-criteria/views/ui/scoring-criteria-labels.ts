@@ -18,6 +18,7 @@ export const TEMPLATE_KIND_LABELS: Record<string, string> = {
   ADMISSION: 'Xét tuyển',
   COMPLETION: 'Tốt nghiệp',
   PROMOTION: 'Sàng lọc',
+  SUPPLEMENTARY_RECRUITMENT: 'Tuyển bổ sung',
 };
 
 export function getRuleSetCardStatus(ruleSet: ScoringRuleSet): RuleSetCardStatus {

@@ -24,7 +24,6 @@ describe('ForgotPasswordService', () => {
   let mockConfigService: jest.Mocked<ConfigService>;
   let mockAuthSessionsRepo: jest.Mocked<AuthSessionsRepository>;
   let mockAuthUserModel: any;
-  let mockStudentModel: any;
 
   const mockUser = {
     _id: 'user-123',
@@ -34,6 +33,13 @@ describe('ForgotPasswordService', () => {
     passwordHash: 'old-hash',
     role: 'STUDENT',
     status: 'ACTIVE',
+    studentProfile: {
+      cohort: 'K16',
+      fullName: 'Nguyễn Văn A',
+      majorId: 'maj-se',
+      publishedFields: [],
+      studentCode: '20012345',
+    },
   };
 
   beforeEach(() => {
@@ -74,18 +80,11 @@ describe('ForgotPasswordService', () => {
       findOne: jest.fn(),
     };
 
-    mockStudentModel = {
-      findOne: jest.fn().mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
-      }),
-    };
-
     service = new ForgotPasswordService(
       mockStore,
       mockConfigService,
       mockAuthSessionsRepo,
       mockAuthUserModel,
-      mockStudentModel,
     );
   });
 
@@ -94,13 +93,6 @@ describe('ForgotPasswordService', () => {
       mockAuthUserModel.findOne.mockReturnValue({
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(mockUser),
-        }),
-      });
-      mockStudentModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          accountId: 'user-123',
-          fullName: 'Nguyễn Văn A',
-          studentCode: '20012345',
         }),
       });
 
@@ -122,9 +114,6 @@ describe('ForgotPasswordService', () => {
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(null),
         }),
-      });
-      mockStudentModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
       });
 
       const result = await service.verifyStudentAndSendOtp({
@@ -185,9 +174,6 @@ describe('ForgotPasswordService', () => {
           exec: jest.fn().mockResolvedValue(mockUser),
         }),
       });
-      mockStudentModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
-      });
 
       const result = await service.verifyStudentAndSendOtp({
         email: '20012345.a@student.iuh.edu.vn',
@@ -205,9 +191,6 @@ describe('ForgotPasswordService', () => {
         select: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(mockUser),
         }),
-      });
-      mockStudentModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
       });
       mockStore.reserveHourlyEmail.mockResolvedValue(false);
 

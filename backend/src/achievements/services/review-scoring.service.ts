@@ -4,22 +4,11 @@ import { Model } from 'mongoose';
 
 import { scoreCriterion } from '../../scoring/criterion-scoring';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
-import {
+  getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-  isApplicationAchievementsMigrated,
-} from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 
 export type CriterionScoreMode = 'PREVIEW' | 'FINAL';
 
@@ -33,12 +22,8 @@ export class ReviewScoringService {
   constructor(
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
   ) {}
 
   async calculateCriterionScores(
@@ -53,20 +38,22 @@ export class ReviewScoringService {
     },
   ): Promise<any[]> {
     let policy: 'LEGACY' | 'SUBMITTED_ONLY' | undefined = options?.policy;
-    if (!policy) {
-      const version =
-        versionId && typeof this.ruleSetVersionModel?.findById === 'function'
-          ? await this.ruleSetVersionModel.findById(versionId).lean().exec()
-          : null;
-      policy = ((version as any)?.scoringPolicy ?? 'LEGACY') as 'LEGACY' | 'SUBMITTED_ONLY';
-    }
-
     let criteria: any[] = options?.criteria ?? [];
-    if (!criteria.length) {
-      criteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: versionId })
-        .lean()
-        .exec();
+    if (
+      (!policy || !criteria.length) &&
+      versionId &&
+      typeof this.ruleSetVersionModel?.findById === 'function'
+    ) {
+      const version = await this.ruleSetVersionModel.findById(versionId).lean().exec();
+      if (!policy) {
+        policy = ((version as any)?.scoringPolicy ?? 'LEGACY') as 'LEGACY' | 'SUBMITTED_ONLY';
+      }
+      if (!criteria.length) {
+        criteria = getVersionCriteria(version);
+      }
+    }
+    if (!policy) {
+      policy = 'LEGACY';
     }
     if (!criteria.length) {
       return [];
@@ -83,27 +70,13 @@ export class ReviewScoringService {
       if (!app && typeof this.applicationModel?.findById === 'function') {
         const appQuery = this.applicationModel.findById(applicationId);
         app = appQuery?.select
-          ? await appQuery
-              .select({ attachedAchievements: 1, attachedAchievementsMigratedAt: 1 })
-              .lean()
-              .exec()
-          : null;
+          ? await appQuery.select({ attachedAchievements: 1 }).lean().exec()
+          : await appQuery?.exec?.();
       }
 
-      if (isApplicationAchievementsMigrated(app)) {
-        achievements = ((app?.attachedAchievements ?? []) as any[]).filter((achievement) =>
-          mode === 'FINAL' ? achievement.reviewStatus === 'APPROVED' : true,
-        );
-      } else {
-        achievements = await this.applicationAchievementModel
-          .find(
-            mode === 'FINAL'
-              ? { applicationId, reviewStatus: 'APPROVED' as const }
-              : { applicationId },
-          )
-          .lean()
-          .exec();
-      }
+      achievements = ((app?.attachedAchievements ?? []) as any[]).filter((achievement) =>
+        mode === 'FINAL' ? achievement.reviewStatus === 'APPROVED' : true,
+      );
     }
 
     const targetCriteria =

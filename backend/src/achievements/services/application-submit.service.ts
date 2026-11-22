@@ -37,12 +37,7 @@ import {
   type ApplicationDocument,
   ApplicationEntity,
   type ApplicationStatus,
-  isApplicationAchievementsMigrated,
 } from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -66,8 +61,6 @@ export class ApplicationSubmitService {
   constructor(
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
@@ -246,13 +239,7 @@ export class ApplicationSubmitService {
             message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại hồ sơ.',
           });
         }
-        const currentLinks = isApplicationAchievementsMigrated(lockedApplication)
-          ? ((lockedApplication.attachedAchievements ?? []) as any[])
-          : await this.applicationAchievementModel
-              .find({ applicationId: lockedApplication._id })
-              .session(session)
-              .lean()
-              .exec();
+        const currentLinks = (lockedApplication.attachedAchievements ?? []) as any[];
 
         // Nội dung nộp trong transaction: bản nháp đã khóa, hoặc bản đã nộp
         // hiện hành khi không còn nháp tách biệt (client cũ).

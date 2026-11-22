@@ -51,8 +51,7 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
       mocks.evaluationCycleModel as never,
       mocks.applicationModel as never,
       mocks.programModel as never,
-      mocks.applicationAchievementModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
     );
     const listQuery = new ReviewerListQueryService(
       mocks.authUserModel as never,
@@ -64,15 +63,12 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
       mocks.evaluationCycleModel as never,
       mocks.programModel as never,
       mocks.facultyModel as never,
-      mocks.applicationAchievementModel as never,
       mocks.programEnrollmentModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
     );
     const scoring = new ReviewScoringService(
       mocks.ruleSetVersionModel as never,
-      mocks.criterionModel as never,
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
     );
     const transitions = new ApplicationTransitionHistoryService(
       mocks.applicationTransitionModel as never,
@@ -80,10 +76,9 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
     );
     service = new ReviewerApplicationsService(
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
       mocks.evaluationCycleModel as never,
       mocks.authUserModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
       mocks.achievementTypeModel as never,
       scope,
       listQuery,
@@ -164,9 +159,6 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
       mocks.facultyModel.find = jest.fn().mockReturnValue({
         lean: () => ({ exec: () => Promise.resolve([]) }),
       });
-      mocks.applicationAchievementModel.find = jest.fn().mockReturnValue({
-        lean: () => ({ exec: () => Promise.resolve([]) }),
-      });
       return captured;
     };
 
@@ -190,10 +182,7 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
       },
     };
 
-    const mockCriterionModels = (links: any[]) => {
-      mocks.applicationAchievementModel.find = jest.fn().mockReturnValue({
-        lean: () => ({ exec: () => Promise.resolve(links) }),
-      });
+    const mockCriterionModels = () => {
       const versionCycle = {
         _id: 'cycle-1',
         programId: 'program-1',
@@ -205,8 +194,22 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           lean: () => ({ exec: () => Promise.resolve([versionCycle]) }),
         }),
       });
-      mocks.criterionModel.find = jest.fn().mockReturnValue({
-        lean: () => ({ exec: () => Promise.resolve([gpaCriterion]) }),
+      mocks.ruleSetVersionModel.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve([{ _id: 'version-1', criteria: [gpaCriterion] }]),
+          }),
+        }),
+        lean: () => ({
+          exec: () => Promise.resolve([{ _id: 'version-1', criteria: [gpaCriterion] }]),
+        }),
+      });
+      mocks.ruleSetVersionModel.findById = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: () => ({
+            exec: () => Promise.resolve({ _id: 'version-1', criteria: [gpaCriterion] }),
+          }),
+        }),
       });
       mocks.programEnrollmentModel.find = jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
@@ -223,6 +226,14 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           evaluationCycleId: 'cycle-1',
           submittedAt: new Date('2026-01-01T00:00:00.000Z'),
           scoreBreakdown: [],
+          attachedAchievements: [
+            {
+              criterionCode: 'GPA',
+              reviewStatus: 'APPROVED',
+              achievementSnapshot: { attributes: { GPA: 3.2 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ],
         },
         {
           _id: 'app-2',
@@ -230,6 +241,7 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           evaluationCycleId: 'cycle-1',
           submittedAt: new Date('2026-01-01T00:00:00.000Z'),
           scoreBreakdown: [],
+          attachedAchievements: [],
         },
       ];
       const captured = mockListModels({
@@ -237,15 +249,7 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
         docs: [makeApp('app-1', { studentId: 'student-1' })],
         total: 1,
       });
-      mockCriterionModels([
-        {
-          applicationId: 'app-1',
-          criterionCode: 'GPA',
-          reviewStatus: 'APPROVED',
-          achievementSnapshot: { attributes: { GPA: 3.2 } },
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-      ]);
+      mockCriterionModels();
 
       const result = (await service.listApplicationsForReviewer(systemAdmin, {
         criterionCode: 'gpa',
@@ -254,10 +258,6 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
         limit: 20,
       })) as any;
 
-      expect(mocks.applicationAchievementModel.find).toHaveBeenCalledWith({
-        applicationId: { $in: ['app-1', 'app-2'] },
-        criterionCode: 'GPA',
-      });
       expect(captured.filter._id).toEqual({ $in: ['app-1'] });
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
@@ -280,7 +280,7 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
       applicationModel.countDocuments = jest
         .fn()
         .mockReturnValue({ exec: () => Promise.resolve(0) });
-      mockCriterionModels([]);
+      mockCriterionModels();
 
       const result = (await service.listApplicationsForReviewer(systemAdmin, {
         criterionCode: 'GPA',
@@ -302,6 +302,14 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           evaluationCycleId: 'cycle-1',
           submittedAt: new Date('2026-01-01T00:00:00.000Z'),
           scoreBreakdown: [],
+          attachedAchievements: [
+            {
+              criterionCode: 'GPA',
+              reviewStatus: 'PENDING',
+              achievementSnapshot: { attributes: { GPA: 3.2 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ],
         },
         {
           _id: 'app-2',
@@ -309,6 +317,14 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           evaluationCycleId: 'cycle-1',
           submittedAt: new Date('2026-01-01T00:00:00.000Z'),
           scoreBreakdown: [],
+          attachedAchievements: [
+            {
+              criterionCode: 'GPA',
+              reviewStatus: 'PENDING',
+              achievementSnapshot: { attributes: { GPA: 3.4 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ],
         },
       ];
       mockListModels({
@@ -318,22 +334,7 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           makeApp('app-1', { studentId: 'student-1' }),
         ],
       });
-      mockCriterionModels([
-        {
-          applicationId: 'app-1',
-          criterionCode: 'GPA',
-          reviewStatus: 'PENDING',
-          achievementSnapshot: { attributes: { GPA: 3.2 } },
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-        {
-          applicationId: 'app-2',
-          criterionCode: 'GPA',
-          reviewStatus: 'PENDING',
-          achievementSnapshot: { attributes: { GPA: 3.4 } },
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-      ]);
+      mockCriterionModels();
 
       const result = (await service.listApplicationsForReviewer(systemAdmin, {
         criterionCode: 'GPA',
@@ -356,6 +357,14 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           evaluationCycleId: 'cycle-1',
           submittedAt: new Date('2026-01-01T00:00:00.000Z'),
           scoreBreakdown: [{ criterionCode: 'GPA', isAutoScored: false, score: 9.5 }],
+          attachedAchievements: [
+            {
+              criterionCode: 'GPA',
+              reviewStatus: 'APPROVED',
+              achievementSnapshot: { attributes: { GPA: 3.2 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ],
         },
         {
           _id: 'app-2',
@@ -363,6 +372,14 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           evaluationCycleId: 'cycle-1',
           submittedAt: new Date('2026-01-01T00:00:00.000Z'),
           scoreBreakdown: [],
+          attachedAchievements: [
+            {
+              criterionCode: 'GPA',
+              reviewStatus: 'APPROVED',
+              achievementSnapshot: { attributes: { GPA: 3.4 } },
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ],
         },
       ];
       mockListModels({
@@ -372,22 +389,7 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
           makeApp('app-2', { studentId: 'student-2' }),
         ],
       });
-      mockCriterionModels([
-        {
-          applicationId: 'app-1',
-          criterionCode: 'GPA',
-          reviewStatus: 'APPROVED',
-          achievementSnapshot: { attributes: { GPA: 3.2 } },
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-        {
-          applicationId: 'app-2',
-          criterionCode: 'GPA',
-          reviewStatus: 'APPROVED',
-          achievementSnapshot: { attributes: { GPA: 3.4 } },
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-      ]);
+      mockCriterionModels();
 
       const result = (await service.listApplicationsForReviewer(systemAdmin, {
         criterionCode: 'GPA',
@@ -403,10 +405,6 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
 
     it('ignores an invalid criterion code and falls back to submittedAt sort', async () => {
       const captured = mockListModels({ docs: [makeApp('app-1')], total: 1 });
-      const linksFind = jest.fn().mockReturnValue({
-        lean: () => ({ exec: () => Promise.resolve([]) }),
-      });
-      mocks.applicationAchievementModel.find = linksFind;
 
       const result = (await service.listApplicationsForReviewer(systemAdmin, {
         criterionCode: 'GPA!!!',
@@ -416,11 +414,6 @@ describe('ReviewerApplicationsService criterion filter/sort', () => {
         sortBy: 'criterionScore',
       })) as any;
 
-      // Không có query resolve tiêu chí nào (filter chứa criterionCode);
-      // query links còn lại (nếu có) chỉ là enrichment theo applicationId.
-      expect(
-        linksFind.mock.calls.every(([calledFilter]) => !('criterionCode' in calledFilter)),
-      ).toBe(true);
       expect(captured.sort).toEqual({ submittedAt: -1, _id: -1 });
       expect(result.items).toHaveLength(1);
     });

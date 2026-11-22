@@ -1,6 +1,5 @@
 import type { AchievementsService } from './achievements.service';
 import { createFacadeHarness } from './achievements-facade-test-setup';
-import { isApplicationAchievementsMigrated } from './schemas/application.schema';
 
 jest.mock('uuid', () => ({ v7: () => 'test-uuid-v7' }));
 jest.mock('@nestjs/mongoose', () => ({
@@ -25,33 +24,8 @@ describe('AchievementsService - attached snapshot maintenance', () => {
     jest.restoreAllMocks();
   });
 
-  describe('Stage 2 — Application Attached Achievements Snapshot Optimization', () => {
-    it('isApplicationAchievementsMigrated correctly distinguishes migrated from legacy applications', () => {
-      expect(isApplicationAchievementsMigrated(null)).toBe(false);
-      expect(isApplicationAchievementsMigrated(undefined)).toBe(false);
-      expect(isApplicationAchievementsMigrated({})).toBe(false);
-      expect(
-        isApplicationAchievementsMigrated({
-          attachedAchievements: [],
-          attachedAchievementsMigratedAt: null,
-        }),
-      ).toBe(false);
-      // Legitimate empty attached achievements on migrated app
-      expect(
-        isApplicationAchievementsMigrated({
-          attachedAchievements: [],
-          attachedAchievementsMigratedAt: new Date(),
-        }),
-      ).toBe(true);
-      expect(
-        isApplicationAchievementsMigrated({
-          attachedAchievements: [{ _id: '1', sourceAchievementId: 'ach-1', criterionCode: 'C1' }],
-          attachedAchievementsMigratedAt: new Date(),
-        }),
-      ).toBe(true);
-    });
-
-    it('replaceApplicationSelections populates attachedAchievements, preserves IDs on updates, and dual-writes', async () => {
+  describe('Application Attached Achievements Snapshot', () => {
+    it('replaceApplicationSelections populates attachedAchievements and preserves IDs and createdAt on updates', async () => {
       const existingAttached = [
         {
           _id: 'existing-row-1',
@@ -67,7 +41,6 @@ describe('AchievementsService - attached snapshot maintenance', () => {
       const applicationDoc = {
         _id: 'app-1',
         attachedAchievements: existingAttached,
-        attachedAchievementsMigratedAt: new Date('2026-01-01T00:00:00Z'),
       };
 
       const updatedApplicationModel: Record<string, any> = {};
@@ -87,19 +60,6 @@ describe('AchievementsService - attached snapshot maintenance', () => {
         }),
       };
 
-      let insertedRows: any[] = [];
-      let deletedAppId: string | null = null;
-      const mockAppAchievementModel = {
-        deleteMany: jest.fn().mockImplementation((filter) => {
-          deletedAppId = filter.applicationId;
-          return Promise.resolve({ deletedCount: 1 });
-        }),
-        insertMany: jest.fn().mockImplementation((rows) => {
-          insertedRows = rows;
-          return Promise.resolve(rows);
-        }),
-      };
-
       const mockStudentAchModel = {
         findOne: jest.fn().mockImplementation((filter) => ({
           session: jest.fn().mockReturnValue({
@@ -111,20 +71,11 @@ describe('AchievementsService - attached snapshot maintenance', () => {
                 attributes: {},
                 achievementTypeId: 'type-1',
                 status: 'ACTIVE',
+                files: [],
               }),
             }),
           }),
         })),
-      };
-
-      const mockAchFileModel = {
-        find: jest.fn().mockReturnValue({
-          session: jest.fn().mockReturnValue({
-            lean: jest.fn().mockReturnValue({
-              exec: jest.fn().mockResolvedValue([]),
-            }),
-          }),
-        }),
       };
 
       const mockFileModel = {
@@ -138,9 +89,7 @@ describe('AchievementsService - attached snapshot maintenance', () => {
       };
 
       (service as any).applicationModel = mockAppModel;
-      (service as any).applicationAchievementModel = mockAppAchievementModel;
       (service as any).studentAchievementModel = mockStudentAchModel;
-      (service as any).achievementFileModel = mockAchFileModel;
       (service as any).fileModel = mockFileModel;
 
       const profile = [
@@ -164,14 +113,6 @@ describe('AchievementsService - attached snapshot maintenance', () => {
         mockSession,
       );
 
-      // Verify dual-write to application_achievements
-      expect(deletedAppId).toBe('app-1');
-      expect(insertedRows).toHaveLength(2);
-      expect(insertedRows[0]._id).toBe('existing-row-1'); // ID preserved
-      expect(insertedRows[0].criterionCode).toBe('ENG');
-      expect(insertedRows[1].criterionCode).toBe('MATH');
-      expect(insertedRows[1]._id).toBeDefined();
-
       // Verify embedded update on applicationModel
       expect(updatedApplicationModel['app-1']).toBeDefined();
       expect(updatedApplicationModel['app-1'].attachedAchievements).toHaveLength(2);
@@ -180,10 +121,10 @@ describe('AchievementsService - attached snapshot maintenance', () => {
         existingAttached[0].createdAt,
       );
       expect(updatedApplicationModel['app-1'].attachedAchievements[1].criterionCode).toBe('MATH');
-      expect(updatedApplicationModel['app-1'].attachedAchievementsMigratedAt).toBeInstanceOf(Date);
+      expect(updatedApplicationModel['app-1'].attachedAchievements[1]._id).toBeDefined();
     });
 
-    it('mapApplication reads embedded attachedAchievements directly when application is migrated', async () => {
+    it('mapApplication reads embedded attachedAchievements directly and sorts by criterionCode and createdAt', async () => {
       const mockCycle = {
         _id: 'cycle-1',
         name: 'Đợt KSTN 2026',
@@ -199,105 +140,56 @@ describe('AchievementsService - attached snapshot maintenance', () => {
           exec: jest.fn().mockResolvedValue({ _id: 'prog-1', name: 'CNTT KSTN', facultyId: null }),
         }),
       };
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue({
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue({
+          select: jest.fn().mockReturnThis(),
           lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue([]),
+            exec: jest.fn().mockResolvedValue({ criteria: [] }),
           }),
         }),
       };
 
-      const legacyFindSpy = jest.fn();
-      (service as any).applicationAchievementModel = {
-        find: legacyFindSpy,
-      };
-
-      const migratedApp = {
-        _id: 'app-migrated',
+      const appDoc = {
+        _id: 'app-1',
         studentId: 'student-1',
         evaluationCycleId: 'cycle-1',
         status: 'DRAFT',
         attachedAchievements: [
           {
-            _id: 'att-1',
-            sourceAchievementId: 'ach-1',
+            _id: 'att-math',
+            sourceAchievementId: 'ach-math',
+            criterionCode: 'MATH',
+            achievementSnapshot: { title: 'Olympiad' },
+            reviewStatus: 'PENDING',
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+          },
+          {
+            _id: 'att-eng-2',
+            sourceAchievementId: 'ach-eng-2',
+            criterionCode: 'ENG',
+            achievementSnapshot: { title: 'IELTS 8.5' },
+            reviewStatus: 'PENDING',
+            createdAt: new Date('2026-01-03T00:00:00Z'),
+          },
+          {
+            _id: 'att-eng-1',
+            sourceAchievementId: 'ach-eng-1',
             criterionCode: 'ENG',
             achievementSnapshot: { title: 'IELTS 8.0' },
             reviewStatus: 'PENDING',
-            createdAt: new Date(),
+            createdAt: new Date('2026-01-02T00:00:00Z'),
           },
         ],
-        attachedAchievementsMigratedAt: new Date(),
       };
 
-      const res = await (service as any).mapApplication(migratedApp);
-      expect(legacyFindSpy).not.toHaveBeenCalled();
+      const res = await (service as any).mapApplication(appDoc);
       expect(res.selections).toBeDefined();
-      expect(res.selections).toHaveLength(1);
-      expect(res.selections[0].criterionCode).toBe('ENG');
-      expect(res.selections[0].items[0].sourceAchievementId).toBe('ach-1');
-    });
-
-    it('mapApplication falls back to applicationAchievementModel for unmigrated applications', async () => {
-      const mockCycle = {
-        _id: 'cycle-1',
-        name: 'Đợt KSTN 2026',
-        programId: 'prog-1',
-      };
-      (service as any).evaluationCycleModel = {
-        findById: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(mockCycle),
-        }),
-      };
-      (service as any).programModel = {
-        findById: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ _id: 'prog-1', name: 'CNTT KSTN', facultyId: null }),
-        }),
-      };
-      (service as any).criterionModel = {
-        find: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue([]),
-          }),
-        }),
-      };
-
-      const legacyItems = [
-        {
-          _id: 'leg-1',
-          applicationId: 'app-legacy',
-          sourceAchievementId: 'ach-legacy',
-          criterionCode: 'LEGACY_CRIT',
-          achievementSnapshot: { title: 'Legacy Paper' },
-          reviewStatus: 'PENDING',
-          createdAt: new Date(),
-        },
-      ];
-
-      (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue({
-          sort: jest.fn().mockReturnValue({
-            lean: jest.fn().mockReturnValue({
-              exec: jest.fn().mockResolvedValue(legacyItems),
-            }),
-          }),
-        }),
-      };
-
-      const legacyApp = {
-        _id: 'app-legacy',
-        studentId: 'student-2',
-        evaluationCycleId: 'cycle-1',
-        status: 'DRAFT',
-      };
-
-      const res = await (service as any).mapApplication(legacyApp);
-      expect((service as any).applicationAchievementModel.find).toHaveBeenCalledWith({
-        applicationId: 'app-legacy',
-      });
-      expect(res.selections).toHaveLength(1);
-      expect(res.selections[0].criterionCode).toBe('LEGACY_CRIT');
-      expect(res.selections[0].items[0].sourceAchievementId).toBe('ach-legacy');
+      expect(res.selections.map((s: any) => s.criterionCode)).toEqual(['ENG', 'MATH']);
+      expect(res.selections[0].items.map((i: any) => i.sourceAchievementId)).toEqual([
+        'ach-eng-1',
+        'ach-eng-2',
+      ]);
+      expect(res.selections[1].items[0].sourceAchievementId).toBe('ach-math');
     });
   });
 });

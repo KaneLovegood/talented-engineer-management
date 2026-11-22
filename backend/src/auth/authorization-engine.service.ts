@@ -1,23 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
-import { MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
+import {
+  REFERENCE_CACHE_KEYS,
+  ReferenceCacheService,
+} from '../common/cache/reference-cache.service';
+import {
+  type FacultyDocument,
+  FacultyEntity,
+  flattenFacultyMajors,
+  type MajorRecord,
+} from '../programs/schemas/faculty.schema';
 import { ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import type { AuthUser } from './auth.types';
-import {
-  calculateEffectivePermissions,
-  ROLE_BASE_PERMISSIONS,
-  ROLE_DEFAULT_SCOPES,
-  UserScopeAssignment,
-} from './rbac.types';
-import { DelegationDocument, DelegationEntity } from './schemas/delegation.schema';
-import { isRolePermissionsMigrated, RoleDocument, RoleEntity } from './schemas/role.schema';
-import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
-import {
-  UserRoleAssignmentDocument,
-  UserRoleAssignmentEntity,
-} from './schemas/user-role-assignment.schema';
+import { ROLE_BASE_PERMISSIONS, ROLE_DEFAULT_SCOPES, UserScopeAssignment } from './rbac.types';
+import { RoleDocument, RoleEntity } from './schemas/role.schema';
 
 export interface ResourceContext {
   facultyCode?: string;
@@ -58,19 +56,49 @@ export class AuthorizationEngineService {
   private readonly logger = new Logger(AuthorizationEngineService.name);
 
   constructor(
-    @InjectModel(DelegationEntity.name)
-    private readonly delegationModel: Model<DelegationDocument>,
-    @InjectModel(UserRoleAssignmentEntity.name)
-    private readonly roleAssignmentModel: Model<UserRoleAssignmentDocument>,
-    @InjectModel(RolePermissionEntity.name)
-    private readonly rolePermissionModel: Model<RolePermissionDocument>,
     @InjectModel(RoleEntity.name)
     private readonly roleModel: Model<RoleDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
+    @InjectModel(FacultyEntity.name)
+    private readonly facultyModel: Model<FacultyDocument>,
+    @Optional()
+    private readonly referenceCache?: ReferenceCacheService,
   ) {}
+
+  private async findMajorByCode(majorCode: string): Promise<MajorRecord | null> {
+    const normalized = majorCode.toUpperCase();
+    if (this.referenceCache) {
+      const faculties = await this.referenceCache.getOrSet(REFERENCE_CACHE_KEYS.FACULTIES_ALL, () =>
+        this.facultyModel.find().sort({ code: 1 }).lean().exec(),
+      );
+      return (
+        flattenFacultyMajors(faculties).find((m) => m.code.toUpperCase() === normalized) ?? null
+      );
+    }
+    const faculty = await this.facultyModel.findOne({ 'majors.code': normalized }).lean().exec();
+    if (!faculty) {
+      return null;
+    }
+    return flattenFacultyMajors([faculty]).find((m) => m.code.toUpperCase() === normalized) ?? null;
+  }
+
+  private async loadRolesByCodes(codes: string[]): Promise<any[]> {
+    if (codes.length === 0) {
+      return [];
+    }
+    if (this.referenceCache) {
+      const allRoles = await this.referenceCache.getOrSet(REFERENCE_CACHE_KEYS.ROLES_ALL, () =>
+        this.roleModel.find().lean().exec(),
+      );
+      const codeSet = new Set(codes);
+      return allRoles.filter((role) => codeSet.has(role.code));
+    }
+    return this.roleModel
+      .find({ code: { $in: codes } })
+      .lean()
+      .exec();
+  }
 
   /**
    * Helper method to quickly check if user has a permission
@@ -211,34 +239,15 @@ export class AuthorizationEngineService {
   }
 
   /**
-   * Resolves base permissions (either from static defaults or assignment DB override)
+   * Resolves base permissions from user roles and account overrides
    */
   async resolveBasePermissions(user: AuthUser, outRolesRef?: { roles?: any[] }): Promise<string[]> {
-    const now = new Date();
-    const assignments = await this.roleAssignmentModel
-      .find({
-        userId: user.id,
-        status: 'ACTIVE',
-        validFrom: { $lte: now },
-        $or: [{ validTo: null }, { validTo: { $exists: false } }, { validTo: { $gte: now } }],
-      })
-      .lean()
-      .exec();
-
-    const userPermissions = new Set<string>();
-    (user.directPermissions ?? []).forEach((permission) => userPermissions.add(permission));
-    (user.permissionGrants ?? []).forEach((permission) => userPermissions.add(permission));
-
-    // Map base permissions from assigned roles
-    const assignedRoles =
-      assignments.length > 0 ? assignments.map((a) => a.roleCode) : user.roleCodes;
+    const userPermissions = new Set<string>(user.permissionGrants ?? []);
+    const assignedRoles = user.roleCodes;
 
     if (assignedRoles.length > 0) {
-      // Batch query all roles in a single round-trip instead of N queries
-      const roleDocs = await this.roleModel
-        .find({ code: { $in: assignedRoles } })
-        .lean()
-        .exec();
+      // Batch query all roles (cached in Redis when available)
+      const roleDocs = await this.loadRolesByCodes(assignedRoles);
       if (outRolesRef) {
         outRolesRef.roles = roleDocs;
       }
@@ -246,41 +255,17 @@ export class AuthorizationEngineService {
 
       for (const roleCode of assignedRoles) {
         const roleDoc = roleDocMap.get(roleCode);
+        const embeddedPerms = roleDoc?.permissions ?? [];
+        embeddedPerms.forEach((rp) => userPermissions.add(rp.permissionCode));
 
-        if (isRolePermissionsMigrated(roleDoc)) {
-          // Migrated path: embedded permissions are authoritative
-          if (roleDoc!.permissions!.length > 0) {
-            roleDoc!.permissions!.forEach((rp) => userPermissions.add(rp.permissionCode));
-          }
-          if (roleCode === 'SYSTEM_ADMINISTRATOR') {
-            (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
-              userPermissions.add(p),
-            );
-          } else if (!roleDoc?.permissionsConfigured) {
-            // Only fallback to static base roles config if the role has not been explicitly configured
-            const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
-            staticPerms.forEach((p) => userPermissions.add(p));
-          }
-          // Note: if roleDoc.permissionsConfigured is true and permissions is empty,
-          // do NOT fall back to legacy or static perms! Permissions were intentionally revoked.
-        } else {
-          // Legacy fallback path for unmigrated roles
-          const rolePerms = await this.rolePermissionModel.find({ roleCode }).lean().exec();
-
-          if (rolePerms.length > 0) {
-            rolePerms.forEach((rp) => userPermissions.add(rp.permissionCode));
-          }
-          if (roleCode === 'SYSTEM_ADMINISTRATOR') {
-            (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
-              userPermissions.add(p),
-            );
-          } else {
-            const doc = roleDoc ?? (await this.roleModel.findOne({ code: roleCode }).lean().exec());
-            if (!doc?.permissionsConfigured) {
-              const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
-              staticPerms.forEach((p) => userPermissions.add(p));
-            }
-          }
+        if (roleCode === 'SYSTEM_ADMINISTRATOR') {
+          (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) =>
+            userPermissions.add(p),
+          );
+        } else if (!roleDoc?.permissionsConfigured) {
+          // Fallback to static base roles config only if the role has not been explicitly configured
+          const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
+          staticPerms.forEach((p) => userPermissions.add(p));
         }
       }
     }
@@ -306,49 +291,33 @@ export class AuthorizationEngineService {
     // Query roles for user to inspect their defined scopeTypes if not provided
     let roles: any[] = preloadedRoles ?? [];
     if (!roles || roles.length === 0) {
-      roles = await this.roleModel
-        .find({ code: { $in: user.roleCodes } })
-        .select({ code: 1, scopeType: 1 })
-        .lean()
-        .exec();
+      roles = this.referenceCache
+        ? await this.loadRolesByCodes(user.roleCodes)
+        : await this.roleModel
+            .find({ code: { $in: user.roleCodes } })
+            .select({ code: 1, scopeType: 1, permissions: 1 })
+            .lean()
+            .exec();
     }
 
     // Permission-specific scope metadata is authoritative when it exists.
-    // Keep role scope as a compatibility fallback for direct account grants and legacy roles.
+    // Keep role scope as a compatibility fallback for direct account grants and unconfigured roles.
     const scopeTypes = new Set<string>();
     const roleCodes = new Set<string>([
       ...user.roleCodes,
       ...roles.map((role) => role.code as string),
     ]);
     if (permissionCode) {
-      const legacyRoleCodes = roles
-        .filter((role) => !isRolePermissionsMigrated(role))
-        .map((role) => role.code as string);
-      const legacyPermissionRows = legacyRoleCodes.length
-        ? await this.rolePermissionModel
-            .find({ roleCode: { $in: legacyRoleCodes }, permissionCode })
-            .lean()
-            .exec()
-        : [];
-
       for (const role of roles) {
-        const embedded = isRolePermissionsMigrated(role)
-          ? role.permissions?.find(
-              (permission: { permissionCode: string }) =>
-                permission.permissionCode === permissionCode,
-            )
-          : undefined;
-        const legacy = legacyPermissionRows.find((permission) => permission.roleCode === role.code);
-        const grantedScopes = embedded
-          ? embedded.scopes?.length
+        const embedded = role.permissions?.find(
+          (permission: { permissionCode: string }) => permission.permissionCode === permissionCode,
+        );
+        if (embedded) {
+          const grantedScopes = embedded.scopes?.length
             ? embedded.scopes
-            : [embedded.scope ?? role.scopeType]
-          : legacy
-            ? legacy.scopes?.length
-              ? legacy.scopes
-              : [legacy.scope ?? role.scopeType]
-            : [];
-        grantedScopes.forEach((scope) => scopeTypes.add(scope));
+            : [embedded.scope ?? role.scopeType];
+          grantedScopes.forEach((scope: string) => scopeTypes.add(scope));
+        }
       }
     }
 
@@ -513,7 +482,7 @@ export class AuthorizationEngineService {
     }
 
     if (effectiveMajorCode && !context.programId && !context.programCode) {
-      const major = await this.majorModel.findOne({ code: effectiveMajorCode }).lean().exec();
+      const major = await this.findMajorByCode(effectiveMajorCode);
       if (!major) {
         return false;
       }
@@ -546,7 +515,7 @@ export class AuthorizationEngineService {
           if (user?.facultyCodes?.map((f) => f.toUpperCase()).includes(effectiveFacultyCode)) {
             return true;
           }
-          const majorDoc = await this.majorModel.findOne({ code: scope.scopeId }).lean().exec();
+          const majorDoc = await this.findMajorByCode(scope.scopeId);
           if (majorDoc && majorDoc.facultyCode?.toUpperCase() === effectiveFacultyCode) {
             return true;
           }
@@ -596,55 +565,17 @@ export class AuthorizationEngineService {
   }
 
   /**
-   * Resolves Resource-level Delegation & applies intersection constraint:
-   * Effective = Base ∩ Delegated
+   * Resolves coordinator direct assignment on target major/program.
    */
   async resolveDelegation(
     user: AuthUser,
-    permissionCode: string,
+    _permissionCode: string,
     context: ResourceContext | undefined,
     basePermissions: string[],
   ): Promise<AccessEvaluationResult> {
     if (!context?.programCode && !context?.majorCode) {
       // No specific target resource specified, allow base coordinator operations
       return { allowed: true, effectivePermissions: basePermissions };
-    }
-
-    const now = new Date();
-    const query: Record<string, unknown> = {
-      userId: user.id,
-      status: 'ACTIVE',
-      validFrom: { $lte: now },
-      $or: [{ validTo: { $exists: false } }, { validTo: null }, { validTo: { $gte: now } }],
-    };
-
-    if (context.programCode) {
-      query.resourceType = 'PROGRAM';
-      query.resourceId = context.programCode.toUpperCase();
-    } else if (context.majorCode) {
-      query.resourceType = 'MAJOR';
-      query.resourceId = context.majorCode.toUpperCase();
-    }
-
-    const activeDelegation = await this.delegationModel.findOne(query).lean().exec();
-    if (activeDelegation) {
-      // Apply Intersection Rule: delegation.permissions ⊆ basePermissions
-      const effective = calculateEffectivePermissions(
-        basePermissions,
-        activeDelegation.permissions,
-      );
-      if (!effective.includes(permissionCode)) {
-        return {
-          allowed: false,
-          effectivePermissions: effective,
-          reason: `Quyền ${permissionCode} không nằm trong phạm vi ủy quyền của tài nguyên này`,
-        };
-      }
-
-      return {
-        allowed: true,
-        effectivePermissions: effective,
-      };
     }
 
     // Direct assignment check: coordinator directly assigned via majorCodes, programIds, or facultyCodes
@@ -661,7 +592,7 @@ export class AuthorizationEngineService {
       const program = await this.programModel.findOne({ code: normalizedProgram }).lean().exec();
       if (program) {
         const isAssigned =
-          (user.programIds && user.programIds.includes(program._id.toString())) ||
+          (user.programIds && program._id && user.programIds.includes(program._id.toString())) ||
           userMajors.includes(program.majorCode?.toUpperCase()) ||
           userFaculties.includes(program.facultyCode?.toUpperCase());
         if (isAssigned) {

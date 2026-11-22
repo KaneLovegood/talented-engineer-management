@@ -10,9 +10,10 @@ import { Connection, Model } from 'mongoose';
 import type { AuthUser } from '../../auth/auth.types';
 import { toDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../../scoring/schemas/scoring-set-version.schema';
 import type { CriterionScoreBreakdownRow } from '../../scoring/scoring.types';
 import { assertReviewCanProceed } from '../lib/review-guards';
 import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
@@ -35,8 +36,8 @@ export class ReviewScoreService {
     private readonly applicationModel: Model<ApplicationDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly connection: Connection,
     private readonly reviewerScope: ReviewerScopeService,
     private readonly reviewScoring: ReviewScoringService,
@@ -72,10 +73,12 @@ export class ReviewScoreService {
 
     let criteria: any[] = [];
     if (cycle.scoringRuleSetVersionId) {
-      criteria = await this.criterionModel
-        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+      const version = await this.ruleSetVersionModel
+        .findById(cycle.scoringRuleSetVersionId)
+        .select({ criteria: 1 })
         .lean()
         .exec();
+      criteria = getVersionCriteria(version);
     }
 
     let computedScores: any[] = [];

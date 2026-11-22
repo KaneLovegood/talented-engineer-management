@@ -20,15 +20,14 @@ function query(result: unknown) {
   };
 }
 
-describe('ProgramsRepository createProgram', () => {
-  it('persists distinct class capacities and records them in the Program transaction audit', async () => {
+describe('ProgramsRepository', () => {
+  it('embeds initial classes with distinct capacities on the Program document and records audit', async () => {
     const session = {
       endSession: jest.fn(),
       withTransaction: jest.fn(async (work: () => Promise<void>) => work()),
     };
     const program = { _id: 'program-1', save: jest.fn() };
     const auditModel = { create: jest.fn().mockResolvedValue([]) };
-    const classModel = { create: jest.fn().mockResolvedValue([]) };
     const programModel = { create: jest.fn().mockResolvedValue([program]) };
     const Repository = ProgramsRepository as unknown as new (
       ...args: unknown[]
@@ -36,11 +35,9 @@ describe('ProgramsRepository createProgram', () => {
     const repository = new Repository(
       { startSession: jest.fn().mockResolvedValue(session) },
       {},
-      {},
       auditModel,
       {},
       programModel,
-      classModel,
     );
 
     await repository.createProgram({
@@ -58,22 +55,29 @@ describe('ProgramsRepository createProgram', () => {
       name: 'KSTN Kỹ thuật phần mềm K18',
     });
 
-    expect(classModel.create).toHaveBeenCalledWith(
+    expect(programModel.create).toHaveBeenCalledWith(
       [
-        {
-          capacity: 25,
-          code: 'DHKTPM18AKSTN',
-          name: 'Lớp DHKTPM18AKSTN',
-          programId: 'program-1',
-        },
-        {
-          capacity: 32,
-          code: 'DHKTPM18BKSTN',
-          name: 'Lớp DHKTPM18BKSTN',
-          programId: 'program-1',
-        },
+        expect.objectContaining({
+          classes: [
+            expect.objectContaining({
+              _id: 'generated-uuid-v7',
+              capacity: 25,
+              code: 'DHKTPM18AKSTN',
+              isAnnounced: false,
+              name: 'Lớp DHKTPM18AKSTN',
+            }),
+            expect.objectContaining({
+              _id: 'generated-uuid-v7',
+              capacity: 32,
+              code: 'DHKTPM18BKSTN',
+              isAnnounced: false,
+              name: 'Lớp DHKTPM18BKSTN',
+            }),
+          ],
+          code: 'KSTN_KTPM_K18',
+        }),
       ],
-      { ordered: true, session },
+      { session },
     );
     expect(auditModel.create).toHaveBeenCalledWith(
       [
@@ -88,5 +92,60 @@ describe('ProgramsRepository createProgram', () => {
       ],
       { session },
     );
+  });
+
+  it('resolves active majors and class capacities from embedded faculty/program arrays', async () => {
+    const facultyModel = {
+      find: jest.fn().mockReturnValue(
+        query([
+          {
+            code: 'FIT',
+            majors: [
+              { _id: 'm1', code: 'SE', isActive: true, name: 'Kỹ thuật phần mềm' },
+              { _id: 'm2', code: 'OLD', isActive: false, name: 'Ngành cũ' },
+            ],
+          },
+        ]),
+      ),
+      findOne: jest.fn().mockReturnValue(
+        query({
+          code: 'FIT',
+          majors: [{ _id: 'm1', code: 'SE', isActive: true, name: 'Kỹ thuật phần mềm' }],
+        }),
+      ),
+    };
+    const programModel = {
+      find: jest.fn().mockReturnValue(
+        query([
+          {
+            _id: 'program-1',
+            classes: [
+              { _id: 'c1', capacity: 25, code: 'A', name: 'A' },
+              { _id: 'c2', capacity: 32, code: 'B', name: 'B' },
+            ],
+          },
+        ]),
+      ),
+    };
+    const Repository = ProgramsRepository as unknown as new (
+      ...args: unknown[]
+    ) => ProgramsRepository;
+    const repository = new Repository({}, facultyModel, {}, {}, programModel);
+
+    await expect(repository.findActiveMajors(['FIT'])).resolves.toEqual([
+      { _id: 'm1', code: 'SE', facultyCode: 'FIT', isActive: true, name: 'Kỹ thuật phần mềm' },
+    ]);
+    await expect(
+      repository.findActiveMajorInScope('SE', { facultyCodes: ['FIT'], majorCodes: ['SE'] }),
+    ).resolves.toEqual({
+      _id: 'm1',
+      code: 'SE',
+      facultyCode: 'FIT',
+      isActive: true,
+      name: 'Kỹ thuật phần mềm',
+    });
+    await expect(repository.findClassCapacitiesByProgramIds(['program-1'])).resolves.toEqual([
+      { _id: 'program-1', capacities: [25, 32] },
+    ]);
   });
 });

@@ -3,11 +3,11 @@ import type { Model } from 'mongoose';
 
 import type { CriterionTypeDefinition } from '../criterion-catalog';
 import type { CriterionDto } from '../dto/criterion.dto';
-import type { EvaluationCriterionDocument } from '../schemas/scoring-criteria.schema';
+import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 
 /** Validate cấu hình điểm theo loại tiêu chí, tách từ scoring.service.ts (không đổi logic). */
 export class ScoringValidationRules {
-  constructor(private readonly criterionModel: Model<EvaluationCriterionDocument>) {}
+  constructor(private readonly versionModel: Model<ScoringRuleSetVersionDocument>) {}
 
   validateRulesForDefinition(dto: CriterionDto, definition: CriterionTypeDefinition): void {
     if (definition.code === 'GPA') {
@@ -396,11 +396,15 @@ export class ScoringValidationRules {
     criterionTypeCode: string,
     excludingCriterionId?: string,
   ): Promise<void> {
-    const duplicate = await this.criterionModel
+    const duplicate = await this.versionModel
       .exists({
-        scoringRuleSetVersionId: versionId,
-        criterionTypeCode,
-        ...(excludingCriterionId ? { _id: { $ne: excludingCriterionId } } : {}),
+        _id: versionId,
+        criteria: {
+          $elemMatch: {
+            criterionTypeCode,
+            ...(excludingCriterionId ? { _id: { $ne: excludingCriterionId } } : {}),
+          },
+        },
       })
       .exec();
     if (duplicate) {

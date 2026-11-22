@@ -37,10 +37,10 @@ export class NotificationEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, required: true, type: String })
+  @Prop({ required: true, type: String })
   recipientUserId!: string;
 
-  @Prop({ enum: NOTIFICATION_TYPES, index: true, required: true, type: String })
+  @Prop({ enum: NOTIFICATION_TYPES, required: true, type: String })
   type!: NotificationType;
 
   @Prop({ required: true, trim: true, type: String })
@@ -60,7 +60,7 @@ export class NotificationEntity {
   })
   channel!: NotificationChannel;
 
-  @Prop({ default: false, index: true, type: Boolean })
+  @Prop({ default: false, type: Boolean })
   read!: boolean;
 
   @Prop({ default: null, type: Date })
@@ -80,3 +80,7 @@ export class NotificationEntity {
 
 export type NotificationDocument = HydratedDocument<NotificationEntity>;
 export const NotificationSchema = SchemaFactory.createForClass(NotificationEntity);
+NotificationSchema.index({ recipientUserId: 1, createdAt: -1 });
+NotificationSchema.index({ recipientUserId: 1, read: 1, createdAt: -1 });
+// Auto-expire notifications after 365 days to bound collection growth
+NotificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 365 * 24 * 60 * 60 });

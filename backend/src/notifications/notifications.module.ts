@@ -12,7 +12,6 @@ import {
   ProgramEnrollmentEntity,
   ProgramEnrollmentSchema,
 } from '../enrollments/schemas/program-enrollment.schema';
-import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { SystemConfigModule } from '../system-config/system-config.module';
 import { MailerModule } from './mailer.module';
@@ -33,7 +32,6 @@ import { NotificationTargetingService } from './services/notification-targeting.
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: ApplicationEntity.name, schema: ApplicationSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
-      { name: MajorEntity.name, schema: MajorSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       {
         name: ProgramEnrollmentEntity.name,

@@ -12,15 +12,11 @@ import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/prog
 import { scoreCriterion } from '../../scoring/criterion-scoring';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from '../../scoring/schemas/scoring-criteria.schema';
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../../scoring/schemas/scoring-set-version.schema';
 import { compactIdStrings } from '../lib/achievement-utils';
-import { isApplicationAchievementsMigrated } from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -42,12 +38,10 @@ export class ReviewerListEnrichService {
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
-    @InjectModel(EvaluationCriterionEntity.name)
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
   ) {}
 
   async enrichApplications(
@@ -114,32 +108,11 @@ export class ReviewerListEnrichService {
       }
     }
 
-    // Minh chứng của toàn bộ hồ sơ trong danh sách (1 query duy nhất) để tính
-    // lại tổng điểm tự động cho các hồ sơ nộp trước khi hệ thống lưu điểm lúc
-    // nộp (stored totalScore = 0). Chỉ đọc, không ghi.
+    // Minh chứng nhúng trên hồ sơ để tính lại tổng điểm tự động cho các hồ sơ
+    // nộp trước khi hệ thống lưu điểm lúc nộp (stored totalScore = 0). Chỉ đọc, không ghi.
     const linksByApplication = new Map<string, any[]>();
-    const unmigratedAppIds: string[] = [];
     for (const app of applications) {
-      if (isApplicationAchievementsMigrated(app)) {
-        linksByApplication.set(String(app._id), (app.attachedAchievements ?? []) as any[]);
-      } else {
-        unmigratedAppIds.push(String(app._id));
-      }
-    }
-    if (unmigratedAppIds.length > 0) {
-      const allLinks = await this.applicationAchievementModel
-        .find({ applicationId: { $in: unmigratedAppIds } })
-        .lean()
-        .exec();
-      for (const link of allLinks) {
-        const key = String(link.applicationId);
-        const bucket = linksByApplication.get(key);
-        if (bucket) {
-          bucket.push(link);
-        } else {
-          linksByApplication.set(key, [link]);
-        }
-      }
+      linksByApplication.set(String(app._id), (app.attachedAchievements ?? []) as any[]);
     }
     const criteriaByVersion = new Map<string, any[]>();
 
@@ -256,10 +229,12 @@ export class ReviewerListEnrichService {
         const versionKey = String(cycle.scoringRuleSetVersionId);
         let versionCriteria = criteriaByVersion.get(versionKey);
         if (!versionCriteria) {
-          versionCriteria = await this.criterionModel
-            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+          const version = await this.ruleSetVersionModel
+            .findById(cycle.scoringRuleSetVersionId)
+            .select({ criteria: 1 })
             .lean()
             .exec();
+          versionCriteria = getVersionCriteria(version);
           criteriaByVersion.set(versionKey, versionCriteria);
         }
         const appLinks = linksByApplication.get(String(app._id)) ?? [];

@@ -13,7 +13,6 @@ import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../../enrollments/schemas/program-enrollment.schema';
-import { type MajorDocument, MajorEntity } from '../../programs/schemas/major.schema';
 import { type ProgramDocument } from '../../programs/schemas/program.schema';
 import { type NotificationDocument, NotificationEntity } from '../notification.schema';
 
@@ -24,17 +23,11 @@ export class NotificationTargetingService {
     private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
     @InjectModel(NotificationEntity.name)
     private readonly notificationModel: Model<NotificationDocument>,
     @Optional()
     private readonly authEngine?: AuthorizationEngineService,
   ) {}
-
-  getMajorModel(): Model<MajorDocument> {
-    return this.majorModel;
-  }
 
   async findStudentUserIdsByMajorFaculty(
     facultyCode: string,

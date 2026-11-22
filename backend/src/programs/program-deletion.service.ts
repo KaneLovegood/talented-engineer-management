@@ -4,10 +4,6 @@ import { Connection, Model } from 'mongoose';
 
 import { ApplicationDocument, ApplicationEntity } from '../achievements/schemas/application.schema';
 import {
-  ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../achievements/schemas/application-achievement.schema';
-import {
   EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../achievements/schemas/program-cycle.schema';
@@ -15,18 +11,11 @@ import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
-  EnrollmentProgressionHistoryDocument,
-  EnrollmentProgressionHistoryEntity,
-} from '../enrollments/schemas/enrollment-progression-history.schema';
-import {
+  getEnrollmentProgressionHistory,
   ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
-import {
-  ProgramClassDocument,
-  ProgramClassEntity,
-} from '../program-classes/schemas/program-class.schema';
-import { ProgramDocument, ProgramEntity } from './schemas/program.schema';
+import { getProgramClasses, ProgramDocument, ProgramEntity } from './schemas/program.schema';
 
 @Injectable()
 export class ProgramDeletionService {
@@ -43,14 +32,8 @@ export class ProgramDeletionService {
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ProgramClassEntity.name)
-    private readonly programClassModel: Model<ProgramClassDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
-    @InjectModel(EnrollmentProgressionHistoryEntity.name)
-    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
   ) {}
 
   async getDeletionImpact(program: ProgramDocument) {
@@ -64,17 +47,19 @@ export class ProgramDeletionService {
       cycle.status !== 'ENDED' && cycle.applicationEndAt.getTime() <= Date.now()
         ? 'ENDED'
         : cycle.status;
-    const enrollmentIds = await this.programEnrollmentModel
-      .find({ programId: program._id })
-      .distinct('_id')
-      .exec();
-    const [applicationCount, progressionHistoryCount, classCount] = await Promise.all([
+    const [enrollments, applicationCount] = await Promise.all([
+      this.programEnrollmentModel
+        .find({ programId: program._id })
+        .select({ _id: 1, progressionHistory: 1 })
+        .lean()
+        .exec(),
       this.applicationModel.countDocuments({ evaluationCycleId: { $in: cycleIds } }),
-      this.progressionHistoryModel.countDocuments({
-        $or: [{ enrollmentId: { $in: enrollmentIds } }, { evaluationCycleId: { $in: cycleIds } }],
-      }),
-      this.programClassModel.countDocuments({ programId: program._id }),
     ]);
+    const progressionHistoryCount = enrollments.reduce(
+      (total, enrollment) => total + getEnrollmentProgressionHistory(enrollment).length,
+      0,
+    );
+    const classCount = getProgramClasses(program).length;
     return {
       applicationCount,
       classCount,
@@ -84,7 +69,7 @@ export class ProgramDeletionService {
         ended: cycles.filter((cycle) => effectiveStatus(cycle) === 'ENDED').length,
         total: cycles.length,
       },
-      enrollmentCount: enrollmentIds.length,
+      enrollmentCount: enrollments.length,
       program: { code: program.code, id: program._id, name: program.name, status: program.status },
       progressionHistoryCount,
       scoringVersions: [...new Set(cycles.map((cycle) => cycle.scoringRuleSetVersionId))],
@@ -109,40 +94,22 @@ export class ProgramDeletionService {
           .session(session)
           .lean()
           .exec();
-        const applicationIds = applications.map((application) => application._id);
         paperFormFileIds = applications.flatMap((application) =>
           application.paperFormFileId ? [application.paperFormFileId] : [],
-        );
-        await this.applicationAchievementModel.deleteMany(
-          { applicationId: { $in: applicationIds } },
-          { session },
         );
         await this.applicationModel.deleteMany(
           { evaluationCycleId: { $in: cycleIds } },
           { session },
         );
-        const enrollmentIds = await this.programEnrollmentModel
-          .find({ programId })
-          .distinct('_id')
-          .session(session)
-          .exec();
-        await this.progressionHistoryModel.deleteMany(
-          {
-            $or: [
-              { enrollmentId: { $in: enrollmentIds } },
-              { evaluationCycleId: { $in: cycleIds } },
-            ],
-          },
-          { session },
-        );
+        // Deleting program_enrollments atomically removes their embedded progressionHistory[].
         await this.programEnrollmentModel.deleteMany({ programId }, { session });
         await this.evaluationCycleModel.deleteMany({ _id: { $in: cycleIds } }, { session });
-        await this.programClassModel.deleteMany({ programId }, { session });
         await this.authUserModel.updateMany(
           { programIds: programId },
           { $pull: { programIds: programId } },
           { session },
         );
+        // Deleting the Program document atomically removes its embedded classes[].
         await this.programModel.findByIdAndDelete(programId, { session });
         await this.auditModel.create(
           [

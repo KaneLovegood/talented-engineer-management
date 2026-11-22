@@ -12,14 +12,17 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { InjectModel } from '@nestjs/mongoose';
 import { compare, hash } from 'bcrypt';
-import type { Connection, Model } from 'mongoose';
+import type { Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 
 import { MailerService } from '../notifications/mailer.service';
-import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
-import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
+import {
+  type FacultyDocument,
+  FacultyEntity,
+  flattenFacultyMajors,
+} from '../programs/schemas/faculty.schema';
 import {
   type SystemConfigDocument,
   SystemConfigEntity,
@@ -28,7 +31,6 @@ import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-regis
 import type { StudentRegisterDto } from './dto/student-register.dto';
 import type { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';
 import { type AuthUserDocument, AuthUserEntity } from './schemas/auth-user.schema';
-import { type StudentDocument, StudentEntity } from './schemas/student.schema';
 import { generateStudentEmail } from './student-email.util';
 import {
   type PendingStudentRegistration,
@@ -49,10 +51,7 @@ export class StudentRegistrationService {
   constructor(
     private readonly store: StudentRegistrationStore,
     private readonly configService: ConfigService,
-    @InjectConnection() private readonly connection: Connection,
     @InjectModel(AuthUserEntity.name) private readonly authUserModel: Model<AuthUserDocument>,
-    @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
-    @InjectModel(MajorEntity.name) private readonly majorModel: Model<MajorDocument>,
     @InjectModel(FacultyEntity.name) private readonly facultyModel: Model<FacultyDocument>,
     @Optional()
     @InjectModel(SystemConfigEntity.name)
@@ -69,13 +68,13 @@ export class StudentRegistrationService {
   async listMajors(): Promise<
     Array<{ id: string; code: string; facultyCode: string; facultyName: string; name: string }>
   > {
-    const [faculties, majors] = await Promise.all([
-      this.facultyModel.find({ isActive: true }).exec(),
-      this.majorModel.find({ isActive: true }).sort({ facultyCode: 1, name: 1 }).exec(),
-    ]);
+    const faculties = await this.facultyModel.find({ isActive: true }).lean().exec();
     const facultyMap = new Map(faculties.map((f) => [f.code, f.name]));
+    const majors = flattenFacultyMajors(faculties)
+      .filter((major) => major.isActive)
+      .sort((a, b) => a.facultyCode.localeCompare(b.facultyCode) || a.name.localeCompare(b.name));
     return majors.map((major) => ({
-      id: major._id.toString(),
+      id: major._id,
       code: major.code,
       facultyCode: major.facultyCode,
       facultyName:
@@ -108,22 +107,32 @@ export class StudentRegistrationService {
     if (!majorIdOrCode) {
       throw new BadRequestException('Vui lòng chọn ngành học.');
     }
-    const majorOrConditions: Array<Record<string, unknown>> = [
-      { code: majorIdOrCode.toUpperCase() },
-    ];
-    // Backward-compatible alias: legacy callers send a Mongo ObjectId in `majorId`.
-    if (/^[0-9a-fA-F]{24}$/.test(majorIdOrCode)) {
-      majorOrConditions.push({ _id: majorIdOrCode });
-    }
-    const [major, existingUser, existingStudent] = await Promise.all([
-      this.majorModel.findOne({ $or: majorOrConditions, isActive: true }).exec(),
-      this.authUserModel.exists({ institutionalCode: studentCode }),
-      this.studentModel.exists({ studentCode }),
+    const normalizedMajorCode = majorIdOrCode.toUpperCase();
+    const [faculty, existingUser] = await Promise.all([
+      this.facultyModel
+        .findOne({
+          isActive: true,
+          $or: [{ 'majors.code': normalizedMajorCode }, { 'majors._id': majorIdOrCode }],
+        })
+        .lean()
+        .exec(),
+      this.authUserModel.exists({
+        $or: [
+          { institutionalCode: studentCode.toLowerCase() },
+          { 'studentProfile.studentCode': studentCode },
+        ],
+      }),
     ]);
+    const major = faculty
+      ? flattenFacultyMajors([faculty]).find(
+          (m) =>
+            m.isActive && (m.code.toUpperCase() === normalizedMajorCode || m._id === majorIdOrCode),
+        )
+      : undefined;
     if (!major) {
       throw new NotFoundException('Ngành học không tồn tại hoặc đã bị vô hiệu hóa.');
     }
-    if (existingUser || existingStudent) {
+    if (existingUser) {
       throw new ConflictException('Mã số sinh viên này đã được đăng ký tài khoản.');
     }
 
@@ -146,7 +155,7 @@ export class StudentRegistrationService {
       facultyCode: major.facultyCode,
       fullName,
       majorCode: major.code,
-      majorId: major._id.toString(),
+      majorId: major._id,
       passwordHash: await hash(dto.password, 12),
       specialization: dto.specialization?.trim() || major.name,
       studentCode,
@@ -182,45 +191,30 @@ export class StudentRegistrationService {
       );
     }
 
-    const session = await this.connection.startSession();
     try {
-      await session.withTransaction(async () => {
-        const [user] = await this.authUserModel.create(
-          [
-            {
-              facultyCodes: [registration.facultyCode],
-              institutionalCode: registration.studentCode,
-              institutionalEmail: registration.email,
-              majorCodes: [registration.majorCode],
-              name: registration.fullName,
-              passwordHash: registration.passwordHash,
-              role: 'STUDENT',
-              status: 'ACTIVE',
-            },
-          ],
-          { session },
-        );
-        await this.studentModel.create(
-          [
-            {
-              accountId: user._id.toString(),
-              cohort: registration.cohort,
-              fullName: registration.fullName,
-              majorId: registration.majorId,
-              specialization: registration.specialization,
-              studentCode: registration.studentCode,
-            },
-          ],
-          { session },
-        );
+      await this.authUserModel.create({
+        facultyCodes: [registration.facultyCode],
+        institutionalCode: registration.studentCode.toLowerCase(),
+        institutionalEmail: registration.email,
+        majorCodes: [registration.majorCode],
+        name: registration.fullName,
+        passwordHash: registration.passwordHash,
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        studentProfile: {
+          cohort: registration.cohort,
+          fullName: registration.fullName,
+          majorId: registration.majorId,
+          publishedFields: [],
+          specialization: registration.specialization,
+          studentCode: registration.studentCode,
+        },
       });
     } catch (error) {
       if (this.isDuplicateKeyError(error)) {
         throw new ConflictException('Tài khoản sinh viên này đã được đăng ký.');
       }
       throw error;
-    } finally {
-      await session.endSession();
     }
 
     await this.store.clear(dto.registrationToken);

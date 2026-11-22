@@ -12,15 +12,7 @@ import type { AuthUser } from '../../auth/auth.types';
 import { APPLICATION_REVIEW_CHANGED } from '../application-submission';
 import type { ReviewAchievementDto } from '../dto/review-achievement.dto';
 import { assertReviewCanProceed, assertReviewRevisionMatch } from '../lib/review-guards';
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-  isApplicationAchievementsMigrated,
-} from '../schemas/application.schema';
-import {
-  type ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../schemas/application-achievement.schema';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -39,8 +31,6 @@ export class ReviewAchievementService {
   constructor(
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     private readonly connection: Connection,
@@ -83,19 +73,9 @@ export class ReviewAchievementService {
       throw new ConflictException({ code: 'APPLICATION_NOT_PENDING_REVIEW' });
     }
 
-    let matchedAchs: any[];
-    if (isApplicationAchievementsMigrated(app)) {
-      matchedAchs = ((app.attachedAchievements ?? []) as any[]).filter(
-        (a: any) => a._id === achievementId || a.sourceAchievementId === achievementId,
-      );
-    } else {
-      matchedAchs = await this.applicationAchievementModel
-        .find({
-          applicationId: id,
-          $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
-        })
-        .exec();
-    }
+    const matchedAchs = ((app.attachedAchievements ?? []) as any[]).filter(
+      (a: any) => a._id === achievementId || a.sourceAchievementId === achievementId,
+    );
     if (!matchedAchs || matchedAchs.length === 0) {
       throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
     }
@@ -119,74 +99,27 @@ export class ReviewAchievementService {
         assertReviewCanProceed(currentApp, cycle, true);
         const seenSubmissionRevision = (currentApp as any).submissionRevision ?? 0;
         const seenReviewRevision = (currentApp as any).reviewRevision ?? 0;
-        await this.applicationAchievementModel.updateMany(
-          {
-            applicationId: id,
-            $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
-          },
-          {
-            $set: {
-              reviewStatus: dto.status,
-              reviewerComment: dto.comment || null,
-            },
-          },
-          { session },
-        );
         if (typeof this.applicationModel?.updateOne === 'function') {
-          if (isApplicationAchievementsMigrated(currentApp)) {
-            await this.applicationModel.updateOne(
-              { _id: id },
-              {
-                $set: {
-                  'attachedAchievements.$[elem].reviewStatus': dto.status,
-                  'attachedAchievements.$[elem].reviewerComment': dto.comment || null,
+          await this.applicationModel.updateOne(
+            { _id: id },
+            {
+              $set: {
+                'attachedAchievements.$[elem].reviewStatus': dto.status,
+                'attachedAchievements.$[elem].reviewerComment': dto.comment || null,
+              },
+            },
+            {
+              arrayFilters: [
+                {
+                  $or: [
+                    { 'elem._id': achievementId },
+                    { 'elem.sourceAchievementId': achievementId },
+                  ],
                 },
-              },
-              {
-                arrayFilters: [
-                  {
-                    $or: [
-                      { 'elem._id': achievementId },
-                      { 'elem.sourceAchievementId': achievementId },
-                    ],
-                  },
-                ],
-                session,
-              },
-            );
-          } else {
-            // Unmigrated application: backfill attachedAchievements from legacy applicationAchievementModel
-            const legacyQuery = this.applicationAchievementModel.find({ applicationId: id });
-            if (typeof (legacyQuery as any).session === 'function') {
-              (legacyQuery as any).session(session);
-            }
-            const legacyItems = ((await legacyQuery.exec()) || []) as any[];
-            const attachedRows = legacyItems.map((item: any) => ({
-              _id: String(item._id),
-              sourceAchievementId: String(item.sourceAchievementId),
-              criterionCode: String(item.criterionCode),
-              achievementSnapshot: (item.achievementSnapshot ?? {}) as Record<string, unknown>,
-              reviewStatus:
-                item._id === achievementId || item.sourceAchievementId === achievementId
-                  ? dto.status
-                  : (item.reviewStatus ?? 'PENDING'),
-              reviewerComment:
-                item._id === achievementId || item.sourceAchievementId === achievementId
-                  ? dto.comment || null
-                  : (item.reviewerComment ?? null),
-              createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
-            }));
-            await this.applicationModel.updateOne(
-              { _id: id },
-              {
-                $set: {
-                  attachedAchievements: attachedRows,
-                  attachedAchievementsMigratedAt: new Date(),
-                },
-              },
-              { session },
-            );
-          }
+              ],
+              session,
+            },
+          );
         }
 
         const reviewChanged = matchedAchs.some(

@@ -3,17 +3,21 @@ import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import { hasSubmittedSuccessfully } from '../../achievements/application-workflow';
-import type { AchievementFileDocument } from '../../achievements/schemas/achievement-file.schema';
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
-import type { ApplicationAchievementDocument } from '../../achievements/schemas/application-achievement.schema';
 import type { FileDocument } from '../../achievements/schemas/file.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
-import type { StudentAchievementDocument } from '../../achievements/schemas/student-achievement.schema';
+import {
+  getActiveAchievementFiles,
+  type StudentAchievementDocument,
+} from '../../achievements/schemas/student-achievement.schema';
 import type { ApplicationLookupService } from '../../achievements/services/application-lookup.service';
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
+import {
+  getVersionCriteria,
+  type ScoringRuleSetVersionDocument,
+} from '../../scoring/schemas/scoring-set-version.schema';
 import { isRosterCycleType } from '../cycle-type';
 import type {
   ConfirmPaperApplicationDto,
@@ -29,11 +33,9 @@ export class PaperIntake {
     private readonly cycleModel: Model<EvaluationCycleDocument>,
     private readonly programModel: Model<ProgramDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     private readonly studentAchievementModel: Model<StudentAchievementDocument>,
-    private readonly achievementFileModel: Model<AchievementFileDocument>,
     private readonly fileModel: Model<FileDocument>,
-    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly authUserModel: Model<AuthUserDocument>,
     private readonly applicationLookups: ApplicationLookupService,
     private readonly access: CycleAccess,
@@ -127,7 +129,6 @@ export class PaperIntake {
           if (updated.matchedCount !== 1) {
             throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
           }
-          await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
         } else {
           await this.applicationModel.create(
             [
@@ -136,7 +137,6 @@ export class PaperIntake {
                 evaluationCycleId: cycleId,
                 studentId: student.id,
                 attachedAchievements: [],
-                attachedAchievementsMigratedAt: new Date(),
                 ...paperFields,
               },
             ],
@@ -199,7 +199,6 @@ export class PaperIntake {
         await this.lockPaperIntake(cycleId, wasReceived, session);
         if (isResubmission) {
           await this.assertPaperSelections(application.studentId, cycle, dto.selections!, session);
-          await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
           await this.createPaperSelectionSnapshots(
             applicationId,
             application.studentId,
@@ -323,13 +322,13 @@ export class PaperIntake {
     selections: Array<{ criterionCode: string; achievementIds: string[] }>,
     session: ClientSession,
   ) {
-    const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
-      .select({ code: 1 })
+    const version = await this.ruleSetVersionModel
+      .findById(cycle.scoringRuleSetVersionId)
+      .select({ 'criteria.code': 1 })
       .session(session)
       .lean()
       .exec();
-    const criterionCodes = new Set(criteria.map((criterion) => criterion.code));
+    const criterionCodes = new Set(getVersionCriteria(version).map((criterion) => criterion.code));
     const achievementIds = [
       ...new Set(selections.flatMap((selection) => selection.achievementIds)),
     ];
@@ -355,6 +354,11 @@ export class PaperIntake {
       ...new Set(selections.flatMap((selection) => selection.achievementIds)),
     ];
     if (!achievementIds.length) {
+      await this.applicationModel.updateOne(
+        { _id: applicationId },
+        { $set: { attachedAchievements: [] } },
+        { session },
+      );
       return;
     }
     const achievements = await this.studentAchievementModel
@@ -362,35 +366,42 @@ export class PaperIntake {
       .session(session)
       .lean()
       .exec();
-    const evidenceLinks = await this.achievementFileModel
-      .find({ achievementId: { $in: achievementIds }, deletedAt: null })
-      .session(session)
-      .lean()
-      .exec();
-    const files = await this.fileModel
-      .find({ _id: { $in: evidenceLinks.map((link) => link.fileId) }, deletedAt: null })
-      .session(session)
-      .lean()
-      .exec();
+    const allFileIds = [
+      ...new Set(
+        achievements.flatMap((achievement) =>
+          getActiveAchievementFiles(achievement).map((link) => link.fileId),
+        ),
+      ),
+    ];
+    const files = allFileIds.length
+      ? await this.fileModel
+          .find({ _id: { $in: allFileIds }, deletedAt: null })
+          .session(session)
+          .lean()
+          .exec()
+      : [];
     const filesByAchievement = new Map<string, Array<Record<string, unknown>>>();
     const fileById = new Map(files.map((file) => [file._id, file]));
-    for (const link of evidenceLinks) {
-      const file = fileById.get(link.fileId);
-      if (!file) {
-        continue;
+    for (const achievement of achievements) {
+      const snapshots: Array<Record<string, unknown>> = [];
+      for (const link of getActiveAchievementFiles(achievement)) {
+        const file = fileById.get(link.fileId);
+        if (!file) {
+          continue;
+        }
+        snapshots.push({
+          checksum: file.checksum,
+          fileId: file._id,
+          originalName: file.originalName,
+        });
       }
-      const snapshots = filesByAchievement.get(link.achievementId) ?? [];
-      snapshots.push({
-        checksum: file.checksum,
-        fileId: file._id,
-        originalName: file.originalName,
-      });
-      filesByAchievement.set(link.achievementId, snapshots);
+      filesByAchievement.set(achievement._id, snapshots);
     }
     const achievementById = new Map(
       achievements.map((achievement) => [achievement._id, achievement]),
     );
-    const rows = selections.flatMap((selection) =>
+    const now = new Date();
+    const attachedAchievements = selections.flatMap((selection) =>
       selection.achievementIds.map((achievementId) => {
         const achievement = achievementById.get(achievementId)!;
         return {
@@ -406,26 +417,17 @@ export class PaperIntake {
             textValue: achievement.textValue,
             title: achievement.title,
           },
-          applicationId,
           criterionCode: selection.criterionCode.trim().toUpperCase(),
           reviewStatus: 'PENDING',
+          reviewerComment: null,
           sourceAchievementId: achievementId,
+          createdAt: now,
         };
       }),
     );
-    await this.applicationAchievementModel.insertMany(rows, { session });
     await this.applicationModel.updateOne(
       { _id: applicationId },
-      {
-        $set: {
-          attachedAchievements: rows.map(({ applicationId: _appId, ...r }) => ({
-            ...r,
-            reviewerComment: null,
-            createdAt: new Date(),
-          })),
-          attachedAchievementsMigratedAt: new Date(),
-        },
-      },
+      { $set: { attachedAchievements } },
       { session },
     );
   }

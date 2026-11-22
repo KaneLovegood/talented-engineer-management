@@ -52,8 +52,7 @@ describe('ReviewerApplicationsService list pagination', () => {
       mocks.evaluationCycleModel as never,
       mocks.applicationModel as never,
       mocks.programModel as never,
-      mocks.applicationAchievementModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
     );
     const listQuery = new ReviewerListQueryService(
       mocks.authUserModel as never,
@@ -65,15 +64,12 @@ describe('ReviewerApplicationsService list pagination', () => {
       mocks.evaluationCycleModel as never,
       mocks.programModel as never,
       mocks.facultyModel as never,
-      mocks.applicationAchievementModel as never,
       mocks.programEnrollmentModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
     );
     const scoring = new ReviewScoringService(
       mocks.ruleSetVersionModel as never,
-      mocks.criterionModel as never,
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
     );
     const transitions = new ApplicationTransitionHistoryService(
       mocks.applicationTransitionModel as never,
@@ -81,10 +77,9 @@ describe('ReviewerApplicationsService list pagination', () => {
     );
     service = new ReviewerApplicationsService(
       mocks.applicationModel as never,
-      mocks.applicationAchievementModel as never,
       mocks.evaluationCycleModel as never,
       mocks.authUserModel as never,
-      mocks.criterionModel as never,
+      mocks.ruleSetVersionModel as never,
       mocks.achievementTypeModel as never,
       scope,
       listQuery,
@@ -169,9 +164,6 @@ describe('ReviewerApplicationsService list pagination', () => {
         lean: () => ({ exec: () => Promise.resolve([{ _id: 'program-1' }]) }),
       });
       mocks.facultyModel.find = jest.fn().mockReturnValue({
-        lean: () => ({ exec: () => Promise.resolve([]) }),
-      });
-      mocks.applicationAchievementModel.find = jest.fn().mockReturnValue({
         lean: () => ({ exec: () => Promise.resolve([]) }),
       });
       return captured;

@@ -66,8 +66,6 @@ describe('AchievementsService - application attempts', () => {
     });
 
     const stubResponseMapping = () => {
-      (service as any).applicationAchievementModel.find = jest.fn().mockReturnValue(queryChain([]));
-      (service as any).criterionModel = { find: jest.fn().mockReturnValue(queryChain([])) };
       (service as any).ruleSetVersionModel = {
         findById: jest.fn().mockReturnValue(queryChain(null)),
       };
@@ -286,8 +284,6 @@ describe('AchievementsService - application attempts', () => {
       applicationModel.countDocuments = jest.fn().mockReturnValue(queryChain(0));
       applicationModel.create = jest.fn().mockResolvedValue([{}]);
       applicationModel.updateOne = jest.fn().mockResolvedValue({ matchedCount: 1 });
-      (service as any).applicationAchievementModel.find = jest.fn().mockReturnValue(queryChain([]));
-      (service as any).applicationAchievementModel.insertMany = jest.fn().mockResolvedValue([]);
 
       await service.reapplyApplication(student, 'cycle-1');
 
@@ -309,32 +305,30 @@ describe('AchievementsService - application attempts', () => {
     });
 
     it('clones only evidence selections that still match the current criteria', async () => {
+      const linkGpa = {
+        _id: 'link-gpa',
+        criterionCode: 'GPA',
+        reviewStatus: 'APPROVED',
+        reviewerComment: 'Đạt',
+        sourceAchievementId: 'ach-1',
+      };
+      const linkRetired = {
+        _id: 'link-retired',
+        criterionCode: 'RETIRED_CRITERION',
+        reviewStatus: 'APPROVED',
+        sourceAchievementId: 'ach-2',
+      };
       applicationModel.findOne.mockReturnValue(
-        queryChain({ _id: 'app-1', applicationForm: {}, attemptNumber: 1, status: 'REJECTED' }),
+        queryChain({
+          _id: 'app-1',
+          applicationForm: {},
+          attachedAchievements: [linkGpa, linkRetired],
+          attemptNumber: 1,
+          status: 'REJECTED',
+        }),
       );
       applicationModel.countDocuments = jest.fn().mockReturnValue(queryChain(0));
       applicationModel.create = jest.fn().mockResolvedValue([{}]);
-      const insertMany = jest.fn().mockResolvedValue([]);
-      (service as any).applicationAchievementModel.insertMany = insertMany;
-      (service as any).applicationAchievementModel.find = jest.fn().mockReturnValue(
-        queryChain([
-          {
-            _id: 'link-gpa',
-            applicationId: 'app-1',
-            criterionCode: 'GPA',
-            reviewStatus: 'APPROVED',
-            reviewerComment: 'Đạt',
-            sourceAchievementId: 'ach-1',
-          },
-          {
-            _id: 'link-retired',
-            applicationId: 'app-1',
-            criterionCode: 'RETIRED_CRITERION',
-            reviewStatus: 'APPROVED',
-            sourceAchievementId: 'ach-2',
-          },
-        ]),
-      );
       jest
         .spyOn(ApplicationLookupService.prototype as any, 'getCycleCriteria')
         .mockResolvedValue([{ code: 'GPA' }]);
@@ -342,13 +336,13 @@ describe('AchievementsService - application attempts', () => {
       await service.reapplyApplication(student, 'cycle-1');
 
       const [[clone]] = applicationModel.create.mock.calls[0] as [Array<Record<string, unknown>>];
-      const rows = insertMany.mock.calls[0][0] as Array<Record<string, unknown>>;
+      const rows = clone.attachedAchievements as Array<Record<string, unknown>>;
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
-        applicationId: clone._id,
         criterionCode: 'GPA',
         reviewStatus: 'PENDING',
         reviewerComment: null,
+        sourceAchievementId: 'ach-1',
       });
       expect(rows[0]._id).not.toBe('link-gpa');
     });
@@ -365,7 +359,6 @@ describe('AchievementsService - application attempts', () => {
       );
       applicationModel.countDocuments = jest.fn().mockReturnValue(queryChain(0));
       applicationModel.create = jest.fn().mockResolvedValue([{}]);
-      (service as any).applicationAchievementModel.find = jest.fn().mockReturnValue(queryChain([]));
 
       await expect(service.reapplyApplication(student, 'cycle-1')).resolves.toBeDefined();
       const [lockFilter] = evaluationCycleModel.updateOne.mock.lastCall as [
@@ -404,7 +397,6 @@ describe('AchievementsService - application attempts', () => {
       applicationModel.create = jest
         .fn()
         .mockRejectedValue(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
-      (service as any).applicationAchievementModel.find = jest.fn().mockReturnValue(queryChain([]));
 
       await expect(service.reapplyApplication(student, 'cycle-1')).rejects.toMatchObject({
         response: { code: 'APPLICATION_REAPPLY_CONFLICT' },

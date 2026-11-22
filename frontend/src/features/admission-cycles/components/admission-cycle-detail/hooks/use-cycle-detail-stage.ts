@@ -74,7 +74,7 @@ export function useCycleDetailStage(cycleId: string, isEditing: boolean) {
     hasAppDeepLink ? 'applications' : 'overview',
   );
 
-  const stageRootRef = useRef<HTMLDivElement | null>(null);
+  const [stageRootEl, setStageRootEl] = useState<HTMLDivElement | null>(null);
   const overviewScrollRef = useRef<HTMLDivElement | null>(null);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const lastSwitchAtRef = useRef(0);
@@ -160,7 +160,7 @@ export function useCycleDetailStage(cycleId: string, isEditing: boolean) {
 
   // Track boundary dwell inside both desktop panes and mobile window so fast flicks settle cleanly.
   useEffect(() => {
-    const rootEl = stageRootRef.current;
+    const rootEl = stageRootEl;
     if (!rootEl || isEditing) {
       return;
     }
@@ -201,11 +201,11 @@ export function useCycleDetailStage(cycleId: string, isEditing: boolean) {
       rootEl.removeEventListener('scroll', onCapturedScroll, { capture: true });
       window.removeEventListener('scroll', onWindowScroll);
     };
-  }, [isApplicationsAtTop, isEditing, isOverviewAtBottom, stage]);
+  }, [isApplicationsAtTop, isEditing, isOverviewAtBottom, stage, stageRootEl]);
 
   // Switch between full-viewport pages on wheel or touch swipe at boundaries.
   useEffect(() => {
-    const rootEl = stageRootRef.current;
+    const rootEl = stageRootEl;
     if (!rootEl || isEditing) {
       return;
     }
@@ -330,14 +330,14 @@ export function useCycleDetailStage(cycleId: string, isEditing: boolean) {
         window.clearTimeout(wheelResetTimerRef.current);
       }
     };
-  }, [isApplicationsAtTop, isEditing, isOverviewAtBottom, stage, switchStage]);
+  }, [isApplicationsAtTop, isEditing, isOverviewAtBottom, stage, stageRootEl, switchStage]);
 
   const effectiveStage: CycleDetailStage = isEditing ? 'overview' : stage;
 
   return {
     effectiveStage,
     overviewScrollRef,
-    stageRootRef,
+    stageRootRef: setStageRootEl,
     switchStage,
     tableScrollRef,
   };
