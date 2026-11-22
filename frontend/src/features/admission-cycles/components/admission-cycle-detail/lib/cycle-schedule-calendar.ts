@@ -171,28 +171,30 @@ export function buildCycleMiniCalendar(
 
 export interface BuildMonthGridOptions {
   endDate?: string | null;
+  fixedWeeks?: number;
   minDate?: string | null;
   nowMs?: number;
   startDate?: string | null;
 }
 
 /**
- * Builds a complete Monday–Sunday month grid (4–6 weeks) supporting direct day-click selection,
- * disabled past days, and Start/Today/End highlighting.
+ * Builds a complete Monday–Sunday month grid (4–6 weeks, or fixed 6 weeks when `fixedWeeks` is set)
+ * supporting direct day-click selection, disabled past days, and Start/Today/End highlighting.
  */
 export function buildMonthCalendarGrid(
   year: number,
   monthIndex: number,
   options: BuildMonthGridOptions = {},
 ): MonthCalendarGridModel {
-  const { endDate, minDate, nowMs = Date.now(), startDate } = options;
+  const { endDate, fixedWeeks, minDate, nowMs = Date.now(), startDate } = options;
 
   const firstOfMonth = new Date(year, monthIndex, 1);
   const lastOfMonth = new Date(year, monthIndex + 1, 0);
   const gridStart = getMondayOfWeek(firstOfMonth);
   const lastWeekMonday = getMondayOfWeek(lastOfMonth);
-  const weeksCount =
+  const naturalWeeksCount =
     Math.round((lastWeekMonday.getTime() - gridStart.getTime()) / (7 * DAY_MS)) + 1;
+  const weeksCount = fixedWeeks ?? naturalWeeksCount;
 
   const rawStart = startDate ? new Date(startDate) : null;
   const rawEnd = endDate ? new Date(endDate) : null;

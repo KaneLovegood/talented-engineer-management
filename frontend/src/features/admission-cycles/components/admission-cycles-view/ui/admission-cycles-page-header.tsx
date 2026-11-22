@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { ViewModeSwitch } from '@/components/ui/view-mode-switch';
+import { clearCycleCreateDraft } from '@/features/admission-cycles/components/admission-cycle-create/hooks/use-cycle-create-draft';
 
 interface AdmissionCyclesPageHeaderProps {
   canCreateCycle: boolean;
@@ -22,7 +23,7 @@ export function AdmissionCyclesPageHeader({
       {canCreateCycle && (
         <Button
           nativeButton={false}
-          render={<Link href="/dashboard/admission-cycles/new" />}
+          render={<Link href="/dashboard/admission-cycles/new" onClick={clearCycleCreateDraft} />}
           variant="drive-primary"
           shape="pill"
           size="pill-sm"

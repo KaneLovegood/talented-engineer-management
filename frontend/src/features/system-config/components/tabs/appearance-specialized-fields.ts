@@ -1,4 +1,4 @@
-import type { ColorSectionConfig } from './appearance-color-fields';
+import type { ColorSectionConfig } from '../../types/appearance-theme.types';
 
 export const SPECIALIZED_SECTIONS: ColorSectionConfig[] = [
   {

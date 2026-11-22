@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   admissionCycleErrorMessage,
@@ -21,7 +21,6 @@ import {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { listTemplates } from '@/features/template-library/api/template-library.api';
-import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { notification } from '@/lib/notification';
 import { toLocalDatetimeString } from '@/lib/utils';
 
@@ -33,28 +32,23 @@ import {
   getDefaultAcademicYear,
   getSmartEligibleYear,
 } from '../lib/cycle-create-utils';
+import { useCycleCreateDraft } from './use-cycle-create-draft';
 import { useCycleProgramPicker } from './use-cycle-program-picker';
-
-interface AdmissionCycleCreateDraft {
-  allowPaperSubmission: boolean;
-  applicationFormTemplateId: string;
-  description: string;
-  endDate: string;
-  isNameCustomized: boolean;
-  name: string;
-  programId: string;
-  quota: string;
-  rosterEnrollmentIds: string[];
-  scoringRuleSetVersionId: string;
-  startDate: string;
-  studyPlanTemplateId: string;
-  type: AdmissionCycleType;
-}
 
 export interface AdmissionCycleCreateStepGates {
   loadCriteria?: boolean;
   loadSupplementary?: boolean;
   loadTemplates?: boolean;
+}
+
+function resolveInitialCycleType(rawType: string | null): AdmissionCycleType {
+  if (rawType === 'COMPLETION') {
+    return 'COMPLETION';
+  }
+  if (rawType === 'PROMOTION') {
+    return 'PROMOTION';
+  }
+  return 'ADMISSION';
 }
 
 export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {}) {
@@ -81,15 +75,11 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
   const supplementaryCandidates = (sourceApplications.data ?? []).filter(
     (app) => app.status === 'REJECTED' && app.enrollmentId,
   );
-  const [type, setType] = useState<AdmissionCycleType>(() =>
-    searchParams.get('type') === 'COMPLETION'
-      ? 'COMPLETION'
-      : searchParams.get('type') === 'PROMOTION'
-        ? 'PROMOTION'
-        : 'ADMISSION',
-  );
+  const initialType = resolveInitialCycleType(searchParams.get('type'));
+  const [type, setType] = useState<AdmissionCycleType>(initialType);
   const [academicYear] = useState(getDefaultAcademicYear);
   const [programId, setProgramId] = useState(paramProgramId);
+  const prevParamProgramIdRef = useRef(paramProgramId);
   const [pickedProgramSummary, setPickedProgramSummary] = useState<CycleCreationProgramItem | null>(
     null,
   );
@@ -220,62 +210,33 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     [selectedProgramDisplay, type],
   );
 
-  const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<AdmissionCycleCreateDraft>({
+  const { clearDraft, restoredFromDraft } = useCycleCreateDraft({
     enabled: hasCreatePermission,
-    formKey: 'admission-cycle-create',
-    isDirty: Boolean(
-      programId ||
-      isNameCustomized ||
-      description.trim() ||
-      applicationFormTemplateId ||
-      studyPlanTemplateId ||
-      !allowPaperSubmission ||
-      rosterEnrollmentIds.length > 0,
-    ),
-    onRestore: (draft) => {
-      if (draft.type) {
-        setType(draft.type);
-      }
-      if (draft.programId) {
-        setProgramId(draft.programId);
-      }
-      if (draft.scoringRuleSetVersionId) {
-        setScoringRuleSetVersionId(draft.scoringRuleSetVersionId);
-      }
-      if (draft.name) {
-        setName(draft.name);
-      }
-      setIsNameCustomized(Boolean(draft.isNameCustomized));
-      if (draft.quota !== undefined) {
-        setQuota(draft.quota);
-      }
-      if (draft.description !== undefined) {
-        setDescription(draft.description);
-      }
-      if (draft.applicationFormTemplateId !== undefined) {
-        setApplicationFormTemplateId(draft.applicationFormTemplateId);
-      }
-      if (draft.studyPlanTemplateId !== undefined) {
-        setStudyPlanTemplateId(draft.studyPlanTemplateId);
-      }
-      if (typeof draft.allowPaperSubmission === 'boolean') {
-        setAllowPaperSubmission(draft.allowPaperSubmission);
-      }
-      if (draft.startDate) {
-        setRawStartDate(draft.startDate);
-      }
-      if (draft.endDate) {
-        setEndDate(draft.endDate);
-      }
-      if (Array.isArray(draft.rosterEnrollmentIds)) {
-        setRosterEnrollmentIds(draft.rosterEnrollmentIds);
-      }
+    initialType,
+    paramProgramId,
+    setters: {
+      setAllowPaperSubmission,
+      setApplicationFormTemplateId,
+      setDescription,
+      setEndDate,
+      setIsNameCustomized,
+      setName,
+      setProgramId,
+      setQuota,
+      setRawStartDate,
+      setRosterEnrollmentIds,
+      setScoringRuleSetVersionId,
+      setStudyPlanTemplateId,
+      setType,
     },
+    sourceCycleId,
     value: {
       allowPaperSubmission,
       applicationFormTemplateId,
       description,
       endDate,
+      entryProgramId: paramProgramId,
+      entrySourceCycleId: sourceCycleId,
       isNameCustomized,
       name,
       programId,
@@ -297,20 +258,34 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
   }, [queryClient, restoredFromDraft]);
 
   useEffect(() => {
-    if (paramProgramId && !programId) {
-      setProgramId(paramProgramId);
+    if (prevParamProgramIdRef.current === paramProgramId) {
+      return;
     }
-  }, [paramProgramId, programId]);
+    prevParamProgramIdRef.current = paramProgramId;
+    setProgramId(paramProgramId);
+    setPickedProgramSummary(null);
+    setScoringRuleSetVersionId('');
+    setName('');
+    setQuota('');
+    setIsNameCustomized(false);
+    setCriteriaSearch('');
+    setErrorMessage(null);
+  }, [paramProgramId]);
 
   useEffect(() => {
     if (!selectedProgram || isLoadingOptions) {
       return;
     }
-    if (
-      scoringRuleSetVersionId &&
-      !availableVersions.some((version) => version.id === scoringRuleSetVersionId)
-    ) {
-      setScoringRuleSetVersionId('');
+    const selectableVersions = availableVersions.filter((version) => version.selectable !== false);
+    const stillValid =
+      Boolean(scoringRuleSetVersionId) &&
+      selectableVersions.some((version) => version.id === scoringRuleSetVersionId);
+    if (scoringRuleSetVersionId && !stillValid) {
+      setScoringRuleSetVersionId(selectableVersions.length === 1 ? selectableVersions[0].id : '');
+      return;
+    }
+    if (!scoringRuleSetVersionId && selectableVersions.length === 1) {
+      setScoringRuleSetVersionId(selectableVersions[0].id);
     }
   }, [availableVersions, isLoadingOptions, scoringRuleSetVersionId, selectedProgram]);
 
@@ -358,10 +333,15 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
       const updatedOptions =
         (refetchResult?.data as CycleCreationOption[] | undefined) ?? selectedProgramOptions;
       const currentProg = updatedOptions.find((opt) => opt.id === programId);
-      const count = currentProg?.scoringRuleSetVersions?.length ?? 0;
+      const versions = currentProg?.scoringRuleSetVersions ?? [];
+      const selectableCount = versions.filter((version) => version.selectable !== false).length;
 
-      if (count > 0) {
-        notification.success(`Đã làm mới: Tìm thấy ${count} bộ tiêu chí phù hợp.`);
+      if (selectableCount > 0) {
+        notification.success(`Đã làm mới: Tìm thấy ${selectableCount} bộ tiêu chí khả dụng.`);
+      } else if (versions.length > 0) {
+        notification.info(
+          'Đã làm mới: Các bộ tiêu chí hiện có chưa công bố hoặc chưa có tiêu chí.',
+        );
       } else {
         notification.info('Đã làm mới dữ liệu. Chưa có bộ tiêu chí mới nào được công bố.');
       }
@@ -386,9 +366,11 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     setProgramId(nextProgramId);
     setPickedProgramSummary(summary ?? null);
     setScoringRuleSetVersionId('');
-    setName('');
+    if (!isNameCustomized || !name.trim()) {
+      setName('');
+      setIsNameCustomized(false);
+    }
     setQuota('');
-    setIsNameCustomized(false);
     setCriteriaSearch('');
     setErrorMessage(null);
   }

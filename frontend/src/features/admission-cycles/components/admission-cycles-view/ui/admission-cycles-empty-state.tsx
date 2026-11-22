@@ -5,6 +5,7 @@ import Link from 'next/link';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
+import { clearCycleCreateDraft } from '@/features/admission-cycles/components/admission-cycle-create/hooks/use-cycle-create-draft';
 
 import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
 import { emptyStateTitles } from '../lib/admission-cycles-view-constants';
@@ -44,7 +45,7 @@ export function AdmissionCyclesEmptyState({ vm }: AdmissionCyclesEmptyStateProps
         <div className="mt-4">
           <Button
             nativeButton={false}
-            render={<Link href="/dashboard/admission-cycles/new" />}
+            render={<Link href="/dashboard/admission-cycles/new" onClick={clearCycleCreateDraft} />}
             variant="drive-primary"
             shape="pill"
             size="pill"

@@ -26,7 +26,6 @@ import { getApiErrorMessage } from '@/lib/api-error';
 export function ApplicationDetailView() {
   const {
     applicationId,
-    canApprove,
     cycle,
     cycleId,
     cycleQuery,

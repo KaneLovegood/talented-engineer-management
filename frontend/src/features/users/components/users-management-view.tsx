@@ -10,7 +10,7 @@ import type { RoleCode } from '@/features/auth/types/auth.types';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 
 import { userCreationOptionsQueryOptions, usersQueryOptions } from '../hooks/users.queries';
-import { ROLE_LABELS } from '../lib/profile-role-meta';
+import { isFacultyLevelRole, isUniversityLevelRole, ROLE_LABELS } from '../lib/profile-role-meta';
 import type { User } from '../types/users.types';
 import { CreateUserDialog } from './create-user-dialog';
 import { EditUserDialog } from './edit-user-dialog';
@@ -33,13 +33,7 @@ const ORDERED_ROLES: RoleCode[] = [
   'STUDENT',
 ];
 
-export const isUniversityLevelRole = (role: RoleCode) =>
-  role === 'SYSTEM_ADMINISTRATOR' ||
-  role === 'SCHOOL_LEADERSHIP' ||
-  role === 'ACADEMIC_AFFAIRS_REPRESENTATIVE';
-
-export const isFacultyLevelRole = (role: RoleCode) =>
-  role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE';
+export { isFacultyLevelRole, isUniversityLevelRole };
 
 export function UsersManagementView() {
   const { user, canRead, canCreate, canUpdate, isSystemAdmin } = useRbac();

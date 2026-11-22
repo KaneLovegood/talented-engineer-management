@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -78,12 +78,11 @@ import { notification } from '@/lib/notification';
 
 export function ProgramClassDetailView() {
   const params = useParams();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const programId = (params?.programId as string) || '';
   const classId = (params?.classId as string) || '';
 
-  const { canRead, canUpdate, user } = useRbac();
+  const { user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
   const roleCodes = user?.roleCodes ?? [];
@@ -91,12 +90,6 @@ export function ProgramClassDetailView() {
   const isAcademicAffairs =
     roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
     user?.permissions?.includes('PROGRAM_APPROVE') ||
-    isSystemAdmin;
-  const isFacultyRole =
-    roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') ||
-    roleCodes.includes('MAJOR_HEAD') ||
-    roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
-    roleCodes.includes('FACULTY_ADMINISTRATOR') ||
     isSystemAdmin;
 
   // Search & Pagination states
@@ -532,13 +525,6 @@ export function ProgramClassDetailView() {
       </main>
     );
   }
-
-  const isCohortInProgramName =
-    Boolean(program.entryCohortCode) &&
-    (program.name.toLowerCase().includes(program.entryCohortCode.toLowerCase()) ||
-      program.name
-        .toLowerCase()
-        .includes(program.entryCohortCode.replace(/^K/i, '').toLowerCase()));
 
   return (
     <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-(--sidebar-width)">

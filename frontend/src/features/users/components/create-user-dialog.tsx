@@ -13,9 +13,8 @@ import { notification, notifyApiError } from '@/lib/notification';
 
 import { createUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
-import { ROLE_LABELS } from '../lib/profile-role-meta';
+import { isFacultyLevelRole, isUniversityLevelRole, ROLE_LABELS } from '../lib/profile-role-meta';
 import type { UserStatus } from '../types/users.types';
-import { isFacultyLevelRole, isUniversityLevelRole } from './users-management-view';
 
 interface CreateUserDialogProps {
   isOpen: boolean;

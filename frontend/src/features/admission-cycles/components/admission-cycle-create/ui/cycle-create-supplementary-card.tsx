@@ -1,9 +1,9 @@
 'use client';
 
-import { RefreshCw, Users } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { DriveSurface, IconTile } from '@/components/ui/drive-surface';
+import { CycleFormBand } from '@/features/admission-cycles/components/shared/cycle-f-band';
 import type { CycleApplicationSummary } from '@/features/admission-cycles/types/admission-cycle.types';
 
 interface CycleCreateSupplementaryCardProps {
@@ -16,8 +16,8 @@ interface CycleCreateSupplementaryCardProps {
 }
 
 /**
- * Supplementary roster student selector shown when creating a follow-up cycle
- * from an ended promotion/completion cycle.
+ * Concept G F-pattern band for selecting supplementary roster students
+ * when creating a follow-up cycle from an ended promotion/completion cycle.
  */
 export function CycleCreateSupplementaryCard({
   candidates,
@@ -33,28 +33,13 @@ export function CycleCreateSupplementaryCard({
   const isAllSelected = allIds.length > 0 && selectedEnrollmentIds.length === allIds.length;
 
   return (
-    <DriveSurface
-      as="section"
-      aria-label="Sinh viên xét bổ sung"
-      className="flex flex-col gap-3 p-4 sm:p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <IconTile className="size-8.5 rounded-lg">
-            <Users className="size-4" />
-          </IconTile>
-          <div>
-            <h2 className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-neutral-400">
-              Sinh viên xét bổ sung <span className="text-rose-500">*</span>
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-neutral-300">
-              Chọn sinh viên không đạt ở đợt trước. Sinh viên đã đạt không được xét lại.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="bg-drive-blue-container text-drive-blue-on-container inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums dark:bg-blue-950/70 dark:text-blue-200">
+    <CycleFormBand
+      title="Sinh viên xét bổ sung"
+      caption="Chọn sinh viên không đạt ở đợt trước."
+      required
+      badge={
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="bg-drive-blue-container text-drive-blue-on-container inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums dark:bg-blue-950/70 dark:text-blue-200">
             Đã chọn {selectedEnrollmentIds.length}/{allIds.length}
           </span>
           {allIds.length > 0 && (
@@ -63,17 +48,17 @@ export function CycleCreateSupplementaryCard({
               variant="drive-outline"
               shape="pill"
               size="pill-sm"
-              className="h-7.5 px-3 text-[11px]"
+              className="min-h-7 px-2.5 text-xs"
               onClick={() => onSelectionChange(() => (isAllSelected ? [] : allIds))}
             >
-              {isAllSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+              {isAllSelected ? 'Bỏ chọn hết' : 'Chọn tất cả'}
             </Button>
           )}
         </div>
-      </div>
-
+      }
+    >
       {isPending && (
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300">
+        <div className="bg-drive-card/65 flex items-center gap-2 rounded-xl px-4 py-3 text-xs text-slate-600 dark:bg-neutral-800/60 dark:text-neutral-300">
           <RefreshCw className="text-drive-blue size-3.5 animate-spin" />
           <span>Đang tải danh sách sinh viên...</span>
         </div>
@@ -87,7 +72,7 @@ export function CycleCreateSupplementaryCard({
             variant="drive-outline"
             shape="pill"
             size="pill-sm"
-            className="h-7.5 px-3"
+            className="min-h-7.5 px-3 text-xs"
             onClick={onRefetch}
           >
             Tải lại
@@ -96,7 +81,7 @@ export function CycleCreateSupplementaryCard({
       )}
 
       {!isPending && !isError && candidates.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-4 text-center text-xs text-slate-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400">
+        <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-xs text-slate-500 dark:border-neutral-700 dark:text-neutral-400">
           Không có sinh viên cần xét bổ sung.
         </p>
       )}
@@ -112,7 +97,7 @@ export function CycleCreateSupplementaryCard({
             return (
               <label
                 key={app.id}
-                className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-xs transition-colors hover:border-slate-300 hover:bg-slate-50/70 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800/70"
+                className="bg-drive-card/60 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200/80 px-3 py-2.5 text-xs transition-colors hover:border-slate-300 hover:bg-white dark:border-neutral-800 dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
               >
                 <input
                   type="checkbox"
@@ -127,7 +112,7 @@ export function CycleCreateSupplementaryCard({
                   className="text-drive-blue focus:ring-drive-blue size-4 rounded border-slate-300 dark:border-neutral-600"
                 />
                 <span className="min-w-0 truncate text-slate-800 dark:text-neutral-100">
-                  <strong className="font-mono font-semibold">{app.studentCode}</strong> —{' '}
+                  <strong className="font-semibold tabular-nums">{app.studentCode}</strong> —{' '}
                   {app.studentName}
                 </span>
               </label>
@@ -135,6 +120,6 @@ export function CycleCreateSupplementaryCard({
           })}
         </div>
       )}
-    </DriveSurface>
+    </CycleFormBand>
   );
 }

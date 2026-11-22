@@ -1,10 +1,9 @@
-import type { Connection, Model } from 'mongoose';
+import type { Model } from 'mongoose';
 
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { ProgramsService } from '../../programs/programs.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import type { EvaluationCriterionDocument } from '../../scoring/schemas/scoring-criteria.schema';
 import type { ScoringRuleSetDocument } from '../../scoring/schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../../scoring/schemas/scoring-set-version.schema';
 import { BoundedTtlCache, buildScopeCacheKey } from './creation-programs-cache.util';
@@ -57,12 +56,10 @@ function createMockCycleQueries() {
   });
 
   const cycleQueries = new CycleQueries(
-    {} as unknown as Connection,
     {} as unknown as Model<EvaluationCycleDocument>,
     { aggregate, distinct } as unknown as Model<ProgramDocument>,
     {} as unknown as Model<ScoringRuleSetDocument>,
     {} as unknown as Model<ScoringRuleSetVersionDocument>,
-    {} as unknown as Model<EvaluationCriterionDocument>,
     { buildScopeFilter } as unknown as ProgramsService,
     {} as unknown as CycleCriteriaScope,
     {} as unknown as CycleAccess,

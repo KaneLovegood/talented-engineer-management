@@ -1,7 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 
-import type { AppearanceTheme } from '../../types/appearance-theme.types';
-import type { ColorKey } from './appearance-color-fields';
+import type { AppearanceTheme, ColorKey } from '../../types/appearance-theme.types';
 
 interface Props {
   sectionId: 'button' | 'sidebar' | 'content';

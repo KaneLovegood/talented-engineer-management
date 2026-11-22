@@ -5,7 +5,10 @@ import { AlertCircle } from 'lucide-react';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
 import { CycleDetailCriteriaField } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-criteria-field';
 import { CycleDetailReviewChart } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-review-chart';
-import { CycleDetailScheduleCard } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-schedule-card';
+import {
+  CycleDetailScheduleBadge,
+  CycleDetailScheduleCard,
+} from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-schedule-card';
 import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleOverviewLayout } from '@/features/admission-cycles/components/shared/cycle-overview-layout';
 import { REVIEW_CYCLE_TYPE_LABELS } from '@/features/admission-cycles/types/admission-cycle.types';
@@ -20,8 +23,8 @@ interface CycleDetailOverviewSectionsProps {
 }
 
 /**
- * Detail View (`Thông tin đợt`) delegating to the unified `CycleOverviewLayout`
- * shared with the Create Confirm step and `IN_PROGRESS` Edit mode.
+ * Detail View (`Thông tin đợt`) delegating to the Concept G Google F-pattern `CycleOverviewLayout`
+ * with Donut Chart + Google Calendar paired on Band 2.
  */
 export function CycleDetailOverviewSections({
   onOpenApplications,
@@ -58,9 +61,21 @@ export function CycleDetailOverviewSections({
     .filter(Boolean)
     .join(' · ');
 
+  let quotaLabel: string | null = null;
+  if (!isRosterCycle) {
+    quotaLabel = cycle.quota ? `${cycle.quota} SV` : 'Không giới hạn';
+  }
+  const submissionMethodLabel = cycle.allowPaperSubmission
+    ? 'Trực tuyến & bản giấy'
+    : 'Chỉ trực tuyến';
+
   const openApps = (targetTab?: AppListTab) => {
     onOpenApplications?.(targetTab);
   };
+
+  const showAnalytics = Boolean(
+    hasApplicationsReadPermission && !applicationStatsQuery.isError && onOpenApplications,
+  );
 
   return (
     <CycleOverviewLayout
@@ -87,10 +102,13 @@ export function CycleDetailOverviewSections({
         programCode: program?.code ?? null,
         programHref: cycle.programId ? `/dashboard/programs/${cycle.programId}` : null,
         programName: programDisplayName,
+        quotaLabel,
+        submissionMethodLabel,
       }}
-      scheduleCardSlot={<CycleDetailScheduleCard cycle={cycle} />}
+      scheduleBadgeSlot={<CycleDetailScheduleBadge cycle={cycle} />}
+      scheduleCardSlot={<CycleDetailScheduleCard cycle={cycle} wide={!showAnalytics} />}
       analyticsSlot={
-        hasApplicationsReadPermission && !applicationStatsQuery.isError && onOpenApplications ? (
+        showAnalytics ? (
           <CycleDetailReviewChart
             allowPaperSubmission={cycle.allowPaperSubmission}
             isLoading={applicationStatsQuery.isLoading}

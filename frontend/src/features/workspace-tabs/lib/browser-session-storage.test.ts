@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { WORKSPACE_SESSION_COOKIE, type WorkspacePersistedState } from '../types';

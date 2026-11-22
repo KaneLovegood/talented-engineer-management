@@ -9,7 +9,7 @@ import {
   type ProgramDocument,
   ProgramEntity,
 } from '../programs/schemas/program.schema';
-import type { AdmissionOutcome } from './enrollments.service';
+import type { AdmissionOutcome } from './enrollments.types';
 import {
   type EmbeddedEnrollmentProgression,
   type EnrollmentProgressionRecord,

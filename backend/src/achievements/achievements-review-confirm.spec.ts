@@ -18,7 +18,6 @@ describe('AchievementsService - confirmation', () => {
   let evaluationCycleModel: any;
   let applicationModel: any;
   let applicationTransitionModel: any;
-  let session: any;
 
   beforeEach(() => {
     const harness = createFacadeHarness();
@@ -26,7 +25,6 @@ describe('AchievementsService - confirmation', () => {
     evaluationCycleModel = harness.evaluationCycleModel;
     applicationModel = harness.applicationModel;
     applicationTransitionModel = harness.applicationTransitionModel;
-    session = harness.session;
   });
 
   afterEach(() => {

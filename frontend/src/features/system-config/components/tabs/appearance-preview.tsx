@@ -3,16 +3,17 @@
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, Palette, TriangleAlertIcon } from 'lucide-react';
 import { type MouseEvent, useEffect, useId, useRef, useState } from 'react';
 
-import type { AppearanceTheme } from '../../types/appearance-theme.types';
-import {
-  CalloutColorNode,
-  type ColorField,
-  type ColorKey,
-  type ColorSectionId,
-} from './appearance-color-fields';
+import type {
+  AppearanceTheme,
+  ColorField,
+  ColorKey,
+  ColorSectionId,
+  ToastMode,
+} from '../../types/appearance-theme.types';
+import { CalloutColorNode } from './appearance-color-fields';
 import { SpecializedPreview } from './appearance-specialized-preview';
 
-export type ToastMode = 'error' | 'info' | 'success' | 'warning';
+export type { ToastMode };
 
 const TOAST_META: Record<
   ToastMode,

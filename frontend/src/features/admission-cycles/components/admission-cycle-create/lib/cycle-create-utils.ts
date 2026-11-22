@@ -158,14 +158,6 @@ export function buildCreateCyclePayload(
     return { error: 'Vui lòng kiểm tra lại khung thời gian.' };
   }
 
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  if (start < todayStart.getTime()) {
-    return {
-      error: 'Thời gian bắt đầu không được ở trong quá khứ.',
-      notifyError: true,
-    };
-  }
   if (start >= end) {
     return {
       error: 'Thời gian kết thúc không được trước hoặc trùng với thời gian bắt đầu.',

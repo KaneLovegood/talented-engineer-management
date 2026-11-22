@@ -83,8 +83,8 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [file, isImage, onClose, handleZoomIn, handleZoomOut, handleReset]);

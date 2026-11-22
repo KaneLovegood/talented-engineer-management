@@ -4,7 +4,7 @@ import { CsrfGuard } from './csrf.guard';
 
 function createContext(
   request: { headers?: Record<string, string | undefined>; method: string },
-  isPublic = false,
+  _isPublic = false,
 ) {
   return {
     getClass: () => class TestController {},

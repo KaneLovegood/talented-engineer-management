@@ -341,7 +341,7 @@ export class CycleMutations {
   }
 
   async deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {
-    const cycle = await this.access.requireManagedCycle(user, cycleId);
+    await this.access.requireManagedCycle(user, cycleId);
     if (!user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'SYSTEM_ADMINISTRATOR')) {
       throw new ForbiddenException('Bạn không có quyền xóa đợt xét tuyển này.');
     }

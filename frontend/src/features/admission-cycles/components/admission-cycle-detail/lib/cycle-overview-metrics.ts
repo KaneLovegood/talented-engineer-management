@@ -380,18 +380,22 @@ export interface CalloutDonutSliceLayout extends ReviewChartSlice {
 }
 
 export interface CalloutDonutConfig {
+  bendOffset?: number;
   cx: number;
   cy: number;
   height: number;
   innerR: number;
+  lineOffset?: number;
   outerR: number;
 }
 
 const DEFAULT_DONUT_CONFIG: CalloutDonutConfig = {
+  bendOffset: 18,
   cx: 380,
   cy: 128,
   height: 256,
   innerR: 60,
+  lineOffset: 48,
   outerR: 88,
 };
 
@@ -405,7 +409,7 @@ export function computeCalloutDonutLayout(
     return [];
   }
 
-  const { cx, cy, height, innerR, outerR } = config;
+  const { bendOffset = 18, cx, cy, height, innerR, lineOffset = 48, outerR } = config;
   const isSingleSlice = slices.length === 1;
   const gapAngle = isSingleSlice ? 0 : 0.026;
 
@@ -442,7 +446,7 @@ export function computeCalloutDonutLayout(
     const side: 'left' | 'right' = Math.cos(midAngle) >= 0 ? 'right' : 'left';
     const anchorX = cx + (outerR + 3) * Math.cos(midAngle);
     const anchorY = cy + (outerR + 3) * Math.sin(midAngle);
-    const rawTargetY = cy + (outerR + 22) * Math.sin(midAngle);
+    const rawTargetY = cy + (outerR + bendOffset) * Math.sin(midAngle);
 
     return {
       ...slice,
@@ -491,14 +495,14 @@ export function computeCalloutDonutLayout(
 
   for (const item of computed) {
     const isRight = item.side === 'right';
-    const rawBendX = cx + (outerR + 22) * Math.cos(item.midAngle);
+    const rawBendX = cx + (outerR + bendOffset) * Math.cos(item.midAngle);
     item.bendX = isRight
-      ? Math.max(rawBendX, item.anchorX + 12)
-      : Math.min(rawBendX, item.anchorX - 12);
+      ? Math.max(rawBendX, item.anchorX + 10)
+      : Math.min(rawBendX, item.anchorX - 10);
     item.lineEndX = isRight
-      ? Math.max(cx + outerR + 68, item.bendX + 24)
-      : Math.min(cx - outerR - 68, item.bendX - 24);
-    item.textX = isRight ? item.lineEndX + 10 : item.lineEndX - 10;
+      ? Math.max(cx + outerR + lineOffset, item.bendX + 18)
+      : Math.min(cx - outerR - lineOffset, item.bendX - 18);
+    item.textX = isRight ? item.lineEndX + 8 : item.lineEndX - 8;
   }
 
   return computed;

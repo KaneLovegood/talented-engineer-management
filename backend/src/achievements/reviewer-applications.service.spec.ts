@@ -157,8 +157,7 @@ describe('ReviewerApplicationsService', () => {
         mocks.evaluationCycleModel as never,
         mocks.applicationModel as never,
         mocks.programModel as never,
-        mocks.applicationAchievementModel as never,
-        mocks.criterionModel as never,
+        mocks.ruleSetVersionModel as never,
       );
 
       const result = await scope.getReviewerApplicationStats(systemAdmin, { cycleId: 'cycle-1' });

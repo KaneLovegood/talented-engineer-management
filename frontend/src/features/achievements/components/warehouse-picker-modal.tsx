@@ -56,7 +56,6 @@ export function WarehousePickerModal({
   const queryClient = useQueryClient();
   const warehouseQuery = useQuery(achievementWarehouseQueryOptions(isOpen));
   const warehouseItems = warehouseQuery.data?.items ?? [];
-  const warehouseSummary = warehouseQuery.data?.summary ?? null;
 
   const [filterMode, setFilterMode] = useState<'MATCHING' | 'ALL'>('MATCHING');
   const [selectedItem, setSelectedItem] = useState<StudentAchievement | null>(null);
