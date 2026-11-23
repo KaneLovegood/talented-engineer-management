@@ -186,15 +186,13 @@ export function DashboardSidebar({
       <aside
         data-appearance-sidebar
         style={{ fontFamily: 'var(--theme-font-family)' }}
-        className={`bg-surface fixed top-16 bottom-0 left-0 z-30 hidden transition-[width] duration-200 ease-in-out select-none lg:flex lg:flex-col ${
-          isSidebarExpanded ? 'w-60' : 'w-16'
-        }`}
+        className="bg-surface fixed top-16 bottom-0 left-0 z-30 hidden w-(--sidebar-width) transition-[width] duration-200 ease-in-out select-none lg:flex lg:flex-col"
       >
         {/* Scrollable Navigation Area */}
         <nav
           aria-label="Điều hướng chính"
-          className={`no-scrollbar flex-1 space-y-1 overflow-x-hidden overflow-y-auto pt-2 ${
-            isSidebarExpanded ? 'px-3 pb-4' : 'px-2 pb-3'
+          className={`sidebar-scroll min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto pt-2 ${
+            isSidebarExpanded ? 'pr-2 pb-6 pl-3' : 'px-2 pb-4'
           }`}
         >
           {isStudent && filteredGroups.length === 0 ? (
@@ -262,7 +260,7 @@ export function DashboardSidebar({
           aria-modal={isMobileOpen ? true : undefined}
           aria-label="Menu điều hướng hệ thống"
           style={{ fontFamily: 'var(--theme-font-family)' }}
-          className={`absolute top-0 bottom-0 left-0 flex w-[288px] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-white shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
+          className={`absolute top-0 bottom-0 left-0 flex w-[max(18rem,288px)] max-w-[85vw] flex-col rounded-r-[28px] border-r border-slate-200/80 bg-white shadow-2xl transition-transform duration-300 ease-out dark:border-slate-800 dark:bg-slate-900 ${
             isMobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -285,7 +283,7 @@ export function DashboardSidebar({
           </div>
 
           {/* Drawer Navigation List */}
-          <div className="no-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-3">
+          <div className="sidebar-scroll min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto py-3 pr-2 pl-3">
             {isStudent ? (
               <div className="space-y-1">
                 {permittedStudentItems.map((item) => (

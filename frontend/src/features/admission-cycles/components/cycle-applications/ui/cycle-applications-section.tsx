@@ -9,7 +9,10 @@ import {
   undoReviewerApplicationTransition,
   updateReviewerApplicationStatus,
 } from '@/features/achievements/api/reviewer-applications.api';
-import { ApplicationsFilterCard } from '@/features/admission-cycles/components/applications-filter-card';
+import {
+  ApplicationsFilterCard,
+  ApplicationsStatusTabsBar,
+} from '@/features/admission-cycles/components/applications-filter-card';
 import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { useCycleApplicationsFilters } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
 import { useCycleApplicationsList } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-list';
@@ -238,6 +241,31 @@ export function CycleApplicationsSection({
     outcome.setOutcomeApp(app);
   };
 
+  const statusTabsBar = (
+    <ApplicationsStatusTabsBar
+      activeCycleTab={activeCycleTab}
+      appListTab={filters.appListTab}
+      criteria={list.appraisalCriteria}
+      criterionFilterCode={filters.criterionFilterCode}
+      decidedCount={list.decidedCount}
+      isCriteriaLoading={list.criteriaAppraisalQuery.isPending}
+      isCycleEnded={isCycleEnded}
+      onActiveCycleTabChange={setActiveCycleTab}
+      onAppListTabChange={(tab) => {
+        filters.setAppListTab(tab);
+        if (tab === 'UNSUBMITTED' && filters.criterionFilterCode !== 'ALL') {
+          filters.setCriterionFilterCode('ALL');
+        }
+      }}
+      onClearCriterionSelection={() => {
+        filters.setCriterionFilterCode('ALL');
+        filters.selectSortDimension(null);
+      }}
+      pendingCount={list.pendingCount}
+      unsubmittedCount={endSummaryQuery.data?.unsubmittedCount}
+    />
+  );
+
   return (
     <div
       id="cycle-applications-section"
@@ -247,9 +275,9 @@ export function CycleApplicationsSection({
     >
       <section
         aria-label="Danh sách hồ sơ xét tuyển"
-        className={isFullViewport ? 'flex flex-col gap-3.5 lg:min-h-0 lg:flex-1' : 'space-y-4'}
+        className={isFullViewport ? 'flex flex-col gap-3.5 lg:min-h-0 lg:flex-1' : 'space-y-3'}
       >
-        {/* Bộ lọc & nút thao tác cùng hàng để tổng thể trang gọn và nhích lên trên */}
+        {/* Hàng công cụ 1 dòng chuẩn Google Drive: Search + Hình thức + Tiêu chí + Nút hành động */}
         <ApplicationsFilterCard
           className="shrink-0"
           actions={
@@ -299,6 +327,7 @@ export function CycleApplicationsSection({
         {/* Bảng hồ sơ / Bảng thẩm định tiêu chí */}
         {activeCycleTab === 'APPLICATIONS' ? (
           <CycleApplicationsTable
+            statusBar={statusTabsBar}
             appListTab={filters.appListTab}
             bulkConfirmTargets={isRosterCycle ? [] : list.bulkConfirmTargets}
             canApprove={canApprove}
@@ -306,7 +335,6 @@ export function CycleApplicationsSection({
             confirmActionLabel={confirmActionLabel}
             criterionDisplayFields={list.criterionDisplayFields}
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
-            criterionSummaryByAppId={list.criterionSummaryByAppId}
             cycleId={cycleId}
             hasUpdatePermission={hasUpdatePermission}
             isFullViewport={isFullViewport}
@@ -356,6 +384,7 @@ export function CycleApplicationsSection({
           />
         ) : (
           <div className={isFullViewport ? 'min-h-0 flex-1 overflow-y-auto' : ''}>
+            <div className="mb-3">{statusTabsBar}</div>
             <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
           </div>
         )}

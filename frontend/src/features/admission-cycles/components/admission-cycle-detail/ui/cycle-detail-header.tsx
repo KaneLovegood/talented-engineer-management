@@ -31,14 +31,13 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
     cycle,
     editMutation,
     handleCancelEdit,
+    handleOpenDeleteCycle,
     handleSaveEdit,
     hasUpdatePermission,
     isEditing,
     primaryClass,
     proposalDetail,
     proposalStatus,
-    setDeleteAdminReason,
-    setIsDeleteModalOpen,
     setIsEditing,
   } = vm;
 
@@ -47,7 +46,7 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
   }
 
   const isEnded = cycle.status === 'ENDED' || cycle.status === 'PUBLISHED';
-  const canDeleteNow = canDeleteCycle && cycle.status !== 'IN_PROGRESS';
+  const canDeleteNow = canDeleteCycle && (cycle.status !== 'IN_PROGRESS' || hasUpdatePermission);
   const canCreateSupplementary =
     canManageCycle && isEnded && (cycle.type === 'PROMOTION' || cycle.type === 'COMPLETION');
 
@@ -201,17 +200,16 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
                 variant="destructive"
                 shape="pill"
                 size="pill"
-                onClick={() => {
-                  setDeleteAdminReason('');
-                  setIsDeleteModalOpen(true);
-                }}
-                title="Xóa đợt xét tuyển"
+                onClick={handleOpenDeleteCycle}
+                title={
+                  cycle.status === 'IN_PROGRESS' ? 'Dừng và xóa đợt xét tuyển' : 'Xóa đợt xét tuyển'
+                }
               >
                 <Trash2 className="size-3.5 sm:size-4" />
                 <span>Xóa</span>
               </Button>
             ) : (
-              <SimpleTooltip content="Kết thúc đợt trước khi xóa">
+              <SimpleTooltip content="Bạn cần quyền cập nhật để dừng đợt trước khi xóa">
                 <span className="inline-flex">
                   <Button type="button" variant="destructive" shape="pill" size="pill" disabled>
                     <Trash2 className="size-3.5 sm:size-4" />

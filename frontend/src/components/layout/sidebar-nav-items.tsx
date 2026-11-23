@@ -82,8 +82,9 @@ export function StudentNavItem({
     <Link
       href={item.href}
       onClick={onClick}
+      title={item.label}
       aria-current={isActive ? 'page' : undefined}
-      className={`group focus-visible:ring-accent/40 flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-full px-3 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 ${
+      className={`group focus-visible:ring-accent/40 flex min-h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-full px-3 py-1.5 text-[0.8125rem] font-medium transition-colors outline-none focus-visible:ring-2 ${
         isActive
           ? 'bg-accent-soft text-accent font-semibold'
           : 'text-slate-700 hover:bg-slate-200/50 hover:text-slate-900 dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'
@@ -149,8 +150,9 @@ export function StaffNavItem({
     <Link
       href={item.href}
       onClick={onClick}
+      title={item.label}
       aria-current={isActive ? 'page' : undefined}
-      className={`group focus-visible:ring-accent/40 flex h-8.5 w-full cursor-pointer items-center rounded-full px-3 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 ${
+      className={`group focus-visible:ring-accent/40 flex min-h-8.5 w-full cursor-pointer items-center rounded-full px-3 py-1.5 text-[0.8125rem] font-medium transition-colors outline-none focus-visible:ring-2 ${
         isActive
           ? 'bg-accent-soft text-accent font-semibold'
           : 'text-slate-700 hover:bg-slate-200/50 hover:text-slate-900 dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'
@@ -246,8 +248,9 @@ export function StaffSubmenuItem({
     <div className="space-y-0.5">
       <button
         type="button"
+        title={item.label}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`group focus-visible:ring-accent/40 flex h-8.5 w-full cursor-pointer items-center justify-between rounded-full px-3 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 ${
+        className={`group focus-visible:ring-accent/40 flex min-h-8.5 w-full cursor-pointer items-center justify-between rounded-full px-3 py-1.5 text-[0.8125rem] font-medium transition-colors outline-none focus-visible:ring-2 ${
           isChildActive
             ? 'bg-accent-soft text-accent font-semibold'
             : 'text-slate-700 hover:bg-slate-200/50 hover:text-slate-900 dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'
@@ -281,8 +284,9 @@ export function StaffSubmenuItem({
                 <Link
                   href={child.href}
                   onClick={onItemClick}
+                  title={child.label}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`group focus-visible:ring-accent/40 flex h-8 w-full cursor-pointer items-center rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 ${
+                  className={`group focus-visible:ring-accent/40 flex min-h-8 w-full cursor-pointer items-center rounded-full px-3 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 ${
                     isActive
                       ? 'bg-accent-soft text-accent font-semibold'
                       : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800/60 dark:hover:text-white'

@@ -9,13 +9,11 @@ import {
   statusDisplayNames,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import {
-  type ApplicationCriteriaSummary,
   getCriterionScoreValueFor,
   getCriterionSubmissionFor,
   markCycleApplicationsReturn,
   resolveCriterionAttributeText,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
-import { CycleApplicationCriteriaProgress } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-criteria-progress';
 import { CycleApplicationRowMenu } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row-menu';
 import { CycleCriterionEvidence } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-evidence';
 import { CycleCriterionReview } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-review';
@@ -30,7 +28,6 @@ interface CycleApplicationRowProps {
   confirmActionLabel: string;
   criterionDisplayFields: any[];
   criterionSubmissionByAppId: Map<string, any>;
-  criteriaSummary?: ApplicationCriteriaSummary | null;
   cycleId: string;
   hasUpdatePermission: boolean;
   isCriterionMode: boolean;
@@ -79,7 +76,6 @@ export function CycleApplicationRow({
   confirmActionLabel,
   criterionDisplayFields,
   criterionSubmissionByAppId,
-  criteriaSummary,
   cycleId,
   hasUpdatePermission,
   isCriterionMode,
@@ -238,16 +234,6 @@ export function CycleApplicationRow({
           )}
         </div>
       </td>
-
-      {/* Tiến độ tiêu chí (chế độ xem tất cả) */}
-      {!isCriterionMode && (
-        <td className="max-w-[240px] min-w-[180px] px-4 py-2.5 text-left">
-          <CycleApplicationCriteriaProgress
-            summary={criteriaSummary}
-            isReadyForClass={isReadyForClass}
-          />
-        </td>
-      )}
 
       {/* Các trường đã nộp của tiêu chí đang lọc */}
       {isCriterionMode && (

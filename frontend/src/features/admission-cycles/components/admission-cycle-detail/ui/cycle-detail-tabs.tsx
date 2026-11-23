@@ -1,8 +1,10 @@
 'use client';
 
+import { FileText, type LucideIcon, PanelsTopLeft } from 'lucide-react';
 import { type KeyboardEvent, useRef } from 'react';
 
 import type { CycleDetailStage } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-cycle-detail-stage';
+import { cn } from '@/lib/utils';
 
 export interface CycleDetailTabsProps {
   activeStage: CycleDetailStage;
@@ -67,6 +69,7 @@ export function CycleDetailTabs({
     stage: CycleDetailStage;
     id: string;
     controls: string;
+    icon: LucideIcon;
     label: string;
     badgeCount: number | null;
   }> = [
@@ -74,6 +77,7 @@ export function CycleDetailTabs({
       stage: 'overview',
       id: overviewTabId,
       controls: overviewPanelId,
+      icon: PanelsTopLeft,
       label: 'Thông tin đợt',
       badgeCount: null,
     },
@@ -81,6 +85,7 @@ export function CycleDetailTabs({
       stage: 'applications',
       id: applicationsTabId,
       controls: applicationsPanelId,
+      icon: FileText,
       label: 'Hồ sơ xét tuyển',
       badgeCount: showCountBadge ? applicationCount : null,
     },
@@ -103,10 +108,11 @@ export function CycleDetailTabs({
     <div
       role="tablist"
       aria-label="Điều hướng chi tiết đợt xét tuyển"
-      className="no-scrollbar border-line/80 flex w-full shrink-0 items-center gap-4 overflow-x-auto overflow-y-hidden border-b sm:gap-6 dark:border-neutral-800"
+      className="no-scrollbar border-line/80 flex w-full shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b sm:gap-2 dark:border-neutral-800"
     >
       {tabs.map((tab) => {
         const isActive = activeStage === tab.stage;
+        const Icon = tab.icon;
         return (
           <button
             key={tab.stage}
@@ -121,20 +127,31 @@ export function CycleDetailTabs({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onSelectStage(tab.stage)}
             onKeyDown={(event) => handleKeyDown(tab.stage, event)}
-            className={`focus-visible:outline-accent relative inline-flex shrink-0 cursor-pointer items-center gap-2 px-2 py-2 text-sm whitespace-nowrap transition-colors after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors focus-visible:rounded-t-md focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+            className={cn(
+              'focus-visible:outline-accent relative inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-t-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors after:pointer-events-none after:absolute after:inset-x-2.5 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
               isActive
-                ? 'text-accent after:bg-accent font-semibold dark:text-blue-400 dark:after:bg-blue-400'
-                : 'font-medium text-slate-600 after:bg-transparent hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100'
-            }`}
+                ? 'bg-accent-soft/55 text-accent after:bg-accent dark:bg-blue-950/45 dark:text-blue-300 dark:after:bg-blue-400'
+                : 'hover:bg-drive-card/70 text-slate-600 after:bg-transparent hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800/60 dark:hover:text-neutral-100',
+            )}
           >
+            <Icon
+              aria-hidden="true"
+              className={cn(
+                'size-4 shrink-0 transition-colors',
+                isActive
+                  ? 'text-accent dark:text-blue-300'
+                  : 'text-slate-500 dark:text-neutral-400',
+              )}
+            />
             <span>{tab.label}</span>
             {tab.badgeCount !== null && (
               <span
-                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums transition-colors ${
+                className={cn(
+                  'inline-flex h-5 min-w-5.5 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums transition-colors',
                   isActive
-                    ? 'bg-accent/12 text-accent dark:bg-blue-500/20 dark:text-blue-300'
-                    : 'bg-slate-100 text-slate-700 dark:bg-neutral-800 dark:text-neutral-200'
-                }`}
+                    ? 'bg-accent text-white dark:bg-blue-400 dark:text-slate-950'
+                    : 'bg-drive-blue-container text-drive-blue-on-container dark:bg-blue-950/70 dark:text-blue-200',
+                )}
               >
                 {tab.badgeCount}
               </span>
