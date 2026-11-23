@@ -4,7 +4,12 @@ import { type CSSProperties, type ReactNode, Suspense } from 'react';
 
 import { DashboardHeader } from '@/components/layout/header';
 import { DashboardSidebar } from '@/components/layout/sidebar';
-import { SidebarProvider, useSidebar } from '@/components/layout/sidebar-context';
+import {
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_EXPANDED_WIDTH,
+  SidebarProvider,
+  useSidebar,
+} from '@/components/layout/sidebar-context';
 import { StudentBottomNav } from '@/components/layout/student-bottom-nav';
 import { SystemAnnouncementBanner } from '@/components/layout/system-announcement-banner';
 import { AiAssistantDrawer } from '@/features/ai-assistant/components/ai-assistant-drawer';
@@ -52,7 +57,7 @@ function DashboardShellContent({
       className="dashboard-page-shell"
       style={
         {
-          '--sidebar-width': isCollapsed ? '4rem' : '15rem',
+          '--sidebar-width': isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
         } as CSSProperties
       }
     >

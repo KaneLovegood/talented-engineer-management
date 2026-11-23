@@ -92,13 +92,26 @@ function buildGoogleMonthDays(params: {
 
 function resolveDayCircleClass(cell: GoogleMiniCalendarDay, interactive: boolean): string {
   if (cell.isStart && cell.isEnd) {
-    return 'bg-drive-blue font-semibold text-white ring-2 ring-emerald-500/70 ring-offset-1 dark:ring-offset-neutral-900';
+    return cn(
+      'bg-drive-blue font-semibold text-white',
+      cell.isToday
+        ? 'border-2 border-white bg-clip-padding ring-2 ring-emerald-500/80 dark:border-neutral-900'
+        : 'ring-2 ring-emerald-500/70 ring-offset-1 dark:ring-offset-neutral-900',
+    );
   }
   if (cell.isEnd) {
-    return 'bg-drive-blue font-semibold text-white';
+    return cn(
+      'bg-drive-blue font-semibold text-white',
+      cell.isToday &&
+        'ring-drive-blue border-2 border-white bg-clip-padding ring-2 dark:border-neutral-900',
+    );
   }
   if (cell.isStart) {
-    return 'bg-emerald-600 font-semibold text-white dark:bg-emerald-500';
+    return cn(
+      'bg-emerald-600 font-semibold text-white dark:bg-emerald-500',
+      cell.isToday &&
+        'border-2 border-white bg-clip-padding ring-2 ring-emerald-600 dark:border-neutral-900 dark:ring-emerald-500',
+    );
   }
   if (interactive && cell.isDisabled) {
     return 'cursor-not-allowed text-slate-300 dark:text-neutral-600';
@@ -185,14 +198,15 @@ export function GoogleMiniCalendar({
   );
 
   const resolveTooltipContent = (cell: GoogleMiniCalendarDay): string | null => {
+    const todayPrefix = cell.isToday ? 'Hôm nay · ' : '';
     if (cell.isStart && cell.isEnd && startParts && endParts) {
-      return `Bắt đầu ${startParts.time} · Kết thúc ${endParts.time} (${cell.fullDate})`;
+      return `${todayPrefix}Bắt đầu đợt ${startParts.time} · Kết thúc đợt ${endParts.time} (${cell.fullDate})`;
     }
     if (cell.isStart && startParts) {
-      return `Bắt đầu · ${startParts.time} (${startParts.weekdayLabel}, ${startParts.fullDate})`;
+      return `${todayPrefix}Bắt đầu đợt · ${startParts.time} (${startParts.weekdayLabel}, ${startParts.fullDate})`;
     }
     if (cell.isEnd && endParts) {
-      return `Kết thúc · ${endParts.time} (${endParts.weekdayLabel}, ${endParts.fullDate})`;
+      return `${todayPrefix}Kết thúc đợt · ${endParts.time} (${endParts.weekdayLabel}, ${endParts.fullDate})`;
     }
     return null;
   };
@@ -323,6 +337,7 @@ export function GoogleMiniCalendar({
                 <button
                   type="button"
                   disabled={cell.isDisabled}
+                  aria-current={cell.isToday ? 'date' : undefined}
                   aria-label={tooltipContent ?? cell.fullDate}
                   aria-pressed={cell.isStart || cell.isEnd}
                   onClick={() => onSelectDay?.(cell.key)}
@@ -336,6 +351,7 @@ export function GoogleMiniCalendar({
                 </button>
               ) : (
                 <span
+                  aria-current={cell.isToday ? 'date' : undefined}
                   tabIndex={tooltipContent ? 0 : undefined}
                   className={cn(
                     'grid size-7 place-items-center rounded-full text-xs outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40',

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
+import { DateInput } from '@/components/ui/date-input';
 import { parseCalendarDateParts } from '@/features/admission-cycles/components/admission-cycle-detail/lib/cycle-overview-metrics';
 import {
   applyDurationPresetDays,
@@ -59,6 +60,7 @@ export function CycleScheduleFormCard({
   const startTime = extractLocalTime(startDate, '08:00');
   const endTime = extractLocalTime(endDate, '23:59');
   const startDayKey = toDayKeyOrNull(startDate);
+  const endDayKey = toDayKeyOrNull(endDate);
 
   const { durationDays, isEndBeforeStart } = useMemo(() => {
     const startObj = startDate ? new Date(startDate) : null;
@@ -97,6 +99,28 @@ export function CycleScheduleFormCard({
     if (activeRole === 'start') {
       onStartDateChange(combineLocalDateAndTime(dayKey, startTime));
       setActiveRole('end');
+      return;
+    }
+
+    let nextEndTime = endTime;
+    if (startDayKey && dayKey === startDayKey && nextEndTime <= startTime) {
+      nextEndTime = '23:59';
+    }
+    onEndDateChange(combineLocalDateAndTime(dayKey, nextEndTime));
+  };
+
+  const handleDateInputChange = (role: 'start' | 'end', dayKey: string) => {
+    if (!dayKey) {
+      if (role === 'start') {
+        onStartDateChange('');
+      } else {
+        onEndDateChange('');
+      }
+      return;
+    }
+
+    if (role === 'start') {
+      onStartDateChange(combineLocalDateAndTime(dayKey, startTime));
       return;
     }
 
@@ -203,31 +227,28 @@ export function CycleScheduleFormCard({
                 )}
               </div>
               <div className="grid grid-cols-[minmax(0,1fr)_8.75rem] gap-2">
-                <button
-                  type="button"
-                  aria-pressed={activeRole === 'start'}
-                  onClick={() => setActiveRole('start')}
-                  className={cn(
-                    'flex min-h-10 cursor-pointer items-center justify-between gap-1.5 rounded-xl border bg-white px-3 py-1.5 text-left text-sm transition-colors outline-none dark:bg-neutral-900',
-                    startFieldBorder,
-                  )}
-                >
-                  <span
+                <div className="relative" onPointerDown={() => setActiveRole('start')}>
+                  <label htmlFor="cycle-start-date" className="sr-only">
+                    Ngày bắt đầu
+                  </label>
+                  <DateInput
+                    id="cycle-start-date"
+                    value={startDayKey ?? ''}
+                    error={isStartInvalid}
+                    onFocus={() => setActiveRole('start')}
+                    onChange={(dayKey) => handleDateInputChange('start', dayKey)}
                     className={cn(
-                      'truncate tabular-nums',
-                      startParts
-                        ? 'font-semibold text-slate-900 dark:text-neutral-100'
-                        : 'font-normal text-slate-400 dark:text-neutral-500',
+                      'min-h-10 rounded-xl bg-white py-1.5 pr-9 pl-3 text-sm font-semibold text-slate-900 tabular-nums transition-colors placeholder:font-normal placeholder:text-slate-400 focus:ring-2 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-500',
+                      startParts?.weekdayLabel && 'sm:pr-20',
+                      startFieldBorder,
                     )}
-                  >
-                    {startParts ? startParts.fullDate : 'dd/mm/yyyy'}
-                  </span>
+                  />
                   {startParts?.weekdayLabel && (
-                    <span className="hidden shrink-0 text-xs text-slate-400 sm:inline dark:text-neutral-500">
+                    <span className="pointer-events-none absolute top-1/2 right-9 hidden -translate-y-1/2 text-xs text-slate-400 sm:inline dark:text-neutral-500">
                       {startParts.weekdayLabel}
                     </span>
                   )}
-                </button>
+                </div>
 
                 <div>
                   <label htmlFor="cycle-start-time" className="sr-only">
@@ -268,31 +289,29 @@ export function CycleScheduleFormCard({
                 )}
               </div>
               <div className="grid grid-cols-[minmax(0,1fr)_8.75rem] gap-2">
-                <button
-                  type="button"
-                  aria-pressed={activeRole === 'end'}
-                  onClick={() => setActiveRole('end')}
-                  className={cn(
-                    'flex min-h-10 cursor-pointer items-center justify-between gap-1.5 rounded-xl border bg-white px-3 py-1.5 text-left text-sm transition-colors outline-none dark:bg-neutral-900',
-                    endFieldBorder,
-                  )}
-                >
-                  <span
+                <div className="relative" onPointerDown={() => setActiveRole('end')}>
+                  <label htmlFor="cycle-end-date" className="sr-only">
+                    Ngày kết thúc
+                  </label>
+                  <DateInput
+                    id="cycle-end-date"
+                    value={endDayKey ?? ''}
+                    min={minEndDayKey ?? undefined}
+                    error={isEndInvalid}
+                    onFocus={() => setActiveRole('end')}
+                    onChange={(dayKey) => handleDateInputChange('end', dayKey)}
                     className={cn(
-                      'truncate tabular-nums',
-                      endParts
-                        ? 'font-semibold text-slate-900 dark:text-neutral-100'
-                        : 'font-normal text-slate-400 dark:text-neutral-500',
+                      'min-h-10 rounded-xl bg-white py-1.5 pr-9 pl-3 text-sm font-semibold text-slate-900 tabular-nums transition-colors placeholder:font-normal placeholder:text-slate-400 focus:ring-2 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-500',
+                      endParts?.weekdayLabel && 'sm:pr-20',
+                      endFieldBorder,
                     )}
-                  >
-                    {endParts ? endParts.fullDate : 'dd/mm/yyyy'}
-                  </span>
+                  />
                   {endParts?.weekdayLabel && (
-                    <span className="hidden shrink-0 text-xs text-slate-400 sm:inline dark:text-neutral-500">
+                    <span className="pointer-events-none absolute top-1/2 right-9 hidden -translate-y-1/2 text-xs text-slate-400 sm:inline dark:text-neutral-500">
                       {endParts.weekdayLabel}
                     </span>
                   )}
-                </button>
+                </div>
 
                 <div>
                   <label htmlFor="cycle-end-time" className="sr-only">

@@ -199,6 +199,9 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
+  const [deleteFlowMode, setDeleteFlowMode] = useState<
+    'none' | 'end-before-delete' | 'delete-after-end'
+  >('none');
 
   const isInProgressEditable =
     cycle?.status === 'IN_PROGRESS' &&
@@ -259,6 +262,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   const statusMutation = useMutation({
     mutationFn: (variables: {
       applicationEndAt?: string;
+      continueToDelete?: boolean;
       reviewEndAt?: string;
       status: AdmissionCycleStatus;
     }) =>
@@ -270,14 +274,22 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
       notification.error(admissionCycleErrorMessage(error));
       setStatusTarget(null);
     },
-    onSuccess: (updated) => {
+    onSuccess: (updated, variables) => {
       queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['reviewer', 'applications', cycleId] });
       setStatus(updated.status);
-      notification.success('Đã cập nhật trạng thái đợt xét duyệt.');
       setStatusTarget(null);
       setIsEndModalOpen(false);
+      if (variables.continueToDelete) {
+        notification.success('Đã dừng đợt xét tuyển. Tiếp tục xác nhận xóa đợt.');
+        setDeleteFlowMode('delete-after-end');
+        setDeleteAdminReason('');
+        setIsDeleteModalOpen(true);
+        return;
+      }
+      setDeleteFlowMode('none');
+      notification.success('Đã cập nhật trạng thái đợt xét duyệt.');
     },
   });
 
@@ -286,15 +298,31 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
       setIsDeleteModalOpen(false);
+      setDeleteFlowMode('none');
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success('Đã xóa đợt xét duyệt thành công.');
       setIsDeleteModalOpen(false);
+      setDeleteFlowMode('none');
       setDeleteAdminReason('');
       router.push('/dashboard/admission-cycles');
     },
   });
+
+  function handleOpenDeleteCycle() {
+    if (!cycle) {
+      return;
+    }
+    setDeleteAdminReason('');
+    if (cycle.status === 'IN_PROGRESS') {
+      setDeleteFlowMode('end-before-delete');
+      setIsEndModalOpen(true);
+      return;
+    }
+    setDeleteFlowMode('none');
+    setIsDeleteModalOpen(true);
+  }
 
   function handleCancelEdit() {
     if (initialEditMode) {
@@ -391,6 +419,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     cycleId,
     cycleQuery,
     deleteAdminReason,
+    deleteFlowMode,
     deleteMutation,
     description,
     editMutation,
@@ -399,6 +428,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     endSummaryQuery,
     filteredVersions,
     handleCancelEdit,
+    handleOpenDeleteCycle,
     handleSaveEdit,
     hasApplicationsReadPermission,
     hasApprovalPermission,
@@ -425,6 +455,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     setAllowPaperSubmission,
     setCriteriaSearch,
     setDeleteAdminReason,
+    setDeleteFlowMode,
     setDescription,
     setEligibleUniversityYear,
     setEndDate,

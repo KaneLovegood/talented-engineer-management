@@ -77,6 +77,10 @@ export function CycleDetailEditForm({
     cycle.eligibleUniversityYear !== undefined;
   const facultyLabel = program?.facultyName?.replace(/^Khoa\s+/i, '').trim() || null;
   const majorLabel = program?.majorName?.trim() || null;
+  const roundLabel = `Đợt ${cycle.roundNumber}${isSupplementary ? ' · Bổ sung' : ''}`;
+  const eligibleYearLabel = hasEligibleYear
+    ? `Sinh viên năm ${cycle.eligibleUniversityYear}`
+    : null;
   const cycleScopeSummary = [
     cycle.academicYear || null,
     cycleTypeLabel,
@@ -101,8 +105,11 @@ export function CycleDetailEditForm({
         <CycleOverviewLayout
           heroSlot={!hideHeroHeader ? <CycleDetailHero vm={vm} /> : undefined}
           programCardProps={{
-            cycleScopeText: cycleScopeSummary,
+            academicYear: cycle.academicYear || null,
+            cycleTypeLabel,
+            eligibleYearLabel,
             facultyLabel,
+            isSupplementary,
             majorLabel,
             primaryClassHref:
               primaryClass && cycle.programId
@@ -113,6 +120,7 @@ export function CycleDetailEditForm({
             programHref: cycle.programId ? `/dashboard/programs/${cycle.programId}` : null,
             programName: programDisplayName,
             quotaLabel,
+            roundLabel,
             submissionMethodLabel,
           }}
           scheduleBadgeSlot={<CycleDetailScheduleBadge cycle={cycle} />}

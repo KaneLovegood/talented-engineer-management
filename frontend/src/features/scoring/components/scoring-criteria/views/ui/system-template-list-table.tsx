@@ -48,7 +48,7 @@ function renderTemplateSortIndicator(
 ) {
   if (activeField !== field) {
     return (
-      <ArrowUpDown className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-100" />
+      <ArrowUpDown className="size-3.5 shrink-0 opacity-55 transition-opacity group-hover/sort:opacity-100" />
     );
   }
   return direction === 'asc' ? (

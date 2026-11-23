@@ -233,6 +233,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
             isSmall ? 'right-1 size-5' : 'right-2.5 size-6',
           )}
           title="Chọn ngày từ lịch"
+          aria-label="Chọn ngày từ lịch"
         >
           <CalendarIcon className={cn(isSmall ? 'size-3.5' : 'size-4')} />
         </button>

@@ -1,9 +1,10 @@
 'use client';
 
-import { Check, Mail, RotateCcw, Search } from 'lucide-react';
-import React from 'react';
+import { Mail, RotateCcw, Search, X } from 'lucide-react';
+import React, { useMemo } from 'react';
 
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
+import { cn } from '@/lib/utils';
 
 export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
 
@@ -50,21 +51,168 @@ export interface ApplicationsFilterCardProps {
   className?: string;
 }
 
+export interface ApplicationsStatusTabsBarProps {
+  activeCycleTab?: 'APPLICATIONS' | 'CRITERIA_APPRAISAL';
+  appListTab?: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  criterionFilterCode?: string;
+  criteria?: CriterionFilterItem[];
+  decidedCount?: number;
+  isCriteriaLoading?: boolean;
+  isCycleEnded?: boolean;
+  onActiveCycleTabChange?: (tab: 'APPLICATIONS' | 'CRITERIA_APPRAISAL') => void;
+  onAppListTabChange?: (tab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED') => void;
+  onClearCriterionSelection?: () => void;
+  pendingCount?: number;
+  unsubmittedCount?: number;
+}
+
 const METHOD_FILTER_OPTIONS: DriveFilterOption[] = [
   { code: 'ONLINE', name: 'Trực tuyến' },
   { code: 'PAPER', name: 'Nộp giấy' },
 ];
 
+/**
+ * Gmail-style attached status tabs bar sitting flush on the top edge of the applications table
+ * (`Chưa duyệt` | `Đã duyệt` [| `Chưa nộp`]) with an active criterion scope indicator on the right.
+ */
+export function ApplicationsStatusTabsBar({
+  activeCycleTab = 'APPLICATIONS',
+  appListTab = 'PENDING',
+  criteria = [],
+  criterionFilterCode = 'ALL',
+  decidedCount,
+  isCriteriaLoading = false,
+  isCycleEnded = false,
+  onActiveCycleTabChange,
+  onAppListTabChange,
+  onClearCriterionSelection,
+  pendingCount,
+  unsubmittedCount,
+}: ApplicationsStatusTabsBarProps) {
+  const isPendingTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING';
+  const isDecidedTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED';
+  const isUnsubmittedTabSelected =
+    activeCycleTab === 'APPLICATIONS' && appListTab === 'UNSUBMITTED';
+  const showUnsubmittedTab =
+    typeof unsubmittedCount === 'number' && (unsubmittedCount > 0 || appListTab === 'UNSUBMITTED');
+
+  const activeCriterion =
+    criterionFilterCode !== 'ALL'
+      ? (criteria.find((item) => item.code === criterionFilterCode) ?? null)
+      : null;
+
+  const tabs = [
+    {
+      count: pendingCount ?? 0,
+      dotClass: isCycleEnded ? 'bg-rose-500' : 'bg-amber-500',
+      isSelected: isPendingTabSelected,
+      key: 'PENDING' as const,
+      label: isCycleEnded ? 'Không đạt' : 'Chưa duyệt',
+    },
+    {
+      count: decidedCount ?? 0,
+      dotClass: 'bg-emerald-500',
+      isSelected: isDecidedTabSelected,
+      key: 'DECIDED' as const,
+      label: isCycleEnded ? 'Đạt' : 'Đã duyệt',
+    },
+    ...(showUnsubmittedTab
+      ? [
+          {
+            count: unsubmittedCount ?? 0,
+            dotClass: 'bg-slate-400 dark:bg-neutral-500',
+            isSelected: isUnsubmittedTabSelected,
+            key: 'UNSUBMITTED' as const,
+            label: 'Chưa nộp',
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-200/80 dark:border-neutral-800">
+      <div
+        role="tablist"
+        aria-label="Trạng thái duyệt hồ sơ"
+        className="no-scrollbar flex items-center gap-1 overflow-x-auto"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={tab.isSelected}
+            onClick={() => {
+              onActiveCycleTabChange?.('APPLICATIONS');
+              onAppListTabChange?.(tab.key);
+            }}
+            className={cn(
+              'focus-visible:outline-accent relative inline-flex shrink-0 cursor-pointer items-center gap-2 px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 sm:text-sm',
+              tab.isSelected
+                ? 'text-accent after:bg-accent dark:text-blue-300 dark:after:bg-blue-400'
+                : 'text-slate-600 after:bg-transparent hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100',
+            )}
+          >
+            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tab.dotClass)} />
+            <span>{tab.label}</span>
+            <span
+              className={cn(
+                'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums transition-colors',
+                tab.isSelected
+                  ? 'bg-drive-blue-container text-drive-blue-on-container dark:bg-blue-950/70 dark:text-blue-200'
+                  : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300',
+              )}
+            >
+              {tab.count}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {activeCycleTab === 'APPLICATIONS' && (
+        <div className="hidden items-center gap-2 py-1.5 text-xs text-slate-500 sm:flex dark:text-neutral-400">
+          {isCriteriaLoading ? (
+            <span>Đang tải tiêu chí...</span>
+          ) : activeCriterion ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span>Đang lọc tiêu chí:</span>
+              <span className="bg-drive-blue-container text-drive-blue-on-container inline-flex items-center gap-1 rounded-full py-0.5 pr-1.5 pl-2.5 font-semibold dark:bg-blue-950/70 dark:text-blue-200">
+                <span className="max-w-[220px] truncate">
+                  {activeCriterion.name}
+                  {activeCriterion.isMandatory ? ' *' : ''}
+                </span>
+                {onClearCriterionSelection && (
+                  <button
+                    type="button"
+                    aria-label="Xóa lọc tiêu chí"
+                    onClick={onClearCriterionSelection}
+                    className="hover:bg-accent/20 inline-flex size-4 cursor-pointer items-center justify-center rounded-full transition-colors"
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
+              </span>
+            </span>
+          ) : (
+            <span>Đang xem: Tất cả tiêu chí</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Single-row Google Drive top command bar (G4):
+ * Tonal search pill + Method dropdown + Criteria dropdown on the left; Remind / Reset / Primary CTA on the right.
+ */
 export function ApplicationsFilterCard({
   isCycleEnded = false,
   activeCycleTab = 'APPLICATIONS',
   appListTab = 'PENDING',
-  pendingCount,
-  decidedCount,
   unsubmittedCount,
   onOpenRemindAll,
   onActiveCycleTabChange,
-  onAppListTabChange,
   searchQuery,
   onSearchChange,
   searchPlaceholder = 'Tìm theo MSSV, họ tên sinh viên...',
@@ -84,235 +232,105 @@ export function ApplicationsFilterCard({
   className = '',
 }: ApplicationsFilterCardProps) {
   const hasTabs = Boolean(onActiveCycleTabChange);
-  const isPendingTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING';
-  const isDecidedTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED';
-  const isUnsubmittedTabSelected =
-    activeCycleTab === 'APPLICATIONS' && appListTab === 'UNSUBMITTED';
-  const showUnsubmittedTab =
-    typeof unsubmittedCount === 'number' && (unsubmittedCount > 0 || appListTab === 'UNSUBMITTED');
+
+  const criterionOptions = useMemo<DriveFilterOption[]>(
+    () =>
+      criteria.map((criterion) => ({
+        code: criterion.code,
+        name: criterion.isMandatory ? `${criterion.name} *` : criterion.name,
+      })),
+    [criteria],
+  );
+
+  const selectedCriterionOption = criterionOptions.find((opt) => opt.code === criterionFilterCode);
+  const showCriteriaDropdown = criteria.length > 0 || isCriteriaLoading;
+  const showRemindAll =
+    activeCycleTab === 'APPLICATIONS' &&
+    !isCycleEnded &&
+    (appListTab === 'PENDING' || appListTab === 'UNSUBMITTED') &&
+    typeof unsubmittedCount === 'number' &&
+    unsubmittedCount > 0 &&
+    Boolean(onOpenRemindAll);
+
+  if (hasTabs && activeCycleTab !== 'APPLICATIONS') {
+    return actions ? <div className={cn('flex justify-end', className)}>{actions}</div> : null;
+  }
 
   return (
-    <div className={`flex flex-col gap-3 pt-0.5 ${className}`}>
-      {/* Hàng 1: Status Filter Chips + Actions chuẩn Google Drive */}
-      {hasTabs && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isPendingTabSelected}
-              onClick={() => {
-                onActiveCycleTabChange?.('APPLICATIONS');
-                onAppListTabChange?.('PENDING');
-              }}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
-                isPendingTabSelected
-                  ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
-              }`}
-            >
-              <span
-                className={`size-2 shrink-0 rounded-full ${
-                  isCycleEnded ? 'bg-rose-500' : 'bg-amber-500'
-                }`}
-              />
-              <span>{isCycleEnded ? 'Không đạt' : 'Chưa duyệt'}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                  isPendingTabSelected
-                    ? 'bg-accent/12 text-accent'
-                    : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
-                }`}
-              >
-                {pendingCount ?? 0}
-              </span>
-            </button>
+    <div className={cn('flex flex-wrap items-center gap-2 sm:gap-2.5', className)}>
+      {/* Google Drive Tonal Search Pill (expands cleanly across available width) */}
+      <div className="relative min-w-[200px] flex-1 sm:max-w-md">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-500 dark:text-neutral-400"
+        />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder={searchPlaceholder}
+          aria-label="Tìm kiếm hồ sơ sinh viên"
+          className="bg-drive-card/85 focus:border-accent focus:ring-accent/20 h-9 w-full rounded-full border border-transparent pr-4 pl-9.5 text-xs text-slate-900 transition-all outline-none placeholder:text-slate-500 focus:bg-white focus:shadow-xs focus:ring-2 sm:text-sm dark:bg-neutral-800/80 dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:focus:bg-neutral-900"
+        />
+      </div>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isDecidedTabSelected}
-              onClick={() => {
-                onActiveCycleTabChange?.('APPLICATIONS');
-                onAppListTabChange?.('DECIDED');
-              }}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
-                isDecidedTabSelected
-                  ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
-              }`}
-            >
-              <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
-              <span>{isCycleEnded ? 'Đạt' : 'Đã duyệt'}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                  isDecidedTabSelected
-                    ? 'bg-accent/12 text-accent'
-                    : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
-                }`}
-              >
-                {decidedCount ?? 0}
-              </span>
-            </button>
-
-            {showUnsubmittedTab && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isUnsubmittedTabSelected}
-                onClick={() => {
-                  onActiveCycleTabChange?.('APPLICATIONS');
-                  onAppListTabChange?.('UNSUBMITTED');
-                }}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
-                  isUnsubmittedTabSelected
-                    ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
-                }`}
-              >
-                <span
-                  className={`size-2 shrink-0 rounded-full ${
-                    isUnsubmittedTabSelected ? 'ring-2 ring-white/60' : ''
-                  } bg-slate-400 dark:bg-neutral-500`}
-                />
-                <span>Chưa nộp</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold ${
-                    isUnsubmittedTabSelected
-                      ? 'text-accent bg-white/70 dark:bg-neutral-900/60'
-                      : 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'
-                  }`}
-                >
-                  {unsubmittedCount ?? 0}
-                </span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {activeCycleTab === 'APPLICATIONS' &&
-              !isCycleEnded &&
-              (appListTab === 'PENDING' || appListTab === 'UNSUBMITTED') &&
-              typeof unsubmittedCount === 'number' &&
-              unsubmittedCount > 0 &&
-              onOpenRemindAll && (
-                <button
-                  type="button"
-                  onClick={onOpenRemindAll}
-                  className="bg-drive-blue-container text-drive-blue inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-opacity hover:opacity-90"
-                >
-                  <Mail className="size-3.5" aria-hidden="true" />
-                  <span>Nhắc nhở tất cả</span>
-                </button>
-              )}
-
-            {isFilterActive && activeCycleTab === 'APPLICATIONS' && (
-              <button
-                type="button"
-                onClick={onResetFilters}
-                className="text-accent hover:bg-accent-soft/60 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors"
-              >
-                <RotateCcw className="size-3.5" />
-                <span>Xóa bộ lọc</span>
-              </button>
-            )}
-
-            {actions}
-          </div>
-        </div>
+      {/* Method Filter Chip Dropdown */}
+      {showMethodFilter && (
+        <DriveFilterDropdown
+          label="Hình thức nộp"
+          allLabel="Tất cả hình thức"
+          value={methodFilter}
+          options={METHOD_FILTER_OPTIONS}
+          onSelect={(val) => onMethodChange?.(val)}
+          className="h-9"
+        />
       )}
 
-      {/* Hàng 2: Thanh tìm kiếm Google Drive + Hình thức nộp + Chip tiêu chí */}
-      {(!hasTabs || activeCycleTab === 'APPLICATIONS') && (
-        <div className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Search Pill */}
-            <div className="relative min-w-[240px] flex-1 sm:max-w-xs md:max-w-sm">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400 dark:text-neutral-400"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label="Tìm kiếm hồ sơ sinh viên"
-                className="focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-9.5 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-              />
-            </div>
+      {/* Criterion Filter Chip Dropdown */}
+      {showCriteriaDropdown && (
+        <DriveFilterDropdown
+          label={isCriteriaLoading && criteria.length === 0 ? 'Tiêu chí...' : 'Tiêu chí'}
+          allLabel="Tất cả tiêu chí"
+          value={criterionFilterCode}
+          displayValue={selectedCriterionOption?.name}
+          options={criterionOptions}
+          onSelect={(val) => {
+            if (val === 'ALL') {
+              onClearCriterionSelection?.();
+              onSelectSortDimension(null);
+              return;
+            }
+            onSelectSortDimension('criterion');
+            onCriterionFilterCodeChange?.(val);
+          }}
+          className="h-9"
+        />
+      )}
 
-            {/* Method Filter Chip Dropdown */}
-            {showMethodFilter && (
-              <DriveFilterDropdown
-                label="Hình thức nộp"
-                allLabel="Tất cả hình thức"
-                value={methodFilter}
-                options={METHOD_FILTER_OPTIONS}
-                onSelect={(val) => onMethodChange?.(val)}
-              />
-            )}
-          </div>
+      {isFilterActive && (
+        <button
+          type="button"
+          onClick={onResetFilters}
+          className="text-accent hover:bg-accent-soft/60 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors"
+        >
+          <RotateCcw className="size-3.5" aria-hidden="true" />
+          <span>Xóa bộ lọc</span>
+        </button>
+      )}
 
-          {/* Dải chip tiêu chí xét duyệt (M3 rounded-lg filter chips) */}
-          {(criteria.length > 0 || isCriteriaLoading) && (
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs sm:flex-wrap">
-              <span className="mr-1 shrink-0 text-xs font-medium text-slate-500 dark:text-neutral-400">
-                Tiêu chí:
-              </span>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onClearCriterionSelection?.();
-                  onSelectSortDimension(null);
-                }}
-                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap shadow-2xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
-                  criterionFilterCode === 'ALL'
-                    ? 'bg-accent-soft text-accent border-accent/35 font-semibold'
-                    : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/80 dark:text-neutral-200 dark:hover:bg-neutral-800'
-                }`}
-              >
-                {criterionFilterCode === 'ALL' && (
-                  <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>Tất cả</span>
-              </button>
-
-              {criteria.map((criterion) => {
-                const isActive = criterionFilterCode === criterion.code;
-                return (
-                  <button
-                    key={criterion.code}
-                    type="button"
-                    title={criterion.name}
-                    onClick={() => {
-                      if (isActive) {
-                        onClearCriterionSelection?.();
-                        onSelectSortDimension(null);
-                      } else {
-                        onSelectSortDimension('criterion');
-                        onCriterionFilterCodeChange?.(criterion.code);
-                      }
-                    }}
-                    className={`inline-flex h-8 max-w-[280px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap shadow-2xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
-                      isActive
-                        ? 'bg-accent-soft text-accent border-accent/35 font-semibold'
-                        : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:border-neutral-700/80 dark:bg-neutral-800/80 dark:text-neutral-200 dark:hover:bg-neutral-800'
-                    }`}
-                  >
-                    {isActive && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                    <span className="truncate">{criterion.name}</span>
-                    {criterion.isMandatory && <span className="text-rose-500">*</span>}
-                  </button>
-                );
-              })}
-
-              {isCriteriaLoading && (
-                <span className="text-xs text-slate-400">Đang tải tiêu chí...</span>
-              )}
-            </div>
+      {(showRemindAll || actions) && (
+        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+          {showRemindAll && onOpenRemindAll && (
+            <button
+              type="button"
+              onClick={onOpenRemindAll}
+              className="bg-drive-blue-container text-drive-blue inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-opacity hover:opacity-90"
+            >
+              <Mail className="size-3.5" aria-hidden="true" />
+              <span>Nhắc nhở tất cả</span>
+            </button>
           )}
+          {actions}
         </div>
       )}
     </div>

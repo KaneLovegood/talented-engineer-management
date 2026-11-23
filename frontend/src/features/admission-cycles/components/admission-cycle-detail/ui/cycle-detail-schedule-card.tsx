@@ -63,9 +63,11 @@ export function CycleDetailScheduleCard({ cycle, wide = false }: CycleDetailSche
   const endedAt = cycle.status === 'ENDED' ? cycle.endedAt : null;
 
   const startTooltip = start
-    ? `Bắt đầu · ${start.time} (${start.weekdayLabel}, ${start.fullDate})`
+    ? `Bắt đầu đợt · ${start.time} (${start.weekdayLabel}, ${start.fullDate})`
     : null;
-  const endTooltip = end ? `Kết thúc · ${end.time} (${end.weekdayLabel}, ${end.fullDate})` : null;
+  const endTooltip = end
+    ? `Kết thúc đợt · ${end.time} (${end.weekdayLabel}, ${end.fullDate})`
+    : null;
 
   return (
     <div className="bg-drive-card/60 flex h-full flex-col justify-between rounded-2xl p-4 sm:p-5 dark:bg-neutral-800/60">
@@ -84,7 +86,7 @@ export function CycleDetailScheduleCard({ cycle, wide = false }: CycleDetailSche
           endedAt ? 'justify-between' : 'justify-center',
         )}
       >
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1">
           <SimpleTooltip content={startTooltip} delay={80}>
             <button
               type="button"
@@ -95,7 +97,7 @@ export function CycleDetailScheduleCard({ cycle, wide = false }: CycleDetailSche
                 aria-hidden="true"
                 className="size-2 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-500"
               />
-              <span>Bắt đầu</span>
+              <span>Bắt đầu đợt</span>
             </button>
           </SimpleTooltip>
 
@@ -106,7 +108,7 @@ export function CycleDetailScheduleCard({ cycle, wide = false }: CycleDetailSche
               className="inline-flex cursor-pointer items-center gap-1.5 text-slate-600 transition-colors hover:text-slate-900 dark:text-neutral-300 dark:hover:text-neutral-100"
             >
               <span aria-hidden="true" className="bg-drive-blue size-2 shrink-0 rounded-full" />
-              <span>Kết thúc</span>
+              <span>Kết thúc đợt</span>
             </button>
           </SimpleTooltip>
 

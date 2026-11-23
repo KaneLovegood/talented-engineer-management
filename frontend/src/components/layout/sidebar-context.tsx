@@ -20,6 +20,9 @@ const SidebarContext = createContext<SidebarContextType>({
   toggleSidebar: () => {},
 });
 
+export const SIDEBAR_COLLAPSED_WIDTH = '4rem';
+export const SIDEBAR_EXPANDED_WIDTH = '16.5rem';
+
 export function SidebarProvider({ children }: { children: ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -30,8 +33,11 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   const toggleMobileSidebar = useCallback(() => setIsMobileOpen((prev) => !prev), []);
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--sidebar-width', isCollapsed ? '4rem' : '15rem');
-  });
+    document.documentElement.style.setProperty(
+      '--sidebar-width',
+      isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
+    );
+  }, [isCollapsed]);
 
   // Prevent background scroll when mobile sidebar is open
   useEffect(() => {

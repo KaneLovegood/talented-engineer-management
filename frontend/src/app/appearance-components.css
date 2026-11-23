@@ -1,6 +1,6 @@
 /* Component-level overrides: manual button edits never recolor navigation or headings. */
 :root {
-  --sidebar-width: 15rem;
+  --sidebar-width: 16.5rem;
   --theme-button-bg: var(--color-accent);
   --theme-button-hover: var(--color-accent-strong);
   --theme-button-border: var(--color-accent);
@@ -37,7 +37,7 @@
   .dashboard-page-shell main {
     position: fixed;
     top: 4rem;
-    left: var(--sidebar-width, 15rem);
+    left: var(--sidebar-width, 16.5rem);
     right: calc(var(--companion-width, 3.5rem) + 0.875rem);
     bottom: 0.875rem;
     height: auto !important;
@@ -270,4 +270,34 @@ a[class~='text-accent']:not([data-appearance-sidebar] a):not([data-slot='button'
 [data-appearance-sidebar] a[aria-current='page'],
 [data-appearance-sidebar] a[aria-current='page'] svg {
   color: var(--theme-sidebar-active-text) !important;
+}
+
+[data-appearance-sidebar] .sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+[data-appearance-sidebar] .sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+  background: transparent;
+}
+
+[data-appearance-sidebar] .sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-appearance-sidebar] .sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  transition: background-color 0.15s ease-in-out;
+}
+
+[data-appearance-sidebar] .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+[data-appearance-sidebar] .sidebar-scroll::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
 }
