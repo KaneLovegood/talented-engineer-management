@@ -1,4 +1,22 @@
+import type { StudyPlanTemplateConfig } from '@/features/achievements/types/study-plan-template.types';
+import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
+import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 import type { TemplateLibraryType } from '@/features/template-library/types/template-library.types';
+
+export interface TemplateBuilderDraft {
+  admissionBlocks: CanvasDocumentBlock[];
+  applicableCohort: string;
+  criteria: EvaluationCriterion[];
+  description: string;
+  majorCode: string;
+  managingDepartment: string;
+  name: string;
+  publicationScope: 'SCHOOL_WIDE' | 'DEPARTMENT' | 'SECTOR';
+  scopeValue: string;
+  studyPlanConfig: StudyPlanTemplateConfig;
+  templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  templateType: TemplateLibraryType;
+}
 
 export const TYPE_INFO: Record<TemplateLibraryType, { title: string; description: string }> = {
   CRITERIA: {
@@ -21,6 +39,7 @@ export interface Scope {
   publicationScope: 'SCHOOL_WIDE' | 'DEPARTMENT' | 'SECTOR';
   facultyCode?: string;
   majorCode?: string;
+  parentFacultyCode?: string;
 }
 
 export function buildTemplateScopes({
@@ -44,11 +63,17 @@ export function buildTemplateScopes({
 }): Scope[] {
   const scopes: Scope[] = [];
 
-  if (
+  const canManageSchool =
     isSystemAdmin ||
     roles.includes('SCHOOL_LEADERSHIP') ||
-    roles.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
-  ) {
+    roles.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+  const canManageFaculty =
+    isSystemAdmin ||
+    roles.includes('FACULTY_ADMINISTRATOR') ||
+    roles.includes('FACULTY_LEADERSHIP_REPRESENTATIVE');
+  const canManageMajor = isSystemAdmin || roles.includes('MAJOR_HEAD');
+
+  if (canManageSchool) {
     scopes.push({
       publicationScope: 'SCHOOL_WIDE',
       value: 'SCHOOL_WIDE',
@@ -56,7 +81,7 @@ export function buildTemplateScopes({
     });
   }
 
-  if (!isMajorOnly) {
+  if (canManageFaculty && !isMajorOnly) {
     const allowedFaculties = isSystemAdmin
       ? faculties
       : faculties.filter((f) => userFacultyCodes?.includes(f.code));
@@ -72,7 +97,7 @@ export function buildTemplateScopes({
     });
   }
 
-  if (!isFacultyOnly) {
+  if (canManageMajor && !isFacultyOnly) {
     const allowedMajors = isSystemAdmin
       ? majors
       : majors.filter((m) => userMajorCodes?.includes(m.code));
@@ -82,6 +107,7 @@ export function buildTemplateScopes({
       scopes.push({
         publicationScope: 'SECTOR',
         majorCode: m.code,
+        parentFacultyCode: m.facultyCode,
         value: `SECTOR:${m.code}`,
         label: `Ngành ${cleanName}`,
       });

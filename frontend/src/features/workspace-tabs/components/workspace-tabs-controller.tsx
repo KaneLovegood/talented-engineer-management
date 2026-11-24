@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
+import { recordRecentVisit } from '@/features/dashboard/components/staff-start-hub/lib/start-hub-recents';
 import { notification } from '@/lib/notification';
 
 import { MAX_WORKSPACE_TABS } from '../types';
@@ -52,6 +53,7 @@ export function WorkspaceTabsController({ userId }: WorkspaceTabsControllerProps
       if (restoredActiveTab && restoredActiveTab.href !== currentHref) {
         useWorkspaceTabsStore.getState().syncActiveTabRoute(currentHref);
       }
+      recordRecentVisit(userId, currentHref);
       lastSyncedHrefRef.current = currentHref;
       return;
     }
@@ -59,6 +61,7 @@ export function WorkspaceTabsController({ userId }: WorkspaceTabsControllerProps
     if (lastSyncedHrefRef.current !== currentHref) {
       lastSyncedHrefRef.current = currentHref;
       store.syncActiveTabRoute(currentHref);
+      recordRecentVisit(userId, currentHref);
     }
   }, [currentHref, pathname, router, search, userId]);
 

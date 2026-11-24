@@ -14,6 +14,7 @@ import {
   cycleCreationOptionsQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
+  type AdmissionCycle,
   type AdmissionCycleType,
   type CycleCreationOption,
   type CycleCreationProgramItem,
@@ -57,8 +58,10 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
   const searchParams = useSearchParams();
   const paramProgramId = searchParams.get('programId') ?? '';
   const queryClient = useQueryClient();
-  const { canCreate } = useRbac();
+  const { canCreate, canUpdate, user } = useRbac();
   const hasCreatePermission = canCreate('ADMISSION_CYCLE');
+  const hasUpdatePermission = canUpdate('ADMISSION_CYCLE');
+  const [createdCycle, setCreatedCycle] = useState<AdmissionCycle | null>(null);
 
   const programPicker = useCycleProgramPicker(hasCreatePermission);
 
@@ -210,9 +213,14 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     [selectedProgramDisplay, type],
   );
 
-  const { clearDraft, restoredFromDraft } = useCycleCreateDraft({
-    enabled: hasCreatePermission,
+  const { clearDraft, restoredFromDraft, savedDraft } = useCycleCreateDraft({
+    enabled: hasCreatePermission && !createdCycle,
     initialType,
+    onResetToDefaults: () => {
+      setPickedProgramSummary(null);
+      setCriteriaSearch('');
+      setErrorMessage(null);
+    },
     paramProgramId,
     setters: {
       setAllowPaperSubmission,
@@ -230,6 +238,7 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
       setType,
     },
     sourceCycleId,
+    userId: user?.id,
     value: {
       allowPaperSubmission,
       applicationFormTemplateId,
@@ -313,10 +322,10 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     },
     onSuccess: (created) => {
       clearDraft();
+      savedDraft.clearSaved();
+      queryClient.setQueryData(admissionCycleQueryKeys.detail(created.id), created);
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
-      notification.success('Đã tạo đợt xét duyệt thành công.');
-      router.push(`/dashboard/admission-cycles/${created.id}`);
-      router.refresh();
+      setCreatedCycle(created);
     },
   });
 
@@ -377,6 +386,9 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (createdCycle || createMutation.isPending) {
+      return;
+    }
     setErrorMessage(null);
 
     const validation = buildCreateCyclePayload({
@@ -419,6 +431,7 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     allowPaperSubmission,
     applicationFormTemplateId,
     availableVersions,
+    createdCycle,
     createMutation,
     criteriaSearch,
     description,
@@ -431,6 +444,7 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     handleSubmit,
     handleTypeChange,
     hasCreatePermission,
+    hasUpdatePermission,
     isLoadingOptions,
     isLoadingTemplates: templatesQuery.isLoading || templatesQuery.isFetching,
     isOptionsError,
@@ -446,6 +460,7 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     quota,
     refetchTemplates: () => void templatesQuery.refetch(),
     rosterEnrollmentIds,
+    savedDraft,
     scoringCreateHref,
     scoringRuleSetVersionId,
     selectedProgram,

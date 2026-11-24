@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
@@ -40,12 +41,12 @@ import {
 } from '../lib/template-library-constants';
 
 interface TemplateLibraryDetailModalProps {
-  canCopy: boolean;
-  canManage: boolean;
-  onArchive: (template: TemplateLibraryItem) => void;
+  canCopy?: boolean;
+  canManage?: boolean;
+  onArchive?: (template: TemplateLibraryItem) => void;
   onClose: () => void;
-  onCopy: (template: TemplateLibraryItem) => void;
-  onRestore: (template: TemplateLibraryItem) => void;
+  onCopy?: (template: TemplateLibraryItem) => void;
+  onRestore?: (template: TemplateLibraryItem) => void;
   template: TemplateLibraryItem;
 }
 
@@ -75,7 +76,7 @@ function extractAdmissionBlocks(content: Record<string, unknown>): CanvasDocumen
 }
 
 function extractStudyPlanConfig(content: Record<string, unknown>): StudyPlanTemplateConfig {
-  const rawConfig = content.templateConfig;
+  const rawConfig = content.templateConfig ?? content.studyPlanTemplate;
   if (rawConfig && typeof rawConfig === 'object') {
     return {
       ...DEFAULT_STUDY_PLAN_TEMPLATE,
@@ -86,8 +87,8 @@ function extractStudyPlanConfig(content: Record<string, unknown>): StudyPlanTemp
 }
 
 export function TemplateLibraryDetailModal({
-  canCopy,
-  canManage,
+  canCopy = false,
+  canManage = false,
   onArchive,
   onClose,
   onCopy,
@@ -102,20 +103,26 @@ export function TemplateLibraryDetailModal({
   const hasNestedOverlay = Boolean(detailingCriterion || previewingCriterion);
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !hasNestedOverlay) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [hasNestedOverlay, onClose]);
 
   const TypeIcon = TYPE_ICONS[template.templateType];
   const statusMeta = getTemplateStatusMeta(template.isActive);
   const scopeLabel = formatTemplateScopeLabel(template);
-  const createdDate = new Date(template.createdAt).toLocaleDateString('vi-VN');
-  const updatedDate = new Date(template.updatedAt).toLocaleDateString('vi-VN');
+  const hasDates = Boolean(template.createdAt && template.updatedAt);
+  const createdDate = hasDates ? new Date(template.createdAt).toLocaleDateString('vi-VN') : null;
+  const updatedDate = hasDates ? new Date(template.updatedAt).toLocaleDateString('vi-VN') : null;
 
   const content = useMemo(() => template.content ?? {}, [template.content]);
   const criteria = useMemo(
@@ -162,9 +169,13 @@ export function TemplateLibraryDetailModal({
     [isPreviewWithSample],
   );
 
-  return (
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 backdrop-blur-[1px] sm:p-6"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-3 backdrop-blur-[1px] sm:p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
@@ -221,7 +232,9 @@ export function TemplateLibraryDetailModal({
         {/* Scrollable Body */}
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain bg-[#F8FAFD] p-4 sm:p-6 dark:bg-neutral-950/60">
           {/* Metadata Attribute Tiles */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${hasDates ? 'lg:grid-cols-4' : ''}`}
+          >
             <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0] dark:bg-blue-950/60 dark:text-blue-400">
                 <Layers className="size-4" aria-hidden="true" />
@@ -250,33 +263,37 @@ export function TemplateLibraryDetailModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0] dark:bg-blue-950/60 dark:text-blue-400">
-                <Calendar className="size-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-neutral-400">
-                  Ngày tạo
-                </p>
-                <p className="truncate text-sm font-bold text-slate-900 tabular-nums dark:text-neutral-100">
-                  {createdDate}
-                </p>
-              </div>
-            </div>
+            {hasDates && (
+              <>
+                <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0] dark:bg-blue-950/60 dark:text-blue-400">
+                    <Calendar className="size-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-neutral-400">
+                      Ngày tạo
+                    </p>
+                    <p className="truncate text-sm font-bold text-slate-900 tabular-nums dark:text-neutral-100">
+                      {createdDate}
+                    </p>
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0] dark:bg-blue-950/60 dark:text-blue-400">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-neutral-400">
-                  Cập nhật
-                </p>
-                <p className="truncate text-sm font-bold text-slate-900 tabular-nums dark:text-neutral-100">
-                  {updatedDate}
-                </p>
-              </div>
-            </div>
+                <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B57D0] dark:bg-blue-950/60 dark:text-blue-400">
+                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-neutral-400">
+                      Cập nhật
+                    </p>
+                    <p className="truncate text-sm font-bold text-slate-900 tabular-nums dark:text-neutral-100">
+                      {updatedDate}
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {/* 1. CRITERIA TEMPLATE CONTENT */}
@@ -383,7 +400,7 @@ export function TemplateLibraryDetailModal({
         {/* Footer Actions */}
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white px-5 py-3.5 sm:px-7 dark:border-neutral-800 dark:bg-neutral-900">
           <div className="flex flex-wrap items-center gap-2">
-            {canManage && canCopy && (
+            {canManage && canCopy && onCopy && (
               <Button
                 type="button"
                 variant="drive-outline"
@@ -399,35 +416,37 @@ export function TemplateLibraryDetailModal({
               </Button>
             )}
             {canManage &&
-              (template.isActive ? (
-                <Button
-                  type="button"
-                  variant="drive-outline"
-                  shape="pill"
-                  size="pill-sm"
-                  onClick={() => {
-                    onClose();
-                    onArchive(template);
-                  }}
-                >
-                  <Archive className="size-3.5 text-amber-600" aria-hidden="true" />
-                  <span>Ẩn mẫu</span>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="drive-outline"
-                  shape="pill"
-                  size="pill-sm"
-                  onClick={() => {
-                    onClose();
-                    onRestore(template);
-                  }}
-                >
-                  <RotateCcw className="size-3.5 text-emerald-600" aria-hidden="true" />
-                  <span>Khôi phục mẫu</span>
-                </Button>
-              ))}
+              (template.isActive
+                ? onArchive && (
+                    <Button
+                      type="button"
+                      variant="drive-outline"
+                      shape="pill"
+                      size="pill-sm"
+                      onClick={() => {
+                        onClose();
+                        onArchive(template);
+                      }}
+                    >
+                      <Archive className="size-3.5 text-amber-600" aria-hidden="true" />
+                      <span>Ẩn mẫu</span>
+                    </Button>
+                  )
+                : onRestore && (
+                    <Button
+                      type="button"
+                      variant="drive-outline"
+                      shape="pill"
+                      size="pill-sm"
+                      onClick={() => {
+                        onClose();
+                        onRestore(template);
+                      }}
+                    >
+                      <RotateCcw className="size-3.5 text-emerald-600" aria-hidden="true" />
+                      <span>Khôi phục mẫu</span>
+                    </Button>
+                  ))}
           </div>
 
           <Button
@@ -457,6 +476,7 @@ export function TemplateLibraryDetailModal({
           onClose={() => setPreviewingCriterion(null)}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

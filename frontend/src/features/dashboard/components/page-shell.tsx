@@ -18,7 +18,9 @@ import { DashboardRouteBoundary } from '@/features/auth/components/dashboard-rou
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { CompanionPanel } from '@/features/companion-panel/components/companion-panel';
+import { WorkspaceStackedSheetPeek } from '@/features/workspace-tabs/components/workspace-stacked-sheet-peek';
 import { WorkspaceTabsController } from '@/features/workspace-tabs/components/workspace-tabs-controller';
+import { resolveStackedBackTab } from '@/features/workspace-tabs/lib/stacked-tab';
 import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
 
 interface DashboardPageShellProps {
@@ -44,6 +46,11 @@ function DashboardShellContent({
 }) {
   const { isCollapsed } = useSidebar();
   const isStudent = user.roleCodes.includes('STUDENT');
+  const hasStackedBackTab = useWorkspaceTabsStore(
+    (state) =>
+      state.isHydrated &&
+      Boolean(resolveStackedBackTab(state.tabs, state.activeTabId, state.drafts)),
+  );
 
   const handleLogout = logout
     ? async () => {
@@ -55,6 +62,7 @@ function DashboardShellContent({
   return (
     <div
       className="dashboard-page-shell"
+      data-stacked-tab={hasStackedBackTab ? 'true' : undefined}
       style={
         {
           '--sidebar-width': isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
@@ -82,6 +90,7 @@ function DashboardShellContent({
       <AiAssistantDrawer />
       <AiSpotlightTour />
       {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
+      <WorkspaceStackedSheetPeek />
       <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
         {children}
       </DashboardRouteBoundary>
