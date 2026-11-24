@@ -35,7 +35,6 @@ interface CycleCreateDetailsSurfaceProps {
   onApplicationFormTemplateChange: (value: string) => void;
   onCriteriaSearchChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
-  onExpandTemplates: () => void;
   onRefreshOptions: () => void;
   onRetryTemplates: () => void;
   onSelectVersion: (versionId: string) => void;
@@ -70,7 +69,6 @@ export function CycleCreateDetailsSurface({
   onApplicationFormTemplateChange,
   onCriteriaSearchChange,
   onDescriptionChange,
-  onExpandTemplates,
   onRefreshOptions,
   onRetryTemplates,
   onSelectVersion,
@@ -212,32 +210,27 @@ export function CycleCreateDetailsSurface({
 
   return (
     <>
-      <CycleFormBand
-        title={isRosterCycle ? 'Bộ tiêu chí áp dụng' : 'Bộ tiêu chí & biểu mẫu'}
-        caption={criteriaBandCaption}
-        required
-      >
-        <div className="space-y-2.5">
-          {criteriaContent}
-
-          {!isRosterCycle && (
-            <CycleCreateTemplatesSection
-              admissionFormTemplates={admissionFormTemplates}
-              applicationFormTemplateId={applicationFormTemplateId}
-              isLoadingTemplates={isLoadingTemplates}
-              isTemplatesError={isTemplatesError}
-              onApplicationFormTemplateChange={onApplicationFormTemplateChange}
-              onExpandTemplates={onExpandTemplates}
-              onOpenChildTab={(href) => handleOpenChildTab(href)}
-              onRetryTemplates={onRetryTemplates}
-              onStudyPlanTemplateChange={onStudyPlanTemplateChange}
-              studyPlanTemplateId={studyPlanTemplateId}
-              studyPlanTemplates={studyPlanTemplates}
-              templatesErrorMessage={templatesErrorMessage}
-            />
-          )}
-        </div>
+      <CycleFormBand title="Bộ tiêu chí áp dụng" caption={criteriaBandCaption} required>
+        {criteriaContent}
       </CycleFormBand>
+
+      {!isRosterCycle && (
+        <CycleFormBand title="Mẫu giấy tờ">
+          <CycleCreateTemplatesSection
+            admissionFormTemplates={admissionFormTemplates}
+            applicationFormTemplateId={applicationFormTemplateId}
+            isLoadingTemplates={isLoadingTemplates}
+            isTemplatesError={isTemplatesError}
+            onApplicationFormTemplateChange={onApplicationFormTemplateChange}
+            onOpenChildTab={(href) => handleOpenChildTab(href)}
+            onRetryTemplates={onRetryTemplates}
+            onStudyPlanTemplateChange={onStudyPlanTemplateChange}
+            studyPlanTemplateId={studyPlanTemplateId}
+            studyPlanTemplates={studyPlanTemplates}
+            templatesErrorMessage={templatesErrorMessage}
+          />
+        </CycleFormBand>
+      )}
 
       <CycleFormBand title="Mô tả" caption="Không bắt buộc" labelFor="cycle-note">
         <textarea

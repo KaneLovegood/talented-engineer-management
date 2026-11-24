@@ -34,6 +34,7 @@ export interface ConfirmationModalProps {
   confirmDisabled?: boolean;
   closeOnBackdropClick?: boolean;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl';
+  zIndexClassName?: string;
 }
 
 const variantConfig: Record<
@@ -114,6 +115,7 @@ export function ConfirmationModal({
   confirmDisabled = false,
   closeOnBackdropClick = false,
   maxWidth = 'md',
+  zIndexClassName = 'z-[80]',
 }: ConfirmationModalProps) {
   useEffect(() => {
     if (!isOpen) {
@@ -149,7 +151,7 @@ export function ConfirmationModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="animate-in fade-in fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-xs duration-150"
+      className={`animate-in fade-in fixed inset-0 ${zIndexClassName} grid place-items-center bg-slate-950/45 p-4 backdrop-blur-xs duration-150`}
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section

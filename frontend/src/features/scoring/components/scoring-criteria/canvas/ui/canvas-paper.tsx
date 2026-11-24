@@ -24,6 +24,8 @@ interface CanvasPaperProps {
   blocks: CanvasDocumentBlock[];
   ctx: BlockRenderCtx;
   dragOverIndex: number | null;
+  frameless?: boolean;
+  hideModeToggle?: boolean;
   isPreviewWithSample: boolean;
   onDragOver: (e: DragEvent, index: number) => void;
   onDragStart: (e: DragEvent, index: number) => void;
@@ -133,6 +135,8 @@ export function CanvasPaper({
   blocks,
   ctx,
   dragOverIndex,
+  frameless = false,
+  hideModeToggle = false,
   isPreviewWithSample,
   onDragOver,
   onDragStart,
@@ -225,40 +229,46 @@ export function CanvasPaper({
   return (
     <section
       aria-label="Khung thiết kế tờ đơn"
-      className="w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 shadow-inner sm:p-6 print:overflow-visible print:border-0 print:bg-white print:p-0 print:shadow-none"
+      className={
+        frameless
+          ? 'w-full min-w-0 overflow-x-auto print:overflow-visible'
+          : 'w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 shadow-inner sm:p-6 print:overflow-visible print:border-0 print:bg-white print:p-0 print:shadow-none'
+      }
     >
       {/* Top Control Bar for Canvas Paper */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
-        {/* Đã xoá nhãn/badge phân trang theo góp ý thiết kế */}
+      {!hideModeToggle && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
+          {/* Đã xoá nhãn/badge phân trang theo góp ý thiết kế */}
 
-        {/* Nút chuyển chế độ xem: Thiết kế rỗng ↔ Xem trước với dữ liệu mẫu */}
-        <div className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => onPreviewChange(false)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
-              !isPreviewWithSample
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
-            }`}
-          >
-            <PenTool className="size-3.5" />
-            <span>Chế độ thiết kế</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onPreviewChange(true)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
-              isPreviewWithSample
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
-            }`}
-          >
-            <Sparkles className="size-3.5 text-amber-300" />
-            <span>Xem trước dữ liệu mẫu</span>
-          </button>
+          {/* Nút chuyển chế độ xem: Thiết kế rỗng ↔ Xem trước với dữ liệu mẫu */}
+          <div className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => onPreviewChange(false)}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+                !isPreviewWithSample
+                  ? 'bg-accent text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
+              }`}
+            >
+              <PenTool className="size-3.5" />
+              <span>Chế độ thiết kế</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onPreviewChange(true)}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+                isPreviewWithSample
+                  ? 'bg-accent text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
+              }`}
+            >
+              <Sparkles className="size-3.5 text-amber-300" />
+              <span>Xem trước dữ liệu mẫu</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Container chứa toàn bộ các trang A4 riêng biệt */}
       <div ref={containerRef} className="mx-auto w-full max-w-[210mm] print:w-auto">

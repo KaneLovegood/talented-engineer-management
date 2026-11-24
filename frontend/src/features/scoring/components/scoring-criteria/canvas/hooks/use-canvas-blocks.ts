@@ -178,6 +178,7 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     newBlocks.splice(index + 1, 0, duplicated);
     setBlocks(newBlocks);
     setActiveBlockId(newId);
+    return newId;
   };
 
   // Thêm khối mới đa dạng
@@ -313,7 +314,6 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
 
     setBlocks((prev) => [...prev, newBlock]);
     setActiveBlockId(newId);
-    notification.success('Đã thêm khối mới vào tờ đơn.');
     return newId;
   };
 

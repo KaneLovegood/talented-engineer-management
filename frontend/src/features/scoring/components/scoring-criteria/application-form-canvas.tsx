@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
+
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type {
   CanvasDocumentBlock,
@@ -88,8 +90,53 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
     updateBlockContent: blocksApi.updateBlockContent,
   };
 
+  const canvasRootRef = useRef<HTMLDivElement>(null);
+  const [pendingScrollTarget, setPendingScrollTarget] = useState<{
+    blockId: string;
+    seq: number;
+  } | null>(null);
+
+  const requestScrollToBlock = (blockId: string | null) => {
+    if (!blockId) {
+      return;
+    }
+    setPendingScrollTarget((prev) => ({ blockId, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  useEffect(() => {
+    if (!pendingScrollTarget) {
+      return;
+    }
+    const { blockId } = pendingScrollTarget;
+    let cancelled = false;
+    const rafId = requestAnimationFrame(() => {
+      if (cancelled) {
+        return;
+      }
+      const root = canvasRootRef.current;
+      if (!root) {
+        return;
+      }
+      const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(blockId) : blockId;
+      const target = root.querySelector<HTMLElement>(`[data-block-id="${escapedId}"]`);
+      if (!target) {
+        return;
+      }
+      target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      const editable = target.querySelector<HTMLElement>('[contenteditable="true"]');
+      editable?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [pendingScrollTarget]);
+
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start print:block">
+    <div
+      ref={canvasRootRef}
+      className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start print:block"
+    >
       <style>{'@page { size: A4; margin: 18mm; }'}</style>
       <CanvasPaper
         activeBlockId={blocksApi.activeBlockId}
@@ -126,8 +173,9 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
         {tools.activeSidebarTab === 'BLOCKS' && (
           <CanvasBlocksTab
             onAddBlock={(type) => {
-              blocksApi.addNewBlock(type);
+              const newId = blocksApi.addNewBlock(type);
               tools.setActiveSidebarTab('STYLE');
+              requestScrollToBlock(newId);
             }}
           />
         )}
@@ -154,7 +202,10 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
               e.dataTransfer.effectAllowed = 'copy';
               e.dataTransfer.setData('text/plain', code);
             }}
-            onInsertVariable={(v) => tools.insertVariableToCanvas(v, blocksApi.setBlocks)}
+            onInsertVariable={(v) => {
+              tools.insertVariableToCanvas(v, blocksApi.setBlocks);
+              requestScrollToBlock(blocksApi.activeBlockId);
+            }}
           />
         )}
 
@@ -172,10 +223,16 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
             onDeleteBlock={() =>
               blocksApi.activeBlock && blocksApi.deleteBlock(blocksApi.activeBlock.id)
             }
-            onDuplicateBlock={() =>
-              blocksApi.activeBlock &&
-              blocksApi.duplicateBlock(blocksApi.activeBlock, blocksApi.activeBlockIndex)
-            }
+            onDuplicateBlock={() => {
+              if (!blocksApi.activeBlock) {
+                return;
+              }
+              const newId = blocksApi.duplicateBlock(
+                blocksApi.activeBlock,
+                blocksApi.activeBlockIndex,
+              );
+              requestScrollToBlock(newId);
+            }}
             onFieldLabelVisible={blocksApi.setFieldLabelVisible}
             onFontSizeChange={tools.handleFontSizeChange}
             onMarginChange={(key, value) => blocksApi.updateActiveBlockStyle({ [key]: value })}

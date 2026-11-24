@@ -111,7 +111,7 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
           return (
             <div
               key={tab.id}
-              className="relative flex max-w-[220px] min-w-[84px] flex-1 items-center"
+              className="animate-in fade-in-0 slide-in-from-left-2 relative flex max-w-[220px] min-w-[84px] flex-1 items-center duration-200 motion-reduce:animate-none"
             >
               {isDropTarget ? (
                 <span
@@ -189,7 +189,7 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
                     tabs.length > 1 ? 'active:cursor-grabbing' : ''
                   } ${isDragging ? 'scale-[0.97] opacity-40' : ''} ${
                     isActive
-                      ? 'font-semibold shadow-[0_1px_3px_rgba(15,23,42,0.08),0_1px_2px_-1px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.35)]'
+                      ? 'ring-accent/18 font-semibold shadow-[0_1px_3px_rgba(15,23,42,0.08),0_1px_2px_-1px_rgba(15,23,42,0.04)] ring-1 dark:shadow-[0_1px_4px_rgba(0,0,0,0.35)]'
                       : 'text-fg-muted hover:text-fg font-medium hover:bg-(--theme-sidebar-hover)'
                   }`}
                 >

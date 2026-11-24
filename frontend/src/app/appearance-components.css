@@ -48,12 +48,62 @@
     background-color: var(--theme-sheet-bg, var(--color-bg)) !important;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     transition:
+      top 180ms ease-out,
       left 200ms ease-in-out,
       right 200ms ease-in-out;
     padding-left: 0 !important;
     padding-right: 0 !important;
     padding-top: 1.25rem !important;
     padding-bottom: 1.5rem !important;
+  }
+
+  .dashboard-page-shell[data-stacked-tab='true'] main {
+    top: calc(4rem + 2.125rem);
+    z-index: 20;
+    border-color: color-mix(in srgb, var(--color-accent) 26%, var(--color-line));
+    box-shadow:
+      0 -6px 18px -6px rgba(15, 23, 42, 0.1),
+      0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  .workspace-stacked-peek {
+    position: fixed;
+    top: calc(4rem + 2px);
+    left: calc(var(--sidebar-width, 16.5rem) + 1.125rem);
+    right: calc(var(--companion-width, 3.5rem) + 0.875rem + 1.125rem);
+    height: calc(3.5rem - 2px);
+    padding-bottom: 1.375rem;
+    z-index: 10;
+    border-radius: 18px 18px 0 0;
+    border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
+    border-bottom: none;
+    background-color: color-mix(
+      in srgb,
+      var(--theme-sheet-bg, var(--color-bg)) 78%,
+      var(--theme-sidebar-bg)
+    );
+    transition:
+      left 200ms ease-in-out,
+      right 200ms ease-in-out,
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .workspace-stacked-peek:hover {
+    background-color: color-mix(
+      in srgb,
+      var(--color-accent-soft) 36%,
+      var(--theme-sheet-bg, var(--color-bg))
+    );
+    border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-line));
+  }
+
+  .dark .workspace-stacked-peek {
+    background-color: color-mix(in srgb, var(--color-surface-2) 92%, var(--color-bg));
+  }
+
+  .dark .workspace-stacked-peek:hover {
+    background-color: color-mix(in srgb, var(--color-accent-soft) 28%, var(--color-surface-2));
   }
 
   .dashboard-page-shell main:not(.overflow-hidden) {
