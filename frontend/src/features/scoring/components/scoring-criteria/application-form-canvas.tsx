@@ -32,6 +32,7 @@ export interface ApplicationFormCanvasHost {
   criteria?: AssignableCriterionOption[];
   editable: boolean;
   initialBlocks?: CanvasDocumentBlock[] | null;
+  onBlocksChange?: (blocks: CanvasDocumentBlock[]) => void;
   onSave: (blocks: CanvasDocumentBlock[]) => Promise<unknown>;
   onSaved?: (result: unknown) => void;
   readOnlyHint: string;
@@ -55,6 +56,13 @@ export function ApplicationFormCanvas({ host }: ApplicationFormCanvasProps) {
     onSave: host.onSave,
     onSaved: host.onSaved,
   });
+  const onBlocksChangeRef = useRef(host.onBlocksChange);
+  useEffect(() => {
+    onBlocksChangeRef.current = host.onBlocksChange;
+  }, [host.onBlocksChange]);
+  useEffect(() => {
+    onBlocksChangeRef.current?.(blocksApi.blocks);
+  }, [blocksApi.blocks]);
   const assign = useCriterionAssign({
     blocks: blocksApi.blocks,
     criteria: host.criteria,

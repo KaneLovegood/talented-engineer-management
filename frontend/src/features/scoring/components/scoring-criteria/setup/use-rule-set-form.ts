@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import { programCreationOptionsQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -10,7 +10,12 @@ import {
   scoringErrorMessage,
   updateRuleSet,
 } from '@/features/scoring/api/scoring.api';
+import {
+  ruleSetQueryOptions,
+  systemTemplatesQueryOptions,
+} from '@/features/scoring/hooks/scoring.queries';
 import type { CreateRuleSetInput, PublicationScope } from '@/features/scoring/types/scoring.types';
+import { listTemplates } from '@/features/template-library/api/template-library.api';
 import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { notification } from '@/lib/notification';
 
@@ -23,6 +28,9 @@ export function useRuleSetForm({
   isEditing,
   onSavingChange,
   onUpdated,
+  initialSystemTemplateId,
+  initialSourceRuleSetId,
+  initialLibraryTemplateId,
   initialTemplateKind,
   initialApplicableCohort,
   initialFacultyCode,
@@ -60,7 +68,7 @@ export function useRuleSetForm({
     isDetailMode && ruleSet ? ruleSet.majorCode || '' : (initialMajorCode ?? ''),
   );
   const [majorName, setMajorName] = useState<string>(() =>
-    isDetailMode && ruleSet ? ruleSet.majorName || 'Kỹ thuật Phần mềm' : 'Kỹ thuật Phần mềm',
+    isDetailMode && ruleSet ? ruleSet.majorName || '' : '',
   );
   const [publicationScope, setPublicationScope] = useState<PublicationScope>(() =>
     isDetailMode && ruleSet ? ruleSet.publicationScope || 'DEPARTMENT' : 'DEPARTMENT',
@@ -84,7 +92,11 @@ export function useRuleSetForm({
     description: string;
   }>({
     formKey: 'scoring-ruleset-create',
-    enabled: !isDetailMode,
+    enabled:
+      !isDetailMode &&
+      !initialSourceRuleSetId &&
+      !initialLibraryTemplateId &&
+      !initialSystemTemplateId,
     isDirty: Boolean(
       !isDetailMode && (name.trim() || description.trim() || applicableCohort.trim()),
     ),
@@ -127,8 +139,112 @@ export function useRuleSetForm({
   });
 
   const organizationOptionsQuery = useQuery(programCreationOptionsQueryOptions());
-  const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
-  const allMajors = organizationOptionsQuery.data?.majors ?? [];
+  const organizationUnits = useMemo(
+    () => organizationOptionsQuery.data?.faculties ?? [],
+    [organizationOptionsQuery.data?.faculties],
+  );
+  const allMajors = useMemo(
+    () => organizationOptionsQuery.data?.majors ?? [],
+    [organizationOptionsQuery.data?.majors],
+  );
+
+  const effectiveSourceRuleSetId = initialSourceRuleSetId || initialSystemTemplateId || '';
+  const sourceRuleSetQuery = useQuery(
+    ruleSetQueryOptions(
+      effectiveSourceRuleSetId,
+      !isDetailMode && Boolean(effectiveSourceRuleSetId),
+    ),
+  );
+  const sourceSystemTemplatesQuery = useQuery(
+    systemTemplatesQueryOptions(!isDetailMode && Boolean(initialSystemTemplateId)),
+  );
+  const sourceLibraryQuery = useQuery({
+    enabled: !isDetailMode && Boolean(initialLibraryTemplateId),
+    queryFn: () => listTemplates(false),
+    queryKey: ['template-library', false],
+    staleTime: 30_000,
+  });
+
+  const resolvedSourceRuleSet = useMemo(() => {
+    if (sourceRuleSetQuery.data) {
+      return sourceRuleSetQuery.data;
+    }
+    if (initialSystemTemplateId && sourceSystemTemplatesQuery.data) {
+      return (
+        sourceSystemTemplatesQuery.data.find((item) => item.id === initialSystemTemplateId) ?? null
+      );
+    }
+    return null;
+  }, [initialSystemTemplateId, sourceRuleSetQuery.data, sourceSystemTemplatesQuery.data]);
+
+  const resolvedSourceLibraryItem = useMemo(() => {
+    if (!initialLibraryTemplateId || !sourceLibraryQuery.data) {
+      return null;
+    }
+    return sourceLibraryQuery.data.find((item) => item.id === initialLibraryTemplateId) ?? null;
+  }, [initialLibraryTemplateId, sourceLibraryQuery.data]);
+
+  const hydratedSourceKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (isDetailMode) {
+      return;
+    }
+    if (effectiveSourceRuleSetId && resolvedSourceRuleSet) {
+      const key = `rs:${resolvedSourceRuleSet.id}`;
+      if (hydratedSourceKeyRef.current === key) {
+        return;
+      }
+      hydratedSourceKeyRef.current = key;
+      if (!initialName) {
+        setName(`${resolvedSourceRuleSet.name} (Bản sao)`);
+      }
+      if (!initialDescription && resolvedSourceRuleSet.description) {
+        setDescription(resolvedSourceRuleSet.description);
+      }
+      if (!initialTemplateKind && resolvedSourceRuleSet.templateKind) {
+        setTemplateKind(resolvedSourceRuleSet.templateKind);
+      }
+      if (!initialApplicableCohort && resolvedSourceRuleSet.entryCohortCode) {
+        setApplicableCohort(resolvedSourceRuleSet.entryCohortCode.replace(/^K/i, ''));
+      }
+    } else if (initialLibraryTemplateId && resolvedSourceLibraryItem) {
+      const key = `lib:${resolvedSourceLibraryItem.id}`;
+      if (hydratedSourceKeyRef.current === key) {
+        return;
+      }
+      hydratedSourceKeyRef.current = key;
+      const content = (resolvedSourceLibraryItem.content ?? {}) as Record<string, unknown>;
+      if (!initialName) {
+        setName(`${resolvedSourceLibraryItem.name} (Bản sao)`);
+      }
+      if (!initialDescription && resolvedSourceLibraryItem.description) {
+        setDescription(resolvedSourceLibraryItem.description);
+      }
+      const kind = content.templateKind;
+      if (
+        !initialTemplateKind &&
+        (kind === 'ADMISSION' || kind === 'PROMOTION' || kind === 'COMPLETION')
+      ) {
+        setTemplateKind(kind);
+      }
+      const cohort = content.applicableCohort;
+      if (!initialApplicableCohort && typeof cohort === 'string' && cohort.trim()) {
+        setApplicableCohort(cohort.trim().replace(/^K/i, ''));
+      }
+    }
+  }, [
+    effectiveSourceRuleSetId,
+    initialApplicableCohort,
+    initialDescription,
+    initialLibraryTemplateId,
+    initialName,
+    initialTemplateKind,
+    isDetailMode,
+    resolvedSourceLibraryItem,
+    resolvedSourceRuleSet,
+  ]);
+
+  const copySourceName = resolvedSourceLibraryItem?.name ?? resolvedSourceRuleSet?.name ?? null;
 
   const facultyOptions = useMemo(
     () =>
@@ -235,6 +351,7 @@ export function useRuleSetForm({
           authorName: ruleSet.authorName || authorName,
           authorRole: ruleSet.authorRole || authorRole,
           description: description.trim(),
+          ...(applicableCohort.trim() ? { entryCohortCode: `K${applicableCohort.trim()}` } : {}),
           majorCode: targetMajorCode,
           majorName: targetMajorName,
           managingDepartment: deptName,
@@ -258,6 +375,8 @@ export function useRuleSetForm({
           publicationScope,
           reuseCriterionIds: [],
           templateKind,
+          ...(effectiveSourceRuleSetId ? { sourceRuleSetId: effectiveSourceRuleSetId } : {}),
+          ...(initialLibraryTemplateId ? { libraryTemplateId: initialLibraryTemplateId } : {}),
         });
         await onCreated?.(created);
         clearDraft();
@@ -275,6 +394,7 @@ export function useRuleSetForm({
     applicableCohort,
     availableMajors,
     clearDraft,
+    copySourceName,
     description,
     effectiveFacultyCode,
     error,

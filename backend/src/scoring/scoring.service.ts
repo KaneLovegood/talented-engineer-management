@@ -45,6 +45,7 @@ import {
   type ScoringRuleSetListResponse,
   type ScoringRuleSetResponse,
   type SystemScoringTemplateResponse,
+  type VersionUsageDetailsResponse,
 } from './scoring.types';
 import { ScoringValidatorService } from './scoring-validator.service';
 import { ScoringAccess } from './services/scoring-access';
@@ -197,6 +198,13 @@ export class ScoringService {
     return this.ruleSetsRead.getRuleSet(user, ruleSetId);
   }
 
+  async getRuleSetUsageDetails(
+    user: AuthUser,
+    ruleSetId: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    return this.ruleSetsRead.getRuleSetUsageDetails(user, ruleSetId);
+  }
+
   async listSystemTemplatesForManagement(user: AuthUser): Promise<SystemScoringTemplateResponse[]> {
     return this.ruleSetsRead.listSystemTemplatesForManagement(user);
   }
@@ -246,8 +254,9 @@ export class ScoringService {
   async getRuleSetFormTemplate(
     user: AuthUser,
     ruleSetId: string,
+    versionId?: string,
   ): Promise<RuleSetFormTemplateResponse> {
-    return this.ruleSetsRead.getRuleSetFormTemplate(user, ruleSetId);
+    return this.ruleSetsRead.getRuleSetFormTemplate(user, ruleSetId, versionId);
   }
 
   async updateRuleSetFormTemplate(
@@ -256,6 +265,21 @@ export class ScoringService {
     template: Record<string, unknown>,
   ): Promise<RuleSetFormTemplateResponse> {
     return this.ruleSetsWrite.updateRuleSetFormTemplate(user, ruleSetId, template);
+  }
+
+  async getVersionFormTemplate(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.ruleSetsRead.getVersionFormTemplate(user, versionId);
+  }
+
+  async updateVersionFormTemplate(
+    user: AuthUser,
+    versionId: string,
+    template: Record<string, unknown>,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.ruleSetsWrite.updateVersionFormTemplate(user, versionId, template);
   }
 
   async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {
@@ -288,6 +312,13 @@ export class ScoringService {
 
   async deleteVersion(user: AuthUser, versionId: string): Promise<null> {
     return this.versions.deleteVersion(user, versionId);
+  }
+
+  async getVersionUsageDetails(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    return this.versions.getVersionUsageDetails(user, versionId);
   }
 
   async createCriterion(

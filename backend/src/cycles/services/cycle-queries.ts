@@ -414,16 +414,16 @@ export class CycleQueries {
           .exec();
         if (ruleSet) {
           scoringRuleSetName = ruleSet.name;
-          const candidate = ruleSet.applicationFormTemplate as
-            { blocks?: unknown } | null | undefined;
-          if (
-            candidate &&
-            typeof candidate === 'object' &&
-            Array.isArray(candidate.blocks) &&
-            candidate.blocks.length > 0
-          ) {
-            ruleSetFormTemplate = candidate as Record<string, unknown>;
-          }
+        }
+        const candidate = (version.applicationFormTemplate ?? ruleSet?.applicationFormTemplate) as
+          { blocks?: unknown } | null | undefined;
+        if (
+          candidate &&
+          typeof candidate === 'object' &&
+          Array.isArray(candidate.blocks) &&
+          candidate.blocks.length > 0
+        ) {
+          ruleSetFormTemplate = candidate as Record<string, unknown>;
         }
         criterionCount = Array.isArray(version.criteria) ? version.criteria.length : 0;
       }

@@ -29,3 +29,7 @@ export async function archiveTemplate(id: string) {
 export async function restoreTemplate(id: string) {
   return (await apiClient.post<TemplateLibraryItem>(`/template-library/${id}/restore`)).data;
 }
+
+export async function deleteTemplate(id: string): Promise<void> {
+  await apiClient.delete(`/template-library/${encodeURIComponent(id)}`);
+}

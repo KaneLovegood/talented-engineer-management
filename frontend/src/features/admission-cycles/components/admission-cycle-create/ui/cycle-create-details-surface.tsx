@@ -21,8 +21,8 @@ import { cn } from '@/lib/utils';
 import { CycleCreateTemplatesSection } from './cycle-create-templates-section';
 
 interface CycleCreateDetailsSurfaceProps {
-  admissionFormTemplates: TemplateLibraryItem[];
-  applicationFormTemplateId: string;
+  admissionFormTemplates?: TemplateLibraryItem[];
+  applicationFormTemplateId?: string;
   availableVersions: CycleCriteriaVersionOption[];
   criteriaSearch: string;
   description: string;
@@ -32,7 +32,7 @@ interface CycleCreateDetailsSurfaceProps {
   isRefreshingOptions: boolean;
   isRosterCycle: boolean;
   isTemplatesError: boolean;
-  onApplicationFormTemplateChange: (value: string) => void;
+  onApplicationFormTemplateChange?: (value: string) => void;
   onCriteriaSearchChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
   onRefreshOptions: () => void;
@@ -55,8 +55,6 @@ interface CycleCreateDetailsSurfaceProps {
  * (`CycleCriteriaRadioTable`); Band 4 renders the optional Description textarea.
  */
 export function CycleCreateDetailsSurface({
-  admissionFormTemplates,
-  applicationFormTemplateId,
   availableVersions,
   criteriaSearch,
   description,
@@ -66,7 +64,6 @@ export function CycleCreateDetailsSurface({
   isRefreshingOptions,
   isRosterCycle,
   isTemplatesError,
-  onApplicationFormTemplateChange,
   onCriteriaSearchChange,
   onDescriptionChange,
   onRefreshOptions,
@@ -96,6 +93,10 @@ export function CycleCreateDetailsSurface({
       }
     };
 
+  const selectedCriteriaVersion = useMemo(
+    () => availableVersions.find((version) => version.id === scoringRuleSetVersionId) ?? null,
+    [availableVersions, scoringRuleSetVersionId],
+  );
   const selectableCount = useMemo(
     () => availableVersions.filter((version) => version.selectable !== false).length,
     [availableVersions],
@@ -160,7 +161,7 @@ export function CycleCreateDetailsSurface({
         size="sm"
         icon={<ClipboardList />}
         title="Chưa có bộ tiêu chí phù hợp với cấu hình của bạn"
-        description={`Bạn cần tạo bộ tiêu chí ${cycleTypeLabel.toLowerCase()} cho khóa ${selectedProgram.entryCohortCode}.`}
+        description={`Bạn cần tạo bộ tiêu chí ${cycleTypeLabel.toLowerCase()} thuộc phạm vi áp dụng của chương trình này.`}
         className="w-full"
         action={
           <>
@@ -217,14 +218,12 @@ export function CycleCreateDetailsSurface({
       {!isRosterCycle && (
         <CycleFormBand title="Mẫu giấy tờ">
           <CycleCreateTemplatesSection
-            admissionFormTemplates={admissionFormTemplates}
-            applicationFormTemplateId={applicationFormTemplateId}
             isLoadingTemplates={isLoadingTemplates}
             isTemplatesError={isTemplatesError}
-            onApplicationFormTemplateChange={onApplicationFormTemplateChange}
             onOpenChildTab={(href) => handleOpenChildTab(href)}
             onRetryTemplates={onRetryTemplates}
             onStudyPlanTemplateChange={onStudyPlanTemplateChange}
+            selectedCriteriaVersion={selectedCriteriaVersion}
             studyPlanTemplateId={studyPlanTemplateId}
             studyPlanTemplates={studyPlanTemplates}
             templatesErrorMessage={templatesErrorMessage}

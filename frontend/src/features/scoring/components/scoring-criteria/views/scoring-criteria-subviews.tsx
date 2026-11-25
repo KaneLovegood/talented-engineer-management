@@ -1,15 +1,14 @@
 'use client';
 
-import { AlertTriangle, Plus, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 
-import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import type { DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
-import { PageHeader } from '@/components/ui/page-header';
 import type { CreateRuleSetInput, ScoringRuleSet } from '@/features/scoring/types/scoring.types';
 import { cn } from '@/lib/utils';
 
-import { RuleSetSetup } from '../setup/rule-set-setup';
+import { RuleSetCreateWizard } from '../setup/wizard/rule-set-create-wizard';
+import type { WizardStep } from '../setup/wizard/wizard.types';
 import { RuleSetManagerModals } from './ui/rule-set-manager-modals';
 import {
   ScoringCriteriaFilterBar,
@@ -55,46 +54,59 @@ export function Page({
 }
 
 export function ScoringCriteriaCreateView({
+  initialRuleSetId,
+  initialVersionId,
+  initialStep,
   initialSystemTemplateId,
+  initialSourceRuleSetId,
+  initialLibraryTemplateId,
   initialTemplateKind,
   initialApplicableCohort,
   initialFacultyCode,
   initialMajorCode,
   initialName,
   initialDescription,
+  onActivated,
   onCancel,
   onCreated,
+  onNonResumableDraft,
 }: {
+  initialRuleSetId?: string;
+  initialVersionId?: string;
+  initialStep?: WizardStep;
   initialSystemTemplateId?: string;
+  initialSourceRuleSetId?: string;
+  initialLibraryTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
   initialFacultyCode?: string;
   initialMajorCode?: string;
   initialName?: string;
   initialDescription?: string;
+  onActivated?: (ruleSetId: string, versionId: string) => void;
   onCancel: () => void;
-  onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
+  onCreated?: (ruleSet: ScoringRuleSet) => Promise<void>;
+  onNonResumableDraft?: (ruleSetId: string, versionId?: string) => void;
 }) {
   return (
-    <Page>
-      <PageHeader
-        backButton={<BackButton onClick={onCancel} title="Quay lại danh sách" />}
-        icon={Plus}
-        title="Tạo bộ tiêu chí mới"
-        subtitle="Thiết lập thông tin và cấu hình ban đầu cho bộ tiêu chí đánh giá"
-      />
-      <RuleSetSetup
-        initialSystemTemplateId={initialSystemTemplateId}
-        initialTemplateKind={initialTemplateKind}
-        initialApplicableCohort={initialApplicableCohort}
-        initialFacultyCode={initialFacultyCode}
-        initialMajorCode={initialMajorCode}
-        initialName={initialName}
-        initialDescription={initialDescription}
-        onCancel={onCancel}
-        onCreated={onCreated}
-      />
-    </Page>
+    <RuleSetCreateWizard
+      initialRuleSetId={initialRuleSetId}
+      initialVersionId={initialVersionId}
+      initialStep={initialStep}
+      initialSystemTemplateId={initialSystemTemplateId}
+      initialSourceRuleSetId={initialSourceRuleSetId}
+      initialLibraryTemplateId={initialLibraryTemplateId}
+      initialTemplateKind={initialTemplateKind}
+      initialApplicableCohort={initialApplicableCohort}
+      initialFacultyCode={initialFacultyCode}
+      initialMajorCode={initialMajorCode}
+      initialName={initialName}
+      initialDescription={initialDescription}
+      onActivated={onActivated}
+      onCancel={onCancel}
+      onCreated={onCreated}
+      onNonResumableDraft={onNonResumableDraft}
+    />
   );
 }
 
@@ -103,6 +115,7 @@ export function ScoringCriteriaManagerList({
   canDeactivate,
   canDelete,
   canManage,
+  onCopyRuleSet,
   onCreate,
   onManage,
   canManageSystemTemplates,
@@ -115,6 +128,7 @@ export function ScoringCriteriaManagerList({
   canDeactivate: boolean;
   canDelete: boolean;
   canManage: boolean;
+  onCopyRuleSet?: (ruleSet: ScoringRuleSet) => void;
   onCreate: (systemTemplateId?: string) => void;
   onManage: (ruleSetId: string, versionId?: string) => void;
   canManageSystemTemplates: boolean;
@@ -211,8 +225,9 @@ export function ScoringCriteriaManagerList({
         isSearching={vm.isSearching}
         isStatusChangePending={vm.isStatusChangePending}
         onCloneVersion={(ruleSet, versionId) => vm.setCloneConfirm({ ruleSet, versionId })}
+        onCopyRuleSet={onCopyRuleSet}
         onCreate={() => onCreate()}
-        onDeleteVersion={(ruleSet, version) => vm.setDeleteVersionConfirm({ ruleSet, version })}
+        onDeleteVersion={vm.requestDeleteVersion}
         onManage={onManage}
         onPageChange={(newPage) => vm.setPage(newPage)}
         onPageSizeChange={(size) => {
@@ -250,6 +265,7 @@ export function ScoringCriteriaManagerList({
         onConfirmDeleteRuleSet={vm.handleConfirmDelete}
         onConfirmDeleteVersion={vm.handleConfirmDeleteVersion}
         onConfirmStatusChange={vm.confirmStatusChange}
+        onProceedDeleteFromBlocked={vm.handleProceedDeleteFromBlocked}
         pendingStatusChange={vm.pendingStatusChange}
       />
     </Page>

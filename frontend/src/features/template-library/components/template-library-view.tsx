@@ -90,12 +90,14 @@ export function TemplateLibraryView() {
       {vm.detailing && (
         <TemplateLibraryDetailModal
           template={vm.detailing}
+          canDelete={vm.canDeleteTemplate}
           canManage={vm.canManage}
           canCopy={vm.scopes.length > 0}
           onClose={() => vm.setDetailing(null)}
           onCopy={vm.openCopy}
           onArchive={vm.setArchiving}
           onRestore={vm.setRestoring}
+          onDelete={vm.setDeleting}
         />
       )}
 
@@ -145,6 +147,21 @@ export function TemplateLibraryView() {
         description={`Mẫu “${vm.restoring?.name ?? ''}” sẽ xuất hiện trở lại trong thư viện ở phạm vi của nó.`}
         confirmText="Khôi phục"
         isLoading={vm.restoreMutation.isPending}
+      />
+
+      <ConfirmationModal
+        isOpen={Boolean(vm.deleting)}
+        onClose={() => vm.setDeleting(null)}
+        onConfirm={() => {
+          if (vm.deleting) {
+            vm.deleteMutation.mutate(vm.deleting.id);
+          }
+        }}
+        variant="destructive"
+        title="Xóa mẫu khỏi thư viện?"
+        description={`Xóa vĩnh viễn mẫu “${vm.deleting?.name ?? ''}” khỏi thư viện? Các chương trình, đợt xét tuyển hoặc bộ tiêu chí đã sao chép từ mẫu này trước đó sẽ không bị ảnh hưởng, nhưng thao tác này không thể hoàn tác.`}
+        confirmText="Xóa mẫu"
+        isLoading={vm.deleteMutation.isPending}
       />
     </main>
   );

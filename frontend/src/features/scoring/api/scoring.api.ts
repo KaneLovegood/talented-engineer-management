@@ -6,6 +6,7 @@ import type {
   CreateRuleSetInput,
   CriterionInput,
   CriterionTemplateResponse,
+  DeleteBlockedResponsePayload,
   EvaluationCriterion,
   ListReusableCriteriaParams,
   ListReusableSourcesParams,
@@ -20,6 +21,7 @@ import type {
   SystemScoringTemplate,
   UpdateCriterionTemplateInput,
   UpdateRuleSetInput,
+  VersionUsageDetailsResponse,
 } from '@/features/scoring/types/scoring.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 
@@ -93,10 +95,12 @@ export async function updateRuleSet(
 
 export async function getRuleSetFormTemplate(
   ruleSetId: string,
+  versionId?: string,
 ): Promise<RuleSetFormTemplateResponse> {
   return (
     await apiClient.get<RuleSetFormTemplateResponse>(
       `/scoring/rule-sets/${ruleSetId}/form-template`,
+      { params: versionId ? { versionId } : undefined },
     )
   ).data;
 }
@@ -108,6 +112,26 @@ export async function updateRuleSetFormTemplate(
   return (
     await apiClient.put<RuleSetFormTemplateResponse>(
       `/scoring/rule-sets/${ruleSetId}/form-template`,
+      { applicationFormTemplate: template ?? { blocks: [] } },
+    )
+  ).data;
+}
+
+export async function getVersionFormTemplate(
+  versionId: string,
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.get<RuleSetFormTemplateResponse>(`/scoring/versions/${versionId}/form-template`)
+  ).data;
+}
+
+export async function updateVersionFormTemplate(
+  versionId: string,
+  template: RuleSetFormTemplateResponse['applicationFormTemplate'],
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.put<RuleSetFormTemplateResponse>(
+      `/scoring/versions/${versionId}/form-template`,
       { applicationFormTemplate: template ?? { blocks: [] } },
     )
   ).data;
@@ -155,6 +179,13 @@ export async function deleteRuleSet(ruleSetId: string): Promise<void> {
   await apiClient.delete(`/scoring/rule-sets/${ruleSetId}`);
 }
 
+export async function getRuleSetUsageDetails(
+  ruleSetId: string,
+): Promise<VersionUsageDetailsResponse> {
+  return (await apiClient.get<VersionUsageDetailsResponse>(`/scoring/rule-sets/${ruleSetId}/usage`))
+    .data;
+}
+
 export async function listVersions(ruleSetId: string): Promise<RuleSetVersion[]> {
   return (await apiClient.get<RuleSetVersion[]>(`/scoring/rule-sets/${ruleSetId}/versions`)).data;
 }
@@ -189,6 +220,28 @@ export async function archiveVersion(versionId: string): Promise<RuleSetVersion>
 
 export async function deleteVersion(versionId: string): Promise<void> {
   await apiClient.delete(`/scoring/versions/${versionId}`);
+}
+
+export async function getVersionUsageDetails(
+  versionId: string,
+): Promise<VersionUsageDetailsResponse> {
+  return (await apiClient.get<VersionUsageDetailsResponse>(`/scoring/versions/${versionId}/usage`))
+    .data;
+}
+
+export function extractDeleteBlockedPayload(error: unknown): DeleteBlockedResponsePayload | null {
+  if (!axios.isAxiosError(error)) {
+    return null;
+  }
+  const data = error.response?.data as Partial<DeleteBlockedResponsePayload> | undefined;
+  if (
+    !data ||
+    (data.code !== 'SCORING_RULE_SET_DELETE_BLOCKED' &&
+      data.code !== 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED')
+  ) {
+    return null;
+  }
+  return data as DeleteBlockedResponsePayload;
 }
 
 export async function patchCriterion(

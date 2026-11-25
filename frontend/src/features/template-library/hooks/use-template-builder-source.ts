@@ -8,6 +8,7 @@ import {
   type StudyPlanTemplateConfig,
 } from '@/features/achievements/types/study-plan-template.types';
 import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
+import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 import { listTemplates } from '@/features/template-library/api/template-library.api';
 import type { TemplateLibraryType } from '@/features/template-library/types/template-library.types';
 
@@ -15,9 +16,12 @@ interface UseTemplateBuilderSourceParams {
   enabled: boolean;
   onHydrate: (payload: {
     admissionBlocks?: CanvasDocumentBlock[];
+    applicableCohort?: string;
+    criteria?: EvaluationCriterion[];
     description?: string;
     name: string;
     studyPlanConfig?: StudyPlanTemplateConfig;
+    templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   }) => void;
   restoredFromDraft: boolean;
   sourceId: string | null;
@@ -56,9 +60,31 @@ export function useTemplateBuilderSource({
     }
     hydratedSourceIdRef.current = sourceId;
     const content = source.content ?? {};
+    const formObj =
+      content.applicationFormTemplate && typeof content.applicationFormTemplate === 'object'
+        ? (content.applicationFormTemplate as Record<string, unknown>)
+        : content;
+    const rawBlocks = Array.isArray(formObj.blocks)
+      ? (formObj.blocks as CanvasDocumentBlock[])
+      : [];
     const admissionBlocks =
-      type === 'ADMISSION_FORM' && Array.isArray(content.blocks) && content.blocks.length > 0
-        ? (content.blocks as CanvasDocumentBlock[])
+      (type === 'ADMISSION_FORM' || type === 'CRITERIA') && rawBlocks.length > 0
+        ? rawBlocks
+        : undefined;
+    const criteria =
+      type === 'CRITERIA' && Array.isArray(content.criteria)
+        ? (content.criteria as EvaluationCriterion[])
+        : undefined;
+    const applicableCohort =
+      type === 'CRITERIA' && typeof content.applicableCohort === 'string'
+        ? content.applicableCohort.replace(/^K/i, '')
+        : undefined;
+    const templateKind =
+      type === 'CRITERIA' &&
+      (content.templateKind === 'ADMISSION' ||
+        content.templateKind === 'PROMOTION' ||
+        content.templateKind === 'COMPLETION')
+        ? content.templateKind
         : undefined;
     const rawStudyPlan =
       type === 'STUDENT_DECLARATION'
@@ -74,9 +100,12 @@ export function useTemplateBuilderSource({
 
     onHydrateRef.current({
       admissionBlocks,
+      applicableCohort,
+      criteria,
       description: source.description || undefined,
       name: `${source.name} (Bản chỉnh sửa)`,
       studyPlanConfig,
+      templateKind,
     });
   }, [restoredFromDraft, sourceId, sourceTemplatesQuery.data, type]);
 }

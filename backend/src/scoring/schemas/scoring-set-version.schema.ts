@@ -211,6 +211,10 @@ export class ScoringRuleSetVersionEntity {
   @Prop({ default: [], type: [EmbeddedEvaluationCriterionSchema] })
   criteria!: EmbeddedEvaluationCriterion[];
 
+  /** Application form template snapshot scoped to this version. */
+  @Prop({ default: null, type: Object })
+  applicationFormTemplate?: Record<string, unknown> | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

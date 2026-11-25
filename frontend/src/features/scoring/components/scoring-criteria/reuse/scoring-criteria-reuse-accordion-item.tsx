@@ -229,7 +229,7 @@ export function ScoringCriteriaReuseAccordionItem({
                       ? () => onCopyAllWithTemplate?.(source.id, selectedVersionId)
                       : undefined
                   }
-                  previewUrl={`/preview/form-template?sourceRuleSetId=${source.id}&name=${encodeURIComponent(source.name)}`}
+                  previewUrl={`/preview/form-template?sourceRuleSetId=${source.id}${selectedVersionId ? `&sourceVersionId=${encodeURIComponent(selectedVersionId)}` : ''}&name=${encodeURIComponent(source.name)}`}
                 />
 
                 {/* Phân trang danh sách tiêu chí */}

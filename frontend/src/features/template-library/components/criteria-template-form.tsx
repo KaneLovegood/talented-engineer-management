@@ -1,26 +1,37 @@
 'use client';
 
-import { CheckCircle2, ClipboardList, Languages, PenTool, Plus, RotateCcw } from 'lucide-react';
-import React, { useState } from 'react';
+import { ClipboardList, Languages, PenTool, Plus, RotateCcw } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
+import {
+  ApplicationFormCanvas,
+  type AssignableCriterionOption,
+} from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import { CriterionTemplatePicker } from '@/features/scoring/components/scoring-criteria/criterion/criterion-template-picker';
 import { ScoringCriteriaTable } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table';
 import { ScoringCriterionDetailDrawer } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-detail-drawer';
 import { ScoringCriterionFormDialog } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-form-dialog';
 import { ScoringCriterionScoreExampleDialog } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example';
 import { EnglishBenchmarkModal } from '@/features/scoring/components/scoring-criteria/dialogs/english-benchmark-modal';
-import { RuleSetTemplateDesignerView } from '@/features/scoring/components/scoring-criteria/rule-set-template-designer-view';
+import {
+  FormTemplateSyncBadge,
+  FormTemplateSyncBanner,
+} from '@/features/scoring/components/scoring-criteria/ui/form-template-sync-banner';
 import type {
   CriterionInput,
   CriterionTemplateResponse,
   EvaluationCriterion,
-  ScoringRuleSet,
 } from '@/features/scoring/types/scoring.types';
+import { computeFormTemplateSyncStatus } from '@/features/scoring/utils/form-template-sync';
 import { CriteriaTemplateMetadataCard } from '@/features/template-library/components/criteria-template-metadata-card';
 import { notification } from '@/lib/notification';
 
 interface CriteriaTemplateFormProps {
+  admissionBlocks: CanvasDocumentBlock[];
   applicableCohort: string;
   criteria: EvaluationCriterion[];
   description: string;
@@ -33,6 +44,7 @@ interface CriteriaTemplateFormProps {
   managingDepartment: string;
   name: string;
   publicationScope: 'SCHOOL_WIDE' | 'DEPARTMENT' | 'SECTOR';
+  setAdmissionBlocks: React.Dispatch<React.SetStateAction<CanvasDocumentBlock[]>>;
   setApplicableCohort: (val: string) => void;
   setCriteria: React.Dispatch<React.SetStateAction<EvaluationCriterion[]>>;
   setDescription: (val: string) => void;
@@ -45,7 +57,7 @@ interface CriteriaTemplateFormProps {
 }
 
 export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
-  const { criteria, name, setCriteria } = props;
+  const { admissionBlocks, criteria, name, setAdmissionBlocks, setCriteria, templateKind } = props;
   const [editingCriterion, setEditingCriterion] = useState<EvaluationCriterion | null>(null);
   const [showCriterionForm, setShowCriterionForm] = useState(false);
   const [showEnglishBenchmark, setShowEnglishBenchmark] = useState(false);
@@ -126,28 +138,40 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
     notification.success(`Đã thêm tiêu chí "${template.name}" vào mẫu.`);
   };
 
-  const dummyRuleSet = {
-    id: 'template_draft',
-    name: props.name || 'Mẫu bộ tiêu chí',
-    entryCohortCode: props.applicableCohort,
-    templateKind: props.templateKind,
-    publicationScope: props.publicationScope,
-    facultyCode: props.publicationScope === 'SCHOOL_WIDE' ? null : props.managingDepartment || null,
-    majorCode: props.publicationScope === 'SECTOR' ? props.majorCode || null : null,
-    description: props.description,
-    isActive: true,
-    ownerUserId: 'current_user',
-    latestVersion: null,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  } as unknown as ScoringRuleSet;
+  const assignableCriteria = useMemo<AssignableCriterionOption[]>(
+    () =>
+      criteria.map((c) => ({
+        code: c.code,
+        inputSchema: c.inputSchema ?? [],
+        maxScore: c.maxScore,
+        name: c.name,
+      })),
+    [criteria],
+  );
+
+  const formSync = useMemo(
+    () =>
+      computeFormTemplateSyncStatus({
+        criteria: assignableCriteria,
+        formTemplate: { blocks: admissionBlocks },
+        templateKind,
+      }),
+    [admissionBlocks, assignableCriteria, templateKind],
+  );
 
   return (
     <div className="space-y-6">
       {/* 1. THIẾT LẬP THÔNG TIN BỘ TIÊU CHÍ */}
       <CriteriaTemplateMetadataCard {...props} />
 
-      {/* 2. DANH SÁCH TIÊU CHÍ (Đồng bộ nguyên bản với Giao diện Quản lý Tiêu chí - Hình 2) */}
+      {formSync.severity !== 'ok' && (
+        <FormTemplateSyncBanner
+          status={formSync}
+          onOpenDesigner={() => setShowTemplateDesigner(true)}
+        />
+      )}
+
+      {/* 2. DANH SÁCH TIÊU CHÍ */}
       <section
         className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
         aria-labelledby="criteria-title"
@@ -201,27 +225,13 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
               type="button"
               variant="outline"
               size="sm"
-              disabled={criteria.length === 0}
-              title={
-                criteria.length === 0
-                  ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
-                  : 'Công bố phiên bản'
-              }
-              className="flex items-center gap-1.5 rounded-lg border-emerald-200 bg-white text-emerald-700 shadow-2xs hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
-            >
-              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-600" />
-              <span>Công bố</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
               onClick={() => setShowTemplateDesigner(true)}
-              title="Mở trình thiết kế mẫu đơn xét tuyển của bộ tiêu chí"
+              title="Mở trình thiết kế mẫu đơn đi kèm bộ mẫu"
               className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
             >
               <PenTool aria-hidden="true" className="size-4 shrink-0" />
               <span>Thiết kế mẫu đơn</span>
+              <FormTemplateSyncBadge status={formSync} />
             </Button>
           </div>
         </header>
@@ -336,13 +346,34 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
       )}
 
       {showTemplateDesigner && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-100">
-          <RuleSetTemplateDesignerView
-            ruleSet={dummyRuleSet}
-            criteria={criteria}
-            canSave={true}
-            onExit={() => setShowTemplateDesigner(false)}
-          />
+        <div className="bg-bg fixed inset-0 z-50 overflow-y-auto px-4 pt-20 pb-12 sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)+2rem)]">
+          <div className="mx-auto max-w-[1440px] space-y-5">
+            <PageHeader
+              backButton={
+                <BackButton
+                  onClick={() => setShowTemplateDesigner(false)}
+                  title="Quay lại bộ mẫu"
+                />
+              }
+              icon={PenTool}
+              title="Thiết kế Mẫu đơn đi kèm bộ mẫu"
+              subtitle={`${name || 'Bộ mẫu tiêu chí'} · Bố cục mẫu đơn sẽ được sao chép trọn bộ cùng danh sách tiêu chí`}
+            />
+            {formSync.severity !== 'ok' && <FormTemplateSyncBanner status={formSync} />}
+            <ApplicationFormCanvas
+              host={{
+                criteria: assignableCriteria,
+                editable: true,
+                initialBlocks: admissionBlocks,
+                onBlocksChange: setAdmissionBlocks,
+                onSave: async (blocks) => {
+                  setAdmissionBlocks(blocks);
+                  notification.success('Đã lưu bố cục mẫu đơn đi kèm vào bộ mẫu.');
+                },
+                readOnlyHint: '',
+              }}
+            />
+          </div>
         </div>
       )}
     </div>

@@ -25,6 +25,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     let code: string = ErrorCode.INTERNAL_ERROR;
     let message = 'Đã xảy ra lỗi nội bộ máy chủ.';
     let details: unknown = undefined;
+    let extraFields: Record<string, unknown> = {};
 
     if (response.headersSent || response.writableEnded) {
       return;
@@ -53,6 +54,17 @@ export class DomainExceptionFilter implements ExceptionFilter {
         message = translateValidationMessage(res);
       } else if (typeof res === 'object' && res !== null) {
         const resObj = res as Record<string, unknown>;
+        const {
+          statusCode: _statusCode,
+          code: _code,
+          message: _message,
+          error: _error,
+          details: _details,
+          path: _path,
+          timestamp: _timestamp,
+          ...rest
+        } = resObj;
+        extraFields = rest;
         const rawMessage = resObj.message ?? exception.message;
         message = translateValidationMessages(rawMessage);
         details = resObj.error ?? resObj.details;
@@ -96,6 +108,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     }
 
     response.status(statusCode).json({
+      ...extraFields,
       statusCode,
       code,
       message,

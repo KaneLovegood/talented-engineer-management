@@ -1,32 +1,28 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
-import { useRef } from 'react';
+import { AlertCircle, LoaderCircle } from 'lucide-react';
 
+import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
-import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
-import { SearchableSelect } from '@/components/ui/searchable-select';
-import { Select } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import type { CreateRuleSetInput, PublicationScope } from '@/features/scoring/types/scoring.types';
+import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { getApiErrorMessage } from '@/lib/api-error';
 
 import type { RuleSetSetupProps } from './rule-set-setup.types';
+import { RuleSetSetupFields } from './rule-set-setup-fields';
 import { useRuleSetForm } from './use-rule-set-form';
 
 export type { RuleSetSetupProps } from './rule-set-setup.types';
 
+const DEFAULT_CREATE_FORM_ID = 'rule-set-create-form';
+
 export function RuleSetSetup(props: RuleSetSetupProps) {
-  const { formId, onCancel } = props;
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const cohortInputRef = useRef<HTMLInputElement>(null);
+  const { formId, layout = 'embedded', onCancel } = props;
 
   const {
     applicableCohort,
     availableMajors,
     clearDraft,
+    copySourceName,
     description,
     error,
     facultyOptions,
@@ -54,245 +50,214 @@ export function RuleSetSetup(props: RuleSetSetupProps) {
     templateKind,
   } = useRuleSetForm(props);
 
-  return (
-    <form
-      id={formId ?? (isDetailMode ? 'rule-set-form' : undefined)}
-      onSubmit={handleSubmit}
-      className="w-full"
+  const selectedFacultyCode = selectedFaculty?.code ?? managingDepartment;
+  const effectiveFormId = formId ?? (isDetailMode ? 'rule-set-form' : DEFAULT_CREATE_FORM_ID);
+  const organizationError = organizationOptionsQuery.error
+    ? getApiErrorMessage(organizationOptionsQuery.error)
+    : null;
+
+  const parsedCohort = Number(applicableCohort);
+  const canSubmit = Boolean(
+    name.trim() &&
+    selectedFacultyCode &&
+    majorCode &&
+    applicableCohort.trim() &&
+    Number.isFinite(parsedCohort) &&
+    parsedCohort >= 1,
+  );
+
+  const handleCancelAndClearDraft = () => {
+    clearDraft();
+    onCancel?.();
+  };
+
+  const fieldsNode = (
+    <RuleSetSetupFields
+      applicableCohort={applicableCohort}
+      availableMajors={availableMajors}
+      copySourceName={copySourceName}
+      description={description}
+      facultyOptions={facultyOptions}
+      isDetailMode={isDetailMode}
+      isLoadingOrganization={organizationOptionsQuery.isPending}
+      isReadOnly={isReadOnly}
+      majorCode={majorCode}
+      majorName={majorName}
+      managingDepartment={managingDepartment}
+      name={name}
+      onApplicableCohortChange={(value) => {
+        setApplicableCohort(value);
+        setError(null);
+      }}
+      onDescriptionChange={setDescription}
+      onMajorChange={(code, nextMajorName) => {
+        setMajorCode(code);
+        setMajorName(nextMajorName);
+        setError(null);
+      }}
+      onManagingDepartmentChange={(value) => {
+        setManagingDepartment(value);
+        setError(null);
+      }}
+      onNameChange={(value) => {
+        setName(value);
+        setError(null);
+      }}
+      onPublicationScopeChange={(value) => {
+        setPublicationScope(value);
+        setError(null);
+      }}
+      onTemplateKindChange={(value) => {
+        setTemplateKind(value);
+        setError(null);
+      }}
+      organizationCount={organizationUnits.length}
+      organizationError={organizationError}
+      publicationScope={publicationScope}
+      saving={saving}
+      selectedFacultyCode={selectedFacultyCode}
+      templateKind={templateKind ?? 'ADMISSION'}
+    />
+  );
+
+  const errorBanner = error ? (
+    <div
+      role="alert"
+      className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
     >
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-          {/* Hàng 1: Tên bộ tiêu chí (Full width) */}
-          <FormField label="TÊN BỘ TIÊU CHÍ" required className="sm:col-span-2 lg:col-span-4">
-            <Input
-              ref={nameInputRef}
-              required
-              readOnly={isReadOnly}
-              disabled={saving}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setError(null);
-              }}
-              placeholder="Ví dụ: Bộ tiêu chí Tuyển đầu vào - KSTN KTPM K21"
-              className={`h-10 text-sm ${
-                isReadOnly
-                  ? 'cursor-default border-slate-200 bg-white font-medium text-slate-900 focus:border-slate-200 focus:ring-0'
-                  : 'font-semibold'
-              }`}
-            />
-          </FormField>
+      <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+      <span>{error}</span>
+    </div>
+  ) : null;
 
-          {/* Hàng 2: Phạm vi quản lý (Khoa 2 cols, Ngành 1 col, Khóa 1 col) */}
-          <FormField
-            label="KHOA / ĐƠN VỊ QUẢN LÝ"
-            required
-            className="sm:col-span-2 lg:col-span-2"
-            error={
-              organizationOptionsQuery.error
-                ? getApiErrorMessage(organizationOptionsQuery.error)
-                : null
-            }
-          >
-            <SearchableSelect
-              options={facultyOptions}
-              value={selectedFaculty?.code ?? managingDepartment}
-              onChange={(val) => {
-                setManagingDepartment(val);
-                setError(null);
-              }}
-              placeholder={
-                organizationOptionsQuery.isPending ? 'Đang tải khoa / viện...' : 'Chọn khoa / viện'
-              }
-              searchPlaceholder="Tìm kiếm khoa / viện..."
-              disabled={
-                saving || organizationOptionsQuery.isPending || organizationUnits.length === 0
-              }
-              className={
-                isReadOnly
-                  ? 'pointer-events-none [&>button]:cursor-default [&>button]:border-slate-200 [&>button]:bg-white [&>button]:text-slate-900 [&>button_span]:text-slate-900 [&>button_svg]:hidden'
-                  : ''
-              }
-              required
-            />
-          </FormField>
-
-          <FormField label="NGÀNH ÁP DỤNG" required className="sm:col-span-1 lg:col-span-1">
-            <Select
-              required
-              value={majorCode}
-              onChange={(event) => {
-                const code = event.target.value;
-                setMajorCode(code);
-                setError(null);
-                const found = availableMajors.find((m) => m.code === code);
-                if (found) {
-                  setMajorName(found.name);
-                }
-              }}
-              disabled={
-                saving ||
-                (!isReadOnly &&
-                  (organizationOptionsQuery.isPending ||
-                    !managingDepartment ||
-                    availableMajors.length === 0))
-              }
-              className={`h-10 text-sm ${
-                isReadOnly
-                  ? 'pointer-events-none cursor-default border-slate-200 bg-white text-slate-900 opacity-100 focus:ring-0 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
-                  : ''
-              }`}
-            >
-              {!managingDepartment ? (
-                <option value="" disabled>
-                  Vui lòng chọn khoa / đơn vị trước
-                </option>
-              ) : availableMajors.length === 0 ? (
-                <option value="" disabled>
-                  {isDetailMode && majorName
-                    ? `${majorName} (${majorCode || 'Mặc định'})`
-                    : 'Không có ngành thuộc khoa này'}
-                </option>
-              ) : (
-                availableMajors.map((major) => (
-                  <option key={major.code} value={major.code}>
-                    {major.name} ({major.code})
-                  </option>
-                ))
-              )}
-            </Select>
-          </FormField>
-
-          <FormField label="KHÓA ÁP DỤNG" required className="sm:col-span-1 lg:col-span-1">
-            <InputGroup>
-              <InputAddon className="text-sm font-semibold">K</InputAddon>
-              <InputGroupInput
-                ref={cohortInputRef}
-                required
-                readOnly={isDetailMode || isReadOnly}
-                disabled={saving}
-                type="number"
-                min={1}
-                value={applicableCohort}
-                onChange={(event) => {
-                  setApplicableCohort(event.target.value);
-                  setError(null);
-                }}
-                placeholder="21"
-                aria-label="Số khóa áp dụng"
-                className={`h-10 text-sm ${
-                  isReadOnly
-                    ? 'cursor-default border-slate-200 bg-white font-medium text-slate-900 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
-                    : 'font-semibold disabled:bg-slate-50 disabled:text-slate-700'
-                }`}
+  if (!isDetailMode && layout === 'sheet') {
+    return (
+      <DriveSheetMain>
+        <div>
+          {/* Top Breadcrumb & Primary Action Bar — đồng bộ Tạo đợt xét tuyển & Thư viện mẫu */}
+          <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8 lg:pt-0">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 sm:gap-3 sm:pb-3.5 dark:border-neutral-800">
+              <BreadcrumbBack
+                href="/dashboard/scoring"
+                parentLabel="Tiêu chí đánh giá"
+                currentLabel={copySourceName ? 'Sao chép bộ tiêu chí' : 'Tạo mới'}
+                backLabel="Quay lại danh sách bộ tiêu chí"
+                onBack={onCancel}
               />
-            </InputGroup>
-          </FormField>
 
-          {/* Hàng 3: Cấu hình đánh giá (Loại 2 cols, Phạm vi 2 cols) */}
-          <FormField
-            label="LOẠI ĐÁNH GIÁ"
-            required
-            helper="Giai đoạn áp dụng: Tuyển đầu vào, Xét lên lớp hoặc Hoàn thành chương trình."
-            className="sm:col-span-1 lg:col-span-2"
-          >
-            <Select
-              required
-              disabled={saving || isReadOnly}
-              value={templateKind}
-              onChange={(event) => {
-                setTemplateKind(event.target.value as CreateRuleSetInput['templateKind']);
-                setError(null);
-              }}
-              className={`h-10 text-sm ${
-                isReadOnly
-                  ? 'pointer-events-none cursor-default border-slate-200 bg-white text-slate-900 opacity-100 focus:ring-0 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
-                  : ''
-              }`}
-            >
-              <option value="ADMISSION">Tuyển đầu vào</option>
-              <option value="PROMOTION">Xét lên lớp</option>
-              <option value="COMPLETION">Hoàn thành chương trình</option>
-            </Select>
-          </FormField>
+              <div className="flex shrink-0 items-center gap-2">
+                {onCancel && (
+                  <Button
+                    type="button"
+                    variant="drive-outline"
+                    shape="pill"
+                    disabled={saving}
+                    onClick={handleCancelAndClearDraft}
+                    className="h-9 px-4 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
+                  >
+                    Hủy
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  form={effectiveFormId}
+                  variant="drive-primary"
+                  shape="pill"
+                  disabled={saving || !canSubmit}
+                  className="h-9 px-4 text-xs font-semibold shadow-xs sm:h-10 sm:px-6 sm:text-sm"
+                >
+                  {saving && (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4"
+                    />
+                  )}
+                  {saving ? 'Đang tạo...' : 'Tạo bộ tiêu chí'}
+                </Button>
+              </div>
+            </div>
+          </div>
 
-          <FormField
-            label="PHẠM VI CÔNG BỐ"
-            required
-            helper="Phạm vi hiệu lực và quyền sử dụng bộ tiêu chí trên toàn hệ thống."
-            className="sm:col-span-1 lg:col-span-2"
-          >
-            <Select
-              required
-              disabled={saving || isReadOnly}
-              value={publicationScope}
-              onChange={(event) => {
-                setPublicationScope(event.target.value as PublicationScope);
-                setError(null);
-              }}
-              className={`h-10 text-sm ${
-                isReadOnly
-                  ? 'pointer-events-none cursor-default border-slate-200 bg-white text-slate-900 opacity-100 focus:ring-0 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
-                  : ''
-              }`}
-            >
-              <option value="DEPARTMENT">Cấp Khoa / Viện</option>
-              <option value="SECTOR">Cấp Ngành</option>
-              <option value="SCHOOL_WIDE">Toàn trường</option>
-            </Select>
-          </FormField>
+          {/* Structured F-Pattern Document Body */}
+          <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-16 sm:px-6 lg:px-8">
+            {errorBanner}
 
-          {/* Hàng 4: Mô tả chi tiết (Full width) */}
-          <FormField label="MÔ TẢ" className="sm:col-span-2 lg:col-span-4">
-            <Textarea
-              readOnly={isReadOnly}
-              disabled={saving}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="Mô tả mục tiêu, đối tượng áp dụng và lưu ý của bộ tiêu chí..."
-              rows={5}
-              className={`min-h-[130px] text-sm ${
-                isReadOnly
-                  ? 'cursor-default border-slate-200 bg-white text-slate-900 focus:ring-0'
-                  : ''
-              }`}
-            />
-          </FormField>
+            <form id={effectiveFormId} onSubmit={handleSubmit}>
+              {fieldsNode}
+
+              {/* Compact Footer Hint & Mobile Actions */}
+              <div className="flex flex-col-reverse gap-3 border-t border-slate-200/80 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800">
+                <p className="text-xs text-slate-500 dark:text-neutral-400">
+                  {canSubmit
+                    ? 'Bộ tiêu chí mới sẽ được tạo ở trạng thái Bản nháp; bạn có thể thêm tiêu chí và thiết kế mẫu đơn ngay sau khi tạo.'
+                    : 'Nhập tên bộ tiêu chí và chọn đủ khoa, ngành, khóa áp dụng để bật nút Tạo bộ tiêu chí.'}
+                </p>
+
+                <div className="flex items-center justify-end gap-2 sm:hidden">
+                  {onCancel && (
+                    <Button
+                      type="button"
+                      variant="drive-outline"
+                      shape="pill"
+                      disabled={saving}
+                      onClick={handleCancelAndClearDraft}
+                      className="h-9 px-4 text-xs font-semibold"
+                    >
+                      Hủy
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    variant="drive-primary"
+                    shape="pill"
+                    disabled={saving || !canSubmit}
+                    className="h-9 px-5 text-xs font-semibold shadow-xs"
+                  >
+                    {saving && (
+                      <LoaderCircle aria-hidden="true" className="mr-1.5 size-3.5 animate-spin" />
+                    )}
+                    {saving ? 'Đang tạo...' : 'Tạo bộ tiêu chí'}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
+      </DriveSheetMain>
+    );
+  }
+
+  return (
+    <form id={effectiveFormId} onSubmit={handleSubmit} className="w-full">
+      {errorBanner}
+
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6 dark:border-neutral-800 dark:bg-neutral-900">
+        {fieldsNode}
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-700"
-        >
-          {error}
-        </div>
-      )}
-
-      {/* Action buttons (only in create mode) */}
       {!isDetailMode && (
-        <div className="mt-4 flex items-center justify-end gap-3">
+        <div className="mt-4 flex items-center justify-end gap-2">
           {onCancel && (
             <Button
               type="button"
-              variant="outline"
+              variant="drive-outline"
+              shape="pill"
               disabled={saving}
-              onClick={() => {
-                clearDraft();
-                onCancel();
-              }}
-              className="h-10 w-24 text-sm font-semibold text-slate-700"
+              onClick={handleCancelAndClearDraft}
+              className="h-9 px-4 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
             >
               Hủy
             </Button>
           )}
           <Button
             type="submit"
-            disabled={saving}
-            className="bg-accent hover:bg-accent-strong h-10 w-24 text-sm font-semibold text-white"
+            variant="drive-primary"
+            shape="pill"
+            disabled={saving || !canSubmit}
+            className="h-9 px-4 text-xs font-semibold shadow-xs sm:h-10 sm:px-6 sm:text-sm"
           >
-            {saving ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : 'Tạo'}
+            {saving && <LoaderCircle aria-hidden="true" className="mr-1.5 size-3.5 animate-spin" />}
+            {saving ? 'Đang tạo...' : 'Tạo bộ tiêu chí'}
           </Button>
         </div>
       )}

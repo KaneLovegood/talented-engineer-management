@@ -1,6 +1,15 @@
 'use client';
 
-import { CheckCircle2, Eye, MoreVertical, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Copy,
+  Eye,
+  MoreVertical,
+  PauseCircle,
+  Pencil,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 
 import {
   DropdownMenu,
@@ -20,7 +29,7 @@ import { getRuleSetCardStatus, type RuleSetCardStatus } from './scoring-criteria
 const STATUS_ACTION_META: Record<
   RuleSetCardStatus,
   {
-    Icon: typeof Power;
+    Icon: typeof PauseCircle;
     btnClass: string;
     label: string;
     menuIconClass: string;
@@ -28,11 +37,11 @@ const STATUS_ACTION_META: Record<
   }
 > = {
   PUBLISHED: {
-    Icon: Power,
+    Icon: PauseCircle,
     btnClass:
-      'text-rose-600 hover:bg-rose-50 hover:text-rose-700 active:bg-rose-100 dark:text-rose-400 dark:hover:bg-rose-950/60',
+      'text-amber-600 hover:bg-amber-50 hover:text-amber-700 active:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-950/60',
     label: 'Dừng hoạt động phiên bản',
-    menuIconClass: 'size-4 text-rose-600',
+    menuIconClass: 'size-4 text-amber-600',
     nextStatus: 'INACTIVE',
   },
   DRAFT: {
@@ -54,6 +63,7 @@ const STATUS_ACTION_META: Record<
 };
 
 interface RuleSetRowActionsProps {
+  canCreate?: boolean;
   canDeactivate: boolean;
   canDelete: boolean;
   canManage: boolean;
@@ -61,6 +71,7 @@ interface RuleSetRowActionsProps {
   isDeleteVersionPending: boolean;
   isStatusChangePending: boolean;
   onCloneVersion: (ruleSet: ScoringRuleSet, versionId?: string) => void;
+  onCopyRuleSet?: (ruleSet: ScoringRuleSet) => void;
   onDeleteVersion: (
     ruleSet: ScoringRuleSet,
     version: NonNullable<ScoringRuleSet['latestVersion']>,
@@ -73,6 +84,7 @@ interface RuleSetRowActionsProps {
 }
 
 export function RuleSetRowActions({
+  canCreate = false,
   canDeactivate,
   canDelete,
   canManage,
@@ -80,6 +92,7 @@ export function RuleSetRowActions({
   isDeleteVersionPending,
   isStatusChangePending,
   onCloneVersion,
+  onCopyRuleSet,
   onDeleteVersion,
   onManage,
   onOpenChange,
@@ -198,6 +211,13 @@ export function RuleSetRowActions({
             <DropdownMenuItem onClick={handleEditClick}>
               <Pencil className="size-4" aria-hidden="true" />
               Chỉnh sửa
+            </DropdownMenuItem>
+          ) : null}
+
+          {canCreate && onCopyRuleSet ? (
+            <DropdownMenuItem onClick={() => onCopyRuleSet(ruleSet)}>
+              <Copy className="size-4" aria-hidden="true" />
+              Sao chép trọn bộ
             </DropdownMenuItem>
           ) : null}
 

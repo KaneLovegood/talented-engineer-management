@@ -1,10 +1,13 @@
+import { AxiosError, AxiosHeaders } from 'axios';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as ScoringApi from '@/features/scoring/api/scoring.api';
 import type {
   RuleSetVersion,
   ScoringRuleSetListResponse,
+  VersionUsageDetailsResponse,
 } from '@/features/scoring/types/scoring.types';
 
 import { ScoringCriteriaManagerList } from './scoring-criteria-subviews';
@@ -19,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   deactivateVersion: vi.fn(),
   deleteRuleSet: vi.fn(),
   deleteVersion: vi.fn(),
+  usageData: null as VersionUsageDetailsResponse | null,
 }));
 
 const selectedVersion: RuleSetVersion = {
@@ -72,12 +76,24 @@ vi.mock('@tanstack/react-query', () => ({
       return result;
     },
   }),
-  useQuery: (options: { queryKey: string[] }) => ({
-    data: options.queryKey[0] === 'rule-sets' ? ruleSets : [],
-    error: null,
-    isFetching: false,
-    isPending: false,
-  }),
+  useQuery: (options: { queryKey: string[]; enabled?: boolean }) => {
+    let data: unknown = [];
+    if (options.queryKey[0] === 'rule-sets') {
+      data = ruleSets;
+    } else if (
+      options.queryKey[0] === 'version-usage' ||
+      options.queryKey[0] === 'rule-set-usage'
+    ) {
+      data = options.enabled === false ? undefined : mocks.usageData;
+    }
+    return {
+      data,
+      error: null,
+      isFetching: false,
+      isPending: false,
+      refetch: vi.fn(),
+    };
+  },
   useQueryClient: () => ({
     invalidateQueries: vi.fn(),
     setQueryData: vi.fn(),
@@ -85,19 +101,27 @@ vi.mock('@tanstack/react-query', () => ({
   }),
 }));
 
-vi.mock('@/features/scoring/api/scoring.api', () => ({
-  activateRuleSet: mocks.activateRuleSet,
-  activateVersion: mocks.activateVersion,
-  cloneVersion: vi.fn(),
-  deactivateRuleSet: mocks.deactivateRuleSet,
-  deactivateVersion: mocks.deactivateVersion,
-  deleteRuleSet: mocks.deleteRuleSet,
-  deleteVersion: mocks.deleteVersion,
-  publishVersion: vi.fn(),
-  scoringErrorMessage: vi.fn(() => 'Không thể tải dữ liệu.'),
-}));
+vi.mock('@/features/scoring/api/scoring.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof ScoringApi>();
+  return {
+    ...actual,
+    activateRuleSet: mocks.activateRuleSet,
+    activateVersion: mocks.activateVersion,
+    cloneVersion: vi.fn(),
+    deactivateRuleSet: mocks.deactivateRuleSet,
+    deactivateVersion: mocks.deactivateVersion,
+    deleteRuleSet: mocks.deleteRuleSet,
+    deleteVersion: mocks.deleteVersion,
+    publishVersion: vi.fn(),
+    scoringErrorMessage: vi.fn(() => 'Không thể tải dữ liệu.'),
+  };
+});
 
 vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
+  ruleSetUsageQueryOptions: (_id: string, enabled = true) => ({
+    enabled,
+    queryKey: ['rule-set-usage'],
+  }),
   ruleSetsQueryOptions: () => ({ queryKey: ['rule-sets'] }),
   scoringQueryKeys: {
     ruleSetsRoot: () => ['rule-sets'],
@@ -105,6 +129,22 @@ vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
   },
   systemTemplatesManagementQueryOptions: () => ({ queryKey: ['system-templates-management'] }),
   systemTemplatesQueryOptions: () => ({ queryKey: ['system-templates'] }),
+  versionUsageQueryOptions: (_id: string, enabled = true) => ({
+    enabled,
+    queryKey: ['version-usage'],
+  }),
+}));
+
+vi.mock('next/link', () => ({
+  default: ({
+    children,
+    href,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('@/features/auth/hooks/use-rbac', () => ({
@@ -120,12 +160,16 @@ vi.mock('@/lib/notification', () => ({
 
 vi.mock('@/components/ui/confirmation-modal', () => ({
   ConfirmationModal: ({
+    children,
     confirmText,
+    description,
     isOpen,
     onConfirm,
     title,
   }: {
+    children?: ReactNode;
     confirmText?: string;
+    description?: ReactNode;
     isOpen: boolean;
     onConfirm?: () => void | Promise<void>;
     title: ReactNode;
@@ -133,6 +177,8 @@ vi.mock('@/components/ui/confirmation-modal', () => ({
     isOpen ? (
       <div role="dialog">
         <span>{title}</span>
+        {description ? <div>{description}</div> : null}
+        {children ? <div>{children}</div> : null}
         <button data-testid="confirm-dialog" onClick={() => void onConfirm?.()}>
           {confirmText}
         </button>
@@ -177,6 +223,7 @@ describe('ScoringCriteriaManagerList row actions', () => {
     mocks.deactivateRuleSet.mockResolvedValue(ruleSets.items[0]);
     mocks.deactivateVersion.mockResolvedValue({ ...selectedVersion, isActive: false });
     mocks.deleteVersion.mockResolvedValue(null);
+    mocks.usageData = null;
     ruleSets.items[0].isActive = true;
     ruleSets.items[0].latestVersion = selectedVersion;
     container = document.createElement('div');
@@ -190,23 +237,29 @@ describe('ScoringCriteriaManagerList row actions', () => {
     vi.clearAllMocks();
   });
 
-  it('deletes the selected draft version instead of its parent rule set', async () => {
+  async function renderList(
+    overrides: Partial<React.ComponentProps<typeof ScoringCriteriaManagerList>> = {},
+  ) {
     await act(async () => {
       root.render(
         <ScoringCriteriaManagerList
           canCreate={false}
           canDeactivate
-          canDelete
+          canDelete={false}
           canManage={false}
           onCreate={vi.fn()}
           onManage={vi.fn()}
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
-          statusTab="DRAFT"
+          {...overrides}
         />,
       );
     });
+  }
+
+  it('deletes the selected draft version instead of its parent rule set', async () => {
+    await renderList({ canDelete: true, statusTab: 'DRAFT' });
 
     const deleteAction = [...container.querySelectorAll('button')].find((button) =>
       button.getAttribute('aria-label')?.includes('Xóa vĩnh viễn phiên bản'),
@@ -225,21 +278,7 @@ describe('ScoringCriteriaManagerList row actions', () => {
   it('deactivates the selected published version without deactivating its rule set', async () => {
     ruleSets.items[0].isActive = false;
     ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'PUBLISHED' };
-    await act(async () => {
-      root.render(
-        <ScoringCriteriaManagerList
-          canCreate={false}
-          canDeactivate
-          canDelete={false}
-          canManage={false}
-          onCreate={vi.fn()}
-          onManage={vi.fn()}
-          canManageSystemTemplates={false}
-          onCreateSystemTemplate={vi.fn()}
-          onManageSystemTemplate={vi.fn()}
-        />,
-      );
-    });
+    await renderList();
 
     const deactivateAction = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Dừng hoạt động phiên bản'),
@@ -258,22 +297,7 @@ describe('ScoringCriteriaManagerList row actions', () => {
   it('reactivates the selected version without activating its rule set', async () => {
     ruleSets.items[0].isActive = false;
     ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'PUBLISHED', isActive: false };
-    await act(async () => {
-      root.render(
-        <ScoringCriteriaManagerList
-          canCreate={false}
-          canDeactivate
-          canDelete={false}
-          canManage={false}
-          onCreate={vi.fn()}
-          onManage={vi.fn()}
-          canManageSystemTemplates={false}
-          onCreateSystemTemplate={vi.fn()}
-          onManageSystemTemplate={vi.fn()}
-          statusTab="INACTIVE"
-        />,
-      );
-    });
+    await renderList({ statusTab: 'INACTIVE' });
 
     const activateAction = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Kích hoạt lại phiên bản'),
@@ -292,22 +316,7 @@ describe('ScoringCriteriaManagerList row actions', () => {
   it('shows publish action and does not show deactivate action for draft version', async () => {
     ruleSets.items[0].isActive = true;
     ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'DRAFT', isActive: true };
-    await act(async () => {
-      root.render(
-        <ScoringCriteriaManagerList
-          canCreate={false}
-          canDeactivate
-          canDelete={false}
-          canManage={false}
-          onCreate={vi.fn()}
-          onManage={vi.fn()}
-          canManageSystemTemplates={false}
-          onCreateSystemTemplate={vi.fn()}
-          onManageSystemTemplate={vi.fn()}
-          statusTab="DRAFT"
-        />,
-      );
-    });
+    await renderList({ statusTab: 'DRAFT' });
 
     const publishAction = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Công bố phiên bản'),
@@ -322,21 +331,7 @@ describe('ScoringCriteriaManagerList row actions', () => {
   it('calls onManage when clicking on a table row', async () => {
     ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'PUBLISHED', isActive: true };
     const handleManage = vi.fn();
-    await act(async () => {
-      root.render(
-        <ScoringCriteriaManagerList
-          canCreate={false}
-          canDeactivate={false}
-          canDelete={false}
-          canManage={true}
-          onCreate={vi.fn()}
-          onManage={handleManage}
-          canManageSystemTemplates={false}
-          onCreateSystemTemplate={vi.fn()}
-          onManageSystemTemplate={vi.fn()}
-        />,
-      );
-    });
+    await renderList({ canDeactivate: false, canManage: true, onManage: handleManage });
 
     const row = container.querySelector('tbody tr');
     expect(row).not.toBeNull();
@@ -346,5 +341,114 @@ describe('ScoringCriteriaManagerList row actions', () => {
       ruleSets.items[0].id,
       ruleSets.items[0].latestVersion?.id,
     );
+  });
+
+  it('opens usage-blocked modal directly when version is already in use', async () => {
+    ruleSets.items[0].latestVersion = {
+      ...selectedVersion,
+      status: 'PUBLISHED',
+      usage: {
+        evaluationCycleCount: 1,
+        applicationCount: 4,
+        externalRuleSourceReferenceCount: 0,
+        isInUse: true,
+      },
+    };
+    mocks.usageData = {
+      ruleSetId: 'rule-set-1',
+      versionId: 'version-selected',
+      usage: {
+        evaluationCycleCount: 1,
+        applicationCount: 4,
+        externalRuleSourceReferenceCount: 0,
+        isInUse: true,
+      },
+      references: [
+        {
+          cycleId: 'cycle-1',
+          cycleName: 'Đợt tuyển đầu vào 1',
+          cycleStatus: 'IN_PROGRESS',
+          programId: 'program-1',
+          programName: 'Kỹ thuật phần mềm K21',
+          linkType: 'CURRENT',
+          isDeleted: false,
+          applicationCount: 4,
+        },
+      ],
+      externalReferences: [],
+      unlinkedApplicationCount: 0,
+    };
+
+    await renderList({ canDelete: true, statusTab: 'PUBLISHED' });
+
+    const deleteBtn = [...container.querySelectorAll('button')].find((b) =>
+      b.getAttribute('aria-label')?.includes('Xóa vĩnh viễn phiên bản'),
+    );
+    await act(async () => deleteBtn?.click());
+
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('Không thể xóa phiên bản v2');
+    expect(dialog?.textContent).toContain('Kỹ thuật phần mềm K21');
+    expect(dialog?.textContent).not.toContain('chưa được gắn cho đợt xét tuyển');
+    expect(mocks.deleteVersion).not.toHaveBeenCalled();
+  });
+
+  it('switches to usage-blocked modal on 409 deleteVersion conflict', async () => {
+    ruleSets.items[0].latestVersion = {
+      ...selectedVersion,
+      status: 'PUBLISHED',
+      usage: {
+        evaluationCycleCount: 0,
+        applicationCount: 0,
+        externalRuleSourceReferenceCount: 0,
+        isInUse: false,
+      },
+    };
+    mocks.deleteVersion.mockRejectedValueOnce(
+      new AxiosError('Conflict', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 409,
+        statusText: 'Conflict',
+        headers: new AxiosHeaders(),
+        config: { headers: new AxiosHeaders() },
+        data: {
+          code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+          references: [
+            {
+              cycleId: 'cycle-2',
+              cycleName: 'Đợt 2',
+              cycleStatus: 'DRAFT',
+              programId: 'program-2',
+              programName: 'Khoa học máy tính K21',
+              linkType: 'HISTORY',
+              isDeleted: false,
+              applicationCount: 0,
+            },
+          ],
+          externalReferences: [],
+          unlinkedApplicationCount: 0,
+          blockers: {
+            evaluationCycleCount: 1,
+            programCycleCount: 1,
+            applicationCount: 0,
+            externalRuleSourceReferenceCount: 0,
+          },
+        },
+      }),
+    );
+
+    await renderList({ canDelete: true, statusTab: 'PUBLISHED' });
+
+    const deleteBtn = [...container.querySelectorAll('button')].find((b) =>
+      b.getAttribute('aria-label')?.includes('Xóa vĩnh viễn phiên bản'),
+    );
+    await act(async () => deleteBtn?.click());
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog"]')?.click();
+    });
+
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('Không thể xóa phiên bản v2');
+    expect(dialog?.textContent).toContain('Khoa học máy tính K21');
+    expect(dialog?.textContent).toContain('Lịch sử thay thế');
   });
 });

@@ -12,7 +12,11 @@ import type {
   EmbeddedEvaluationCriterion,
   ScoringRuleSetVersionDocument,
 } from '../schemas/scoring-set-version.schema';
-import type { EvaluationCriterionResponse, RuleSetVersionResponse } from '../scoring.types';
+import type {
+  EvaluationCriterionResponse,
+  RuleSetVersionResponse,
+  VersionUsageDetailsResponse,
+} from '../scoring.types';
 import type { ScoringValidatorService } from '../scoring-validator.service';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
@@ -87,6 +91,26 @@ export class ScoringVersions {
         }
 
         newVersionId = uuidv7();
+        const ruleSetDoc = await this.ruleSetModel
+          .findById(ruleSetId)
+          .select({ applicationFormTemplate: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const sourceFormTemplate = (source.applicationFormTemplate ??
+          ruleSetDoc?.applicationFormTemplate ??
+          null) as Record<string, unknown> | null;
+        if (!source.applicationFormTemplate && ruleSetDoc?.applicationFormTemplate) {
+          await this.versionModel.updateOne(
+            { _id: source._id, applicationFormTemplate: null },
+            {
+              $set: {
+                applicationFormTemplate: structuredClone(ruleSetDoc.applicationFormTemplate),
+              },
+            },
+            { session },
+          );
+        }
         const latestVersionNumber = versions[0]?.versionNumber ?? source.versionNumber;
         const nextVersionNumber = (Math.round(latestVersionNumber * 10) + 1) / 10;
         const clonedCriteria: EmbeddedEvaluationCriterion[] = [];
@@ -103,6 +127,9 @@ export class ScoringVersions {
               isActive: true,
               scoringPolicy: 'SUBMITTED_ONLY',
               criteria: clonedCriteria,
+              applicationFormTemplate: sourceFormTemplate
+                ? (structuredClone(sourceFormTemplate) as Record<string, unknown>)
+                : null,
             },
           ],
           { session },
@@ -295,6 +322,30 @@ export class ScoringVersions {
     return this.removal.deleteVersion(user, versionId);
   }
 
+  async getVersionUsageDetails(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    const version = await this.versionModel
+      .findById(versionId)
+      .select({ _id: 1, scoringRuleSetId: 1, status: 1 })
+      .lean()
+      .exec();
+    if (!version) {
+      throw new NotFoundException('Không tìm thấy phiên bản.');
+    }
+    const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);
+    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    if (!canManage && !canCollaborate && version.status !== 'PUBLISHED') {
+      throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
+    }
+    return this.usage.collectUsageDetails([versionId], {
+      ruleSetId: version.scoringRuleSetId,
+      versionId,
+    });
+  }
+
   async publishVersion(
     user: AuthUser,
     versionId: string,
@@ -306,6 +357,32 @@ export class ScoringVersions {
     const criteria = await this.listCriteria(user, versionId);
     if (criteria.length === 0) {
       throw new ConflictException('Cần ít nhất một tiêu chí trước khi công bố.');
+    }
+    const activeForm = (version.applicationFormTemplate ?? ruleSet.applicationFormTemplate) as {
+      blocks?: Array<{ content?: unknown }>;
+    } | null;
+    if (activeForm && Array.isArray(activeForm.blocks)) {
+      const validCodes = new Set(criteria.map((c) => c.code.toUpperCase()));
+      const orphanedSet = new Set<string>();
+      const pattern = /\{\{\s*criterion\s*:\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+      for (const block of activeForm.blocks) {
+        if (typeof block?.content !== 'string') {
+          continue;
+        }
+        pattern.lastIndex = 0;
+        let match: RegExpExecArray | null;
+        while ((match = pattern.exec(block.content)) !== null) {
+          const code = match[1].toUpperCase();
+          if (!validCodes.has(code)) {
+            orphanedSet.add(code);
+          }
+        }
+      }
+      if (orphanedSet.size > 0) {
+        throw new ConflictException(
+          `Mẫu đơn xét tuyển còn gắn mã tiêu chí đã bị xóa (${[...orphanedSet].join(', ')}). Vui lòng cập nhật mẫu đơn trước khi công bố.`,
+        );
+      }
     }
     criteria.forEach((criterion) => {
       const criterionDto = {

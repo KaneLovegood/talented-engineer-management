@@ -4,7 +4,6 @@ import type { Connection, Model } from 'mongoose';
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
-import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type { RuleSetVersionResponse } from '../scoring.types';
@@ -20,7 +19,6 @@ export class VersionRemoval {
     private readonly connection: Connection,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
-    private readonly programModel: Model<ProgramDocument>,
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     private readonly applicationModel: Model<ApplicationDocument>,
     private readonly access: ScoringAccess,
@@ -107,57 +105,24 @@ export class VersionRemoval {
         if (!currentVersion) {
           throw new NotFoundException('Không tìm thấy phiên bản.');
         }
-        const cycles = await this.evaluationCycleModel
-          .find({
-            $or: [
-              { scoringRuleSetVersionId: versionId },
-              { 'scoringRuleSetVersionHistory.versionId': versionId },
-            ],
-          })
-          .select({ _id: 1, name: 1, programId: 1, roundNumber: 1, status: 1 })
-          .session(session)
-          .lean()
-          .exec();
-
-        if (cycles.length > 0) {
-          const programIds = [...new Set(cycles.map((c) => c.programId).filter(Boolean))];
-          const programs = programIds.length
-            ? await this.programModel
-                .find({ _id: { $in: programIds } })
-                .select({ _id: 1, name: 1 })
-                .session(session)
-                .lean()
-                .exec()
-            : [];
-          const programNameById = new Map(programs.map((p) => [p._id, p.name]));
-          const references = cycles.map((c) => ({
-            cycleId: c._id,
-            cycleName: c.name || `Đợt ${c.roundNumber ?? 1}`,
-            cycleStatus: c.status,
-            programId: c.programId,
-            programName: programNameById.get(c.programId) ?? c.programId,
-          }));
+        const details = await this.usage.collectUsageDetails([versionId], {
+          ruleSetId: currentVersion.scoringRuleSetId,
+          versionId,
+          session,
+        });
+        if (details.usage.isInUse) {
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
             message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
-            references,
+            references: details.references,
+            externalReferences: details.externalReferences,
+            unlinkedApplicationCount: details.unlinkedApplicationCount,
             blockers: {
-              evaluationCycleCount: cycles.length,
-              programCycleCount: cycles.length,
-            },
-          });
-        }
-
-        const usage = await this.usage.getVersionUsage(versionId, session);
-        if (usage.applicationCount > 0 || usage.externalRuleSourceReferenceCount > 0) {
-          throw new ConflictException({
-            statusCode: 409,
-            code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
-            message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
-            blockers: {
-              applicationCount: usage.applicationCount,
-              externalRuleSourceReferenceCount: usage.externalRuleSourceReferenceCount,
+              evaluationCycleCount: details.usage.evaluationCycleCount,
+              programCycleCount: details.usage.evaluationCycleCount,
+              applicationCount: details.usage.applicationCount,
+              externalRuleSourceReferenceCount: details.usage.externalRuleSourceReferenceCount,
             },
           });
         }

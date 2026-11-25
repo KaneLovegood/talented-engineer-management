@@ -1,7 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Connection, Model } from 'mongoose';
 
-import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
@@ -11,6 +10,7 @@ import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
 import type { RuleSetsRead } from './scoring-rule-sets-read';
+import type { VersionUsage } from './scoring-version-usage';
 
 /** Dừng / bật / xóa rule-set, tách từ scoring.service.ts (không đổi logic). */
 export class RuleSetsLifecycle {
@@ -19,11 +19,11 @@ export class RuleSetsLifecycle {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
-    private readonly applicationModel: Model<ApplicationDocument>,
     private readonly access: ScoringAccess,
     private readonly accessScope: ScoringAccessScope,
     private readonly audit: ScoringAudit,
     private readonly read: RuleSetsRead,
+    private readonly usage: VersionUsage,
   ) {}
 
   async deactivateRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
@@ -153,45 +153,25 @@ export class RuleSetsLifecycle {
         const targetVersionIds = versions.map((v) => v._id);
         const targetCriterionIds = versions.flatMap((v) => (v.criteria ?? []).map((c) => c._id));
 
-        const evaluationCycleCount = targetVersionIds.length
-          ? await this.evaluationCycleModel
-              .countDocuments({
-                $or: [
-                  { scoringRuleSetVersionId: { $in: targetVersionIds } },
-                  { 'scoringRuleSetVersionHistory.versionId': { $in: targetVersionIds } },
-                ],
-              })
-              .session(session)
-          : 0;
-        const applicationCount = targetVersionIds.length
-          ? await this.applicationModel
-              .countDocuments({ scoringRuleSetVersionId: { $in: targetVersionIds } })
-              .session(session)
-          : 0;
-        const externalRuleSourceReferenceCount = targetCriterionIds.length
-          ? await this.versionModel
-              .countDocuments({
-                _id: { $nin: targetVersionIds },
-                'criteria.rulesSourceCriterionId': { $in: targetCriterionIds },
-              })
-              .session(session)
-          : 0;
+        const details = await this.usage.collectUsageDetails(targetVersionIds, {
+          ruleSetId: ruleSet._id,
+          session,
+        });
 
-        if (
-          evaluationCycleCount > 0 ||
-          applicationCount > 0 ||
-          externalRuleSourceReferenceCount > 0
-        ) {
+        if (details.usage.isInUse) {
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_DELETE_BLOCKED',
             message:
               'Bộ tiêu chí không thể xóa vĩnh viễn do đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết.',
+            references: details.references,
+            externalReferences: details.externalReferences,
+            unlinkedApplicationCount: details.unlinkedApplicationCount,
             blockers: {
-              programCycleCount: evaluationCycleCount,
-              evaluationCycleCount,
-              applicationCount,
-              externalRuleSourceReferenceCount,
+              programCycleCount: details.usage.evaluationCycleCount,
+              evaluationCycleCount: details.usage.evaluationCycleCount,
+              applicationCount: details.usage.applicationCount,
+              externalRuleSourceReferenceCount: details.usage.externalRuleSourceReferenceCount,
             },
           });
         }

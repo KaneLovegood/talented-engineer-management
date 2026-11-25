@@ -1,5 +1,8 @@
 import {
+  Award,
+  Bell,
   BookOpen,
+  Bot,
   Building2,
   CalendarDays,
   CalendarPlus,
@@ -13,6 +16,7 @@ import {
   type LucideIcon,
   Palette,
   Plus,
+  User,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -35,37 +39,64 @@ export const QUICK_ACTIONS: StartHubItem[] = [
   {
     id: 'create-program',
     title: 'Tạo chương trình',
-    description: 'Khởi tạo chương trình đào tạo KSTN mới',
+    shortTitle: 'Chương trình',
+    description: 'Mở chương trình đào tạo KSTN mới',
     href: '/dashboard/programs/new',
     icon: Plus,
-    keywords: 'tao chuong trinh moi kstn',
+    keywords: 'tao chuong trinh moi mo khoa lop kstn them chuong trinh',
     requiredCreateResource: 'PROGRAM',
   },
   {
     id: 'create-cycle',
     title: 'Tạo đợt xét tuyển',
-    description: 'Mở đợt tuyển sinh, xét chuyển tiếp hoặc tốt nghiệp',
+    shortTitle: 'Đợt xét tuyển',
+    description: 'Mở đợt tuyển sinh, xét lên lớp hoặc tốt nghiệp',
     href: '/dashboard/admission-cycles/new',
     icon: CalendarPlus,
-    keywords: 'tao dot xet tuyen duyet moi',
+    keywords: 'tao dot xet tuyen mo dot tuyen sinh xet len lop chuyen tiep tot nghiep hoan thanh',
     requiredCreateResource: 'PROGRAM_CYCLE',
   },
   {
     id: 'create-scoring',
     title: 'Tạo bộ tiêu chí',
-    description: 'Thiết lập bộ tiêu chí đánh giá hồ sơ',
+    shortTitle: 'Bộ tiêu chí',
+    description: 'Thiết lập thang điểm và điều kiện đánh giá hồ sơ',
     href: '/dashboard/scoring?action=create&templateKind=ADMISSION',
     icon: ClipboardList,
-    keywords: 'tao bo tieu chi danh gia cham diem',
+    keywords: 'tao bo tieu chi thang diem cham diem dieu kien danh gia rubric',
     requiredCreateResource: 'CRITERIA',
   },
   {
     id: 'create-template',
     title: 'Tạo mẫu biểu',
-    description: 'Soạn mẫu đơn đăng ký hoặc mẫu kế hoạch học tập',
+    shortTitle: 'Mẫu biểu',
+    description: 'Soạn mẫu đơn đăng ký hoặc kế hoạch học tập',
     href: '/dashboard/templates/new?type=ADMISSION_FORM',
     icon: FileText,
-    keywords: 'tao mau bieu don ke hoach hoc tap',
+    keywords: 'tao mau bieu mau don dang ky xet tuyen form',
+    requiredCreateResource: 'CRITERIA',
+    requiredUpdateResource: 'CRITERIA',
+  },
+];
+
+export const EXTRA_SEARCH_ACTIONS: StartHubItem[] = [
+  {
+    id: 'create-study-plan-template',
+    title: 'Tạo mẫu kế hoạch học tập',
+    description: 'Soạn biểu mẫu kế hoạch học tập cho sinh viên',
+    href: '/dashboard/templates/new?type=STUDENT_DECLARATION',
+    icon: FileText,
+    keywords: 'tao mau ke hoach hoc tap khht khai bao sinh vien',
+    requiredCreateResource: 'CRITERIA',
+    requiredUpdateResource: 'CRITERIA',
+  },
+  {
+    id: 'create-criteria-template',
+    title: 'Tạo mẫu tiêu chí',
+    description: 'Đóng gói mẫu tiêu chí dùng chung trong thư viện',
+    href: '/dashboard/templates/new?type=CRITERIA',
+    icon: ClipboardList,
+    keywords: 'tao mau tieu chi chuan thu vien',
     requiredCreateResource: 'CRITERIA',
     requiredUpdateResource: 'CRITERIA',
   },
@@ -76,109 +107,165 @@ export const MODULE_ITEMS: StartHubItem[] = [
     id: 'programs',
     title: 'Danh sách chương trình',
     shortTitle: 'Chương trình',
-    description: 'Quản lý chương trình, lớp KSTN và danh sách sinh viên',
+    description: 'Chương trình, lớp học và danh sách sinh viên KSTN',
     href: '/dashboard/programs',
     icon: LayoutGrid,
-    keywords: 'chuong trinh lop sinh vien kstn',
+    keywords: 'chuong trinh lop hoc sinh vien kstn danh sach',
   },
   {
     id: 'admission-cycles',
     title: 'Đợt xét duyệt',
     shortTitle: 'Đợt xét duyệt',
-    description: 'Theo dõi, thẩm định hồ sơ và kết quả các đợt xét',
+    description: 'Theo dõi hồ sơ ứng viên và kết quả các đợt xét',
     href: '/dashboard/admission-cycles',
     icon: CalendarDays,
-    keywords: 'dot xet duyet tuyen sinh ho so ung vien',
+    keywords: 'dot xet duyet tuyen sinh ho so ung vien ket qua',
   },
   {
     id: 'scoring',
     title: 'Tiêu chí đánh giá',
     shortTitle: 'Tiêu chí',
-    description: 'Bộ tiêu chí chấm điểm và điều kiện xét duyệt',
+    description: 'Thang điểm chấm hồ sơ và điều kiện xét duyệt',
     href: '/dashboard/scoring',
     icon: ClipboardList,
-    keywords: 'tieu chi danh gia cham diem thang diem',
+    keywords: 'tieu chi danh gia cham diem thang diem rubric',
+  },
+  {
+    id: 'reviewer-assignments',
+    title: 'Phân công chấm duyệt',
+    shortTitle: 'Phân công chấm',
+    description: 'Sắp xếp giảng viên tham gia chấm và thẩm định hồ sơ',
+    href: '/dashboard/reviewer-assignments',
+    icon: UserCheck,
+    keywords: 'phan cong cham duyet giang vien can bo giam khao review',
   },
   {
     id: 'templates',
     title: 'Thư viện mẫu',
     shortTitle: 'Thư viện mẫu',
-    description: 'Quản lý mẫu đơn, kế hoạch học tập và tiêu chí chuẩn',
+    description: 'Mẫu đơn đăng ký, kế hoạch học tập và tiêu chí mẫu',
     href: '/dashboard/templates',
     icon: BookOpen,
-    keywords: 'thu vien mau bieu form template',
-  },
-  {
-    id: 'reviewer-assignments',
-    title: 'Phân công chấm duyệt',
-    shortTitle: 'Phân công',
-    description: 'Điều phối cán bộ tham gia thẩm định hồ sơ',
-    href: '/dashboard/reviewer-assignments',
-    icon: UserCheck,
-    keywords: 'phan cong cham duyet can bo review',
-  },
-  {
-    id: 'faculties',
-    title: 'Quản lý khoa',
-    shortTitle: 'Khoa',
-    description: 'Danh mục đơn vị khoa và điều phối viên phụ trách',
-    href: '/dashboard/departments/faculties',
-    icon: Building2,
-    keywords: 'khoa don vi co cau to chuc',
-  },
-  {
-    id: 'majors',
-    title: 'Quản lý ngành',
-    shortTitle: 'Ngành',
-    description: 'Danh mục ngành đào tạo thuộc các khoa',
-    href: '/dashboard/departments/majors',
-    icon: GraduationCap,
-    keywords: 'nganh dao tao chuyen nganh',
+    keywords: 'thu vien mau bieu don ke hoach hoc tap khht form template',
   },
   {
     id: 'users',
     title: 'Tài khoản',
     shortTitle: 'Tài khoản',
-    description: 'Quản lý người dùng và phân quyền truy cập',
+    description: 'Danh sách người dùng, giảng viên, sinh viên và cấp quyền',
     href: '/dashboard/users',
     icon: Users,
-    keywords: 'tai khoan nguoi dung sinh vien giang vien',
+    keywords: 'tai khoan nguoi dung sinh vien giang vien can bo',
+  },
+  {
+    id: 'final-results',
+    title: 'Kết quả xét tuyển',
+    shortTitle: 'Kết quả xét',
+    description: 'Danh sách trúng tuyển, phê duyệt tờ trình và công bố kết quả',
+    href: '/dashboard/final-results',
+    icon: Award,
+    keywords: 'ket qua xet tuyen trung tuyen dau to trinh phe duyet cong bo',
+  },
+  {
+    id: 'faculties',
+    title: 'Quản lý khoa',
+    shortTitle: 'Khoa',
+    description: 'Thông tin các khoa và nhân sự phụ trách',
+    href: '/dashboard/departments/faculties',
+    icon: Building2,
+    keywords: 'khoa don vi co cau to chuc nhan su',
+  },
+  {
+    id: 'majors',
+    title: 'Quản lý ngành',
+    shortTitle: 'Ngành đào tạo',
+    description: 'Danh sách ngành đào tạo và giảng viên theo ngành',
+    href: '/dashboard/departments/majors',
+    icon: GraduationCap,
+    keywords: 'nganh dao tao chuyen nganh giang vien',
+  },
+  {
+    id: 'coordinators',
+    title: 'Điều phối viên',
+    shortTitle: 'Điều phối viên',
+    description: 'Cán bộ điều phối phụ trách chương trình KSTN',
+    href: '/dashboard/coordinators',
+    icon: UserCheck,
+    keywords: 'dieu phoi vien can bo phu trach chuong trinh',
   },
   {
     id: 'permissions',
-    title: 'Cấu hình vai trò',
-    shortTitle: 'Vai trò',
-    description: 'Thiết lập ma trận quyền cho từng vai trò hệ thống',
+    title: 'Vai trò & quyền',
+    shortTitle: 'Vai trò & quyền',
+    description: 'Thiết lập quyền truy cập cho từng nhóm vai trò',
     href: '/dashboard/permissions',
     icon: Lock,
-    keywords: 'vai tro phan quyen rbac',
+    keywords: 'vai tro phan quyen rbac nhom quyen',
+  },
+  {
+    id: 'calendar',
+    title: 'Lịch công việc',
+    shortTitle: 'Lịch',
+    description: 'Xem lịch các đợt xét tuyển và nhắc việc cá nhân',
+    href: '/dashboard/calendar',
+    icon: CalendarDays,
+    keywords: 'lich cong viec moc thoi gian han nop nhac viec',
   },
   {
     id: 'system-config',
     title: 'Thông tin hệ thống',
-    shortTitle: 'Hệ thống',
-    description: 'Cài đặt thông số chung và cấu hình vận hành',
+    shortTitle: 'Thông tin chung',
+    description: 'Thông tin cổng, thông báo chung và cài đặt vận hành',
     href: '/dashboard/system-config',
     icon: Info,
-    keywords: 'thong tin he thong cau hinh',
+    keywords: 'thong tin he thong cau hinh van hanh thong bao chung',
+  },
+  {
+    id: 'assistant-config',
+    title: 'Trợ lý ảo',
+    shortTitle: 'Trợ lý ảo',
+    description: 'Tài liệu hướng dẫn và cấu hình trợ lý AI',
+    href: '/dashboard/system-config/assistant',
+    icon: Bot,
+    keywords: 'tro ly ao ai chatbot huong dan bot',
   },
   {
     id: 'appearance',
-    title: 'Tùy chỉnh giao diện',
+    title: 'Giao diện & màu sắc',
     shortTitle: 'Giao diện',
-    description: 'Đổi bảng màu chủ đạo, nền và chế độ hiển thị',
+    description: 'Đổi màu chủ đạo, phông chữ và chế độ sáng tối',
     href: '/dashboard/system-config/appearance',
     icon: Palette,
-    keywords: 'giao dien mau sac theme dark light',
+    keywords: 'giao dien mau sac phong chu che do sang toi dark light theme',
   },
   {
     id: 'seo-config',
-    title: 'Quản lý SEO',
-    shortTitle: 'SEO',
-    description: 'Thiết lập tiêu đề, mô tả và metadata trang',
+    title: 'Cấu hình SEO',
+    shortTitle: 'Cấu hình SEO',
+    description: 'Tiêu đề, mô tả và hình ảnh khi chia sẻ liên kết',
     href: '/dashboard/seo-config',
     icon: Globe,
-    keywords: 'seo metadata tieu de mo ta',
+    keywords: 'seo metadata tieu de mo ta chia se lien ket',
+  },
+];
+
+export const SEARCH_ONLY_ITEMS: StartHubItem[] = [
+  {
+    id: 'notifications-center',
+    title: 'Trung tâm thông báo',
+    description: 'Xem toàn bộ thông báo và cập nhật mới',
+    href: '/dashboard/notifications',
+    icon: Bell,
+    keywords: 'thong bao tin moi cap nhat chua doc lich su',
+  },
+  {
+    id: 'profile-settings',
+    title: 'Hồ sơ cá nhân & mật khẩu',
+    description: 'Xem thông tin tài khoản, ảnh đại diện và đổi mật khẩu',
+    href: '/dashboard/profile',
+    icon: User,
+    keywords:
+      'ho so ca nhan trang ca nhan tai khoan cua toi doi mat khau mat khau password mk anh dai dien avatar',
   },
 ];
 
@@ -190,6 +277,47 @@ export const PREFERRED_DOCK_IDS = [
   'templates',
   'users',
 ] as const;
+
+export function selectDockModules(permittedModules: readonly StartHubItem[]): StartHubItem[] {
+  const byId = new Map(permittedModules.map((item) => [item.id, item]));
+  const picked: StartHubItem[] = [];
+  for (const id of PREFERRED_DOCK_IDS) {
+    const found = byId.get(id);
+    if (found) {
+      picked.push(found);
+    }
+  }
+  if (picked.length < 6) {
+    const pickedIds = new Set(picked.map((item) => item.id));
+    for (const item of permittedModules) {
+      if (!pickedIds.has(item.id) && picked.length < 6) {
+        picked.push(item);
+      }
+    }
+  }
+  return picked;
+}
+
+export function filterPermittedStartHubItems(
+  items: readonly StartHubItem[],
+  canAccessPath: (pathname: string) => boolean,
+  canCreate: (resource: string) => boolean,
+  canUpdate: (resource: string) => boolean,
+): StartHubItem[] {
+  return items.filter((item) => {
+    const pathname = item.href.split('?')[0];
+    if (!canAccessPath(pathname)) {
+      return false;
+    }
+    if (item.requiredCreateResource && !canCreate(item.requiredCreateResource)) {
+      return false;
+    }
+    if (item.requiredUpdateResource && !canUpdate(item.requiredUpdateResource)) {
+      return false;
+    }
+    return true;
+  });
+}
 
 const SYSTEM_ADMIN_TITLES = new Set([
   'he thong',
@@ -294,13 +422,13 @@ export function summarizeActiveCycles(
   if (nearestAppDays !== null) {
     suffix =
       nearestAppDays <= 1
-        ? ' · Hạn nộp kết thúc hôm nay'
-        : ` · Hạn nộp gần nhất còn ${nearestAppDays} ngày`;
+        ? ' · hôm nay hết hạn nhận hồ sơ'
+        : ` · còn ${nearestAppDays} ngày nhận hồ sơ`;
   } else if (nearestReviewDays !== null) {
     suffix =
       nearestReviewDays <= 1
-        ? ' · Đang thẩm định (hạn hôm nay)'
-        : ` · Đang thẩm định (còn ${nearestReviewDays} ngày)`;
+        ? ' · hôm nay hết hạn chấm duyệt'
+        : ` · đang chấm duyệt (còn ${nearestReviewDays} ngày)`;
   }
 
   const href =

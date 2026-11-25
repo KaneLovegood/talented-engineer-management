@@ -13,7 +13,7 @@ import type { ManagedCycleType } from '../cycle-type';
 /**
  * Rule sets a program may pick from for a given cycle type: published,
  * available, non-empty, matching the cycle type and inside the program's
- * cohort and publication scope. The same filter backs listing and validation.
+ * publication scope. The same filter backs listing and validation.
  */
 export class CycleCriteriaScope {
   constructor(
@@ -49,7 +49,6 @@ export class CycleCriteriaScope {
       deletedAt: null,
       isActive: { $ne: false },
       isSystemTemplate: { $ne: true },
-      entryCohortCode: program.entryCohortCode,
       $or: [
         { publicationScope: PublicationScope.SCHOOL_WIDE },
         { majorCode: program.majorCode, publicationScope: PublicationScope.SECTOR },
@@ -67,7 +66,14 @@ export class CycleCriteriaScope {
   ) {
     const ruleSets = await this.ruleSetModel
       .find({ ...(await this.buildCriteriaScopeFilter(program)), templateKind: type })
-      .select({ _id: 1, majorCode: 1, managingDepartment: 1, name: 1, publicationScope: 1 })
+      .select({
+        _id: 1,
+        entryCohortCode: 1,
+        majorCode: 1,
+        managingDepartment: 1,
+        name: 1,
+        publicationScope: 1,
+      })
       .sort({ name: 1 })
       .lean()
       .exec();
@@ -100,6 +106,7 @@ export class CycleCriteriaScope {
       return [
         {
           criterionCount,
+          entryCohortCode: ruleSet.entryCohortCode ?? null,
           id: version._id,
           majorCode: ruleSet.majorCode ?? null,
           managingDepartment: ruleSet.managingDepartment ?? null,
@@ -140,8 +147,7 @@ export class CycleCriteriaScope {
     if (!ruleSet) {
       throw new ConflictException({
         code: 'CYCLE_CRITERIA_OUT_OF_SCOPE',
-        message:
-          'Bộ tiêu chí không thuộc khóa tuyển sinh hoặc phạm vi áp dụng của chương trình này.',
+        message: 'Bộ tiêu chí không thuộc phạm vi áp dụng của chương trình này.',
       });
     }
     if (ruleSet.templateKind !== type) {

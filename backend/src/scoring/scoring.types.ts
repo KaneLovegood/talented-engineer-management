@@ -149,6 +149,49 @@ export interface RuleSetVersionUsage {
   isInUse: boolean;
 }
 
+export type VersionCycleLinkType = 'CURRENT' | 'HISTORY';
+
+export interface VersionCycleReference {
+  cycleId: string;
+  cycleName: string;
+  cycleStatus: string;
+  cycleType?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
+  academicYear?: string;
+  roundNumber?: number;
+  programId: string;
+  programName: string;
+  programCode?: string;
+  entryCohortCode?: string;
+  linkType: VersionCycleLinkType;
+  isDeleted: boolean;
+  applicationCount: number;
+  versionId?: string;
+  versionNumber?: number;
+}
+
+export interface VersionExternalCriterionReference {
+  ruleSetId: string;
+  ruleSetName: string;
+  entryCohortCode: string | null;
+  versionId: string;
+  versionNumber: number;
+  criterionId: string;
+  criterionCode: string;
+  criterionName: string;
+  sourceCriterionId?: string;
+  sourceCriterionCode?: string;
+  sourceCriterionName?: string;
+}
+
+export interface VersionUsageDetailsResponse {
+  ruleSetId: string;
+  versionId?: string;
+  usage: RuleSetVersionUsage;
+  references: VersionCycleReference[];
+  externalReferences: VersionExternalCriterionReference[];
+  unlinkedApplicationCount: number;
+}
+
 export interface ScoringRuleSetVersionEditBlockedResponse {
   statusCode: number;
   code: 'SCORING_RULE_SET_VERSION_EDIT_BLOCKED';
@@ -167,6 +210,19 @@ export interface ScoringRuleSetDeleteBlockedResponse {
   statusCode: number;
   code: 'SCORING_RULE_SET_DELETE_BLOCKED';
   message: string;
+  references?: VersionCycleReference[];
+  externalReferences?: VersionExternalCriterionReference[];
+  unlinkedApplicationCount?: number;
+  blockers: ScoringRuleSetBlockers;
+}
+
+export interface ScoringRuleSetVersionDeleteBlockedResponse {
+  statusCode: number;
+  code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED';
+  message: string;
+  references?: VersionCycleReference[];
+  externalReferences?: VersionExternalCriterionReference[];
+  unlinkedApplicationCount?: number;
   blockers: ScoringRuleSetBlockers;
 }
 

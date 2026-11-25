@@ -10,11 +10,20 @@ import {
   activateRuleSet,
   deactivateRuleSet,
   deleteRuleSet,
+  extractDeleteBlockedPayload,
   listSystemTemplates,
   listSystemTemplatesForManagement,
 } from '@/features/scoring/api/scoring.api';
+import {
+  buildBlockedStateFromErrorPayload,
+  buildBlockedStateFromVersionUsage,
+  ScoringDeleteBlockedModal,
+} from '@/features/scoring/components/scoring-criteria/dialogs/scoring-delete-blocked-modal';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
-import type { SystemScoringTemplate } from '@/features/scoring/types/scoring.types';
+import type {
+  ScoringDeleteBlockedState,
+  SystemScoringTemplate,
+} from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { Page } from './scoring-criteria-subviews';
@@ -75,6 +84,7 @@ export function SystemTemplatesLibraryView({
     nextActive: boolean;
   } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<SystemScoringTemplate | null>(null);
+  const [deleteBlocked, setDeleteBlocked] = useState<ScoringDeleteBlockedState | null>(null);
 
   const templatesQuery = useQuery({
     queryKey: canManageSystemTemplates
@@ -201,6 +211,23 @@ export function SystemTemplatesLibraryView({
       setDeleteConfirm(null);
     },
     onError: (error) => {
+      const blockedPayload = extractDeleteBlockedPayload(error);
+      if (blockedPayload && deleteConfirm) {
+        const target = deleteConfirm;
+        setDeleteConfirm(null);
+        void queryClient.invalidateQueries({
+          queryKey: scoringQueryKeys.systemTemplatesManagement(),
+        });
+        setDeleteBlocked(
+          buildBlockedStateFromErrorPayload(blockedPayload, {
+            scope: 'ruleSet',
+            ruleSetId: target.id,
+            ruleSetName: target.name,
+            entryCohortCode: target.entryCohortCode,
+          }),
+        );
+        return;
+      }
       notifyApiError(error, { fallback: 'Không thể xóa mẫu hệ thống.' });
     },
   });
@@ -271,7 +298,15 @@ export function SystemTemplatesLibraryView({
         isLoading={isLoading}
         onCreateFromTemplate={(id) => onCreate(id)}
         onCreateSystemTemplate={onCreateSystemTemplate}
-        onDeleteTemplate={(template) => setDeleteConfirm(template)}
+        onDeleteTemplate={(template) => {
+          if (template.latestVersion?.usage?.isInUse) {
+            setDeleteBlocked(
+              buildBlockedStateFromVersionUsage(template, template.latestVersion, 'ruleSet'),
+            );
+            return;
+          }
+          setDeleteConfirm(template);
+        }}
         onManageTemplate={onManageSystemTemplate}
         onPageChange={setPage}
         onPageSizeChange={(size) => {
@@ -329,6 +364,21 @@ export function SystemTemplatesLibraryView({
             return;
           }
           deleteMutation.mutate(deleteConfirm.id);
+        }}
+      />
+
+      <ScoringDeleteBlockedModal
+        blocked={deleteBlocked}
+        onClose={() => setDeleteBlocked(null)}
+        onProceedDelete={() => {
+          if (!deleteBlocked) {
+            return;
+          }
+          const matched = rawTemplates.find((item) => item.id === deleteBlocked.ruleSetId);
+          setDeleteBlocked(null);
+          if (matched) {
+            setDeleteConfirm(matched);
+          }
         }}
       />
     </Page>

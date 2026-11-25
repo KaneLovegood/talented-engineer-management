@@ -323,7 +323,6 @@ export class ApplicationViewService {
   ): Promise<ActiveCycleResponse> {
     const ruleSetName = ruleSet?.name ?? cycle.name;
     const versionCode = version ? `Phiên bản ${version.versionNumber}` : 'Phiên bản 1';
-    const programCode = ruleSet?.entryCohortCode ?? 'KSTN';
 
     let program: any = null;
     let faculty: any = null;
@@ -333,6 +332,7 @@ export class ApplicationViewService {
         faculty = await this.facultyModel.findById(program.facultyId).exec();
       }
     }
+    const programCode = program?.entryCohortCode ?? ruleSet?.entryCohortCode ?? 'KSTN';
 
     return {
       id: cycle._id,
@@ -395,10 +395,19 @@ export class ApplicationViewService {
           professionalTrainingConfig: item.professionalTrainingConfig ?? null,
         };
       }),
-      applicationFormTemplate: this.resolveFormTemplate(
-        ruleSet?.applicationFormTemplate,
-        cycle.applicationFormTemplate,
-      ),
+      applicationFormTemplate: (() => {
+        const resolved = this.resolveFormTemplate(
+          version?.applicationFormTemplate,
+          ruleSet?.applicationFormTemplate,
+          cycle.applicationFormTemplate,
+        );
+        const cycleTemplate = cycle.applicationFormTemplate as
+          { studyPlanTemplate?: unknown } | null | undefined;
+        return cycleTemplate?.studyPlanTemplate &&
+          !(resolved as Record<string, unknown>).studyPlanTemplate
+          ? { ...resolved, studyPlanTemplate: cycleTemplate.studyPlanTemplate }
+          : resolved;
+      })(),
     };
   }
 

@@ -342,6 +342,9 @@ export function CycleScheduleFormCard({
           {/* Quick Duration Presets + Error */}
           <div className="border-t border-slate-200/70 pt-3 dark:border-neutral-700/70">
             <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-medium text-slate-500 dark:text-neutral-400">
+                Chọn nhanh:
+              </span>
               {DURATION_PRESETS.map((days) => {
                 const isActivePreset = !isEndBeforeStart && durationDays === days;
                 return (

@@ -49,6 +49,7 @@ import type {
   ScoringRuleSetListResponse,
   ScoringRuleSetResponse,
   SystemScoringTemplateResponse,
+  VersionUsageDetailsResponse,
 } from './scoring.types';
 import { ScoringSharingService } from './services/scoring-sharing.service';
 
@@ -126,6 +127,15 @@ export class ScoringController {
     return this.scoringService.getRuleSet(user, id);
   }
 
+  @Get('rule-sets/:id/usage')
+  @RequirePermission('CRITERIA_READ')
+  getRuleSetUsageDetails(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    return this.scoringService.getRuleSetUsageDetails(user, id);
+  }
+
   @Post('rule-sets')
   @RequirePermission('CRITERIA_CREATE')
   createRuleSet(
@@ -150,8 +160,9 @@ export class ScoringController {
   getRuleSetFormTemplate(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
+    @Query('versionId') versionId?: string,
   ): Promise<RuleSetFormTemplateResponse> {
-    return this.scoringService.getRuleSetFormTemplate(user, id);
+    return this.scoringService.getRuleSetFormTemplate(user, id, versionId);
   }
 
   @Put('rule-sets/:id/form-template')
@@ -162,6 +173,29 @@ export class ScoringController {
     @Body() dto: UpdateRuleSetFormTemplateDto,
   ): Promise<RuleSetFormTemplateResponse> {
     return this.scoringService.updateRuleSetFormTemplate(user, id, dto.applicationFormTemplate);
+  }
+
+  @Get('versions/:versionId/form-template')
+  @RequirePermission('CRITERIA_READ')
+  getVersionFormTemplate(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.scoringService.getVersionFormTemplate(user, versionId);
+  }
+
+  @Put('versions/:versionId/form-template')
+  @RequirePermission('CRITERIA_UPDATE')
+  updateVersionFormTemplate(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+    @Body() dto: UpdateRuleSetFormTemplateDto,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.scoringService.updateVersionFormTemplate(
+      user,
+      versionId,
+      dto.applicationFormTemplate,
+    );
   }
 
   @Get('system-templates')
@@ -286,6 +320,15 @@ export class ScoringController {
     @Param('versionId', UUID_V7_PIPE) versionId: string,
   ): Promise<RuleSetVersionResponse> {
     return this.scoringService.archiveVersion(user, versionId);
+  }
+
+  @Get('versions/:versionId/usage')
+  @RequirePermission('CRITERIA_READ')
+  getVersionUsageDetails(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    return this.scoringService.getVersionUsageDetails(user, versionId);
   }
 
   @Delete('versions/:versionId')
